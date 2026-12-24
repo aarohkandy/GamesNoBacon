@@ -437,6 +437,160 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   rod('steel', [-30.3, 4.45, 10.1], [-30.47, 5.16, 8.5], .06, 0x55524a, 6)
   box('steel', -30.3, 4.52, 10.15, .5, .12, .5, 0x3a3832)
 
+  // ---- the watch that stayed with her: a spare blade across the crates, their tarpaulin, board and tools ----
+  // In meshes of its own, so the ship's shared batches (and their baked light) stay as they are.
+  {
+    let seed = 313
+    const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0)/4294967296
+    const bins = { wool: [], steel: [], paint: [] }, color = new T.Color(), up = new T.Vector3(0, 1, 0)
+    const set = (key, geometry, tint) => {
+      const g = geometry.index ? geometry.toNonIndexed() : geometry
+      if (!g.attributes.normal) g.computeVertexNormals()
+      bins[key].push([g, color.set(tint).toArray()])
+    }
+    const bx = (key, x, y, z, w, h, d, tint, turn = 0) => set(key, new T.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), tint)
+    const line = (key, a, b, radius, tint, sides = 6) => {
+      const from = new T.Vector3(...a), way = new T.Vector3(...b).sub(from)
+      set(key, new T.CylinderGeometry(radius, radius, way.length(), sides, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, way.clone().normalize()))
+        .translate(a[0] + way.x/2, a[1] + way.y/2, a[2] + way.z/2), tint)
+    }
+    const run = (key, points, radius, tint, sides) => { for (let i = 1; i < points.length; i++) line(key, points[i - 1], points[i], radius, tint, sides) }
+
+    // Oilcloth thrown over the near end of the tall crate, hanging in folds: no more square white face.
+    const cloth = (cols, rows, at, tint) => {
+      const position = [], uv = [], index = []
+      for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) { position.push(...at(i/cols, j/rows)); uv.push(i/cols*2.4, j/rows*2.4) }
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        const a = i*(rows + 1) + j, b = a + rows + 1
+        index.push(a, a + 1, b, b, a + 1, b + 1)
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      g.setIndex(index)
+      g.computeVertexNormals()
+      set('wool', g, tint)
+    }
+    // v: from the back of the top, over the front edge, down to the hem.
+    cloth(28, 16, (u, v) => {
+      const x = -28.24 + u*1.62, fold = Math.sin(u*19 + Math.sin(u*7)*2)
+      if (v < .45) return [x, 2.33 + .05*Math.sin(u*13 + v*17) + .04*fold*v - (u > .9 ? (u - .9)*.6 : 0), -9.3 + v/.45*1.82]
+      const d = (v - .45)/.55, hem = .34 + .62*u + .2*Math.sin(u*10.5) - (u < .12 ? .26 : 0)
+      return [x + .09*d*Math.sin(u*23), 2.33 - d*(2.33 - hem), -7.48 + .11*d*(.4 + fold) + .05*Math.sin(d*3.14)]
+    }, 0x34493c)
+    cloth(14, 8, (u, v) => [-28.2 - .07*v*(1 + Math.sin(u*17)), 2.33 - v*(1.55 + .25*Math.sin(u*9)), -9.3 + u*1.82], 0x2b3d32)
+    run('wool', [[-28.3, 1.5, -7.6], [-27.7, 1.66, -7.3], [-27, 1.5, -7.33], [-26.6, 1.72, -7.45], [-26.5, 2.36, -7.6], [-26.55, 2.36, -9.3]], .028, 0x9a7a48)
+
+    // Her spare blade, slung across both crates on chocks: the shape that says what this deck is for.
+    const spare = blade().scale(.37, .27, .27).rotateX(-.16).rotateZ(-.2).translate(-28.15, 2.93, -8.55)
+    spare.deleteAttribute('aSurf')
+    set('paint', spare, 0x3f7464)
+    const flange = new T.CylinderGeometry(.34, .34, .2, 20).rotateZ(Math.PI/2).rotateZ(-.2).translate(-27.42, 2.77, -8.55)
+    set('steel', flange, 0x6a665c)
+    for (let i = 0; i < 10; i++) {
+      const a = i*Math.PI/5
+      set('steel', new T.CylinderGeometry(.035, .035, .26, 6).rotateZ(Math.PI/2).translate(0, Math.cos(a)*.26, Math.sin(a)*.26).rotateZ(-.2).translate(-27.42, 2.77, -8.55), 0xb09a6a)
+    }
+    bx('wool', -27, 2.4, -8.55, .34, .22, .8, 0x6a4a2a, .12)
+    bx('wool', -24.6, 1.36, -8.5, .3, .42, .7, 0x6a4a2a, -.15)
+    for (const [x, top, foot] of [[-27, 2.98, 2.32], [-24.6, 2.45, 1.16]]) run('steel', [[x, foot, -7.98], [x + .03, top, -8.3], [x + .06, top, -8.8], [x + .03, foot, -9.12]], .022, 0x8a847a, 5)
+
+    // The watch board, propped where whoever came up last would see it.
+    bx('wool', -24.9, .62, -7.46, 1.66, 1.1, .07, 0x3a2a1c, .06)
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas')
+      c.width = 768
+      c.height = 496
+      const g = c.getContext?.('2d')
+      if (g) {
+        g.fillStyle = '#16201d'
+        g.fillRect(0, 0, 768, 496)
+        for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(180,195,185,${r()*.035})`; g.beginPath(); g.arc(r()*768, r()*496, 2 + r()*r()*30, 0, 7); g.fill() }
+        g.textBaseline = 'middle'
+        const write = (text, x, y, size, ink, align = /** @type {CanvasTextAlign} */ ('center')) => {
+          g.font = `bold ${size}px "Chalkboard SE", "Trebuchet MS", sans-serif`
+          g.fillStyle = ink
+          g.textAlign = align
+          g.fillText(text, x, y)
+        }
+        write('SHE STOPPED', 384, 72, 86, '#e8e2cc')
+        write('AT NINE', 384, 170, 86, '#ffc55a')
+        write('STAY WITH HER', 384, 272, 58, '#c9c4b0')
+        for (const [i, name] of ['Marek', 'Dee', 'Sol'].entries()) {
+          write(name, 60, 350 + i*52, 40, '#d9d2bc', 'left')
+          g.strokeStyle = '#e8e2cc'
+          g.lineWidth = 5
+          for (let k = 0; k < [13, 9, 6][i]; k++) {
+            const x = 230 + k*26 + Math.floor(k/5)*18, y = 350 + i*52
+            g.beginPath()
+            if (k % 5 === 4) { g.moveTo(x - 108, y + 14); g.lineTo(x - 8, y - 14) } else { g.moveTo(x, y - 19); g.lineTo(x - 4, y + 19) }
+            g.stroke()
+          }
+        }
+        const map = new T.CanvasTexture(c)
+        map.colorSpace = T.SRGBColorSpace
+        map.anisotropy = 8
+        const sign = new T.Mesh(new T.PlaneGeometry(1.56, 1.01), new T.MeshStandardMaterial({ color: 0xffffff, map, roughness: .34, metalness: .25 }))
+        sign.name = 'turbine watch board'
+        sign.rotation.y = .06
+        sign.position.set(-24.897, .62, -7.421)
+        group.add(sign)
+      }
+    }
+
+    // What they ate and worked with, left on the low crate and at its foot.
+    const flask = (x, y, z) => { set('paint', new T.CylinderGeometry(.085, .085, .36, 12).translate(x, y + .18, z), 0x8a2a1c); set('steel', new T.CylinderGeometry(.06, .07, .09, 12).translate(x, y + .405, z), 0xb0a890) }
+    flask(-25.55, 1.14, -8.05)
+    for (const [x, z] of [[-25.25, -7.95], [-25.0, -8.2]]) set('paint', new T.CylinderGeometry(.06, .05, .12, 12).translate(x, 1.2, z), 0xc8c2ae)
+    bx('wool', -24.25, 1.29, -8.05, .62, .3, .34, 0x5a4a2a, -.25)
+    set('wool', new T.TorusGeometry(.17, .025, 6, 14, Math.PI).rotateY(-.25).translate(-24.25, 1.44, -8.05), 0x2a2018)
+    // An air hose coiled on top and spilling over the corner.
+    for (let i = 0; i < 4; i++) set('paint', new T.TorusGeometry(.3 - i*.015, .033, 6, 28).rotateX(Math.PI/2).translate(-23.98 + i*.012, 1.17 + i*.045, -8.75), 0x7a1e16)
+    run('paint', [[-23.9, 1.3, -8.47], [-23.75, 1.2, -7.95], [-23.7, .7, -7.55], [-23.85, .06, -7.3], [-24.3, .04, -6.85], [-25.1, .04, -6.95], [-25.6, .04, -7.3]], .033, 0x7a1e16)
+    // The big spanner, taller than a child.
+    line('steel', [-25.95, .14, -7.33], [-26.05, 1.52, -7.55], .055, 0x8a867c, 8)
+    set('steel', new T.TorusGeometry(.17, .07, 8, 18, Math.PI*1.55).rotateZ(Math.PI*.72).translate(-26.065, 1.7, -7.58), 0x8a867c)
+    set('steel', new T.TorusGeometry(.1, .048, 6, 14).translate(-25.945, .12, -7.33), 0x8a867c)
+    // A spare coat on the board's corner, a helmet on the deck.
+    set('paint', new T.CylinderGeometry(.1, .24, .66, 9, 2).scale(1, 1, .4).rotateZ(-.08).translate(-24.02, .82, -7.4), 0xb8861c)
+    set('paint', new T.SphereGeometry(.17, 12, 7, 0, Math.PI*2, 0, Math.PI/2).translate(-25.8, .03, -6.9), 0xc8a018)
+    set('paint', new T.CylinderGeometry(.21, .21, .025, 14).translate(-25.8, .035, -6.9), 0xc8a018)
+
+    // Feed mains up the white face on the left, with the wheel someone has been trying.
+    for (const [y, radius, tint] of [[1.62, .2, 0x3f6a5a], [2.2, .13, 0x8a4a2a]]) {
+      line('paint', [-30.92, y, -7.6], [-30.92, y, -19.4], radius, tint, 14)
+      for (let z = -8.6; z > -19; z -= 2.1) line('steel', [-30.92, y, z], [-30.92, y, z - .12], radius*1.3, 0x55564f, 14)
+    }
+    for (const z of [-8, -11.4, -12.7]) bx('steel', -31.05, 1.1, z, .1, 2.3, .1, 0x3a3832)
+    run('paint', [[-30.92, 1.62, -12.55], [-30.9, 4.3, -12.72], [-31.2, 4.95, -12.72], [-33.4, 4.95, -12.74]], .17, 0x3f6a5a, 12)
+    set('paint', new T.TorusGeometry(.48, .05, 8, 32).rotateY(Math.PI/2).translate(-30.58, 1.62, -10.1), 0x9a2a1a)
+    for (let i = 0; i < 6; i++) { const a = i*Math.PI/3 + .2; line('paint', [-30.6, 1.62, -10.1], [-30.58, 1.62 + Math.cos(a)*.48, -10.1 + Math.sin(a)*.48], .025, 0x9a2a1a, 6) }
+    line('steel', [-30.92, 1.62, -10.1], [-30.55, 1.62, -10.1], .06, 0x8a847a, 8)
+
+    for (const [key, list] of Object.entries(bins)) {
+      const size = list.reduce((sum, [g]) => sum + g.attributes.position.count, 0)
+      const position = new Float32Array(size*3), normal = new Float32Array(size*3), uv = new Float32Array(size*2), tints = new Float32Array(size*3)
+      let at = 0
+      for (const [g, c] of list) {
+        position.set(g.attributes.position.array, at*3)
+        normal.set(g.attributes.normal.array, at*3)
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, at*2)
+        for (let i = 0; i < g.attributes.position.count; i++) tints.set(c, (at + i)*3)
+        at += g.attributes.position.count
+        g.dispose()
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(position, 3))
+      g.setAttribute('normal', new T.BufferAttribute(normal, 3))
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+      g.setAttribute('color', new T.BufferAttribute(tints, 3))
+      const mesh = new T.Mesh(g, materials[key])
+      mesh.name = 'turbine watch ' + key
+      mesh.receiveShadow = true
+      group.add(mesh)
+    }
+  }
+
   // ---- how she moves ----
   // turn(n): the n-th beat of the player (ten wind her up), from plays/wind.js through group.userData.turn.
   let beats = 0, running = false, angle = 0, speed = 0, thrown = false, kick = 0, heat = .5

@@ -29,7 +29,7 @@ export const opening = [
     go('seam', 'Pull the paper from the torn lining', 'notebook', { set: { ledger: true } }),
     go('brass', 'Lift out the last lantern', 'postage', { set: { ledger: false } }),
   ], {
-    interaction: 'satchel', cue: 'horn', goal: 'Deliver the last lanterns.',
+    interaction: 'satchel', cue: 'horn', goal: 'Deliver your last two lanterns, then go home.',
     writing: ['COAT: RETURNS', 'TAG: the old woman’s name and photograph'],
     stage: [
       'open | insert:lantern | mara: carry-lantern, neutral, >door ; oldman: stand-with-hands-down, neutral, >door | cut: it swings against the yellow coat, then her back in the narrow lane; player walks 6 m to the one lit door',
@@ -47,7 +47,7 @@ export const opening = [
     ['Mara', 'Mum.'],
     ['Mara', 'That’s Voss on the poster. She still runs the city.'],
   ], step('look', 'Button her lantern inside your coat', 'wick'), {
-    cue: 'door', goal: 'Find out what Mum did.',
+    cue: 'door', goal: 'Find out what your mother did the night of the flood.',
     writing: ['ORDER: OPEN THE SEA GATE. Signed VOSS. Countersigned O. VENN.', TAG, BADGE, PAPER, POSTER],
     stage: [
       '0 | insert:order | mara: unfold-order-and-red-notebook, think, >order | cut: the two signatures fill the frame',
@@ -62,7 +62,7 @@ export const opening = [
     ['Mara', 'They said she opened the gate on her own.'],
     ['Mara', 'That’s Voss on the poster. She still runs the city.'],
   ], step('turn', 'Button her lantern inside your coat', 'wick'), {
-    cue: 'door', goal: 'Find out what Mum did.',
+    cue: 'door', goal: 'Find out what your mother did the night of the flood.',
     writing: [TAG, BADGE, PAPER, POSTER],
     stage: [
       '0 | insert:lantern | mara: lift-lantern-turn-tag, neutral, >tag | cut: she reads the tag',
@@ -84,7 +84,9 @@ export const opening = [
     go('listen', 'Play it. See what Mum saw.', 'recording', { hint: 'You watch it once. Then only a trickle is left.', set: { light: 'played' } }),
     go('keep', 'Keep it sealed. Save it for the engine.', 'sealed', { hint: 'Full power for later. Nobody sees it tonight.', set: { light: 'sealed' } }),
   ], {
-    prompt: 'Mum’s last ninety seconds', interaction: 'lantern', cue: 'horn', goal: 'Find out what Mum did.',
+    prompt: 'Mum’s last ninety seconds', interaction: 'lantern', cue: 'horn', goal: 'Get to high ground. The sea wall breaks at two.',
+    // line, goal: what she wants changes when her brother rings
+    later: [4, 'Stop your brother Teo opening the sea gate.'],
     writing: ['CLOCK TOWER: a red wedge ending at 2:00, and a painted flood mark', 'PHOTO: two children at a toy ship’s wheel, a woman with a red pencil behind her ear', 'SWITCH: TEO in crayon, and a child’s drawing of the sea gate’s red wheel', 'ORDER on the gate rail: signed VOSS'],
     stage: [
       'open | cu:mara | mara: snap-head-up, fear, >sky | cut: a siren; every lamp in the lane flickers',
@@ -109,7 +111,7 @@ export const opening = [
     ['Voss', 'Please.'],
     ['Mum', 'Teo. Mara. Wake up.'],
   ], step('return', 'Come back to Sil', 'wake'), {
-    cue: 'lantern', goal: 'Watch what Mum saw.',
+    cue: 'lantern', goal: 'Nine years ago. You see through your mother’s eyes.',
     writing: ['BOARD by the wheel: OPEN = water goes to our street, not the hill', 'ARROW painted on the floor from the wheel toward the street window'],
     stage: [
       'open | pov:oda | match cut through the light; a ring of 90 marks starts to empty; Mum’s hands (red pencil in the fingers) are the player’s hands; player looks',
@@ -127,7 +129,7 @@ export const opening = [
     ['Teo', 'Did you find out?'],
     ['Mara', 'Not yet. Don’t touch that wheel. I’m coming.'],
   ], step('deck', 'Go up to Sil at the wheel', 'wake'), {
-    goal: 'Get to Teo before he opens the gate.',
+    goal: 'Get to your brother Teo before he opens the sea gate.',
     stage: [
       '0 | insert:engine | mara: plug-nothing-pull-lantern-back-into-coat, grief, >lantern | the socket stays empty; Mum’s tag swings on the sealed lantern',
       '0 | cu:teo | teo: wait-hand-on-wheel, worry, >radio',
@@ -144,7 +146,7 @@ export const opening = [
     go('ours', 'Take Sil’s hand. Go her way.', 'home', { bond: { sil: 1 }, hint: 'Back channels. You trust her with the crossing.' }),
     go('job', 'Sign her boat over to the city', 'uniform', { bond: { sil: -1 }, hint: 'The lit main channel. Her boat’s the city’s till morning.' }),
   ], {
-    cue: 'horn', goal: 'Get to Teo. The sea wall breaks at two.',
+    cue: 'horn', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     writing: ['CLOCK TOWER behind her: 1:10', 'SLIP: CITY REQUISITION, M. VENN'],
     stage: [
       'open | cu:mara | mara: tuck-red-pencil-behind-ear, grief, >window | cut: the pencil settles behind her ear',
@@ -160,7 +162,7 @@ export const opening = [
     ['Mara', 'I know. I put it there.', 'quince-home'],
     ['Sil', 'Radio’s yours, then. Wake the little boats.', 'quince-home'],
   ], step('band', 'Reach for the radio', 'call'), {
-    goal: 'Get to Teo. The sea wall breaks at two.',
+    goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | two:sil:mara | sil: steer-one-handed, warm, >mara ; mara: rest-hand-over-hers, tired, >water',
       '1 | cu:mara | mara: almost-smile, warm, >sil',
@@ -173,10 +175,10 @@ export const opening = [
     ['Mara', 'It’s only till morning.'],
     ['Sil', 'Go on, then. Call your fleet.', 'radio'],
   ], step('band', 'Reach for the radio', 'call'), {
-    goal: 'Get to Teo. The sea wall breaks at two.',
+    goal: 'Get to your brother Teo. The sea wall breaks at two.',
     writing: ['SLIP: CITY REQUISITION, M. VENN'],
     stage: [
-      '0 | insert:slip | mara: hand-over-slip, tired, >sil ; sil: take-slip, anger, >slip',
+      '0 | ots:sil:mara | mara: hand-over-slip, tired, >sil ; sil: take-slip, anger, >slip',
       '1 | two:sil:mara | sil: fold-slip-into-paper-boat, tired, >slip | she floats it in the drip tray; on: it spins',
       '2 | cu:sil | sil: point-at-radio-without-looking, anger, >wheel',
     ],
@@ -191,7 +193,7 @@ export const opening = [
     go('leave', 'Leave them with their families', 'quiet', { set: { fleet: false } }),
     go('miss', 'Lose the signal', 'static', { set: { fleet: false }, timeout: true }),
   ], {
-    seconds: 22, interaction: 'tuner', cue: 'radio', goal: 'Get to Teo. The sea wall breaks at two.',
+    seconds: 22, interaction: 'tuner', cue: 'radio', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     writing: ['DIAL: 6420 in grease pencil'],
     stage: [
       '0 | insert:radio | sil: point-at-dial, neutral, >radio',
@@ -204,7 +206,7 @@ export const opening = [
     ['Mara', 'This is Sil’s boat. We need anything that floats.', 'sil-helm'],
     ['Woman', 'I’ve got a bathtub and a paddle. Count me in.', 'sil'],
   ], step('moor', 'Steer for the market', 'passage'), {
-    cue: 'radio', goal: 'Get to Teo. The sea wall breaks at two.',
+    cue: 'radio', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | cu:mara | mara: speak-into-handset, nervous, >window',
       '1 | wide:water | six lamps swing toward us one after another ; woman: paddle-bathtub, neutral, >boat',
@@ -217,7 +219,7 @@ export const opening = [
     ['Sil', 'Fair enough. Just you and me.', 'sil-helm'],
     ['Mara', 'Look. Every one of them’s heading up the hill.', 'ferry'],
   ], step('moor', 'Steer for the market', 'passage'), {
-    goal: 'Get to Teo. The sea wall breaks at two.',
+    goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | cu:mara | mara: hang-up-handset, tired, >radio',
       '1 | two:sil:mara | sil: nod-without-turning, neutral, >water',
@@ -230,7 +232,7 @@ export const opening = [
     ['Mara', 'Say again? Did anyone get that?'],
     ['Sil', 'Gone. Their lamps are going out.', 'ferry'],
   ], step('moor', 'Steer for the market', 'passage'), {
-    cue: 'radio', goal: 'Get to Teo. The sea wall breaks at two.',
+    cue: 'radio', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | insert:radio | the bridge’s iron passes overhead and cuts the voice in two',
       '1 | cu:mara | mara: shout-into-handset, fear, >radio',
@@ -245,7 +247,7 @@ export const opening = [
     go('clear', 'Steer between the lamps', 'mooring'),
     go('ground', 'Cut across the wires', 'cables'),
   ], {
-    interaction: 'harbor', goal: 'Get to Teo. The sea wall breaks at two.',
+    interaction: 'harbor', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | two:sil:mara | sil: step-back-from-wheel-offer-it, worry, >mara ; mara: take-wheel, nervous, >water',
       '1 | ots:mara | sil: point-ahead, worry, >lamps | player steers; turn = hold left or right',
@@ -289,8 +291,7 @@ export const opening = [
     seconds: 14, interaction: 'bell', cue: 'splash', goal: 'Get the market off the ground floor. Then Teo.',
     writing: ['SIGN on the turnstiles: PULL BELL, GATES OPEN', 'CLOCK on the market wall: 1:18'],
     stage: [
-      'open | wide:market | townsfolk: queue-at-locked-turnstiles, fear, >gates',
-      '0 | insert:turnstiles | watchman: count-coins-with-shaking-hands, nervous, >stairs | cut: a chain and padlock wound through the turnstiles',
+      '0 | medium:watchman | watchman: count-coins-with-shaking-hands, nervous, >stairs ; townsfolk: queue-at-locked-turnstiles, fear, >gates | cut: a chain and padlock wound through the turnstiles',
       '1 | insert:roofpost | sil: grab-mara-arm, worry, >rope ; townsfolk: shove-at-locked-turnstiles, fear, >gates | cut: the cracked roof post shakes with every shove of the queue',
       '2 | two:watchman:mara | watchman: hold-both-hands-up, fear, >mara ; mara: hand-on-rope, think, >watchman | rope or wait: two things',
       '3 | low:boots | a crack in the floor, black water runs under her boots',
@@ -302,7 +303,7 @@ export const opening = [
     ['Girl', 'That’s my dad under there. Why couldn’t you wait?'],
     ['Mara', 'Everyone’s up. Keep climbing. Don’t look down.'],
   ], step('phone', 'Answer the city telephone', 'little'), {
-    cue: 'door', goal: 'Get to Teo. The sea wall breaks at two.',
+    cue: 'door', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | wide:stairs | townsfolk: rush-up-stairs, fear, >top | gates fold back ; sil: steady-old-woman, warm, >woman',
       '1 | cu:girl | watchman: lie-with-broom-splint, grief, >roof ; girl: kneel-by-him, anger, >mara ; mara: stand-still, grief, >girl',
@@ -315,7 +316,7 @@ export const opening = [
     ['Sil', 'Stall’s jammed the gate. We’ll fetch them with boats.', 'sil'],
     ['Watchman', 'Here. Supper. No, put your money away.'],
   ], step('phone', 'Answer the city telephone', 'little'), {
-    goal: 'Get to Teo. The sea wall breaks at two.',
+    goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | medium:watchman | families: file-up-two-abreast, worry, >stairs',
       '1 | two:sil:mara | a floating stall wedges in the turnstiles ; sil: climb-toward-roof, worry, >roof',
@@ -328,7 +329,7 @@ export const opening = [
     ['Mara', 'I’m all right. The gate’s still locked.'],
     ['Sil', 'Everyone up on the roof. Up!', 'sil'],
   ], step('phone', 'Answer the city telephone', 'little'), {
-    cue: 'splash', goal: 'Get to Teo. The sea wall breaks at two.',
+    cue: 'splash', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       'open | underwater | the rope snaps up into the rafters; a sheet of water rolls her under a stall',
       '0 | low:sil | sil: reach-down-into-water, fear, >mara ; mara: grab-hand, fear, >sil | player holds: take her hand',
@@ -414,7 +415,7 @@ export const opening = [
     goal: 'Make Director Voss tell you why.',
     writing: ['TAGS: 12 names under DUTY TONIGHT', 'TAG BACK: RELEASED FROM DUTY. SIGNED ______'],
     stage: [
-      '0 | insert:tag | mara: slam-tag-on-desk, anger, >voss',
+      '0 | insert:tags | mara: slam-tag-on-desk, anger, >voss',
       '1 | cu:voss | voss: turn-the-tag-over, tired, >tag',
       '2 | ots:mara | mara: lean-on-desk, anger, >voss',
       '3 | insert:hands | voss: uncap-pen-and-sign, worry, >tag ; mara: sign-after-her, anger, >tag | on: the back of the tag under the pen: RELEASED FROM DUTY. SIGNED ______',

@@ -476,7 +476,7 @@ test('a task lamp is a target for a resting hand, only while a throw at it is as
   }
   run.state.deed.verb = 'far'
   events = [{ type: 'burst', hand: 'right', tier: 'lance', charge: .8, aim: lamp, t: now, by: 'lock' }]
-  view = run.update(.05, now += 50)
+  view = run.update(.05, now + 50)
   assert.equal(run.state.deed.done, 1)
   assert.equal(view.teach, '')
   assert.deepEqual(run.save.learned.filter(g => g !== 'window'), ['lock'])

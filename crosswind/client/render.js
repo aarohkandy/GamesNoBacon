@@ -182,12 +182,14 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     // Far bodies and far guns sit on the mirror's and shadow's layers: draw them here too, or their
     // first drawing is the first distant man of the match.
     camera.layers.enable(2)
-    const was = [], empty = [], casters = []
+    const was = [], empty = [], dry = [], casters = []
     for (const root of [scene, overlay]) root.traverse((/** @type {any} */ o) => {
       // Lights keep their state: their number is compiled into every material.
       if ("isLight" in o) return
       // The renderer skips an empty batch, shader and all, so each holds one for this frame.
       if (o.isInstancedMesh && !o.count) empty.push(o), o.count = 1
+      // The same for tracers, dust and rain, or their pipeline is made at the first shot of the match.
+      if (o.geometry?.isInstancedBufferGeometry && !o.geometry.instanceCount) dry.push(o.geometry), o.geometry.instanceCount = 1
       if (o.isMesh && o.castShadow && root === scene) casters.push(o)
       was.push([o, o.visible, o.frustumCulled])
       o.visible = true
@@ -254,6 +256,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       o.frustumCulled = culled
     }
     for (const o of empty) o.count = 0
+    for (const g of dry) g.instanceCount = 0
     caps.clear(), bared.clear()
     // Once more as a match shows it, so the kept shadow picture settles behind the loading screen.
     camera.layers.disable(2)

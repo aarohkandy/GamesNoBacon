@@ -56,7 +56,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     stand(-.98, 1.28, -.46, .52, .38, has('TAGS:'), { match: /^TAGS:/, draw: (g, w, h) => {
       g.fillStyle = '#3a2a1a'; g.fillRect(0, 0, w, h);
       words(g, 'DUTY TONIGHT', w * .05, h * .02, w * .9, h * .2, { color: '#eee6d0' });
-      const names = ['HOBB', 'FERROW', 'NESS', 'CALDER', 'ORLEY', 'VAIZEY', 'BARLOW', 'QUELL', 'MARSH', 'TANE', 'LISLE', 'VENN, M.'];
+      const names = ['HOBB', 'FERROW', 'NESS', 'CALDER', 'ORLEY', 'VAIZEY', 'BARLOW', 'QUELL', 'MARSH', 'TANE', 'LISLE', 'VENN, T.'];
       names.forEach((n, i) => {
         const x = w * (.05 + (i % 4) * .235), y = h * (.26 + Math.floor(i / 4) * .245);
         g.fillStyle = '#b08a46'; g.beginPath(); g.arc(x + w * .1, y, w * .012, 0, 7); g.fill();
@@ -72,6 +72,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     } });
     prop(b => rod(b, 'tar', [-.14, DESK + .012, .3], [-.22, DESK + .022, .34], .007), ['advance-tag']);
     at('tag', -.3, DESK, .25, ['advance-tag']);
+    at('tags', -.98, 1.28, -.44, ['advance-tag']);
     at('hands', -.3, DESK + .03, .25);
 
     // ---------- Nell's envelope, the notes counted out of the drawer ----------

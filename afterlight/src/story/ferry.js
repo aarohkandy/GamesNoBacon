@@ -57,6 +57,7 @@ const castOff = [
   ], {
     writing: ['GREASE-PENCIL LINE on the glass, level with the highest lamp'],
     stage: [
+      '0 | cu:sil | sil: small-smile, warm, >mara',
       '1 | insert:glass | sil: draw-line-on-window, worry, >glass',
       '2 | cu:mara | mara: small-smile, warm, >sil',
       '3 | two:sil:mara | sil: hold-out-both-hands-palm-up, grief, >mara | two promises in two hands',
@@ -266,8 +267,7 @@ const baths = [
   ], {
     writing: ['WINCH: FIT ONE SEALED LIGHT'],
     stage: [
-      'open | wide:basin | the ward barge comes free in black mud; the chain still bars the basin',
-      '0 | insert:winch | sil: slap-winch-housing, worry, >mara',
+      '0 | medium:sil | sil: slap-winch-housing, worry, >mara | the ward barge comes free in black mud; the chain still bars the basin',
       '1 | insert:lantern | mara: hold-mums-lantern-to-winch, grief, >winch',
       '2 | insert:radio | teo: grip-radio, worry, >radio',
     ],

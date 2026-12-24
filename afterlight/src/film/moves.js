@@ -78,8 +78,8 @@ export const moves = {
   'ferry-count':{2:W_B()},
   'pump-span':{0:OVER_SIL(), 2:OVER_SIL()}, 'pump-tow':{0:OVER_SIL(), 1:OVER_TEO(), 2:OVER_SIL()}, 'ferry-bridge':{open:OVER_SIL(), 2:OVER_MARA()},
   // the signal tower: from above her shoulder, the red lamp and the mic, the whole port in streets below
-  'spire-entry':{open:TOWER()}, 'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
-  'spire-calls':{3:TOWER()}, 'spire-bells':{0:TOWER()},
+  'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
+  'spire-bells':{0:TOWER()},
   // down the aisle, dead centre
   archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9),
     // behind Mara's cheek: them against the flames
@@ -97,12 +97,10 @@ export const moves = {
   quiet:{0:WH_RADIO(1), 1:WH_ROOM(2), 2:WH_HELM(1.5)},
   static:{1:WH_RADIO(2.5), 2:WH_HELM(1)},
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
-  'ferry-promise':{0:WH_ROOM(1.5), 1:WH_OUT(), 2:WH_OUT(), 3:WH_OUT()},
+  'ferry-promise':{1:WH_OUT(), 2:WH_OUT(), 3:WH_OUT()},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
   // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
   stairs:{
-    // bulbs converging on the gate, the white stairs behind it
-    open:move(still([.3, 1.1, 5.4], [.2, 1.75, -3.75]), still([.26, 1.1, 4.9], [.2, 1.78, -3.75]), 24, 9, {bare:true, hide:['mara', 'sil', 'watchman']}),
     // "the water is in the street": low over it, a lantern adrift and the lamps standing in it
     // she and Sil come to the gate; seen from the stair side, the chain across in front of them
     3:move(still([.02, 1.3, -5.15], [0, 1.3, -2.85]), still([.02, 1.3, -4.95], [0, 1.32, -2.85]), 24, 9, {hold:true, hide:['watchman'], stand:{mara:[.36, -2.85, -1.25], sil:[-.36, -2.85, 1.25]}}),
@@ -131,7 +129,6 @@ export function moveFor(nodeId, when) {
 const not = on => ({on, hold:true});
 export const about = {
   cables:{2:not('sil')},
-  wake:{0:not('sil')},
   // the gate wheel and the water (acts.js, drowning.js), and Mum's last words heard in the black after it
   recording:{3:{hold:true}, 4:{hold:true}},
   'spire-needle':{0:not('ines'), choice:'ines'},

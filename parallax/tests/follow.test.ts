@@ -90,8 +90,8 @@ describe('follow window', () => {
     expect(f.next(W, H, 9000).box.w).toBe(W)
   })
 
-  it('at its widest it does not slide off one hand to give the other room', () => {
-    const f = createFollow(), first = settle(f, [body(640, 400, 370)]).box
+  it('at its widest it is the 4:3 middle, and does not slide off one hand to give the other room', () => {
+    const f = createFollow(), first = settle(f, [body(720, 400, 370)]).box
     expect(first).toEqual({ x: 160, y: 0, w: 960, h: 720 })
     f.hands([hand(1010, 420, 120)], 3100)
     expect(f.next(W, H, 3100).box).toEqual(first)

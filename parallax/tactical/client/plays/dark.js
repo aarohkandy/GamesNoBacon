@@ -1,7 +1,7 @@
 // Needle Lane, stop 2: the lamps go out. A closed fist is a torch: cloth, people and colour exist only where
 // it shines, and one of the shapes in it is a child. Men come on fast unseen and creep while you hold them in
 // the light; opening the fist throws. First one at a time, then two from two sides, then the child: she is warmed
-// by opening slowly, three times over, while more of them come. Light thrown at her passes by. Five blows and
+// by opening slowly, three times over, while more of them come. Light thrown at her passes by. Three blows and
 // they have what they came for: she runs, and the street stays dark.
 import { LINES } from '../places.js'
 import { setLampMask } from '../blackout-light.js'
@@ -11,7 +11,9 @@ export const at = { place: 'needle-lane', stop: 1 }
 const A = [-10, -14], B = [-12.7, -11.5], C = [-11.8, -13.8], CHILD = [-11, -12.4]
 // each wave comes a moment after the one before is down
 const ROUNDS = /** @type {number[][][][]} */ ([[[A], [B], [C]], [[A, B], [C, B], [A, B]]])
-const WARM = 3, BLOWS = 5
+const WARM = 3, BLOWS = 3
+// metres a second a man comes on unseen: one at a time, then two from two sides. In your light he creeps.
+const UNSEEN = [1.9, 1.5], SEEN = .25
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {
@@ -53,7 +55,7 @@ export function create(ctx) {
       }
       return warmth < WARM
     },
-    // His blow is the campaign's to answer; five of them and the night has gone against you here.
+    // His blow is the campaign's to answer; three of them and the night has gone against you here.
     hurt() {
       blows++
       return false
@@ -124,7 +126,7 @@ export function create(ctx) {
       for (const m of api.men) {
         const lit = held && off(m, held.aim) < 13
         if (lit) { seenFirst = true; m.jolt = Math.max(m.jolt, .05) }
-        if (Math.hypot(m.x - pose.x, m.z - pose.z) > 3.6) crew.lure(m.id, pose.x, pose.z, lit ? .25 : round === 1 ? 1 : .7)
+        if (Math.hypot(m.x - pose.x, m.z - pose.z) > 3.6) crew.lure(m.id, pose.x, pose.z, (lit ? SEEN : UNSEEN[round === 1 ? 0 : 1]) / (camera ? 1.25 : 1))
       }
       // She cannot be seen: you can hear her.
       if (c && !found && (sob -= dt) <= 0) { sob = 3.2; cry('cry', c) }

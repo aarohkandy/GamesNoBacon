@@ -106,25 +106,24 @@ const TOUCH = {look:'Tap', hold:'Press and hold', let:'Hold, then let go', turn:
   catch:'Tap as it reaches you', haul:'Hold while the wave falls. Let go as it rises', heavy:'Draw circles. Let go and it turns back'};
 const STEADY = {how:'Hold the mouse or Space, or circle it', touch:'Press and hold, or draw circles'};
 const touching = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const taught = kind => { try { return localStorage.getItem('afterlight.taught.' + kind) === '1'; } catch { return false; } };
-const learn = kind => { try { localStorage.setItem('afterlight.taught.' + kind, '1'); } catch { /* private window */ } };
 
 /**
  * One action on screen. onProgress(p, done, {down, flight, swell}) on every frame; onEvent(name) for what
  * happens to it: press, release, throw, miss, slip, slam, help, lost, nudge, giveup. onDone({by, slips})
  * once: by 'hand' when the player did it, 'story' when somebody else had to.
  */
-export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
+export function mountAct(screen, {kind, verb:short, what = '', steady = 0, reducedMotion = false,
   onProgress = /** @type {(p:number, done:boolean, state:{down:boolean, flight:number, swell:number}) => void} */ (() => {}),
   onEvent = /** @type {(name:string) => void} */ (() => {}),
   onDone = /** @type {(result:{by:'hand'|'story', slips:number}) => void} */ (() => {})}) {
+  const verb = what ? `${short} ${what}` : short;
   const root = document.createElement('button');
   root.type = 'button';
   root.className = 'act';
   root.dataset.kind = kind;
   const how = steady ? (touching() ? STEADY.touch : STEADY.how) : (touching() ? TOUCH : HOW)[kind];
   root.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg>
-    <span class="verb">${verb}</span><small${taught(kind) ? ' hidden' : ''}>${how}</small>`;
+    <span class="verb">${verb}</span><small>${how}</small>`;
   const picture = onProgress; // a picture that throws does not hold the story
   onProgress = (...args) => { try { picture(...args); } catch (error) { console.warn('Afterlight action picture', error); } };
   screen.append(root);
@@ -140,7 +139,6 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
   const finish = by => {
     if (done) return;
     done = true;
-    if (by === 'hand') learn(kind);
     onProgress(1, true, {down:false, flight:1, swell:0});
     root.classList.add('done');
     abort.abort();

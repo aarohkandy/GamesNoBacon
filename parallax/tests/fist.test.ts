@@ -127,6 +127,18 @@ describe('lock and go', () => {
   })
 })
 
+describe('what a throw can hit', () => {
+  const TAN = Math.tan(36 * Math.PI / 180)
+  const aimAt = (x: number, y: number) => { const yaw = Math.atan((x * 2 - 1) * TAN * 16 / 9); return { yaw, pitch: Math.atan((1 - y * 2) * TAN * Math.cos(yaw)) } }
+  const thrown = (at: number, target: number) => bursts(run(snap(at, 60, { x: .66, y: .55 }), at + 500, { options: { targets: () => [aimAt(target, .55)] }, detector: createFistDetector({ targets: () => [aimAt(target, .55)], config: { lockMs: 0 } }) }).events)
+
+  it('fires a quick throw at something, and with nothing there wants a fist held half a second', () => {
+    expect(thrown(600, .66)).toHaveLength(1)
+    expect(thrown(600, .2)).toHaveLength(0)
+    expect(thrown(1100, .2)).toHaveLength(1)
+  })
+})
+
 describe('fist bursts', () => {
   it('fires every snap on the second open frame at 30 fps', () => {
     const r = measureSnaps(30, 100, { jitter: 4 })

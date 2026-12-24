@@ -32,6 +32,10 @@ export const FIST = {
   fingerOpen: 1.5, fingerRise: .4,
   // and what the rules let through is put to the learned gate (throw-gate.ts). 0 turns it off.
   gate: .5,
+  // Where the game says what can be hit (options.targets), the judge is asked for much more: a throw with one of
+  // those within throwReach hand sizes of where the fist was needs throwGate, and one with nothing there must be
+  // unmistakable: a fist held openMs and openGate. (A resting hand, lock and go below, is the easy way to shoot.)
+  throwReach: 1.5, throwGate: .93, openMs: 500, openGate: .97,
   // a throw is motion. One frame with the fist opening fast (or the hand rushing at the camera) lights the
   // palm; the next frame confirms the shot, or takes it back.
   windupRise: .22, windupStep: .18, windupGrow: 1.18,
@@ -65,7 +69,10 @@ export const FIST = {
   // give
   giveDeg: 10, giveRise: .30, giveWindow: 170,
   // both fists
-  joinDist: 1.7, joinGrace: 1500, joinGap: 200,  // palms this many hand sizes apart or closer
+  joinDist: 1.7, joinGrace: 600, joinGap: 200,  // palms this many hand sizes apart or closer
+  // Talking hands come together too: held this long (ms), and two hands flying out of one fist are both wide open
+  // and much the same size (smallest over largest).
+  joinMs: 1100, bigOpen: 1.7, bigSame: .6,
   // shield
   // a shield is a flat upright palm held still in the upper two thirds, with no fist just before. Below the
   // middle it must have been lifted there just now: a hand that has simply been resting is not a shield.
@@ -74,9 +81,9 @@ export const FIST = {
   // Lock and go: an open hand resting on something it can hit (options.targets) sends its light there by itself,
   // with no fast movement for the camera to catch. Closing the hand holds fire. Lengths are the player's own hand
   // sizes (wrist to knuckle), so it is the same near and far. lockMs 0 turns it off.
-  lockMs: 450, lockReach: 1, lockSpeed: .8,   // ms of rest · hand sizes from it · hand sizes a second still "resting"
+  lockMs: 600, lockReach: .8, lockSpeed: .8,   // ms of rest · hand sizes from it · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
-  lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  lockOpen: 1.6, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
   lockY: .8, lockLeave: .6,                  // palm height it may rest at · hand sizes it moves before it can fire again
   // lean, in shoulder widths
   leanOn: .28, leanOff: .18, leanStill: .15, leanDrift: 4, poseLost: 700,
@@ -245,7 +252,7 @@ function createTrack(side: Side, cfg: FistConfig) {
     recent: [] as { t: number; o: number; curled: number; max: number }[],  // the last fistMs of real frames
     glances: [] as Glance[],                                               // the last half second, for the gate
     fingers: [] as number[],                                               // each finger's openness in the fist
-    fist: [] as number[], fistX: 0, fistS: 0, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
+    fist: [] as number[], fistX: 0, fistS: 0, fistSpot: { x: 0, y: 0, S: 1 }, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
     prev: 9, armedAt: -1, low: 9, lowAt: 0, limboAt: -1, giving: false,
     lockFrom: -1, lockSeen: 0, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
     spent: null as { x: number; y: number } | null,                        // where this hand last fired from
@@ -325,12 +332,20 @@ export function createFistDetector(options: FistOptions = {}) {
     return { yaw: snapped.yaw, pitch: snapped.pitch }
   }
 
-  /** The last word on a throw. Only real tracker points (which come with 3D ones) can be judged. */
+  /** The last word on a throw. Only real tracker points (which come with 3D ones) can be judged. A big one has
+   *  its own proof, the two fists held together. */
   function passes(track: Track, t: number) {
-    if (!cfg.gate || !track.seen!.joints) return true
+    let least = cfg.gate
+    if (options.targets && cfg.throwReach && !bigArmed(t)) {
+      const { x, y, S } = track.fistSpot
+      if (options.targets().some(target => reach(target, x, y, S, track.aspect) <= cfg.throwReach)) least = cfg.throwGate
+      else if (track.fistAt - track.armedAt < cfg.openMs) return false
+      else least = cfg.openGate
+    }
+    if (!least || !track.seen!.joints) return true
     const features = throwFeatures(track.glances, (t - track.armedAt) / 1000)
     options.judged?.({ t, hand: track.side, features })
-    return throwScore(features) >= cfg.gate
+    return throwScore(features) >= least
   }
 
   function burst(track: Track, t: number) {
@@ -343,7 +358,7 @@ export function createFistDetector(options: FistOptions = {}) {
     disarm(track)
   }
 
-  const bigArmed = (t: number) => joinStart >= 0 && t <= joinedUntil && t - joinStart >= TIERS.big.min * 1000 && t >= bigReady
+  const bigArmed = (t: number) => joinStart >= 0 && t <= joinedUntil && t - joinStart >= cfg.joinMs && t >= bigReady
   function big(t: number) {
     const sides = [tracks.left, tracks.right].filter((x): x is Track => !!x)
     const aims = sides.map(track => shotAim(track))
@@ -489,6 +504,7 @@ export function createFistDetector(options: FistOptions = {}) {
         track.low = median(track.fist)
         track.fingers = [...seen.ratios]
         track.fistAim = track.aim
+        track.fistSpot = { x: track.spot.x, y: track.spot.y, S: seen.S }
         track.lows.push({ t, o })
         out.push({ type: 'close', hand: track.side, aim: track.aim, t })
       }
@@ -510,6 +526,7 @@ export function createFistDetector(options: FistOptions = {}) {
       if (o <= Math.min(level + .12, th.closed)) {
         track.fistAt = t
         track.fistAim = track.aim
+        track.fistSpot = { x: track.spot.x, y: track.spot.y, S: seen.S }
         track.fingers = track.fingers.map((v, i) => v + .35 * (seen.ratios[i] - v))
         track.fist.push(o)
         if (track.fist.length > 30) track.fist.shift()
@@ -643,8 +660,8 @@ export function createFistDetector(options: FistOptions = {}) {
     // Fists pressed together are often seen as a single fist. Two open hands flying apart from it is the big one.
     const armed = [tracks.left, tracks.right].filter((x): x is Track => !!x && x.armedAt >= 0)
     const other = armed.length === 1 ? tracks[armed[0].side === 'left' ? 'right' : 'left'] : null
-    if (armed.length === 1 && !(other && t - other.t <= cfg.joinGap && t - other.born > cfg.joinGap) && all.length === 2 && all.every(s => s.o >= th.open) &&
-        t >= bigReady && t - armed[0].armedAt >= TIERS.big.min * 1000) {
+    if (armed.length === 1 && !(other && t - other.t <= cfg.joinGap && t - other.born > cfg.joinGap) && all.length === 2 && all.every(s => s.o >= cfg.bigOpen) && Math.min(all[0].S, all[1].S) >= cfg.bigSame * Math.max(all[0].S, all[1].S) &&
+        t >= bigReady && t - armed[0].armedAt >= cfg.joinMs) {
       const { fistX, seen: from } = armed[0], [a, b] = all
       // one to each side of where the one fist was made
       if (Math.abs(1 - fistX / aspect - .5) < .2 && (a.palm.x - fistX) * (b.palm.x - fistX) < 0 &&
@@ -804,7 +821,7 @@ export function createFistDetector(options: FistOptions = {}) {
     }
 
     // merged hands read as one and may not match either track
-    merged = bigArmed(t) && all.some(s => s.o >= th.open) ? merged + 1 : 0
+    merged = bigArmed(t) && all.length && all.every(s => s.o >= th.open) ? merged + 1 : 0
     if (merged >= 2) big(t)
     return out
   }

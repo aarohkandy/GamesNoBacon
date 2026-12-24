@@ -494,6 +494,205 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   // None of these is worth drawing a second time for the wet deck's mirror.
   for (const o of [...bolts, ...answer, ...group.children.filter(o => /port (smoke|rain|flags|lantern)/.test(o.name) || (o.name === 'card' && o.position.y > 5))]) o.userData.skipDeckReflection = true
 
+  // ---- the harbour corner the last stop faces: the board of boats still out, and the people waiting for one ----
+  // In meshes of its own, so the ship's shared batches (and their baked light) stay as they are.
+  {
+    let seed = 977
+    const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0)/4294967296
+    const bins = { wool: [], steel: [], paint: [] }, color = new T.Color(), up = new T.Vector3(0, 1, 0)
+    const put = (key, geometry, tint) => {
+      const g = geometry.index ? geometry.toNonIndexed() : geometry
+      color.set(tint)
+      bins[key].push([g, color.toArray()])
+    }
+    const bx = (key, x, y, z, w, h, d, tint, turn = 0, roll = 0) => put(key, new T.BoxGeometry(w, h, d).rotateX(roll).rotateY(turn).translate(x, y, z), tint)
+    const line = (key, a, b, radius, tint, sides = 5) => {
+      const from = new T.Vector3(...a), way = new T.Vector3(...b).sub(from)
+      put(key, new T.CylinderGeometry(radius, radius, way.length(), sides, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, way.clone().normalize()))
+        .translate(a[0] + way.x/2, a[1] + way.y/2, a[2] + way.z/2), tint)
+    }
+
+    // The board on two tarred posts, a weather hood over it.
+    for (const z of [-9.15, -14.45]) {
+      bx('wool', 12.45, 2.9, z, .24, 5.8, .24, 0x3a2a1c)
+      line('wool', [12.45, 2.3, z], [12.45, 3.3, z + (z > -11 ? -.75 : .75)], .07, 0x3a2a1c)
+      bx('steel', 12.45, .12, z, .5, .24, .5, 0x2a2826)
+    }
+    bx('wool', 12.4, 4.5, -11.8, .12, 2.36, 5.1, 0x2c2016)
+    bx('wool', 12.62, 5.86, -11.8, .7, .09, 5.9, 0x241a12)
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas')
+      c.width = 1024
+      c.height = 456
+      const g = c.getContext?.('2d')
+      if (g) {
+        g.fillStyle = '#14201f'
+        g.fillRect(0, 0, 1024, 456)
+        for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(170,190,180,${r()*.035})`; g.beginPath(); g.arc(r()*1024, r()*456, 2 + r()*r()*34, 0, 7); g.fill() }
+        g.textBaseline = 'middle'
+        const write = (text, x, y, size, ink, align = /** @type {CanvasTextAlign} */ ('left')) => {
+          g.font = `bold ${size}px "Chalkboard SE", "Trebuchet MS", sans-serif`
+          g.fillStyle = ink
+          g.textAlign = align
+          g.fillText(text, x, y)
+        }
+        const chalk = (x0, y0, x1, y1, width, ink) => { g.strokeStyle = ink; g.lineWidth = width; g.beginPath(); g.moveTo(x0, y0 + (r() - .5)*6); g.lineTo(x1, y1 + (r() - .5)*6); g.stroke() }
+        write('BOATS OUT TONIGHT', 512, 54, 70, '#d9d2bc', 'center')
+        chalk(60, 104, 964, 104, 6, '#8f8a78')
+        for (const [i, name] of ['KITTIWAKE', 'LITTLE ANN', 'SALTER'].entries()) {
+          const y = 150 + i*62
+          write(name, 70, y, 48, '#8d948a')
+          write('HOME', 954, y, 48, '#8d948a', 'right')
+          chalk(60, y + 3, 420, y - 4, 7, '#c9c4b0')
+        }
+        write('MORROW', 70, 376, 100, '#fff4d8')
+        write('?', 930, 376, 112, '#ffc55a', 'center')
+        g.strokeStyle = '#ffc55a'
+        g.lineWidth = 8
+        g.beginPath()
+        g.ellipse(270, 376, 245, 66, -.02, .3, 6.5)
+        g.stroke()
+        // One stroke for every hour somebody has waited.
+        for (let i = 0; i < 14; i++) { const x = 545 + i*22 + Math.floor(i/5)*16; if (i % 5 === 4) chalk(x - 92, 398, x - 4, 354, 6, '#e8e2cc'); else chalk(x, 350, x - 5, 402, 6, '#e8e2cc') }
+        const map = new T.CanvasTexture(c)
+        map.colorSpace = T.SRGBColorSpace
+        map.anisotropy = 8
+        const sign = new T.Mesh(new T.PlaneGeometry(4.9, 2.18), new T.MeshStandardMaterial({ color: 0xffffff, map, roughness: .34, metalness: .25 }))
+        sign.name = 'port boats board'
+        sign.rotation.y = Math.PI/2
+        sign.position.set(12.47, 4.5, -11.8)
+        group.add(sign)
+      }
+    }
+
+    // Nets hung up to dry, corks along the head rope.
+    const net = (x, z0, z1, top, drop, cols, rows) => {
+      const at = (i, j) => {
+        const u = i/cols, v = j/rows
+        return [x + .14*Math.sin(u*9 + v*3)*v, top - .22*Math.sin(u*Math.PI) - v*drop*(.68 + .32*Math.sin(u*7.3 + 1)*Math.sin(u*3.1)), z0 + (z1 - z0)*(u + .05*Math.sin(v*5 + u*8))]
+      }
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        line('wool', at(i, j), at(i + 1, j + 1), .014, 0x3c3020, 3)
+        line('wool', at(i + 1, j), at(i, j + 1), .014, 0x3c3020, 3)
+      }
+      for (let i = 0; i < cols; i++) {
+        line('wool', at(i, 0), at(i + 1, 0), .035, 0x6a5638)
+        if (i % 2 === 0) put('paint', new T.CylinderGeometry(.085, .085, .17, 8).rotateX(Math.PI/2).translate(...at(i + .5, 0)), 0xb8642a)
+      }
+    }
+    net(12.5, -7.15, -9.05, 3.5, 2.7, 9, 11)
+    net(12.45, -14.6, -17.6, 3.9, 2.5, 14, 10)
+    for (const [y, z] of [[2.5, -15.3], [1.9, -16.4], [2.9, -17]]) put('paint', new T.SphereGeometry(.2, 12, 8).translate(12.66, y, z), 0x2f6a5a)
+
+    // Lobster pots, stacked as they came off the last boat: none square to the next.
+    const pot = (x, y, z, turn) => {
+      const m = new T.Matrix4().makeRotationY(turn).setPosition(x, y, z)
+      const p = (a, b, c) => new T.Vector3(a, b, c).applyMatrix4(m).toArray()
+      for (const e of [-.3, .3]) line('wool', p(-.42, .03, e), p(.42, .03, e), .03, 0x5a4228)
+      for (const u of [-.42, -.14, .14, .42]) {
+        line('wool', p(u, .03, -.3), p(u, .03, .3), .03, 0x5a4228)
+        for (let k = 0; k < 6; k++) { const a = k*Math.PI/6, b = a + Math.PI/6; line('wool', p(u, .03 + Math.sin(a)*.34, Math.cos(a)*.3), p(u, .03 + Math.sin(b)*.34, Math.cos(b)*.3), .024, 0x7a5a34, 4) }
+      }
+      for (let k = 1; k < 6; k++) { const a = k*Math.PI/6; line('wool', p(-.42, .03 + Math.sin(a)*.34, Math.cos(a)*.3), p(.42, .03 + Math.sin(a)*.34, Math.cos(a)*.3), .012, 0x4a3a24, 3) }
+    }
+    for (const [x, y, z, turn] of [[12.75, 0, -15.95, 1.5], [12.7, 0, -16.7, 1.72], [12.85, 0, -17.5, 1.35], [12.7, .39, -16.3, 1.62], [12.75, .39, -17.15, 1.9], [12.72, .78, -16.65, 1.4],
+      [14, 1.5, -18.55, .3], [14.95, 1.5, -18.5, -.2], [14.45, 1.89, -18.6, .1], [12.7, 0, -7.45, 1.8]]) pot(x, y, z, turn)
+
+    // Their things on and round a bench: cases tied with cord, bundles, a child's red boat.
+    for (const z of [-9.9, -11.3]) bx('wool', 12.7, .22, z, .42, .44, .1, 0x3a2a1c)
+    bx('wool', 12.72, .48, -10.6, .5, .08, 1.75, 0x5a3e24)
+    bx('wool', 12.47, .86, -10.6, .08, .3, 1.75, 0x5a3e24)
+    const trunk = (x, y, z, w, h, d, turn, tint) => {
+      bx('paint', x, y + h/2, z, w, h, d, tint, turn)
+      for (const e of [-d*.27, d*.27]) bx('wool', x + e*Math.sin(turn), y + h/2, z + e*Math.cos(turn), w + .03, h + .03, .07, 0x2a1c10, turn)
+      put('steel', new T.TorusGeometry(.09, .018, 5, 12, Math.PI).rotateY(Math.PI/2 + turn).translate(x, y + h + .02, z), 0x2a2620)
+    }
+    trunk(12.7, .52, -10.15, .34, .36, .62, .12, 0x5a2a1a)
+    trunk(12.72, 0, -12.35, .5, .58, .9, -.14, 0x2c3a30)
+    trunk(12.7, .6, -12.3, .42, .32, .66, .2, 0x6a4a24)
+    trunk(12.75, 0, -13.2, .44, .4, .62, .35, 0x4a2418)
+    for (const [y, z, size, tint] of [[.7, -11.05, .2, 0x6a3a30], [.24, -13.75, .28, 0x41506a], [.2, -9.35, .22, 0x8a7a5a]]) {
+      put('wool', new T.SphereGeometry(size, 10, 7).scale(1, .82, 1.15).translate(12.78, y, z), tint)
+      put('wool', new T.ConeGeometry(size*.3, size*.55, 6).translate(12.78, y + size*.92, z), tint)
+    }
+    put('paint', new T.ConeGeometry(.11, .34, 4).rotateX(Math.PI/2).scale(1, .6, 1).translate(12.82, .59, -10.8), 0x9a241a)
+    line('paint', [12.82, .6, -10.8], [12.82, .86, -10.8], .008, 0x3a3020)
+    put('paint', new T.ConeGeometry(.09, .18, 3).scale(.15, 1, 1).translate(12.82, .77, -10.74), 0xd8d0b8)
+
+    // An admiralty anchor leant on the post, its chain run out on the deck.
+    line('steel', [13, .12, -14.95], [12.55, 2.05, -14.75], .085, 0x35302a, 8)
+    put('steel', new T.TorusGeometry(.66, .08, 8, 20, Math.PI*.9).rotateZ(Math.PI*1.05).rotateY(Math.PI/2).translate(13, .76, -14.95), 0x35302a)
+    line('steel', [12.62, 1.77, -15.3], [12.62, 1.77, -14.2], .06, 0x35302a, 8)
+    put('steel', new T.TorusGeometry(.17, .04, 6, 16).rotateY(Math.PI/2).translate(12.52, 2.2, -14.73), 0x35302a)
+    for (let i = 0; i < 22; i++) put('steel', new T.TorusGeometry(.085, .024, 4, 8).rotateX(i % 2 ? Math.PI/2 : .2).rotateY(Math.PI/2 + Math.sin(i*.4)*.7).translate(13.05 + Math.sin(i*.45)*.22, .05, -13.4 - i*.075), 0x3a342c)
+
+    // Oilskins and sou'westers hung on the house to the left, somebody's still dripping.
+    bx('wool', 17.55, 2.02, -6.79, 3, .14, .07, 0x3a2a1c)
+    for (const [x, tint, lean] of [[16.45, 0xb8861c, .05], [17.35, 0x23343c, -.03], [18.55, 0x8a2e1a, .08]]) {
+      put('paint', new T.CylinderGeometry(.19, .36, 1.08, 10, 3).scale(1, 1, .34).rotateZ(lean).translate(x, 1.38, -6.86), tint)
+      for (const side of [-1, 1]) line('paint', [x + side*.17, 1.86, -6.88], [x + side*.34 - lean, 1.08, -6.9], .075, tint, 7)
+      put('paint', new T.SphereGeometry(.17, 10, 6, 0, Math.PI*2, 0, Math.PI/2).translate(x, 2.08, -6.89), tint)
+      put('paint', new T.CylinderGeometry(.27, .28, .025, 14).rotateX(.35).translate(x, 2.07, -6.89), tint)
+      line('steel', [x, 2.02, -6.8], [x, 1.93, -6.88], .012, 0x6a665e)
+    }
+    for (const x of [17.8, 18.05]) {
+      put('paint', new T.CylinderGeometry(.09, .11, .46, 8).translate(x, .23, -6.85), 0x1a1c18)
+      bx('paint', x, .05, -6.95, .18, .1, .3, 0x1a1c18)
+    }
+
+    // Oars and a spare buoy on the house to the right.
+    for (const [a, b] of [[[17.1, .05, -15.02], [18.5, 3.1, -15.34]], [[18.55, .05, -15.02], [17.35, 3.15, -15.34]], [[16.75, .05, -15.02], [16.95, 3, -15.34]]]) {
+      line('wool', a, b, .045, 0x8a6a40, 6)
+      const way = new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
+      put('wool', new T.BoxGeometry(.2, .72, .05).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, way)).translate(a[0] + way.x*.5, a[1] + way.y*.5, a[2] + way.z*.5), 0x7a2a1a)
+    }
+    for (let q = 0; q < 8; q++) put('wool', new T.TorusGeometry(.38, .1, 10, 7, Math.PI/4).rotateZ(q*Math.PI/4).translate(18.6, 1.55, -15.2), q % 2 ? 0x8a1c12 : 0xc8c2b0)
+
+    // Signal pennants strung from the board out to both houses, snapping in the gale.
+    const cloth2 = flags.material, pennants = new T.InstancedMesh(flagShape, cloth2, 16), pole = new T.Object3D()
+    const tint = [0x9a2a1a, 0xc8b060, 0x2a5a6a, 0xd0c8b0, 0x6a2a4a]
+    let n = 0
+    for (const [a, b] of [[[12.5, 5.95, -9.15], [18.8, 5, -6.85]], [[12.5, 5.95, -14.45], [19, 4.9, -15.3]]]) {
+      const at = u => [a[0] + (b[0] - a[0])*u, a[1] + (b[1] - a[1])*u - .55*Math.sin(u*Math.PI), a[2] + (b[2] - a[2])*u]
+      for (let i = 0; i < 12; i++) line('wool', at(i/12), at((i + 1)/12), .014, 0x6a665e, 3)
+      for (let i = 0; i < 8; i++, n++) {
+        pole.position.set(...at((i + .5)/8.4))
+        pole.rotation.y = -.9 + r()*.4
+        pole.scale.set(.42 + r()*.14, .34, .5)
+        pole.updateMatrix()
+        pennants.setMatrixAt(n, pole.matrix)
+        pennants.setColorAt(n, color.set(tint[n % tint.length]))
+      }
+    }
+    pennants.name = 'port pennants flags'
+    pennants.frustumCulled = false
+    pennants.userData.skipDeckReflection = true
+    group.add(pennants)
+
+    for (const [key, list] of Object.entries(bins)) {
+      const size = list.reduce((sum, [g]) => sum + g.attributes.position.count, 0)
+      const position = new Float32Array(size*3), normal = new Float32Array(size*3), uv = new Float32Array(size*2), tints = new Float32Array(size*3)
+      let at = 0
+      for (const [g, c] of list) {
+        position.set(g.attributes.position.array, at*3)
+        normal.set(g.attributes.normal.array, at*3)
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, at*2)
+        for (let i = 0; i < g.attributes.position.count; i++) tints.set(c, (at + i)*3)
+        at += g.attributes.position.count
+        g.dispose()
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(position, 3))
+      g.setAttribute('normal', new T.BufferAttribute(normal, 3))
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+      g.setAttribute('color', new T.BufferAttribute(tints, 3))
+      const mesh = new T.Mesh(g, materials[key])
+      mesh.name = 'port corner ' + key
+      mesh.receiveShadow = true
+      group.add(mesh)
+    }
+  }
+
   let here = 0, next = 1, asked = -1, thrown = false, struck = 0, which = 0, thunder = -1, stopWas = -1
   const sky = () => {
     let top = root

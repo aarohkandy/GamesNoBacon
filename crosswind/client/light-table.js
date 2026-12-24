@@ -72,7 +72,10 @@ export const EDITS = {
     'sconce-16': BESIDE, 'sconce-11': BESIDE,
     // The gallery is fought end to end in dark coats: the pendants at its two end walls burn hard,
     // so that whoever stands in the middle of the room has a lit wall behind him.
-    'gallery-1': { power: 85 }, 'gallery-4': { power: 85 }, 'gallery-6': { power: 85 }
+    // The two over the middle of the room, which light that man's face, burn low. Tuesday runs every
+    // lamp at .3 and set the figure for the end walls.
+    'gallery-1': { power: 130 }, 'gallery-4': { power: 130 }, 'gallery-6': { power: 90 },
+    'gallery-2': { power: 18 }, 'gallery-5': { power: 18 }
   },
   cape: {}
 }

@@ -45,8 +45,7 @@ export const spire = [
     writing: ['THREE JACKS: RED KITCHENS, GREEN CALLS, BLACK GATES', 'ORDER under her wrist: the witness line is empty', 'CLOCK: 1:33',
       'WITH THE PINK RECEIPT ONLY: posted notice headed LIGHT THIEVES, three family names'],
     stage: [
-      'open | wide:tower | voss: unlock-the-microphone, tired, >mara',
-      '0 | two:voss:mara | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
+      '0 | medium:voss | voss: unlock-the-microphone, tired, >mara | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
       '1 | insert:jacks | voss: touch-each-wire-in-turn, worry, >mara',
       '2 | cu:mara | mara: wait, nervous, >clock',
       '3 | two:voss:mara | voss: rest-wrist-on-order, tired, >mara | three wires: three things',
@@ -142,7 +141,7 @@ export const spire = [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
     '1 | cu:mara | mara: write-on-window-in-grease-pencil, worry, >window',
     '2 | insert:market | porter: brace-shutter-with-back, fear, >water',
-    '3 | wide:stairs | patients crowd the stairs ; sil: point-up, fear, >stairs',
+    '3 | cu:sil | sil: point-up, fear, >stairs | patients crowd the stairs',
   ] }),
 
   scene('orders', 'Who gives the order', '01:45', 'spire', 'machine', [

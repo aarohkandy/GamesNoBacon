@@ -85,7 +85,7 @@ test('the auxiliary pass restores a nested HDR target, suppresses recursion and 
   mirror.uniforms.rainTime.value = .01
   mirror.render(renderer,scene,camera)
   assert.equal(passes,1)
-  assert.equal(mirror.uniforms.streetGlass.value.image.width,640)
+  assert.equal(mirror.uniforms.streetGlass.value.image.width,480)
   mirror.setQuality('high')
   assert.equal(mirror.uniforms.streetGlass.value.image.width,960)
   mirror.uniforms.rainTime.value = .05

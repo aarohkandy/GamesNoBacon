@@ -305,15 +305,15 @@ function header() {
   // where: said once as the place changes. When: always there.
   const key = node.place + node.time;
   if (key !== stamped.key) stamped = {key, at:performance.now()};
-  // what she is trying to do, until the player's first move in a scene; new words light up
+  // what she is trying to do, quieter after the player's first move in a scene; new words light up
   // (the walk on the quay says its own)
-  const goal = !game.ended && view !== 'walk' && view !== 'kept' && node.goal || '';
+  const goal = !game.ended && view !== 'walk' && view !== 'kept' && (node.later && game.line >= node.later[0] ? node.later[1] : node.goal) || '';
   if (goal && goal !== aim.text) aim = {text:goal, at:performance.now()};
   const age = seconds(stamped.at), fresh = seconds(aim.at);
   // the ending's own heading gives its place and hour
   hud.innerHTML = `<div class="where"${view === 'end' ? ' hidden' : ''}>
       <p class="stamp"><time>${node.time}</time>${age < 7 ? `<span style="animation-delay:-${age.toFixed(2)}s">${node.place}</span>` : ''}</p>
-      ${goal && touched !== node.id ? `<p class="goal${fresh < 2.6 ? ' new' : ''}" style="animation-delay:-${fresh.toFixed(2)}s">${goal}</p>` : ''}
+      ${goal ? `<p class="goal${touched === node.id ? ' gone' : fresh < 2.6 ? ' new' : ''}" style="animation-delay:-${fresh.toFixed(2)}s">${goal}</p>` : ''}
     </div>
     <button class="pause-mark" data-do="pause" title="Pause (Esc)" aria-label="Pause (Esc)"><i></i><i></i></button>`;
 }
@@ -387,7 +387,8 @@ function menu() {
   const caption = game.ended ? game.node.title : `${num(game.node.chapter)} &nbsp; ${chapters[game.node.chapter]}`;
   screen.innerHTML = `<div class="title-block">
     <div class="wordmark"><div class="badge">${mark}</div><h1>Afterlight</h1>
-       <div class="rule"><i></i></div></div>
+       <div class="rule"><i></i></div>
+       <p class="premise">One night in a flooding city. You are Mara Venn, who carries the last memories of the dead.</p></div>
     <nav aria-label="Main menu">
     ${hasStory ? menuItem('resume',game.ended ? 'View ending' : 'Continue', caption) : ''}
     ${menuItem('new',hasStory || invalidSave ? 'New story' : 'Begin story')}
@@ -507,6 +508,9 @@ function hush(beat) {
     if (auto) advance();
   }, beat.seconds * 1000);
 }
+// who each speaker is to her, said with the name: a newcomer has nobody else to ask
+const WHO = {Mara:'you', Sil:'your ex, a boat pilot', Teo:'your brother', Mum:'your mother', Voss:'runs the city'};
+const nameTag = name => `<span class="speaker" style="color:${speakerColour(name)}">${name}${WHO[name] ? `<span class="role"> · ${WHO[name]}</span>` : ''}</span>`;
 function dialogue() {
   const {node,line} = game;
   const [speaker] = node.lines[line];
@@ -523,12 +527,20 @@ function dialogue() {
   screen.toggleAttribute('data-unvoiced', !(speaker && recorded && prefs.voices && !prefs.muted && prefs.volume && prefs.voiceVolume));
   screen.innerHTML = `<button class="dialogue" data-do="advance" aria-label="${label}" style="--over:${lineSeconds(text,recorded)}s">
     <span class="subtitle" aria-live="polite">
-      ${speaker ? `<span class="speaker" style="color:${speakerColour(speaker)}">${speaker}</span>` : ''}
+      ${speaker ? nameTag(speaker) : ''}
       <span class="spoken">${text}</span>
     </span>
-    <span class="next${label === 'Continue' ? ' rest' : ''}">${auto ? 'Auto' : label} ${icon('chevron')}</span>
+    <span class="next${label === 'Continue' && node.id !== 'returns' ? ' rest' : ''}">${node.id !== 'returns' ? auto ? 'Auto' : label :
+      auto ? 'Plays on by itself · Space: next · Esc: pause' : label} ${icon('chevron')}</span>
   </button>`;
   scheduleAuto();
+}
+// which keys and which gesture choose: a held or tapped choice does nothing to a click
+function howToChoose(choices) {
+  const keys = choices.map((c,i) => i+1).join(' or '), held = choices.filter(c => c.hold);
+  if (!held.length) return `Click a choice, or press ${keys}`;
+  if (held.length < choices.length) return `Click or press ${keys} · one choice must be ${held[0].hold.mode === 'taps' ? 'tapped several times' : 'held down'}`;
+  return `Press and hold a choice, or hold key ${keys}`;
 }
 function decision(art) {
   const {node} = game;
@@ -537,7 +549,8 @@ function decision(art) {
   const who = node.prompt ? '' : last[0];
   screen.dataset.art = art;
   screen.innerHTML = `<section class="dilemma" aria-label="Decide">
-    <p class="decision-line">${who ? `<span class="speaker" style="color:${speakerColour(who)}">${who}</span>` : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
+    <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
+    <p class="choice-how">${howToChoose(choices)}</p>
     <div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
       <span class="number">${i+1}</span>
       <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div></section>`;
@@ -886,7 +899,7 @@ function pauseMenu(focus = 'resume') {
   const limits = {normal:'On', long:'Double', off:'Off'}[prefs.timers];
   panelTemplate('Paused', `<div class="pause-line"><p>${game.node.ending && !game.ended ? 'Afterlight' : game.node.title}</p>
     <span>${chapters[game.node.chapter]} · ${game.node.place} · ${game.node.time}</span>
-    ${game.node.goal && !game.ended ? `<strong>${game.node.goal}</strong>` : ''}</div>
+    ${game.node.goal && !game.ended ? `<strong>${game.node.later && game.line >= game.node.later[0] ? game.node.later[1] : game.node.goal}</strong>` : ''}</div>
     <nav>${menuItem('resume','Resume')}${menuItem('save','Save',unsaved ? 'This device is blocking saves' : 'Also saved after every line')}
     ${menuItem('chart','Chapters')}${menuItem('notes','Field notes')}${menuItem('audio','Sound')}${menuItem('subtitles','Subtitles')}
     ${menuItem('limits','Time limits: ' + limits)}${menuItem('controls','Controls')}${menuItem('home','Main menu')}</nav>`);
@@ -1046,7 +1059,7 @@ for (const type of ['pointermove','focusin']) screen.addEventListener(type, even
   const id = /** @type {HTMLElement} */ (event.target).closest('.answer')?.getAttribute('data-choice');
   if (id && (type === 'focusin' || screen.querySelector('.dilemma')?.getAttribute('data-weighing') !== id)) weigh(id);
 });
-// The player's first move puts the goal away until the next scene.
+// The player's first move quiets the goal until the next scene.
 for (const type of ['pointerdown','keydown']) window.addEventListener(type, event => {
   if (view === 'title' || view === 'walk' || view === 'chapter' || panel || modal.open ||
       /** @type {Element} */ (event.target).closest?.('#hud') ||

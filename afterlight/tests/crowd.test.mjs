@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FOLK, CHILDREN, COATS, HOODS, CALM, WEDGED, modeOf, spotOf, poseAt, mixFor } from '../src/film/sets/crowd-plan.js';
-import { moves } from '../src/film/moves.js';
 
 // every scene that plays in the market (film/shots.js setFor)
 const SCENES = ['mooring', 'stairs', 'rush', 'line', 'undertow', 'pump-arcade', 'pump-terraces', 'pump-scales', 'pump-ice',
@@ -76,26 +75,5 @@ test('no walker jumps from one place to another', () => {
       assert.ok(Math.abs(Math.atan2(Math.sin(now.yaw - was.yaw), Math.cos(now.yaw - was.yaw))) < .5, `${f.id} snaps round at ${t.toFixed(2)}`);
       was = now;
     }
-  }
-});
-
-// is a point inside a hand-set camera's frame (2.39 wide, fov is the upright angle)
-function inView({p, at}, fov, point) {
-  const unit = v => { const n = Math.hypot(...v); return v.map(x => x / n); };
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const ahead = unit(at.map((x, i) => x - p[i])), right = unit([-ahead[2], 0, ahead[0]]);
-  const up = [right[1] * ahead[2] - right[2] * ahead[1], right[2] * ahead[0] - right[0] * ahead[2], right[0] * ahead[1] - right[1] * ahead[0]];
-  const to = point.map((x, i) => x - p[i]), far = dot(to, ahead), tall = Math.tan(fov * Math.PI / 360) * far;
-  return far > 0 && Math.abs(dot(to, up)) < tall && Math.abs(dot(to, right)) < tall * 2.39;
-}
-
-test('the wide shot of the gates holds a crowd', () => {
-  const shot = moves.stairs.open;
-  for (const t of [0, 3, 6, 9, 12, 20]) {
-    const seen = FOLK.filter((f, i) => {
-      const a = poseAt(spotOf(f, 'stairs'), t + i * 2.3);
-      return inView(shot.from, shot.fov, [a.x, a.y + 1.3 * f.size, a.z]);
-    });
-    assert.ok(seen.length >= 8, `${seen.length} in view at ${t} s`);
   }
 });

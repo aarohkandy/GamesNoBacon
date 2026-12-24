@@ -9,7 +9,7 @@ import { lampState } from './blackout-light.js'
 /** Which places use their bake: set one to false to switch it off. */
 export const PLACE_BAKE = {
   'south-quay': true, 'orchid-row': true, 'needle-lane': true, 'north-quay': true, concourse: true, 'relay-club': true,
-  turbine: true, 'flight-deck': false, 'port-meridian': false,
+  turbine: true, 'flight-deck': true, 'port-meridian': true,
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.
@@ -47,7 +47,9 @@ function patch(material) {
           reflectedLight.directDiffuse *= mix(1., pbOpen, pbGain.w);
           reflectedLight.indirectDiffuse *= pbOpen;
           reflectedLight.indirectSpecular *= mix(1., pbOpen, pbGain.w);
-          reflectedLight.indirectDiffuse += texture2D(pbBounce, vBakeUv).rgb * pbGain.x * diffuseColor.rgb * (1. - metalnessFactor) * RECIPROCAL_PI;
+          // the bounce is turned up for this city's near-black walls; bright things (dyed cloth) get less of the lift
+          float pbPale = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          reflectedLight.indirectDiffuse += texture2D(pbBounce, vBakeUv).rgb * pbGain.x * min(1., sqrt(.08 / max(pbPale, .001))) * diffuseColor.rgb * (1. - metalnessFactor) * RECIPROCAL_PI;
         }`)
   }
   material.customProgramCacheKey = () => key + '|pb'
