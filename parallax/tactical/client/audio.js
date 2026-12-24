@@ -250,8 +250,6 @@ export function createAudio(arena = mapId) {
       gain.gain.value = rain ? amount * 0.55 : amount
       air.connect(echo).connect(pos).connect(gain).connect(sfx)
     }
-    ambience = createAmbience(ctx, effects, rain)
-    ambience.setMix(mix)
     return ready
   }
 
@@ -300,7 +298,7 @@ export function createAudio(arena = mapId) {
   /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number}} [opts] */
   function play(name, opts = {}) {
     if (!ctx || !volume || closed || globalThis.document?.hidden) return
-    ambience.accent(name)
+    ambience?.accent(name)
     const { pan = 0, distance = 0, gun = 'pulse', head = false } = opts
     if (reloadSounds.size && !distance && ['reload', 'swap', 'eliminated', 'fire', 'start'].includes(name)) {
       cancelReload()
@@ -363,7 +361,13 @@ export function createAudio(arena = mapId) {
     if (!ctx || ctx.state !== 'running' || closed || !volume || globalThis.document?.hidden) return
     const now = ctx.currentTime
     const { phase, speed, grounded, walk, alive, device } = state
-    ambience.update(phase, device, state.flypast)
+    // Menus and the story have only the recorded song. This synthesized bed and its chords belong to
+    // an arena match, so they are not even built before one.
+    if (!ambience && phase !== 'menu') {
+      ambience = createAmbience(ctx, effects, rain)
+      ambience.setMix(mix)
+    }
+    ambience?.update(phase, device, state.flypast)
     if (lastPhase !== phase) {
       if (phase !== 'live') cancelReload()
       lastPhase = phase

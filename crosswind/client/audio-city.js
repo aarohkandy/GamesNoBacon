@@ -20,7 +20,8 @@ const MARKS = {
   Sunday: [{ sprite: 'creak', at: [4, 14.9, -32.6], every: [4, 9], rate: 0.75, gain: 2.8 },
     { sprite: 'drop_tin', at: [4, 1, -30], every: [3, 8], rate: 0.65, gain: 1.6 }],
   storm: [{ sprite: 'cloth', at: [-5.3, 9, -6], every: [2, 5], rate: 0.5, gain: 2.2 }],
-  cape: [{ file: 'city_horn_ship', at: [-55, 8, -1], every: [45, 90], rate: 0.78, gain: 0.8, ref: 30 }],
+  // The horn stays under the guns and footsteps: 10 dB down from where it was, half as often.
+  cape: [{ file: 'city_horn_ship', at: [-55, 8, -1], every: [90, 180], rate: 0.78, gain: 0.25, open: 0.095, ref: 30 }],
   ridge: [{ sprite: 'creak', at: [-5, 7.7, 6.4], every: [7, 15], rate: 0.5, gain: 2.2 }]
 }
 // Parachute flares over the Cape (nights/Thursday.js): one pops every nine seconds, in turn.
@@ -195,7 +196,7 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
   function opening(key) {
     for (const mark of MARKS[key === 'quick' || !key ? arena : key] ?? []) {
       if (mark.sprite) space.play(mark.sprite, { at: mark.at, gain: mark.gain * 1.6, rate: mark.rate, delay: between(0.1, 0.5) })
-      else if (mark.file) hear(bank.get(mark.file), air, 0.3, { rate: mark.rate, delay: 0.2 })
+      else if (mark.file) hear(bank.get(mark.file), air, mark.open ?? 0.3, { rate: mark.rate, delay: 0.2 })
     }
   }
 

@@ -83,6 +83,24 @@
    "loop": false,
    "length": 11.30254,
    "start": 0
+  },
+  "night_tuesday": {
+   "file": "night_tuesday.m4a",
+   "loop": true,
+   "length": 75.0,
+   "start": 0.5
+  },
+  "night_wednesday": {
+   "file": "night_wednesday.m4a",
+   "loop": true,
+   "length": 85.71429,
+   "start": 0.5
+  },
+  "night_sunday": {
+   "file": "night_sunday.m4a",
+   "loop": true,
+   "length": 45.71429,
+   "start": 0.5
   }
  },
  "bpm": 240,

@@ -9,7 +9,7 @@ import { createSpace } from './space/space.js';
 
 // [score level, hydraulic plant level]
 const MIX = {
-  title:   [0.82, 0.03],
+  title:   [1.85, 0.03], // no voices over it: this loud to sit with play
   rain:    [0.64, 0.03],
   warm:    [0.77, 0.04],
   machine: [0.65, 0.48],
@@ -25,6 +25,9 @@ const UNSCORED = ['grief', 'rain', 'storm', 'tension'];
 // space.js's own ambience default, so a slider at full is the mix as made.
 const SPACE_AMBIENCE = .7;
 const FADE = 2.2;
+// Rain on the roof and a low room, always running under every scene, ending, card and black. No music, hold or
+// hush takes it down; the volume and ambience sliders do. [space.js bed, level, low-pass Hz]
+const FLOOR = [['rain_roof', .16, 3000], ['wind_howl', .18, 400]];
 const DUCK = { level: .36, attack: .045, hold: .15, release: .35 };
 const FOLEY = {
   horn: .72, lantern: .79, radio: .58, phone: .62, door: .75, splash: .71,
@@ -87,6 +90,25 @@ function paperTexture(ctx) {
 }
 
 const rainLevel = k => k < 0 ? 1 - 1.6 * k : 1 - .92 * k;
+
+// field/pump is one thump 17 times over, evenly. Move each a little (0.15 s, 3 dB at most) so that it labours
+// instead of ticking. The joins fall in the quiet between thumps; the first is left alone, so the loop still closes.
+function uneven(buffer, thumps = 17) {
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const pcm = buffer.getChannelData(channel);
+    const was = pcm.slice(), length = pcm.length, period = length / thumps, join = .03;
+    const spread = (n, step) => ((n * step + 8) % thumps) / (thumps - 1) - .5;
+    const at = (n, i) => was[(i - Math.round(.16 * period * spread(n, 7)) + length) % length] * 2 ** spread(n, 5);
+    for (let i = 0; i < length; i++) {
+      const u = i / period + .5, k = Math.floor(u), n = k % thumps, into = u - k;
+      const near = into < join ? -1 : into > 1 - join ? 1 : 0;
+      if (!near) { pcm[i] = at(n, i); continue; }
+      const mix = (.5 - (near < 0 ? into : 1 - into) / join / 2) * Math.PI / 2;
+      pcm[i] = at(n, i) * Math.cos(mix) + at((n + near + thumps) % thumps, i) * Math.sin(mix);
+    }
+  }
+  return buffer;
+}
 
 // Water in a live lamp: hiss, sharp little arcs and the mains under them.
 function crackle(ctx) {
@@ -177,6 +199,7 @@ export class Soundscape {
         this.#echo.connect(shade).connect(wet).connect(this.#master);
         this.#loadField();
         this.#loadEffects();
+        this.#loadFloor();
         this.#changeScore();
         if (this.#speed !== null) this.#loadVoyage();
       }
@@ -496,10 +519,32 @@ export class Soundscape {
   // The one field recording left: space.js carries rain and water.
   async #loadField() {
     try {
-      const data = await this.#decode('field/pump');
+      const data = uneven(await this.#decode('field/pump'));
       this.#pump = this.#loop(data, MIX[this.#mood][1], 0, 1.4, 'ambience');
     } catch (error) {
       console.warn('Could not load pump ambience.', error);
+    }
+  }
+
+  #loadFloor() {
+    const ctx = this.#ctx;
+    for (const [name, level, cut] of FLOOR) {
+      fetch(new URL('./space/assets/' + name + '.m4a', import.meta.url).href).then(async response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const source = ctx.createBufferSource(), top = ctx.createBiquadFilter(), gain = ctx.createGain();
+        source.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+        source.loop = true;
+        // the file carries half a second of wrap-around at both ends (space.js)
+        source.loopStart = .5;
+        source.loopEnd = source.buffer.duration - .5;
+        top.type = 'lowpass';
+        top.frequency.value = cut;
+        gain.gain.value = 0;
+        gain.gain.setValueAtTime(0, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(level, ctx.currentTime + 1.4);
+        source.connect(top).connect(gain).connect(this.#buses.ambience);
+        source.start(ctx.currentTime, .5);
+      }).catch(error => console.warn('Could not load ' + name + ' floor.', error));
     }
   }
 

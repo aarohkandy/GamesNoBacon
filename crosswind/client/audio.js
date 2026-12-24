@@ -57,6 +57,10 @@ const RELOAD = {
 }
 // Music against the rest, by what is going on. Live layers stay under the place, footsteps come first.
 const MUSIC = { menu: 0.5, buy: 0.15, quiet: 0.035, contact: 0.08, last: 0.05, after: 0.32 }
+// Nights with a song of their own (client/score/night-songs.py): one loop each, as loud as the contact stems,
+// so the quieter moments are the same loop turned down. The other nights and quick matches play the map's.
+export const SONG = { Tuesday: 'night_tuesday', Wednesday: 'night_wednesday', Sunday: 'night_sunday' }
+const SONG_LEVEL = { buy: 0.4, quiet: 0.4, contact: 1, last: 0.56 }
 // Wind on top of the place's own, on the nights that have it.
 const WIND = { Wednesday: 0.09, Thursday: 0.08, Sunday: 0.06 }
 const STILL = { storm: 0, cape: 0.04, ridge: 0.1 }
@@ -778,6 +782,7 @@ export function createAudio(arena = 'cape') {
     if (night.key !== key) {
       key = night.key
       city?.night(key)
+      if (SONG[key]) score?.load([SONG[key]])
       if (key === 'Sunday') speech?.ready('broadcast_')
       space?.bed('wind_gust', WIND[key] ?? STILL[arena] ?? 0)
     }
@@ -786,8 +791,10 @@ export function createAudio(arena = 'cape') {
     const layer = phase === 'buy' ? 'buy' : phase === 'menu' ? (morningOn ? null : 'menu')
       : phase === 'live' ? (state.last ? 'last' : now - heard < 8 ? 'contact' : 'quiet') : null
     if (layer) {
-      if (STEMS[layer] !== stem) {
-        stem = STEMS[layer]
+      const song = layer !== 'menu' && SONG[key]
+      const wanted = song || STEMS[layer]
+      if (wanted !== stem) {
+        stem = wanted
         score?.set(stem).catch(err => console.warn('Could not play the score.', err))
       }
       // A match's ending keeps its level until the results are left behind.
@@ -795,7 +802,7 @@ export function createAudio(arena = 'cape') {
         finale = false
         city?.silence()
       }
-      if (!finale && now >= endingUntil) setMusicLevel(MUSIC[layer])
+      if (!finale && now >= endingUntil) setMusicLevel(MUSIC[layer] * (song ? SONG_LEVEL[layer] : 1))
     } else if (finale && state.remaining < 3) setMusicLevel(0)
     if (phase !== 'live' && reloadSounds.size) cancelReload()
     // A new round is the buy time coming round again; a pause in between is not one.

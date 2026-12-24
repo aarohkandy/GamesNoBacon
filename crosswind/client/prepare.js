@@ -9,9 +9,9 @@ import { press } from './front-page.js'
 // seconds: about what an arena takes on a machine that has never seen it (M3 Pro).
 const ARENAS = /** @type {[string, string, number][]} */ ([['storm', 'Blackwater', 30], ['cape', 'Cape Solis', 17], ['ridge', 'Frostline', 18]])
 
-const loads = ARENAS.map(([map, name, seconds]) => {
+export const loads = ARENAS.map(([map, name, seconds]) => {
   // page: whose front page of the Herald is up while this place is made ready.
-  const places = [{ id: 'quick', name: 'Quick match', sub: name, page: 'quick-' + map },
+  const places = [{ id: 'quick', name: `Quick match · ${name}`, sub: name, page: 'quick-' + map },
     ...MATCHES.filter(m => m.map === map).map(m => ({ id: m.day, name: m.title, sub: m.day, page: m.day }))]
   // The morning after the week is staged on Blackwater, and is not a match of its own.
   const ids = [...places.map(p => p.id), ...(map === 'storm' ? ['Morning'] : [])]
@@ -33,6 +33,8 @@ export const getReady = audio => firstStart({
     #first-start h1, #first-start button { font-family: Barlow, Archivo, sans-serif; font-weight: 800 }
     #first-start .fp-sheet { --w: var(--fs-card-w); flex: none }
     #first-start .fp-foot > span:last-child { display: none }
+    #first-start.fs-cards .fs-line { max-width: none }
+    #first-start.fs-cards ol { grid-template-columns: repeat(5, auto); justify-content: space-between; column-gap: 12px; white-space: nowrap }
   `
 })
 

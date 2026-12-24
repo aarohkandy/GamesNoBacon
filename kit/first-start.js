@@ -115,7 +115,8 @@ const STYLE = `
 #first-start button { font: inherit; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: inherit; background: #0006; border: 1px solid #ede1c470; padding: .65em 1.4em; cursor: pointer }
 #first-start button:hover, #first-start button:focus-visible { border-color: var(--fs-accent, #d5ac62); color: var(--fs-accent, #d5ac62) }
 #first-start .fs-sound { opacity: .65 }
-#first-start.fs-cards { --fs-card-w: min(94vw, 110vh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; background: radial-gradient(ellipse at 50% 35%, #241a12, #080605 75%) }
+/* The card is about 2:3 and the words below it take about 250 px: a low window gets a smaller card, so nothing is cut. */
+#first-start.fs-cards { --fs-card-w: min(94vw, 110vh, (100vh - 250px) * 1.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; background: radial-gradient(ellipse at 50% 35%, #241a12, #080605 75%) }
 #first-start.fs-cards .fs-card { width: var(--fs-card-w); display: flex; justify-content: center; animation: fs-card .7s ease-out }
 #first-start.fs-cards .fs-words { position: static; width: var(--fs-card-w) }
 #first-start.fs-cards h1 { display: none }

@@ -46,6 +46,13 @@ export function createSpeech({ ctx, out, base, place, duck }) {
       if (!m) files.set(plain(text), file)
       else if (m[1] !== 'striker4') wanted.push({ key: m[1] + '_' + m[2], n: +m[3], file, text })
     }
+    // Before the calls are decoded: a briefing can be up while they still are. A click or a closed
+    // dialog is looked at straight away, so that nothing talks on after the player has gone on.
+    if (globalThis.document && !closed) {
+      timer = setInterval(watch, 300)
+      document.addEventListener('click', watch)
+      document.addEventListener('close', watch, true)
+    }
     await Promise.all(wanted.map(async line => {
       const buffer = await decode(line.file)
       if (!buffer) return
@@ -53,7 +60,6 @@ export function createSpeech({ ctx, out, base, place, duck }) {
       set.push({ n: line.n, text: line.text, buffer })
       calls.set(line.key, set.sort((a, b) => a.n - b.n))
     }))
-    if (globalThis.document && !closed) timer = setInterval(watch, 300)
   }
 
   function start(buffer, to, amount, delay = 0) {
@@ -136,18 +142,21 @@ export function createSpeech({ ctx, out, base, place, duck }) {
     reading = null
   }
 
-  // The telegram on the screen is read in the voice of the man who signed it.
+  // The telegram on the screen is read in the voice of the man who signed it: the whole letter once it
+  // is opened, else the card's one sentence, if that was ever recorded.
   function watch() {
-    const paper = document.querySelector('dialog.campaign[open] .telegram')
+    const whole = document.querySelector('dialog.campaign[open] .telegram:not(.wire-big)')
+    const open = whole && !whole.closest('[hidden]')
+    const paper = open ? whole : document.querySelector('dialog.campaign[open] .wire-big')
     if (paper === page) return
     if (page) stopReading()
     page = paper
     if (!paper) return
-    const list = [...paper.querySelectorAll('p')]
+    const list = [...paper.querySelectorAll(open ? 'p' : 'strong')]
       .map(p => files.get(plain(p.textContent)))
       .filter(file => file && !(ctx.currentTime - (spoken.get(file) ?? -Infinity) < 90))
     stopReading()
-    if (list.length) read(list, () => paper.isConnected && !!paper.closest('dialog[open]'))
+    if (list.length) read(list, () => paper.isConnected && !!paper.closest('dialog[open]') && !paper.closest('[hidden]'))
   }
 
   /** Monday morning: each line of the last letter as story.js types it. */
@@ -204,6 +213,8 @@ export function createSpeech({ ctx, out, base, place, duck }) {
   function dispose() {
     closed = true
     clearInterval(timer)
+    globalThis.document?.removeEventListener('click', watch)
+    globalThis.document?.removeEventListener('close', watch, true)
     stopReading()
   }
 

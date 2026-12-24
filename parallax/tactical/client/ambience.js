@@ -153,18 +153,18 @@ export function createAmbience(ctx, output, rain) {
     const now = ctx.currentTime
     const critical = nextPhase === 'live' && device?.remaining > 0
     const menu = nextPhase === 'menu'
-    const playing = menu || nextPhase === 'buy'
+    const playing = nextPhase === 'buy'
     if (phase !== nextPhase || critical !== urgent) {
-      weather.gain.setTargetAtTime(menu ? 0.065 : critical ? 0.019 : 0.035, now, 0.32)
-      score.gain.setTargetAtTime(menu ? 1 : playing ? 0.26 : 0, now, playing ? 0.6 : 0.08)
-      if (playing && phase !== 'menu' && phase !== 'buy') {
+      weather.gain.setTargetAtTime(menu ? 0 : critical ? 0.019 : 0.035, now, 0.32)
+      score.gain.setTargetAtTime(playing ? 0.26 : 0, now, playing ? 0.6 : 0.08)
+      if (playing && phase !== 'buy') {
         nextNote = now
         step = Math.ceil(step / 8) * 8
       }
       phase = nextPhase
       urgent = critical
     }
-    if (!critical && now >= nextEvent) {
+    if (!critical && !menu && now >= nextEvent) {
       passing(now)
       nextEvent = now + 23 + 19 * Math.random()
     }

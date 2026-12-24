@@ -6,6 +6,7 @@ import { createScore } from './kit/score.js'
 import { emergency } from './night.js'
 
 const MUSIC = .6
+const TITLE = 6.8 // the title song alone carries the title: about -24 dBFS at the default volume
 const UNDER = .28 // the music while someone speaks: about 11 dB down
 const QUIET = 6 // seconds without music after a lamp takes
 const POWER = { spark: .25, lance: .6, full: 1 }
@@ -24,8 +25,12 @@ export function createSoundscape() {
   let speech = null, pause = null, under = null, banding = false, spokenUntil = 0, quietFrom = 0 // the ways the music gets out of the way
 
   const level = () => document.hidden ? 0 : volume
+  const musicLevel = () => MUSIC * sliders.music * (stem === 'title' ? TITLE : 1)
   function play(name) {
-    stem = name
+    if (name !== stem) {
+      stem = name
+      music?.gain.setTargetAtTime(musicLevel(), ctx.currentTime, .15) // and quickly down when the night starts
+    }
     score?.set(name).catch(warn)
   }
   function open() {
@@ -37,7 +42,7 @@ export function createSoundscape() {
     mix.gain.value = level()
     mix.connect(ctx.destination)
     music = ctx.createGain()
-    music.gain.value = MUSIC * sliders.music
+    music.gain.value = musicLevel()
     speech = ctx.createGain()
     pause = ctx.createGain()
     under = ctx.createGain()
@@ -86,7 +91,7 @@ export function createSoundscape() {
 
   // The settings sliders. 100% is the designed mix, and space.js keeps its ambience at .7 of that.
   function levels() {
-    music?.gain.setTargetAtTime(MUSIC * sliders.music, ctx.currentTime, .05)
+    music?.gain.setTargetAtTime(musicLevel(), ctx.currentTime, .05)
     space?.level('ambience', .7 * sliders.ambience)
     space?.level('effects', sliders.effects)
     hull?.gain.setTargetAtTime(.7 * sliders.ambience, ctx.currentTime, .05)
