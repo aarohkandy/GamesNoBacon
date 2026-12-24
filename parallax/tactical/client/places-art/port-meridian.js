@@ -769,7 +769,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
     // The leaf: plates and treads above, ribs below (what you see while it hangs), rails, a striped lip.
     body(leaf, 'gangway', put => {
-      put('iron', box(W - .1, .09, L, 0, -.045, L/2), 0x3e3a36)
+      put('steel', box(W - .1, .09, L, 0, -.045, L/2), 0x4a453e)
       for (let z = .3; z < L; z += .42) put('steel', box(W - .3, .045, .08, 0, .02, z), 0x6e695f)
       for (let z = .2; z < L; z += .98) put('paint', box(W + .06, .2, .14, 0, -.2, z), 0x8a5a2a)
       for (let z = .2, i = 0; z + .98 < L; z += .98, i++) put('paint', bar([(i % 2 ? 1 : -1)*(W/2 - .16), -.22, z], [(i % 2 ? -1 : 1)*(W/2 - .16), -.22, z + .98], .04, 5), 0x6a4422)

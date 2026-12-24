@@ -1,6 +1,6 @@
 import { spawns, sites, callouts, activateMap } from './arena.js'
 import { botInput, botRoute, loneStart } from './bots.js'
-import { TURNS, AT, OPEN } from './starts.js'
+import { TURNS, AT, OPEN, BACK } from './starts.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
@@ -428,7 +428,7 @@ function picket(g) {
   const out = g.players.filter(q => q.team === g.foeTeam && q.bot)
   for (let i = 0; i < 2 && i < out.length; i++) {
     const route = botRoute(ours, spawns[g.foeTeam][i])
-    const at = route.find(n => distance(ours, n) >= NIGHT.picket + 3 * i && !visible(ours.x, ours.z, n.x, n.z))
+    const at = route.find(n => distance(ours, n) >= NIGHT.picket + 3 * i + (g.turn % TURNS ? BACK : 0) && !visible(ours.x, ours.z, n.x, n.z))
     if (at) Object.assign(out[i], { x: at.x, z: at.z, yaw: bearing(at, ours) })
   }
 }

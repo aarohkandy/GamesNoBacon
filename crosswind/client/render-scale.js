@@ -13,9 +13,14 @@ export const STEPS = [.85, .72, .62, .54]
 
 // Watches the time between frames and says which rung of the ladder to draw on: 0 is the map's own
 // share. The first two seconds of a match are not counted: things are still arriving. Then four late
-// frames in forty (under 50 a second) is a step down, two when half are late. Ten clean seconds is a step back up; a rung that is left again soon after is not tried a second time.
+// frames in forty (under 50 a second) is a step down, two when half are late. Ten clean seconds is a
+// step back up; a rung that is left again soon after is not tried a second time.
+// A step down is then judged over forty frames. If they are no less late, the processor is short and
+// not the graphics card: a smaller picture gains nothing, so the picture goes back, and the next try
+// waits 15 s, then twice as long each time, up to four minutes.
 export function createGovernor(rungs) {
-  let rung = 0, best = 0, seen = 0, late = 0, clean = 0, rest = 0, climbed = 0, time = 0
+  let rung = 0, best = 0, seen = 0, late = 0, sum = 0, clean = 0, rest = 0, climbed = 0, time = 0
+  let before = null, hold = 0, patience = 15000
   return gap => {
     // A stall or a hidden tab says nothing about the size of the picture.
     if (!(gap > 0 && gap < 100)) return rung
@@ -23,21 +28,37 @@ export function createGovernor(rungs) {
     if (time < 2000) return rung
     if (rest) { rest--; return rung }
     seen++
+    sum += gap
     if (gap > 20) late++
     const bad = late >= 4
-    if (!bad && seen < 40) return rung
-    clean = late <= 1 ? clean + 1 : 0
-    // Late straight after a climb: that rung was too much. Back one, and stay there.
-    const failed = bad && climbed > 0 && time - climbed < 8000
-    const to = bad ? Math.min(rungs - 1, rung + (late * 2 >= seen && !failed ? 2 : 1)) : clean >= 15 ? Math.max(best, rung - 1) : rung
-    if (to !== rung) {
-      if (failed) best = rung + 1
-      climbed = to < rung ? time : 0
-      rung = to
-      clean = 0
+    if ((before || !bad) && seen < 40) return rung
+    const share = late / seen, mean = sum / seen
+    if (before && bad && share > before.share * .75 && mean > before.mean * .93) {
+      rung = before.rung
+      best = Math.min(best, rung)
+      hold = time + patience
+      patience = Math.min(patience * 2, 240000)
+      before = null
+      clean = climbed = 0
       rest = 20
+    } else {
+      if (before) patience = 15000
+      before = null
+      clean = late <= 1 ? clean + 1 : 0
+      // Late straight after a climb: that rung was too much. Back one, and stay there.
+      const failed = bad && climbed > 0 && time - climbed < 8000
+      const down = time < hold ? rung : Math.min(rungs - 1, rung + (late * 2 >= seen && !failed ? 2 : 1))
+      const to = bad ? down : clean >= 15 ? Math.max(best, rung - 1) : rung
+      if (to !== rung) {
+        if (failed) best = rung + 1
+        if (to > rung) before = { rung, share, mean }
+        climbed = to < rung ? time : 0
+        rung = to
+        clean = 0
+        rest = 20
+      }
     }
-    seen = late = 0
+    seen = late = sum = 0
     return rung
   }
 }

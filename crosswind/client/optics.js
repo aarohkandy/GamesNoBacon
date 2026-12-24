@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { fires } from '../shared/storm.js'
-import { sharpenGLSL } from './render-scale.js'
+import { STEPS, createGovernor, sharpenGLSL } from './render-scale.js'
 
 const fullscreen = /* glsl */ `
   varying vec2 st;
@@ -139,17 +139,24 @@ export function createOptics(renderer) {
   const program = m => /** @type {any} */ (renderer.properties.get(m)).currentProgram?.id ?? 0
   renderer.setOpaqueSort?.((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder ||
     program(a.material) - program(b.material) || a.material.id - b.material.id || a.z - b.z || a.id - b.id)
-  const hdr = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType,
-    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
-  })
   const buffer = () => new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false
   })
-  const a = buffer(), b = buffer(), c = buffer(), d = buffer()
+  // One whole set of pictures for each size the street may be drawn at (render-scale.js), so that a
+  // change in play only picks another one. Nothing in them is carried from one frame to the next.
+  const set = () => ({
+    share: 1,
+    hdr: new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
+    }),
+    a: buffer(), b: buffer(), c: buffer(), d: buffer()
+  })
+  const rungs = [set()]
+  let rung = 0, govern = createGovernor(1)
   const uniforms = {
-    image: { value: hdr.texture }, depthField: { value: hdr.depthTexture },
-    soft: { value: b.texture }, broad: { value: d.texture },
+    image: { value: null }, depthField: { value: null },
+    soft: { value: null }, broad: { value: null },
     axis: { value: new THREE.Vector2() }, extractLight: { value: 0 },
     quality: { value: 1 }, pixel: { value: new THREE.Vector2() }, sharpen: { value: 0 },
     clipRange: { value: new THREE.Vector2() },
@@ -163,21 +170,51 @@ export function createOptics(renderer) {
     depthWrite: false, depthTest: false, blending: THREE.NoBlending
   }))
   const blur = quad(glare, false), output = quad(develop, true)
-  // share: how much of the screen's width the street is drawn at (render-scale.js).
-  function resize(quality, share = 1) {
-    const width = Math.round(renderer.domElement.width * share), height = Math.round(renderer.domElement.height * share)
+  function use(next) {
+    rung = next
+    const { share, hdr, b, d } = rungs[rung]
+    uniforms.depthField.value = hdr.depthTexture
+    uniforms.soft.value = b.texture
+    uniforms.broad.value = d.texture
     uniforms.sharpen.value = share < 1 ? 1 : 0
-    uniforms.pixel.value.set(1 / width, 1 / height)
-    uniforms.quality.value = quality === 'low' ? 0 : 1
+    uniforms.pixel.value.set(1 / hdr.width, 1 / hdr.height)
+    // For test scripts: the share of the screen the street is drawn at.
+    Object.assign(globalThis, { __rung: share })
+  }
+  // share: how much of the screen's width the street is drawn at on a machine that keeps up.
+  function resize(quality, share = 1) {
     // At 1× pixel density two presets can have the same dimensions. Changing
     // only the MSAA count still requires fresh framebuffer attachments.
     const samples = quality === 'high' ? 4 : quality === 'medium' ? 2 : 0
-    if (hdr.samples !== samples && width === hdr.width && height === hdr.height) hdr.dispose()
-    hdr.samples = samples
-    hdr.setSize(width, height)
+    // High's sets are large (four samples a pixel, some 120 MB each): it keeps one step down, not three.
+    const shares = [share, ...STEPS.slice(0, 3).filter(s => s < share - .05 && (samples < 4 || s === .72))]
+    while (rungs.length < shares.length) rungs.push(set())
+    for (const r of rungs.splice(shares.length)) for (const rt of [r.hdr, r.a, r.b, r.c, r.d]) rt.dispose()
+    uniforms.quality.value = quality === 'low' ? 0 : 1
     const shrink = quality === 'low' ? 5 : 3
-    for (const rt of [a,b]) rt.setSize(Math.ceil(width / shrink), Math.ceil(height / shrink))
-    for (const rt of [c,d]) rt.setSize(Math.ceil(width / 10), Math.ceil(height / 10))
+    for (const [i, r] of rungs.entries()) {
+      r.share = shares[i]
+      const width = Math.round(renderer.domElement.width * r.share), height = Math.round(renderer.domElement.height * r.share)
+      const { hdr, a, b, c, d } = r
+      if (hdr.samples !== samples && width === hdr.width && height === hdr.height) hdr.dispose()
+      hdr.samples = samples
+      hdr.setSize(width, height)
+      for (const rt of [a,b]) rt.setSize(Math.ceil(width / shrink), Math.ceil(height / shrink))
+      for (const rt of [c,d]) rt.setSize(Math.ceil(width / 10), Math.ceil(height / 10))
+      // Now, so that a window resized in play does not allocate at the next step.
+      for (const rt of [hdr,a,b,c,d]) renderer.initRenderTarget?.(rt)
+    }
+    govern = createGovernor(rungs.length)
+    use(0)
+  }
+  // The time since the frame before, while a match is on.
+  function pace(gap) {
+    const next = govern(gap)
+    if (next !== rung) use(next)
+  }
+  // Behind the loading screen: each size is drawn once, so none is new to the GPU in play.
+  function warm(scene, camera) {
+    for (let i = rungs.length - 1; i >= 0; i--) use(i), draw(scene, camera, 0, 0)
   }
   function glow(source, dest, x, y, threshold = 0) {
     uniforms.image.value = source.texture
@@ -187,6 +224,7 @@ export function createOptics(renderer) {
     blur.render(renderer)
   }
   function draw(scene, camera, time, flash) {
+    const { hdr, a, b, c, d } = rungs[rung]
     renderer.setRenderTarget(hdr)
     renderer.clear()
     renderer.render(scene, camera)
@@ -204,5 +242,5 @@ export function createOptics(renderer) {
     renderer.clear()
     output.render(renderer)
   }
-  return { resize, draw }
+  return { resize, warm, pace, draw }
 }

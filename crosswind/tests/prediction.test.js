@@ -2,8 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activateMap } from '../shared/arena.js'
 import { movePlayer, displaceTram } from '../shared/physics.js'
-import { createGame, joinGame } from '../shared/game.js'
-import { lookFor } from '../shared/landmarks.js'
+import { createGame, joinGame, step } from '../shared/game.js'
 import { predictMotion } from '../client/prediction.js'
 import { queueInput, stepRoom } from '../server/host.js'
 
@@ -54,6 +53,12 @@ test('prediction keeps a player on raised cover and accepts authoritative telepo
 })
 
 test('both tick parities broadcast a clean spawn and discard delayed controls from the last round', () => {
+  // Round two opens on the side's next start (starts.js): its look is read off a game walked there.
+  const twin = createGame(), seat = joinGame(twin, { team: 'a' })
+  twin.phase = 'end'
+  twin.remaining = frame
+  step(twin, new Map(), frame)
+  const { yaw, pitch } = seat
   for (const ticks of [100, 101]) {
     const game = createGame()
     const p = joinGame(game, { team: 'a' })
@@ -69,7 +74,6 @@ test('both tick parities broadcast a clean spawn and discard delayed controls fr
     const stale = { round: 1, seq: 700, yaw: 2.6, pitch: 1.31, jump: true, slot: 2 }
     queueInput(room, p, stale)
     stepRoom(room, 1000)
-    const [yaw, pitch] = lookFor(game.landmarks, 'a')
     assert.deepEqual(sends, ['enter', [2, yaw, pitch]])
     assert.equal(room.inputs.size, 0)
     assert.equal(queueInput(room, p, stale), false)

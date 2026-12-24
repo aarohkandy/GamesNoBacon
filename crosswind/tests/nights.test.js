@@ -5,6 +5,7 @@ import { callSite, createGame, joinGame, step } from '../shared/game.js'
 import { changed } from '../shared/changes.js'
 import { sites } from '../shared/arena.js'
 import { eyeHeight } from '../shared/physics.js'
+import { STARTS, TURNS, AT } from '../shared/starts.js'
 import {
   MATCHES, newSave, matchOptions, finishMatch, replayOptions, nightRecord, letter, briefing, broadcastFor
 } from '../shared/campaign.js'
@@ -228,9 +229,18 @@ test('a person starts each round looking at the night\'s landmark, from his own 
     const man = joinGame(g, { team })
     const squad = g.players.filter(p => p.team === team)
     const looked = () => {
-      const [yaw, pitch] = lookFor(g.landmarks, team, g.round)
-      assert.equal(man.yaw, yaw, g.landmarks[0])
-      assert.equal(man.pitch, pitch)
+      const turn = g.turn % TURNS
+      if (!turn) {
+        const [yaw, pitch] = lookFor(g.landmarks, team, g.round)
+        assert.equal(man.yaw, yaw, g.landmarks[0])
+        assert.equal(man.pitch, pitch)
+      } else {
+        // A later start (starts.js) looks from where it stands; only when no place on it sees the
+        // thing (starts.test.js) does a man face the start's own way.
+        const [x, z] = AT[g.landmarks[0]]
+        const toward = man.yaw === Math.atan2(man.x - x, man.z - z) && man.pitch === .09
+        assert.ok(toward || (man.yaw === STARTS[g.map][team][turn].seats[0].yaw && man.pitch === 0), g.landmarks[0])
+      }
       assert.equal(new Set(squad.map(p => p.x + ',' + p.z)).size, 5, 'no two on one spot, ' + g.landmarks[0])
     }
     looked()

@@ -335,7 +335,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
       grid.uniforms.lampDetail.value = 1
       return drawn
     },
-    draw(time) { optics.draw(scene, camera, time, audio.flash) }
+    draw(time) { optics.draw(scene, camera, time, audio.flash) },
+    pace: optics.pace, warm() { optics.warm(scene, camera) }
   }
 }
 

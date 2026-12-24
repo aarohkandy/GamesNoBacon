@@ -498,7 +498,11 @@ export function createCamera({camera, lens, canvas, fit}) {
       const shot = frame({people:[], ...alt});
       if (!fault(set, shot, who, {hide:shot.hide})) return shot;
     }
-    if (wire) return frame({kind:'wide', on:one, people:[]});
+    // no listener far enough off keeps a face to read: the one that has them smallest
+    if (wire) {
+      const head = set.actors[one].head(new T.Vector3());
+      return tries.filter(Boolean).map(alt => frame({people:[], ...alt})).sort((a, b) => size(a, head) - size(b, head))[0];
+    }
     // nothing computed round the line of the scene will do: the clear three quarters, where whoever is in the way
     // steps out and the one looked at turns part of the way to it (framing.js about)
     const last = frame({kind:'about', on:one, people:[]});
@@ -538,7 +542,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     // every picture of a line said aloud keeps the rule (fault), a short look at a thing and a hand-set one too
     const spoken = Boolean(speaker) && !spec.choosing && !spec.title && !spec.pov && !spec.insert && !last;
     const voice = present(speaker) && !about[node.id]?.[spec.line]?.hold ? speaker : '';
-    wire = spoken && isPerson(speaker) && !present(speaker);
+    wire = spoken && isPerson(speaker) && !present(speaker) && !about[node.id]?.[spec.line]?.hold;
     const note = beat && {kind:beat.kind, on:beat.on, second:beat.second, people:beat.people};
     const frame = want => frameShot(loaded, {cast, speaker, scene, signature:SIGNATURE[loaded.name], ...want});
     const done = (next, key = next.kind + ':' + (next.on ?? '')) => {

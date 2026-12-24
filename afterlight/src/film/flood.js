@@ -8,7 +8,7 @@ import { ready, nextFrame } from './ready.js';
 import { holdLamps } from './facelight.js';
 import { handPlace } from './acts.js';
 
-const TOWER = 2.8, WINDOW = 6.6, MARKET = 11.7, END = 14.6;
+const TOWER = 2.8, WINDOW = 6.6, BELL = 9, WIDE = 10.5, MARKET = 11.7, END = 14.6;
 const CAP = 24; // seconds of unpaused wall clock: after that the story goes on whatever happened
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
@@ -28,9 +28,10 @@ function towerPart(set) {
   // the quarter's own streets, thick enough to read as rows from up here
   const r = seeded(91), spots = [], tints = [], seeds = [], sizes = [];
   const WATER = -12;
-  for (let row = 0; row < 8; row++) {
+  for (let row = 0; row < 6; row++) { // evenly spaced as the window sees them: equal steps of one over the distance
+    const z = -1 / (1 / 68 + (row + .5) / 6 * (1 / 20 - 1 / 68));
     for (let x = -17; x < 14; x += 1.5 + r() * .9) {
-      spots.push(x, WATER + 2.5 + r() * .5, -65 + row * 6 + (r() - .5) * .8 + Math.sin(x * .2) * .7);
+      spots.push(x, WATER + 2.5 + r() * .5, z + (r() - .5) * .8 + Math.sin(x * .2) * .5);
       const g = .7 + r() * .8, pale = r() < .15;
       tints.push(g, (pale ? .8 : .5) * g, (pale ? .5 : .15) * g);
       seeds.push(r());
@@ -51,7 +52,8 @@ function towerPart(set) {
       vertexColors:true, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
       vertexShader:'uniform float uOut;\n' + was.vertexShader.replace(line, `${line}
         if (p.x > -18. && p.x < 15. && p.z > -68. && p.z < -20.) {
-          float since = uOut - floor((p.z + 68.) / 6.) - seed * .35;
+          float row = floor((-1. / p.z - 1. / 68.) / (1. / 20. - 1. / 68.) * 6.);
+          float since = uOut - row - seed * .35;
           lit = max(lit, .75) * (since < 0. ? 1. : since < .5 ? step(.5, fract(since * 6.)) : 0.);
         }`),
     });
@@ -90,7 +92,7 @@ function waterMesh(set, lamps) {
         vec3 p = (modelMatrix * vec4(position, 1.)).xyz;
         float d = front + (n2(vec2(p.x * 1.4, time * 1.3)) - .5) * 1.1 - p.z + (n2(vec2(p.x * 5., time * 3.)) - .5) * .3;
         float up = smoothstep(-.02, .6, d), bore = (d - .28) / .24;
-        p.y = .012 + up * level + exp(-bore * bore) * crest * (.45 + 1.1 * n2(vec2(p.x * 3.3, p.z * 3. - time * 5.)))
+        p.y = .012 + up * level + exp(-bore * bore) * crest * (.7 + .6 * n2(vec2(p.x * 2.1, p.z * 2. - time * 5.)))
           + (n2(p.xz * 2.1 + vec2(0., -time * 2.4)) - .5) * .07 * up;
         behind = d; wPos = p;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
@@ -104,7 +106,7 @@ function waterMesh(set, lamps) {
         if (behind < 0.) discard;
         vec2 p = wPos.xz;
         float w = wave(p), e = .05;
-        vec2 slope = vec2(wave(p + vec2(e, 0.)) - w, wave(p + vec2(0., e)) - w) / e * (.045 + crest * .25);
+        vec2 slope = vec2(wave(p + vec2(e, 0.)) - w, wave(p + vec2(0., e)) - w) / e * (.045 + crest * .5);
         vec3 N = normalize(vec3(-slope.x, 1., -slope.y));
         vec3 view = normalize(cameraPosition - wPos);
         float fres = .06 + .94 * pow(1. - clamp(dot(N, view), 0., 1.), 3.);
@@ -119,10 +121,10 @@ function waterMesh(set, lamps) {
           lit += lampCol[i] * max(ln.y, 0.) * .16 / (1. + d2 * .5);
         }
         // the broken white of the front, and the streaks it leaves
-        float churn = n2(p * 7. + vec2(0., -time * 4.)) * .65 + n2(p * 19. - vec2(time * 2., time * 5.)) * .35;
-        float foam = smoothstep(.95, 0., behind) * smoothstep(.34, .72, churn) * step(.001, crest)
-          + smoothstep(.62, .82, n2(vec2(p.x * 5., p.y * 1.3 - time * 2.6))) * smoothstep(3.5, .5, behind) * .25 * step(.001, crest);
-        color = mix(color, lit * 2.2, clamp(foam, 0., 1.));
+        float churn = n2(p * 11. + vec2(0., -time * 5.)) * .55 + n2(p * 29. - vec2(time * 3., time * 7.)) * .45;
+        float foam = smoothstep(.55, 0., behind) * smoothstep(.45, .72, churn) * .8 * step(.001, crest)
+          + smoothstep(.66, .86, n2(vec2(p.x * 6., p.y * 1.1 - time * 2.6))) * smoothstep(2.8, .3, behind) * .2 * step(.001, crest);
+        color = mix(color, lit * 1.5, clamp(foam, 0., 1.));
         // at the end only the sky is left on it
         float shine = max(dot(N, normalize(view + normalize(vec3(-.3, .55, -.8)))), 0.);
         color += vec3(.05, .11, .17) * moon * (pow(shine, 40.) * .9 + fres * .35);
@@ -183,12 +185,12 @@ function apron() {
     g.bezierCurveTo(22, 390, 40, 280, 54, 190); g.lineTo(116, 170); g.closePath();
   };
   g.lineCap = 'round';
-  g.strokeStyle = '#4a719c'; g.lineWidth = 13; // neck loop and ties, trailing
+  g.strokeStyle = '#3d618c'; g.lineWidth = 13; // neck loop and ties, trailing
   g.beginPath(); g.moveTo(136, 34); g.bezierCurveTo(60, 8, 30, 90, 96, 128); g.stroke();
   g.beginPath(); g.moveTo(248, 34); g.bezierCurveTo(300, 40, 290, 100, 344, 96); g.stroke();
   g.beginPath(); g.moveTo(60, 196); g.bezierCurveTo(20, 176, 36, 250, 8, 262); g.stroke();
   g.beginPath(); g.moveTo(322, 196); g.bezierCurveTo(376, 214, 340, 262, 378, 300); g.stroke();
-  g.fillStyle = '#3f6596'; path(); g.fill();
+  g.fillStyle = '#35577c'; path(); g.fill();
   g.save(); path(); g.clip();
   for (let i = 0; i < 2600; i++) { // the weave, and wet
     g.fillStyle = r() < .5 ? `rgba(8,18,34,${r() * .16})` : `rgba(160,192,226,${r() * .09})`;
@@ -205,10 +207,10 @@ function apron() {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  const material = new T.MeshStandardMaterial({map, emissiveMap:map, emissive:0xffffff, emissiveIntensity:.12, roughness:.45, alphaTest:.5, side:T.DoubleSide});
+  const material = new T.MeshStandardMaterial({map, emissiveMap:map, emissive:0xffffff, emissiveIntensity:.07, roughness:.62, alphaTest:.5, side:T.DoubleSide});
   const geometry = new T.PlaneGeometry(.72, .96, 26, 34).rotateX(-Math.PI / 2);
   const mesh = new T.Mesh(geometry, material);
-  mesh.rotation.y = -.75;
+  mesh.rotation.y = -.34;
   mesh.renderOrder = 4;
   return {mesh, flat:Float32Array.from(geometry.attributes.position.array)};
 }
@@ -222,6 +224,7 @@ function bell(mats) {
   swing.add(piece(mats.rope, new T.CylinderGeometry(.016, .016, 1.06, 6).translate(0, -.82, 0)));
   swing.add(piece(mats.brass, new T.TorusGeometry(.05, .012, 6, 14).translate(0, -1.38, 0)));
   pivot.add(swing);
+  pivot.scale.setScalar(1.25);
   return {pivot, swing};
 }
 
@@ -340,7 +343,8 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
   const LEVER = [[[.6, 1.4, .06], [.23, .95, -.55], 33], [[.55, 1.36, -.01], [.23, .95, -.55], 31]];
   const PANE = [[[.46, 1.74, -2.2], [-2.4, -11, -40], 37], [[.46, 1.66, -2.55], [-2.4, -11.5, -40], 33]];
   const GATE = [[[.55, 1.75, 2.6], [-.25, .72, -3.2], 40], [[.35, 1.55, 2.0], [-.3, .66, -3.2], 40]];
-  const APRON = [[[1.15, 1.95, 1.15], [.12, .34, -.55], 30], [[.85, 1.75, .85], [.12, .34, -.6], 29]];
+  const RING = [[[.05, 1.85, .35], [-.85, 1.8, -3.06], 40], [[-.15, 1.83, -.05], [-.92, 1.84, -3.06], 38]];
+  const APRON = [[[1.15, 1.95, 1.15], [.1, .36, -.57], 27], [[.85, 1.75, .85], [.11, .36, -.6], 25]];
 
   /** Draw both once into the kinds of target the lens and the mirrors use, so no pipeline waits for the first frame. */
   function warm(set, view, show) {
@@ -392,7 +396,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
         await ready(renderer, marketSet.scene, eye, showMarket);
         stay();
         for (const [set, view, show] of [[towerSet, LEVER[0], showTower], [towerSet, PANE[0], showTower],
-          [marketSet, GATE[0], showMarket], [marketSet, APRON[0], showMarket]]) {
+          [marketSet, GATE[0], showMarket], [marketSet, RING[0], showMarket], [marketSet, APRON[0], showMarket]]) {
           warm(set, view, show);
           await nextFrame();
           stay();
@@ -453,7 +457,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     for (const light of [...flights, ...booth, ...data.practicals.map(x => x.light).filter(Boolean)]) keep(light, 'intensity');
     const colours = ['bulb', 'shadeIn', 'boothGlow', 'greenGlass'].map(name => market.mats[name]).filter(Boolean)
       .map(m => [m.color, keepColor(m.color)]);
-    const emissive = ['lampGlass', 'awningGreen', 'awningBlue', 'awningRust'].map(name => market.mats[name]).filter(Boolean)
+    const emissive = ['clock-face', 'lampGlass', 'awningGreen', 'awningBlue', 'awningRust'].map(name => market.mats[name]).filter(Boolean)
       .map(m => { keep(m, 'emissiveIntensity'); return [m, m.emissiveIntensity]; });
     const cols = [...new Set(market.lampsIn)].map(array => [array, array.map(c => keepColor(c))]);
     // the pools baked into the walls share one dimmer, found on whatever was compiled with it
@@ -538,7 +542,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     set.hand.root.visible = false;
     set.key.intensity = 0;
     move(PANE[0], PANE[1], smooth(TOWER, WINDOW, t));
-    uOut.value = t < TOWER + .6 ? 0 : (t - TOWER - .6) / .34;
+    uOut.value = t < TOWER + .5 ? 0 : (t - TOWER - .5) * 2; // a row each half second
     set.data.update?.(time, dt, camera);
     lens.set({dof:null});
     render(set, time, dt);
@@ -547,8 +551,9 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
   // down there: the water under the gate; then the apron
   function marketShot(t, time, dt) {
     const {set, water, floating, ring, cloth} = made.market, kit = run.kit, data = set.data;
-    const last = t >= MARKET;
-    move(...(last ? APRON : GATE), smooth(last ? MARKET : WINDOW, last ? END : MARKET, t));
+    const last = t >= MARKET, ringing = t >= BELL && t < WIDE;
+    const [shot, from, to] = last ? [APRON, MARKET, END] : ringing ? [RING, BELL, WIDE] : [GATE, WINDOW, MARKET];
+    move(shot[0], shot[1], smooth(from, to, t));
     data.update?.(time, dt, camera);
     for (const o of kit.hidden) o.visible = false;
 
@@ -557,7 +562,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     u.time.value = t;
     u.front.value = t < WINDOW + .35 ? -9 : front;
     u.level.value = level;
-    u.crest.value = last ? 0 : .3 * (1 - smooth(8.2, 10.8, t));
+    u.crest.value = last ? 0 : .13 * (1 - smooth(8.2, 10.8, t));
     u.moon.value = smooth(10.6, 12.4, t);
 
     // one lamp after another; the last one on its own
@@ -602,24 +607,33 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     ring.swing.rotation.z = since > 0 ? .62 * Math.sin(since * 6.2) * Math.exp(-since * 1.05) : 0;
 
     cloth.mesh.visible = last;
+    set.rim.intensity = 0;
+    if (ringing) { // enough on the brass to see it go
+      set.rim.position.set(.3, 3.1, -1.3);
+      set.rim.target.position.set(-1.07, 2.3, -3.06);
+      set.rim.target.updateMatrixWorld();
+      set.rim.intensity = 22;
+    }
     if (last) {
       const at = cloth.mesh.geometry.attributes.position, flat = cloth.flat;
       for (let i = 0; i < at.count; i++) {
         const x = flat[i * 3], z = flat[i * 3 + 2];
-        at.setY(i, Math.sin(x * 9 + t * 1.9) * .014 + Math.sin(z * 7 - t * 1.4) * .018);
+        // folds in it, and the swell going under it: here and there the water closes over an edge
+        at.setY(i, Math.sin(x * 9 + t * 1.9) * .012 + Math.sin(z * 7 - t * 1.4) * .014 + Math.sin(x * 23 + z * 17) * .005);
       }
       at.needsUpdate = true;
       cloth.mesh.geometry.computeVertexNormals();
       const drift = t - MARKET;
-      cloth.mesh.position.set(.04 + drift * .035, level + .062, -.6 + drift * .025);
-      cloth.mesh.rotation.y = -.75 + drift * .06;
+      cloth.mesh.position.set(.04 + drift * .035, level + .05, -.6 + drift * .025);
+      cloth.mesh.rotation.y = -.34 + drift * .06;
       // no lamp is left: what is on it is the sky
       set.rim.position.set(-1.6, 3.4, -1.6);
       set.rim.target.position.copy(cloth.mesh.position);
       set.rim.target.updateMatrixWorld();
       set.rim.intensity = 14 * smooth(MARKET - .2, MARKET + .7, t);
     }
-    lens.set({dof:last ? {focus:camera.position.distanceTo(cloth.mesh.position), aperture:.08} : null});
+    lens.set({dof:last ? {focus:camera.position.distanceTo(cloth.mesh.position), aperture:.08}
+      : ringing ? {focus:camera.position.distanceTo(ring.pivot.position), aperture:.08} : null});
     render(set, time, dt);
   }
 
@@ -627,6 +641,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     const t = run.t = Math.min(END, run.t + dt), last = t >= END || run.skipped;
     run.sound?.at(t);
     const once = (when, key, fn) => { if (t >= when && !run.done.has(key)) { run.done.add(key); fn(); } };
+    for (let row = 0; row < 6; row++) once(TOWER + .5 + row * .5, 'row' + row, () => run.game.fizz());
     once(WINDOW + .35, 'burst', () => run.game.cue('splash'));
     once(7.8, 'gate', () => run.game.fizz());
     once(9.1, 'right', () => run.game.fizz());
@@ -699,7 +714,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
       if (!run) return held > 0 && performance.now() - held < 8000;
       try {
         if (run.t > .2) report.worst = Math.max(report.worst, Math.round(gap * 1000));
-        step(Math.min(.1, gap), time);
+        step(Math.min(.25, gap), time);
       } catch (error) {
         console.warn('Afterlight flood stopped', error);
         finish(String(error));

@@ -83,7 +83,7 @@ export function picture(act, camera) {
     let inside = path(hand === 'fist' || hand === 'two' ? FIST : hand === 'palm' ? PALM : OPEN), box = '0 0 48 62'
     if (hand === 'block') inside = BLOCK, box = '0 0 90 62'
     // two palms forward, pressing something down
-    if (hand === 'push') inside = `<path d="${PALM}"/><path d="${PALM}" transform="translate(90 0) scale(-1 1)"/><path d="M45 14v36M35 40l10 11 10-11" stroke-width="4"/>`, box = '0 0 90 62'
+    if (hand === 'push') inside = `<path d="${PALM}"/><path d="${PALM}" transform="translate(108 0) scale(-1 1)"/><path d="M54 14v36M45 40l9 11 9-11" stroke-width="4"/>`, box = '0 0 108 62'
     if (hand === 'two') inside += `<g transform="translate(90 0) scale(-1 1)">${path(FIST)}</g>`, box = '0 0 90 62'
     if (hand === 'throw') inside = `<g transform="translate(0 8)">${inside}</g>` + path(RAYS), box = '0 0 48 70'
     // slowly: the fingers coming apart, drawn as three small steps beside the hand

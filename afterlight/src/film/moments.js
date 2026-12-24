@@ -48,8 +48,7 @@ export const MOMENTS = {
   // ---- the market stairs ----
   'undertow:0':[clasp('Take', 'sil', {from:[-.5, 1.9]})],
   // ---- the pump room ----
-  // no prop: on the telephone, the boards lying on a crate hid her; the picture stays on her face, then his
-  'truth:0':[{kind:'knock', verb:'Knock', target:'hand'}],
+  'truth:0':[{...hold('Knock', 'hand', {move:'knock', wall:true, grip:'fist'}), kind:'knock', hands:true}],
   // ---- the store ----
   'archive:0':[shown(turn('Unlock', 'key', {move:'turn'}))],
   'advance-tag:0':[shown(sheet('Slam', ['T. VENN', 'PUMPS', 'DUTY TONIGHT'], {move:'slam'}))],

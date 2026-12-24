@@ -2,7 +2,7 @@
 """m3.py: run a browser test on the owner's M3 Pro MacBook. Real graphics card, near real speed.
   m3.py shot <game> [--out DIR] [--timeout S] [--no-build] [--with PATH]... -- node script.mjs ...
   m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
-  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   true speed, frame rate uncapped, at most 600 s: no other page
+  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   true speed, frame rate uncapped, at most 240 s (split longer ones): no other page
                                                             runs, renders are paused meanwhile. At most one in 10 minutes. M3_VSYNC=1 keeps 60 a second.
 Three queues, oldest first in each: renders (anything that names blender, 1 place), pages over 400 s (2, at most 900 s), short pages (3, so
 an honest short --timeout starts sooner). All only while memory is free. --with sends a file or folder under gamebacon/ along (never downloads/).
@@ -200,7 +200,7 @@ def main():
     cut = a.index("--"); opts, cmd = a[2:cut], a[cut + 1:]
     kind, game = a[:2]
     get = lambda n, d: opts[opts.index(n) + 1] if n in opts else d
-    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 600 if kind == "perf" else 3600)
+    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 240 if kind == "perf" else 3600)  # a speed test stops everybody: 4 min at most (05:46, ten jobs once waited 8 min)
     job = f"{game}-{uuid.uuid4().hex[:8]}"; J = f"gamesnobacon/jobs.noindex/{job}"
     # Named scripts outside the repo and kit travel with the job, at the matching place.
     extra = []

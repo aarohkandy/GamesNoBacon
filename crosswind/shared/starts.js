@@ -114,3 +114,6 @@ export const AT = Object.freeze({
 })
 // Metres of clear sight a first look must have: a later start is never turned to a wall (game.js).
 export const OPEN = 14
+// On a later start the picket (game.js) stands this many metres further out: nearer than this it was
+// caught in the open and the company began those rounds two short.
+export const BACK = 5

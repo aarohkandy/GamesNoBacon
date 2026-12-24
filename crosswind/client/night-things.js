@@ -33,11 +33,43 @@ const rod = (from, to, radius, material) => {
 }
 
 // The winch on Clock Avenue and the red cable from it up to the balloon.
+// The winch drum's paint: the trams' red gone dull, grimed toward the cheeks, rubbed through to dark
+// iron where the cable rides and chipped all over. u runs round the drum, v along it.
+function drumPaint() {
+  const W = 256, H = 128, data = new Uint8Array(W * H * 4)
+  let seed = 41
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const grid = Array.from({ length: 33 * 17 }, rand)
+  const noise = (x, y) => {
+    const gx = x / W * 32, gy = y / H * 16, i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j
+    const at = (a, b) => grid[b * 33 + a % 32]
+    return (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy
+  }
+  const rubbed = Array.from({ length: H }, (_, y) => Math.abs(y / H - .5) < .28 && rand() < .34 ? .4 + .6 * rand() : 0)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = y / (H - 1), n = noise(x, y), fine = rand()
+    const grime = (1 - .5 * Math.max(0, Math.abs(v - .5) * 2 - .55) / .45) * (.7 + .5 * n)
+    const bare = Math.max(rubbed[y] * Math.min(1, noise((x * 3) % W, y) * 1.6), noise((x * 5) % W, (y * 5) % H) > .74 ? .9 : 0, fine > .985 ? .7 : 0)
+    const red = [104, 24, 18], steel = [62, 52, 48]
+    for (let k = 0; k < 3; k++) data[(y * W + x) * 4 + k] = Math.min(255, (red[k] * grime * (1 - bare) + steel[k] * bare) * (.9 + .2 * fine))
+    data[(y * W + x) * 4 + 3] = 255
+  }
+  const map = new THREE.DataTexture(data, W, H)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.wrapS = THREE.RepeatWrapping
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
 function winch(map, ground) {
   const here = new THREE.Group(), y = ground(WINCH.x, WINCH.z)
   const iron = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: .5, metalness: .6 })
   const red = new THREE.MeshStandardMaterial({ color: 0xc02a1a, roughness: .55, emissive: 0x8a1808 })
   const frame = new THREE.Group()
+  const paint = new THREE.MeshStandardMaterial({ map: drumPaint(), roughness: .58, metalness: .3 })
   for (const x of [-.55, .55]) {
     const side = new THREE.Mesh(new THREE.BoxGeometry(.09, .95, .8), iron)
     side.position.set(x, .48, 0)
@@ -45,9 +77,19 @@ function winch(map, ground) {
   }
   const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, .14, 1), iron)
   base.position.y = .07
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1, 18).rotateZ(Math.PI / 2), red)
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1, 32).rotateZ(Math.PI / 2), paint)
   drum.position.y = .68
-  frame.add(base, drum)
+  // Its two iron cheeks, and the spare turns of her cable wound on it.
+  const cheek = new THREE.CylinderGeometry(.37, .37, .05, 32).rotateZ(Math.PI / 2)
+  for (const x of [-.48, .48]) {
+    const end = new THREE.Mesh(cheek, iron)
+    end.position.set(x, .68, 0)
+    frame.add(end)
+  }
+  const turns = Array.from({ length: 161 }, (_, i) => new THREE.Vector3(-.22 + i / 160 * .44, Math.cos(i / 160 * Math.PI * 18) * .314, Math.sin(i / 160 * Math.PI * 18) * .314))
+  const coil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(turns), 320, .017, 5), iron)
+  coil.position.y = .68
+  frame.add(base, drum, coil)
   frame.position.set(WINCH.x, y, WINCH.z)
   // Up to her (nights/Wednesday.js says where): a steel cable of three strands twisted together. Each
   // that parts leaves a curled end at the drum and one thrashing under the basket, and shakes the rest.

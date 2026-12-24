@@ -233,7 +233,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     }, lighting(.9, .05))
     // The mirror last, the same way.
     if (district) await drawInParts([scene], () => district.reflect(true), lighting(.95, .03))
-    if (!district) scaled.warm(scene, camera)
+    if (district) district.warm()
+    else scaled.warm(scene, camera)
     frame()
     // All casters share one shadow shader, chosen by whichever mesh is in hand when the kind
     // changes (skinned body to wall and back). So each kind takes a turn beside a body.
@@ -354,13 +355,19 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       if (avatar.clipsCamera(camera, view.team, eyeHeight(p))) group.visible = false
     }
   }
-  let drawnAt = 0
+  // The screen's frames since the last drawing. main.js leaves some out on purpose (30 a second
+  // behind the buy screen, 15 behind a menu): those gaps say nothing about the size of the picture.
+  let drawnAt = 0, ticks = 0
+  const tick = () => { ticks++; requestAnimationFrame(tick) }
+  requestAnimationFrame(tick)
   function draw(game, view, dt, look) {
     state.time += dt
     // A match only: the title may be slow while things arrive.
-    const now = performance.now()
-    if (game && !district) scaled.pace(now - drawnAt)
+    // The frame's own time, not the clock's: how much the game did before drawing is not lateness.
+    const now = Number(document.timeline.currentTime) || performance.now()
+    if (game && ticks < 2) (district || scaled).pace(now - drawnAt)
     drawnAt = game ? now : 0
+    ticks = 0
     weather?.(state.time)
     const morning = !game && story.stage(dt)   // Monday after the week, as a made-up moment of a match
     if (morning) ({ game, view } = morning)

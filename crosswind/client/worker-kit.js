@@ -39,6 +39,9 @@ const materialName = mesh => /** @type {THREE.Material} */ (mesh.material).name
 const GREATCOAT = new THREE.Color(outfits.company_1.coat), GREATCOAT_ROUGH = 0.82, BOOT = new THREE.Color(0x191411)
 const glslColour = c => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`
 
+/** 1 under the Cape's evening sky: it then catches one shoulder and the cap of every guard. */
+export const evening = { value: 0 }
+
 /** How hard it is raining on the people: 1 where it rains, 0 where it does not. */
 export const rain = { value: 0 }
 const rained = new WeakSet()
@@ -123,12 +126,23 @@ export function weathered(material, lamplit = false) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     shader.uniforms.rain = rain
+    shader.uniforms.evening = evening
     let fragment = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float rain;' + (lamplit ? '\nvarying vec3 vLit;' + tweed : ''))
+      .replace('#include <common>', '#include <common>\nuniform float rain;\nuniform float evening;' + (lamplit ? '\nvarying vec3 vLit;' + tweed : ''))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>` + (lamplit ? '' : greatcoat) + `
         float soaked = rain * smoothstep(0.2, 0.75, inverseTransformDirection(normal, viewMatrix).y);
         roughnessFactor = mix(roughnessFactor, 0.66, soaked);
-        diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? creased + `
+        diffuseColor.rgb *= 1.0 - 0.22 * soaked;
+        #ifdef GUARD
+        {
+          // the evening sky on the upper edge of one side of him: a pixel or two at range, no fill
+          float grazing = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+          float upper = smoothstep(0.5, 0.85, dot(normal, vec3(0.6, 0.8, 0.0)));
+          // fainter close to, where the same edge is many pixels wide
+          float far = 0.3 + 0.7 * smoothstep(4.0, 18.0, length(vViewPosition));
+          totalEmissiveRadiance += evening * far * upper * smoothstep(0.3, 0.6, grazing) * vec3(0.6, 0.48, 0.62);
+        }
+        #endif` + (lamplit ? creased + `
         roughnessFactor = mix(roughnessFactor, 0.28, max(vLit.z, 0.0));
         metalnessFactor = mix(metalnessFactor, 0.85, max(vLit.z, 0.0));` : ''))
     // before main: the people kit has already written the lighting chunk out in full

@@ -236,7 +236,7 @@ export function create(ctx) {
         // the one spare lamp: under the gangway while it is fought down, then up where they are going
         const k = land ? Math.min(1, (t - land) / 2.5) : 0
         beacon.position.set(24.4 + 6.2 * k, 3.2 + 3.9 * k, 2.4 - 7.6 * k)
-        beacon.intensity = 7 + (push ? 4 * Math.abs(Math.sin(t * 13)) : 0) + jolt * 6
+        beacon.intensity = 5.5 + (push ? 4 * Math.abs(Math.sin(t * 13)) : 0) + jolt * 6
       }
       api.ghost = land ? undefined : !pushed && t < 9 || t - last > HELP ? 'palm' : undefined
 
