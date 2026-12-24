@@ -93,7 +93,7 @@ export function createRings(root = document.body) {
         }
         // gone when nearly full: it went. The ring snaps shut on them and is gone.
         if (one.last > .8) { one.shut = now; one.last = 0; taught = true }
-        const gone = one.shut ? (now - one.shut) / 180 : 1
+        const gone = one.shut ? (now - one.shut) / 100 : 1
         one.last = 0
         word.style.display = 'none'
         ring.style.display = gone < 1 ? 'block' : 'none'

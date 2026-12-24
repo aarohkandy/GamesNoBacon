@@ -38,12 +38,14 @@ export function sceneGroup(root) {
 // lower, further in or out, by each one in the picture (hands on somebody or on the set are not moved)
 const HABITS = [[0, 0, 0, 0], [-.15, 0, .03, -.12], [.12, -.05, -.02, .14], [0, .14, .04, -.07]]; // [left higher, right higher, wider, a thing held higher]
 
-export function createBusiness(actor, {set = null, others = [], shared}) {
+export function createBusiness(actor, {set = null, others = [], shared, from = 0}) {
   const habit = HABITS[Math.max(0, others.indexOf(actor)) % HABITS.length];
   const root = actor.root, person = actor.person;
   const things = [], ticks = [], held = new Set(), on = new Set(), aims = {};
   const f = v(), r = v(), a = v(), b = v(), c = v(), d = v(), q = new Qt(), q2 = new Qt(), m = new M4();
-  let t = 0;
+  let t = from;
+  // 'word@1.5' waits that long before the hands move; 'word@1.5-3.5' also takes them back
+  let after = 0, until = Infinity;
   const self = {actor, busy:false, gaze:null, stand:null, clip:null};
 
   const axes = () => {
@@ -68,8 +70,9 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
   /** A hand. `fill(target)` is run every frame: set position, along (fingers), palm (faces the thing), curl. */
   function hand(side, fill) {
     const target = aims[side] ??= {position:v(), along:v(), palm:v(), curl:.3};
+    const begins = after, ends = until;
     const drive = () => {
-      if (fill(target) === false) { person.reach(side, null); on.delete(side); }
+      if (t < begins || t > ends || fill(target) === false) { person.reach(side, null); on.delete(side); }
       else { person.reach(side, target, 1); on.add(side); }
     };
     ticks.push(drive);
@@ -878,12 +881,29 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       self.clip = clip;
     },
     head({move}) { self.head = move; },
+    /** the wet sleeve: one arm held across, the other hand wrings it and works down to the wrist */
+    wring() {
+      const p = v(), q0 = v(), twist = () => Math.sin(t * 5.2);
+      hand('left', target => {
+        at('Spine1', -.02, .02, .27, p);
+        aim(target, p, dir(.95, .1, .3, d), dir(0, -.3 - .25 * twist(), 1, a), .45);
+      });
+      hand('right', target => {
+        const k = .25 + .2 * smooth(Math.sin(t * 1.3) * .5 + .5);
+        joint(actor, 'L Forearm', p).lerp(joint(actor, 'L Hand', q0), k).addScaledVector(UP, .035).addScaledVector(f, .01);
+        aim(target, p, dir(-.55, -.25 + .3 * twist(), .8, d), dir(-.2, -1, -.35 * twist(), a), .85);
+      });
+      lookAt(out => at('Spine1', -.05, 0, .3, out));
+    },
   };
 
   Object.assign(self, {
     prop,
     run(name, args, words) {
       axes();
+      const when = /@([\d.]+)(?:-([\d.]+))?/.exec(words);
+      after = Number(when?.[1] ?? 0);
+      until = Number(when?.[2] ?? Infinity);
       B[name]?.(args, words);
       return self;
     },

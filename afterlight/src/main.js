@@ -509,7 +509,7 @@ function hush(beat) {
   }, beat.seconds * 1000);
 }
 // who each speaker is to her, said with the name: a newcomer has nobody else to ask
-const WHO = {Mara:'you', Sil:'your ex, a boat pilot', Teo:'your brother', Mum:'your mother', Voss:'runs the city'};
+const WHO = {Mara:'you', 'Old man':'her husband', Sil:'your ex, a boat pilot', Teo:'your brother', Mum:'your mother', Voss:'runs the city'};
 const nameTag = name => `<span class="speaker" style="color:${speakerColour(name)}">${name}${WHO[name] ? `<span class="role"> · ${WHO[name]}</span>` : ''}</span>`;
 function dialogue() {
   const {node,line} = game;

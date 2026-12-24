@@ -473,27 +473,44 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     }
     // v: from the back of the top, over the front edge, down to the hem.
     cloth(28, 16, (u, v) => {
-      const x = -28.24 + u*1.62, fold = Math.sin(u*19 + Math.sin(u*7)*2)
-      if (v < .45) return [x, 2.33 + .05*Math.sin(u*13 + v*17) + .04*fold*v - (u > .9 ? (u - .9)*.6 : 0), -9.3 + v/.45*1.82]
-      const d = (v - .45)/.55, hem = .34 + .62*u + .2*Math.sin(u*10.5) - (u < .12 ? .26 : 0)
-      return [x + .09*d*Math.sin(u*23), 2.33 - d*(2.33 - hem), -7.48 + .11*d*(.4 + fold) + .05*Math.sin(d*3.14)]
-    }, 0x34493c)
-    cloth(14, 8, (u, v) => [-28.2 - .07*v*(1 + Math.sin(u*17)), 2.33 - v*(1.55 + .25*Math.sin(u*9)), -9.3 + u*1.82], 0x2b3d32)
-    run('wool', [[-28.3, 1.5, -7.6], [-27.7, 1.66, -7.3], [-27, 1.5, -7.33], [-26.6, 1.72, -7.45], [-26.5, 2.36, -7.6], [-26.55, 2.36, -9.3]], .028, 0x9a7a48)
+      const x = -28.24 + u*2.3, fold = Math.sin(u*27 + Math.sin(u*9)*2.5)
+      if (v < .45) return [x, 2.33 + .05*Math.sin(u*19 + v*17) + .04*fold*v - (u > .9 ? (u - .9)*.8 : 0), -9.3 + v/.45*1.82]
+      const d = (v - .45)/.55, hem = .5 + .95*u*u + .34*Math.sin(u*12.5 + 1)*(.4 + u) - (u < .14 ? .42 : 0)
+      return [x + .11*d*Math.sin(u*31), 2.33 - d*(2.33 - hem), -7.48 + .12*d*(.5 + fold) + .06*Math.sin(d*7 + u*5)*d]
+    }, 0x3a3428)
+    for (let i = 1; i < 12; i++) {
+      const u = i/12, hem = .5 + .95*u*u + .34*Math.sin(u*12.5 + 1)*(.4 + u) - (u < .14 ? .42 : 0)
+      set('steel', new T.TorusGeometry(.028, .009, 5, 10).translate(-28.24 + u*2.3 + .11*Math.sin(u*31), hem + .07, -7.48 + .12*(.5 + Math.sin(u*27 + Math.sin(u*9)*2.5)) + .06*Math.sin(7 + u*5) + .012), 0xb09a5a)
+    }
+    cloth(14, 8, (u, v) => [-28.16 - .045*v*(1 + Math.sin(u*17)), 2.33 - v*(1.6 + .3*Math.sin(u*11)), -9.3 + u*1.82], 0x2e2a20)
+    run('wool', [[-27.55, .55, -7.27], [-27.45, 1.5, -7.33], [-27.5, 2.37, -7.47], [-27.55, 2.4, -9.3]], .028, 0x9a7a48)
+    run('wool', [[-26.3, 1.2, -7.3], [-26.4, 1.8, -7.33], [-26.35, 2.37, -7.47], [-26.3, 2.4, -9.3]], .028, 0x9a7a48)
 
-    // Her spare blade, slung across both crates on chocks: the shape that says what this deck is for.
-    const spare = blade().scale(.37, .27, .27).rotateX(-.16).rotateZ(-.2).translate(-28.15, 2.93, -8.55)
+    // Her spare blade, leant across the crates: the shape that says what this deck is for.
+    const lean = .86, root = [-27.8, .4, -7.24]
+    const place = g => g.rotateZ(lean).rotateY(.17).translate(...root)
+    const spare = blade().translate(-2.3, 0, 0).scale(.32, .25, .25).toNonIndexed()
+    // Verdigris paint worn to bare metal along the leading edge, grime at the root, rust in blooms.
+    const skin = spare.attributes.aSurf, paint = new Float32Array(skin.count*3), shade = new T.Color()
+    for (let i = 0; i < skin.count; i++) {
+      const along = skin.getX(i) - 2.3, across = skin.getY(i)
+      const bloom = Math.sin(along*3.1 + across*9)*Math.sin(along*1.3 - across*17 + 2)
+      shade.set(across < .1 ? 0x8a867a : bloom > .35 ? 0x4a2a18 : 0x2c4a42)
+      shade.multiplyScalar(Math.min(1, .45 + along*.16)*(1 - .16*(Math.floor(along*.8) % 2)))
+      shade.toArray(paint, i*3)
+    }
+    spare.setAttribute('color', new T.BufferAttribute(paint, 3))
     spare.deleteAttribute('aSurf')
-    set('paint', spare, 0x3f7464)
-    const flange = new T.CylinderGeometry(.34, .34, .2, 20).rotateZ(Math.PI/2).rotateZ(-.2).translate(-27.42, 2.77, -8.55)
-    set('steel', flange, 0x6a665c)
+    set('steel', place(spare), 0xffffff)
+    set('steel', place(new T.CylinderGeometry(.34, .34, .22, 20).rotateZ(Math.PI/2)), 0x4a463e)
+    set('steel', place(new T.CylinderGeometry(.19, .19, .46, 16).rotateZ(Math.PI/2).translate(-.3, 0, 0)), 0x6a665c)
     for (let i = 0; i < 10; i++) {
       const a = i*Math.PI/5
-      set('steel', new T.CylinderGeometry(.035, .035, .26, 6).rotateZ(Math.PI/2).translate(0, Math.cos(a)*.26, Math.sin(a)*.26).rotateZ(-.2).translate(-27.42, 2.77, -8.55), 0xb09a6a)
+      set('steel', place(new T.CylinderGeometry(.034, .034, .3, 6).rotateZ(Math.PI/2).translate(0, Math.cos(a)*.26, Math.sin(a)*.26)), 0xc0a870)
     }
-    bx('wool', -27, 2.4, -8.55, .34, .22, .8, 0x6a4a2a, .12)
-    bx('wool', -24.6, 1.36, -8.5, .3, .42, .7, 0x6a4a2a, -.15)
-    for (const [x, top, foot] of [[-27, 2.98, 2.32], [-24.6, 2.45, 1.16]]) run('steel', [[x, foot, -7.98], [x + .03, top, -8.3], [x + .06, top, -8.8], [x + .03, foot, -9.12]], .022, 0x8a847a, 5)
+    // A painted yellow tag tied near its tip, and the timber it stands on.
+    set('paint', place(new T.BoxGeometry(.5, .16, .02).translate(2.55, -.1, .16)), 0x9a761c)
+    bx('wool', -27.85, .11, -7.07, .95, .22, .42, 0x6a4a2a, .2)
 
     // The watch board, propped where whoever came up last would see it.
     bx('wool', -24.9, .62, -7.46, 1.66, 1.1, .07, 0x3a2a1c, .06)
@@ -545,27 +562,29 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     bx('wool', -24.25, 1.29, -8.05, .62, .3, .34, 0x5a4a2a, -.25)
     set('wool', new T.TorusGeometry(.17, .025, 6, 14, Math.PI).rotateY(-.25).translate(-24.25, 1.44, -8.05), 0x2a2018)
     // An air hose coiled on top and spilling over the corner.
-    for (let i = 0; i < 4; i++) set('paint', new T.TorusGeometry(.3 - i*.015, .033, 6, 28).rotateX(Math.PI/2).translate(-23.98 + i*.012, 1.17 + i*.045, -8.75), 0x7a1e16)
-    run('paint', [[-23.9, 1.3, -8.47], [-23.75, 1.2, -7.95], [-23.7, .7, -7.55], [-23.85, .06, -7.3], [-24.3, .04, -6.85], [-25.1, .04, -6.95], [-25.6, .04, -7.3]], .033, 0x7a1e16)
+    for (let i = 0; i < 4; i++) set('paint', new T.TorusGeometry(.3 - i*.015, .033, 6, 28).rotateX(Math.PI/2).translate(-23.98 + i*.012, 1.17 + i*.045, -8.75), 0x26221e)
+    run('paint', [[-23.9, 1.3, -8.47], [-23.75, 1.2, -7.95], [-23.7, .7, -7.55], [-23.85, .06, -7.3], [-24.3, .04, -6.85], [-25.1, .04, -6.95], [-25.6, .04, -7.3]], .033, 0x26221e)
     // The big spanner, taller than a child.
     line('steel', [-25.95, .14, -7.33], [-26.05, 1.52, -7.55], .055, 0x8a867c, 8)
     set('steel', new T.TorusGeometry(.17, .07, 8, 18, Math.PI*1.55).rotateZ(Math.PI*.72).translate(-26.065, 1.7, -7.58), 0x8a867c)
     set('steel', new T.TorusGeometry(.1, .048, 6, 14).translate(-25.945, .12, -7.33), 0x8a867c)
-    // A spare coat on the board's corner, a helmet on the deck.
-    set('paint', new T.CylinderGeometry(.1, .24, .66, 9, 2).scale(1, 1, .4).rotateZ(-.08).translate(-24.02, .82, -7.4), 0xb8861c)
-    set('paint', new T.SphereGeometry(.17, 12, 7, 0, Math.PI*2, 0, Math.PI/2).translate(-25.8, .03, -6.9), 0xc8a018)
-    set('paint', new T.CylinderGeometry(.21, .21, .025, 14).translate(-25.8, .035, -6.9), 0xc8a018)
+    // A helmet left on the deck.
+    set('paint', new T.SphereGeometry(.17, 12, 7, 0, Math.PI*2, 0, Math.PI/2).translate(-25.8, .03, -6.9), 0x7a5c14)
+    set('paint', new T.CylinderGeometry(.21, .21, .025, 14).translate(-25.8, .035, -6.9), 0x7a5c14)
 
     // Feed mains up the white face on the left, with the wheel someone has been trying.
-    for (const [y, radius, tint] of [[1.62, .2, 0x3f6a5a], [2.2, .13, 0x8a4a2a]]) {
-      line('paint', [-30.92, y, -7.6], [-30.92, y, -19.4], radius, tint, 14)
-      for (let z = -8.6; z > -19; z -= 2.1) line('steel', [-30.92, y, z], [-30.92, y, z - .12], radius*1.3, 0x55564f, 14)
+    for (const [y, radius, tint] of [[1.62, .2, 0x2c4a40], [2.2, .13, 0x4a2c20]]) {
+      line('paint', [-31.03, y, -7.6], [-31.03, y, -19.4], radius, tint, 14)
+      for (let z = -8.6; z > -19; z -= 2.1) line('steel', [-31.03, y, z], [-31.03, y, z - .12], radius*1.3, 0x55564f, 14)
+      // Blanked off at the near end with a bolted flange.
+      set('wool', new T.CylinderGeometry(radius*1.2, radius*1.2, .09, 16).rotateX(Math.PI/2).translate(-31.03, y, -7.6), 0x23221e)
+      for (let k = 0; k < 8; k++) set('steel', new T.SphereGeometry(.022, 6, 4).translate(-31.03 + Math.cos(k*Math.PI/4)*radius, y + Math.sin(k*Math.PI/4)*radius, -7.55), 0x5a5040)
     }
     for (const z of [-8, -11.4, -12.7]) bx('steel', -31.05, 1.1, z, .1, 2.3, .1, 0x3a3832)
-    run('paint', [[-30.92, 1.62, -12.55], [-30.9, 4.3, -12.72], [-31.2, 4.95, -12.72], [-33.4, 4.95, -12.74]], .17, 0x3f6a5a, 12)
-    set('paint', new T.TorusGeometry(.48, .05, 8, 32).rotateY(Math.PI/2).translate(-30.58, 1.62, -10.1), 0x9a2a1a)
-    for (let i = 0; i < 6; i++) { const a = i*Math.PI/3 + .2; line('paint', [-30.6, 1.62, -10.1], [-30.58, 1.62 + Math.cos(a)*.48, -10.1 + Math.sin(a)*.48], .025, 0x9a2a1a, 6) }
-    line('steel', [-30.92, 1.62, -10.1], [-30.55, 1.62, -10.1], .06, 0x8a847a, 8)
+    run('paint', [[-31.03, 1.62, -12.55], [-31.01, 4.3, -12.72], [-31.2, 4.95, -12.72], [-33.4, 4.95, -12.74]], .17, 0x2c4a40, 12)
+    set('paint', new T.TorusGeometry(.48, .05, 8, 32).rotateY(Math.PI/2).translate(-30.8, 1.62, -10.1), 0x9a2a1a)
+    for (let i = 0; i < 6; i++) { const a = i*Math.PI/3 + .2; line('paint', [-30.82, 1.62, -10.1], [-30.8, 1.62 + Math.cos(a)*.48, -10.1 + Math.sin(a)*.48], .025, 0x9a2a1a, 6) }
+    line('steel', [-31.03, 1.62, -10.1], [-30.78, 1.62, -10.1], .06, 0x8a847a, 8)
 
     for (const [key, list] of Object.entries(bins)) {
       const size = list.reduce((sum, [g]) => sum + g.attributes.position.count, 0)
@@ -575,7 +594,8 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
         position.set(g.attributes.position.array, at*3)
         normal.set(g.attributes.normal.array, at*3)
         if (g.attributes.uv) uv.set(g.attributes.uv.array, at*2)
-        for (let i = 0; i < g.attributes.position.count; i++) tints.set(c, (at + i)*3)
+        if (g.attributes.color) tints.set(g.attributes.color.array, at*3)
+        else for (let i = 0; i < g.attributes.position.count; i++) tints.set(c, (at + i)*3)
         at += g.attributes.position.count
         g.dispose()
       }

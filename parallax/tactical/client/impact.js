@@ -213,6 +213,7 @@ export function createImpact(scene) {
       tick.position.set(x - ux * .55, 1.45, z - uz * .55)
       tick.distance = 4.5
       tick.decay = 1.6
+      tick.color.setRGB(1, .56, .22)
       bloomAge = 0
       for (let i = 0; i < 70; i++) {
         const a = Math.random() * Math.PI * 2, r = .1 + Math.random() * .2, s = .6 + Math.random() * 1.8
@@ -226,6 +227,7 @@ export function createImpact(scene) {
       tick.position.set(x, y, z)
       tick.distance = 2.5
       tick.decay = 2
+      tick.color.set(0xffe4c0)
       bloomAge = 9
       glintAge = 0
     },
@@ -265,7 +267,7 @@ export function createImpact(scene) {
       rim.intensity = rimAge < 1 ? 32 * rimBig * hit : 0
       // The glint swells and dies in a quarter second.
       const g = glintAge < .26 ? Math.sin(Math.PI * glintAge / .26) : 0
-      tick.intensity = Math.max(g * 2.5, bloomAge < .6 ? 15 * rimBig * Math.exp(-bloomAge / .12) : 0)
+      tick.intensity = Math.max(g * 2.5, bloomAge < .7 ? 24 * rimBig * Math.exp(-bloomAge / .15) : 0)
       glints.mesh.visible = g > 0
       if (g > 0) {
         for (let i = 0; i < 3; i++) {

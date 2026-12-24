@@ -117,7 +117,7 @@ const PAPERS = {
 const LAST = {
   won: { head: 'The trams run again', deck: 'Strike won. Blackwater goes back at the new rate', photo: 'last-won', caption: 'Tram 17 on Clock Avenue this morning.' },
   settled: { head: 'Half the rise, eight hours', deck: 'The Committee accepts. Trams out this morning', photo: 'last-won', caption: 'Tram 17 on Clock Avenue this morning.' },
-  lost: { head: 'Back at the old rate', deck: 'Depot gates chained. No tram this morning', photo: 'last-lost', caption: 'Clock Avenue and the chained depot gate this morning.' }
+  lost: { head: 'Back at the old rate', deck: 'Depot gates chained. No tram this morning', photo: 'last-lost', caption: 'The depot gate, Clock Avenue, chained this morning.' }
 }
 
 // What a night was, from its record: [held, lost]. An old save may have no record.
@@ -184,7 +184,7 @@ const STYLE = `
 .fp.fold .fp-sheet { transform: translateY(42vh) rotateX(72deg) scale(.55) }
 @keyframes fp-in { from { opacity: 0 } }
 .fp-week { grid-column: 2 / -1; grid-row: span 2; margin: 0; padding: 0 0 0 1.1em; list-style: none; text-align: left; border-left: .05em solid #1c191566; display: flex; flex-direction: column; min-height: 0 }
-.fp-week li { font-size: 1.34em; line-height: 1.2; padding: .14em 0 .1em 1.5em; position: relative; border-top: .06em solid #1c191540; flex: 1 }
+.fp-week li { font-size: 1.34em; line-height: 1.2; padding: .14em 0 .24em 1.5em; position: relative; border-top: .06em solid #1c191540; flex: 1 }
 .fp-week li::before { content: ''; position: absolute; left: 0; top: .34em; width: .8em; height: .8em; box-sizing: border-box; border: .13em solid #1c1915 }
 .fp-week li.held::before { background: #1c1915 }
 .fp-week b { display: block; font: 800 1.12em/1.1 var(--display, sans-serif); text-transform: uppercase; letter-spacing: .05em }

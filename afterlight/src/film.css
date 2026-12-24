@@ -1,5 +1,5 @@
 /* The 3D film, the walk, and choices that sit inside the picture. */
-.premise {margin:10px 0 0;text-align:center;font:400 clamp(14px,1.15vw,21px)/1.45 var(--serif);color:#f3ecdd;text-shadow:0 1px 3px #000,0 0 14px #000;text-wrap:balance}
+.premise {margin:12px 0 0;text-align:center;font:400 clamp(17px,1.4vw,25px)/1.45 var(--serif);color:#f3ecdd;text-shadow:0 1px 3px #000,0 0 14px #000;text-wrap:balance}
 /* What shows while a set is still loading: a still of our own quay, never a black card. */
 #stage {background:#000 url("../assets/art/loading.jpg") center/cover no-repeat}
 #stage:has(canvas.film[data-ready]) {background:#000}
@@ -16,6 +16,9 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 .walk-ui:active {cursor:grabbing}
 .walk-goal {position:absolute;left:var(--pad);top:calc(var(--edge) + 64px);display:flex;flex-direction:column;gap:2px;font:400 clamp(17px,1.35vw,25px)/1.4 var(--serif);font-variation-settings:"opsz" 24;opacity:.85}
 .walk-goal .eyebrow {display:none}
+/* the lane still loading: said above the keys, not across them */
+#screen .walk-ui ~ .world-loading {padding-bottom:calc(2.4vh + 2.6em)}
+#screen .walk-ui ~ .world-loading .eyebrow::after {content:" · loading the lane, one moment"}
 .walk-goal {max-width:min(30em,46vw);margin:0}
 .walk-goal b {font-weight:500;font-size:1.2em;color:var(--gold)}
 .walk-goal strong {font-weight:600;margin-top:4px}

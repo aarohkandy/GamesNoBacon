@@ -34,7 +34,7 @@ export function walkUI(container, {onSkip, onUse}) {
   root.className = 'walk-ui';
   root.innerHTML = `<p class="walk-goal"><span class="eyebrow">South Quay · 01:00</span><b>You are Mara Venn, a night courier.</b>
       <span>The lantern in your hand holds a dead woman’s last ninety seconds.</span>
-      <strong>Take it to her husband. Knock at the lit door.</strong></p>
+      <strong>Take it to her husband: knock at the door under the lamp, at the end of the lane.</strong></p>
     <p class="walk-said" role="status" aria-live="polite"></p>
     <button class="walk-use" hidden><kbd>E</kbd><span></span></button>
     <p class="walk-keys">W A S D or arrows: walk &nbsp;·&nbsp; drag: look around &nbsp;·&nbsp; E: look or knock &nbsp;·&nbsp; Shift: hurry</p>

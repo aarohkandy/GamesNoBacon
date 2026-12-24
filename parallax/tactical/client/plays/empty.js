@@ -198,7 +198,7 @@ export function create(ctx) {
         take(close?.hand === 'left' ? 'left' : 'right')
         ctx.sound.ting?.(.6)
       }
-      if (!free && !done && (t >= GATHER || blows >= 3)) free = true
+      if (!free && !done && (t >= GATHER || blows >= 3)) free = true, loaded.left = loaded.right = false
       let held = null
       holding = light.right?.charge > 0
       for (const h of HANDS) {

@@ -7,7 +7,7 @@ export function drive({ playing, pose, crew, dt }) {
     .sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))
   const foe = foes[0] && { x: foes[0].x, y: 1.2, z: foes[0].z }
   if (playing.loaded.right || playing.loaded.left) {
-    held += dt
+    held = (held + dt) % 1.5
     return { at: foe, fist: held < .7 }
   }
   if (playing.free) {

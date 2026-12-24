@@ -87,6 +87,8 @@ const loaders = {
           (await import('/client/alpine.js')).buildAlpine(scene, 'medium');
         }
         await materialsReady();
+        // painted marks and lettering are cut-out sheets lying on the ground: as solid occluders they print black squares
+        scene.traverse(o => { if (o.isMesh && o.material.alphaTest) o.visible = false; });
         const { minX, maxX, minZ, maxZ } = bounds;
         return { group: scene, lights: [], practicals: [], exclude: 'gondola|Cableway|^Change /',
           walk: { floorY: 0, polygon: [[minX, minZ], [maxX, maxZ]] }, anchors: {} };

@@ -56,6 +56,8 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
     for (const [, actor] of all) actor.staged?.business.reapply();
     return;
   }
+  // somebody whose own note is the same is as far into what they do as before: it does not start over
+  const ran = new Map(all.map(([id, a]) => [id, a.staged?.key && a.staged.key === keyOf(id, a) ? a.staged.clock() : 0]));
   for (const [, actor] of all) {
     actor.staged?.clear();
     actor.staged = null;
@@ -71,7 +73,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   for (const [id, actor] of all) {
     if (!actor.root.visible) continue;
     const beat = beats.get(id);
-    const business = createBusiness(actor, {set, others:there, shared});
+    const business = createBusiness(actor, {set, others:there, shared, from:ran.get(id)});
     business.look = beat?.look && castId(beat.look);
     shared.hands.set(actor, business);
     staged.push({id, actor, beat, business});
@@ -117,7 +119,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
     const {id, actor, beat, business} = entry;
     const target = beat?.look && actors[castId(beat.look)];
     const far = new T.Vector3(), low = new T.Vector3();
-    let t = 0, current = business, later = business.later ?? [];
+    let t = ran.get(id), current = business, later = business.later ?? [];
     const anchor = beat?.look && set?.data?.anchors?.[beat.look] ? set.anchor(beat.look).p : null;
     const sitting = seat(actor), weigh = stance(actor, SEED(id));
     let turned = 0, lean = 0, gazeT = 0;
@@ -158,10 +160,12 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
       key:keyOf(id, actor), business,
       feel:beat?.feel, cue:beat?.cue, busy:business.busy,
       get look() { return look; },
-      after(step) {
-        const now = performance.now(), dt = step ?? Math.min(.05, (now - clock) / 1000);
+      clock:() => t,
+      // settling: the body and the hands arrive, but what is done with them has not begun. It is done on screen.
+      after(step, settling = false) {
+        const now = performance.now(), dt = step ?? Math.min(.05, (now - clock) / 1000), on = settling ? 0 : dt;
         if (entry === staged[0]) clock = now;
-        t += dt;
+        t += on;
         if (later.length && t > 1.5) {
           const words = later.shift(), rule = ruleFor(words);
           current.clear();
@@ -201,7 +205,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
         weigh({t:gazeT, hands:current.busyHands, walking:Boolean(current.walk), sitting:Boolean(current.legs) || /kneel|sit|crouch|lean_rail/.test(current.clip ?? ''),
           lean, side:work?.side ?? 0, turnBy:turned, still:struck});
         // the hands are placed on the body as it now stands, and on the world
-        current.update(dt);
+        current.update(on);
         sitting(current.legs);
       },
       clear() {
@@ -213,7 +217,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   for (let i = 0; i < 36; i++) for (const {actor} of staged) {
     actor.person.look(actor.staged.look?.(actor) ?? null, 1);
     actor.person.update(.05);
-    actor.staged.after(.05);
+    actor.staged.after(.05, true);
   }
-  for (const {actor} of staged) { actor.person.update(.001); actor.staged.after(0); }
+  for (const {actor} of staged) { actor.person.update(.001); actor.staged.after(0, true); }
 }

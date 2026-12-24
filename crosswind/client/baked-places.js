@@ -5,8 +5,8 @@ import { applyBake, loadBake } from './baked.js'
 
 export const PLACES = {
   storm: { on: true, set: 'blackwater', shade: .8, direct: .35 },
-  cape: { on: true, set: 'cape', shade: .75, direct: .25 },
-  ridge: { on: true, set: 'ridge', shade: .8, direct: .35 }
+  cape: { on: true, set: 'cape', shade: .9, direct: .4 },
+  ridge: { on: true, set: 'ridge', shade: 1, direct: .55 }
 }
 
 const off = () => typeof location === 'undefined' || new URLSearchParams(location.search).get('bake') === '0'

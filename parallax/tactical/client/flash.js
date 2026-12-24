@@ -112,13 +112,13 @@ export function retroShader(shader, maskGLSL = '1.0') {
 // what it leaves on every wall around (burstLight: no shadow, no cone).
 const KINDS = {
   spark: { life: .45, peak: 22, angle: .45, reach: 12, after: .05 },
-  lance: { life: 1.3, peak: 60, angle: .17, reach: 46, after: .02 },
+  lance: { life: 1, peak: 18, angle: .17, reach: 46, after: .02 },
   full: { life: 1.35, peak: 80, angle: .92, reach: 32, after: .3 },
   big: { life: 1.35, peak: 62, angle: 1.25, reach: 30, after: 1.1 },
   other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
 // How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
-const LOCK_LIGHT = 6
+const LOCK_LIGHT = 7
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.2, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -144,8 +144,8 @@ function createCookie() {
   texture.needsUpdate = true
   let drawn = ''
   // open 0..1 = how far the fingers have swung; hands = [] plain, [1] right, [-1] left, [-1, 1] both
-  function draw(open, hands, core) {
-    const key = open.toFixed(2) + hands.join() + core
+  function draw(open, hands, core, ink = 0) {
+    const key = open.toFixed(2) + hands.join() + core + ink
     if (!g || key === drawn) return
     drawn = key
     g.filter = 'none'
@@ -171,7 +171,7 @@ function createCookie() {
       g.fillStyle = heel
       g.fillRect(0, c, N, c)
       g.filter = 'blur(2px)'
-      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .55 : .68})`
+      g.fillStyle = `rgba(0,0,0,${ink || (hands.length > 1 ? .55 : .68)})`
       // the fan stands on the hand, low in the beam, so the shadows cross the ground and the walls, not the sky
       const root = N * .84
       for (const hand of hands) for (const [deg, size] of WEDGES) {
@@ -366,7 +366,7 @@ export function createFlash(scene, overlay) {
     ramp(spot.color, 0)
     ramp(tone, age / shape.life)
     // A lance is a flash first: everything in front for a tenth of a second, then the light draws into the beam.
-    if (shape === KINDS.lance && alive) spot.angle = reduced ? .6 : THREE.MathUtils.lerp(.85, shape.angle, THREE.MathUtils.smoothstep(age, .13, .3))
+    if (shape === KINDS.lance && alive) spot.angle = reduced ? .6 : THREE.MathUtils.lerp(.55, shape.angle, THREE.MathUtils.smoothstep(age, .13, .3))
     spot.intensity = alive ? shape.peak * gain : 0
     if (alive && own && age > 0 && age < .3 && !reduced) {
       swing(camera)
@@ -388,18 +388,21 @@ export function createFlash(scene, overlay) {
       const away = pitch < -.01 ? THREE.MathUtils.clamp((camera.position.y - 1.2) / Math.tan(-pitch), 2.5, 24) : 9
       at.set(Math.tan(aim.yaw), Math.tan(aim.pitch) / Math.cos(aim.yaw), -1)
         .multiplyScalar(away * Math.cos(aim.yaw)).applyMatrix4(camera.matrixWorld)
-      from.copy(ember.palm[lockHand]).applyMatrix4(camera.matrixWorld)
+      // low and out to the hand's side: light from below shapes a face and stands shadows up the wall behind
+      from.copy(ember.palm[lockHand])
+      from.x += lockHand ? .34 : -.34
+      from.y -= .16
+      from.applyMatrix4(camera.matrixWorld)
       dir.copy(at).sub(from)
       const far = dir.length()
       dir.normalize()
-      from.addScaledVector(dir, .14)
       point()
-      cookie.draw(.92, [lockHand ? 1 : -1], .7)
-      spot.angle = THREE.MathUtils.clamp(Math.atan(1.7 / far), .1, .55)
-      spot.decay = 2
-      spot.distance = shadowFar = far * 2.2
-      spot.color.setRGB(1, .6 + .16 * lockK, .3 + .2 * lockK)
-      spot.intensity = LOCK_LIGHT * far * far * (.04 + .96 * lockK * lockK) * (reduced ? .5 : 1)
+      cookie.draw(.9, [lockHand ? 1 : -1], .7, .9)
+      spot.angle = THREE.MathUtils.clamp(Math.atan(2.1 / far), .12, .62)
+      spot.decay = 1.4
+      spot.distance = shadowFar = far * 2.6
+      spot.color.setRGB(1, .5 + .14 * lockK, .2 + .16 * lockK)
+      spot.intensity = LOCK_LIGHT * far ** 1.4 * (.04 + .96 * lockK * lockK) * (reduced ? .5 : 1)
       if (drawn++ % 2 === 0) shadow(renderer)
     } else if (!alive && ember.guard > 0) {
       const k = ember.guard * ember.guard * (3 - 2 * ember.guard)

@@ -1,13 +1,19 @@
 #!/bin/sh
-# far_page.sh OUTDIR  (on a server, from the parallax folder): the hand practice page alone, built without public/
-# (copy that beside it afterwards), for a frozen copy under try/.
+# far_page.sh OUTDIR  (on render-2, from the parallax folder, after far_bench.sh): the hand practice page alone, with
+# the rules the far bench measured (apps/before/tactical: others edit the live ones) and today's src/. Built without
+# public/, which is copied beside it afterwards, for a frozen copy under try/.
 set -e
-cat > ${TMPDIR:-/tmp}/page.vite.config.mjs <<C
-import { defineConfig } from '$(pwd)/node_modules/vite/dist/node/index.js'
-import people from '$(pwd)/../kit/people/vite.js'
-export default defineConfig({ root: '$(pwd)', publicDir: false, plugins: [people()], worker: { format: 'es' },
-  build: { outDir: '$1', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 4000, rollupOptions: { input: { hands: '$(pwd)/hands.html' } } } })
+P=$(pwd)
+B=$P/../parallax-page
+rm -rf $B && mkdir -p $B/tactical
+cp -r $P/src $P/hands.html $P/package.json $B/
+cp -r /dev/shm/parallax-far/apps/before/tactical/client /dev/shm/parallax-far/apps/before/tactical/shared $B/tactical/
+sed -i 's/campaign: true, body: lean,/campaign: true, body: true,/' $B/tactical/client/camera-source.ts
+grep -q 'campaign: true, body: true,' $B/tactical/client/camera-source.ts
+ln -s $P/node_modules $B/node_modules
+cat > $B/page.vite.config.mjs <<C
+import people from '../kit/people/vite.js'
+export default { publicDir: false, plugins: [people()], worker: { format: 'es' }, resolve: { dedupe: ['three'] },
+  build: { outDir: '$1', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 4000, rollupOptions: { input: { hands: 'hands.html' } } } }
 C
-cp ${TMPDIR:-/tmp}/page.vite.config.mjs ./page.vite.config.mjs
-npx vite build -c page.vite.config.mjs
-rm page.vite.config.mjs
+(cd $B && node node_modules/vite/bin/vite.js build -c page.vite.config.mjs)

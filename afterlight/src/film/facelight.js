@@ -178,7 +178,7 @@ export function faceLight(set, shot, clear) {
   // instead, so the half toward the lens falls into shade and the far cheek and nose draw him
   if (who === 'teo' && set.name === 'sump' && yaw !== null) {
     const turn = wrap(yaw - camAz), way = Math.abs(turn) > 10 * DEG ? Math.sign(turn) : Math.sign(rel) || 1;
-    rel = way * T.MathUtils.clamp(Math.abs(turn) + 50 * DEG, 85 * DEG, 110 * DEG);
+    rel = way * T.MathUtils.clamp(Math.abs(turn) + 50 * DEG, 80 * DEG, 95 * DEG);
   }
   const side = Math.sign(rel) || 1;
   memo.az[who] = camAz + rel;
@@ -193,11 +193,14 @@ export function faceLight(set, shot, clear) {
     * (shot.look ? .9 : 1) / stop;
   const real = reach(lamp, head);
   // the office is black but for its one desk lamp: the face comes up by itself, the room stays a night
-  const want = T.MathUtils.clamp(real, 1.9, 3.6) * strength * (set.name === 'office' ? 1.6 : 1);
+  const teo = who === 'teo' && set.name === 'sump';
+  const want = T.MathUtils.clamp(real, teo ? 3.6 : 1.9, 3.6) * strength * (set.name === 'office' ? 1.6 : 1);
   // the lamp itself stays up where it lights from where the key does; it never doubles the key or fills from the lens
   // (a lamp that stands below the face is one we see on its table: it stays lit)
   const low = lamp.p.y < head.y - .15;
-  const held = room || low ? .85 : Math.abs(own) < SIDE ? .25 : T.MathUtils.clamp(.4 * want / Math.max(real, .01), .3, 1);
+  // the lantern on the pump house's back wall hangs half a metre from Teo's face, lens side: it lit him flat, over the key
+  const held = teo && Math.abs(own) < SIDE ? Math.min(.25, .6 * want / Math.max(real, .01))
+    : room || low ? .85 : Math.abs(own) < SIDE ? .25 : T.MathUtils.clamp(.4 * want / Math.max(real, .01), .3, 1);
   const already = lamp.light && Math.abs(own - rel) < .2 ? real * held * Math.max(0, 1 - lamp.p.distanceTo(head) / (lamp.light.distance || 99)) : 0;
 
   const put = (l, azimuth, elevation, distance, E) => {

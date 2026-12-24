@@ -13,7 +13,7 @@ const A = [-10, -14], B = [-12.7, -11.5], C = [-11.8, -13.8], CHILD = [-11, -12.
 const ROUNDS = /** @type {number[][][][]} */ ([[[A], [B], [C]], [[A, B], [C, B], [A, B]]])
 const WARM = 3, BLOWS = 3
 // metres a second a man comes on unseen: one at a time, then two from two sides. In your light he creeps.
-const UNSEEN = [1.9, 1.5], SEEN = .25
+const UNSEEN = [2.3, 2.8], SEEN = .25
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {

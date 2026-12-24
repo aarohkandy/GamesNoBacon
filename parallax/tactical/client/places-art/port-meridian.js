@@ -537,12 +537,12 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
           g.fillText(text, x, y)
         }
         const chalk = (x0, y0, x1, y1, width, ink) => { g.strokeStyle = ink; g.lineWidth = width; g.beginPath(); g.moveTo(x0, y0 + (r() - .5)*6); g.lineTo(x1, y1 + (r() - .5)*6); g.stroke() }
-        write('BOATS OUT TONIGHT', 512, 54, 70, '#d9d2bc', 'center')
+        write('BOATS OUT', 70, 56, 76, '#e4ddc6')
         chalk(60, 104, 964, 104, 6, '#8f8a78')
         for (const [i, name] of ['KITTIWAKE', 'LITTLE ANN', 'SALTER'].entries()) {
           const y = 150 + i*62
-          write(name, 70, y, 48, '#8d948a')
-          write('HOME', 954, y, 48, '#8d948a', 'right')
+          write(name, 70, y, 54, '#b4bcae')
+          write('HOME', 954, y, 54, '#b4bcae', 'right')
           chalk(60, y + 3, 420, y - 4, 7, '#c9c4b0')
         }
         write('MORROW', 70, 376, 100, '#fff4d8')
@@ -553,7 +553,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
         g.ellipse(270, 376, 245, 66, -.02, .3, 6.5)
         g.stroke()
         // One stroke for every hour somebody has waited.
-        for (let i = 0; i < 14; i++) { const x = 545 + i*22 + Math.floor(i/5)*16; if (i % 5 === 4) chalk(x - 92, 398, x - 4, 354, 6, '#e8e2cc'); else chalk(x, 350, x - 5, 402, 6, '#e8e2cc') }
+        for (let i = 0; i < 14; i++) { const x = 575 + i*20 + Math.floor(i/5)*14; if (i % 5 === 4) chalk(x - 84, 398, x - 4, 354, 6, '#e8e2cc'); else chalk(x, 350, x - 5, 402, 6, '#e8e2cc') }
         const map = new T.CanvasTexture(c)
         map.colorSpace = T.SRGBColorSpace
         map.anisotropy = 8
@@ -582,7 +582,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     }
     net(12.5, -7.15, -9.05, 3.5, 2.7, 9, 11)
     net(12.45, -14.6, -17.6, 3.9, 2.5, 14, 10)
-    for (const [y, z] of [[2.5, -15.3], [1.9, -16.4], [2.9, -17]]) put('paint', new T.SphereGeometry(.2, 12, 8).translate(12.66, y, z), 0x2f6a5a)
+    for (const [y, z] of [[2.5, -15.3], [1.9, -16.4], [2.9, -17]]) put('paint', new T.SphereGeometry(.14, 12, 8).translate(12.66, y, z), 0x1e3e34)
 
     // Lobster pots, stacked as they came off the last boat: none square to the next.
     const pot = (x, y, z, turn) => {
@@ -628,12 +628,31 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
     // Oilskins and sou'westers hung on the house to the left, somebody's still dripping.
     bx('wool', 17.55, 2.02, -6.79, 3, .14, .07, 0x3a2a1c)
-    for (const [x, tint, lean] of [[16.45, 0xb8861c, .05], [17.35, 0x23343c, -.03], [18.55, 0x8a2e1a, .08]]) {
-      put('paint', new T.CylinderGeometry(.19, .36, 1.08, 10, 3).scale(1, 1, .34).rotateZ(lean).translate(x, 1.38, -6.86), tint)
-      for (const side of [-1, 1]) line('paint', [x + side*.17, 1.86, -6.88], [x + side*.34 - lean, 1.08, -6.9], .075, tint, 7)
-      put('paint', new T.SphereGeometry(.17, 10, 6, 0, Math.PI*2, 0, Math.PI/2).translate(x, 2.08, -6.89), tint)
-      put('paint', new T.CylinderGeometry(.27, .28, .025, 14).rotateX(.35).translate(x, 2.07, -6.89), tint)
-      line('steel', [x, 2.02, -6.8], [x, 1.93, -6.88], .012, 0x6a665e)
+    // A coat off a peg: narrow at the shoulders, falling in folds, never two alike.
+    const coat = (x, tint, lean, long) => {
+      const g = new T.CylinderGeometry(1, 1, 1, 26, 10, true), at = g.attributes.position
+      for (let i = 0; i < at.count; i++) {
+        const v = .5 - at.getY(i), a = Math.atan2(at.getX(i), at.getZ(i))
+        const wide = (v < .12 ? .08 + v*1.6 : .27 + (v - .12)*.07) + .035*v*Math.sin(a*7 + x*3)
+        const deep = .09 + .03*Math.sin(v*3) + .05*v*Math.sin(a*5 + v*4 + x)
+        at.setXYZ(i, x + Math.sin(a)*wide + lean*v + .03*Math.sin(v*6 + x), 1.98 - v*long - .04*v*v*Math.sin(a*4 + x*2), -6.9 + Math.cos(a)*deep)
+      }
+      g.computeVertexNormals()
+      put('wool', g, tint)
+      line('wool', [x + lean*.1, 1.84, -6.99], [x + lean, 1.98 - long, -7.02], .012, 0x14100c)
+      for (const side of [-1, 1]) {
+        line('wool', [x + side*.2, 1.8, -6.9], [x + side*.33, 1.42, -6.93], .075, tint, 8)
+        line('wool', [x + side*.33, 1.42, -6.93], [x + side*.3 + lean*.5, 1.03, -6.97], .062, tint, 8)
+        line('wool', [x, 1.93, -7], [x + side*.12, 1.76, -7.01], .035, tint, 6)
+      }
+    }
+    for (const [x, tint, lean, long, hat] of [[16.45, 0x8a6a22, .05, 1.22, 1], [17.35, 0x222e34, -.04, 1.05, 0], [18.55, 0x5e2a1c, .09, 1.3, 1]]) {
+      coat(x, tint, lean, long)
+      if (hat) {
+        put('wool', new T.SphereGeometry(.15, 12, 6, 0, Math.PI*2, 0, Math.PI/2).translate(x, 2.09, -6.9), tint)
+        put('wool', new T.CylinderGeometry(.22, .25, .022, 16).rotateX(.3).translate(x, 2.085, -6.9), tint)
+      }
+      line('steel', [x, 2.02, -6.8], [x, 1.93, -6.9], .012, 0x6a665e)
     }
     for (const x of [17.8, 18.05]) {
       put('paint', new T.CylinderGeometry(.09, .11, .46, 8).translate(x, .23, -6.85), 0x1a1c18)
@@ -644,7 +663,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     for (const [a, b] of [[[17.1, .05, -15.02], [18.5, 3.1, -15.34]], [[18.55, .05, -15.02], [17.35, 3.15, -15.34]], [[16.75, .05, -15.02], [16.95, 3, -15.34]]]) {
       line('wool', a, b, .045, 0x8a6a40, 6)
       const way = new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
-      put('wool', new T.BoxGeometry(.2, .72, .05).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, way)).translate(a[0] + way.x*.5, a[1] + way.y*.5, a[2] + way.z*.5), 0x7a2a1a)
+      put('wool', new T.BoxGeometry(.2, .72, .05).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, way)).translate(b[0] - way.x*.34, b[1] - way.y*.34, b[2] - way.z*.34), 0x7a2a1a)
     }
     for (let q = 0; q < 8; q++) put('wool', new T.TorusGeometry(.38, .1, 10, 7, Math.PI/4).rotateZ(q*Math.PI/4).translate(18.6, 1.55, -15.2), q % 2 ? 0x8a1c12 : 0xc8c2b0)
 
@@ -658,7 +677,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
       for (let i = 0; i < 8; i++, n++) {
         pole.position.set(...at((i + .5)/8.4))
         pole.rotation.y = -.9 + r()*.4
-        pole.scale.set(.42 + r()*.14, .34, .5)
+        pole.scale.set(.34 + r()*.12, .28, .4)
         pole.updateMatrix()
         pennants.setMatrixAt(n, pole.matrix)
         pennants.setColorAt(n, color.set(tint[n % tint.length]))

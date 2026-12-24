@@ -14,7 +14,14 @@ if [ $LABEL != before ]; then
   rm -rf $APP && mkdir -p $APP/tactical
   P=$HERE/../../GamesNoBacon/parallax
   cp -r $P/src $P/hands.html $P/package.json $APP/
-  cp -r $P/tactical/client $P/tactical/shared $APP/tactical/
+  # FROZEN=1: the game's rules as they were in apps/before (others edit them), so that only the follow zoom differs
+  if [ "$FROZEN" ]; then
+    cp -r $D/apps/before/tactical/client $D/apps/before/tactical/shared $APP/tactical/
+    sed -i 's/campaign: true, body: lean,/campaign: true, body: true,/' $APP/tactical/client/camera-source.ts
+    grep -q 'campaign: true, body: true,' $APP/tactical/client/camera-source.ts
+  else
+    cp -r $P/tactical/client $P/tactical/shared $APP/tactical/
+  fi
   # a label like w32 tries a window 3.2 shoulder widths wide
   case $LABEL in w[0-9][0-9]) n=${LABEL#w}; sed -i "s/^  wide: 4.5,/  wide: ${n%?}.${n#?},/" $APP/src/follow.ts; grep -q "wide: ${n%?}.${n#?}," $APP/src/follow.ts ;; esac
 fi

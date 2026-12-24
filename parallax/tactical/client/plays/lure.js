@@ -1,6 +1,6 @@
 // Concourse, stop 3: three people who hid from every lamp walk to the one you hold still. A closed fist draws
-// whoever it is nearest; move it fast and they shy; throw and they bolt. Twice a man with a crowbar walks in on
-// one you have not reached yet: your other hand has to see him off, or that one runs and their jars go out.
+// whoever it is nearest; move it fast and they shy; throw and they bolt. A man with a crowbar walks in on one you
+// are not drawing, and later two at once: your other hand has to see them off, or that one runs and their jars go out.
 // Stop 2 is a rest, where Neri reads.
 import { LINES } from '../places.js'
 import { TIERS } from '../light-events.js'
@@ -19,16 +19,17 @@ export const LOST = [
 const WALK = .45, DRAW = 30 * Math.PI / 180, FAST = 40 * Math.PI / 180, SHY = 1.5
 // after PATIENT the hand may move as it likes; after ALONE they slip away: the jars go out and nobody was brought
 const PATIENT = 48, ALONE = 64, END = 72
-// When each man comes, where from (by whom he is after: all clear paths), how long he stands, how fast each walks.
-const MEN = [7, 19], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [.9, 1.3]
+// When they come and how many; where from (by whom he is after: all clear paths); how long he stands, how fast
+// he walks, first time and second.
+const WAVES = [[7, 1], [19, 2]], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [1.2, 1.4]
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {
-  const who = LOST.map(p => ({ ...p, id: ctx.spawn('frightened', p.x, p.z, { look: p.look }), home: false, drawn: false }))
+  const who = LOST.map(p => ({ ...p, id: ctx.spawn('frightened', p.x, p.z, { look: p.look }), home: false, drawn: false, lost: 0 }))
   const hands = { left: { v: 0, aim: null, on: null, drew: false }, right: { v: 0, aim: null, on: null, drew: false } }
   let t = 0, idle = 0, shy = 0, brought = 0, scared = 0, alone = false, over = 0, sent = 0, warned = false
-  /** @type {{ id: any, p: any, t: number, speed: number } | null} */
-  let man = null
+  /** @type {{ id: any, p: any, t: number, speed: number }[]} */
+  let men = []
   // Candle jars set down beside the three ways in: they walk to you between them.
   const jars = []
   who.forEach((p, i) => {
@@ -46,10 +47,8 @@ export function create(ctx) {
   ctx.say(LINES.c4)
   const off = (m, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - m.x, ctx.pose.z - m.z) - aim.yaw))
   const member = p => ctx.crew.members().find(m => m.id === p.id)
-  const coming = () => {
-    const m = man && ctx.crew.members().find(o => o.id === man.id)
-    return m && m.state !== 'stopped' && m.state !== 'lit' ? m : null
-  }
+  // The men still on their feet.
+  const coming = () => men.map(man => ctx.crew.members().find(o => o.id === man.id)).filter(m => m && m.state !== 'stopped' && m.state !== 'lit')
   // He got there first: they run, and the jars along their way go out.
   function lose(p) {
     p.lost = t
@@ -75,14 +74,14 @@ export function create(ctx) {
     ghost: 'fist',
     look: { x: 13, z: -8.6 },
     get waiting() { return who.filter(p => !p.home && !p.lost) },
-    get man() { return coming() },
+    get man() { return coming()[0] || null },
     get brought() { return brought },
     // A throw while a lamp is held, or the letting go of one, is not a throw at them.
     filter(event) {
       if (event.type === 'give') return true
       if (event.type !== 'burst') return false
       // Aimed at the man, it is his, even with one of them behind him: they are not frightened by it.
-      const m = coming()
+      const m = coming().sort((a, b) => off(a, event.aim) - off(b, event.aim))[0]
       if (m && ctx.towards(m, event.aim, TIERS[event.tier].cone + 7) && play.waiting.every(p => { const o = member(p); return !o || off(o, event.aim) > off(m, event.aim) - .1 })) {
         for (const p of play.waiting) ctx.crew.tune(p.id, { untouchable: true })
         warned = true
@@ -151,25 +150,26 @@ export function create(ctx) {
       for (const [p, m] of up) {
         if (!alone && Math.hypot(m.x - p.to.x, m.z - p.to.z) < .4) arrive(p)
       }
-      // A man comes for one you are not drawing.
-      if (sent < MEN.length && t >= MEN[sent] && !coming() && !alone && !over) {
-        const p = play.waiting.find(q => q !== hands.left.on && q !== hands.right.on) || play.waiting[0]
-        sent++
-        if (p) {
+      // A man comes for one you are not drawing; the second time, a second for another of them.
+      if (sent < WAVES.length && t >= WAVES[sent][0] && !coming().length && !alone && !over) {
+        const [, many] = WAVES[sent]
+        const after = [...play.waiting].sort((a, b) => +(a === hands.left.on || a === hands.right.on) - +(b === hands.left.on || b === hands.right.on)).slice(0, many)
+        men = after.map(p => {
           const [x, z] = FROM[who.indexOf(p)]
-          man = { id: ctx.spawn('prybar', x, z, { now: true }), p, t: 0, speed: PACE[sent - 1] / (ctx.camera ? 1.25 : 1) }
-          if (sent === 1) ctx.say({ who: 'Iri', text: "Crowbars. Don't hurt them. Just make them look away." })
-        }
+          return { id: ctx.spawn('prybar', x, z, { now: true }), p, t: 0, speed: PACE[sent] / (ctx.camera ? 1.25 : 1) }
+        })
+        if (!sent++ && men.length) ctx.say({ who: 'Iri', text: "Crowbars. Don't hurt them. Just make them look away." })
       }
-      const m0 = coming()
-      if (m0 && man) {
+      for (const man of men) {
+        const m = ctx.crew.members().find(o => o.id === man.id)
+        if (!m || m.state === 'stopped' || m.state === 'lit') continue
         // whoever he was after has sat down with you: he turns to one who has not
         if (man.p.home || man.p.lost) man.p = play.waiting[0] || man.p
         const o = member(man.p)
         man.t += dt
         if (!o || man.p.home || man.p.lost || alone) ctx.crew.ember?.(man.id)
         // (barely moving at first: a man who is not led anywhere would come for you instead)
-        else if (Math.hypot(o.x - m0.x, o.z - m0.z) > 1) ctx.crew.lure(man.id, o.x, o.z, man.t < STANDS ? .05 : man.speed)
+        else if (Math.hypot(o.x - m.x, o.z - m.z) > 1) ctx.crew.lure(man.id, o.x, o.z, man.t < STANDS ? .05 : man.speed)
         else {
           lose(man.p)
           ctx.crew.ember?.(man.id)
@@ -197,7 +197,7 @@ export function create(ctx) {
         ctx.beacon.intensity += (want - ctx.beacon.intensity) * Math.min(1, dt * 8)
       }
       if (alone) play.ghost = undefined
-      else if (coming()) play.ghost = 'open'
+      else if (coming().length) play.ghost = 'open'
       else if (play.ghost === 'open') play.ghost = undefined
       if (!over && who.every(p => p.home || p.lost)) {
         over = t
@@ -217,7 +217,8 @@ export function create(ctx) {
     },
     goal() {
       if (over || alone) return ''
-      if (coming()) return ctx.camera ? 'Other hand: throw at him.' : 'Click on the man.'
+      if (coming().length > 1) return ctx.camera ? 'Throw at both men.' : 'Click on both men.'
+      if (coming().length) return ctx.camera ? 'Other hand: throw at him.' : 'Click on the man.'
       if (scared) return "Don't throw. Hold still."
       if (shy) return 'Slower. Hold it still.'
       return ctx.camera ? 'Hold still. Let them come.' : 'Hold the button on them.'

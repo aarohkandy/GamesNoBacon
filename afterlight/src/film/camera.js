@@ -567,8 +567,8 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     if (beat?.brief && spoken) {
       const moved = move && ends(move)[1], look = moved || frame(note);
-      if (fault(loaded, look, voice, {hide:moved ? move.hide : look.hide})) {
-        const one = voice || ['mara', ...cast].find(who => who !== speaker && present(who));
+      const one = voice || ['mara', ...cast].find(who => who !== speaker && present(who));
+      if (one && fault(loaded, look, voice, {hide:moved ? move.hide : look.hide})) {
         up(staged(loaded, one, cast, frame, false, api.shotKey) ?? frame({kind:'cu', on:one, people:[]}));
         shot.stoodIn = node.id + ':' + spec.line;
         return;

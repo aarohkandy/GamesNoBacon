@@ -107,6 +107,12 @@ def roomy(most):
         return True
 
 
+def away():
+    """The M3 went out of reach (another network, lid closed). Nobody waits for that: use the servers. m3-back.sh removes the note."""
+    if os.path.exists(f"{STATE}/away"):
+        sys.exit("NOT STARTED: the M3 is out of reach. Take pictures on the servers (kit/farm.py shot, several scenes in one job); leave speed numbers until it is back.")
+
+
 def lock(i):
     f = open(f"{STATE}/slot-{i}", "w")
     try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return f
@@ -156,7 +162,7 @@ def take(lane, limit):
     open(ticket, "w").close()
     try:
         while True:
-            q = waiting(); ahead = sum(l == lane and (t, p) < (round(me, 3), os.getpid()) for t, p, l in q)
+            away(); q = waiting(); ahead = sum(l == lane and (t, p) < (round(me, 3), os.getpid()) for t, p, l in q)
             rested = age("speed-last") > (600 if sum(l == "speed" for _, _, l in q) < 3 else 200); rested = rested or not any(l in ("short", "long") for _, _, l in q)  # nobody waits: no reason to rest
             due = rested and any(l == "speed" for _, _, l in q)
             fits = due and lane != "speed" and lane != "render" and time.time() + limit + 40 < busy_until()
