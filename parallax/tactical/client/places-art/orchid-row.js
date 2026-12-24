@@ -249,7 +249,7 @@ void main(){
   // Your light: the frost flares, and for a moment the colours of what lives inside come through.
   float reachB = 1. - smoothstep(burst.w*.6, max(burst.w, .01) + .5, distance(burstAt, world));
   // it stays a few seconds after the light has gone, as the glass holds it
-  float hit = max(clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*reachB, reveal*(1. - smoothstep(9., 16., distance(burstAt, world))));
+  float hit = max(clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*reachB, reveal*(1. - smoothstep(15., 24., distance(burstAt, world))));
   vec3 white = mix(vec3(1., .72, .5), normalize(burst.rgb + 1e-4)*1.7, clamp(dot(burst.rgb, vec3(2.)), 0., 1.))*1.15;
   float leaves = max(shadow, press);
   float tint = noise(f*vec2(3.1, 2.3) + 11.);
@@ -468,7 +468,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
 
   return {
     frame(dt, time, state) {
-      own.reveal.value = Math.max(own.reveal.value*Math.exp(-dt*.8), state.burst.k)
+      own.reveal.value = Math.max(own.reveal.value*Math.exp(-dt*.7), Math.min(1, state.burst.k*2.5))
       own.woken.value += ((state.woken ? 1 : 0) - own.woken.value)*Math.min(1, dt*.8)
       const t = time*1.7
       moth.position.set(NEAR + .09 + .05*Math.sin(t*3.1), 2.25 + .35*Math.sin(t) + .08*Math.sin(t*7), 21.3 + .45*Math.sin(t*.63 + 1) + .1*Math.cos(t*5))

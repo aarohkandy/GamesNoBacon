@@ -880,8 +880,13 @@ function atmosphere(kit) {
   }
   const glints = new T.BufferAttribute(new Float32Array(n * 6), 3).setUsage(T.DynamicDrawUsage);
   drops.setAttribute('position', glints);
+  // beads that have run: each its own strength, fading out above the drop's head
+  const shade = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) shade.fill(0.05 + 0.95 * ((i * 0.618) % 1) ** 4, i * 6, i * 6 + 3);
+  drops.setAttribute('color', new T.BufferAttribute(shade, 3));
   const rain = new T.LineSegments(drops, new T.LineBasicMaterial({
-    color: 0xd6feff, transparent: true, depthWrite: false, opacity: 0.27,
+    color: 0xd6feff, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.3,
+    blending: T.AdditiveBlending,
   }));
   rain.frustumCulled = false;
   rain.name = 'Rain on the high panes';
@@ -896,7 +901,7 @@ function atmosphere(kit) {
       const [x, t, z, v] = runs[i];
       const y = 8.455 - (t + seconds * v) % 2.54;
       glints.setXYZ(i * 2, x, y, z);
-      glints.setXYZ(i * 2 + 1, x, y + v * 0.531, z + 0.011);
+      glints.setXYZ(i * 2 + 1, x, y + v * 0.2, z + 0.004);
     }
     glints.needsUpdate = true;
   };

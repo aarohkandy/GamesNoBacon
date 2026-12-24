@@ -12,10 +12,10 @@ import { litter } from './litter.js'
 export const row = { fog: [0x9a9ca4, 30, 150], sky: [0x50627e, 0xd9bd98], key: [0xffc08a, 1.8, [30, 10, -12]], lampLevel: .3, rain: 0, fires: /** @type {(boolean|string)[]} */ (['off', 'off', false]) }
 
 // The wreck came out of the station's west belfry, high over Clock Court, where the north gate's defenders
-// begin the day. It hangs nose down, angled east of the corner house (x -8.5, which would cut it in two),
-// its long side to their first view and to the low eastern sun, clear of 5.6 m. Its tail is in the hole.
-export const WALL = { x: -9.2, y: 11.4, z: -39.35, r: 1.8 }
-export const TRAM = { x: -6, y: 9.4, z: -34.8, yaw: .5, pitch: .36, roll: -.1, size: 1.05 }
+// begin the day. It hangs tail in the torn wall, clear of the corner house (x -8.5) and of 5.6 m, its long
+// side to their first view and low enough to pass under the score board. The place is settled: do not move it.
+export const WALL = { x: -9.2, y: 10.2, z: -39.35, r: 1.8 }
+export const TRAM = { x: -6, y: 8.3, z: -34.8, yaw: .5, pitch: .14, roll: -.1, size: 1.05 }
 // The car as built, before `size`.
 const CAR = { w: 2.66, h: 3.35, length: 10.6 }
 const MODEL = { width: .447, height: .636, length: 2 }
@@ -41,7 +41,7 @@ function soft(size = 32) {
 
 // The torn mouth of the hole: a ragged black plate with the brickwork standing round it in loose courses,
 // two rails and their sleepers hanging out, and what has already fallen lying on the string course below.
-function breach(group, ground) {
+function breach(group, ground, floor) {
   const edge = Array.from({ length: 22 }, (_, i) => {
     const a = i / 22 * Math.PI * 2, r = WALL.r * (.72 + rand() * .42)
     return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r)
@@ -52,7 +52,7 @@ function breach(group, ground) {
   group.add(mouth)
 
   const brick = live ? scannedMaterial('brick', { roughness: .9 }) : new THREE.MeshStandardMaterial({ roughness: .9 })
-  const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(.23, .11, .12), brick, 200 + ground.length * 2)
+  const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(.23, .11, .12), brick, 270 + ground.length * 2)
   bricks.name = 'No. 9 / torn brick'
   bricks.castShadow = true
   const at = new THREE.Object3D(), tone = new THREE.Color()
@@ -98,8 +98,36 @@ function breach(group, ground) {
     bricks.setMatrixAt(n, at.matrix)
     bricks.setColorAt(n++, tone.set(fired()).multiplyScalar(.75 + rand() * .5))
   }
+  // A spill on the setts under the hole: flat, nothing to hide behind.
+  for (let i = 0; i < 26; i++) {
+    const x = WALL.x + .4 + (rand() - .5) * rand() * 4.2, z = WALL.z + 1.4 + (rand() - .5) * rand() * 3.4
+    at.position.set(x, floor(x, z) + .04 + rand() * .03, z)
+    at.rotation.set(rand() < .3 ? Math.PI / 2 : 0, rand() * 6.3, (rand() - .5) * .25)
+    at.scale.setScalar(.6 + rand() * .6)
+    at.updateMatrix()
+    bricks.setMatrixAt(n, at.matrix)
+    bricks.setColorAt(n++, tone.set(fired()).multiplyScalar(.75 + rand() * .5))
+  }
+  // The last places are the stream: chips and grit, each on its own round.
+  const from = { x: WALL.x + .7, y: WALL.y - WALL.r * .8, z: WALL.z + .4 }, deck = floor(from.x, from.z + .3)
+  const first = n, chips = Array.from({ length: 44 }, (_, i) => ({ phase: i / 44 + rand() * .02, x: (rand() - .5) * .34, z: rand() * .5, size: .12 + rand() * rand() * .4 }))
+  while (n < first + chips.length) bricks.setColorAt(n++, tone.set(fired()).multiplyScalar(1 + rand() * .4))
   bricks.count = n
   group.add(bricks)
+  const trickle = time => {
+    const fall = Math.sqrt(2 * (from.y - deck) / 9.8)
+    for (let i = 0; i < chips.length; i++) {
+      const c = chips[i], u = (time / 2.1 + c.phase) % 1, t = u * fall
+      at.position.set(from.x + c.x * (.4 + u), from.y - 4.9 * t * t, from.z + c.z * u)
+      at.rotation.set(t * 7 + i, t * 5, i)
+      // The stream thickens and thins.
+      at.scale.setScalar(c.size * (Math.sin(time * .9 + c.phase * 9) > -.4 ? 1 : .001))
+      at.updateMatrix()
+      bricks.setMatrixAt(first + i, at.matrix)
+    }
+    bricks.instanceMatrix.needsUpdate = true
+  }
+  trickle(0)
 
   const rails = [-.72, .72].map((u, i) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(WALL.x + u, sill, WALL.z - .3), new THREE.Vector3(WALL.x + u + .5, sill - .3, WALL.z + 1.9),
@@ -108,6 +136,7 @@ function breach(group, ground) {
   steel.name = 'No. 9 / bent rails'
   steel.castShadow = true
   group.add(steel)
+  return trickle
 }
 
 // What the street sees of a tram overhead: its floor, two bogies with their wheels, the motors and the
@@ -130,8 +159,8 @@ function belly(body) {
   box(.5, .28, .8, -.55, .58, -.8)
   for (const x of [-.3, .1]) parts.push(new THREE.CylinderGeometry(.045, .045, 5.2, 6).rotateX(Math.PI / 2).translate(x, base + .7, x * 3))
   // A brake rod and a cable, snapped and hanging.
-  box(.05, 1.4, .05, .6, -.1, 2.1, .3)
-  box(.04, 1.9, .04, -.4, -.35, -1.2, -.18)
+  box(.05, 1, .05, .6, .1, 2.1, .3)
+  box(.04, 1.2, .04, -.4, 0, -1.2, -.18)
   const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: .48, metalness: .7 }))
   mesh.name = 'No. 9 / underframe'
   mesh.castShadow = true
@@ -139,7 +168,7 @@ function belly(body) {
 }
 
 // No. 9 itself: the same model as the tram in the street, turned about its own middle.
-function tram(group) {
+function tram(group, blot) {
   const body = new THREE.Group()
   body.name = 'No. 9'
   body.position.set(TRAM.x, TRAM.y, TRAM.z)
@@ -169,19 +198,32 @@ function tram(group) {
   }))
   belly(body)
   // Its one headlamp, shaken out of its seat, swings on the cable and still has current.
-  const paint = (geometry, hex) => {
-    const c = new THREE.Color(hex), count = geometry.getAttribute('position').count
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(), 3))
+  const paint = (geometry, shade) => {
+    const p = geometry.getAttribute('position'), c = new THREE.Color(), colours = []
+    for (let i = 0; i < p.count; i++) { shade(c, p.getX(i), p.getY(i), p.getZ(i)); colours.push(c.r, c.g, c.b) }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
     return geometry
   }
+  const flat = hex => c => c.set(hex)
+  const drop = -.62
   const lamp = new THREE.Mesh(mergeGeometries([
-    paint(new THREE.CylinderGeometry(.025, .025, .5, 5).translate(0, -.25, 0), 0x000000),
-    paint(new THREE.SphereGeometry(.26, 12, 10).translate(0, -.62, 0), 0xffffff)
-  ]), new THREE.MeshBasicMaterial({ color: 0xffd596, vertexColors: true, fog: false }))
-  lamp.position.set(.7, -.8, CAR.length / 2 + .05)
+    paint(new THREE.CylinderGeometry(.022, .022, .45, 5).translate(0, -.22, 0), flat(0x000000)),
+    paint(new THREE.CylinderGeometry(.2, .12, .24, 16, 1, true).rotateX(Math.PI / 2).translate(0, drop, -.1), flat(0x1c150a)),
+    paint(new THREE.SphereGeometry(.12, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).translate(0, drop, -.22), flat(0x161008)),
+    paint(new THREE.TorusGeometry(.2, .028, 6, 20).translate(0, drop, .02), flat(0x4a3718)),
+    // The glass: white at the filament, amber out at the rim.
+    paint(new THREE.SphereGeometry(.19, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, .45).translate(0, drop, .02),
+      (c, x, y) => c.set(0xfff6dc).lerp(new THREE.Color(0x8a4a0c), Math.min(1, Math.hypot(x, y - drop) / .19) ** 1.4))
+  ]), new THREE.MeshBasicMaterial({ color: 0xffd596, vertexColors: true, fog: false, side: THREE.DoubleSide }))
+  lamp.position.set(.7, -.62, CAR.length / 2 + .05)
   lamp.name = 'No. 9 / headlamp'
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: blot, color: 0xffb25a, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+  halo.scale.setScalar(1.25)
+  halo.name = 'No. 9 / headlamp halo'
   body.add(lamp)
-  return lamp
+  // Light, not a thing: it follows the glass from outside the car, so it is no part of what hangs.
+  group.add(halo)
+  return { lamp, halo, glass: new THREE.Vector3(0, drop, .14) }
 }
 
 // Children's paper boats on the flood, folded from the strikers' leaflets.
@@ -239,8 +281,8 @@ function dust(group, ground, blot) {
 export function build(ctx) {
   const group = new THREE.Group()
   const ground = litter(ctx, { every: 3.4, open: 110, seed: 9 }), blot = soft()
-  breach(group, ground)
-  const headlamp = tram(group)
+  const trickle = breach(group, ground, (x, z) => ctx.b.ground(x, z))
+  const { lamp: headlamp, halo, glass } = tram(group, blot)
   const drift = boats(group, ground)
   dust(group, ground, blot)
 
@@ -269,6 +311,7 @@ export function build(ctx) {
     group,
     update(time, _game) {
       drift(time)
+      trickle(time)
       mist.position.x = Math.sin(time * .05) * .9
       const t = time % 9, ground = ctx.b.ground(fall.x, fall.z)
       const down = Math.sqrt(2 * (fall.from - ground) / 9.8)
@@ -281,9 +324,13 @@ export function build(ctx) {
       ring.scale.setScalar(.3 + Math.max(0, spread) * 1.3)
       ring.material.opacity = .4 * Math.max(0, 1 - spread / 1.8)
       // The lamp stutters; something inside the wall still smoulders.
-      headlamp.material.color.set(0xffd596).multiplyScalar(Math.sin(time * 23) + Math.sin(time * 7.3) > 1.2 ? .25 : 2.4)
-      lean.set(.12 * Math.sin(time * 1.3), 0, .42 * Math.sin(time * 2.1))
+      const lit = Math.sin(time * 23) + Math.sin(time * 7.3) > 1.6 ? .3 : 1
+      headlamp.material.color.set(0xffd596).multiplyScalar(2.4 * lit)
+      halo.material.opacity = .55 * lit
+      lean.set(.07 * Math.sin(time * 1.3), 0, .2 * Math.sin(time * 2.1))
       headlamp.quaternion.copy(upright).multiply(sway.setFromEuler(lean))
+      headlamp.updateWorldMatrix(true, false)
+      headlamp.localToWorld(halo.position.copy(glass))
       // The sun, low between the eastern roofs, lies along the car's side and throws it on the stonework.
       sun.color.set(0xffc08a)
       sun.position.set(20, 16, -21)

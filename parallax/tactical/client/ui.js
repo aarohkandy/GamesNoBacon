@@ -6,6 +6,42 @@ import { loadSave, freshSave, writeSave } from './campaign.js'
 import { PLACES } from './places.js'
 
 const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
+// The card between places: the hour of the night and one plain line.
+const CARDS = {
+  'south-quay': ['21:14', 'The power is out. Carry your light to the great lamp.'],
+  'orchid-row': ['21:50', 'Somebody has to keep the orchids warm.'],
+  'needle-lane': ['22:30', 'The foundry has never been cold before.'],
+  'north-quay': ['23:05', 'Somebody is out there in the fog.'],
+  concourse: ['23:45', 'A square full of names.'],
+  'relay-club': ['00:30', 'Osei has taken the lamps upstairs.'],
+  turbine: ['01:20', 'Aboard the Aphelion. Her turbine has stopped.'],
+  'flight-deck': ['02:10', 'People are asleep up here. Go softly.'],
+  'port-meridian': ['03:15', 'The great lamp is just above. The ferry is close.'],
+  'great-lamp': ['04:10', 'The ferry is coming in. Light her home.']
+}
+// One small picture of one gesture, with one line: [mouse, camera].
+const GESTURES = {
+  raise: [null, 'Hands up, by your shoulders'],
+  fist: ['Hold the left button', 'Close your hand'],
+  open: ['Hold, then let go', 'Close it, then throw it open'],
+  palm: ['Hold the right button', 'Flat palm, hold it there'],
+  give: ['Hold E: open slowly', 'Open your hand slowly'],
+  join: ['Hold the button and Space, then let go', 'Both fists together, then open']
+}
+function mousePicture(kind) {
+  const lit = side => (side === 'left' ? kind !== 'palm' && kind !== 'give' : kind === 'palm') ? '#ffb765' : 'none'
+  const key = kind === 'give' ? 'E' : kind === 'join' ? 'Space' : ''
+  return `<svg viewBox="0 0 76 62" aria-hidden="true"><g fill="none" stroke="#f4efe3" stroke-width="2">
+    <path d="M22 4C11 4 5 11 5 24H22Z" fill="${lit('left')}"/><path d="M22 4c11 0 17 7 17 20H22Z" fill="${lit('right')}"/>
+    <path d="M5 24v17c0 11 7 17 17 17s17-6 17-17V24"/>${key ? `<rect x="44" y="36" width="30" height="20" rx="3" fill="#ffb765" stroke="none"/>` : ''}</g>
+    ${key ? `<text x="59" y="50" text-anchor="middle" font-size="${key.length > 1 ? 10 : 13}" font-weight="700" fill="#111319">${key}</text>` : ''}</svg>`
+}
+function handPicture(kind) {
+  const open = '<path d="M20 58c-6-4-13-17-13-22 0-3 4-4 6 0l5 7V14c0-4 6-4 6 0v18-24c0-4 6-4 6 0v24-22c0-4 6-4 6 0v24-16c0-4 6-4 6 0v26c0 8-4 14-8 14Z"/>'
+  const fist = '<path d="M14 52c-5-5-7-12-6-22 0-5 6-6 8-2 0-5 7-6 8-1 1-5 8-5 9 0 1-4 8-4 8 2v10c0 9-6 17-14 17-5 0-10-1-13-4Z"/>'
+  const shape = kind === 'fist' || kind === 'join' ? fist : open
+  return `<svg viewBox="0 0 ${kind === 'join' ? 90 : 48} 62" aria-hidden="true" fill="none" stroke="#ffb765" stroke-width="2.4" stroke-linejoin="round">${shape}${kind === 'join' ? `<g transform="translate(90 0) scale(-1 1)">${shape}</g>` : ''}</svg>`
+}
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
 const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65, ambience: 1, music: 1, voices: 1, effects: 1, reduceFlashes: false, subtitles: true, hands: 'mouse' }
@@ -302,6 +338,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('ask-status', error)
     show('ask-copy', !error)
     button('ask-allow').disabled = false
+    byId('camera-ask').classList.remove('allowed')
     setText('ask-title', error ? 'No camera yet.' : 'Your hands are the light.')
     byId('ask-allow').firstElementChild.textContent = error ? 'Try again' : 'Turn on the camera'
   }
@@ -314,10 +351,18 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('ask-status', true)
     const waking = 'Waking the hand tracking. A few seconds the first time.'
     status(waking)
+    // Once allowed, the asking is over: only the waking is left to say.
+    const allowed = () => {
+      if (mine !== asking) return
+      byId('camera-ask').classList.add('allowed')
+      setText('ask-title', 'Waking your hands.')
+      status(waking)
+    }
     cameraState().then(permission => {
+      if (permission?.state === 'granted') return allowed()
       if (permission?.state !== 'prompt') return
       status('Your browser is asking now. Choose Allow.')
-      permission.onchange = () => status(waking)
+      permission.onchange = () => { if (permission.state === 'granted') allowed() }
     })
     try { await start(true) }
     catch (err) {
@@ -340,8 +385,32 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     asking++
     onStoryCancel()
   }
+  // Score and window news: its own quiet corner, never where people's words stand.
+  const scoreNote = element('p', ''), gestureBox = element('div', '')
+  scoreNote.id = 'score-note'
+  gestureBox.id = 'gesture'
+  scoreNote.hidden = gestureBox.hidden = true
+  byId('story').append(scoreNote, gestureBox)
+  let noteTimer, shownGesture = ''
+  function note(text) {
+    scoreNote.textContent = text
+    scoreNote.hidden = false
+    clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => { scoreNote.hidden = true }, 4500)
+  }
+  function gesture(kind, camera = false) {
+    const words = kind && GESTURES[kind]?.[camera ? 1 : 0]
+    const next = words ? kind + camera : ''
+    if (next === shownGesture) return
+    shownGesture = next
+    gestureBox.hidden = !next
+    if (next) gestureBox.innerHTML = (camera ? handPicture(kind) : mousePicture(kind)) + `<span>${words}</span>`
+  }
+  const talking = () => !!subtitle || lines.length > 0
   function storyStart() {
     for (const id of ['settings', 'guide']) dialog(id).close()
+    scoreNote.hidden = true
+    gesture(null)
     lines.length = 0
     subtitle = null
     changeScreen('story')
@@ -387,8 +456,35 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   // A black card while the district loads, so a click never leaves a frozen title.
   function veil(text) {
-    byId('veil').classList.toggle('on', !!text)
-    if (text) byId('veil').firstElementChild.textContent = text
+    const node = byId('veil')
+    node.classList.toggle('on', !!text)
+    // Put over the page before any script ran (ui.css, #veil:target): this lets it go again.
+    node.classList.toggle('done', !text)
+    if (text) {
+      node.querySelector('.card')?.remove()
+      node.firstElementChild.textContent = text
+    }
+  }
+  // The card for the place that is coming: the same on both sides of a page reload. part = 0..1 loaded.
+  function placeCard(place, part = 0) {
+    const node = byId('veil')
+    let card = /** @type {HTMLElement | null} */ (node.querySelector('.card'))
+    if (!card) {
+      const [hour, line] = CARDS[place.id] || ['', '']
+      card = element('div', '', 'card')
+      const bar = element('i', '')
+      bar.append(element('b', ''))
+      card.append(element('small', hour), element('h2', place.name), element('p', line), bar)
+      node.firstElementChild.textContent = ''
+      node.append(card)
+    }
+    card.style.setProperty('--part', String(part))
+    node.classList.add('on')
+    node.classList.remove('done')
+  }
+  // The camera is allowed and awake: its panel has said what it had to.
+  function askDone() {
+    for (const id of ['title-menu', 'camera-ask', 'places', 'confirm-over']) show(id, false)
   }
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
@@ -758,6 +854,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    storyStart, say, hush, paintStory, storyPause, veil, showMenu, loadFailed, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    storyStart, say, hush, paintStory, storyPause, veil, placeCard, askDone, note, gesture, talking, showMenu, loadFailed, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

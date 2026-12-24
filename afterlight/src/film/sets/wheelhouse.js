@@ -2,6 +2,7 @@
 // Bow is -Z. The rest of the boat and the harbor are really there, below the windows.
 import * as T from 'three';
 import * as L from './lib.js';
+import { DRY } from './dry.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { createCity } from './city.js';
 import { oilskinGeometry } from './oilskin.js';
@@ -79,10 +80,32 @@ export default async function wheelhouse(kit) {
   const wheel = V(0, 1.02, -.92);
   batch.add('walnut', box(.34, .9, .3), { p: [0, .45, -1.14] });
   batch.add('brass', box(.36, .03, .32), { p: [0, .9, -1.14] });
-  batch.add('brass', cyl(.03, .03, .24, 10), { p: [0, wheel.y, -1.02], r: [PI / 2, 0, 0] });
+  // old brass, turned: dull, scratched; bright only on the beads a hand or a line has rubbed
+  const scratched = (() => {
+    const N = 128, data = new Uint8Array(N * N * 4).fill(255), r = L.rng(7);
+    for (let i = 0; i < N * N; i++) data[i * 4 + 1] = 185 + r() * 40;
+    for (let k = 0; k < 90; k++) {
+      let x = r() * N, y = r() * N;
+      const a = r() * PI, bright = r() < .5 ? 110 : 250;
+      for (let n = 6 + r() * 22; n > 0; n--, x += Math.cos(a), y += Math.sin(a)) data[(((y | 0) % N + N) % N * N + ((x | 0) % N + N) % N) * 4 + 1] = bright;
+    }
+    const map = kit.own(new T.DataTexture(data, N, N));
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.needsUpdate = true;
+    return map;
+  })();
+  kit.std('oldBrass', { color: 0x54401f, roughness: .72, roughnessMap: scratched, metalness: .85 });
+  kit.std('wornBrass', { color: 0xa8864a, roughness: .36, roughnessMap: scratched, metalness: .9 });
+  const turned = (profile, z, sides = 32) => batch.add('oldBrass', new T.LatheGeometry(profile.map(([x, y]) => new T.Vector2(x, y)), sides), { p: [0, wheel.y, z], r: [PI / 2, 0, 0] });
+  // flange, shaft, shoulder
+  turned([[0, 0], [.062, 0], [.062, .008], [.05, .012], [.034, .018], [.027, .03], [.027, .052], [.043, .056], [.043, .066], [0, .066]], -.99, 24);
   batch.add('walnut', new T.TorusGeometry(.36, .032, 10, 48), { p: wheel.toArray(), tint: WHEEL });
-  batch.add('brass', new T.TorusGeometry(.27, .009, 6, 40), { p: wheel.toArray() });
-  batch.add('brass', cyl(.075, .075, .07, 18), { p: wheel.toArray(), r: [PI / 2, 0, 0] });
+  batch.add('oldBrass', new T.TorusGeometry(.27, .009, 6, 40), { p: wheel.toArray() });
+  // the hub, then its washer, hex nut and the key proud of the shaft
+  turned([[0, 0], [.06, 0], [.072, .008], [.078, .016], [.07, .02], [.074, .03], [.074, .044], [.066, .05], [.078, .056], [.076, .066], [.062, .07], [.04, .074], [.03, .084], [.034, .086], [.034, .09], [0, .09]], -.955);
+  turned([[0, 0], [.029, 0], [.029, .016], [.022, .02], [.012, .021], [.011, .034], [.007, .038], [0, .038]], -.866, 6);
+  batch.add('wornBrass', new T.TorusGeometry(.077, .0035, 6, 36), { p: [0, wheel.y, -.894] });
+  batch.add('wornBrass', box(.011, .05, .007), { p: [0, wheel.y - .006, -.842], r: [0, 0, .45] });
   const handle = new T.LatheGeometry([[0, 0], [.02, 0], [.014, .025], [.027, .075], [.018, .12], [0, .13]].map(([x, y]) => new T.Vector2(x, y)), 10);
   for (let i = 0; i < 8; i++) {
     const a = i * PI / 4, c = Math.cos(a), s = Math.sin(a);
@@ -160,34 +183,22 @@ export default async function wheelhouse(kit) {
   group.add(dial);
   batch.build(group);
 
-  // Rain sheeting the glass: long thin streaks, lit white while the searchlight passes.
+  // Rain on the glass: beads and a few runners (lib.js PANE), flaring while the searchlight passes.
   const beamLit = { value: 0 };
   const glass = kit.own(new T.ShaderMaterial({
     name: 'wet glass', transparent: true, depthWrite: false, side: T.DoubleSide,
     uniforms: { wetTime: time, beamLit },
     vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
     fragmentShader: `uniform float wetTime, beamLit; varying vec3 wPos;
-      float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+      ${L.PANE}
       void main(){
-        vec2 m = vec2(wPos.x + wPos.z, wPos.y);
-        float shade = 0., glint = 0.;
-        for (int k = 0; k < 3; k++) {
-          float n = k == 0 ? 19. : k == 1 ? 37. : 71.;
-          float u = m.x * n + float(k) * .37, c = floor(u);
-          float x = fract(u) - .5 + .12 * sin(m.y * (9. + 5. * h(c + 1.)) + c);
-          float y = fract(m.y * (.55 + .8 * h(c + 3.)) + wetTime * (.35 + 1.1 * h(c + float(k))) + h(c + 5.) * 9.);
-          float on = step(.42, h(c + 9. + float(k) * 3.));
-          float line = smoothstep(.17, .03, abs(x)) * on;
-          float tail = smoothstep(0., .03, y) * smoothstep(.8, .05, y);
-          shade += line * tail * .5;
-          glint += line * smoothstep(0., .02, y) * smoothstep(.16, .03, y) + line * tail * .12;
-        }
         // the beam is on the port side: that glass blazes, the rest catches a little
-        float near = .2 + .8 * smoothstep(.2, -1.4, wPos.x);
-        float lit = beamLit * near;
-        vec3 light = mix(vec3(.3, .46, .56), vec3(.9, .94, 1.), lit);
-        float alpha = clamp(.03 + shade * .22 + glint * (.3 + .4 * lit), 0., .8);
-        gl_FragColor = vec4(light * glint * (.45 + 2.4 * lit) + vec3(.008, .016, .022), alpha);
+        float lit = beamLit * (.2 + .8 * smoothstep(.2, -1.4, wPos.x));
+        float outside = step(1.75, abs(cameraPosition.z)) ;
+        vec4 w = paneWater(vec2(wPos.x + wPos.z, wPos.y), wPos, wetTime, vec3(.15, .23, .28) * (1. - .6 * outside) + vec3(.5, .55, .62) * lit,
+          vec3(-1.22, 1.5, .5), vec3(2.4, 1.25, .45), vec3(-5., 2.25, -1.3), vec3(7., 7.5, 8.) * beamLit);
+        float alpha = .022 + w.a * .978;
+        gl_FragColor = vec4(mix(vec3(.008, .016, .022) + vec3(.03, .035, .045) * lit, w.rgb, w.a / alpha), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -207,13 +218,14 @@ export default async function wheelhouse(kit) {
     vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
     fragmentShader: `uniform float wetTime, beamLit; varying vec3 wPos;
       float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+      ${L.PANE}
       void main(){
         float u = wPos.x * 9., roof = 1.14 + .13 * h(floor(u)) + .05 * step(.8, h(floor(u * 3.)));
         vec3 sky = mix(vec3(.19, .29, .33), vec3(.045, .075, .1), smoothstep(1.25, 2., wPos.y));
         sky *= .85 + .3 * sin(wPos.x * 4.3 + wPos.y * 7. + wetTime * .05) * sin(wPos.x * 2.1 - wPos.y * 3.);
-        float c = floor(wPos.x * 43.), y = fract(wPos.y * (.6 + .8 * h(c + 3.)) + wetTime * (.35 + h(c)) + h(c + 5.) * 9.);
-        float streak = step(.5, h(c + 9.)) * smoothstep(.2, .03, abs(fract(wPos.x * 43.) - .5)) * smoothstep(0., .02, y) * smoothstep(.5, .02, y);
-        vec3 col = mix(vec3(.008, .013, .018), sky, smoothstep(roof - .004, roof + .004, wPos.y)) + streak * (.06 + .3 * beamLit);
+        vec3 col = mix(vec3(.008, .013, .018), sky, smoothstep(roof - .004, roof + .004, wPos.y));
+        vec4 w = paneWater(wPos.xy, wPos, wetTime, sky * (1.3 + 4. * beamLit), vec3(-1.22, 1.5, .5), vec3(1.6, .85, .3), vec3(.95, 2.2, .35), vec3(.5, .34, .18));
+        col = mix(col, w.rgb, w.a);
         gl_FragColor = vec4(col, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -242,14 +254,30 @@ export default async function wheelhouse(kit) {
   // its own air, a third of the cabin's: the roofs stay black on the sky
   const townAir = { color: new T.Color() };
   const city = createCity(kit, shore, {
-    waterY: -3.92, seed: 21, fog: townAir, time, haze: 0,
+    waterY: -3.92, seed: 21, fog: townAir, time, haze: 1.2,
     hill: -1, // one row, low: a band of roofs with the whole sky over it
     arcs: [[0, -75, 130, 0, 1], [-60, -10, 110, PI / 2, 1], [58, -16, 90, -PI / 2, 1], [0, 70, 110, PI, 1],
       [-55, -65, 45, PI / 4, 1], [55, -62, 45, -PI / 4, 1], [55, 55, 45, -3 * PI / 4, 1], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
-  townAir.color.copy(fog.color).multiplyScalar(.22);
-  city.lights(.35);
+  townAir.color.copy(fog.color).multiplyScalar(.6);
+  city.lights(.22);
+  // wet air between the boat and the town: the roofs melt into the sky, no hard black edge
+  const mist = new T.Mesh(kit.own(new T.CylinderGeometry(40, 40, 30, 48, 1, true).translate(0, 11, 0)), kit.own(new T.ShaderMaterial({
+    name: 'town mist', side: T.BackSide, transparent: true, depthWrite: false,
+    uniforms: { tone: { value: new T.Color(0x4a606c) } },
+    vertexShader: `varying float h; void main(){ h = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform vec3 tone; varying float h;
+      void main(){
+        gl_FragColor = vec4(tone, .5 * smoothstep(-4., -2.5, h) * (1. - smoothstep(4., 24., h)));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })));
+  mist.name = 'town mist';
+  mist.renderOrder = -5;
+  mist.raycast = () => {};
+  group.add(mist);
 
   group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, .06));
   // Cold harbor light through the front glass.
@@ -258,7 +286,7 @@ export default async function wheelhouse(kit) {
   group.add(moon);
   const key = L.createSpotKey({ intensity: .35, distance: 7, angle: 1.2 });
   key.castShadow = false; // the one shadow lamp is the searchlight
-  key.position.set(.95, 2.2, .35);
+  key.position.set(-1.15, 1.8, .05);
   key.target.position.set(-.2, .7, -.55);
   group.add(key, key.target);
 
@@ -272,8 +300,8 @@ export default async function wheelhouse(kit) {
   const lampSet = L.lampUniforms([{ p: [-9, -1.5, -66], power: 40 }, { p: [12, -1, -64], power: 30 }, { p: [-28, 0, -52], power: 26 }, { p: [34, -1, -12], power: 22 }, ...ferryLamps, { p: [-14, 1, -40], power: 16 }, { p: [18, 0, -34], power: 14 }, { p: [-30, 1, -10], power: 14 }]);
   const water = L.createWater(kit, { y: -3.92, time, lamps: lampSet, fog, swell: 1.3 });
   city.reflect(water);
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: 1400, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
-  group.add(water, rain, L.createSky(kit, { low: 0xc8dde4, high: 0x2a3e4c, glow: 0x2c3c46 }));
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: 1400, area: 18, floor: -3.9, dry: DRY.wheelhouse });
+  group.add(water, rain, L.createSky(kit, { low: 0x66818d, high: 0x1a2933, glow: 0x1c2a33 }));
 
   // The chart lamp hangs at head height, and in the close shots its shade fills a quarter of the frame.
   // It is merged into meshes the baked light is keyed to, so it cannot be moved: its triangles are
@@ -390,13 +418,13 @@ export default async function wheelhouse(kit) {
       // seen from outside through the front glass, the one warm lamp comes round to their faces, from port
       const outside = camera.position.z < -HD - .2;
       if (made.closeKey) made.closeKey.base = outside ? 3.2 : atRadio ? 2.2 : .9;
-      if (outside) key.position.set(-1.25, 1.85, -1.45);
-      else key.position.set(.95, 2.2, .35);
+      if (outside) key.position.set(-1.35, 1.85, -.75);
+      else key.position.set(-1.15, 1.8, .05);
       if (atRadio) key.target.position.set(HW - .2, .95, .15);
       else if (outside) key.target.position.set(-.1, 1.3, -.4);
       else key.target.position.set(-.2, .7, -.55);
       key.target.updateMatrixWorld();
-      townAir.color.copy(fog.color).multiplyScalar(.22); // follows first light
+      townAir.color.copy(fog.color).multiplyScalar(.6); // follows first light
       // the bake's fill would grey the dark: this is a night cabin with two small lamps
       const gain = made.bake?.gain;
       if (gain) { gain.lamp = .9; gain.sky = .55; }
@@ -411,7 +439,7 @@ export default async function wheelhouse(kit) {
     envAt: [0, 1.45, 0],
     mirrors: [],
     water(m) { shore.position.y = -m; },
-    hide: [water, rain, shaft, ...glazing],
+    hide: [water, rain, mist, shaft, ...glazing],
     anchors: {
       sil_helm: { p: [0, 0, -.55], yaw: PI },
       mara_door: { p: [.55, 0, 1.2], yaw: PI + .35 },

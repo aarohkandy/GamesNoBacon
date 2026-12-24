@@ -18,11 +18,11 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The launch hangs from a hook over the plaza's east side, bow to the west-south-west so that her port
 // hawse, and the anchor under it, stand in the start arch's line from the south spawn (x 0, z 3). She is
 // heeled 24 degrees to the south-east so that her deck and funnel show to the south.
-const HANGS = v(5.3, 16, -10.4), HOOK = v(5.3, 32, -10.4)
+const HANGS = v(5.3, 26, -10.4), HOOK = v(5.3, 42, -10.4)
 const BOW = v(-.8, 0, .6), TILT = v(.6, 0, .8)
 const UP = v(0, Math.cos(rad(24)), 0).addScaledVector(TILT, Math.sin(rad(24)))
 // The dock crane outside the east wall, jib tip over the hook.
-const CRANE = { x: 48, z: 8, height: 46.2, swing: Math.atan2(8 - HOOK.z, HOOK.x - 48), reach: Math.hypot(48 - HOOK.x, 8 - HOOK.z) }
+const CRANE = { x: 48, z: 8, height: HOOK.y + 11.2, swing: Math.atan2(8 - HOOK.z, HOOK.x - 48), reach: Math.hypot(48 - HOOK.x, 8 - HOOK.z) }
 const ANCHOR_FOOT = 3.1
 const DOOR = v(-22.2, 3.5, 4.98) // on the upper floor: the plug below can burn away
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }

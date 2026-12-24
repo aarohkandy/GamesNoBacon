@@ -2,6 +2,7 @@ import { dye } from './weapon-surfaces.js';
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
 import { dressWorker, rain } from './worker-kit.js';
+import { nearLamps } from './lamp-grid.js';
 
 // Players are the shared cast (kit/people): strikers against company men. The kit acts
 // (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
@@ -123,28 +124,56 @@ const holds = {
   coach: hold([0, -0.05, 0.12], [0, -0.02, -0.19], [0, 0.01, 0.01], [0.02, 0.03, 0.02]),
 };
 
-// The watch's lanterns burn on the man (worker-kit.js). The one nearest the eye also lights the
-// street: one light for all of them, in the scene before its materials are compiled, and only moved
-// and dimmed after.
+// The watch's lanterns burn on the man (worker-kit.js). Each lights its own bearer through the
+// bodies' shader (lamp-grid.js, nearLamps) and lays a faint pool at his feet. The one nearest the eye
+// also lights the street: one light for all of them, in the scene before its materials are compiled,
+// and only moved and dimmed after.
 const lanterns = new Set(), lamped = new WeakSet();
 const LAMP = 1.4;
+// The pools are one draw for all of them: a disc, bright in the middle and nothing at its edge.
+function lanternPools() {
+  const radius = 0.95, disc = new THREE.RingGeometry(0, radius, 24, 4).rotateX(-Math.PI / 2);
+  const place = disc.getAttribute('position'), warm = new THREE.Color(1, 0.46, 0.13);
+  const shade = Array.from({ length: place.count }, (_, i) => {
+    const out = 1 - (place.getX(i) ** 2 + place.getZ(i) ** 2) / radius ** 2;
+    return warm.clone().multiplyScalar(0.07 * Math.max(0, out) ** 2).toArray();
+  });
+  disc.setAttribute('color', new THREE.Float32BufferAttribute(shade.flat(), 3));
+  const pools = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -2 }), nearLamps.value.length);
+  pools.name = 'Lantern pools';
+  pools.frustumCulled = false;
+  pools.count = 0;
+  return pools;
+}
 function lampFor(scene) {
   if (lamped.has(scene)) return;
   lamped.add(scene);
   const light = new THREE.PointLight(0xff9c4a, 0, 6, 2);
   light.name = 'Lantern light';
-  scene.add(light);
+  const pools = lanternPools(), under = new THREE.Matrix4();
+  scene.add(light, pools);
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (renderer, drawn, camera, target) {
     before.call(this, renderer, drawn, camera, target);
     // The road's mirror looks from below: it keeps the choice made for the eye.
     if (/reflected/i.test(camera.name)) return;
-    let best = null, near = Infinity;
+    let best = null, near = Infinity, count = 0;
     for (const flame of lanterns) {
-      const at = flame(scene);
-      const d = at ? camera.position.distanceToSquared(at) : Infinity;
+      const lit = flame(scene);
+      if (!lit) continue;
+      const [at, street] = lit;
+      if (count < nearLamps.value.length) {
+        nearLamps.value[count].set(at.x, at.y, at.z, 1);
+        pools.setMatrixAt(count++, under.makeTranslation(at.x, street + 0.015, at.z));
+      }
+      const d = camera.position.distanceToSquared(at);
       if (d < near) { near = d; best = at; }
     }
+    for (let i = count; i < nearLamps.value.length; i++) nearLamps.value[i].w = 0;
+    pools.count = count;
+    pools.instanceMatrix.needsUpdate = true;
     if (best) light.position.copy(best);
     light.intensity = best ? LAMP : 0;
     light.updateMatrixWorld();
@@ -801,12 +830,13 @@ export function createAthlete(team, createTagger, side) {
   // his hip does not burn a hole in his own coat.
   const spot = new THREE.Vector3();
   function flame(scene) {
-    if (!body?.lantern || !group.visible || group.parent?.parent !== scene) return null;
+    // A dead man's lantern is out: he must not read as one still standing watch.
+    if (!body?.lantern || !group.visible || !prevAlive || group.parent?.parent !== scene) return null;
     body.lantern.bone.localToWorld(spot.copy(body.lantern.at));
     const yaw = facing ?? 0;
     spot.x += -Math.sin(yaw) * 0.32 - Math.cos(yaw) * 0.16;
     spot.z += -Math.cos(yaw) * 0.32 + Math.sin(yaw) * 0.16;
-    return spot;
+    return [spot, group.position.y];
   }
   lanterns.add(flame);
   function dispose() {

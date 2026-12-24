@@ -648,7 +648,7 @@
   "text": "I ate chips here too.",
   "seconds": 1.67,
   "take": "d0-0",
-  "takes": 10,
+  "takes": 15,
   "heard": "I hate chips here too!",
   "wer": 0.2,
   "letters": 0.97,
@@ -744,16 +744,16 @@
  "61fe7add": {
   "who": "Neri",
   "text": "Anton Neri. That's my dad.",
-  "seconds": 2.5,
-  "take": "d0-2",
-  "takes": 6,
-  "heard": "And Tom Neri, that's my dad.",
-  "wer": 0.333,
-  "letters": 0.923,
-  "mos": 4.009,
-  "pitch_hz": 206,
-  "peak": 0.361,
-  "similarity": 0.826
+  "seconds": 3.67,
+  "take": "d1-0",
+  "takes": 12,
+  "heard": "Anton nary, that's my dad",
+  "wer": 0.167,
+  "letters": 0.895,
+  "mos": 4.195,
+  "pitch_hz": 189,
+  "peak": 0.615,
+  "similarity": 0.835
  },
  "63333b4b": {
   "who": "Iri",
@@ -1356,6 +1356,20 @@
   "pitch_hz": 183,
   "peak": 0.498,
   "similarity": 0.917
+ },
+ "a8260c71": {
+  "who": "Iri",
+  "text": "He's gone past. He couldn't find us.",
+  "seconds": 2.63,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "He's gone past. He couldn't find us.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.452,
+  "pitch_hz": 188,
+  "peak": 0.617,
+  "similarity": 0.897
  },
  "a94b57b7": {
   "who": "Thin man",

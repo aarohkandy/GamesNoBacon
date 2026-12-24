@@ -18,8 +18,11 @@ const EYE = 1.55, SPEED = 2.4, TURN = 40 * Math.PI / 180, LEAN = .6, ROLL = 5 * 
 const LOST_MS = 700, REEL = 1.4, HITS = 3, DWELL = 1.2, PATIENCE = 12
 // the freeze as the light lands, the held breath before the big one
 const HITSTOP = .07, BREATH = .3, DEED_WAIT = 45
-// the walk up to the last one: how close, how long you stay with them, and the most it can ever take
-const NEAR = 1.9, HOLD = 3.2, PAYOFF_MOST = 9
+// Seconds without progress before the thing itself asks; how long Osei waits for an answer.
+const STUCK = 10, ANSWER = 22
+// the walk up to the last one: how close, how long you stay with them, and the most it can ever take.
+// Nobody stops nearer than NEAR, and no head ever comes within HEAD of your eye.
+const NEAR = 2.6, HOLD = 3.2, PAYOFF_MOST = 9, HEAD = 1.6
 const FAR_HIGH = 1.9
 // The backstop on any situation; each has its own, shorter one.
 const PLAY_MOST = 80
@@ -31,6 +34,25 @@ export const KEPT = ['pia', 'aurel', 'sena', 'toma', 'neri', 'marek', 'lio', 'os
 const FOR = { 'south-quay': 'pia', 'orchid-row': 'aurel', 'needle-lane': 'toma', 'north-quay': 'sena', concourse: 'neri', 'relay-club': 'pia', turbine: 'marek', 'flight-deck': 'lio' }
 const ORDER = Object.keys(FOR).concat('port-meridian')
 const nobody = () => Object.fromEntries(KEPT.map(name => [name, false]))
+const NAME = name => name[0].toUpperCase() + name.slice(1)
+// The gesture each of the lesson's asks is teaching.
+const ASKS = { call: 'raise', fist: 'fist', release: 'open', prybars: 'open', lamp: 'palm', pia: 'give' }
+// What the hand does for a deed: the faint picture while it is stuck, and the words that name what is missing.
+const SHOW = { far: 'fist', shield: 'palm', hold: 'fist', thrice: 'open', big: 'join', relay: 'fist', wind: 'open', give: 'give', carry: 'fist' }
+const MISSING = {
+  far: ['Hold longer, then open.', 'Hold longer, then let go.'], shield: ['Flat palm on the lamp.', 'Right button on the lamp.'],
+  hold: ['Keep your fist closed.', 'Keep the button held.'], thrice: ['Three throws at it.', 'Three clicks on it.'],
+  big: ['Both fists, then open.', 'Button and Space, hold.'], relay: ['Close as it arrives.', 'Click as it arrives.'],
+  wind: ['Small throws, keep going.', 'Click again and again.'], give: ['Open your hand slowly.', 'Hold E: open slowly.'],
+  carry: ['Fist closed, each lamp.', 'Hold, visit each lamp.']
+}
+const iri = text => ({ who: 'Iri', text })
+// Said when a deed runs out of time: it ends worse, and somebody says so.
+const FAILED = {
+  'south-quay': iri("That lamp's gone out. The ferry road stays dark."),
+  'needle-lane': iri('The pilot light died. The foundry stays cold.'),
+  concourse: iri("The windows stayed dark. We couldn't read the names.")
+}
 const TAKES = { wind: 6, thrice: 3 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // Distance from point p to the walk or sight line a..b.
@@ -47,7 +69,8 @@ export function vantage(from, m, others, near = NEAR) {
       const p = { x: m.x + Math.sin(base + turned) * far, z: m.z + Math.cos(base + turned) * far }
       if (!clearPath(from.x, from.z, p.x, p.z, .3) || !clearPath(p.x, p.z, m.x, m.z, .05)) continue
       // Someone already at your elbow may be walked away from, never towards.
-      if (others.some(o => beside(o, from, p) < Math.min(.7, dist(o, from) - .01) || dist(o, p) < .8 || beside(o, p, m) < .55 && dist(o, m) > .5)) continue
+      // Nobody else ends up nearer than you were to them, or than two and a half metres.
+      if (others.some(o => beside(o, from, p) < Math.min(.7, dist(o, from) - .01) || dist(o, p) < Math.max(.8, Math.min(2.5, dist(o, from) - .01)) || beside(o, p, m) < .55 && dist(o, m) > .5)) continue
       return p
     }
   }
@@ -64,8 +87,8 @@ const heading = (a, b) => Math.atan2(a.x - b.x, a.z - b.z)
 const count = list => Array.isArray(list) ? list.length : Number(list) || 0
 
 export function freshSave() {
-  // place 9 = the great lamp is next, 10 = she is home.
-  return { v: 1, place: 0, windows: Array(9).fill(0), seenIntro: false, F: null, O: null, osei: null, ending: null, kept: nobody() }
+  // place 9 = the great lamp is next, 10 = she is home. `learned`: gestures already done once, never shown again.
+  return { v: 1, place: 0, windows: Array(9).fill(0), seenIntro: false, F: null, O: null, osei: null, ending: null, kept: nobody(), learned: [] }
 }
 
 export function loadSave(storage) {
@@ -76,6 +99,7 @@ export function loadSave(storage) {
     if (Number.isInteger(data.place) && data.place >= 0) save.place = data.place
     if (Array.isArray(data.windows)) save.windows = save.windows.map((_, i) => data.windows[i] & 7)
     save.seenIntro = !!data.seenIntro
+    if (Array.isArray(data.learned)) save.learned = data.learned.filter(g => typeof g === 'string')
     if (data.osei === 'give' || data.osei === 'pass') save.osei = data.osei
     if (data.ending === 'wide' || data.ending === 'narrow') save.ending = data.ending
     if (data.kept) for (const name of KEPT) save.kept[name] = !!data.kept[name]
@@ -114,7 +138,9 @@ export function routeLegs(place) {
 }
 
 export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = _closed => {},
-  scene = /** @type {any} */ (null), still = () => false, photos = createPhotos(typeof document === 'undefined' ? storage : localStorage) }) {
+  scene = /** @type {any} */ (null), still = () => false, photos = createPhotos(typeof document === 'undefined' ? storage : localStorage),
+  // Score feedback has its own place on screen, never where people's words stand; `talking` is true while a line is up.
+  note = /** @type {(text: string) => void} */ (text => say({ who: '', text })), talking = () => false }) {
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
   const again = save.place > places.length
@@ -136,14 +162,100 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // Who was turned away last (the camera walks up to them), and the thing each place asks your light for.
   let fallen = 0, paid = 0, deed = null, beacon = null, gave = false
   let view = null, arrived = 0, told = new Set(), count3 = '', glanced = 0, short = 0
+  // What the hands have done once; windows this run has lit; the one going dark; who will not make the boat.
+  const learned = new Set(save.learned)
+  let lit3 = [], waking = null, dying = null, losses = 0, absent = new Set(), ended = 0, snapped = false, held3 = 0
+  const shove = { x: 0, z: 0 }
   // Each window is explained the moment it is won or lost, once a place.
   const tell = (key, text) => {
-    if (told.has(key)) return
+    if (told.has(key)) return false
     told.add(key)
-    say({ who: '', text })
+    note(text)
+    return true
   }
-  const earn = text => { flags.caught = true; tell('caught', text) }
-  const keep = name => { if (name in save.kept) save.kept[name] = true }
+  const earn = text => {
+    flags.caught = true
+    if (!tell('caught', text)) return
+    wake()
+    // The first one of the night is explained, once, where people speak.
+    if (!learned.has('window')) {
+      learned.add('window')
+      say(iri('See that window? Somebody woke up because of you.'))
+    }
+  }
+  const keep = name => { if (name in save.kept && !absent.has(name)) save.kept[name] = true }
+  // One window comes on in front of you, with a flicker.
+  function wake() {
+    const found = theatre() ? lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, 1, .6) : []
+    if (!found.length) return
+    lit3.push(...found)
+    waking = { mesh: found[0].mesh, t: 0 }
+  }
+  // And one goes out, where you can watch it: it stays dark until you leave.
+  function darken() {
+    if (dying) return
+    if (waking) waking.mesh.visible = true, waking = null
+    const ahead = w => Math.abs(angle(pose.yaw - heading(pose, w.position))) < .55 && dist(w.position, pose) < 30
+    let found = lit3.find(ahead)
+    if (found) lit3.splice(lit3.indexOf(found), 1)
+    else found = theatre() ? lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, 1, .55)[0] : null
+    if (found) dying = { mesh: found.mesh, t: 0 }
+  }
+  function windowsFrame(dt) {
+    const blink = t => Math.sin(t * 31) + Math.sin(t * 17) > 0
+    if (waking) {
+      waking.t += dt
+      waking.mesh.visible = waking.t > .9 || waking.t > .25 && blink(waking.t)
+      if (waking.t > .9) waking = null
+    }
+    if (dying) {
+      dying.t += dt
+      dying.mesh.visible = dying.t < .9 || dying.t < 2.2 && blink(dying.t)
+      if (dying.t >= 2.2) {
+        dying.mesh.removeFromParent()
+        dying.mesh.geometry.dispose()
+        dying = null
+      }
+    }
+  }
+  // A lost wave is never free: a window at once; the second time here, somebody stays away from the pier.
+  function lose() {
+    flags.safe = false
+    losses++
+    if (losses === 1) {
+      darken()
+      say(iri("They knocked you back. Somebody's window just went dark."))
+    } else if (losses === 2 && FOR[place.id]) {
+      const name = FOR[place.id]
+      absent.add(name)
+      save.kept[name] = false
+      darken()
+      say(iri(NAME(name) + " won't be coming down to the boat now."))
+    }
+  }
+  const learn = (...what) => { for (const g of what) learned.add(g) }
+  // Everyone standing or sitting about: crew, whoever is named, whoever walks with you.
+  const everyone = () => [...(crew.members?.() || []).filter(m => m.kind !== 'line'), ...cast, ...(person ? [person] : []), ...(guide ? [guide] : [])]
+  // A place for somebody to stand and be looked at: in front of you, clear, never in your face.
+  function standing() {
+    for (const clear of [true, false]) {
+      for (const far of [3.4, 4, 3, 4.6]) {
+        for (const turned of [0, .25, -.25, .5, -.5, .85, -.85, 1.3, -1.3]) {
+          const a = pose.yaw + turned, p = { x: body.x - Math.sin(a) * far, z: body.z - Math.cos(a) * far }
+          if (!clearPath(body.x, body.z, p.x, p.z, .3)) continue
+          if (clear && everyone().some(o => dist(o, p) < 1 || beside(o, body, p) < .6 && dist(o, body) > 1)) continue
+          return p
+        }
+      }
+    }
+    return facing(place.stops.at(-1), 3.4)
+  }
+  // Look them in the face.
+  const face = (dt, who, high = 1.4) => {
+    turn(dt, who, TURN * 1.6)
+    const up = Math.atan2(high - EYE, Math.max(1, dist(who, body)))
+    pose.pitch += (up - pose.pitch) * Math.min(1, dt * 2)
+  }
   // A storm lantern of your own to stand somewhere. Its glass is a copy, so it can glow by itself.
   function lantern(x, y, z, scale = 1.6, glow = .2) {
     const lamp = makeLantern()
@@ -190,6 +302,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (playing) source.join?.(true)
     playing = null
     played = []; cast = []; lanterns = []; heard = []
+    lit3 = []; waking = dying = null; losses = 0; absent = new Set(); ended = held3 = 0; snapped = false
+    shove.x = shove.z = 0
     closing = undefined
     low = lowered = 0
   }
@@ -238,6 +352,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     crew.reset()
     hits = restarts = 0
     card = 'The great lamp'
+    ended = 0
+    snapped = false
     fade = 1
     phase = 'lamp'
     clock = 0
@@ -283,6 +399,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       // A mouse player arrives with the fist already lit: one click throws it.
       if (!camera) source.fill?.('right')
       intro = createIntro({ crew, say, warm: !camera })
+      // Why you are here, before anything else can bury it.
+      say(iri('We have to light the great lamp before the ferry comes in.'))
     } else walk(0)
     return true
   }
@@ -324,8 +442,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   // The sitting one with this id, if they are still in the street.
   const stoppedOne = id => id && (crew.members?.() || []).find(m => m.id === id && m.state === 'stopped') || null
-  // Aimed below their face, so they sit high in the picture, above your own hands.
-  const down = m => Math.atan2(.45 - EYE, Math.max(NEAR, dist(m, body)))
+  // Aimed just under their face, so they sit high in the picture, above your own hands.
+  const down = m => Math.atan2(.7 - EYE, Math.max(NEAR, dist(m, body)))
   const lookAt = m => {
     const others = (crew.members?.() || []).filter(o => o !== m && o.id !== m.id)
     return { id: m.id, spot: vantage(body, m, others, m.kind === 'line' ? NEAR + .8 : NEAR) }
@@ -391,7 +509,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
     })
     const centre = places.at(-1)
-    deed = { ...want, x: centre.x, z: centre.z, lamps, done: 0, after: 0, toss: 1.2, short: false, who: null }
+    deed = { ...want, x: centre.x, z: centre.z, lamps, done: 0, after: 0, toss: 1.2, short: false, who: null, best: 0, still: 0, lost: 0 }
     // Pia throws you hers.
     if (want.verb === 'relay') deed.who = meet('Pia', centre, { pose: 'cup' })
     beacon?.position.set(centre.x, want.verb === 'far' ? FAR_HIGH : .6, centre.z)
@@ -412,13 +530,29 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     earn('Window earned. You lit it.')
     for (const l of deed.lamps) if (l.glass) l.glass.emissiveIntensity = 2.2
     if (beacon) beacon.intensity = 6
+    for (const l of deed.lamps) l.lamp.rotation.z = 0
     // The payment: the street's lamps come back and the windows round it wake.
     setLampMask()
-    if (theatre()) lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, 7, 1.1)
+    if (theatre()) lit3.push(...lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, 7, 1.1))
     flash.caught?.({ x: deed.x, y: deed.verb === 'far' ? FAR_HIGH : .7, z: deed.z })
     sound.wake?.()
-    photos.take(place.name, 3.5)
+    photos.take(place.name, 3)
     if (deed.answer) say(deed.answer)
+  }
+  // Out of time: the lamp dies and stays dead where you can see it, and one line says so.
+  function fail() {
+    const d = deed
+    d.lost = clock
+    for (const l of d.lamps) {
+      if (l.glass) l.glass.emissiveIntensity = 0
+      // Knocked over, or bent on its post.
+      l.lamp.rotation.z = d.verb === 'far' ? .55 : 1.4
+      if (d.verb !== 'far') l.lamp.position.y = .2
+    }
+    if (beacon) beacon.intensity = 0
+    say(FAILED[place.id] || iri("It's gone out. We'll have to leave it dark."))
+    note('Window lost.')
+    sound.miss?.()
   }
   // Lamps lobbed at you, one at a time, until you have caught three.
   function toss(dt) {
@@ -438,6 +572,15 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const on = (aim, to = d, within = 18) => yours && towards(to, aim, within)
     // Whatever is still in the air or falling keeps moving. A lamp you miss here costs nothing.
     step(dt, 1)
+    if (d.lost) {
+      if (clock - d.lost > 3.8) {
+        // It stays lying there until you leave the place.
+        lanterns.push(...d.lamps)
+        d.lamps = []
+        onward()
+      }
+      return
+    }
     if (d.done >= 1) {
       pose.pitch += (.12 - pose.pitch) * Math.min(1, dt * 2)
       if (clock - d.after > 4.5) onward()
@@ -471,11 +614,18 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       }
     }
     if (d.done >= .999) return lit()
-    // it warms as you go
-    const warm = Math.min(1, d.done)
-    for (const l of d.lamps) if (l.glass && !l.lit) l.glass.emissiveIntensity = (d.verb === 'far' ? .9 : .2) + warm * warm * .6
-    if (beacon) beacon.intensity = warm * warm * 1.5
-    if (clock > DEED_WAIT) onward()
+    if (d.done > d.best + .02) d.best = d.done, d.still = 0
+    else d.still += dt
+    // it warms as you go; left alone, it stutters and rocks, asking
+    const warm = Math.min(1, d.done), asking = d.still > STUCK
+    const stutter = asking ? Math.max(0, Math.sin(d.still * 9) * Math.sin(d.still * 2.3)) : 0
+    for (const l of d.lamps) {
+      if (l.lit) continue
+      if (l.glass) l.glass.emissiveIntensity = (d.verb === 'far' ? .9 : .2) + warm * warm * .6 + stutter * 2.4
+      l.lamp.rotation.z = asking ? Math.sin(d.still * 7) * .16 * (Math.sin(d.still * 1.7) > 0 ? 1 : 0) : 0
+    }
+    if (beacon) beacon.intensity = warm * warm * 1.5 + stutter * 4
+    if (clock > DEED_WAIT && (d.still > 4 || clock > DEED_WAIT * 1.6)) fail()
   }
 
   // Where the night goes once this stop, and anything it asked of you, is over.
@@ -489,11 +639,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   }
 
   function finish() {
+    ended = held3 = 0
+    snapped = false
     const bits = (flags.safe ? 1 : 0) | (flags.kind ? 2 : 0) | (flags.caught ? 4 : 0)
     save.windows[index] |= bits
     count3 = tally(bits)
     // What you earned, lit in front of you.
-    if (stage && bits) lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, Number(count3[0]), .9)
+    if (stage && bits) lit3.push(...lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, Number(count3[0]), .9))
     save.seenIntro = true
     save.place = index + 1
     if (Number.isFinite(source.calibration?.F)) { save.F = source.calibration.F; save.O = source.calibration.O }
@@ -501,10 +653,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     phase = 'end'
     clock = 0
     if (deed && deed.done < 1) dropDeed()
-    const last = place.stops.at(-1)
     // The one who was given to in the first lesson is still standing there.
     const end = closing === undefined ? place.end : closing
-    if (end && !person && !intro && !cast.some(p => p.name === end.who)) person = meet(end.who, facing(last, 3.2))
+    if (end && !person && !intro && !cast.some(p => p.name === end.who)) person = meet(end.who, standing())
     // Pia only promises to mind what you did give her.
     if (end && !place.choice) say(intro && !gave ? { who: 'Pia', text: "I'll wait here with my tin. You can try again." } : end)
   }
@@ -514,9 +665,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     phase = 'choice'
     clock = 0
     crew.reset()
-    const at = facing(place.stops[stop], 3.2)
+    const at = standing()
     person = meet('Osei', at, { pose: 'stand' })
-    choosing = { at: person || at, helmet: null, told: false, asked: 0, chosen: null }
+    choosing = { at: person || at, helmet: null, told: false, asked: 0, chosen: null, waited: 0, after: 0 }
     choosing.helmet = person?.body.group.getObjectByName('helmet') || null
   }
 
@@ -525,7 +676,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function choice(dt, events) {
     clock += dt
     const c = choosing
-    turn(dt, c.chosen === 'pass' ? path[0] || c.at : c.at)
+    if (c.chosen === 'pass') turn(dt, path[0] || c.at)
+    else face(dt, c.at, 1.5)
     if (c.helmet && clock > 1.4) {
       stage.attach(c.helmet)
       c.falling = c.helmet
@@ -544,10 +696,22 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       say(OSEI.ask)
     }
     if (!c.chosen) {
-      if (c.told && events.some(e => e.type === 'give' && e.open >= .9 && towards(c.at, e.aim, 16))) c.chosen = 'give'
       // Time runs only once the question has been heard.
-      else if (clock > 17) c.chosen = 'pass'
+      if (c.told && !talking()) c.waited += dt
+      // No answer yet: a small light trembles over his empty hands.
+      const asking = c.waited > STUCK
+      if (beacon) {
+        beacon.position.set(c.at.x + (body.x - c.at.x) * .22, 1.15, c.at.z + (body.z - c.at.z) * .22)
+        beacon.intensity = asking ? 1.2 + Math.max(0, Math.sin(c.waited * 8) * Math.sin(c.waited * 2.1)) * 3 : 0
+      }
+      if (c.told && events.some(e => e.type === 'give' && e.open >= .9 && towards(c.at, e.aim, 16))) c.chosen = 'give'
+      else if (c.waited > ANSWER) {
+        // No choice is an answer too, and he says so.
+        c.chosen = 'pass'
+        say({ who: 'Osei', text: "Nothing, then. That's an answer too." })
+      }
       if (!c.chosen) return
+      if (beacon) beacon.intensity = 0
       c.asked = clock
       save.osei = c.chosen
       if (c.chosen === 'give') keep('osei')
@@ -571,10 +735,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       return
     }
     if (c.chosen === 'pass' && path.length) move(dt * .55)
-    if (clock - c.asked > 4.5) {
-      finish()
-      clock = 3
-    }
+    // The count waits until he has finished speaking.
+    if (clock - c.asked > 4.5 && (!talking() || clock - c.asked > 20)) finish()
   }
 
   function eye() { return { x: pose.x, y: pose.y, z: pose.z } }
@@ -619,8 +781,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // With no thrown lamp to catch here, two stopped by one burst lights the third window.
     if (count > 1 && !place.stops.some(st => st.waves.some(w => w[0] === 'thrower'))) earn('Window earned. Two at once.')
     // Keep this frame if it caught someone: nearer faces and more of them make a better picture.
-    const near = count && (crew.members?.() || []).some(m => m.t === 0 && Math.hypot(m.x - pose.x, m.z - pose.z) < 8)
-    if (full !== false && (count || !bursts)) photos.take(place.name, !bursts ? 4 : 1 + (count > 1 ? 1.5 : 0) + (near ? 1 : 0))
+    const near = count && (crew.members?.() || []).some(m => m.state === 'stopped' && m.t <= 0 && Math.hypot(m.x - pose.x, m.z - pose.z) < 8)
+    // Only a stand-in: the picture of a place is the one taken at its end.
+    if (full !== false && (count || !bursts)) photos.take(place.name, 1 + (count > 1 ? 1 : 0) + (near ? .5 : 0))
     bursts++
     if (!count && phase !== 'intro') sound.miss?.()
   }
@@ -662,7 +825,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (phase === 'deed' || phase === 'play' && playing.hurt?.(event)) return
     if (event.type === 'lamp-hit') {
       flags.safe = false
-      tell('safe', 'A lamp hit. Window lost.')
+      if (tell('safe', 'A lamp hit. Window lost.')) darken()
     }
     hits++
     flinch = .7
@@ -681,6 +844,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       reel = REEL
       restarts++
       hits = 0
+      lose()
       if (crew.rally) crew.rally()
       else {
         crew.reset()
@@ -709,9 +873,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       }
       else if (event.type === 'scared') {
         flags.kind = false
-        tell('kind', 'Frightened them. Window lost.')
+        if (tell('kind', 'Frightened them. Window lost.')) darken()
       } else if (event.type === 'sound' && (event.name === 'ring' || event.name === 'glance')) glanced = 2.5
-      else if (event.type === 'lit') photos.take(place.name, 3.5)
+      else if (event.type === 'lit') photos.take(place.name, 3)
     }
     return events
   }
@@ -744,7 +908,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       },
       setLampMask,
       setLampDark: point => lights.setLampDark?.(point),
-      windows: (n = 1) => { if (theatre()) lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, n, 1.1) },
+      windows: (n = 1) => { if (theatre()) lit3.push(...lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, n, 1.1)) },
       earn, keep,
       crouch: (metres = 0) => { low = metres },
       join: on => source.join?.(on),
@@ -804,7 +968,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const calm = here.calm && clock >= here.calm
     if (reel || (!calm && (wave < waves.length || count(crew.alive()))) || clock < DWELL) return
     // Someone still huddled in the dark: give the player a while to give them light.
-    if (clock < PATIENCE && (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')) return
+    const huddled = !calm && (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')
+    if (clock < PATIENCE && huddled) return
+    if (huddled && !told.has('left')) told.add('left'), say(iri("We've left somebody back there in the dark."))
     // The pay-off: walk up to the one who fell last and see them.
     const last = !calm && paid !== stop + 1 && stoppedOne(fallen)
     if (last && dist(last, body) < 16) {
@@ -881,6 +1047,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     let speed = 0, taught = null
     if (!waiting) {
       for (const event of events) {
+        if (event.type === 'burst') learn('fist', 'open', ...(event.tier === 'big' ? ['join'] : []))
+        else if (event.type === 'give' && event.open >= .9) learn('give')
+        else if (event.type === 'shield' && event.on !== false) learn('palm')
         if (phase === 'play') {
           heard.push(event)
           if (playing.filter?.(event)) continue
@@ -932,9 +1101,19 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         speed = path.length ? SPEED : 0
         taught = lesson(dt, events, light)
       } else {
-        clock += dt
+        // Whoever is speaking is heard out before anything is printed over them.
+        if (talking() && clock < .9 && held3 < 14) held3 += dt
+        else clock += dt
+        ended += dt
         step(dt, 1)
-        if (person) turn(dt, person)
+        const last = closing === undefined ? place.end : closing
+        const who = person || cast.find(p => p.name === last?.who)
+        if (who) face(dt, who)
+        // The first night ends beside Pia, sitting with what you gave her.
+        else if (intro) face(dt, PIA, .9)
+        else pose.pitch -= pose.pitch * Math.min(1, dt * 2)
+        // The picture of this place: its end, with whoever stands there.
+        if (!snapped && ended > 1.6) snapped = true, photos.take(place.name, 10)
         if (clock > 4.4) fade = Math.min(1, (clock - 4.4) / .8)
         if (clock >= 5.2) {
           crew.reset()
@@ -945,7 +1124,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (person) person.update(dt)
     for (const p of cast) p.update(dt, p.speed || 0)
     if (guide) {
-      const to = phase === 'walk' ? ahead(2.6) : null
+      let to = phase === 'walk' ? ahead(2.6) : null
+      // The walk is ending: she stands aside and ahead, never at your shoulder.
+      if (to && dist(to, body) < 2.5) {
+        const a = pose.yaw + .28
+        to = { x: body.x - Math.sin(a) * 2.7, z: body.z - Math.cos(a) * 2.7 }
+        if (!clearPath(body.x, body.z, to.x, to.z, .2)) to = null
+      }
       if (to) {
         const moved = Math.hypot(to.x - guide.x, to.z - guide.z)
         guide.move(to.x, to.z, moved > .005 ? Math.atan2(to.x - guide.x, to.z - guide.z) : Math.atan2(body.x - to.x, body.z - to.z))
@@ -964,6 +1149,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     pose.x = open ? x : body.x
     pose.z = open ? z : body.z
     stepRound(dt)
+    giveGround(dt)
+    windowsFrame(dt)
     lowered += (low - lowered) * Math.min(1, dt * 3)
     pose.y = EYE - lowered + (speed ? Math.sin(stride * 4.4) * .022 : 0) - (shake ? Math.sin(shake * 40) * shake * .08 : 0)
     pose.roll = -lean / LEAN * ROLL
@@ -978,7 +1165,30 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     seen.yaw += kick.yaw
     seen.roll += kick.roll
     light.flinch = Math.min(1, flinch / .45)
-    return { pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 ? count3 : fade > .2 ? card : '', waiting, speed, ghost: tarp() ? 'join' : taught?.ghost || playing?.ghost || null, ask: taught?.ask || null, teach: tarp(), still: !!held, goal: objective() }
+    if (camera && (light.left?.present || light.right?.present)) learn('raise')
+    if (light.left?.shield || light.right?.shield) learn('palm')
+    save.learned = [...learned]
+    // One small picture of one gesture, and never again once the hands have done it.
+    const stuck = phase === 'deed' && !deed.lost && deed.done < 1 && deed.still > STUCK ? SHOW[deed.verb]
+      : phase === 'choice' && !choosing.chosen && choosing.waited > STUCK ? 'give' : null
+    const want = tarp() ? 'join' : taught?.ghost || playing?.ghost || stuck || ASKS[taught?.ask] || null
+    return { pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 && !talking() ? count3 : fade > .2 ? card : '', waiting, speed, ghost: want && !learned.has(want) ? want : null, ask: taught?.ask || null, still: !!held, goal: objective() }
+  }
+
+  // Nobody's head comes within a metre and a half of your eye: the view gives ground.
+  function giveGround(dt) {
+    let x = 0, z = 0
+    for (const o of everyone()) {
+      const dx = pose.x - o.x, dz = pose.z - o.z, d = Math.hypot(dx, dz)
+      if (d > .01 && d < HEAD) x += dx / d * (HEAD - d), z += dz / d * (HEAD - d)
+    }
+    const k = Math.min(1, dt * 8)
+    shove.x += (x - shove.x) * k
+    shove.z += (z - shove.z) * k
+    if ((shove.x || shove.z) && clearPath(body.x, body.z, pose.x + shove.x, pose.z + shove.z, .12)) {
+      pose.x += shove.x
+      pose.z += shove.z
+    }
   }
 
   // Walking, the view goes round whoever sits in the road.
@@ -1005,17 +1215,22 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // One line, always true: where you are going, what is in the way, what the place wants. Under six words.
   function objective() {
     if (!place) return ''
+    if (phase === 'intro') return 'Reach the great lamp.'
     if (phase === 'walk') return place.goal || ''
     if (phase === 'play') return playing.goal() || ''
+    if (phase === 'choice') return !choosing.told || choosing.chosen ? '' : choosing.waited > STUCK ? camera ? 'Open your hand, or don\u2019t.' : 'Hold E, or don\u2019t.' : 'Give him light, or not.'
     if (phase === 'deed') {
-      if (deed.done >= 1) return ''
-      return deed.short ? 'Too short. Hold longer.' : camera ? deed.goal : deed.mouse || deed.goal
+      if (deed.done >= 1 || deed.lost) return ''
+      if (deed.short) return 'Too short. Hold longer.'
+      if (deed.still > STUCK) return MISSING[deed.verb][camera ? 0 : 1]
+      const words = camera ? deed.goal : deed.mouse || deed.goal
+      return /Shift/.test(words) ? MISSING.give[1] : words
     }
     if (phase !== 'fight') return ''
     const n = count(crew.alive())
     if (!n) {
       const hiding = (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')
-      return hiding ? camera ? 'Open slowly. Warm them.' : 'Press E. Open slowly.' : ''
+      return hiding ? camera ? 'Open slowly. Warm them.' : 'Hold E: open slowly.' : ''
     }
     if (tarp()) return 'Both hands. Hold, then open.'
     if (crew.lamps?.flying().length) return camera ? 'Palm up. Stop that lamp.' : 'Right button stops lamps.'
@@ -1028,6 +1243,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     for (const event of events) if (event.type !== 'close' && event.type !== 'shield') sound.note?.(event)
     const s = ending.update(dt, { events, light })
+    if (s.phase === 'come' && (ended += dt) > 9 && !snapped) snapped = true, photos.take('The great lamp', 10)
     if (s.choice && save.ending !== s.choice) {
       save.ending = s.choice
       writeSave(storage, save)

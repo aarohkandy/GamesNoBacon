@@ -225,6 +225,12 @@ function skin(material) {
         'vec3 diffuse = skinLight( irradiance ) * BRDF_Lambert( material.diffuseContribution )')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `float skinMask = 0.;
+float grain( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+float speckle( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3. - 2. * f );
+  return mix( mix( grain( i ), grain( i + vec2( 1, 0 ) ), f.x ), mix( grain( i + vec2( 0, 1 ) ), grain( i + vec2( 1 ) ), f.x ), f.y );
+}
 vec3 skinLight( vec3 light ) { return mix( light, dot( light, vec3( .2126, .7152, .0722 ) ) * vec3( 1.09, .97, .87 ), skinMask * .72 ); }
 ${lighting}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -232,6 +238,11 @@ ${lighting}`)
   skinMask = texelRoughness.r;
   // a working hand is dry, not polished
   roughnessFactor = mix(roughnessFactor, max(roughnessFactor, .74), skinMask);
+#endif
+#ifdef USE_MAP
+  // ground-in dirt: broad smudges and a fine grain in the creases
+  float grime = skinMask * (smoothstep(.45, .8, speckle(vMapUv * 90.)) * .7 + smoothstep(.55, .85, speckle(vMapUv * 420.)) * .5);
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .56, .46), min(1., grime));
 #endif`)
   }
 }

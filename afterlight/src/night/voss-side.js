@@ -153,7 +153,7 @@ async function gateRoom(ctx) {
   grips();
   look(at);
   cam([.9, 1.7, -2.45], [-.05, 1.22, -.6], 34);
-  ctx.cue('water');
+  ctx.cue('splash');
   await ctx.wait(.4);
   cam(...BEHIND, 2.4);
   ctx.tip('Nine years ago. You are Voss.');

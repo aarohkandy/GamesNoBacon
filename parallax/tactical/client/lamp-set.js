@@ -209,14 +209,14 @@ function createPrompt() {
 }
 const WORDS = {
   mouse: {
-    ready: 'Hold the left button and Space, together', one: 'Both of them: left button and Space', holding: 'Hold it\u2026',
-    open: 'Keep holding. Press Shift, then let go', again: 'Hold left button and Space again', opening: 'Gently\u2026',
-    threw: 'That was a throw. Hold again, and press Shift before you let go'
+    ready: 'Hold the button and Space', one: 'Both: button and Space', holding: 'Hold it\u2026',
+    open: 'Keep holding. Now press E', again: 'Hold button and Space again', opening: 'Gently\u2026',
+    threw: 'Too fast. Hold, then press E'
   },
   hands: {
     ready: 'Close both hands, and hold them', one: 'Both hands', holding: 'Hold it\u2026',
     open: 'Now open your hands, slowly', again: 'Open your hands, slowly', opening: 'Gently\u2026',
-    threw: 'Too fast. Close them, then open slowly'
+    threw: 'Too fast. Close, then open slowly'
   }
 }
 
@@ -314,11 +314,12 @@ export function createEnding(stage, { save, say }) {
   // Nobody came: the pier still has one lamp burning on its stones, between you and the dark town.
   if (!waiting.length) {
     const alone = makeLantern()
-    alone.scale.setScalar(1.4)
-    alone.position.set(.3, .46, 11.7)
+    alone.scale.setScalar(1.6)
+    // Far enough to stand clear above your cupped hands, in the middle of the turned-round view.
+    alone.position.set(0, .53, 14.2)
     set.add(alone)
     Object.assign(lanterns[1], { intensity: 4.5, distance: 9 })
-    lanterns[1].position.set(.3, .2, 11.7)
+    lanterns[1].position.set(0, .23, 14.2)
   }
   // What their eyes are on. While you walk up, not all of them stare at you: the later ones are with their neighbour.
   const watched = new THREE.Vector3()

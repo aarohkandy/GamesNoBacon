@@ -6,6 +6,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
+import { DRY } from './dry.js';
 import { createActor } from '../cast.js';
 import { marketCrowd } from './crowd.js';
 import { bakePools, catchLamps, lampGlass, lantern, puffs } from './market-light.js';
@@ -272,8 +273,8 @@ export default async function market(kit) {
   const shore = [[27, -24], [28, -13], [27, -3], [29, 7], [24, -34]].map(([x, z], i) => ({ p: [x, 1.2 + (i % 3) * .7, z], color: lamp, power: .6 + (i % 2) * .4 }));
   const onWater = [...[1, 7, 6].map(i => ({ ...practicals[i], power: .16 })), ...shore];
   const water = L.createWater(kit, { y: WATER, time, lamps: L.lampUniforms(onWater), fog, sky: [0x1d3040, 0x08131a] });
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 2400 : 1500, floor: -.1, dry: [-2.3, 0, -10.6, 2.8, 4.7, -3.9] });
-  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 4.4, -3.4, 4.5, .006], count: 200 });
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 2400 : 1500, floor: -.1, dry: DRY.market });
+  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 4.4, -3.4, 4.5, .006], count: 200, dry: DRY.market });
   const skyDome = L.createSky(kit, { low: 0x17202b, high: 0x03060a });
   group.add(water, rain, splashes, skyDome);
   // the water in the street: rings round the fish crates and the two posts by the gate

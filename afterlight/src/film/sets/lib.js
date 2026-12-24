@@ -2,6 +2,7 @@
 // water, planar mirrors, rain, splashes, sky, distant city and lamps.
 import * as T from 'three';
 import { ready, nextFrame as frame } from '../ready.js';
+import { dryGLSL } from './dry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -406,16 +407,20 @@ const NOISE = /* glsl */`
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
-  // Expanding rings from raindrops striking standing water, as an xz slope.
+  // Rings from drops striking standing water, as an xz slope: each strike its own place, size, strength and
+  // moment, most of them faint, on two grids turned against one another so that no pattern shows.
   vec2 drops(vec2 p, float t){
     vec2 sum = vec2(0.);
     for (int k = 0; k < 2; k++) {
-      vec2 q = p * (2.6 + float(k) * 1.3) + float(k) * 7.3, cell = floor(q);
-      float phase = fract(t * (.9 + .3 * h21(cell)) + h21(cell + 3.1));
-      vec2 d = fract(q) - .5 - (vec2(h21(cell + 1.7), h21(cell + 9.2)) - .5) * .4;
-      float r = length(d), wave = (r - phase * .46) * 38.;
-      float amp = (1. - phase) * smoothstep(.07, 0., abs(r - phase * .46));
-      sum += d / max(r, .02) * cos(wave) * amp;
+      vec2 q = (k == 0 ? p * 2.3 : mat2(.8, -.6, .6, .8) * p * 3.9) + float(k) * 7.3, cell = floor(q);
+      float beat = t * (.6 + .9 * h21(cell)) + h21(cell + 3.1), phase = fract(beat);
+      vec2 c = cell + mod(floor(beat), 53.) * vec2(.37, .71);
+      float big = h21(c + 4.4), hard = h21(c + 2.2);
+      float reach = .1 + .24 * big;
+      vec2 d = fract(q) - .5 - (vec2(h21(c + 1.7), h21(c + 9.2)) - .5) * (.9 - 2. * reach);
+      float r = length(d), x = r - reach * (1. - (1. - phase) * (1. - phase));
+      float amp = (1. - phase) * (1. - phase) * smoothstep(.05, 0., abs(x)) * (.12 + 2.6 * hard * hard * hard);
+      sum += d / max(r, .02) * sin(x * (50. + 40. * h21(c + 6.))) * amp;
     }
     return sum;
   }
@@ -589,6 +594,52 @@ export function room(material) {
   return material;
 }
 
+// Water on a window, for a pane's fragment shader: beads that sit, a few that run and leave beads behind, and
+// no streaks. Each is a small strong lens that shows what is behind it the wrong way up: the sky at its foot,
+// a lamp on the far side from where the lamp is. `m` is metres on the pane. rgb: what the water shows; a: cover.
+export const PANE = /* glsl */`
+  float pn(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec4 bead(vec2 m, float size, float keep, float px){
+    vec2 q = m / size, c = floor(q);
+    if (pn(c + 5.) > keep) return vec4(0.);
+    float n = pn(c), r = .09 + .28 * pn(c + 3.) * pn(c + 13.);
+    vec2 d = (fract(q) - .5 - (vec2(pn(c + 1.), pn(c + 7.)) - .5) * (.9 - 2. * r)) / r;
+    d.x *= 1.1 + .22 * sin(d.y * 2.3 + n * 6.); d.y *= .85 + .25 * n;
+    float soft = clamp(px / (size * r), .1, .9);
+    return vec4(d, smoothstep(1. + soft, 1. - soft, length(d)) * clamp(1.5 * size * r / px, 0., 1.), n);
+  }
+  vec4 paneWater(vec2 m, vec3 at, float t, vec3 skyTone, vec3 lampA, vec3 colA, vec3 lampB, vec3 colB){
+    float px = length(fwidth(m)) * .7;
+    vec4 drop = bead(m, .036, .36, px), small = bead(m + 3.7, .015, .28, px);
+    if (small.z > drop.z) drop = small;
+    float lane = floor(m.x / .11), n = pn(vec2(lane, 3.));
+    if (n < .3) {
+      float x = (fract(m.x / .11) - .5) * .11 - (pn(vec2(lane, 8.)) - .5) * .05 + .004 * sin(m.y * 37. + n * 40.) + .002 * sin(m.y * 113.);
+      float tt = t + n * 90., period = .8 + 1.5 * pn(vec2(lane, 4.));
+      // it hangs, then slips
+      float up = mod(m.y + (.025 + .09 * pn(vec2(lane, 6.))) * (tt + .75 * sin(tt * 1.3 + n * 7.)), period);
+      if (up < .3 && abs(x) < .007) drop.z = 0.;
+      vec2 head = vec2(x, up - .01) / vec2(.0068, .0095 + .003 * n);
+      if (length(head) < 1.15) drop = vec4(head, smoothstep(1.15, .85, length(head)), n);
+      else if (up < .34) {
+        float c = floor(m.y / .017), r = (.0032 - .007 * up) * (.3 + pn(vec2(c, lane)));
+        vec2 b = vec2(x - (pn(vec2(lane, c)) - .5) * .006, (fract(m.y / .017) - .5) * .017) / max(r, .0006);
+        if (length(b) < 1.2 && pn(vec2(c, lane + 9.)) > .35) drop = vec4(b, smoothstep(1.2, .8, length(b)), n);
+      }
+    }
+    if (drop.z <= .002) return vec4(0.);
+    vec2 d = drop.xy;
+    float l2 = min(dot(d, d), 1.), rim = smoothstep(.35, 1., l2);
+    vec3 ray = normalize(at - cameraPosition), tx = normalize(cross(ray, vec3(0., 1., 0.))), ty = cross(tx, ray);
+    vec3 bent = normalize(ray - (tx * d.x + ty * d.y) * .8);
+    vec3 seen = skyTone * smoothstep(-.12, .5, bent.y)
+      + colA * pow(max(dot(bent, normalize(lampA - at)), 0.), 90.) + colB * pow(max(dot(bent, normalize(lampB - at)), 0.), 90.);
+    vec3 col = seen * (1. - .85 * rim);
+    float a = drop.z * clamp(.22 + .48 * rim + dot(col, vec3(.7)), 0., .92);
+    return vec4(col, a);
+  }
+`;
+
 // Uniform block shared by water and rain: the lamps they should catch.
 export function lampUniforms(practicals) {
   const pos = Array.from({ length: 8 }, () => V(0, -100, 0));
@@ -601,18 +652,18 @@ export function lampUniforms(practicals) {
   return { lampPos: { value: pos }, lampCol: { value: col } };
 }
 
-export function createWater(kit, { y, size = 900, time, lamps, mirror = undefined, fog, sky = [0x0a1b21, 0x02080b], swell = 1 }) {
+export function createWater(kit, { y, size = 900, time, lamps, mirror = undefined, fog, sky = [0x0a1b21, 0x02080b], swell = 1, rain = 1 }) {
   const material = kit.own(new T.ShaderMaterial({
     name: 'water',
     uniforms: {
-      ...lamps, ...(mirror?.uniforms ?? {}), wetTime: time, swell: { value: swell },
+      ...lamps, ...(mirror?.uniforms ?? {}), wetTime: time, swell: { value: swell }, rainOn: { value: rain },
       fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       skyLow: { value: new T.Color(sky[0]) }, skyHigh: { value: new T.Color(sky[1]) },
     },
     defines: mirror ? { MIRROR: 1 } : {},
     vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(wPos,1.); }`,
     fragmentShader: `
-      uniform float wetTime, swell, fogDensity; uniform vec3 fogColor, skyLow, skyHigh;
+      uniform float wetTime, swell, rainOn, fogDensity; uniform vec3 fogColor, skyLow, skyHigh;
       uniform vec3 lampPos[8], lampCol[8];
       #ifdef MIRROR
         uniform sampler2D mirrorMap; uniform mat4 mirrorVP;
@@ -630,7 +681,7 @@ export function createWater(kit, { y, size = 900, time, lamps, mirror = undefine
         float h = height(p);
         vec2 slope = vec2(height(p + vec2(e, 0.)) - h, height(p + vec2(0., e)) - h) / e * .34 * swell;
         slope *= 1. / (1. + range * .022);
-        slope += drops(p, wetTime) * .09 * smoothstep(22., 4., range);
+        slope += drops(p, wetTime) * .09 * rainOn * smoothstep(22., 4., range);
         vec3 N = normalize(vec3(-slope.x, 1., -slope.y));
         vec3 view = normalize(cameraPosition - wPos);
         float fres = .03 + .97 * pow(1. - clamp(dot(N, view), 0., 1.), 4.);
@@ -686,75 +737,118 @@ function sprayMesh(kit, geometry, uniforms, vertexShader, fragmentShader, name) 
   return mesh;
 }
 
+// What a falling drop shows: almost nothing against the dark; lit by the lamps near it, and many times more
+// when the lamp is behind it than when the eye and the lamp are on the same side (forward scatter).
 const LIT = /* glsl */`
   uniform vec3 lampPos[8], lampCol[8];
   vec3 lampLight(vec3 p){
-    vec3 sum = vec3(.028, .048, .058);
-    for (int i = 0; i < 8; i++) { vec3 d = lampPos[i] - p; sum += lampCol[i] * .85 / (1. + dot(d, d) * .75); }
+    vec3 sum = vec3(0.), eye = normalize(p - cameraPosition);
+    for (int i = 0; i < 8; i++) {
+      vec3 d = lampPos[i] - p; float d2 = dot(d, d);
+      float g = 1.49 - 1.4 * dot(eye, d) * inversesqrt(max(d2, 1e-4));
+      sum += lampCol[i] * (.035 + .06 / (g * sqrt(g))) / (1. + d2 * .6);
+    }
     return sum;
   }
 `;
 
-// `dry` is a box [minx,miny,minz,maxx,maxy,maxz] the rain cannot enter.
+// `dry` is one of dry.js: boxes the rain cannot enter. Two drops in five fall close round the lamps near the
+// stage, which is where rain is seen at all; the rest are a thin veil round the camera.
 export function createRain(kit, { time, lamps, count = 2600, area = 26, height = 11, floor = -1.4, dry = undefined }) {
+  const near = lamps.lampPos.value.flatMap((p, i) => p.y > floor + .6 && Math.hypot(p.x, p.z) < 22 ? [i] : []);
   const uniforms = {
-    ...lamps, wetTime: time,
-    dryMin: { value: V(...(dry?.slice(0, 3) ?? [0, 0, 0])) }, dryMax: { value: V(...(dry?.slice(3) ?? [0, 0, 0])) },
+    ...lamps, wetTime: time, nearCount: { value: near.length },
+    nearLamps: { value: Array.from({ length: 8 }, (_, i) => near[i] ?? 0) },
   };
   return sprayMesh(kit, particles(kit, count, 77), uniforms, `
-    attribute vec2 corner; attribute vec4 seed; uniform float wetTime; uniform vec3 dryMin, dryMax;
+    attribute vec2 corner; attribute vec4 seed; uniform float wetTime, nearCount; uniform int nearLamps[8];
     varying vec3 vColor; varying vec2 vUv;
     ${LIT}
     void main(){
-      vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-      vec3 centre = cameraPosition + fwd * ${(area * .38).toFixed(2)};
+      vec4 h = fract(seed.wzyx * vec4(17.31, 43.77, 29.13, 53.91) + seed.yxwz * vec4(7.7, 3.3, 11.9, 5.1));
+      float t = wetTime, speed = 6.5 + 5.5 * seed.w;
+      // gusts: the slant swings slowly, no two drops quite alike
+      vec2 slant = vec2(.08 + .075 * sin(t * .23) + .035 * sin(t * .61), .03 + .05 * sin(t * .31 + 2.)) + (h.xy - .5) * .035;
+      bool close = nearCount > 0. && h.z < .4;
       vec3 p;
-      p.xz = centre.xz + mod(seed.xz * ${area.toFixed(1)} + vec2(.7, .25) * wetTime - centre.xz, ${area.toFixed(1)}) - ${(area / 2).toFixed(2)};
-      p.y = ${floor.toFixed(2)} + mod(seed.y * ${height.toFixed(1)} - wetTime * (8.5 + seed.w * 3.), ${height.toFixed(1)});
-      vec3 dir = normalize(vec3(.075, 1., .028));
+      if (close) {
+        vec3 L = lampPos[nearLamps[int(min(fract(h.w * 7.31) * nearCount, nearCount - 1.))]];
+        float a = seed.x * 6.2832, r = .1 + 2.1 * seed.z, fall = mod(seed.y * 4.4 - t * speed, 4.4);
+        p = vec3(L.x + cos(a) * r, L.y - 2.8 + fall, L.z + sin(a) * r);
+        p.xz += slant * (fall - 2.8);
+      } else {
+        vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+        vec3 centre = cameraPosition + fwd * ${(area * .38).toFixed(2)};
+        vec2 wind = vec2(.7, .25) * t + vec2(1.4 * sin(t * .23), 1.1 * sin(t * .31));
+        p.xz = centre.xz + mod(seed.xz * ${area.toFixed(1)} + wind - centre.xz, ${area.toFixed(1)}) - ${(area / 2).toFixed(2)};
+        p.y = ${floor.toFixed(2)} + mod(seed.y * ${height.toFixed(1)} - t * speed, ${height.toFixed(1)});
+      }
+      vec3 dir = normalize(vec3(slant.x, 1., slant.y));
       vec3 side = normalize(cross(dir, cameraPosition - p));
-      float len = .16 + seed.w * .22;
       float dist = distance(cameraPosition, p);
-      float width = max(.0016, dist * .00055);
+      // near the lens: long, wide, blurred and very faint; far off, thinner than a pixel and faint again
+      float blur = smoothstep(4.5, .9, dist);
+      float len = (.05 + .3 * h.x * h.x + .1 * seed.w) * (1. + 1.3 * blur);
+      float thick = .0006 + .0016 * h.y * h.y;
+      float width = max(thick * (1. + 4. * blur), dist * .0006);
+      float alpha = clamp(thick * 1.8 / width, .14, 1.) * mix(1., .45, blur);
+      // many faint ones, few bright ones, and the density comes in sheets
+      float b = fract(h.w * 13.7 + seed.x * 5.3);
+      float sheet = .5 + .5 * sin(p.x * .46 + p.z * .31 - t * 1.2) * sin(p.x * .17 - p.z * .41 + t * .7);
+      float bright = (.12 + 3.2 * b * b * b * b) * (.25 + 1.5 * sheet * sheet);
+      vec3 lit = lampLight(p) + vec3(.0022, .0042, .006);
+      float fade = smoothstep(.45, 1.3, dist) * (close ? smoothstep(34., 14., dist) : smoothstep(${area.toFixed(1)}, 5., dist));
+      vColor = lit * bright * alpha * fade * 1.9; vUv = corner;
       vec3 w = p + dir * len * corner.y + side * corner.x * width;
-      vec3 lit = lampLight(p) * smoothstep(.5, 1.8, dist) * smoothstep(${area.toFixed(1)}, 5., dist);
-      vColor = lit * .5; vUv = corner;
-      if (all(greaterThan(p, dryMin)) && all(lessThan(p, dryMax))) w = vec3(0., -999., 0.);
+      __DRY__
+      if (hidden || p.y < ${floor.toFixed(2)}) w = vec3(0., -999., 0.);
       gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
-    }`, `
+    }`.replace('__DRY__', dryGLSL(dry)), `
     varying vec3 vColor; varying vec2 vUv;
     void main(){
-      float a = (1. - abs(vUv.x)) * sin(vUv.y * 3.14159);
+      float across = 1. - vUv.x * vUv.x;
+      float a = across * across * smoothstep(0., .3, vUv.y) * smoothstep(1., .42, vUv.y);
       gl_FragColor = vec4(vColor * a, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`, 'rain');
 }
 
-// Tiny crowns thrown up where drops land. `rects` = [x0, x1, z0, z1, y].
-export function createSplashes(kit, { time, lamps, rect, count = 500 }) {
+// Tiny crowns thrown up where drops land, brief, seen only near a lamp. `rects` = [x0, x1, z0, z1, y].
+export function createSplashes(kit, { time, lamps, rect, count = 500, dry = undefined }) {
   const [x0, x1, z0, z1, y] = rect;
   const uniforms = { ...lamps, wetTime: time, origin: { value: V(x0, y, z0) }, extent: { value: new T.Vector2(x1 - x0, z1 - z0) } };
   return sprayMesh(kit, particles(kit, count, 191), uniforms, `
     attribute vec2 corner; attribute vec4 seed; uniform float wetTime; uniform vec3 origin; uniform vec2 extent;
-    varying vec3 vColor; varying vec2 vUv; varying float vAge;
+    varying vec3 vColor; varying vec2 vUv; varying float vAge, vSeed;
     ${LIT}
     void main(){
-      float t = wetTime * (2.4 + seed.w) + seed.y * 9.;
-      vAge = fract(t);
-      vec2 jump = fract(seed.xz + floor(t) * vec2(.618, .414));
+      float t = wetTime * (1.3 + 1.6 * seed.w) + seed.y * 9., nth = mod(floor(t), 61.);
+      vAge = fract(t) * 2.6; // a third of the time there, the rest nothing
+      vSeed = fract(seed.w * 37.1 + nth * .137);
+      vec2 jump = fract(seed.xz + nth * vec2(.618, .414));
       vec3 p = origin + vec3(jump.x * extent.x, 0., jump.y * extent.y);
       vec3 side = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
-      float s = .018 + .04 * vAge;
-      vec3 w = p + side * corner.x * s + vec3(0., corner.y * s * .8, 0.);
-      vColor = lampLight(p) * (1. - vAge) * .8; vUv = corner;
+      float s = .014 + .04 * vSeed * vSeed;
+      vec3 w = p + side * corner.x * s + vec3(0., (corner.y - .12) * s * 1.1, 0.);
+      vColor = lampLight(p) * max(0., 1. - vAge) * (.3 + 1.2 * fract(vSeed * 7.3)); vUv = corner;
+      float len = 0.;
+      __DRY__
+      if (hidden || vAge >= 1.) w = vec3(0., -999., 0.);
       gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
-    }`, `
-    varying vec3 vColor; varying vec2 vUv; varying float vAge;
+    }`.replace('__DRY__', dryGLSL(dry)), `
+    varying vec3 vColor; varying vec2 vUv; varying float vAge, vSeed;
     void main(){
-      float r = length(vec2(vUv.x, vUv.y - .1));
-      float a = smoothstep(.22, 0., abs(r - .55 - vAge * .35)) * step(.35, fract(vUv.x * 4.3 + vUv.y * 3.1));
-      gl_FragColor = vec4(vColor * a, 1.);
+      // a few specks thrown out and falling back
+      float a = 0.;
+      for (int j = 0; j < 4; j++) {
+        float u = fract(vSeed * (13.1 + float(j) * 7.7)), v = fract(u * 31.7);
+        vec2 at = vec2((u - .5) * 1.7 * (.25 + vAge), .12 + (.6 + 1.9 * v) * vAge * (1. - .85 * vAge));
+        a += smoothstep(.2, .02, length((vUv - at) * vec2(1., 1.3))) * (.4 + v);
+      }
+      // and the flat flash of the strike
+      a += smoothstep(.35, 0., vAge) * smoothstep(1., .2, length((vUv - vec2(0., .12)) * vec2(1.4, 9.)));
+      gl_FragColor = vec4(vColor * a * 1.4, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`, 'splashes');

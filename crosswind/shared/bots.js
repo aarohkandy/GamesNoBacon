@@ -14,7 +14,9 @@ export const TUNE = {
   // Sharp squads are hard to break on Blackwater: the whole attack goes in one way and its
   // defenders hold farther out.
   storm: { post: 8, push: [0, .5, 1.4, 1.5], lurk: [16, 8, 0, 0], deep: [.85, 1.3, 1.6, 1] },
-  cape: { post: 6, push: .3, lurk: [16, 16, 8, 4] },
+  // Cape's defenders lost the middle one man at a time and left both sites bare: nobody scouts
+  // forward alone, and all of them answer a sound (at level 7 that was too much).
+  cape: { post: 6, push: .3, lurk: [16, 16, 8, 4], scout: 0, hold: [0, 0, 2, 0] },
   // Cliff Walk's east site falls too easily: its defenders sit deeper and both halves run to help.
   ridge: { post: 13, push: 1.5, rally: .7, hold: [2, 1, 2, 0], holdB: [[-4, -5], [3, -7], [-9, -2], [4, -1], [-2, -8]] }
 }
@@ -731,7 +733,7 @@ function decide(game, p, b, radio, skill, elapsed) {
       if (assigned === b.called) acknowledge(game, p, b)
       return holdPosition(assigned, b.slot, false, tuned(game, 'deep', 1))
     }
-    if (b.role === 'scout' && elapsed < 17) return lane(.64)
+    if (b.role === 'scout' && elapsed < 17 && tuned(game, 'scout', 1)) return lane(.64)
     if (allies.length === 1 && elapsed > 25) return holdPosition(places[Math.floor(elapsed / 12) % places.length], 0, false)
     // Two to a post across two sites; one each when there is only one.
     const post = holdPosition(assigned, places.length > 1 ? Math.floor(b.slot / 2) : b.slot, false, tuned(game, 'deep', 1))

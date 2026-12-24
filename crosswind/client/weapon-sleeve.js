@@ -256,70 +256,81 @@ function armband(line) {
   return geometry
 }
 
+// below this height on the arm's colour picture there is nothing but skin
+const SKIN = 0.87
 /**
- * The person's own arm, cut off just inside the new cuff. Their own cuff reached past the wrist and
- * flared wider than it: those points are drawn in to the wrist's own outline and take their colour
- * from the skin beside them, so that what shows below the new cuff is a bare wrist.
+ * The person's own hand, and a new wrist grown from it into the sleeve. The model's colour picture
+ * stops being skin a finger's breadth short of the wrist joint: everything past that is its own
+ * cuff, which is thrown away. From the open edge of the skin a smooth wrist runs up inside our cuff,
+ * with the skin's own weights and the picture mirrored back over it.
  */
 export function trimArm(mesh, arm) {
   const E = arm.at(arm.fore), W = arm.at(arm.hand), on = W.clone().sub(E).normalize()
-  const u = arm.palm.clone().addScaledVector(on, -arm.palm.dot(on)).normalize(), w = on.clone().cross(u)
-  const geometry = mesh.geometry.clone()
-  const p = geometry.getAttribute('position'), normal = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv')
-  const index = geometry.index, bind = mesh.bindMatrix, unbind = bind.clone().invert()
-  const from = new Float32Array(p.count), turn = new Float32Array(p.count), v = V(), out = V()
-  const SECTORS = 10, sector = a => Math.floor((a / (Math.PI * 2) + 1) * SECTORS) % SECTORS
-  const wrist = Array.from({ length: SECTORS }, () => ({ radius: 0, skin: -1 }))
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).applyMatrix4(bind)
-    const q = W.clone().sub(v).dot(on)
-    from[i] = v.distanceTo(W) > 0.2 && q < 0 ? Infinity : q
-    out.copy(v).sub(W).addScaledVector(on, q)
-    turn[i] = Math.atan2(out.dot(w), out.dot(u))
-    const bin = wrist[sector(turn[i])], r = out.length()
-    if (q > -0.036 && q < -0.014 && r < 0.046 && r > bin.radius) Object.assign(bin, { radius: r, skin: i })
-  }
-  const known = wrist.filter(bin => bin.radius)
-  const mean = known.reduce((sum, bin) => sum + bin.radius, 0) / (known.length || 1)
-  const outline = a => wrist[sector(a)].radius || mean || 0.032
-  const skinAt = a => {
-    for (let step = 0; step < SECTORS; step++) {
-      for (const side of [1, -1]) {
-        const found = wrist[(sector(a) + side * step + SECTORS) % SECTORS].skin
-        if (found >= 0) return found
-      }
-    }
-    return 0
-  }
-  for (let i = 0; i < p.count; i++) {
-    const q = from[i]
-    if (q < -0.012 || q > 0.09) continue
-    v.fromBufferAttribute(p, i).applyMatrix4(bind)
-    const middle = W.clone().addScaledVector(on, -q)
-    const r = v.distanceTo(middle), limit = Math.min(outline(turn[i]) * 0.98, THREE.MathUtils.lerp(0.038, 0.03, smooth(q, -0.01, 0.012)))
-    if (r <= limit) continue
-    v.sub(middle).multiplyScalar(1 / r)
-    normal.setXYZ(i, v.x, v.y, v.z)
-    v.multiplyScalar(limit).add(middle).applyMatrix4(unbind)
-    p.setXYZ(i, v.x, v.y, v.z)
-  }
-  const kept = []
+  const flat = arm.palm.clone().addScaledVector(on, -arm.palm.dot(on)).normalize(), wide = on.clone().cross(flat)
+  const source = mesh.geometry, old = source.attributes, index = source.index
+  const bind = mesh.bindMatrix, unbind = bind.clone().invert()
+  const spin = new THREE.Quaternion().setFromRotationMatrix(bind), unspin = spin.clone().invert()
+  const fore = mesh.skeleton.bones.findIndex(bone => bone.name === arm.fore.name)
+  const names = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'], sizes = [3, 3, 2, 4, 4]
+  const data = names.map((name, i) => Array.from({ length: old[name].count * sizes[i] },
+    (_, k) => old[name].getComponent(Math.floor(k / sizes[i]), k % sizes[i])))
+  const at = Array.from({ length: old.position.count }, (_, i) => V().fromBufferAttribute(old.position, i).applyMatrix4(bind))
+  const behind = i => W.clone().sub(at[i]).dot(on)
+
+  // Skin: below the wrist, and on the part of the picture that is painted as skin.
+  const kept = [], key = i => at[i].toArray().map(v => Math.round(v * 1e5)).join()
+  const edges = new Map()
   for (let i = 0; i < index.count; i += 3) {
-    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
-    if (corners.every(c => from[c] < 0.035)) kept.push(...corners)
+    const face = [0, 1, 2].map(k => index.getX(i + k))
+    const mean = face.reduce((sum, c) => sum + behind(c), 0) / 3, painted = face.reduce((sum, c) => sum + old.uv.getY(c), 0) / 3
+    if (mean > -0.011 || painted < 0.855) continue
+    kept.push(...face)
+    face.forEach((a, k) => {
+      const b = face[(k + 1) % 3], one = key(a), two = key(b), name = one < two ? one + two : two + one
+      edges.set(name, edges.has(name) ? null : [a, b])
+    })
   }
+
+  // the painted cloth dips into the wrist on a curve: no skin is read from that far up
+  for (const i of kept) data[2][i * 2 + 1] = Math.max(data[2][i * 2 + 1], SKIN)
+
+  // Up from every open edge at the wrist, rounding into a wrist's own oval.
+  const add = (from, t) => {
+    const q0 = behind(from), q = THREE.MathUtils.lerp(q0, 0.045, t)
+    const out = at[from].clone().sub(W).addScaledVector(on, q0), r0 = out.length()
+    out.divideScalar(r0 || 1)
+    const oval = 1 / Math.hypot(out.dot(wide) / 0.031, out.dot(flat) / 0.022)
+    const round = smooth(t, 0, 0.55)
+    const place = W.clone().addScaledVector(on, -q).addScaledVector(out, THREE.MathUtils.lerp(r0, Math.min(r0, oval), round)).applyMatrix4(unbind)
+    const lean = V().fromBufferAttribute(old.normal, from).applyQuaternion(spin).lerp(out, round).normalize().applyQuaternion(unspin)
+    // the weights pass from the hand's to the forearm's on the way up
+    const pass = smooth(t, 0.1, 0.8), share = new Map([[fore, pass]])
+    for (let k = 0; k < 4; k++) {
+      const bone = old.skinIndex.getComponent(from, k)
+      share.set(bone, (share.get(bone) ?? 0) + old.skinWeight.getComponent(from, k) * (1 - pass))
+    }
+    const most = [...share].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, w]) => sum + w, 0) || 1
+    data[0].push(place.x, place.y, place.z)
+    data[1].push(lean.x, lean.y, lean.z)
+    // to and fro over the strip of wrist skin beside the edge, clear of the fingers' painting
+    data[2].push(old.uv.getX(from), Math.max(old.uv.getY(from), SKIN) + Math.abs((0.77 * (q - q0) + 0.014) % 0.028 - 0.014))
+    for (let k = 0; k < 4; k++) data[3].push(most[k]?.[0] ?? 0), data[4].push((most[k]?.[1] ?? 0) / total)
+    return data[0].length / 3 - 1
+  }
+  const columns = new Map(), column = from => {
+    if (!columns.has(from)) columns.set(from, [from, ...[0.25, 0.5, 0.75, 1].map(t => add(from, t))])
+    return columns.get(from)
+  }
+  for (const edge of edges.values()) {
+    if (!edge || edge.some(i => behind(i) < -0.05)) continue
+    const [a, b] = edge.map(column)
+    for (let k = 0; k < 4; k++) kept.push(b[k], a[k], a[k + 1], b[k], a[k + 1], b[k + 1])
+  }
+  const geometry = new THREE.BufferGeometry()
+  names.forEach((name, i) => geometry.setAttribute(name, name === 'skinIndex'
+    ? new THREE.Uint16BufferAttribute(data[i], sizes[i]) : new THREE.Float32BufferAttribute(data[i], sizes[i])))
   geometry.setIndex(kept)
-  // Faces that were cloth are painted from a small patch of the skin beside them.
-  const flat = geometry.toNonIndexed(), coat = flat.getAttribute('uv')
-  for (let i = 0; i < kept.length; i += 3) {
-    const corners = kept.slice(i, i + 3)
-    if (corners.every(c => from[c] < -0.011)) continue
-    const skin = skinAt(turn[corners[0]])
-    const x = corners.reduce((sum, c) => sum + uv.getX(c), 0) / 3, y = corners.reduce((sum, c) => sum + uv.getY(c), 0) / 3
-    corners.forEach((c, k) => coat.setXY(i + k, uv.getX(skin) + (uv.getX(c) - x) * 0.15, uv.getY(skin) + (uv.getY(c) - y) * 0.15))
-  }
-  geometry.dispose()
-  return flat
+  return geometry
 }
 
 const cut = new Map()

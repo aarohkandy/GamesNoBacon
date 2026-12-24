@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
+import { DRY } from './dry.js';
 import { roof, skies } from './heights.js';
 import { createStage } from './city-stage.js';
 import { stageTower } from './tower-stage.js';
@@ -309,7 +310,7 @@ export default async function tower(kit) {
 
   const lampSet = L.lampUniforms([lamps[0]]); // the city's lamps draw their own reflections
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, fog, swell: 1.2 });
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: 1600, area: 22, height: 16, floor: -7, dry: [-R - .2, -8, -R - .2, R + .2, H + 1, R + .2] });
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: 1600, area: 22, height: 16, floor: -7, dry: DRY.tower });
   const sky = L.createSky(kit);
   group.add(water, rain, sky);
 

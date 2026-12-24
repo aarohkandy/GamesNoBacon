@@ -16,7 +16,8 @@ export const SKIES = {
   },
   'orchid-row': {
     sky: { zenith: 0x03100e, horizon: 0x1d5142, glow: 0x6fbf98, glowDir: dir(-.96, .12, -.25), stars: 0, cloud: .7, scroll: .8 },
-    ring: { at: [-400, 70, -90], radius: 300, tilt: [0, 2.92, 0], edge: 0x8fe0b4, gap: .06, face: .06 },
+    // Three quarters on, so it is plainly a wheel: edge-on it read as a tower.
+    ring: { at: [-418, 10, 37], radius: 300, tilt: [0, .78, -.12], edge: 0x8fe0b4, gap: .1, haze: .2 },
     moon: { colour: 0x9fe0c0, intensity: .55, dir: dir(-.8, .55, .2) }, fog: 0x0c201c, density: .024,
   },
   'needle-lane': {
@@ -44,11 +45,13 @@ export const SKIES = {
   concourse: {
     sky: { zenith: 0x070818, horizon: 0x1b1f52, glow: 0x39418a, glowDir: dir(.93, .2, .12), stars: 1, cloud: .12, scroll: .15 },
     // A halo round the clock dial as the first stop sees it.
-    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .5, haze: .1 },
+    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .5, haze: .06, bold: 2.6 },
     moon: { colour: 0x9aa4ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x10122e, density: .016,
   },
   turbine: {
-    sky: { zenith: 0x1c2d31, horizon: 0x6e4f3e, glow: 0xff6a20, glowDir: dir(0, .42, -1), stars: 0, cloud: .82, scroll: 1.2, land: .6 },
+    sky: { zenith: 0x1c2d31, horizon: 0x6e4f3e, glow: 0xff6a20, glowDir: dir(0, .42, -1), stars: 0, cloud: .82, scroll: 1.2, land: .6,
+      // Stacks burning beyond the roofs to the west: smoke first, the fire behind it.
+      smoke: { dir: [-.93, -.37], fire: 0x8a4426 } },
     ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
     moon: { colour: 0x9fc8bc, intensity: .5, dir: dir(.75, .55, -.35) }, fog: 0x16181a, density: .016,
   },
@@ -78,30 +81,44 @@ export const SKIES = {
   },
 }
 
-// Tileable value noise: r and g cloud bodies, b their fine breakup.
-function noiseMap() {
-  const size = 512, data = new Uint8Array(size * size * 4)
-  let seed = 90210
-  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
-  for (let c = 0; c < 3; c++) {
-    const field = new Float32Array(size * size)
-    let weight = 1, sum = 0
-    for (let n = c === 2 ? 16 : 4; n <= 256; n *= 2) {
-      const grid = Float32Array.from({ length: n * n }, random)
-      for (let y = 0; y < size; y++) {
-        const fy = y * n / size, j = fy | 0, b = fy - j, v = b * b * (3 - 2 * b), r0 = j * n, r1 = (j + 1) % n * n
-        for (let x = 0; x < size; x++) {
-          const fx = x * n / size, i = fx | 0, a = fx - i, u = a * a * (3 - 2 * a), k = (i + 1) % n
-          field[y * size + x] += weight * ((grid[r0 + i] * (1 - u) + grid[r0 + k] * u) * (1 - v) + (grid[r1 + i] * (1 - u) + grid[r1 + k] * u) * v)
-        }
+// Tileable value noise, 0..1 about .5, stretched so a threshold has something to bite on.
+function fbm(size, from, to, random) {
+  const field = new Float32Array(size * size)
+  let weight = 1, sum = 0
+  for (let n = from; n <= to; n *= 2) {
+    const grid = Float32Array.from({ length: n * n }, random)
+    for (let y = 0; y < size; y++) {
+      const fy = y * n / size, j = fy | 0, b = fy - j, v = b * b * (3 - 2 * b), r0 = j * n, r1 = (j + 1) % n * n
+      for (let x = 0; x < size; x++) {
+        const fx = x * n / size, i = fx | 0, a = fx - i, u = a * a * (3 - 2 * a), k = (i + 1) % n
+        field[y * size + x] += weight * ((grid[r0 + i] * (1 - u) + grid[r0 + k] * u) * (1 - v) + (grid[r1 + i] * (1 - u) + grid[r1 + k] * u) * v)
       }
-      sum += weight
-      weight *= .55
     }
-    // Stretched about the middle, so a threshold has something to bite on.
-    for (let i = 0; i < field.length; i++) data[i * 4 + c] = Math.max(0, Math.min(255, 128 + (field[i] / sum - .5) * 440))
+    sum += weight
+    weight *= .55
   }
-  for (let i = 3; i < data.length; i += 4) data[i] = 255
+  for (let i = 0; i < field.length; i++) field[i] = Math.max(0, Math.min(1, .5 + (field[i] / sum - .5) * 1.72))
+  return field
+}
+// Bilinear and wrapping; u and v in turns of the tile.
+function tap(field, size, u, v) {
+  const x = (u - Math.floor(u)) * size, y = (v - Math.floor(v)) * size, i = x | 0, j = y | 0, a = x - i, b = y - j
+  const r0 = j * size, r1 = (j + 1) % size * size, k = (i + 1) % size
+  return (field[r0 + i] * (1 - a) + field[r0 + k] * a) * (1 - b) + (field[r1 + i] * (1 - a) + field[r1 + k] * a) * b
+}
+// Height, its slope along x and y (so one look in the shader also says where the light falls), and breakup.
+function reliefMap(size, height, breakup, reach) {
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    const row = y * size, up = (y + reach) % size * size, down = (y - reach + size) % size * size
+    for (let x = 0; x < size; x++) {
+      const i = row + x
+      data[i * 4] = Math.max(0, Math.min(255, height[i] * 255))
+      data[i * 4 + 1] = Math.max(0, Math.min(255, (.5 + (height[row + (x + reach) % size] - height[row + (x - reach + size) % size]) * 1.2) * 255))
+      data[i * 4 + 2] = Math.max(0, Math.min(255, (.5 + (height[up + x] - height[down + x]) * 1.2) * 255))
+      data[i * 4 + 3] = breakup[i] * 255
+    }
+  }
   const map = new T.DataTexture(data, size, size)
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.magFilter = T.LinearFilter
@@ -110,36 +127,131 @@ function noiseMap() {
   map.needsUpdate = true
   return map
 }
+const seeded = seed => () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
 
-// Shared by the dome and the ring, so the ring stands in the same air and behind the same cloud.
+// The overcast, warped and torn once while loading instead of on every pixel of every frame.
+function deckMap() {
+  const random = seeded(90210), size = 1024
+  const r = fbm(512, 4, 256, random), g = fbm(512, 4, 128, random), b = fbm(512, 16, 64, random)
+  const height = new Float32Array(size * size), fine = new Float32Array(size * size)
+  for (let y = 0; y < size; y++) {
+    const v = y / size
+    for (let x = 0; x < size; x++) {
+      const u = x / size, i = y * size + x
+      const wu = tap(r, 512, u + .37, v + .61) - .5, wv = tap(g, 512, u + .13, v + .29) - .5
+      const body = tap(r, 512, u + wu * .16, v + wv * .16), tear = tap(g, 512, u * 3 + wv * .5, v * 3 + wu * .5)
+      fine[i] = tap(b, 512, u * 7, v * 7)
+      height[i] = body * .62 + tear * .3 + fine[i] * .16 - .04
+    }
+  }
+  return reliefMap(size, height, fine, 16)
+}
+
+// The top of the cloud seen from above: round heads of every size, and deep lanes between them.
+function swellMap() {
+  const random = seeded(4471), size = 512
+  const height = new Float32Array(size * size)
+  for (const [cells, weight] of [[6, .55], [13, .3], [29, .15]]) {
+    const px = Float32Array.from({ length: cells * cells }, random), py = Float32Array.from({ length: cells * cells }, random)
+    const tall = Float32Array.from({ length: cells * cells }, () => .45 + .55 * random())
+    for (let y = 0; y < size; y++) {
+      const fy = y * cells / size, j = fy | 0
+      for (let x = 0; x < size; x++) {
+        const fx = x * cells / size, i = fx | 0
+        let top = 0
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const a = (i + di + cells) % cells, c = (j + dj + cells) % cells * cells + a
+          const dx = i + di + px[c] - fx, dy = j + dj + py[c] - fy, round = 1 - (dx * dx + dy * dy) * .8
+          if (round > 0) top = Math.max(top, Math.sqrt(round) * tall[c])
+        }
+        height[y * size + x] += top * weight
+      }
+    }
+  }
+  // Long valleys under the heads, and a ragged edge on them.
+  const broad = fbm(size, 3, 24, random), ragged = fbm(size, 24, 192, random)
+  for (let i = 0; i < height.length; i++) height[i] = Math.max(0, Math.min(1, height[i] * .72 + broad[i] * .52 + (ragged[i] - .5) * .16 - .14))
+  return reliefMap(size, height, broad, 3)
+}
+
+// The far hills and the nearer roofs and cranes, one column each: r and g are their heights, tenths of a radian.
+function landMap() {
+  const random = seeded(771), size = 2048
+  const hills = fbm(64, 4, 64, random), lumps = fbm(64, 4, 32, random)
+  const data = new Uint8Array(size * 4)
+  let block = 0, tall = 0, house = 0, roof = 0
+  for (let x = 0; x < size; x++) {
+    const a = x / size
+    if (x >= block) { block = x + 6 + random() * 18; tall = random() ** 2 * .04 }
+    if (x >= house) { house = x + 3 + random() * 6; roof = random() * .012 }
+    const mast = random() > .985 ? .028 : 0
+    data[x * 4] = (.012 + tap(hills, 64, a * 3, .21) * .04 + roof) * 2550
+    data[x * 4 + 1] = (.004 + tall * tap(lumps, 64, a * 5, .63) * 1.6 + mast) * 2550
+    data[x * 4 + 3] = 255
+  }
+  const map = new T.DataTexture(data, size, 1)
+  map.wrapS = T.RepeatWrapping
+  map.needsUpdate = true
+  return map
+}
+
+// Stars as a long exposure has them: a few bright, very many faint, in drifts and along one pale band,
+// none of them two alike in colour. Points, so each is a pixel or two however wide the screen.
+const BAND = dir(.62, .34, .7)
+function starField() {
+  const random = seeded(12007), count = 9000
+  const at = new Float32Array(count * 3), tint = new Float32Array(count * 3), size = new Float32Array(count)
+  const around = dir(BAND[2], 0, -BAND[0]), over = [BAND[1] * around[2] - BAND[2] * around[1], BAND[2] * around[0] - BAND[0] * around[2], BAND[0] * around[1] - BAND[1] * around[0]]
+  const bell = () => Math.sqrt(-2 * Math.log(1 - random() * .999)) * Math.cos(random() * Math.PI * 2)
+  const anywhere = () => { const y = random() * 2 - 1, a = random() * Math.PI * 2, q = Math.sqrt(1 - y * y); return [q * Math.cos(a), y, q * Math.sin(a)] }
+  const drifts = Array.from({ length: 190 }, anywhere)
+  for (let i = 0; i < count; i++) {
+    let p
+    for (let tries = 0; tries < 8; tries++) {
+      const kind = random()
+      if (kind < .3) { const a = random() * Math.PI * 2, w = bell() * .11, c = Math.cos(a), s = Math.sin(a); p = dir(...[0, 1, 2].map(k => around[k] * c + over[k] * s + BAND[k] * w)) }
+      else if (kind < .55) { const c = drifts[random() * drifts.length | 0]; p = dir(c[0] + bell() * .045, c[1] + bell() * .045, c[2] + bell() * .045) }
+      else p = anywhere()
+      if (p[1] > .02) break
+    }
+    at.set(p, i * 3)
+    const bright = .045 + .09 * random() ** 3 + 1.5 * random() ** 22
+    const heat = random()
+    const colour = heat < .12 ? [1, .72, .5] : heat < .3 ? [1, .9, .76] : heat < .75 ? [.93, .95, 1] : [.72, .82, 1]
+    tint.set(colour.map(c => c * bright), i * 3)
+    size[i] = 1.15 + Math.min(1.5, bright * 1.6)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.BufferAttribute(at, 3))
+  g.setAttribute('tint', new T.BufferAttribute(tint, 3))
+  g.setAttribute('wide', new T.BufferAttribute(size, 1))
+  return g
+}
+
+// Shared by the dome, the ring and the stars, so all stand in the same air and behind the same cloud.
 const SKY = `
 uniform vec3 zenith, mid, horizon, glow, glowDir, seaColour;
 uniform float stars, cover, drift, land, sea, disc, flash;
-uniform sampler2D field;
+uniform sampler2D deck;
 float h21(vec2 p){ p = fract(p*vec2(234.34, 435.35)); p += dot(p, p + 34.23); return fract(p.x*p.y); }
-// Cloud thickness along a ray: a deck overhead, seen flatter and longer towards the horizon.
-float thick(vec2 q){
-  vec2 wind = vec2(drift*.0021, drift*.0006);
-  vec4 warp = texture2D(field, q*.11 + wind*.5);
-  float body = texture2D(field, q*.19 + wind + (warp.rg - .5)*.16).r;
-  float tear = texture2D(field, q*.53 - wind*1.4 + (warp.gr - .5)*.2).g;
-  float fine = texture2D(field, q*1.3 + wind*2.).b;
-  return body*.62 + tear*.3 + fine*.16 - .04;
-}
 vec4 weather(vec3 d){
   float up = max(d.y, 0.);
   vec2 q = d.xz/(up + .16);
-  float t = thick(q);
+  vec2 wind = vec2(drift*.0004, drift*.00011);
+  vec4 body = texture2D(deck, q*.19 + wind);
+  // A second, broader sheet sliding the other way, so the weather changes shape and not only place.
+  float roll = texture2D(deck, q.yx*.071 - wind*.45 + .5).r;
+  float t = body.r + (roll - .5)*.34;
   float edge = .82 - cover*.56;
   float a = smoothstep(edge, edge + .22, t) * smoothstep(.005, .09, up) * step(.001, cover);
-  // The side of a cloud towards the glow is lit: less cloud that way than here.
+  // The side of a cloud towards the glow is lit: it falls away that way.
   vec2 to = normalize(glowDir.xz/(max(glowDir.y, 0.) + .16) - q + 1e-4);
-  float lit = clamp((t - thick(q + to*.16))*5.5, 0., 1.);
+  float lit = clamp(dot((.5 - body.gb)/1.2, to)*5.5, 0., 1.);
   float near = pow(max(dot(d, glowDir), 0.), 3.);
   float deep = smoothstep(edge + .1, edge + .42, t);
-  vec3 body = mix(mix(zenith, horizon, .5), zenith*.55, deep);
-  body += glow*(lit*(.1 + .75*near) + (1. - deep)*.5*pow(near, 3.)) + flash*vec3(.4, .46, .6)*(1. - deep*.7);
-  return vec4(body, a);
+  vec3 body3 = mix(mix(zenith, horizon, .5), zenith*.55, deep);
+  body3 += glow*(lit*(.1 + .75*near) + (1. - deep)*.5*pow(near, 3.)) + flash*vec3(.4, .46, .6)*(1. - deep*.7)*(.55 + .9*body.a);
+  return vec4(body3, a);
 }
 vec3 clearSky(vec3 d){
   float up = max(d.y, 0.);
@@ -150,101 +262,194 @@ vec3 clearSky(vec3 d){
   c += glow*(pow(g, 6.)*.3 + pow(g, 40.)*.35 + pow(side, 4.)*exp(-up*9.)*.45);
   return c + flash*vec3(.42, .5, .66);
 }
+// Under one step of the screen in light and dark alike, so no gradient ever bands.
+vec3 dithered(vec3 c){ return max(c + (h21(gl_FragCoord.xy + fract(drift)) - .5)*(.0004 + .007*sqrt(max(c, 0.))), 0.); }
 `
 
 const DOME = SKY + `
+uniform sampler2D swell, skyline;
+uniform vec3 moonDir, smokeFire;
+uniform vec2 smokeTo;
+uniform float smoke;
 varying vec3 ray;
 void main(){
   vec3 d = normalize(ray);
   vec3 c = clearSky(d);
   float up = d.y;
-  vec4 cloud = weather(d);
-  if (stars > 0. && up > .03) {
-    vec2 q = d.xz/(up + .6)*190.;
-    vec2 cell = floor(q);
-    float s = h21(cell);
-    float point = smoothstep(.26, .03, length(fract(q) - .5 - (vec2(h21(cell + 7.), h21(cell + 13.)) - .5)*.5));
-    float bright = (s - .962)*26.;
-    c += mix(vec3(1., .86, .7), vec3(.7, .8, 1.), h21(cell + 3.))*stars*step(.962, s)*point*(bright*bright*1.6 + .12)*smoothstep(.03, .2, up);
+  if (stars > .3 && up > 0.) {
+    // The pale band the thickest stars lie in, broken by dust.
+    float off = dot(d, vec3(${BAND.map(v => v.toFixed(4)).join(', ')}));
+    vec4 dust = texture2D(deck, d.xz*.55 + d.y*.21);
+    float band = exp(-off*off*22.)*smoothstep(.34, .72, dust.r + (dust.a - .5)*.35);
+    c += vec3(.014, .017, .027)*stars*band*smoothstep(.08, .4, up);
   }
   if (disc > 0.) {
     float away = acos(clamp(dot(d, glowDir), -1., 1.));
-    vec2 face = vec2(d.x - glowDir.x, d.y - glowDir.y)/disc;
-    float marks = texture2D(field, face*.11 + .3).r;
-    c = mix(c, vec3(1.5, 1.6, 1.85)*(.62 + .55*marks), smoothstep(disc, disc*.92, away));
-    c += glow*exp(-away*22.)*.5;
+    float r = disc*.72;
+    if (away < r*1.1) {
+      vec2 face = vec2(d.x - glowDir.x, d.y - glowDir.y)/r;
+      float marks = smoothstep(.3, .75, texture2D(deck, face*.09 + .31).r)*.7 + texture2D(deck, face*.3 + .7).a*.3;
+      // Darker towards its own rim, as a round thing is.
+      vec3 moon = vec3(1.5, 1.55, 1.68)*(.55 + .6*marks)*(1. - .35*pow(away/r, 4.));
+      c = mix(c, moon, smoothstep(r, r*.94, away));
+    }
+    c += glow*(exp(-away*30.)*.3 + exp(-away*7.)*.07);
   }
+  vec4 cloud = weather(d);
   c = mix(c, cloud.rgb, cloud.a*.94);
   // The air low down holds what light there is, so the horizon sits far behind everything.
   float low = exp(-max(up, 0.)*16.);
-  c = mix(c, clearSky(vec3(d.x, 0., d.z)), low*.7);
-  if (land > 0.) {
+  if (low > .02) c = mix(c, clearSky(vec3(d.x, 0., d.z)), low*.7);
+  if (smoke > 0. && up < .75) {
+    vec2 h = normalize(d.xz + 1e-5);
+    float side = dot(h, smokeTo);
+    float most = smoothstep(-.15, .8, side)*smoke;
+    if (most > 0.) {
+      float a = atan(h.x*smokeTo.y - h.y*smokeTo.x, side);
+      // Rolling up and leaning downwind, two sizes of billow.
+      vec2 uv = vec2(a*.34 - up*.16, up*.62 - drift*.0032);
+      vec4 s1 = texture2D(deck, uv);
+      vec4 s2 = texture2D(deck, uv*2.6 + vec2(.4, -drift*.004) + (s1.gb - .5)*.22);
+      float stacks = texture2D(deck, vec2(a*.62 + .2, .37)).r;
+      float body = s1.r*.72 + s2.r*.42 + (stacks - .5)*.5*(1. - up) - .07;
+      float thickness = smoothstep(.4, .7, body + (.22 - up*.6))*most;
+      // The furnaces behind: low, unevenly, and only between the billows.
+      float fire = exp(-max(up, 0.)*11.)*smoothstep(.3, .75, stacks)*most;
+      c += smokeFire*(fire*.85 + exp(-max(up, 0.)*3.5)*.1*most);
+      // Each billow catches the fire on its underside and is black on its top.
+      float under = clamp((s2.b - .5)*2.2 + (s1.b - .5)*1.6, 0., 1.);
+      vec3 dirty = mix(zenith, horizon, .35)*(.35 + .9*s2.a) + smokeFire*under*(.12 + 1.1*exp(-max(up, 0.)*6.)*(.3 + stacks));
+      c = mix(c, dirty, thickness*.94);
+    }
+  }
+  if (land > 0. && up < .12) {
     float a = atan(d.x, -d.z)/6.28318;
     vec3 air = clearSky(normalize(vec3(d.x, .02, d.z)));
     // Far hills and city, then a nearer row of blocks and cranes, both only shapes in the haze.
-    float n1 = texture2D(field, vec2(a*3., .21)).r, h1 = .012 + n1*.04 + h21(vec2(floor(a*420.), 2.))*.012;
+    vec2 top = texture2D(skyline, vec2(a, .5)).rg*.1;
     float w = fwidth(up) + 1e-5;
-    c = mix(c, mix(air, zenith, .5)*.82, land*smoothstep(h1 + w, h1 - w, up));
-    float cell = floor(a*150.), r = h21(vec2(cell, 9.));
-    float h2 = .004 + r*r*.04*texture2D(field, vec2(a*5., .63)).g;
-    float mast = step(.93, h21(vec2(floor(a*900.), 4.)))*.03;
-    c = mix(c, mix(air, zenith, .72)*.55, land*smoothstep(h2 + mast + w, h2 + mast - w, up));
+    c = mix(c, mix(air, zenith, .5)*.82, land*smoothstep(top.r + w, top.r - w, up));
+    c = mix(c, mix(air, zenith, .72)*.55, land*smoothstep(top.g + w, top.g - w, up));
   }
   if (up < 0.) {
-    vec3 under = mix(horizon, zenith, .6)*.5;
     if (sea > 0.) {
-      // Above the weather: a floor of cloud to the horizon, lit on the moon's side.
-      vec2 q = d.xz/(-up + .035);
-      float t = thick(q*.35 + 3.), to = thick(q*.35 + 3. + normalize(glowDir.xz)*.09);
-      float lit = clamp((t - to)*5. + .25, 0., 1.);
-      under = mix(seaColour*.16, seaColour*.62, smoothstep(.28, .72, t)) + glow*lit*(.1 + .35*pow(max(dot(normalize(d.xz), normalize(glowDir.xz)), 0.), 6.));
-    }
-    c = mix(c, under, smoothstep(0., sea > 0. ? .12 : .07, -up)*(sea > 0. ? 1. : .85));
-    if (sea > 0.) c = mix(c, horizon, exp(up*14.)*.5);
+      // Above the weather: a floor of cloud to the horizon. Its heads stand up out of their own shadow.
+      float down = -up;
+      vec2 q = d.xz/(down + .045);
+      vec2 wind = vec2(drift*.0022, drift*.0008);
+      // Tall things are met sooner: look twice, the second time where the height found really is.
+      float h = texture2D(swell, q*.062 + wind).r;
+      h = texture2D(swell, q*(1. - .2*h)*.062 + wind).r;
+      vec4 top = texture2D(swell, q*(1. - .2*h)*.062 + wind);
+      vec3 n = normalize(vec3((.5 - top.g)*7., 1., (.5 - top.b)*7.));
+      float sun = max(dot(n, moonDir), 0.);
+      float high = smoothstep(.24, .82, top.r);
+      float towards = pow(max(dot(normalize(d.xz), normalize(moonDir.xz)), 0.), 5.);
+      vec3 under = seaColour*(.018 + .07*high) + zenith*.25*high
+        + seaColour*sun*sun*(.08 + .92*high)*(.62 + .5*towards)*(.5 + top.a)
+        + glow*towards*pow(high, 3.)*.16;
+      // Distance takes the form away into one silver haze.
+      under = mix(under, mix(horizon, seaColour*.34, .5), exp(-down*11.)*.85);
+      c = mix(c, under, smoothstep(0., .05, down));
+      c = mix(c, horizon, exp(up*60.)*.6);
+    } else c = mix(c, mix(horizon, zenith, .6)*.5, smoothstep(0., .07, -up)*.85);
   }
-  // Grain below one step of the screen, so a dark gradient never bands.
-  c += (h21(gl_FragCoord.xy) - .5)*.0022;
-  gl_FragColor = vec4(max(c, 0.), 1.);
+  gl_FragColor = vec4(dithered(c), 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`
+
+const STARS = SKY + `
+uniform float px;
+attribute vec3 tint;
+attribute float wide;
+varying vec3 shine;
+void main(){
+  vec3 d = position;
+  // None in the thick air low down, none through cloud, fewer beside the moon.
+  float seen = smoothstep(.09, .36, d.y);
+  if (stars <= 0. || seen <= 0.) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; shine = vec3(0.); return; }
+  seen *= (1. - weather(d).a)*(disc > 0. ? smoothstep(.02, .3, 1. - dot(d, glowDir)) : 1.);
+  // A faint night shows only its brightest.
+  float lum = max(tint.r, max(tint.g, tint.b));
+  shine = tint*seen*smoothstep((1. - stars)*.14, (1. - stars)*.14 + .03, lum)*(.55 + .45*stars);
+  gl_PointSize = wide*px;
+  vec4 p = projectionMatrix*vec4(mat3(viewMatrix)*d, 1.);
+  gl_Position = p.xyww;
+}
+`
+const STAR = `
+varying vec3 shine;
+void main(){
+  vec2 p = gl_PointCoord*2. - 1.;
+  gl_FragColor = vec4(shine*max(1. - dot(p, p)*.8, 0.)*1.25, 0.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `
 
 const RING = SKY + `
-uniform vec3 edge;
-uniform float gap, haze, face;
-varying vec3 ray, n;
+uniform vec3 edge, moonDir, spin;
+uniform float gap, haze, face, bold, clock;
+uniform vec2 litAt;
+varying vec3 ray, n, at3, n3;
 varying vec2 at;
 void main(){
   vec3 d = normalize(ray);
   float angle = at.x, part = at.y;
+  float seg = floor(angle*90./6.28318 + .5);
   // Broken at the crown, raggedly, and missing lengths of rail and spokes elsewhere.
   float top = abs(atan(sin(angle - 1.5708), cos(angle - 1.5708)));
-  float seg = floor(angle*90./6.28318 + .5);
-  float r = h21(vec2(seg, part));
-  if (top < gap*(.6 + .8*h21(vec2(seg, 5.)) + (part > 1.5 ? .5 : 0.) - (part < .5 ? .25 : 0.))) discard;
-  if ((part > 1.5 && part < 2.5 && r < .07) || (part > .5 && part < 1.5 && h21(vec2(floor(angle*14.), 8.)) < .09)) discard;
-  vec3 air = clearSky(d);
-  float panel = h21(vec2(floor(angle*360./6.28318), floor(part) + 2.));
-  // Plates, seams and open bays, so it reads as something bolted together and not a drawn arc.
-  float seam = step(.9, fract(angle*180./3.14159*.5)) + step(.8, fract(angle*97.))*step(.6, h21(vec2(seg, 3.)));
-  float bay = step(.82, h21(vec2(floor(angle*720./6.28318), floor(part)*7.)));
-  vec3 c = mix(zenith, horizon, .15)*(.12 + .45*panel)*(1. - .4*bay);
+  if (part < 4.5) {
+    if (top < gap*(.6 + .8*h21(vec2(seg, 5.)) + (part > 1.5 ? .4 : 0.) - (part < .5 ? .25 : 0.))) discard;
+    if ((part > 1.5 && part < 2.5 && h21(vec2(seg, floor(at3.z*.2) + 9.)) < .09) || (part > .5 && part < 1.5 && h21(vec2(floor(angle*14.), 8.)) < .09)) discard;
+  }
   vec3 nn = normalize(n);
   if (dot(nn, d) > 0.) nn = -nn;
-  // Lit from one side: the glow, taken round far enough that the faces turned to us can catch it.
-  vec3 key = normalize(cross(vec3(0., 1., 0.), glowDir)*.8 + vec3(0., .25, 0.) - d*.35 + glowDir*.3);
-  float facing = pow(max(dot(nn, key), 0.), 2.);
-  float rim = pow(1. - abs(dot(nn, d)), 3.);
-  c += edge*(facing*(.16 + .5*panel)*(1. - .7*bay) + rim*(.05 + .12*max(dot(d, glowDir), 0.)) + face*abs(dot(nn, d))*(.2 + .8*panel*panel));
-  c *= 1. - .45*min(seam, 1.);
+  // The moon, brought round far enough that what faces us can catch some of it.
+  vec3 key = normalize(moonDir - d*max(.3 - dot(moonDir, -d), 0.));
+  float diff = max(dot(nn, key), 0.);
+  // Half of the wheel stands in the world's shadow: the side turned from the moon.
+  float day = smoothstep(-.5, .6, cos(angle - litAt.x) + .25*(h21(vec2(floor(angle*40.), 3.)) - .5)*litAt.y);
+  // What is on the far face of the truss is in the shade of what is on the near one.
+  float back = step(at3.z*dot(spin, -d), -1.)*step(part, 2.5);
+  float panel = h21(vec2(floor(angle*140.), floor(part) + floor(at3.z*.13)));
+  float plate = .45 + .55*panel;
+  plate *= 1. - .35*step(.9, fract(angle*170.)) - .2*step(.93, fract(length(at3.xy)*.21 + at3.z*.17));
+  vec3 air = clearSky(d);
+  vec3 c = mix(zenith, horizon, .2)*(.2 + .2*max(nn.y, 0.))*plate;
+  c += edge*plate*(diff*(.035 + .5*day) + pow(1. - abs(dot(nn, d)), 3.)*.09*day + face*abs(dot(nn, d))*(.12 + .5*panel*panel));
+  c *= 1. - .55*back;
+  vec3 lamp = vec3(0.);
+  if (part > 2.5 && part < 3.5) {
+    // Rows of windows: the one thing up there whose size everybody knows. Nearly all dark.
+    vec2 g = vec2(angle*256./3.4, (abs(n3.z) > .6 ? length(at3.xy) : at3.z + 40.)/4.1);
+    vec2 cell = floor(g), f = fract(g);
+    float pane = step(.22, f.x)*step(f.x, .74)*step(.3, f.y)*step(f.y, .74);
+    // Too far to tell one from the next: then only the lit ones, not a moire of panes.
+    float fine = smoothstep(.7, .3, fwidth(g.x) + fwidth(g.y));
+    c *= 1. - .6*pane*fine;
+    float home = h21(cell + floor(at3.z*.1));
+    float lit = step(.988, home) + step(.86, h21(floor(cell/vec2(7., 2.)) + 3.))*step(.82, home);
+    lamp = mix(vec3(1., .56, .2), vec3(.95, .82, .6), h21(cell + 5.))*min(lit, 1.)*pane*(.45 + .9*h21(cell + 11.));
+  }
+  if (part > 3.5 && part < 4.5) {
+    float own = h21(vec2(seg, 17.));
+    lamp = (own < .35 ? vec3(2.4, .14, .07) : vec3(1.6, 1.05, .55))*(own < .35 ? .25 + .75*step(.62, fract(clock*.37 + own*7.)) : 1.);
+  }
   c += flash*vec3(.2, .23, .3);
-  // Air in front of it: thickest at its feet.
-  float h = clamp(haze + (1. - smoothstep(.0, .2, d.y))*.55, 0., .97);
+  // Air in front of it: thickest at its feet, and in banks, not in one smooth wash.
+  float banks = texture2D(deck, vec2(angle*.4, d.y*1.7) + drift*.0002).r - .5;
+  float low = 1. - smoothstep(-.02, .36, d.y + banks*.14);
+  float h = clamp(haze*.55 + low*.72 + back*.12, 0., .98);
   c = mix(c, air, h);
   vec4 cloud = weather(d);
-  c = mix(c, cloud.rgb, cloud.a*smoothstep(.2, .9, cloud.a)*.45);
-  gl_FragColor = vec4(c, 1.);
+  float veil = cloud.a*cloud.a*.6;
+  c = mix(c, cloud.rgb, veil);
+  // A lamp carries through air that hides the steel.
+  c += lamp*(1. - h*.6)*(1. - veil*.7);
+  gl_FragColor = vec4(dithered(c), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -254,14 +459,18 @@ void main(){
 export const skyUniforms = {
   zenith: { value: new T.Color() }, mid: { value: new T.Color() }, horizon: { value: new T.Color() }, glow: { value: new T.Color() },
   glowDir: { value: new T.Vector3(0, 1, 0) }, seaColour: { value: new T.Color() }, edge: { value: new T.Color() },
-  stars: { value: 0 }, cover: { value: .5 }, drift: { value: 0 }, land: { value: 1 }, sea: { value: 0 }, disc: { value: 0 }, flash: { value: 0 },
-  gap: { value: 0 }, haze: { value: .3 }, face: { value: 0 }, field: { value: /** @type {T.Texture|null} */ (null) },
+  moonDir: { value: new T.Vector3(0, 1, 0) }, spin: { value: new T.Vector3(0, 0, 1) }, litAt: { value: new T.Vector2() },
+  smokeFire: { value: new T.Color() }, smokeTo: { value: new T.Vector2(-1, 0) }, smoke: { value: 0 },
+  stars: { value: 0 }, cover: { value: .5 }, drift: { value: 0 }, clock: { value: 0 }, land: { value: 1 }, sea: { value: 0 }, disc: { value: 0 }, flash: { value: 0 },
+  gap: { value: 0 }, haze: { value: .3 }, face: { value: 0 }, bold: { value: 1 }, px: { value: 1 },
+  deck: { value: /** @type {T.Texture|null} */ (null) }, swell: { value: /** @type {T.Texture|null} */ (null) }, skyline: { value: /** @type {T.Texture|null} */ (null) },
 }
 const uniforms = skyUniforms
 
-// Unit of 260 m: two rails, ninety spokes between them, heavier modules every tenth, and a thin outer guide.
+// In metres for a wheel of radius 260: a truss with two faces (outer and inner chords, spokes, braces and
+// ties), long drums people lived in, lamps, and what hangs from the torn ends.
 function ringShape() {
-  const parts = []
+  const parts = [], random = seeded(5150)
   const add = (g, part) => {
     g = g.index ? g.toNonIndexed() : g
     g.deleteAttribute('uv')
@@ -278,15 +487,42 @@ function ringShape() {
     g.setAttribute('turn', new T.BufferAttribute(at, 2))
     parts.push(g)
   }
-  add(new T.TorusGeometry(260, 6.5, 6, 360), 0)
-  add(new T.TorusGeometry(241, 2.2, 4, 300), 1)
-  add(new T.TorusGeometry(273, .9, 3, 240), 1)
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d)
+  for (const z of [-9, 9]) {
+    add(new T.TorusGeometry(268, 2.3, 4, 270).translate(0, 0, z), 0)
+    add(new T.TorusGeometry(244, 1.6, 4, 240).translate(0, 0, z), 1)
+  }
   for (let i = 0; i < 90; i++) {
-    const a = i / 90 * Math.PI * 2
-    add(new T.BoxGeometry(19, 1.7, 2.4).translate(250, 0, 0).rotateZ(a), 2)
-    add(new T.BoxGeometry(25, .7, .7).rotateZ(i % 2 ? .75 : -.75).translate(250, 0, 0).rotateZ(a + Math.PI / 90), 2)
-    if (i % 6 === 0) add(new T.BoxGeometry(17, 15, 17).translate(262, 0, 0).rotateZ(a), 3)
-    if (i % 6 === 3) add(new T.BoxGeometry(12, 1.1, 1.1).translate(279, 0, 0).rotateZ(a), 3)
+    const a = i / 90 * Math.PI * 2, half = a + Math.PI / 90
+    for (const z of [-9, 9]) {
+      add(box(24, 1.3, 1.3).translate(256, 0, z).rotateZ(a), 2)
+      add(box(30, .8, .8).rotateZ((i + (z > 0 ? 1 : 0)) % 2 ? .64 : -.64).translate(256, 0, z).rotateZ(half), 2)
+    }
+    for (const r of [244, 268]) add(box(1, 1, 18).translate(r, 0, 0).rotateZ(a), 2)
+    if (i % 6 === 0) add(box(13, 11, 24).translate(270, 0, 0).rotateZ(a), 3)
+    if (i % 6 === 3) add(box(14, .9, .9).translate(276, 0, 0).rotateZ(a), 2)
+    if (i % 10 === 4) add(box(2.6, 2.6, 2.6).translate(i % 20 === 4 ? 284 : 237, 0, i % 3 ? 10 : -10).rotateZ(a), 4)
+  }
+  // The drums: where the hull is still whole.
+  for (const [from, length] of [[2.35, 1.05], [3.75, 1.3], [5.5, .5], [.3, .52]]) {
+    add(new T.TorusGeometry(256, 9.5, 7, Math.ceil(length * 44), length).scale(1, 1, 1.3).rotateZ(from), 3)
+    for (const end of [from, from + length]) add(box(21, 3, 27).translate(256, 0, 0).rotateZ(end), 3)
+    for (let k = .08; k < length; k += .17) {
+      add(box(7 + random() * 12, 6 + random() * 9, 14 + random() * 12).translate(random() > .5 ? 268 : 245, 0, 0).rotateZ(from + k), 3)
+      if (random() > .5) add(box(1.6, 1.6, 1.6).translate(280 + random() * 8, 0, 8).rotateZ(from + k), 4)
+    }
+  }
+  // Cables and broken lengths at the two torn ends. Built about the origin; the shader hangs them where the
+  // break is, whichever place widens or narrows it (turn.x says which end).
+  for (const end of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const long = 12 + random() ** 2 * 70
+      add(box(.55, long, .55).translate((random() - .5) * 8, -long / 2, random() * 20 - 10).translate(end * random() * 9, random() * 20 - 14, 0), 5)
+    }
+    for (let i = 0; i < 9; i++) add(box(1 + random() * 3, 3 + random() * 16, 1 + random() * 3).rotateZ(random() * 3).rotateX(random() * 3)
+      .translate(-end * (4 + random() ** 2 * 46), (random() - .65) * 46, random() * 30 - 15), 5)
+    const tail = parts.length
+    for (let i = tail - 18; i < tail; i++) { const turn = parts[i].attributes.turn; for (let k = 0; k < turn.count; k++) turn.setX(k, end) }
   }
   return mergeGeometries(parts)
 }
@@ -294,7 +530,9 @@ function ringShape() {
 /** @param {T.Scene} scene */
 export function createPlaceSky(scene) {
   if (scene.userData.placeSky) return scene.userData.placeSky
-  uniforms.field.value ||= noiseMap()
+  uniforms.deck.value ||= deckMap()
+  uniforms.swell.value ||= swellMap()
+  uniforms.skyline.value ||= landMap()
   const dome = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.ShaderMaterial({
     uniforms, side: T.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 ray; void main(){ ray = position; vec4 p = projectionMatrix*vec4(mat3(viewMatrix)*position, 1.); gl_Position = p.xyww; }',
@@ -302,24 +540,49 @@ export function createPlaceSky(scene) {
   }))
   const ring = new T.Mesh(ringShape(), new T.ShaderMaterial({
     uniforms, side: T.DoubleSide,
-    vertexShader: `attribute vec2 turn; varying vec3 ray, n; varying vec2 at;
+    vertexShader: `attribute vec2 turn; uniform float gap, bold; varying vec3 ray, n, at3, n3; varying vec2 at;
       void main(){
-        vec4 w = modelMatrix*vec4(position, 1.);
-        ray = w.xyz - cameraPosition; n = normalize(mat3(modelMatrix)*normal); at = turn;
+        vec3 p = position;
+        at = turn;
+        if (turn.y > 4.5) {
+          // Hung from whichever end of the break it belongs to; a whole wheel has none.
+          float a = 1.5708 + turn.x*gap*1.05;
+          p = gap < .02 ? vec3(0.) : vec3(cos(a), sin(a), 0.)*256. + p;
+          at.x = a;
+        } else {
+          // A small wheel far off is built stouter, or it is a thread.
+          float r = length(p.xy);
+          p.xy *= (260. + (r - 260.)*bold)/r;
+          p.z *= bold;
+        }
+        vec4 w = modelMatrix*vec4(p, 1.);
+        ray = w.xyz - cameraPosition; n = normalize(mat3(modelMatrix)*normal); at3 = position; n3 = normal;
         gl_Position = projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader: RING,
   }))
+  // Added, not blended over, and not as AdditiveBlending: frame.js would redraw that over the finished frame.
+  const starry = new T.Points(starField(), new T.ShaderMaterial({
+    uniforms, vertexShader: STARS, fragmentShader: STAR, transparent: true, depthWrite: false,
+    blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor,
+  }))
+  const drawn = new T.Vector2()
+  starry.onBeforeRender = renderer => {
+    const target = renderer.getRenderTarget()
+    uniforms.px.value = Math.max(.8, (target ? target.height : renderer.getDrawingBufferSize(drawn).y) / 900)
+  }
   dome.name = 'Night sky'
   ring.name = 'Night sky / Aphelion ring'
-  for (const m of [dome, ring]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false }
+  starry.name = 'Night sky / stars'
+  for (const m of [dome, ring, starry]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false }
   // Solid things first, so only the sky that shows is worked out.
   ring.renderOrder = 4
   dome.renderOrder = 5
-  scene.add(dome, ring)
+  starry.renderOrder = -20
+  scene.add(dome, ring, starry)
 
-  const away = new T.Vector3(), eyeAt = new T.Vector3(0, 1.55, 0)
-  let drift = 0, moonBase = 0, moonLight = null
+  const away = new T.Vector3(), eyeAt = new T.Vector3(0, 1.55, 0), local = new T.Vector3(), turned = new T.Quaternion()
+  let scroll = 0, moonBase = 0, moonLight = null
   // frame.js draws rain and halos with no background: keep the colour object, never replace it.
   const backdrop = /** @type {any} */ (scene.background)
   // The colours above are what should be seen; the night's exposure would lift them by half again.
@@ -333,7 +596,8 @@ export function createPlaceSky(scene) {
     const own = SKIES[key] || SKIES[map] || SKIES.ridge
     const pick = name => (mood?.[name] && typeof mood[name] === 'object' ? mood[name] : own[name])
     const sky = (woken && mood?.litSky && typeof mood.litSky === 'object' ? mood.litSky : null) || pick('sky')
-    const hoop = mood && 'ring' in mood ? mood.ring : own.ring
+    // A place file's ring says where it hangs; what it leaves out stays as written here.
+    const hoop = mood && 'ring' in mood ? mood.ring && { ...own.ring, ...mood.ring } : own.ring
     const moon = pick('moon')
     GAIN(uniforms.zenith.value, sky.zenith)
     GAIN(uniforms.horizon.value, sky.horizon)
@@ -349,17 +613,32 @@ export function createPlaceSky(scene) {
     uniforms.sea.value = sky.sea ? 1 : 0
     if (sky.sea) GAIN(uniforms.seaColour.value, sky.sea)
     uniforms.disc.value = (sky.disc ?? 0) * Math.PI / 360
-    drift = sky.scroll ?? 1
+    const smoke = sky.smoke ?? own.sky.smoke
+    uniforms.smoke.value = smoke ? 1 : 0
+    if (smoke) {
+      GAIN(uniforms.smokeFire.value, smoke.fire)
+      uniforms.smokeTo.value.fromArray(smoke.dir).normalize()
+    }
+    scroll = sky.scroll ?? 1
+    if (moon) uniforms.moonDir.value.fromArray(moon.dir).normalize()
     ring.visible = !!hoop
     if (hoop) {
       away.fromArray(hoop.at)
       ring.scale.setScalar(hoop.radius / 260)
       const [rx = 0, ry = 0, rz = 0] = hoop.tilt || []
       ring.rotation.set(rx, ry, rz)
+      uniforms.spin.value.set(0, 0, 1).applyQuaternion(ring.quaternion)
+      // Where on the wheel the moon falls, and how sharply its shadow side is told (none on a halo).
+      local.copy(uniforms.moonDir.value).applyQuaternion(turned.copy(ring.quaternion).invert())
+      uniforms.litAt.value.set(Math.atan2(local.y, local.x), hoop.gap ? 1 : 0)
       GAIN(uniforms.edge.value, hoop.edge)
+      // A strongly coloured moon tint reads as paint: hold it towards its own grey.
+      const e = uniforms.edge.value, grey = e.r * .3 + e.g * .55 + e.b * .15
+      e.lerp(new T.Color(grey, grey, grey), .3)
       uniforms.gap.value = hoop.gap ?? 0
       uniforms.haze.value = hoop.haze ?? .3
       uniforms.face.value = hoop.face ?? 0
+      uniforms.bold.value = hoop.bold ?? (hoop.radius < 110 ? 2.4 : 1)
       place()
     }
     // Fog: the mood's own once the place file has written its sky, else the plan's.
@@ -389,7 +668,8 @@ export function createPlaceSky(scene) {
   /** @param {number} dt @param {{x:number,y:number,z:number}=} eye */
   function frame(dt, eye) {
     // A step of time is the same whoever asks, so two callers cannot speed the weather up.
-    uniforms.drift.value = performance.now() / 1000 % 4000 * drift
+    uniforms.clock.value = performance.now() / 1000 % 4000
+    uniforms.drift.value = uniforms.clock.value * scroll
     if (eye) { eyeAt.set(eye.x, eye.y, eye.z); if (ring.visible) place() }
     if (uniforms.flash.value > 0) {
       uniforms.flash.value = Math.max(0, uniforms.flash.value - (dt || .016) * 8)
@@ -397,5 +677,5 @@ export function createPlaceSky(scene) {
     }
   }
   function flash(k = 1) { uniforms.flash.value = k }
-  return scene.userData.placeSky = { show, frame, flash, dome, ring }
+  return scene.userData.placeSky = { show, frame, flash, dome, ring, stars: starry }
 }

@@ -74,10 +74,10 @@ export const shoulder = (k, knee, room) => `
   #ifndef BURST_SHOULDER
   #define BURST_SHOULDER
   {
-    float kneeAt = ${knee} * 1.4 + .16, roomAt = ${room} * 1.0 + .08;
+    float kneeAt = ${knee} * 1.5 + .25, roomAt = ${room} * 1.1 + .15;
     float hot = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
     float over = max(hot - kneeAt, 0.);
-    gl_FragColor.rgb *= mix(1., (min(hot, kneeAt) + over / (1. + over / roomAt)) / max(hot, 1e-4), clamp((${k}) * 5., 0., 1.));
+    gl_FragColor.rgb *= mix(1., (min(hot, kneeAt) + over / (1. + over / roomAt)) / max(hot, 1e-4), clamp((${k}) * 30., 0., 1.));
   }
   #endif
   #include <fog_fragment>`
@@ -104,9 +104,9 @@ export function retroShader(shader, maskGLSL = '1.0') {
 // How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m), and
 // what it leaves on every wall around (burstLight: no shadow, no cone).
 const KINDS = {
-  spark: { life: .45, peak: 34, angle: .45, reach: 12, after: .05 },
-  lance: { life: 1.3, peak: 150, angle: .13, reach: 46, after: .08 },
-  full: { life: 1.35, peak: 110, angle: .92, reach: 32, after: .3 },
+  spark: { life: .45, peak: 26, angle: .45, reach: 12, after: .05 },
+  lance: { life: 1.3, peak: 90, angle: .17, reach: 46, after: .02 },
+  full: { life: 1.35, peak: 125, angle: .92, reach: 32, after: .3 },
   big: { life: 1.35, peak: 85, angle: 1.25, reach: 30, after: 1.1 },
   other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
@@ -277,8 +277,9 @@ export function createFlash(scene, overlay) {
   // A burst from the player's own hand. The gate has already ruled on it.
   function release(shot, camera, renderer, now) {
     dir.copy(shot.dir).normalize()
-    // a touch high: the facades to the roofline take it, the stones at your feet less
-    dir.y += .05
+    // a touch high: the facades to the roofline take it, the stones at your feet less. A lance a touch low
+    // instead, so its beam draws a long bright line down the street.
+    dir.y += shot.cone > 5 && shot.range > 12 && !shot.big ? -.04 : .05
     dir.normalize()
     at.copy(shot.origin)
     camera.worldToLocal(at)
@@ -352,6 +353,8 @@ export function createFlash(scene, overlay) {
     spot.distance = Math.max(.01, age * FRONT_SPEED)
     ramp(spot.color, 0)
     ramp(tone, age / shape.life)
+    // A lance is a flash first: everything in front for a tenth of a second, then the light draws into the beam.
+    if (shape === KINDS.lance && alive) spot.angle = reduced ? .6 : THREE.MathUtils.lerp(.85, shape.angle, THREE.MathUtils.smoothstep(age, .13, .3))
     spot.intensity = alive ? shape.peak * gain : 0
     if (alive && own && age > 0 && age < .3 && !reduced) {
       swing(camera)
@@ -394,14 +397,9 @@ export function createFlash(scene, overlay) {
     const bright = own && level > .01
     if (bright) {
       glow.color.setRGB(1, .9, .74)
-      glow.intensity = level * .03
+      glow.intensity = level * .045
       glow.position.copy(palm)
-      glow.position.z += .025
-      core.position.copy(palm)
-      core.position.x -= (ember.side || 0) * .006
-      core.position.z += .012
-      core.scale.setScalar(.008 + .012 * level)
-      core.material.uniforms.tone.value.setRGB(1, .92, .8).multiplyScalar(9 * level)
+      glow.position.z += .04
     } else {
       glow.color.setRGB(1, .62, .28)
       glow.intensity = fist * fist * .0016
@@ -412,7 +410,8 @@ export function createFlash(scene, overlay) {
       core.scale.setScalar(.0024 + .0028 * fist)
       core.material.uniforms.tone.value.setRGB(1, .66, .3).multiplyScalar(2.2 * fist)
     }
-    core.visible = bright || fist > .02
+    // an open hand holds no object: the light is on the skin, nothing with an edge
+    core.visible = !bright && fist > .02 && (ember.charge > 0 || ember.hang > 0)
     if (!bright && ember.guard > fist) { // from the far side of the hand: its edges glow, its back stays dark
       glow.position.copy(ember.palm[0])
       glow.position.z -= .05
@@ -459,9 +458,8 @@ export function createFlash(scene, overlay) {
       ember.hang = Math.max(0, ember.hang - dt)
       ember.boost = Math.max(0, ember.boost - dt / 2.5)
       ember.tape *= Math.exp(-dt / .14)
-      // The big one holds its breath first: half a beat with the rain hanging where it is.
-      if (pending?.big && !reduced && (pending.wait = (pending.wait ?? .24 + dt) - dt) > 0) ember.hang = .34
-      else if (pending) {
+      // (the big one's held breath is campaign.js's BREATH: this is only called when it is over)
+      if (pending) {
         release(pending, camera, renderer, performance.now() / 1000)
         pending = null
         queue.length = 0

@@ -83,7 +83,7 @@ export function regard({partner, thing = null, speaking = false, busy = false, s
 
 /** Bodies stand at an angle to each other: whoever has nothing in their hands turns most of the way toward the
  *  one they attend to, so the neck does not have to do it all. */
-export function turnToward(actors, node, line, busy = () => false) {
+export function turnToward(actors, node, line, busy = /** @type {(who: string) => boolean} */ (() => false)) {
   const to = new T.Vector3();
   const turns = [];
   for (const [who, actor] of Object.entries(actors)) {

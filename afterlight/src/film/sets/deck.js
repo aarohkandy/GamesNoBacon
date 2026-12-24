@@ -2,6 +2,7 @@
 // the harbor opens to port and ahead, a quay with its lamp lies to starboard.
 import * as T from 'three';
 import * as L from './lib.js';
+import { DRY } from './dry.js';
 import { createCity } from './city.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { sack, mug, mist } from './quay.js';
@@ -101,7 +102,7 @@ export default async function deck(kit) {
   const lampSet = L.lampUniforms([...practicals, ...orchard.points, { p: [-20, 3, -55], power: 14 }, { p: [-40, 4, -5], power: 14 }]);
   const haze = mist(kit, { time, lamps: lampSet, fog, y: WATER, rects: [[-34, -3.4, -40, 12], [-3.4, 24, -40, -10]] });
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, mirror: seaMirror, fog, swell: 1.25 });
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 4800 : 3200, area: 20, dry: [-1.9, -1, 2.55, 1.9, 2.4, 14.5] });
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 4800 : 3200, area: 20, dry: DRY.deck });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-2.1, 2.1, -2.6, 2.4, .006], count: 130 });
   group.add(water, rain, splashes, haze, L.createSky(kit));
 

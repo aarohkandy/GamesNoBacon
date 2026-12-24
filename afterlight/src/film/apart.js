@@ -8,8 +8,8 @@ import { canStand } from './walk.js';
 export const GAP = .6;
 const TURNS = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180].map(d => d * Math.PI / 180);
 
-/** people: [{x, z (chest), yaw, stays (higher keeps the spot), touching}]. free(person, x, z, strict): may
-    they stand there? Moves the ones that must, in place, and returns them with `by`, whom they gave way to. */
+/** people: [{x, z (chest), yaw, stays (higher keeps the spot), touching}]. free(person, x, z, level): may
+    they stand there? Level 0 asks everything, 1 lets the camera go, 2 trusts the walkable floor alone. Moves the ones that must, in place, and returns them with `by`, whom they gave way to. */
 export function apart(people, free = () => true) {
   const done = [], moved = [];
   for (const p of [...people].sort((a, b) => b.stays - a.stays)) {
@@ -18,9 +18,9 @@ export function apart(people, free = () => true) {
     if (q) {
       // their own side; one on top of the other steps out beside the way they face
       const from = Math.hypot(p.x - q.x, p.z - q.z) > .08 ? Math.atan2(p.x - q.x, p.z - q.z) : p.yaw + Math.PI / 2;
-      find: for (const strict of [true, false]) for (const far of [GAP + .04, .8, 1, 1.3]) for (const turn of TURNS) {
+      find: for (const level of [0, 1, 2]) for (const far of [GAP + .04, .8, 1, 1.3]) for (const turn of TURNS) {
         const x = q.x + Math.sin(from + turn) * far, z = q.z + Math.cos(from + turn) * far;
-        if (done.some(o => crowds(o, x, z)) || !free(p, x, z, strict)) continue;
+        if (done.some(o => crowds(o, x, z)) || !free(p, x, z, level)) continue;
         Object.assign(p, {x, z, by:q});
         moved.push(p);
         break find;
@@ -33,9 +33,10 @@ export function apart(people, free = () => true) {
 
 const chest = new T.Vector3(), from = new T.Vector3(), to = new T.Vector3();
 
-/** Is there floor at (x, z) for `p`, with no wall or rail on the way or round them, and (strict) not between
-    the camera and the person they gave way to? */
-function room(p, x, z, strict, set, camera) {
+/** Is there floor at (x, z) for `p`, with no wall or rail on the way or round them, and (level 0) not between
+    the camera and the person they gave way to? Somebody sat against a bench or on a bridge deck starts and
+    ends among solid things: at level 2 the set's walk area is the whole answer, where it has one. */
+function room(p, x, z, level, set, camera) {
   const root = p.actor.root.position, rx = x - p.off.x, rz = z - p.off.z, walk = set?.data?.walk;
   // the floor the set can be walked on; water and the drop beyond a rail are outside it
   if (walk?.polygon && canStand(walk, p.base.x, p.base.z, 0) && !canStand(walk, rx, rz, .15)) return false;
@@ -44,12 +45,12 @@ function room(p, x, z, strict, set, camera) {
     const out = (v, i) => v < Math.min(...marks.map(m => m[i])) - .3 || v > Math.max(...marks.map(m => m[i])) + .3;
     if (out(rx, 0) || out(rz, 2)) return false;
   }
-  if (set?.solid) for (const up of [.55, 1.15]) {
+  if (set?.solid && !(level === 2 && walk?.polygon)) for (const up of [.55, 1.15]) {
     from.set(p.x, root.y + up, p.z);
     to.set(x, root.y + up, z);
     if (set.solid.ray(from, to, .2) < from.distanceTo(to) || set.solid.near(to, .17)) return false;
   }
-  if (strict && camera && p.by0) {
+  if (level === 0 && camera && p.by0) {
     const cx = camera.position.x, cz = camera.position.z, dx = p.by0.x - cx, dz = p.by0.z - cz, length = dx * dx + dz * dz || 1e-6;
     const t = ((x - cx) * dx + (z - cz) * dz) / length;
     if (t > 0 && t < .9 && Math.hypot(x - cx - dx * t, z - cz - dz * t) < .35) return false;
@@ -76,9 +77,9 @@ export function keepApart(actors, {set = null, camera = null} = {}) {
       yaw:actor.root.rotation.y, touching:Boolean(actor.touching), stays});
   }
   if (people.length < 2) return 0;
-  const moved = apart(people, (p, x, z, strict) => {
+  const moved = apart(people, (p, x, z, level) => {
     p.by0 = people.filter(o => o !== p).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
-    return room(p, x, z, strict, set, camera);
+    return room(p, x, z, level, set, camera);
   });
   for (const p of moved) {
     const {actor, business, walk, going} = p, x = p.x - p.off.x, z = p.z - p.off.z;

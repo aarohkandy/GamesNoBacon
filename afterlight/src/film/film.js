@@ -10,7 +10,7 @@ import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
 import { stageAt, daylight, tide, planShots, speakerId, footing } from './shots.js';
 import { solidFrom } from './framing.js';
-import { ready, nextFrame } from './ready.js';
+import { paced, ready, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { createDrowning } from './drowning.js';
@@ -24,7 +24,7 @@ import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { slice, upload, budget } from './sets/lib.js';
 import { createLookLight } from './kit/skin.js';
-import { holdLamps, litEyes } from './facelight.js';
+import { faceLight, holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
 
 const damp = T.MathUtils.damp;
@@ -260,7 +260,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   /** At a new scene, free everyone neither it nor a scene that can follow it needs (65 MB each). */
   function sweep(now) {
-    const keep = new Set([...now.flatMap(([name, cast]) => cast.map(who => name + ' ' + who)), ...promised]);
+    const keep = new Set([...now.flatMap(([name, cast]) => cast.map(who => name + ' ' + who)), ...promised, ...chapter]);
     for (const [name, people] of upcoming.map(opening)) for (const who of people) keep.add(name + ' ' + who);
     for (const made of sets.values()) made.then(set => {
       for (const [who, actor] of Object.entries(set.actors)) {
@@ -268,6 +268,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         actor.dispose();
         delete set.actors[who];
         delete set.loading[who];
+        stocked.delete(set.name + ' ' + who);
       }
     }).catch(() => {});
   }
@@ -310,8 +311,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
   let live = false; // a picture of the story has been up: from here on, building must not cost a frame
   // behind a picture that is up, building gets a few ms of a frame; behind a curtain or the title, much more
-  const curtained = () => !live || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
-  budget(() => curtained() ? 30 : 6);
+  const curtained = () => paused || !current || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
+  budget(() => curtained() ? 100 : 6);
+  paced(() => curtained() ? 100 : 8);
   // A pipeline is made for one kind of target only, and a set is drawn into two: the lens's own (multisampled, with
   // a depth texture) and a mirror's. A 4x4 of each serves, so the picture that is up is never drawn over.
   const lensKind = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType, samples:4, depthTexture:new T.DepthTexture(4, 4)});
@@ -374,11 +376,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let urgent = null;
   // places only preload() has asked for (behind the title or the chapter chart) are not built under a story picture:
   // their first draws stop the page. Whatever a line, the walk or a night piece needs leaves this set and runs.
-  const spare = new Set();
-  let playing = false;
+  let playing = false, curtain = false, carded = -Infinity;
+  let chapter = new Set(), listed = []; // the chapter's people and places
+  let charted = false, lastNode = null; // a chart asked for the next chapter; the scene of the last line
+  const stocked = new Set(); // 'place who' that has been built and drawn once
+  let titled = false; // the last line shown was the title's
   // asked again every fifth of a second, so two builds can never end up waiting for each other
   async function stepAside(name) {
-    while (!dead && !urgent?.names.has(name) && (urgent || playing && !paused && spare.has(name)))
+    while (!dead && !urgent?.names.has(name) && (urgent || playing && !paused && !curtain))
       await Promise.race([urgent?.done, new Promise(done => setTimeout(done, 200))].filter(Boolean));
   }
   /** `staged` is what the player is looking at a loading picture for. */
@@ -408,6 +413,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.solid = solidFrom(set.data.group, marks.reduce((sum, v) => sum.add(v), new T.Vector3()).divideScalar(marks.length || 1), set.floor);
     }
     builtPlaces.add(name);
+    for (const who of cast) stocked.add(name + ' ' + who);
     return set;
   }
 
@@ -588,7 +594,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     time += dt;
     rig.advance(dt);
     // the script's next shot of this line, when its time comes (never over a verb)
-    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at) && reel.ready(reel.at + 1)) reel.shoot(reel.at + 1);
+    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at)) reel.shoot(reel.at + 1);
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
@@ -678,7 +684,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       power *= 1 + flare.add * beats * Math.max(0, 1 - Math.max(0, since - .45 * flare.count) / 1.5);
     }
     // the wheelhouse lamp hangs over their heads and put a white shine on both crowns: always half there
-    const lamplit = walking ? null : shot?.lamplit;
+    const lamplit = walking ? null : directed ? directed.lit : shot?.lamplit;
     const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     if (set.data.group) {
@@ -763,6 +769,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
       drowned &&= node.id === 'recording' && spec.line >= 3;
       playing = !spec.title;
+      const fromTitle = titled; // from the title the picture comes up as it always did: no card
+      titled = Boolean(spec.title);
       if (drowned) { api.black(); return true; }
       directed = null;
       stays = stays.filter(k => k.node === node.id || (k.object.removeFromParent(), false));
@@ -800,28 +808,41 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const needed = new Map(plan.length ? [] : [[set, cast]]);
       for (const shot of plan) needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
       // a scene's other places (a memory, the far end of a call) are built with its first line, not in the middle of it
-      if (plan.length && node.id !== swept) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
+      if (plan.length && node.id !== swept && !fromTitle) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
         needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
       }
-      // the picture waits for the first shot's place only. The others are built behind it, one at a time, while
-      // people talk; a cut waits for its own place (reel.ready)
-      for (const name of needed.keys()) spec.title ? spare.add(name) : spare.delete(name);
-      const head = plan[0]?.set ?? set, places = new Map();
-      const bring = name => stage(name, needed.get(name)).then(built => { places.set(name, built); return built; });
-      if (!spec.title && !builtPlaces.has(head)) {
-        // while there is a picture it stays up and the next place is built behind it
-        const held = current && canvas.style.visibility !== 'hidden';
-        const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover' + (held ? ' held' : '')}));
-        if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
+      // everything this line cuts to is built before its picture moves: nothing is built behind a running one
+      const unbuilt = [...needed].some(([name, who]) => !builtPlaces.has(name) || who.some(one => !stocked.has(name + ' ' + one)));
+      // a cut inside a scene is plain black and builds only its own place; a change of scene, or a chart left
+      // before its places were built, takes the clock card and builds the rest of the chapter with it
+      const inScene = !spec.title && node.id === lastNode, fromChart = charted && !spec.title;
+      if (!spec.title) { lastNode = node.id; charted = false; }
+      const rest = listed.filter(({place, people}) => !needed.has(place) && (!builtPlaces.has(place) || people.some(one => !stocked.has(place + ' ' + one))));
+      const midway = Boolean(!spec.title && current && !fromTitle && (unbuilt || fromChart && rest.length));
+      const others = midway && !inScene ? rest : [];
+      let going = null, card = null;
+      const build = () => going ??= (made => spec.title ? made : jumpQueue([...needed.keys(), ...others.map(one => one.place)], made))(
+        Promise.all([...[...needed].map(([name, who]) => stage(name, who)), ...others.map(({place, people}) => stage(place, people))]));
+      curtain = midway;
+      if (midway || !spec.title && unbuilt) {
+        const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
+        cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
+        // at most one card a minute. It starts the build itself, once the screen is black, and stays until it is
+        // done; it swallows the keys, so it must never wait for ever
+        if (midway && !inScene && api.card && performance.now() - carded > 60000) {
+          carded = performance.now();
+          card = Promise.resolve(api.card(() => Promise.race([build(), new Promise(done => setTimeout(done, 60000))]))).catch(error => console.warn('Afterlight clock card', error));
+        }
       }
-      const staged = bring(head);
-      this.loading = (spec.title ? staged : jumpQueue([head], staged)).finally(() => {
-        if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
-      }).then(() => {
-        const others = [...needed.keys()].filter(name => name !== head).reduce((before, name) => before.then(() => dead ? null : bring(name)), Promise.resolve());
-        others.catch(error => console.warn('Afterlight later places', error));
+      const staged = card ? card.then(build) : build();
+      this.loading = Promise.all([staged, card]).finally(() => {
+        if (request !== token) return;
+        curtain = false;
+        host.querySelector(':scope > .world-loading.cover')?.remove();
+      }).then(([built]) => {
         if (request !== token || dead) return;
         if (walking) return;
+        const places = new Map([...needed.keys()].map((name, i) => [name, built[i]]));
         rig.dropEnding();
         carried = kept;
         const water = spec.title ? 0 : row ? row.water : tide(node.time);
@@ -888,14 +909,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
           // a shot gets its share of the line as spoken, never under two seconds, longer where the note says how long
           const span = () => voice && voiceFor === key && Number.isFinite(voice.audio.duration) ? voice.audio.duration : Math.max(3.05, 1 + words * .365);
           // a picture of a thing gives way to the speaker within two seconds (shots.js `brief`)
-          reel = {at:0, held:0, count:plan.length, shoot, ready:k => places.has(plan[k].set ?? set), seconds:k => plan[k].brief ? Math.min(2, Math.max(1.2, span() * .4))
+          reel = {at:0, held:0, count:plan.length, shoot, seconds:k => plan[k].brief ? Math.min(2, Math.max(1.2, span() * .4))
             : Math.max(2.2, span() / plan.length, Math.min(10, plan[k].secs))};
         }
         shoot(0);
         // not for the title or a look through her eyes: those are not a new scene
         if (!spec.title && !spec.pov && node.id !== swept) {
           swept = node.id;
-          others.then(() => { if (swept === node.id) sweep([...needed].filter(([name]) => places.has(name)).map(([name, people]) => [places.get(name).name, people])); }, () => {});
+          sweep([...needed].map(([name, people]) => [places.get(name).name, people]));
         }
         run();
       }).catch(error => {
@@ -948,7 +969,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (dead) throw new Error('Afterlight film unavailable');
       const request = ++token;
       playing = true;
-      spare.delete(name);
       reel = null;
       acting = false;
       lastSpec = '';
@@ -1010,6 +1030,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
         directed.secs ? T.MathUtils.smoothstep(directed.t / directed.secs, 0, 1) : 1), fov:camera.fov};
       const point = v => Array.isArray(v) ? vec(v) : v.clone();
       Object.assign(directed, {from, p:point(pos), look:point(look), fov, t:0, secs:seconds});
+      // a piece that frames a face gets the same one lamp from one side (facelight.js)
+      const {set} = directed, faces = Object.entries(set.actors).filter(([, a]) => a.root.visible)
+        .map(([who, a]) => ({who, head:a.head(new T.Vector3())})).map(f => ({...f, off:f.head.distanceTo(directed.look)}))
+        .filter(f => f.off < 1.2).sort((a, b) => a.off - b.off);
+      // some pieces call this every frame: light again only when the face or the lens has really moved
+      const about = faces.slice(0, 2).map(f => f.who) + ' ' + [...directed.p.toArray(), ...directed.look.toArray()].map(n => Math.round(n * 3));
+      if (about === directed.about) return;
+      directed.about = about;
+      for (const spot of set.look?.group.children ?? []) if (spot.isSpotLight) spot.intensity = 0;
+      directed.lit = faces.length ? faceLight(set, {kind:faces.length > 1 && faces[0].off > .3 ? 'two' : 'cu', scene:'night ' + set.name,
+        on:faces[0].who, pos:directed.p, target:directed.look, look:faces[0].head, lamp:set.lamp}, () => Infinity) : null;
     },
     /** The piece is over: hands down, and the next line is staged again. */
     release() {
@@ -1039,22 +1070,42 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** Warm up sets one after another, so a cut never waits on a load. A story node means the set and people it opens on. */
     preload(names, built, wanted = () => true, next = false) {
       const cast = Array.isArray(built) ? built : null, list = [names].flat();
-      const where = name => typeof name === 'string' ? [name, cast ?? []] : opening(name);
+      const where = name => typeof name === 'string' ? [name, cast ?? []] : name.place && name.people ? [name.place, name.people] : opening(name);
+      const whole = Boolean(list[0]?.people); // a chapter's places (places()): their people are kept until the next one
+      if (whole) chapter = new Set(list.flatMap(({place, people = []}) => people.map(who => place + ' ' + who)));
       const make = name => {
         const [place, people] = where(name);
         for (const who of people) promised.add(place + ' ' + who);
-        spare.add(place);
         return stage(place, people);
       };
       // next: the first is what the player will press for. Said now, before any other build has started,
       // and only for that one: the rest of this list waits for it like everything else
       const head = next && !dead ? jumpQueue([where(list[0])[0]], make(list[0])) : null;
-      return list.reduce((before, name, i) => before.then(() => head && !i ? head : dead || !wanted() ? undefined : make(name))
+      const all = list.reduce((before, name, i) => before.then(() => head && !i ? head : dead || !wanted() ? undefined : make(name))
         .then(() => { if (!cast) built?.(i + 1); }), Promise.resolve()).catch(error => console.warn('Afterlight preload', names, error));
+      if (whole) {
+        listed = list.filter(entry => entry.people);
+        charted = paused; // main.js asks for the next chapter with the chart up
+      }
+      return all;
     },
     /** The scenes that can come next, so their people are kept. Nothing loads while a picture is live:
         building a set stalls the page for seconds, so it happens under that scene's own loading picture. */
     prepare(nodes) { upcoming = nodes; },
+    /** Every place these scenes show, on any line and in any shot, with everyone in each, in story order. */
+    places(nodes) {
+      const all = new Map();
+      for (const node of nodes) {
+        const art = typeof node.art === 'string' ? node.art : '';
+        for (let line = 0; line < node.lines.length; line++) {
+          const {set, cast} = stageAt(node, line, art);
+          // memory and ward come late or in few endings: each gets the black at its own cut
+          for (const [name, who] of [[set, cast], ...planShots(node, line, {set, cast}).map(shot => [shot.set, shot.cast])])
+            if (name !== 'memory' && name !== 'ward') all.set(name, [...new Set([...all.get(name) ?? [], ...who])]);
+        }
+      }
+      return [...all].map(([place, people]) => ({place, people}));
+    },
     /** After the gate wheel: Mum's death (drowning.js), then two seconds of nothing. The story waits for it. */
     async drowning() {
       const set = current;
@@ -1130,7 +1181,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (dead) return null;
       directed = null;
       playing = true;
-      spare.delete('lane');
       const request = ++token;
       reel = null;
       acting = false;

@@ -5,6 +5,7 @@ import { seat } from '../film/acting/seat.js';
 import { bag, chairBack, V, DESK } from './desk-things.js';
 
 const IDLE = 14; // a required thing does itself
+const PELVIS = V(-.04, .57, -.84); // where Voss sits, in the office
 const stopped = () => new DOMException('The piece was stopped', 'AbortError');
 
 const CSS = `
@@ -58,7 +59,10 @@ export function dress(ctx, set, eye) {
     actor.root.rotation.y = 0;
     actor.play('sit');
     for (let i = 0; i < 30; i++) person.update(.05);
-    base.y = .57 - (person.joint('Pelvis', V()).y - actor.root.position.y);
+    // the clip sits her well behind her own root: put the pelvis on the chair, not the root
+    actor.root.updateMatrixWorld(true);
+    const off = person.joint('Pelvis', V()).sub(actor.root.position);
+    base.set(PELVIS.x - off.x, PELVIS.y - off.y, PELVIS.z - off.z);
     actor.root.position.copy(base);
     const legs = seat(actor);
     actor.staged = {busy:false, after() {
@@ -67,7 +71,7 @@ export function dress(ctx, set, eye) {
       for (const side of ['right', 'left']) person.reach(side, state[side], 1);
     }, clear() {}};
     const chair = chairBack(own);
-    chair.position.set(base.x, 0, base.z - .03);
+    chair.position.set(PELVIS.x, 0, PELVIS.z + .02);
     add(chair);
     for (let i = 0; i < 30; i++) { actor.staged.after(); person.update(.05); }
     ctx.frame(dt => {

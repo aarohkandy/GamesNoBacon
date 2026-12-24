@@ -21,13 +21,13 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export function create(ctx) {
   const who = LOST.map(p => ({ ...p, id: ctx.spawn('frightened', p.x, p.z, { look: p.look }), home: false, drawn: false }))
   const hands = { left: { v: 0, aim: null, on: null, drew: false }, right: { v: 0, aim: null, on: null, drew: false } }
-  let t = 0, idle = 0, shy = 0, brought = 0, scared = 0, alone = false, over = 0, said = 0, glow = 0
+  let t = 0, idle = 0, shy = 0, brought = 0, scared = 0, alone = false, over = 0
   ctx.join(false)
   ctx.say(LINES.c4)
   const off = (m, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - m.x, ctx.pose.z - m.z) - aim.yaw))
   const member = p => ctx.crew.members().find(m => m.id === p.id)
 
-  function arrive(p, m) {
+  function arrive(p) {
     p.home = true
     // Nothing thrown afterwards, the lamp's big one included, can frighten who has come.
     ctx.crew.tune(p.id, { untouchable: true })
@@ -54,7 +54,6 @@ export function create(ctx) {
     update(dt, { light, crewEvents }) {
       t += dt
       shy = Math.max(0, shy - dt)
-      glow = Math.max(0, glow - dt)
       for (const e of crewEvents) if (e.type === 'scared' && who.some(p => p.id === e.id)) scared = 2.5
       scared = Math.max(0, scared - dt)
       const up = who.filter(p => !p.home).map(p => [p, member(p)]).filter(([, m]) => m)
@@ -104,7 +103,7 @@ export function create(ctx) {
       }
       for (const [p, m] of up) {
         if (alone) ctx.crew.lure(p.id, p.to.x, p.to.z, WALK)
-        if (Math.hypot(m.x - p.to.x, m.z - p.to.z) < .25) arrive(p, m)
+        if (Math.hypot(m.x - p.to.x, m.z - p.to.z) < .25) arrive(p)
       }
       idle = drawn ? 0 : idle + dt
       if (drawn) play.ghost = undefined

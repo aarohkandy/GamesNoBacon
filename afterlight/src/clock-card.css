@@ -1,0 +1,49 @@
+/* The hour and the place, between two places (clock-card.js). Opacity is the only thing that ever changes. */
+.clock-card {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.6vmin, 30px);
+  padding: 24px;
+  background: #000;
+  color: #fff0d6;
+  text-align: center;
+  cursor: default;
+  touch-action: none;
+  will-change: opacity;
+  animation: cc-in .3s ease both;
+}
+.clock-card.cc-out { animation: cc-out .5s ease both }
+.clock-card p { margin: 0 }
+.cc-time {
+  font: 400 clamp(68px, 17vmin, 190px)/1 var(--display);
+  font-variation-settings: "opsz" 96;
+  letter-spacing: .04em;
+  font-variant-numeric: lining-nums;
+}
+.cc-place {
+  max-width: 100%;
+  padding-left: .2em;
+  font: 400 clamp(14px, 2.5vmin, 27px)/1.6 var(--serif);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: #e8dcc0;
+}
+.cc-line {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 14%;
+  font: italic 400 clamp(13px, 2.1vmin, 22px)/1.5 var(--serif);
+  color: #9fb0ae;
+  animation: cc-in .8s 3s ease both;
+}
+.cc-line:has(+ .cc-next) { animation: cc-in .8s 3s ease both, cc-out .6s 8.4s ease forwards }
+.clock-card .cc-next { animation-delay: 9s }
+@keyframes cc-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes cc-out { from { opacity: 1 } to { opacity: 0 } }

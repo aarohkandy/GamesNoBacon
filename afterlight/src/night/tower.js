@@ -246,22 +246,21 @@ function pageArt(shop, lines, seed) {
 
 /** A sheet that is a ball at k 0 and lies flat at k 1, creases still in it. */
 function crumpled(shop, texture, seed) {
-  const geometry = new T.PlaneGeometry(SHEET[0], SHEET[1], 40, 26), r = rng(seed);
+  const geometry = new T.PlaneGeometry(SHEET[0], SHEET[1], 18, 12), r = rng(seed);
   const flat = geometry.attributes.position.array.slice(), uv = geometry.attributes.uv;
   const ball = new Float32Array(flat.length), crease = new Float32Array(flat.length / 3);
   const folds = Array.from({length:7}, () => ({a:r() * PI, o:(r() - .5) * .2, d:(r() - .5) * .008}));
-  const bumps = Array.from({length:9}, () => ({x:r() * 2 - 1, y:r() * 2 - 1, z:r() * 2 - 1, f:2 + r() * 4}));
   for (let i = 0; i < crease.length; i++) {
     const u = uv.getX(i), v = uv.getY(i), th = u * PI * 2 + v * 1.7, ph = v * PI * .92 + .12;
     const dir = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
-    let k = 1;
-    for (const b of bumps) k += .14 * Math.sin((dir[0] * b.x + dir[1] * b.y + dir[2] * b.z) * b.f * 3);
-    const radius = .042 * T.MathUtils.clamp(k, .55, 1.45);
+    // by direction, so the two edges that meet at the back of the ball agree
+    const h = Math.abs(Math.sin(Math.round(dir[0] * 97) * 12.99 + Math.round(dir[1] * 97) * 78.23 + Math.round(dir[2] * 97) * 37.72 + seed) * 43758.5);
+    const radius = .026 + .022 * (h - Math.floor(h));
     ball.set([dir[0] * radius, dir[1] * radius, dir[2] * radius], i * 3);
     const x = flat[i * 3], y = flat[i * 3 + 1];
     for (const f of folds) crease[i] += f.d * Math.max(0, 1 - Math.abs(x * Math.cos(f.a) + y * Math.sin(f.a) - f.o) / .035);
   }
-  const material = shop.mat({map:texture, side:T.DoubleSide, roughness:.93, emissive:0xffffff, emissiveMap:texture, emissiveIntensity:.05, flatShading:true});
+  const material = shop.mat({map:texture, side:T.DoubleSide, color:0xfff0d8, roughness:.93, emissive:0xffedd0, emissiveMap:texture, emissiveIntensity:.09, flatShading:true});
   const mesh = shop.mesh(geometry, material);
   const position = geometry.attributes.position;
   let was = -1;
@@ -275,7 +274,7 @@ function crumpled(shop, texture, seed) {
         position.array[i * 3 + c] = ball[i * 3 + c] + (to - ball[i * 3 + c]) * e + (c === 2 ? Math.sin(i * 1.7) * loose : 0);
       }
     }
-    material.emissiveIntensity = .05 + e * .2;
+    material.emissiveIntensity = .09 + e * .1;
     position.needsUpdate = true;
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
@@ -391,8 +390,8 @@ const VIEWS = [
 const SPOT = V(-1.15, 0, -2.4); // where Voss stands, her back to you
 const BASKET = V(.66, 0, -.14);
 const STREET = V(24, -11, -32); // our street: the hole in the grid of lamps, ahead and to the right
-const HELD = V(.2, 1.14, -.1);
-const PAGE_SHOT = {pos:[.2, 1.3, .42], look:[.2, 1.125, -.12], fov:27};
+const PAGE_AT = V(-.36, DESK + .016, -.58); // smoothed out on the desk, left of the microphone
+const PAGE_SHOT = {pos:[-.36, 1.24, -.28], look:[-.36, .8, -.585], fov:34};
 const PLUGS = {pos:[.19, 1.46, .02], look:[.24, .84, -.58], fov:40};
 
 /** A piece of her room as the place engine takes it (place.js). Built per run: it holds this run's things. */
@@ -527,7 +526,6 @@ function herRoom(ctx) {
       if (k === 1) { off(); resolve(); }
     });
   });
-  const tilted = () => new T.Euler(-Math.atan2(PAGE_SHOT.pos[1] - HELD.y, PAGE_SHOT.pos[2] - HELD.z), 0, 0);
 
   /** Her turned to face you (or away), and her head with her. */
   const turnVoss = (room, yaw, head, seconds) => {
@@ -542,16 +540,18 @@ function herRoom(ctx) {
     ctx.tip('');
     ctx.cue('ink');
     room.walk(PAGE_SHOT, 1.1);
-    await fly(sheet, HELD, tilted(), 1);
-    room.lamp(HELD, .9);
+    await fly(sheet, PAGE_AT.clone().setY(PAGE_AT.y + .035), new T.Euler(-PI / 2, 0, .04), 1);
+    room.lamp(PAGE_AT, .9);
     // it is her own paper that shows as it opens
     sheet.material.map = sheet.material.emissiveMap = art;
     let opened = 0;
     await room.hold('Smooth it flat', {seconds:1.6, onProgress:p => {
       if (p > opened + .24 || p < opened - .3) { opened = p; ctx.cue('ink'); }
       sheet.userData.open(p * .97);
+      sheet.position.y = PAGE_AT.y + .035 * (1 - p);
     }});
     sheet.userData.open(1);
+    sheet.position.y = PAGE_AT.y;
     ctx.cue('ink');
     pagesRead++;
     room.said.textContent = written.join(' ');
@@ -564,7 +564,7 @@ function herRoom(ctx) {
       const n = pagesRead - 1;
       ctx.cue('ink');
       room.walk(VIEWS[2], 1.1);
-      await fly(sheet, V(-.42 + n * .02, DESK + .013 + n * .002, -.52), new T.Euler(-PI / 2, 0, .3 - n * .45), .9);
+      await fly(sheet, V(-.66 + n * .03, DESK + .008 + n * .003, -.7), new T.Euler(-PI / 2, 0, .3 - n * .45), .9);
     } else await truth(room, sheet);
     room.lamp(null);
   }
@@ -590,7 +590,7 @@ function herRoom(ctx) {
     const idle = idleClock(ctx);
     let off = () => {};
     const kept = await Promise.race([
-      room.hold('Keep it', {seconds:1.4, idle:0, onProgress:p => { sheet.position.y = HELD.y - p * .035; sheet.scale.setScalar(1 - p * .12); }}).then(() => true),
+      room.hold('Keep it', {seconds:1.4, idle:0, onProgress:p => { sheet.position.y = PAGE_AT.y + p * .07; sheet.scale.setScalar(1 - p * .12); }}).then(() => true),
       new Promise(resolve => {
         back.addEventListener('click', () => resolve(false));
         off = ctx.frame(() => { if (idle.seconds > 14) resolve(false); });
@@ -606,7 +606,7 @@ function herRoom(ctx) {
       sheet.visible = false;
     } else {
       sheet.scale.setScalar(1);
-      await fly(sheet, V(-.36, DESK + .02, -.5), new T.Euler(-PI / 2, 0, -.1), .9);
+      await fly(sheet, PAGE_AT, new T.Euler(-PI / 2, 0, -.1), .9);
     }
     turnVoss(room, PI - .5, 'me', 2);
   }
@@ -625,14 +625,15 @@ function herRoom(ctx) {
     await ctx.wait(.8);
   }
 
-  const ask = (id, label, key) => ({id, label, at:vossHead, say:[], after:'cords', async run(room) {
-    turnVoss(room, .65, 'me', 1.2);
+  const ask = (id, label, key, drop) => ({id, label, at:() => vossHead().add(V(0, -drop, 0)), say:[], after:'cords', async run(room) {
+    turnVoss(room, 1.25, 'me', 1.2); // her shoulder to you, her face half to the glass
     await room.walk({pos:[-.35, 1.66, -.7], look:vossHead().add(V(.12, -.1, 0)), fov:26}, 1.3);
     await room.say(key);
     await ctx.wait(.5);
     turnVoss(room, PI + .25, [-6, 1.3, -30], 1.4);
   }});
-  const page = (i, label) => ({id:'page' + i, label, after:'cords', verb:'hold', at:() => balls[i].position,
+  // its place in the basket, also once it is read: afterwards you are still facing the basket
+  const page = (i, label) => ({id:'page' + i, label, after:'cords', verb:'hold', at:BALLS[i],
     run:room => smooth(room, balls[i])});
 
   const PLACE = {
@@ -686,7 +687,7 @@ function herRoom(ctx) {
         write:{text:'NINE YEARS AGO.\nNOT RECORDED.'}},
       {id:'window', label:'Your window', after:'cords', at:STREET, glow:0, run:findWindow},
     ],
-    asks:[ask('sleep', 'Do you sleep here?', 'r4'), ask('say', 'What will you say?', 'r5')],
+    asks:[ask('sleep', 'Do you sleep here?', 'r4', 0), ask('say', 'What will you say?', 'r5', .34)],
     out:{label:'Stand with her at the desk'},
   };
   return PLACE;
@@ -720,13 +721,13 @@ async function onAir(ctx) {
     let onAirLamp = 0, live = false;
     await warm(ctx, set);
 
-    const LAMP = {pos:V(.52, 1.18, -.2), look:V(.08, 1.0, -.8), fov:27};
-    const SHOULDER = {pos:V(.55, 2.4, 2.1), look:V(-.2, -.35, -5), fov:46};
-    const HANDS = {pos:V(-.72, 1.22, -.1), look:V(-.2, .93, -.66), fov:30};
+    const LAMP = {pos:V(-.7, 1.22, -.95), look:V(0, .98, -.72), fov:30}; // the mic, the red lamp behind it
+    const SHOULDER = {pos:V(.34, 1.72, .86), look:V(-.3, 1.2, -3), fov:40}; // her head against the city
+    const HANDS = {pos:V(-.82, 1.22, -.82), look:V(-.27, .82, -.5), fov:32}; // her hand on the key
     const EYES = {pos:V(.3, 1.6, -1.55), look:V(-.24, 1.56, -.25), fov:17};
-    const cam = (shot, seconds) => ctx.cam(shot.pos, shot.look, shot.fov, seconds);
-    cam(LAMP, 0);
-    cam({pos:LAMP.pos.clone().add(V(-.06, .01, -.05)), look:LAMP.look, fov:LAMP.fov}, 5);
+    // cuts, never glides: she stands between these places, and a camera on its way would go through her head
+    const cam = shot => ctx.cam(shot.pos, shot.look, shot.fov, 0);
+    cam(LAMP);
 
     const key = createTalk(ctx, {voss:false});
     key.show(false);
@@ -744,7 +745,7 @@ async function onAir(ctx) {
     await ctx.say('t5');
     await ctx.wait(.3);
     live = false;
-    cam(SHOULDER, 2);
+    cam(SHOULDER);
     key.show(true);
     ctx.tip('The whole city is listening.');
     await key.until(true);
@@ -760,7 +761,7 @@ async function onAir(ctx) {
       city.to(reach);
       const breathing = ctx.frame(() => city.voice());
       if (sent === 1) lightning(ctx, set);
-      cam(sent === 2 ? EYES : SHOULDER, sent === 2 ? 2.4 : 1.4);
+      cam(sent === 2 ? EYES : SHOULDER);
       await speaking;
       breathing();
       key.set(false, 'card');
@@ -769,19 +770,19 @@ async function onAir(ctx) {
     }
 
     // ---- let go, and someone answers ----
-    cam(SHOULDER, 1.2);
+    cam(SHOULDER);
     ctx.tip('Let go. Listen.');
     await key.until(false, 9);
     ctx.tip('');
     await ctx.wait(.5);
     ctx.cue('phone');
-    cam(LAMP, 1.6);
+    cam(LAMP);
     await ctx.say('t11');
     await ctx.wait(.4);
     ctx.tip('Hold: say it again.');
     await key.until(true, 9);
     ctx.tip('');
-    cam(HANDS, 1.1);
+    cam(HANDS);
     await ctx.wait(1.1);
 
     // Teo, on the loudspeaker, into your open microphone
@@ -801,7 +802,7 @@ async function onAir(ctx) {
     if (inTime && sent >= 2) marks.push('aired');
     if (key.down) { await key.until(false, 2); }
     key.show(false);
-    cam(SHOULDER, 2);
+    cam(SHOULDER);
     city.to(125);
     await ctx.wait(2.4);
     return {marks};

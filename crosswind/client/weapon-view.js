@@ -33,6 +33,8 @@ const guns = {
   coach: { muzzle: [0, 0.02, -0.534], sight: 0.038, rear: 0.009, port: [0, 0.035, 0.02] },
 }
 const THUMB = [[-0.82, 0.45, -0.34], [-0.1, -0.02, -1], [0.14, -0.2, -0.97]]
+// a pistol's grip is thin and short: the thumb goes round behind it and lies along the near face
+const PISTOL_THUMB = [[-0.9, 0.15, -0.2], [-0.7, -0.2, -0.68], [0.18, -0.35, -0.92]]
 const mirror = list => list.map(([x, y, z]) => [-x, y, z])
 
 // The hands of one person on one gun: trigger hand, support hand, and the hand on the magazine.
@@ -61,7 +63,7 @@ function solveHold(arms, id, gun) {
   const [fx, fy, py, kx, ky, kz] = spec.wrap
   const right = createPose(arms.sides.R, {
     knuckle: [kx, gy + ky, gz + kz], forward: [fx, fy, -1], palm: [-1, py, 0.1],
-    thumb: THUMB, touch, trigger: [0, ty + 0.002, tz - 0.004], press: 7
+    thumb: spec.oneHand ? PISTOL_THUMB : THUMB, touch, trigger: [0, ty + 0.002, tz - 0.004], press: 7
   })
   let left
   if (spec.front) {

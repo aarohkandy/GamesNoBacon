@@ -8,11 +8,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const outfits = {
-  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, jacket: 0x4d3d2c, bag: 'kitbag', scarf: 0x8a2a1c },
-  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, jacket: 0x3f4440, bag: 'haversack', scarf: 0x8f8874 },
-  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, jacket: 0x53442f, bag: 'haversack', scarf: 0x8f8874 },
-  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, jacket: 0x45382e, bag: 'kitbag', scarf: 0x8a2a1c },
-  company_1: { coat: 0x191c24 }, company_2: { coat: 0x191c24 }, company_3: { coat: 0x191c24 }, company_4: { coat: 0x191c24 },
+  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, jacket: 0x5c4a36, bag: 'kitbag', scarf: 0x8a2a1c },
+  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, jacket: 0x4d534e, bag: 'haversack', scarf: 0x8f8874 },
+  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, jacket: 0x645238, bag: 'haversack', scarf: 0x8f8874 },
+  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, jacket: 0x534437, bag: 'kitbag', scarf: 0x8a2a1c },
+  company_1: { coat: 0x353c4e }, company_2: { coat: 0x353c4e }, company_3: { coat: 0x353c4e }, company_4: { coat: 0x353c4e },
 }
 
 // The pose the kit is built in here: feet at the origin, facing -z, his right hand towards +x.

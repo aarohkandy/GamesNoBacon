@@ -175,6 +175,17 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
     const events = update(dt, ctx)
     for (const e of events) {
       if (campaign.state.phase === 'deed') break
+      // A situation may deal with its own blows (plays/README.md, hurt): those cost no window, so they are not counted.
+      const playing = campaign.state.phase === 'play' && campaign.state.playing
+      if (playing?.hurt && !playing.counted) {
+        const own = playing.hurt
+        playing.counted = true
+        playing.hurt = e => {
+          const dealt = own.call(playing, e)
+          if (dealt) at()[e.type === 'lamp-hit' ? 'lampHits' : 'hits']--
+          return dealt
+        }
+      }
       if (e.type === 'hit' || e.type === 'lamp-hit') at().hits++
       if (e.type === 'lamp-hit') at().lampHits++
       if (e.type === 'scared') at().scared++
@@ -245,7 +256,8 @@ for (const [name, skill] of Object.entries(SKILL)) {
     // A window says what happened there: dark after a lamp hit or a fright, lit without one.
     PLACES.forEach((place, i) => {
       const p = result.places[place.id]
-      assert.equal(!!(save.windows[i] & 1), !p.lampHits, `${place.id}: unhurt window after ${p.lampHits} lamp hits`)
+      // A lost wave costs it too: three blows and you were knocked back.
+      assert.equal(!!(save.windows[i] & 1), !p.lampHits && !p.restarts, `${place.id}: unhurt window after ${p.lampHits} lamp hits, ${p.restarts} restarts`)
       assert.equal(!!(save.windows[i] & 2), !p.scared, `${place.id}: gentle window after ${p.scared} frights`)
     })
     // Never through a body.
@@ -316,6 +328,29 @@ test('reload keeps the place', () => {
   assert.equal(loadSave(storage).place, 0)
   writeSave(storage, { ...freshSave(), place: 4 })
   assert.equal(loadSave(storage).place, 4)
+})
+
+test('nothing finishes in silence: an ignored deed goes dark and says so, and Osei says what no answer means', () => {
+  routeLegs(PLACES[0])
+  const idle = () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } })
+  const crew = { spawn() {}, burst() {}, reset() {}, alive: () => 0, update: () => [], members: () => [], tune() {}, lure() {}, ember() {}, give() {}, shield() {} }
+  const run = (id, seconds) => {
+    const storage = store(), lines = [], goals = new Set(), ghosts = new Set()
+    writeSave(storage, { ...freshSave(), place: PLACES.findIndex(p => p.id === id), seenIntro: true })
+    routeLegs(PLACES[0])
+    const campaign = createCampaign({ places: PLACES, storage, crew, flash: {}, scene: new THREE.Scene(), source: { update: idle }, say: l => lines.push(l.text) })
+    for (let i = 0; i < seconds * 20 && campaign.state.id === id; i++) {
+      const view = campaign.update(.05, i * 50)
+      goals.add(view.goal)
+      ghosts.add(view.ghost)
+    }
+    return { lines, goals, ghosts, save: loadSave(storage) }
+  }
+  const needle = run('needle-lane', 260)
+  assert.ok(needle.goals.has('Keep your fist closed.') === false && needle.goals.has('Keep the button held.'))
+  assert.ok(needle.ghosts.has('fist'))
+  assert.ok(needle.lines.some(t => /pilot light died/.test(t)), needle.lines.join(' | '))
+  assert.equal(needle.save.kept.toma, false)
 })
 
 test('three hits restart the stop, and a lost hand freezes a camera fight', () => {

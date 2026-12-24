@@ -309,9 +309,8 @@ function echo(kit, batch, group) {
       const x0 = w * (.1 + .2 * street) + s() * 30, x1 = w / 2 + (s() - .5) * 90;
       for (let i = 0; i < 16; i++) { const k = i / 16; dot(x0 + (x1 - x0) * k + s() * 4, h * (.95 - .55 * Math.sqrt(k)), 2.6 - 1.8 * k, '255,190,100', .9); }
     }
-    for (let i = 0; i < 70; i++) { // rain on the pane
-      const x = s() * w, y = s() * h, len = 8 + s() * 40;
-      g.strokeStyle = 'rgba(120,150,170,.14)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y + len); g.stroke();
+    for (let i = 0; i < 260; i++) { // beads on the pane
+      g.fillStyle = `rgba(150,180,200,${.04 + s() * s() * .3})`; g.beginPath(); g.ellipse(s() * w, s() * h, .5 + s() * s() * 2.2, .6 + s() * s() * 2.8, 0, 0, 7); g.fill();
     }
   }));
   const pane = kit.std('echoGlass', { color: 0x04070a, roughness: .08, metalness: .2, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .8 });
@@ -341,24 +340,16 @@ function windowWall(kit, batch, group, time, fog) {
   batch.add('brass', box(w, .035, .05), { p: [x, 1.0, Z0 + .06] });
 
   const glass = new T.Mesh(kit.own(new T.PlaneGeometry(w, H)), kit.own(new T.ShaderMaterial({
-    name: 'rain glass', transparent: true, depthWrite: false, uniforms: { wetTime: time, tone: { value: new T.Color(.5, .62, .72) } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform float wetTime; uniform vec3 tone; varying vec2 vUv;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+    name: 'rain glass', transparent: true, depthWrite: false, uniforms: { wetTime: time },
+    vertexShader: `varying vec2 vUv; varying vec3 wPos; void main(){ vUv = uv; wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
+    // beads and a few runners (lib.js PANE): the town's lamps below show upside down in them
+    fragmentShader: `uniform float wetTime; varying vec2 vUv; varying vec3 wPos;
+      ${L.PANE}
       void main(){
-        vec2 m = vUv * vec2(${w.toFixed(2)}, ${H.toFixed(2)});
-        float glint = 0., shade = 0.;
-        for (int k = 0; k < 2; k++) {
-          vec2 q = m * (k == 0 ? 36. : 80.), c = floor(q);
-          vec2 d = fract(q) - .5 - (vec2(h(c), h(c + 7.)) - .5) * .55;
-          float r = .1 + .2 * h(c + 3.), body = step(.74, h(c + 11.)) * smoothstep(r, r * .7, length(d * vec2(1.3, 1.)));
-          glint += body * smoothstep(.02, -.22, d.y + abs(d.x) * .5) * (.4 + h(c));
-          shade += body;
-        }
-        float lane = floor(m.x * 17.), x = fract(m.x * 17.) - .5 + sin(m.y * 17. + lane) * .12;
-        float head = fract(m.y * .55 + wetTime * (.05 + .18 * h(vec2(lane, 2.))) + h(vec2(lane, 9.)));
-        float run = step(.7, h(vec2(lane, 5.))) * smoothstep(.1, .02, abs(x)) * pow(head, 7.);
-        gl_FragColor = vec4(tone * (glint + run * .7) * .4, clamp(.025 + shade * .16 + glint * .25 + run * .28, 0., .7));
+        vec4 w = paneWater(vUv * vec2(${w.toFixed(2)}, ${H.toFixed(2)}), wPos, wetTime, vec3(.17, .23, .29),
+          vec3(-9., ${(TOWN + 2).toFixed(2)}, -20.), vec3(2.2, 1.2, .45), vec3(8., ${(TOWN + 2).toFixed(2)}, -28.), vec3(2.2, 1.2, .45));
+        float alpha = .02 + w.a * .98;
+        gl_FragColor = vec4(mix(vec3(.05, .07, .09), w.rgb, w.a / alpha), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

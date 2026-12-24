@@ -15,7 +15,7 @@ MODELS = ['Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', 'Qwen/Qwen3-TTS-12Hz-1.7B-Base
 MANNER = {'q': 'Quiet and close, almost private.', 'n': 'Conversational, natural.',
           'u': 'Urgent, quicker, under pressure.', 's': 'Raised voice, calling out across a distance.'}
 # Close together, so no speaker is more than 2 LU from another; calling out is carried by the voice itself.
-LOUD = {'q': -20.75, 'n': -20.25, 'u': -19.75, 's': -19.25}
+LOUD = {'q': -20.75, 'n': -20.25, 'u': -19.75, 's': -19.5}
 RADIO = 'Iri'
 os.chdir(W)
 jobs = json.load(open('jobs.json'))

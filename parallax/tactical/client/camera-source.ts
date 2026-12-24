@@ -73,6 +73,9 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   }
   let disposed = false, failures = 0, retry = 0, opening = 0
   const status: CameraStatus = { stream: 'asking', model: 'loading' }
+  // Without onSource the caller learns of trouble from stats.error (main.js pauses on it). With it, `status` is
+  // the word, and play goes on with the mouse.
+  const complain = (message: string) => { if (!options.onSource) stats.error = message }
   // the picture can arrive well before the hand model has loaded
   video.addEventListener('loadedmetadata', () => { if (status.stream !== 'frozen') status.stream = 'on' })
   /** Start, or start again. Rejects only for the latest try, and says why in `status`. */
@@ -92,7 +95,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       const { name, message } = error as Error
       if (NO_PICTURE.includes(name)) status.stream = name as CameraStatus['stream']
       else status.model = 'failed'
-      stats.error = message
+      complain(message)
       throw error
     }
     if (mine !== opening) return
@@ -102,7 +105,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   }
   // A stalled tracker or a dropped camera is started again by itself, on the CPU from then on.
   const recover = (message: string) => {
-    stats.error = message
+    complain(message)
     if (status.stream !== 'frozen') status.stream = /disconnected/i.test(message) ? 'missing' : status.stream
     status.model = 'loading'
     if (disposed || failures >= 6) {

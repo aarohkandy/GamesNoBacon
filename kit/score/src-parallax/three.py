@@ -210,7 +210,7 @@ def works():
     s.line(W, 'horn', 26, 'E4:1 D4:2 r:2', .56, **horn)
     s.line(W, 'hmute', 27, 'r:1 A#3:1.5 F4:2.5', .46, **far)
     s.line(W, 'horn', 30, W_ANSWER[2], .66, **horn)
-    s.line(W, 'hmute', 31, 'r:1 D4:1.5 G4:1.5 F4:1', .46, **far)
+    s.line(W, 'hmute', 31, 'r:1 D4:1.5 G4:1.5 F4:.5 r:.5', .46, **far)
     # ---- the loom again, the tune answered, the horn holding under it
     bars(s, W, 'bassoon', 34, W_ANSWER[1:3] + ['D4:3 r:2'], .72, **reed)
     bars(s, W, 'bassoon', 39, [W_ANSWER[6], 'G3:1 r:4'], .72, **reed)

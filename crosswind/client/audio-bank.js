@@ -44,7 +44,7 @@ const HANDS = [
 const CITY = ['tram_bell', 'tram_bell_street', 'tram_idle', 'tram_motor', 'fire_close', 'fire_far', 'horn_ship',
   'horn_far', 'horn_tug', 'gulls', 'steam_hiss', 'steam_burst', 'hall_doors'].map(name => 'city_' + name)
 
-export const SOUND_FILES = [...new Set([...Object.values(TAKES).flat(), ...HANDS, ...CITY])]
+export const SOUND_FILES = [...new Set([...Object.values(TAKES).flat(), ...HANDS, ...CITY, 'breath'])]
 
 export function createBank(ctx, base) {
   const buffers = new Map(), last = new Map()

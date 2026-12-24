@@ -482,10 +482,10 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
   // ---- the answer, far out ----
   const answer = [
-    card({ at: [48.5, 15, -78], size: [2.2, 2.2], colour: [6, 3.8, 1.5], face: true, additive: true }),
-    card({ at: [48.5, 15, -78], size: [9, .38], colour: [4, 2.4, .9], face: true, additive: true }),
-    card({ at: [48.5, 15, -78], size: [.38, 9], colour: [4, 2.4, .9], face: true, additive: true }),
-    card({ at: [48.5, 15, -78], size: [9, 9], colour: [1, .55, .2], face: true, additive: true, alpha: .3 }),
+    card({ at: [85, 23, -47], size: [2.2, 2.2], colour: [6, 3.8, 1.5], face: true, additive: true }),
+    card({ at: [85, 23, -47], size: [9, .38], colour: [4, 2.4, .9], face: true, additive: true }),
+    card({ at: [85, 23, -47], size: [.38, 9], colour: [4, 2.4, .9], face: true, additive: true }),
+    card({ at: [85, 23, -47], size: [9, 9], colour: [1, .55, .2], face: true, additive: true, alpha: .3 }),
   ]
   for (const c of answer) c.visible = false
   // None of these is worth drawing a second time for the wet deck's mirror.
@@ -515,7 +515,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
       const bob = Math.sin(time*.9)*1
       for (const c of answer) {
         c.visible = blink || state.stop >= 2
-        c.position.y = 15 + bob
+        c.position.y = 23 + bob
       }
       // Lightning: the first a second after you arrive, then every six to nine; a pulse and one echo.
       if (state.stop !== stopWas) { stopWas = state.stop; next = Math.min(next, here + 1) }

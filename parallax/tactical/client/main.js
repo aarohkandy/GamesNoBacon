@@ -148,6 +148,7 @@ async function startStory(opts) {
     await createNightCrew()
     source = opts.camera ? await cameraSource() : createMouseSource()
     if (mine !== attempt) return source.dispose()
+    if (opts.camera) ui.askDone()
     // The title hands throw their light, then the district goes black.
     if (!pageDark()) {
       if (mapId === 'ridge') {
@@ -165,7 +166,6 @@ async function startStory(opts) {
     titleLight(false)
     audio.setVolume(0)
     ui.storyStart()
-    hint('')
     let live = source
     story = { source, camera: opts.camera, paused: false, frames: 0, swap(next) { live.dispose(); live = story.source = next } }
     const replaying = Number.isInteger(opts.place) && opts.place < loadSave(localStorage).place
@@ -175,7 +175,7 @@ async function startStory(opts) {
         update: (dt, now) => live.update(dt, now), fill: hand => live.fill?.(hand), join: on => live.join?.(on),
         get calibration() { return live.calibration }
       },
-      camera: opts.camera, say: ui.say,
+      camera: opts.camera, say: ui.say, note: ui.note, talking: ui.talking,
       // Reduced motion (or reduced flashes): no kick, no hit-stop, no held breath.
       still: () => calmMotion.matches || !!ui.settings.reduceFlashes,
       onReload(place) {
@@ -183,8 +183,10 @@ async function startStory(opts) {
         url.searchParams.set('arena', place.map)
         url.searchParams.set('carry', story?.camera === false || !opts.camera ? 'mouse' : 'camera')
         if (replaying) url.searchParams.set('place', String(PLACES.indexOf(place)))
-        ui.veil(place.card || place.name)
-        location.assign(url)
+        // The card for the coming place, and the same card from the new page's first paint (ui.css, #veil).
+        url.hash = 'veil'
+        ui.placeCard(place, 0)
+        setTimeout(() => location.assign(url), 700)
       },
       // The credits lie over the last picture; the way home starts when they are closed.
       // The ending's set stays up, still, behind the photographs: the town coming back there would build
@@ -247,7 +249,10 @@ async function warmUp(pose) {
   const people = Object.values(PEOPLE).map((look, i) => createPerson(scene, look, { x: pose.x + ahead[0] * 8 + (i - 4) * .5 * ahead[1], z: pose.z + ahead[1] * 8 - (i - 4) * .5 * ahead[0] }))
   const draw = () => renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
   // A few things at a time, so the page never stands still for the seconds the driver needs.
-  await renderer.settle(pose, { all: true, told: part => document.getElementById('arena-load').style.setProperty('--part', part.toFixed(3)) })
+  await renderer.settle(pose, { all: true, told: part => {
+    document.getElementById('arena-load').style.setProperty('--part', part.toFixed(3))
+    loadedTo(.4 + .55 * part)
+  } })
   lap('eachDraw')
   draw()
   lap('firstDraw')
@@ -305,7 +310,7 @@ function endStory(home = true) {
   story.source.dispose()
   story = null
   thrown = false
-  hint('')
+  ui.gesture(null)
   goalLine('')
   crew.reset()
   renderer.world.flash.reset()
@@ -316,49 +321,24 @@ function endStory(home = true) {
   if (home) goHome()
 }
 
-// The mouse needs to be told its buttons once; a hand is told by Iri.
-const HINTS = {
-  release: 'Click. Let it go', prybars: 'Point at them. Hold, then let go',
-  lamp: 'Hold the right mouse button', pia: 'Point at her and press E. Your hand opens slowly'
-}
-const HANDS = { call: 'Hands up, beside your shoulders', fist: 'Close your hand', release: 'Now throw it open, toward the screen' }
-// A hand that has been stuck a while is told what the camera needs to see.
-const CAMERA_HELP = {
-  raise: 'The camera cannot see your hands yet. Hold them up beside your shoulders, in a lit room',
-  fist: 'Close your whole hand, all four fingers in', open: 'Close it first, then open wide, all at once',
-  palm: 'Palm flat toward the camera, fingers up, and hold still', give: 'Close it, then open it slowly toward her'
-}
-const hintLine = document.getElementById('mouse-hint')
 const reticle = document.getElementById('reticle')
 const goalText = document.getElementById('goal')
 function goalLine(text) {
   if (goalText.textContent !== text) goalText.textContent = text
   goalText.hidden = !text
 }
-function hint(text) {
-  hintLine.textContent = text
-  hintLine.hidden = !text
-}
 addEventListener('mousemove', e => { reticle.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' })
 for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', /** @type {MouseEvent} */ (e).buttons > 0))
 
-// Stuck in a lesson: your own hands, while they rest, make the move once and again. They carry no light.
-let showing = 0
-function acting(kind, dt, light) {
-  const busy = h => h.charge || h.shield || h.joined || h.fired
-  if (!kind || busy(light.left) || busy(light.right)) {
-    showing = 0
-    return light
-  }
-  showing += dt
-  const k = (showing % 3.2) / 3.2, ease = x => Math.max(0, Math.min(1, x))
-  const hand = { ...light.right, present: true, landmarks: undefined }
-  if (kind === 'fist') hand.open = 1 - ease((k - .25) / .25)
-  else if (kind === 'open') hand.open = ease((k - .55) / .1)
-  else if (kind === 'palm') hand.shield = k > .3
-  else if (kind === 'give') hand.open = ease((k - .3) / .6)
-  else if (kind === 'join') hand.open = k < .3 ? 1 - k / .3 : ease((k - .6) / .1) // both fists, held, thrown open
-  return { ...light, right: hand, left: kind === 'join' ? { ...light.left, present: true, landmarks: undefined, open: hand.open } : light.left }
+// The camera's own note (hand-help.js). Placing is ui.css; a slow camera is said once, in the corner, then it goes.
+let slowSince = 0
+function tendHelp(now) {
+  const note = document.getElementById('hand-help')
+  if (!note) return
+  const slow = note.textContent.includes('slow')
+  if (slow) slowSince ||= now
+  note.classList.toggle('corner', slow)
+  note.classList.toggle('gone', slow && now - slowSince > 7000)
 }
 
 function storyFrame(dt, now) {
@@ -389,17 +369,16 @@ function storyFrame(dt, now) {
     return
   }
   // The held breath: the rain stands where it is. (Exactly zero would mean "warm up" to flash.js.)
-  renderer.walk(view.pose, view.still ? 1e-5 : dt, acting(view.ghost, dt, view.light))
+  renderer.walk(view.pose, view.still ? 1e-5 : dt, view.light)
   goalLine(view.goal || '')
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
   soundscape.update(renderer.world.camera, dt, crew, story.run.state, view.light)
   voice.listen(view.pose, view.pose.yaw)
   speak(ui.paintStory(voice.clock(dt), view))
-  if (story.run.state.phase === 'intro') hint(ask && (story.camera ? HANDS : HINTS)[ask] || '')
-  if (story.camera && view.ghost) hint(CAMERA_HELP[view.ghost] || '')
-  if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
-  if (view.teach) hint(story.camera ? 'Close both fists together, hold, then open' : 'Hold the left button and Space together, then let go')
+  // The gesture still to be learned: one small picture and one line, until the hands have done it once.
+  ui.gesture(view.ghost, story.camera)
+  if (story.camera) tendHelp(now)
   reticle.hidden = story.camera
   if (++story.frames === 2) ui.veil('')
 }
@@ -825,6 +804,9 @@ function lap(part) {
   trace?.(part)
   lapAt = now
 }
+// Reloading into the next place: its card stays up and its bar is the real loading.
+let coming = null
+const loadedTo = part => coming && ui.placeCard(coming, part)
 async function boot() {
   lap('page')
   settings(ui.settings)
@@ -833,7 +815,12 @@ async function boot() {
   if (mapId !== 'ridge') dropStill()
   let retrying = false
   try {
-    if (new URL(location.href).searchParams.has('carry')) ui.veil('21:14')
+    const arriving = new URL(location.href).searchParams
+    if (arriving.has('carry')) {
+      const next = arriving.has('place') ? Number(arriving.get('place')) : loadSave(localStorage).place
+      coming = PLACES[next] || { id: 'great-lamp', name: 'The great lamp' }
+      loadedTo(.05)
+    }
     // The people start downloading now, while the street is being built. A failure is met below, at crew.ready.
     loadBodies().catch(() => {})
     await loading('Building the street…')
@@ -847,12 +834,15 @@ async function boot() {
     document.getElementById('match-form').inert = false
     lap('street')
     await loading('Waking the people who are out tonight…')
+    loadedTo(.2)
     await createNightCrew()
+    loadedTo(.4)
     lap('people')
     keepLampCount()
     await loading('Lighting the street. This is the longest part.')
     await warmUp(TITLE)
     lap('secondDraw')
+    loadedTo(1)
     // Opening the sound takes a tenth of a second: not in the moment somebody presses start.
     sound ??= soundscape.wrap(createSound())
     sound.prepare?.()
@@ -872,6 +862,7 @@ async function boot() {
       const place = url.searchParams.has('place') ? Number(url.searchParams.get('place')) : undefined
       url.searchParams.delete('carry')
       url.searchParams.delete('place')
+      url.hash = ''
       history.replaceState(null, '', url)
       startStory({ ...ui.settings, camera: carry === 'camera', place }).catch(err => ui.showMenu(err.message))
     }

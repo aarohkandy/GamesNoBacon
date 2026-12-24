@@ -62,6 +62,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
   // Everything that is only there on the campaign's night (never in a match, never in a neighbour's view).
   const stall = new T.Group(), dance = new T.Group()
+  /** @type {any[]} */
+  const keep = []
   stall.name = 'night market'
   dance.name = 'relay club'
   group.add(stall, dance)
@@ -455,6 +457,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     }
     material.customProgramCacheKey = () => key + '-fruit'
     const whole = mesh(stall, g, material)
+    keep.push(whole)
     whole.frustumCulled = false
     whole.name = 'tangerines'
 
@@ -588,7 +591,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
 
   // ---- The club's front, behind the man ----
   const front = pile()
-  let timber = null
+  let timber
   {
     const grain = noise(64, 256, (u, v) => 150 + 60*rand() + 40*Math.sin(u*Math.PI*14 + Math.sin(v*5)*2))
     const slab = (x, y, z, w, h, d, tint) => front.put(new T.BoxGeometry(w, h, d).translate(x, y, z), tint)
@@ -653,7 +656,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     for (let y = centre.y + R + .03, i = 0; y < 6.4; y += .07, i++) front.put(new T.TorusGeometry(.035, .008, 5, 8).rotateY(i % 2 ? Math.PI/2 : 0).scale(1, 1.3, 1).translate(centre.x, y, centre.z), 0x8a8a90)
     front.put(new T.CylinderGeometry(.09, .09, .12, 12).translate(centre.x, centre.y + R + .02, centre.z), 0x6a6a70)
     front.put(new T.SphereGeometry(R*.975, 24, 16).translate(centre.x, centre.y, centre.z), 0x14121a)
-    mesh(dance, front.done(), painted(.55, timber), true)
+    keep.push(mesh(dance, front.done(), painted(.55, /** @type {any} */ (timber)), true))
   }
   const mirror = card({ at: [0, 0, 0] }), mirrorMaterial = /** @type {any} */ (mirror.material)
   {
@@ -927,6 +930,9 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   })
 
   let shown = null
+  // Only the fruit and the club's front throw shadows: every other piece would be drawn a second time for little.
+  for (const g of [stall, dance]) g.traverse(o => { if (!keep.includes(o)) o.castShadow = false })
+
   return {
     show(place) {
       shown = place

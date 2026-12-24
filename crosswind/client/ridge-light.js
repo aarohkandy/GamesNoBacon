@@ -24,9 +24,12 @@ const skylight = (x, y, z) => ({ kind: 'skylight', x, y, z, power: 7, range: 8, 
 const canopies = boxes.filter(b => b.kind === 'canopy')
 function lampsFor(b) {
   if (b.w > 16.5) {
-    return [pendant(-4.7, 3.2, -1.6), pendant(4.9, 3.2, -1.5), pendant(-4.5, 3.2, 4.5), pendant(2.1, 3.2, 5, 15),
-      pendant(-.3, 3.3, .5, 11, 8, oil), stove(-7.05, -3.05, .8),
-      opening(0, 3.05, 6.35), opening(-7.3, 3.05, 5.2), opening(7.3, 3.05, -2.1)]
+    // The middle hall is fought through: a man at the far side has to stand out, so its
+    // lamps are strong enough to light boards, posts and beams, and the snow outside
+    // throws its light in at the three open sides.
+    return [pendant(-4.7, 3.2, -1.6, 28, 12), pendant(4.9, 3.2, -1.5, 28, 12), pendant(-4.5, 3.2, 4.5, 28, 12),
+      pendant(2.1, 3.2, 5, 28, 12), pendant(-.3, 3.3, .5, 22, 10, oil), stove(-7.05, -3.05, .8),
+      opening(0, 2.3, 6.35, 7, 8), opening(-7.3, 2.3, 5.2, 7, 8), opening(7.3, 2.3, -2.1, 7, 8)]
   }
   if (b.w > 10) {
     // The gallery is where men fight for Site B: its lamps are the big ones.

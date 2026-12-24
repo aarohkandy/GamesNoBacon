@@ -36,14 +36,18 @@ export const LOOKS = Object.freeze({
   'tram-9': { b: [1.48, .09, 3] },
   balloon: { a: [-.04, .09] },
   flares: { b: [2.85, .09, 3] },
-  'boat-hung': { a: [0, .09] },
+  'boat-hung': { a: [0, .09], first: { a: [0, .42] } },
   'troop-train': { b: [3.07, .09, 4] },
   'fallen-face': { a: [-.06, .09] },
   'big-banner': { a: [.14, .09], b: [2.69, .09, 3] },
   'red-eight': { a: [1.21, .09, 3], b: [2.26, .09, 1] },
   'mail-plane': { a: [-.3, .09], b: [3.06, .09, 4] }
 })
-export const lookFor = (ids, team) => LOOKS[ids?.[0]]?.[team] ?? null
+// `first` is used only as the night opens, with the stores open and nobody able to shoot yet.
+export const lookFor = (ids, team, round) => {
+  const row = LOOKS[ids?.[0]]
+  return (round === 1 ? row?.first?.[team] : null) ?? row?.[team] ?? null
+}
 
 /** The ids standing on night `index`. */
 export const landmarksFor = (save, index = save.match) => [...NIGHTS[index] ?? []]

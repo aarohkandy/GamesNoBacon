@@ -12,7 +12,9 @@ const len = a => Math.hypot(...a);
 
 test('every hand-set camera stands in for a note the script still has', () => {
   for (const [id, byWhen] of Object.entries(moves)) for (const [when, m] of Object.entries(byWhen)) {
-    assert.ok(node(id).stage.some(text => text.split(' | ')[0] === when), id + ' ' + when);
+    // a wheelhouse or ward picture (`in`) is also played on a line, or a choice, with no note of its own (camera.js)
+    assert.ok(node(id).stage.some(text => text.split(' | ')[0] === when)
+      || m.in && (when === 'choice' || Number(when) < node(id).lines.length), id + ' ' + when);
     for (const end of [m.from, m.to]) assert.ok([...end.p, ...end.at].every(Number.isFinite) && len(sub(end.at, end.p)) > .3, id);
     assert.ok(m.fov >= 9 && m.fov <= 50 && m.secs > 0, id);
   }

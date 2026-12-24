@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { OPENINGS, LENGTH, MORNING, CAST, flight, tramAt, story } from '../client/story.js'
 import * as Morning from '../client/nights/Morning.js'
+import { TRAM } from '../client/nights/Tuesday.js'
+import { FALL } from '../client/nights/Sunday.js'
 import { MATCHES, VERDICTS, newSave } from '../shared/campaign.js'
 import { NIGHTS, QUICK_LANDMARKS, lookFor } from '../shared/landmarks.js'
 import * as storm from '../shared/storm.js'
@@ -16,13 +18,14 @@ const inside = (boxes, p, margin) => boxes.find(b => Math.abs(p.x - b.x) < b.w /
 
 // Every start a player can open a night on: the side's first place, or the one LOOKS moves him to.
 function starts(map, ids, team) {
-  const look = lookFor(ids, team), spawn = MAPS[map].spawns[team][look?.[2] ?? 0]
+  // Round 1's look: where the server has turned him as the shot comes down.
+  const look = lookFor(ids, team, 1), spawn = MAPS[map].spawns[team][look?.[2] ?? 0]
   return { x: spawn.x, z: spawn.z, yaw: look?.[0] ?? spawn.yaw, pitch: look?.[1] ?? 0 }
 }
 const openings = () => [
   ...MATCHES.map((m, i) => ({ name: m.day, map: m.map, shot: OPENINGS[m.day], length: LENGTH.night, at: starts(m.map, NIGHTS[i], m.side === 'attack' ? 'a' : 'b') })),
   ...Object.entries(QUICK_LANDMARKS).flatMap(([map, ids]) => ['a', 'b'].map(team =>
-    ({ name: 'quick ' + map + ' ' + team, map, shot: OPENINGS.quick[map], length: LENGTH.quick, at: starts(map, ids, team) })))
+    ({ name: 'quick ' + map + ' ' + team, map, shot: OPENINGS.quick[map][team], length: LENGTH.quick, at: starts(map, ids, team) })))
 ]
 
 test('every night and every quick map has an opening that ends exactly in the player\'s eyes', () => {
@@ -49,6 +52,29 @@ test('no opening flies through a wall, a crate or the ground', () => {
       assert.ok(!hit, `${name} at ${k.toFixed(2)} s is inside a ${hit?.kind} at ${position.toArray().map(n => n.toFixed(1))}`)
       if (last) assert.ok(position.distanceTo(last) < .9, `${name} moves ${position.distanceTo(last).toFixed(1)} m in one frame`)
       last = position.clone()
+    }
+  }
+})
+
+// The shared data says which way the player is turned to see the night's thing (LOOKS), and two
+// night files say where theirs stands. A moved landmark fails here by the night's name.
+test('every opening is aimed at its night\'s landmark', () => {
+  const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+  const bearing = (from, x, z) => Math.atan2(from.x - x, from.z - z)
+  for (const { name, shot, at } of openings()) {
+    const off = turn(bearing(at, shot.at[0], shot.at[2]), at.yaw)
+    assert.ok(off < .6, `${name}: the shot looks ${off.toFixed(2)} rad away from where the player is turned. Has its landmark moved?`)
+  }
+  for (const [name, mark] of [['Tuesday', TRAM], ['Sunday', FALL]]) {
+    assert.ok(mark, name + ': its night file no longer says where the landmark is')
+    for (const [x, y, z] of [OPENINGS[name].from, OPENINGS[name].to]) {
+      const camera = new THREE.PerspectiveCamera(OPENINGS[name].fov, 16 / 9)
+      camera.position.set(x, y, z)
+      camera.lookAt(...OPENINGS[name].at)
+      camera.updateMatrixWorld()
+      const seen = new THREE.Vector3(mark.x, mark.y, mark.z).project(camera)
+      assert.ok(Math.abs(seen.x) < .9 && Math.abs(seen.y) < .9 && seen.z < 1,
+        `${name}: its landmark at ${[mark.x, mark.y, mark.z]} is out of the frame (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)}). Aim OPENINGS.${name} again.`)
     }
   }
 })

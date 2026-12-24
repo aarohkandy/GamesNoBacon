@@ -21,6 +21,7 @@ import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
+import { clockCard } from './clock-card.js';
 import { bindPad, choiceForKey, dynamic, icon, layoutChoices, lineSeconds, mark, num, offered, speakerColour,
   storyDefault, timeLimit, tool } from './ui.js';
 import { dialogueId } from './dialogue-id.js';
@@ -108,6 +109,13 @@ try {
   console.error(error);
 }
 const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'});
+// a change of place: the film calls this while it builds (clock-card.js)
+film.card = until => clockCard({time:game.node.time, place:game.node.place, until,
+  // what she has done, newest first, for a long wait
+  did:game.history.reverse().flatMap(({id, choice}) => {
+    const node = byId.get(id), made = node.choices.find(c => c.id === choice);
+    return made && consequence(node, made) || [];
+  })});
 // the night's pieces, which run between the story's lines (src/night)
 const night = createNight({game:() => game, film, voice, sound, catalog:voiceCatalog, voiced, prefs, screen, app,
   volume:() => prefs.muted ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100,
@@ -299,6 +307,15 @@ function header() {
     </div>
     <button class="pause-mark" data-do="pause" title="Pause (Esc)" aria-label="Pause (Esc)"><i></i><i></i></button>`;
 }
+// Everything a chapter can still show from here, nearest first.
+function chapterFrom(node) {
+  const list = [node], seen = new Set([node.id]);
+  for (let i = 0; i < list.length; i++) for (const {to} of list[i].choices ?? []) {
+    const next = byId.get(to);
+    if (next && next.chapter === node.chapter && !seen.has(to)) { seen.add(to); list.push(next); }
+  }
+  return list;
+}
 // The night's branching so far, at the end of a chapter: what was taken, what was not, and a way back.
 function chapterEnd(finished) {
   clearView();
@@ -307,7 +324,7 @@ function chapterEnd(finished) {
   echo.classList.remove('visible');
   film.setPaused(true);
   // the game stands at the next chapter already: its first place is built while the chart is read
-  film.preload?.([game.node]);
+  film.preload?.(film.places?.(chapterFrom(game.node)) ?? [game.node]);
   sound.cue('open');
   const token = renderCount;
   const onward = () => { if (token === renderCount) render(true); };
@@ -319,7 +336,7 @@ function chapterEnd(finished) {
 function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
 }
-let warming = null, placesBuilt = 0;
+let warming = null, placesBuilt = 0, warmingMax = 1;
 function warmedBefore() {
   try { return Boolean(localStorage.getItem('afterlight.warmed')); } catch { return false; }
 }
@@ -341,16 +358,17 @@ function menu() {
     // Only the title's quay and the first place needed stand between the player and Begin; a finished
     // story needs just the quay, and its ending is built while the title is up.
     const continues = hasStory && !game.ended, ended = hasStory && game.ended;
-    const needed = ended ? ['quay'] : continues ? [game.node, 'quay'] : [byId.get('returns'), 'quay', 'kitchen'];
+    const needed = ended ? ['quay'] : [...film.places?.(chapterFrom(continues ? game.node : byId.get('returns'))) ?? [], 'quay'];
+    warmingMax = needed.length;
     Promise.race([film.preload?.(needed, done => {
       const bar = /** @type {HTMLProgressElement|null} */ (screen.querySelector('.warming progress'));
       placesBuilt = done;
       if (bar) bar.value = done;
-    }, onTitle, !ended), new Promise(done => setTimeout(done, 90000))]).then(() => {
+    }, () => true, !ended), new Promise(done => setTimeout(done, 90000))]).then(() => {
       warming = false;
       gate();
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
-      if (!continues) film.preload?.(ended ? [game.node] : ['wheelhouse'], null, onTitle);
+      if (ended) film.preload?.([game.node], null, onTitle);
     });
   }
   header();
@@ -367,7 +385,7 @@ function menu() {
     ${menuItem('settings','Settings')}
     ${menuItem('credits','Credits')}
     </nav>
-    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="${hasStory ? (game.ended ? 1 : 2) : 3}" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
+    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="${warmingMax}" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
     ${invalidSave ? '<div class="bad-save">This save can’t be read. Choose New story to reset it.</div>' : ''}
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
   gate();

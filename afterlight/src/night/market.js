@@ -265,6 +265,8 @@ async function run(ctx) {
     .then(g => { suitcase = g.scene; }).catch(error => console.warn('Afterlight suitcase missing', error));
 
   const people = {}; // fishwife, old woman, girl, man, sil
+  let sunk = 0;      // how far the old woman is let down onto her crate
+  const crowd = [], moved = new Set(), spot = new T.Vector3();
   const tray = fishTray(shop), coin = tallyCoin(shop), board = slate(shop), cart = piano(shop);
   const caseGroup = new T.Group();
   const heading = new T.Vector3();
@@ -349,13 +351,14 @@ async function run(ctx) {
       Object.assign(people, {fish:set.actors.nurse, old:set.actors.woman, girl:set.actors.girl, man:set.actors.keeper, sil:set.actors.sil});
 
       // the crowd makes room where these five are
-      const spot = new T.Vector3();
       const keepClear = [OLD, GIRL, MAN, SIL, FISH_AFTER, [2.3, -.5], [-.6, -.2], [-.5, -2.0], [.9, -2.1], [-1, -2.7], [-.8, -2.3]];
       set.data.group.traverse(o => {
         if (o.name !== 'crowd' || !o.visible) return;
+        crowd.push(o);
         o.getWorldPosition(spot);
-        if (keepClear.some(([x, z]) => Math.hypot(spot.x - x, spot.z - z) < .6)) { o.visible = false; room.onEnd(() => { o.visible = true; }); }
+        if (keepClear.some(([x, z]) => Math.hypot(spot.x - x, spot.z - z) < .6)) { crowd.pop(); o.visible = false; room.onEnd(() => { o.visible = true; }); }
       });
+      room.onEnd(() => moved.forEach(o => { o.visible = true; }));
 
       // what is put into the room
       const put = (object, x, y, z, yaw = 0) => { object.position.set(x, y, z); object.rotation.y = yaw; ctx.add(object, set.scene); return object; };
@@ -394,16 +397,17 @@ async function run(ctx) {
       room.onEnd(() => { for (const actor of Object.values(people)) for (const hand of ['left', 'right']) actor?.person.reach(hand, null); });
       people.man?.person.reach('right', CASE.clone().add(V(-.1, .41, -.02)), .9);
       people.man?.person.reach('left', CASE.clone().add(V(.15, .34, -.07)), .9);
-      // her crate goes where her hips are, so that she sits on it and not through it
+      // she sits: her hips go to the top of the crate and the crate under them (the clip is seated on nothing)
       const her = people.old;
       if (her) {
         her.person.update(1.5);
         her.root.updateMatrixWorld(true);
         const hips = her.person.bones['Bip01 Pelvis']?.getWorldPosition(new T.Vector3());
-        if (hips && hips.y < .8) {
+        if (hips) {
+          sunk = -Math.max(0, Math.min(.55, hips.y - set.floor - .56));
+          her.root.position.y = set.floor + sunk;
           seat.position.set(hips.x, 0, hips.z);
-          seat.scale.y = Math.max(.4, (hips.y - .1) / .46);
-        } else seat.position.set(OLD[0] - Math.sin(her.root.rotation.y) * .34, 0, OLD[1] - Math.cos(her.root.rotation.y) * .34);
+        }
       }
       await warm(ctx, set);
 
@@ -465,6 +469,12 @@ async function run(ctx) {
     },
 
     tick(dt, room) {
+      for (const figure of crowd) {
+        figure.getWorldPosition(spot);
+        const close = Object.values(people).some(a => a && Math.hypot(a.root.position.x - spot.x, a.root.position.z - spot.z) < .7);
+        if (close && figure.visible) { figure.visible = false; moved.add(figure); }
+        else if (!close && moved.delete(figure)) figure.visible = true;
+      }
       const near = (actor, range) => actor && room.now.p.distanceTo(actor.root.position.clone().setY(1.5)) < range;
       if (near(people.old, 3.2)) room.look(people.old, 'me');
       if (near(people.sil, 1.9)) room.look(people.sil, 'me'); else room.look(people.sil, [-.2, 3.2, -4]);
@@ -496,19 +506,22 @@ async function run(ctx) {
         room.reach(offer, {grip:'open', curl:.15, from:[1.4, -1.6]});
         let up = false;
         await room.hold('Give her your arm', {seconds:1.5, onProgress:p => {
+          // up off the crate
+          if (her && p > .6) her.root.position.y = room.set.floor + sunk * (1 - ease((p - .6) / .4));
           her?.person.reach('left', offer, Math.min(1, p * 1.6));
           her?.person.reach('right', offer.clone().add(V(.04, -.02, -.02)), p);
           room.reach(offer.clone().add(V(0, p * .1, 0)), {grip:'grip', curl:.2 + p * .5, from:[1.4, -1.6]});
           if (p > .6 && !up) { up = true; her?.play('idle'); }
         }});
         if (!up) her?.play('idle');
+        if (her) her.root.position.y = room.set.floor;
         ctx.cue('splash');
         // up the floor together, her weight on your arm
         const from = her ? her.root.position.clone() : V(OLD[0], 0, OLD[1]), to = V(1.35, from.y, -2.95);
         face(her, to);
         her?.play('walk_slow');
         const eyeFrom = room.now.p.clone(), lookFrom = room.now.look.clone();
-        let t = 0, on = true;
+        let t = ctx.reducedMotion ? 1 : 0, on = true; // reduced motion: you are simply there
         const off = ctx.frame(dt => {
           if (!on) return;
           t = Math.min(1, t + dt / 6);
@@ -586,8 +599,8 @@ async function run(ctx) {
       }},
       {id:'case', label:'A man and his case', at:[CASE.x - .02, 1.05, CASE.z + .06], async run(room) {
         const man = people.man;
-        await room.walk({pos:[CASE.x - .95, 1.56, CASE.z + .9], look:[CASE.x + .02, 1.04, CASE.z + .06], fov:42});
-        room.lamp(CASE.clone().add(V(0, .55, .08)), 1.2);
+        await room.walk({pos:[CASE.x - 1.12, 1.52, CASE.z - .34], look:[CASE.x, 1.06, CASE.z + .2], fov:44});
+        room.lamp(CASE.clone().add(V(0, .6, .2)), 1.7, .65);
         await room.say('w4');
         man?.play('idle');
         face(man, room.now.p);
@@ -645,7 +658,7 @@ async function run(ctx) {
         await room.walk({pos:[on.x - 1.3, 1.55, on.z + .9], look:[OLD[0] + .7, 1.05, OLD[1] + .4], fov:40}, 1);
         await room.say('n5', {as:'woman'});
       }},
-      {id:'bell', label:'The bell rope', at:[BELL.x, 1.55, BELL.z], shot:{pos:[-.3, 1.55, -1.7], look:[-1.1, 1.98, -3.05], fov:42},
+      {id:'bell', label:'The bell rope', at:[BELL.x, 1.55, BELL.z], shot:{pos:[-.3, 1.55, -1.7], look:[-1.1, 1.74, -3.05], fov:46},
         verb:'look', write:{text:'PULL BELL,\nGATES OPEN', by:'and the roof post beside it is split'}},
     ],
     asks:[

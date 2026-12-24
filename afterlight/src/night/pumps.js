@@ -1,6 +1,6 @@
 // The pump room and the count (PLAN.md 4.6). Teo has slept beside his mother's wheel since October. Mara holds
 // it while he shakes out a cramp, finds how long he has been down here, and learns the one thing he can teach her.
-// A place (question, things, asks, way out) kept in this file: the engine in place.js can take the data over.
+// Three parts: the two of them at the wheel (the hold), the room through her eyes (place.js), the count.
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -152,7 +152,6 @@ function dress(ctx, set, played) {
   cloth.wrapS = cloth.wrapT = T.RepeatWrapping;
   const blanket = std({map:cloth, roughness:1, side:T.DoubleSide});
   const ticking = std({color:0x5c5546, roughness:1});
-  const coat = std({color:0x24282b, roughness:.92});
 
   // his bed: a mattress pad half under the bench, a blanket thrown back, his coat rolled for a pillow
   const bed = new T.Group();
@@ -232,9 +231,12 @@ function dress(ctx, set, played) {
 
   // the jar: her deposit
   const jar = new T.Group();
-  jar.position.set(-2.16, .86, -.36);
+  jar.position.set(-2.16, .97, -.36);                           // its middle: it turns about that in her hand
   jar.rotation.y = Math.PI * .92;                              // the label is at the back until she turns it
   root.add(jar);
+  const glassware = new T.Group();
+  glassware.position.y = -.11;
+  jar.add(glassware);
   const coins = new T.InstancedMesh(own(new T.CylinderGeometry(.017, .017, .0045, 14)), std({color:0xb18a4a, metalness:.8, roughness:.38}), 130);
   const m = new T.Matrix4(), q = new T.Quaternion(), one = V(1, 1, 1), where = V(0, 0, 0);
   for (let i = 0; i < coins.count; i++) {
@@ -242,10 +244,10 @@ function dress(ctx, set, played) {
     q.setFromEuler(new T.Euler(((i * 11 % 9) - 4) * .09, 0, ((i * 5 % 7) - 3) * .11));
     coins.setMatrixAt(i, m.compose(where.set(Math.cos(a) * rr, .006 + i * .00085, Math.sin(a) * rr), q, one));
   }
-  jar.add(coins);
+  glassware.add(coins);
   const jarShape = [[0, 0], [.076, 0], [.083, .012], [.083, .17], [.064, .192], [.062, .218], [.068, .222], [.06, .222]].map(p => new T.Vector2(...p));
-  mesh(new T.LatheGeometry(jarShape, 40), std({color:0xbfd6d0, transparent:true, opacity:.2, roughness:.04, metalness:.1, depthWrite:false, side:T.DoubleSide}), jar);
-  mesh(new T.CylinderGeometry(.0845, .0845, .085, 32, 1, true, -.95, 1.9), std({map:tex(label()), roughness:.85, side:T.DoubleSide}), jar, [0, .095, 0]);
+  mesh(new T.LatheGeometry(jarShape, 40), std({color:0xbfd6d0, transparent:true, opacity:.2, roughness:.04, metalness:.1, depthWrite:false, side:T.DoubleSide}), glassware);
+  mesh(new T.CylinderGeometry(.0845, .0845, .085, 32, 1, true, -.95, 1.9), std({map:tex(label()), roughness:.85, side:T.DoubleSide}), glassware, [0, .095, 0]);
 
   // the gate board, on its stand
   const board = new T.Group();
@@ -557,7 +559,7 @@ function room(ctx, {art, teo, stand, played}) {
           await at.walk({pos:[-1.98, 1.3, .34], look:[-2.18, .98, -.37], fov:32});
           at.lamp([-2.16, 1, -.36], 1.2);
           await at.say('p2');
-          await at.turnOver(art.jar, {near:.62, radius:.08, faceUp:[0, Math.PI * .92, 0]});
+          await at.turnOver(art.jar, {near:.66, radius:.11, faceUp:[0, Math.PI * .92, 0]});
           await at.say('p3');
         }},
       {id:'board', label:'Gate board', at:art.board.clone(), shot:{pos:[-2.72, 1.42, .34], look:[-3.5, 1.24, -.78], fov:38},

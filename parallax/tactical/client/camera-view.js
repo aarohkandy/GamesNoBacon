@@ -192,6 +192,8 @@ const STYLE = `
 #cam-mirror.lost .why{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);width:max-content;max-width:min(88vw,620px);padding:16px 28px;text-align:center;font-size:clamp(20px,2vw,28px);border:1px solid rgb(${AMBER})}
 #cam-mirror .why.on{opacity:1}
 #cam-mirror.away canvas{opacity:.3}
+/* the pause menu has its own words where the mirror sits */
+body:has(#story-pause:not([hidden])) #cam-mirror{display:none}
 #cam-mirror .why i{height:6px;background:#f4efe322;border-radius:2px;overflow:hidden}
 #cam-mirror .why b{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER})}
 @media (max-height:520px){#cam-mirror{bottom:8px}}

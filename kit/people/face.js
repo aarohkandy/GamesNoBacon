@@ -55,6 +55,11 @@ const at = (a, f) => {
   return a[i] + (a[j] - a[i]) * (f - i);
 };
 
+// A blink, t seconds in: shut fast, hardly held, opening slower and easing to rest. 0.16 s in all.
+const SHUT = .05, HELD = .015, OPEN = .095, BLINK = SHUT + HELD + OPEN;
+const lidAt = t => t <= 0 || t >= BLINK ? 0 : t < SHUT ? (t / SHUT) ** 2 * (3 - 2 * t / SHUT)
+  : t < SHUT + HELD ? 1 : (1 - (t - SHUT - HELD) / OPEN) ** 2;
+
 export function createFace(person, rand) {
   const slots = [];
   for (const mesh of person.morphs) {
@@ -72,12 +77,17 @@ export function createFace(person, rand) {
   ARKIT.forEach((n, i) => { side[i] = n.endsWith('Left') ? 1 + tilt : n.endsWith('Right') ? 1 - tilt : 1; });
 
   let moodRate = 2.2, mode = 'say', track = null, clock = null, wasTime = 0, speechW = 0;
-  let blinkAt = .6 + rand() * 3, blinkT = -1, again = false;
+  let blinkAt = .6 + rand() * 3, blinkT = -1, again = false, depth = 1, after = 0, spoke = false;
   let microT = 0, microId = ID.browInnerUp, microW = 0, microNext = 2 + rand() * 4;
   let t = rand() * 100;
   const curves = new Float32Array(N), known = [];
   const motion = { pitch: 0, yaw: 0, roll: 0, gazeX: 0, gazeY: 0, breath: 0 };
-  const out = { motion, speaking: 0, blink: 0 };
+  // shown: the take's motion, plus the little roll of the eyeball under a closed lid
+  const shown = { ...motion };
+  const out = { motion: shown, speaking: 0, blink: 0 };
+  const skew = (rand() < .5 ? -1 : 1) * (.005 + rand() * .005); // one lid leads the other by 5 to 10 ms
+  // about one blink in five does not quite close
+  const startBlink = () => { blinkT = 0; depth = rand() < .18 ? .55 + rand() * .25 : .97 + rand() * .03; };
 
   const set = (id, v) => { if (v > now[id]) now[id] = v; };
   return {
@@ -95,7 +105,7 @@ export function createFace(person, rand) {
       known.length = 0;
       if (track) for (const k in track.ch) if (ID[k] !== undefined) known.push(ID[k], track.ch[k]);
     },
-    blinkNow() { if (blinkT < 0) blinkT = 0; },
+    blinkNow() { if (blinkT < 0) startBlink(); },
     // gaze: {yaw, pitch} of the eyes inside the head (radians, + is the person's left / up); dead: the face goes slack
     update(dt, gaze, dead, strain) {
       t += dt;
@@ -157,17 +167,37 @@ export function createFace(person, rand) {
         motion[key] += (v - motion[key]) * (1 - Math.exp(-(key.startsWith('gaze') ? 40 : 12) * dt));
       }
 
-      // blinks: fast shut, slower open, sometimes twice
-      blinkAt -= dt;
-      if (blinkAt <= 0 && blinkT < 0 && !(track?.perf && live && mode === 'say')) { blinkT = 0; blinkAt = 1.6 + rand() * 4.2; again = rand() < .12; }
-      let lid = 0;
+      // blinks. People blink as they finish what they are saying, seldom while they listen hard, sometimes twice
+      if (spoke && !live && mode === 'say' && rand() < .7) blinkAt = Math.min(blinkAt, .12);
+      spoke = live;
+      blinkAt -= dt * (mode === 'listen' && live ? .4 : 1);
+      if (blinkAt <= 0 && blinkT < 0 && !(track?.perf && live && mode === 'say')) {
+        startBlink();
+        blinkAt = 1.6 + rand() * 4.2; again = rand() < .12;
+      }
+      let lidL = blinkCurve, lidR = blinkCurve;
       if (blinkT >= 0) {
         blinkT += dt;
-        lid = blinkT < .07 ? blinkT / .07 : Math.max(0, 1 - (blinkT - .07) / .13);
-        if (blinkT > .2) { blinkT = again ? 0 : -1; again = false; }
+        lidL = Math.max(lidL, lidAt(blinkT - Math.max(0, skew)) * depth);
+        lidR = Math.max(lidR, lidAt(blinkT - Math.max(0, -skew)) * depth);
+        if (blinkT > BLINK + Math.abs(skew)) {
+          blinkT = -1;
+          if (again) { blinkAt = .06 + rand() * .06; again = false; }
+        }
       }
-      lid = Math.max(lid, blinkCurve);
+      const lid = Math.max(lidL, lidR);
       out.blink = lid;
+      // the skin round the eye goes with the lid, a little behind it: lower lid in and up, cheek tight, brow down
+      // a hair. (Under GAIN these come to about .12 of each shape.)
+      after += (lid - after) * (1 - Math.exp(-dt / .022));
+      if (after > .001) for (const side_ of ['Left', 'Right']) {
+        for (const [name, k] of [['eyeSquint', .13], ['cheekSquint', .1], ['browDown', .07]]) {
+          const id = ID[name + side_];
+          now[id] = Math.min(1, now[id] + k * after);
+        }
+      }
+      Object.assign(shown, motion);
+      shown.gazeY -= .09 * after; // the eyeball turns down under the closed lid
 
       // eyes: lids follow the gaze
       if (gaze) {
@@ -185,7 +215,10 @@ export function createFace(person, rand) {
       if (dead) {
         now.fill(0);
         now[ID.jawOpen] = .16; now[ID.eyeBlinkLeft] = .82; now[ID.eyeBlinkRight] = .88; now[ID.browInnerUp] = .15;
-      } else for (const id of [ID.eyeBlinkLeft, ID.eyeBlinkRight]) now[id] = now[id] + (1 - now[id]) * lid;
+      } else {
+        now[ID.eyeBlinkLeft] += (1 - now[ID.eyeBlinkLeft]) * lidL;
+        now[ID.eyeBlinkRight] += (1 - now[ID.eyeBlinkRight]) * lidR;
+      }
 
       for (let s = 0; s < slots.length; s++) {
         const { mesh, map } = slots[s], inf = mesh.morphTargetInfluences;

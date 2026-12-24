@@ -22,8 +22,10 @@ export function keepSil(set, next) {
   toCamera.y = 0;
   if (Math.abs(seen.x) > 1.05 || Math.abs(seen.y) > 1.1 || seen.z <= 0 || size < .1 || toCamera.normalize().dot(ahead) < .2) return;
 
-  // a picture of Mara keeps Mara: Sil steps out of it rather than taking it over
-  if (next.on === 'mara' && next.second !== 'sil' && !/two|wide/.test(next.kind)) { sil.root.visible = false; return; }
+  // a picture of Mara keeps Mara: Sil steps out of it rather than taking it over. While Mara speaks it is always hers,
+  // and while Sil speaks she is never taken out (camera.js sets next.speaker)
+  if (next.speaker === 'mara' && mara?.root.visible) { sil.root.visible = false; return; }
+  if (next.on === 'mara' && next.speaker !== 'sil' && next.second !== 'sil' && !/two|wide/.test(next.kind)) { sil.root.visible = false; return; }
 
   const turn = (now, to) => now.clone().applyAxisAngle(UP, to);
   const hers = next.on === 'sil';
@@ -41,7 +43,7 @@ export function keepSil(set, next) {
       jar: head.clone().addScaledVector(turn(out, -Math.sign(side) * .87), .36).addScaledVector(UP, -.135)
     });
     if (mara) mara.root.visible = false;
-  } else if (hers || !mara?.root.visible || /cu|tight|choose|ots|insert|low/.test(next.kind)) {
+  } else if (hers || next.speaker || !mara?.root.visible || /cu|tight|choose|ots|insert|low/.test(next.kind)) { // a line is never said by two backs
     // profile, nearly a silhouette, the lamp past her face
     const across = turn(ahead, Math.PI / 2);
     if (across.z > 0) across.negate();

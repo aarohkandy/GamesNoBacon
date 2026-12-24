@@ -25,6 +25,8 @@ import { FRONT_SPEED } from './light-events.js'
 
 const WINDUP = 1.2, GAP = .8, MAX = 4, SIT = 4, FADE = 1, STAY = 6
 export const STAND = 3
+// Nobody ever stands nearer to the eye than this.
+export const NEAREST = 1.5
 const GLINT = .8 // seconds of warning before a blow
 const RANK = { spark: 1, lance: 2, full: 3, big: 4 }
 // speed m/s, reach = where the attack starts, needs = weakest tier that stops them.
@@ -77,8 +79,17 @@ const POSES = {
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lured: { armR: [[-.2, -.9, .35], [.85, .25, .5]], spine: [0, .97, .22], head: [0, .96, .28] },
-  lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
+  lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] },
+  // Down with it for a while, nobody stays one statue: the coal out in one hand with the other arm along a knee, or
+  // both hands held out over it.
+  one: { armR: [[-.26, -.84, .47], [.22, .05, .97]], armL: [[.3, -.82, .48], [-.12, -.55, .83]], spine: [0, .97, .22], head: [0, .94, .34], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  warm: { armR: [[-.22, -.7, .68], [.3, -.2, .93]], armL: [[.22, -.7, .68], [-.3, -.2, .93]], spine: [0, .88, .47], head: [0, .9, .42], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  // Up again and out of the road, the coal held in front.
+  going: { armR: [[-.2, -.9, .38], [.2, -.05, .98]], spine: [0, .98, .18], head: [0, .97, .25] },
+  standing: { armR: [[-.2, -.9, .42], [.55, .1, .83]], armL: [[.2, -.9, .42], [-.55, .1, .83]], spine: [0, 1, .06], head: [0, .98, .18] }
 }
+// Each one's own number, 0..1, so no two move on the same beat.
+const own = m => m.id * .6180339 % 1
 
 const heading = (x, z) => Math.atan2(x, z)
 const turnTo = (a, b, step) => a + Math.max(-step, Math.min(step, Math.atan2(Math.sin(b - a), Math.cos(b - a))))
@@ -204,6 +215,21 @@ export function createCrew(scene, _flash) {
     events.push({ type: 'struck', id: m.id, kind: m.kind, big: m.big, x: m.x, z: m.z })
   }
 
+  // Somewhere to put their eyes while they sit: the coal, you, whoever is beside them, the dark. Each in their own time.
+  function glance(m) {
+    const h = own(m), beat = Math.floor((clock + h * 17) / (2.6 + h * 2.2))
+    const to = (beat * 7 + m.id * 3) % 5
+    if (to === 0 || to === 3) return m.coal ? m.coal.position : null
+    if (to === 1) return gazeAt.set(eye.x, eye.y, eye.z)
+    if (to === 2) {
+      let near = null, best = 5
+      for (const o of members) { const d = o === m ? 9 : Math.hypot(o.x - m.x, o.z - m.z); if (d < best) { best = d; near = o } }
+      if (near) return near.body.head(m.gaze ??= new THREE.Vector3())
+    }
+    const turn = m.body.group.rotation.y + (beat % 2 ? 1 : -1) * (.8 + h * .5)
+    return (m.gaze ??= new THREE.Vector3()).set(m.x + Math.sin(turn) * 3, 1.1 + h * .5, m.z + Math.cos(turn) * 3)
+  }
+
   // What the face is doing. Eyes find the player by themselves inside 8 m (crew-body).
   function express(m) {
     const e = m.body.expression, t = m.t
@@ -215,13 +241,16 @@ export function createCrew(scene, _flash) {
       e.blink = t < 2.5 ? 1 : Math.max(t > 2.75 && t < 2.9 ? 1 : 0, 0)
       e.brow = t < 2.5 ? -.8 : .45
       e.mouth = t < .5 ? .5 * (1 - t * 2) : .06
-      // Down into what they are holding first; later up at you.
-      if (t > 2.5 && m.coal) e.look = t < 4.5 ? m.coal.position : gazeAt.set(eye.x, eye.y, eye.z)
+      // Down into what they are holding first; later up at you, and then wherever their own mind goes.
+      if (t > 2.5 && m.coal) e.look = t < 4.5 ? m.coal.position : t < 6.5 ? gazeAt.set(eye.x, eye.y, eye.z) : glance(m)
+      if (t > 6.5) { const h = own(m); e.blink = (clock + h * 9) % (2.7 + h * 2) < .14 ? 1 : 0; e.brow = .2 }
     } else if (m.state === 'lit') {
       // Their eyes go to the light in your hand first, then to you. One blink between.
       const toPlayer = Math.atan2(eye.x - m.x, eye.z - m.z)
       if (t < 1.1) e.look = hand.set(eye.x - Math.cos(toPlayer) * .25, eye.y - .6, eye.z + Math.sin(toPlayer) * .25)
-      e.blink = t > 1.15 && t < 1.32 ? 1 : 0
+      const h = own(m)
+      e.blink = t > 1.15 && t < 1.32 || t > 5 && (clock + h * 9) % (2.7 + h * 2) < .14 ? 1 : 0
+      if (t > 5) e.look = glance(m)
       e.brow = t < 1.3 ? .7 : .2
       e.mouth = t < 1.3 ? .1 : 0
     } else if (m.state === 'lured') { e.brow = .4; e.look = gazeAt.set(eye.x, eye.y, eye.z) }
@@ -235,22 +264,27 @@ export function createCrew(scene, _flash) {
     for (const m of members) {
       if (!(m.state === 'lit' || m.state === 'stopped' && m.t > 2.1)) continue
       if (!m.coal) { m.coal = ember.clone(); m.coal.visible = true; m.glow = 0; root.add(m.coal) }
-      ;(m.body.cup || m.body.hand)(m.coal.position)
-      m.coal.position.y += .035
+      // In the two hands; walking or held out, in the right one; hands spread, just under between them.
+      ;(m.hold === 'one' || m.going ? m.body.hand : m.body.cup || m.body.hand)(m.coal.position)
+      m.coal.position.y += m.hold === 'warm' ? -.05 : .035
+      // A child's is a third as bright: her face is the thing to see, not the cup.
+      const small = m.look === 'child' ? .33 : 1
       // It catches: nothing, then a flare over the steady flame, then breathing.
       m.glow = Math.min(1, m.glow + dt * 1.6)
       const flicker = 1 + .12 * Math.sin(clock * 11 + m.id) * Math.sin(clock * 7 + m.id * 3)
       const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
-      m.coal.scale.set(m.glow, m.glow * flicker * flare, m.glow)
-      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .15 * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
-      // A little toward the front of them, or the chin hides the face from its own light.
-      const yaw = m.body.group.rotation.y
-      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * .09, m.coal.position.y + .06, m.coal.position.z + Math.cos(yaw) * .09, power)
+      const size = m.glow * (small < 1 ? .65 : .9)
+      m.coal.scale.set(size, size * flicker * flare, size)
+      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .12 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
+      // A little in front, or the chin hides the face from its own light, and off to one side, so the flame models it:
+      // one cheek warm, the other left to the night.
+      const yaw = m.body.group.rotation.y, side = m.id % 2 ? .15 : -.15
+      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * .08 + Math.cos(yaw) * side, m.coal.position.y + .08, m.coal.position.z + Math.cos(yaw) * .08 - Math.sin(yaw) * side, power)
       if (far < best) { best = far; nearest = m }
     }
     while (lit < coals.length) coals[lit++].w = 0
     if (nearest) spill.position.copy(nearest.coal.position).y -= .22
-    spill.intensity += ((nearest ? .16 * nearest.glow : 0) - spill.intensity) * Math.min(1, dt * 5)
+    spill.intensity += ((nearest ? .09 * nearest.glow * (nearest.look === 'child' ? .33 : 1) : 0) - spill.intensity) * Math.min(1, dt * 5)
   }
 
   // Ease every joint toward the pose this state asks for.
@@ -258,20 +292,25 @@ export function createCrew(scene, _flash) {
     const pose = m.pose
     const poses = POSES[m.kind] || (m.kind === 'torch' ? POSES.thrower : POSES.prybar)
     let want, rate = 7, bounce = 0
+    const h = own(m)
+    m.hold = null
     if (m.state === 'stopped' && m.t < 0) return m.body.apply(m.pose, 0)
-    if (m.state === 'stopped') {
-      if (m.t < .24) { want = POSES.recoil; rate = 24 }
-      else if (m.t < .95) { want = POSES.cover; rate = 12 }
-      else if (m.t < 1.4) { want = POSES.buckle; rate = 9 }
-      else if (m.t < 2.5) {
+    if (m.going) { want = m.speed > .1 ? POSES.going : POSES.standing; rate = 3.5 }
+    else if (m.state === 'stopped') {
+      // Nobody's knees give on the same beat.
+      const t = m.t < .24 ? m.t : .24 + (m.t - .24) / (.85 + .4 * h)
+      if (t < .24) { want = POSES.recoil; rate = 24 }
+      else if (t < .95) { want = POSES.cover; rate = 12 }
+      else if (t < 1.4) { want = POSES.buckle; rate = 9 }
+      else if (t < 2.5) {
         want = POSES.sit; rate = 11; settle(m)
         // They land, they don't settle: one small jolt through the hips.
-        const after = m.t - 1.62
+        const after = t - 1.62
         if (after > 0) bounce = Math.sin(after * 24) * Math.exp(-after * 9) * .06
-      } else { want = POSES.spent; rate = 3; settle(m) }
+      } else { want = m.risen === 'stand' ? POSES.standing : sitting(m, m.t > 5); rate = 3; if (m.risen !== 'stand') settle(m) }
     }
     else if (m.state === 'hidden') want = POSES.hide
-    else if (m.state === 'lit') { want = m.kneels ? POSES.spent : POSES.lit; rate = 3; if (m.kneels) settle(m) }
+    else if (m.state === 'lit') { want = m.kneels ? sitting(m, m.t > 4) : POSES.lit; rate = 3; if (m.kneels) settle(m) }
     else if (m.state === 'lured') want = POSES.lured
     else if (m.kind === 'frightened') want = POSES.huddle
     else if (m.state === 'windup') { want = poses.windup; rate = 9 }
@@ -279,6 +318,13 @@ export function createCrew(scene, _flash) {
     else want = poses.carry
     // Light that is not enough still lands: the head snaps back off it.
     if (m.jolt > 0 && m.state !== 'stopped') { want = { ...want, spine: [0, .96, -.28], head: [-.35, .9, -.3] }; rate = 20 }
+    // At rest they breathe, shift, and look about: each with their own lean and their own slow clock.
+    if (m.going || m.state === 'lit' || m.state === 'stopped' && m.t > 4) {
+      const slow = clock * (.23 + h * .17) + h * 40, breath = Math.sin(clock * (1.5 + h * .7) + h * 9)
+      want = { ...want,
+        spine: [want.spine[0] + (h - .5) * .22 + Math.sin(slow * .7) * .05, want.spine[1], want.spine[2] + breath * .03 + (h * 3 % 1 - .5) * .16],
+        head: [want.head[0] + Math.sin(slow) * .3, want.head[1], want.head[2] + Math.sin(slow * 1.7) * .08] }
+    }
     pose.jolt = m.jolt > 0
     pose.recoil = m.state === 'stopped' && m.t < .24 && m.kind !== 'line'
     // The visor is knocked up by the light and stays up.
@@ -299,6 +345,7 @@ export function createCrew(scene, _flash) {
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
     pose.hands = want.hands
+    if (m.going) pose.legs = null
     pose.speed = m.speed
     pose.drop += bounce
     express(m)
@@ -309,7 +356,64 @@ export function createCrew(scene, _flash) {
 
   // No two come down alike: on the left knee, on the right, or sat back with their knees up.
   function settle(m) {
-    m.pose.way = WAYS[m.id % WAYS.length]
+    m.pose.way = m.risen === 'sit' ? 'sat' : WAYS[m.id % WAYS.length]
+  }
+  // What they are doing with the coal just now. A child keeps hers in the cup.
+  function sitting(m, long) {
+    const h = own(m), turn = long && m.look !== 'child' ? Math.floor((clock + h * 31) / (5 + h * 4) + m.id) % 3 : 0
+    m.hold = ['cup', 'one', 'warm'][turn]
+    return turn === 1 ? POSES.one : turn === 2 ? POSES.warm : POSES.spent
+  }
+
+  // Somewhere to the side of your way, clear of the others. Null: there is nowhere, they stay.
+  function aside(m) {
+    const dx = m.x - eye.x, dz = m.z - eye.z, far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far
+    const first = m.id % 2 ? 1 : -1
+    for (const step of [2.2, 1.5, .9]) for (const side of [first, -first]) {
+      const x = m.x - uz * side * step + ux * .5, z = m.z + ux * side * step + uz * .5
+      if (Math.hypot(x - eye.x, z - eye.z) < 3 || !clearPath(m.x, m.z, x, z, .35)) continue
+      if (members.some(o => o !== m && (Math.hypot(x - o.x, z - o.z) < 1 || o.going && Math.hypot(x - o.going.x, z - o.going.z) < 1))) continue
+      return { x, z }
+    }
+    return null
+  }
+
+  // After a while they get up and take themselves out of your road, then sit again or stand with their hands round
+  // the coal. Whoever a situation has placed (a lure, an aim, a tag) stays where it put them.
+  function rise(m, dt, k) {
+    if (m.kind === 'line' || m.stays || m.aim || m.tag || m.id === favourite) return
+    const h = own(m)
+    if (!m.going && !m.risen && m.t > 9 + h * 9) {
+      const spot = aside(m)
+      if (spot) m.going = { ...spot, t: 0 }
+      else m.risen = 'sit'
+    }
+    if (!m.going) return
+    m.turned += (0 - m.turned) * Math.min(1, dt * 3)
+    m.going.t += dt
+    // A breath to get the feet under them.
+    if (m.going.t < 1.1 + h * .6) return
+    const x = m.going.x - m.x, z = m.going.z - m.z, gap = Math.hypot(x, z)
+    if (gap > .08 && m.going.t < 7) {
+      m.yaw = turnTo(m.yaw, heading(x, z), dt * 3)
+      return walk(m, x, z, gap, dt, k, .62 + h * .25)
+    }
+    // Arrived: round to face the others, more or less.
+    const face = heading(eye.x - m.x, eye.z - m.z) + (h - .5) * 1.6
+    m.yaw = turnTo(m.yaw, face, dt * 2)
+    if (Math.abs(Math.atan2(Math.sin(face - m.yaw), Math.cos(face - m.yaw))) < .1) { m.risen = m.id % 3 ? 'sit' : 'stand'; m.going = null }
+  }
+
+  // You walked up to them, or were led there: they give ground, straight back or along a wall.
+  function keepOff(m) {
+    const dx = m.x - eye.x, dz = m.z - eye.z, far = Math.hypot(dx, dz)
+    if (far >= NEAREST || m.kind === 'line') return
+    const ux = far > 1e-3 ? dx / far : 0, uz = far > 1e-3 ? dz / far : -1
+    for (const turn of [0, 1.2, -1.2]) {
+      const c = Math.cos(turn), s = Math.sin(turn)
+      const x = eye.x + (ux * c - uz * s) * NEAREST, z = eye.z + (ux * s + uz * c) * NEAREST
+      if (clearPath(m.x, m.z, x, z, .2)) { m.x = x; m.z = z; return }
+    }
   }
 
   // Straight for the player, sliding along walls.
@@ -355,6 +459,7 @@ export function createCrew(scene, _flash) {
       // Twist away from the light; a stopped one turns back to you once the sting passes.
       const away = m.state === 'stopped' && m.t > 2.5 ? .1 : 1
       m.turned += (away - m.turned) * Math.min(1, dt * (away ? 7 : 1.6))
+      if (m.state === 'stopped') rise(m, dt, k)
       // Thrown back off their heels, fastest at once, so the burst lands on a body with weight.
       // Not the three: a shove or a turn would drag their planted feet across the cobbles.
       if (m.kind !== 'line' && m.state === 'stopped' && m.t < .8) {
@@ -438,11 +543,12 @@ export function createCrew(scene, _flash) {
       while (queue.length && members.filter(hostile).length < MAX) enter(queue.shift())
       for (const m of members) {
         think(m, dt, k)
+        keepOff(m)
         const away = m.kind === 'line' ? 0 : m.turned * (m.kind === 'frightened' ? 2.4 : .35)
         // The blow: a long step in and back out, so a swing from three metres still reaches for you.
         const lunge = m.state === 'recover' && !CREW[m.kind].every && m.t < .5 ? Math.sin(Math.PI * m.t / .5) * 1.1 : 0
-        const far = Math.hypot(eye.x - m.x, eye.z - m.z) || 1
-        m.body.group.position.set(m.x + (eye.x - m.x) / far * lunge, 0, m.z + (eye.z - m.z) / far * lunge)
+        const far = Math.hypot(eye.x - m.x, eye.z - m.z) || 1, step = Math.max(0, Math.min(lunge, far - NEAREST - .2))
+        m.body.group.position.set(m.x + (eye.x - m.x) / far * step, 0, m.z + (eye.z - m.z) / far * step)
         m.body.group.rotation.y = m.yaw + away
         animate(m, dt)
       }

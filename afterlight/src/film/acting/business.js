@@ -35,7 +35,7 @@ export function sceneGroup(root) {
 
 // no two people carry their hands alike: what is done out in front of the body is done a little higher or
 // lower, further in or out, by each one in the picture (hands on somebody or on the set are not moved)
-const HABITS = [[0, 0], [-.1, .025], [.09, -.02], [-.05, -.04]];
+const HABITS = [[0, 0, 0], [-.11, .01, .03], [.02, -.1, -.02], [.09, -.05, .04]]; // [left higher, right higher, wider]
 
 export function createBusiness(actor, {set = null, others = [], shared}) {
   const habit = HABITS[Math.max(0, others.indexOf(actor)) % HABITS.length];
@@ -56,7 +56,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     return out.addScaledVector(r, right).addScaledVector(UP, up).addScaledVector(f, ahead);
   };
   const at = (name, right, up, ahead, out) => ahead > .19 ?
-    plain(name, right + (right < 0 ? -habit[1] : habit[1]), up + habit[0], ahead, out) : plain(name, right, up, ahead, out);
+    plain(name, right + Math.sign(right) * habit[2], up + habit[right < 0 ? 0 : 1], ahead, out) : plain(name, right, up, ahead, out);
   /** where a joint of anybody's is as they now stand (stance.js moves them after the kit has posed them) */
   function joint(who, name, out) {
     const bone = who.person.bones?.['Bip01 ' + name];
@@ -583,7 +583,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     // nobody stands with their hands clasped: a low fold is a job of their own instead (direct.js)
     folded({low}) {
       if (low) { self.needsJob = true; return; }
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => at('Spine1', -s * .1, .03 + s * .025, .17 - s * .015, out),
+      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => at('Spine1', -s * .185, .05 + s * .04, .165 - s * .02, out),
         {along:() => dir(-s, -.05, -.25, d), palm:() => dir(0, 0, -1, d), curl:.4});
     },
     /** a round of movements of their own (jobs.js); `only` gives it to one free hand */

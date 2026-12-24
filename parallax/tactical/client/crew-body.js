@@ -24,7 +24,6 @@ const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, s
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x1d1a17, roughness: .55, metalness: .4, side: THREE.DoubleSide })
 const helmetShell = new THREE.MeshStandardMaterial({ color: 0x2b3236, roughness: .5, metalness: .6, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
-const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x4a4330, roughness: .7, side: THREE.DoubleSide, normalMap: foldMap(), normalScale: new THREE.Vector2(.28, .28) })
 function foldMap() {
   const n = 128, data = new Uint8Array(n * n * 4), tau = Math.PI * 2
   const height = (x, y) => Math.sin(tau * (x * 3 + y * 2)) * .5 + Math.sin(tau * (x * 5 - y * 3) + 1.7) * .3 + Math.sin(tau * (y * 7 + Math.sin(tau * x * 2) * .5)) * .25
@@ -101,12 +100,6 @@ function helmet(width) {
   return group(mesh(new THREE.SphereGeometry(width * 1.14, 28, 10, 0, Math.PI * 2, 0, Math.PI * .5).scale(1, .86, 1.1), helmetShell),
     mesh(new THREE.TorusGeometry(width * 1.17, .011, 8, 36).rotateX(Math.PI / 2).scale(1, 1, 1.1), helmetShell))
 }
-function apron() {
-  const sheet = new THREE.CylinderGeometry(.2, .23, .74, 14, 1, true, -1.15, 2.3).scale(1, 1, .8)
-  return group(mesh(sheet, hide, 0, -.22, 0), mesh(new THREE.BoxGeometry(.24, .2, .012), hide, 0, .23, .155),
-    ...[-1, 1].map(s => mesh(new THREE.BoxGeometry(.016, .13, .006), hide, s * .085, .37, .148)))
-}
-
 // Worn or carried by one person, built around the bone that holds it.
 const tinCup = () => group(
   mesh(new THREE.CylinderGeometry(.04, .034, .085, 18, 1, true), tin),
@@ -126,18 +119,53 @@ const blankets = [0x6d4a3c, 0x4e5a66].map(color => new THREE.MeshStandardMateria
 const band = new THREE.MeshStandardMaterial({ color: 0x6d7072, roughness: .42, side: THREE.DoubleSide })
 const teams = { a: new THREE.MeshStandardMaterial({ color: 0x9a5a1e, roughness: .9 }), b: new THREE.MeshStandardMaterial({ color: 0x2c5668, roughness: .9 }) }
 
-// The tarpaulin three of them hold over their heads: sagging, creased, patched.
-const dripping = new THREE.LineBasicMaterial({ color: 0x9fb2c8, transparent: true, opacity: .55, depthWrite: false })
+// The tarpaulin three of them hold over their heads: heavy proofed canvas, seamed, patched, soaked. Where it is
+// wet it shines in broad patches and runs.
+function tarpMaps() {
+  const n = 256, colour = new Uint8Array(n * n * 4), rough = new Uint8Array(n * n * 4)
+  const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h) }
+  const noise = (x, y, cell) => {
+    const u = x / cell, v = y / cell, i = Math.floor(u), j = Math.floor(v), a = (u - i) * (u - i) * (3 - 2 * (u - i)), b = (v - j) * (v - j) * (3 - 2 * (v - j))
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(hash(i, j), hash(i + 1, j), a), THREE.MathUtils.lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b)
+  }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const wet = THREE.MathUtils.smoothstep(noise(x, y, 34) * .65 + noise(x * 3.5, y, 26) * .35, .42, .68)
+    const seam = Math.abs((x % 86) - 43) < 1.3 || Math.abs(y - 128) < 1.3 || x < 4 || x > n - 5 || y < 4 || y > n - 5
+    const patch1 = x > 46 && x < 92 && y > 150 && y < 196 || x > 170 && x < 204 && y > 40 && y < 82
+    const tone = (.82 + .24 * noise(x, y, 9) + .14 * noise(x, y, 2.5) - .25 * wet) * (seam ? .62 : 1)
+    const base = patch1 ? [92, 66, 46] : [84, 86, 70]
+    colour.set([base[0] * tone, base[1] * tone, base[2] * tone, 255], (y * n + x) * 4)
+    const r = 255 * (seam ? .85 : .82 - .5 * wet + .12 * noise(x, y, 3))
+    rough.set([r, r, r, 255], (y * n + x) * 4)
+  }
+  return [colour, rough].map((data, i) => {
+    const map = new THREE.DataTexture(data, n, n)
+    if (!i) map.colorSpace = THREE.SRGBColorSpace
+    map.magFilter = THREE.LinearFilter
+    map.minFilter = THREE.LinearMipmapLinearFilter
+    map.generateMipmaps = true
+    map.needsUpdate = true
+    return map
+  })
+}
+const [sailColour, sailRough] = tarpMaps()
+// Always able to fade, so that fading builds nothing new.
+const sail = new THREE.MeshStandardMaterial({ map: sailColour, roughnessMap: sailRough, roughness: 1, side: THREE.DoubleSide, transparent: true,
+  normalMap: foldMap(), normalScale: new THREE.Vector2(.55, .55) })
 function tarpaulin() {
-  const nu = 30, nv = 12, drops = 34
+  const nu = 40, nv = 18
   const sheet = new THREE.PlaneGeometry(1, 1, nu, nv)
   const p = sheet.attributes.position
-  const skin = mesh(sheet, canvasCloth)
+  const skin = mesh(sheet, sail)
   skin.frustumCulled = false
-  const rain = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(drops * 6), 3))
-  const drip = new THREE.LineSegments(rain, dripping)
-  drip.frustumCulled = false
-  const at = new THREE.Vector3()
+  const at = new THREE.Vector3(), middle = new THREE.Vector3(), eye = new THREE.Vector3()
+  // It never hangs in your face: it goes as you come within three metres of its middle.
+  skin.onBeforeRender = (_r, _s, camera) => {
+    if (camera.name === 'Deck reflection') return
+    skin.localToWorld(middle.set(0, 1.6, 0))
+    camera.getWorldPosition(eye)
+    sail.opacity = THREE.MathUtils.smoothstep(Math.hypot(eye.x - middle.x, eye.z - middle.z), 2.3, 3.8)
+  }
   // u runs from fist to fist and on past both, v from the held edge back: a roof that sags between the
   // hands and hangs off them at the sides, creased outward from each grip.
   function point(a, b, u, v, fallen, clock) {
@@ -145,15 +173,15 @@ function tarpaulin() {
     at.lerpVectors(a, b, u)
     let crease = 0
     for (const d of [Math.abs(u), Math.abs(1 - u)]) crease += Math.sin(Math.atan2(v * .95, d * .75 + .02) * 11) * Math.exp(-Math.hypot(d * .75, v * .95) * 2.4)
-    at.y += -span * (.13 + .09 * Math.sin(Math.PI * v)) + .55 * Math.sin(Math.PI * .5 * v) - past * (.4 + 1.6 * past)
-      + .045 * crease + .012 * Math.sin(u * 17 + v * 7 + clock * 2.1) * (1 - .5 * span)
-    at.z += .1 * span * (1 - v) - .85 * v + .008 * Math.sin(u * 11 + clock * 1.6)
+    at.y += -span * (.16 + .13 * Math.sin(Math.PI * v)) + .55 * Math.sin(Math.PI * .5 * v) - past * (.4 + 1.6 * past)
+      + .065 * crease + .022 * Math.sin(u * 23 + v * 3) * Math.sin(Math.PI * v) + .012 * Math.sin(u * 17 + v * 7 + clock * 2.1) * (1 - .5 * span)
+    at.z += .1 * span * (1 - v) - .85 * v + .014 * Math.sin(u * 11 + v * 9 + clock * 1.6)
     at.y = at.y * (1 - fallen) + (.05 + .05 * span + .03 * Math.sin(u * 17 + v * 7)) * fallen
     at.z += fallen * .5
     return at
   }
   return {
-    group: group(skin, drip),
+    group: group(skin),
     shape(a, b, fallen, clock) {
       for (let i = 0; i < p.count; i++) {
         const u = i % (nu + 1) / nu, v = Math.floor(i / (nu + 1)) / nv
@@ -162,20 +190,8 @@ function tarpaulin() {
       }
       p.needsUpdate = true
       sheet.computeVertexNormals()
-      const d = rain.attributes.position
-      for (let i = 0; i < drops; i++) {
-        // Water runs off the two hanging sides and the back, not onto the one sheltering.
-        const u = i * .618 % 1, t = (clock * (.9 + i % 5 * .12) + i * .37) % 1
-        if (i % 3) point(a, b, i % 2 ? -.28 : 1.28, u, fallen, clock)
-        else point(a, b, u * 1.56 - .28, 1, fallen, clock)
-        const y = at.y - t * t * 1.5
-        d.setXYZ(i * 2, at.x, y, at.z)
-        d.setXYZ(i * 2 + 1, at.x, y - .015 - t * .07, at.z)
-      }
-      d.needsUpdate = true
-      drip.visible = fallen < .5
     },
-    dispose() { sheet.dispose(); rain.dispose() }
+    dispose() { sheet.dispose() }
   }
 }
 
@@ -184,10 +200,38 @@ let dressed = false
 function dressWorn() {
   if (dressed || mapId !== 'ridge') return
   dressed = true
-  for (const soft of [canvasCloth, oilcloth, hide, maskShell, helmetShell, hemp, ...blankets, ...Object.values(teams)]) lampLit(soft, { grime: false })
+  for (const soft of [sail, oilcloth, hide, maskShell, helmetShell, hemp, ...blankets, ...Object.values(teams)]) lampLit(soft, { grime: false })
   for (const hard of [wood, tin, walnut, dial, band]) lampLit(hard, { grime: false })
   // The baked lamps' highlight turns a thin bar into a white tube: iron takes a fraction of it.
   for (const iron of [steel, rust, maskShell]) lampLit(iron, { grime: false, gain: 4 })
+}
+
+// The dark a body presses into the ground: a wide soft pool under the hips and a tight one at each thing that
+// touches (two feet, two knees). One mesh and one draw a person; its corners follow the bones.
+const CONTACT = [['Pelvis', .34, .34, .5, 1.2], ['L Foot', .14, .2, .85, .3], ['R Foot', .14, .2, .85, .3], ['L Calf', .15, .15, .8, .3], ['R Calf', .15, .15, .8, .3]]
+const pool = (() => {
+  const n = 64, data = new Uint8Array(n * n * 4)
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const near = Math.max(0, 1 - Math.hypot(x - n / 2 + .5, y - n / 2 + .5) / (n / 2))
+    data.set([255, 255, 255, Math.round(255 * near * near * (3 - 2 * near))], (y * n + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, n, n)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return new THREE.MeshBasicMaterial({ color: 0x000000, map, transparent: true, depthWrite: false, vertexColors: true,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+})()
+function contactMesh() {
+  const g = new THREE.BufferGeometry(), n = CONTACT.length
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(CONTACT.flatMap(() => [0, 0, 1, 0, 1, 1, 0, 1])), 2))
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 16), 4))
+  g.setIndex(CONTACT.flatMap((_, i) => [0, 2, 1, 0, 3, 2].map(k => i * 4 + k)))
+  const m = new THREE.Mesh(g, pool)
+  m.name = 'contact'
+  m.frustumCulled = false
+  m.renderOrder = 1
+  return m
 }
 
 // ---- the cast ----
@@ -198,7 +242,7 @@ const looks = {
   // `pool`: who can be that kind at night. Each kind has its own people, so no two kinds read as one man, and
   // as many as it sends into one street, so nobody meets himself.
   prybar: { who: 'striker_1', pool: ['striker_1', 'company_4', 'crew_2'], tool: 'prybar', crew: true, load: null },
-  visor: { who: 'striker_2', pool: ['striker_2', 'crew_3'], crew: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: 1.08, load: null },
+  visor: { who: 'striker_2', pool: ['striker_2', 'crew_3'], crew: true, slow: true, tool: 'hammer', mask: true, scale: 1.08, load: null },
   thrower: { who: 'striker_3', pool: ['striker_3', 'striker_4', 'townsfolk_1'], crew: true, tool: 'lantern', load: null },
   stripped: { who: 'townsfolk_5', pool: ['townsfolk_5', 'teo', 'sil'], crew: true, tool: 'pipe', bare: true, load: null },
   snuffer: { who: 'company_3', pool: ['company_3', 'crew_4'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
@@ -206,7 +250,7 @@ const looks = {
   tarpline: { who: 'crew_2' },
   torch: { who: 'townsfolk_1', crew: true, tool: 'lantern' },
   // Pia is a child; the cast is all adults, so hers is the smallest woman, small, with a larger head.
-  child: { who: 'townsfolk_6', scale: .74, head: 1.2, held: tinCup },
+  child: { who: 'townsfolk_6', scale: .77, head: 1.28, short: .85, held: tinCup },
   oldman: { who: 'old_man', scale: .97, held: clock },
   nurse: { who: 'townsfolk_2', tool: 'bag' }
 }
@@ -220,6 +264,9 @@ const CAST = [...new Set([...NIGHT, ...Object.values(looks).flatMap(l => [l.who,
 // close by. xyz world, w power. Only people's shaders carry it, so six coals cost the street nothing.
 export const coals = Array.from({ length: 6 }, () => new THREE.Vector4())
 
+// The camera's exposure, so that skin and cloth can have their own limits after it: skin is never white.
+const film = { value: 2 }
+
 // Cloth and skin take the flash the way dark wool does, so a burst shows folds and faces instead of white paper.
 function street(material) {
   if (material.userData.crew) return
@@ -229,14 +276,35 @@ function street(material) {
     before.call(material, shader, renderer)
     retroShader(shader, '0.0')
     shader.uniforms.coalAt = { value: coals }
-    shader.fragmentShader = 'uniform vec4 coalAt[6];\n' + shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    shader.uniforms.crewFilm = film
+    // Only the shared cast's skin, hair and cloth shaders say which pixel is what.
+    const has = (name, or) => shader.fragmentShader.includes('float ' + name) || shader.fragmentShader.includes(', ' + name + ' = ') ? name : or
+    const skin = has('kitSkin', '0.'), hair = has('kitHair', '0.'), eye = has('kitEye', '0.')
+    shader.fragmentShader = 'uniform vec4 coalAt[6];\nuniform float crewFilm;\n' + shader.fragmentShader
+      // Little light from everywhere, and what there is has the night's colour: the side away from a flame falls into it.
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n      reflectedLight.indirectDiffuse *= vec3(.45, .55, .8);')
+      // A soft top for the brightest channel, hue kept. Then the place's own sky on one edge, so a dark figure stands
+      // off a dark street with no outline.
+      .replace('#include <opaque_fragment>', `
+      {
+        float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * crewFilm;
+        float knee = mix(.3, .14, ${skin}), top = mix(.68, .36, ${skin});
+        if (peak > knee && ${eye} < .5) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
+        #ifdef USE_FOG
+        vec3 rimN = inverseTransformDirection(normal, viewMatrix);
+        float rimEdge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+        outgoingLight += rimEdge * smoothstep(-.25, .75, dot(rimN, vec3(-.6, .7, .2))) * (1. - ${hair}) * (fogColor * 1.3 + vec3(.008, .014, .028));
+        #endif
+      }
+      #include <opaque_fragment>`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
         vec3 coalN = inverseTransformDirection(normal, viewMatrix);
         for (int i = 0; i < 6; i++) {
           vec3 to = coalAt[i].xyz - vRetroPos;
           float d2 = dot(to, to);
-          float facing = clamp(dot(coalN, to * inversesqrt(d2 + 1e-4)) * .85 + .15, 0., 1.);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .4, .1) * (coalAt[i].w * facing / (d2 + .05)) * smoothstep(1.3, .6, d2);
+          float facing = clamp(dot(coalN, to * inversesqrt(d2 + 1e-4)) * 1.05 - .05, 0., 1.);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .48, .17) * (coalAt[i].w * facing / (d2 + .05)) * smoothstep(1.3, .6, d2);
         }
       }`)
   }
@@ -303,7 +371,8 @@ const dealt = {}
 /** Who stands in the street now, and when each was last dealt. @type {Record<string, { here: number, last: number }>} */
 const about = {}
 let deals = 0
-const present = who => about[who] ??= { here: 0, last: 0 }
+// The two constables wear one uniform: together they read as twins, so they count as one.
+const present = who => about[who.replace(/^company_\d$/, 'company')] ??= { here: 0, last: 0 }
 
 // Outside code finds joints by these names.
 const ALIAS = { hand_l: 'L Hand', hand_r: 'R Hand', spine_01: 'Spine1', spine_02: 'Spine2', neck_01: 'Neck' }
@@ -377,7 +446,6 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     hat.name = 'helmet'
     wear(hat, bone('Head'), 0, .135, .012)
   }
-  if (look.apron) wear(apron(), bone('Spine1'), 0, -.02, .02)
   if (look.team) {
     const ring = mesh(new THREE.CylinderGeometry(.062, .058, .07, 18, 1, true), teams[look.team])
     ring.material.side = THREE.DoubleSide
@@ -432,12 +500,40 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     root.add(held)
   }
   if (look.head) bone('Head').scale.multiplyScalar(look.head)
+  // A child from a small woman: legs and arms shorter, shoulders narrower. Bones below inherit it.
+  if (look.short) for (const side of 'LR') for (const part of ['Thigh', 'Clavicle']) bone(side + ' ' + part)?.scale.multiplyScalar(look.short)
+  const contact = contactMesh()
+  made.push(contact.geometry)
+  root.add(contact)
+  const joint = name => bone(name) || root.getObjectByName(name)
+
+  // The soles, the knees and the seat: how far the lowest of them is above the ground (body space, metres at scale 1).
+  const REST = [['L Calf', .065], ['R Calf', .065], ['L Foot', .085], ['R Foot', .085], ['L Toe0', .02], ['R Toe0', .02], ['Pelvis', .13]]
+  const low = () => Math.min(...REST.map(([name, thick]) => joint(name) ? root.worldToLocal(at(joint(name), from)).y - thick : Infinity))
+  function press() {
+    const position = contact.geometry.attributes.position, colour = contact.geometry.attributes.color
+    CONTACT.forEach(([name, wide, long, dark, high], i) => {
+      const b = joint(name)
+      if (!b) return
+      root.worldToLocal(at(b, from))
+      // A foot's pool sits under the middle of the sole, between ankle and toe.
+      if (name.endsWith('Foot')) from.lerp(root.worldToLocal(at(joint(name.replace('Foot', 'Toe0')), to)), .5)
+      const near = 1 - THREE.MathUtils.smoothstep(from.y, high * .3, high)
+      const spread = 1 + Math.max(0, from.y) * .7
+      const x = wide * spread, z = long * spread
+      ;[[-x, -z], [x, -z], [x, z], [-x, z]].forEach(([dx, dz], k) => {
+        position.setXYZ(i * 4 + k, from.x + dx, .012 + i * .0006, from.z + dz)
+        colour.setXYZW(i * 4 + k, 0, 0, 0, dark * (name === 'Pelvis' ? .6 + .4 * near : near))
+      })
+    })
+    position.needsUpdate = colour.needsUpdate = true
+  }
 
   // The camera that draws them: eyes find it, and far-off bodies move every other frame.
   const seen = v()
   let camera = null, odd = false, owed = 0
   const face = person.meshes.find(m => m.morphTargetDictionary) || person.meshes[0]
-  face.onBeforeRender = (_r, _s, cam) => { if (cam.name !== 'Deck reflection') { camera = cam; cam.getWorldPosition(seen) } }
+  face.onBeforeRender = (r, _s, cam) => { film.value = r.toneMappingExposure; if (cam.name !== 'Deck reflection') { camera = cam; cam.getWorldPosition(seen) } }
 
   // Turn a bone so that it points at its child along `dir` (body space), by weight w.
   function point(b, c, dir, w) {
@@ -577,6 +673,13 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       sink += ((hips - (sat ? .13 : .52)) * scale - sink) * down
     }
     model.position.y = -sink / scale
+    // Whatever is lowest rests on the ground, in every way of coming down: nothing floats, no shin goes under it.
+    if (look.short || drop > .05 || (pose.legs && speed <= .5)) {
+      model.updateMatrixWorld(true)
+      const gap = low()
+      if (Number.isFinite(gap)) model.position.y -= gap
+      model.updateMatrixWorld(true)
+    }
 
     // Down on one knee they bow over what they hold.
     const holding = !!pose.hands && drop > .6
@@ -614,6 +717,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       if (pose.fist) { curl('R', 1.15); curl('L', 1.15) }
       else if (tool && root.getObjectById(tool.id)) curl('R', 1.15)
     }
+
+    press()
 
     const held = root.getObjectByName('held')
     // Only when the arms are posed to hold it.

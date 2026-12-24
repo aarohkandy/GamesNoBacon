@@ -37,11 +37,11 @@ function windowWater(random, high) {
     const x = random() * w, y = random() * h;
     const radius = (0.6 + random() ** 5 * 2.07) * scale + 0.34;
     const height = radius * (1.02 + random() * 1.18);
-    if (i < 235) {
-      const length = 6 + random() ** 2 * 99 * scale;
+    if (i < 26) { // the few that have run
+      const length = 6 + random() ** 2 * 40 * scale;
       const drift = length * (0.018 + 0.015 * random());
       drop(x + drift, y + length, 0.5 + radius * 0.54, length, 28 + random() * 58, drift);
-    }
+    } else if (i < 235) random(), random(), random(); // the city behind keeps its layout
     drop(x, y, radius, height, 98 + random() * 149, height * 0.042);
   }
   const map = new T.DataTexture(data, w, h);
@@ -134,8 +134,12 @@ function rainOutside({ root, high, random }) {
   const geometry = new T.BufferGeometry();
   const positions = new T.BufferAttribute(new Float32Array(count * 6), 3).setUsage(T.DynamicDrawUsage);
   geometry.setAttribute('position', positions);
+  // each thread has its own strength, and fades to nothing at its upper end
+  const shade = new T.BufferAttribute(new Float32Array(count * 6), 3).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute('color', shade);
   const lines = new T.LineSegments(geometry, new T.LineBasicMaterial({
-    color: 0x94bed4, opacity: 0.155, transparent: true, depthWrite: false, toneMapped: false,
+    color: 0x94bed4, vertexColors: true, opacity: 0.42, transparent: true, depthWrite: false, toneMapped: false,
+    blending: T.AdditiveBlending,
   }));
   lines.name = 'Rain beyond the glass';
   lines.frustumCulled = false;
@@ -152,8 +156,13 @@ function rainOutside({ root, high, random }) {
       const length = (0.055 + 0.114 * speed) * shutter;
       positions.setXYZ(i * 2, x, y, z);
       positions.setXYZ(i * 2 + 1, x + length * crosswind, y + length, z);
+      // bright only near the lamp behind the glass (mirrored at the pane)
+      const near = (x - 0.75) ** 2 + (y - 1.33) ** 2 + (z + 3.2) ** 2;
+      const b = (0.04 + 0.96 * ((i * 0.618) % 1) ** 4) * (0.12 + 1.6 / (1 + near * 0.7));
+      shade.setXYZ(i * 2, b, b * (0.9 + 0.1 * speed), b * 0.95);
     }
     positions.needsUpdate = true;
+    shade.needsUpdate = true;
   };
 }
 

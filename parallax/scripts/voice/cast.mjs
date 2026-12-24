@@ -264,4 +264,5 @@ export const DIRECTION = [
   ['Their tins are empty. Now.', 'u', 'Seizing the moment: now you can throw.'],
   ['Take my lamp for your mum. Aurel will carry it.', 'n', 'To you, a gift, warm and firm.'],
   ['Well. Glass is glass. Are you hurt?', 'q', 'Looking at the broken panes, then at you; brave and kind.'],
+  ["He's gone past. He couldn't find us.", 'q', 'A boat you did not answer has gone on. Quiet, hurt, no blame.'],
 ]

@@ -118,8 +118,8 @@ export async function createActor(name, options = {}) {
   const jaw = person.morphs.map(m => [m, Object.entries(m.morphTargetDictionary).find(([k]) => /(^|_)jawOpen$/i.test(k))?.[1]])
     .filter(([, i]) => i !== undefined);
   const eye = new T.Vector3(), ahead = new T.Vector3(), aim = new T.Vector3();
-  const lids = person.morphs.flatMap(m => Object.entries(m.morphTargetDictionary).filter(([k]) => /eye(Blink|LookDown)/i.test(k))
-    .map(([k, i]) => [m.morphTargetInfluences, i, /Blink/i.test(k)]));
+  const lids = person.morphs.flatMap(m => Object.entries(m.morphTargetDictionary).filter(([k]) => /eyeLookDown/i.test(k))
+    .map(([, i]) => [m.morphTargetInfluences, i]));
   if (!options.silhouette && !options.far) eyeLight(root);
   let clip = 'idle', cue = '', felt = '', track = null, said = 0, talking = 0, loud = 0;
   person.update(.05);
@@ -194,12 +194,8 @@ export async function createActor(name, options = {}) {
       }
       said = speech?.time ?? 0;
       person.update(still ? Math.min(dt, .001) : dt);
-      // never shut in a picture: lids follow a downward look almost closed, and once the line has been said the
-      // picture waits for the player, so a blink there only comes halfway
-      if (!person.dead) {
-        const held = still || Boolean(actor.reaction) || (eyes && eyes.since > eyes.length + .3);
-        for (const [influences, i, blink] of lids) influences[i] = Math.min(influences[i], blink ? held ? .3 : 1 : .55);
-      }
+      // never shut in a picture: the kit's lids follow a downward look almost closed (blinks are left whole)
+      if (!person.dead) for (const [influences, i] of lids) influences[i] = Math.min(influences[i], .55);
       staged?.after();
       // no voice take (voices off): the mouth still moves with the words
       loud = T.MathUtils.damp(loud, speech ? 0 : mouth, 25, dt);

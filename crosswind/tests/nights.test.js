@@ -8,7 +8,7 @@ import { eyeHeight } from '../shared/physics.js'
 import {
   MATCHES, newSave, matchOptions, finishMatch, replayOptions, nightRecord, letter, briefing, broadcastFor
 } from '../shared/campaign.js'
-import { NIGHT_MAPS, knownLandmark, lookFor } from '../shared/landmarks.js'
+import { LOOKS, NIGHT_MAPS, knownLandmark, lookFor } from '../shared/landmarks.js'
 
 const still = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 // A match gone live with nobody acting: every man stands where he is put.
@@ -226,10 +226,9 @@ test('a person starts each round looking at the night\'s landmark, from his own 
   for (const { team, ...options } of [...nights, ...quick]) {
     const g = createGame(options)
     const man = joinGame(g, { team })
-    const [yaw, pitch] = lookFor(g.landmarks, team)
-    assert.ok(pitch > 0 && pitch <= .09)
     const squad = g.players.filter(p => p.team === team)
     const looked = () => {
+      const [yaw, pitch] = lookFor(g.landmarks, team, g.round)
       assert.equal(man.yaw, yaw, g.landmarks[0])
       assert.equal(man.pitch, pitch)
       assert.equal(new Set(squad.map(p => p.x + ',' + p.z)).size, 5, 'no two on one spot, ' + g.landmarks[0])
@@ -242,5 +241,23 @@ test('a person starts each round looking at the night\'s landmark, from his own 
     step(g, new Map(), 1 / 60)
     assert.equal(g.round, 2)
     looked()
+  }
+})
+
+test('only the look that opens a night may lift the eyes far, and it is gone by round two', () => {
+  for (const [id, row] of Object.entries(LOOKS)) {
+    for (const team of ['a', 'b']) {
+      if (row[team]) assert.ok(row[team][1] > 0 && row[team][1] <= .09, id)
+      if (row.first?.[team]) assert.ok(row.first[team][1] > 0 && row.first[team][1] <= .45, id)
+    }
+  }
+  const friday = matchOptions({ ...newSave(), match: 4 })
+  assert.deepEqual(lookFor(friday.landmarks, 'a', 1), [0, .42])
+  assert.deepEqual(lookFor(friday.landmarks, 'a', 2), [0, .09])
+  // A page reloaded in mid-night starts the night again; a seat taken back later does not.
+  for (const [round, pitch] of [[1, .42], [3, .09]]) {
+    const g = createGame(friday)
+    g.round = round
+    assert.equal(joinGame(g, { team: 'a' }).pitch, pitch)
   }
 })

@@ -11,7 +11,7 @@ const move = (from, to, fov, secs, extra) => ({from, to, fov, secs, ...extra});
 // The baths ward (sets/baths.js). Low on the pool floor, people whole between the beds, the board against
 // the panes and the depth mark whole; no talking head is ever cut by the frame. Every line has one of these.
 const WARD_CAST = ['mara', 'sil', 'teo', 'ines'];
-const ward = (from, to, fov, extra) => move(from, to, fov, 9, {through:true, ...extra});
+const ward = (from, to, fov, extra) => move(from, to, fov, 9, {through:true, in:'ward', ...extra});
 // from the right and from the left of the shallow end, toward the board
 const W_A = () => ward(still([1.25, 1.15, 3.15], [-.3, 1.85, -2.8]), still([1.12, 1.16, 2.92], [-.32, 1.86, -2.8]), 46);
 const W_B = () => ward(still([-2.35, 1.2, 2.75], [.05, 1.8, -2.6]), still([-2.2, 1.21, 2.55], [.08, 1.81, -2.6]), 46);
@@ -56,10 +56,10 @@ const WH_MARA = beam => WH([1.5, 1.58, .5], [1.46, 1.58, .55], [.45, 1.53, 1.18]
 const DEBT_HULL = () => move(still([-2.2, 1, 3.2], [.7, 2.9, -8]), still([-2, 1.02, 2.75], [.75, 2.75, -8]), 42, 10);
 const DEBT_HATCH = () => move(still([1.5, 1.35, -5.4], [3.0, 1.15, -7.85]), still([1.7, 1.3, -5.8], [3.02, 1.1, -7.85]), 26, 9, {through:true});
 const DEBT_SIL = () => move(still([-1.05, 1.6, 2.35], [.6, 1.57, -.35]), still([-.9, 1.6, 2.4], [.6, 1.57, -.35]), 10, 9, {through:true});
-// The boat road: down the chain of lamps to the moon; the rope bar tight; one black shape against the moon.
-const BRIDGE_ROAD = () => move(still([.9, .1, -5.2], [.9, -1.05, -22]), still([.75, -.02, -6], [1.15, -1.05, -23]), 24, 10);
-const BRIDGE_ROPE = () => move(still([.4, -.3, -6.6], [-.8, -.8, -8.1]), still([.33, -.33, -6.75], [-.8, -.8, -8.1]), 24, 8, {through:true});
-const BRIDGE_CROSSING = () => move(still([-.66, -.76, -8.9], [.65, -.3, -21.4]), still([-.63, -.75, -9.2], [.65, -.3, -21.4]), 10, 9, {through:true});
+// The boat road, always over whoever speaks: their three-quarter face at the left, the chain of lamps curving away to the moon.
+const OVER_SIL = () => move(still([1.25, 1.68, 1.65], [.05, .72, -8]), still([1.15, 1.66, 1.45], [.05, .72, -8]), 24, 10, {hide:['mara', 'teo', 'ines'], turn:{sil:-.8}});
+const OVER_TEO = () => move(still([-.85, 1.7, 1.4], [.1, .72, -8]), still([-.9, 1.68, 1.2], [.1, .72, -8]), 24, 10, {hide:['mara', 'sil', 'ines'], turn:{teo:-.7}});
+const OVER_MARA = () => move(still([.05, 1.68, 1.8], [.3, .72, -8]), still([0, 1.66, 1.6], [.3, .72, -8]), 24, 10, {hide:['sil', 'teo', 'ines'], turn:{mara:-.7}});
 
 export const moves = {
   // the ward: every line of every scene played in the drained bath
@@ -75,7 +75,7 @@ export const moves = {
     2:ward(still([.75, 1.15, .85], [.28, .86, .14]), still([.68, 1.12, .78], [.28, .86, .14]), 18, {hide:WARD_CAST})},
   'ferry-orchard':{0:W_A(), 1:W_BACK()},
   'ferry-count':{2:W_B()},
-  'pump-span':{0:BRIDGE_ROAD(), 2:BRIDGE_CROSSING()}, 'pump-tow':{0:BRIDGE_ROAD(), 2:BRIDGE_ROPE()}, 'ferry-bridge':{open:BRIDGE_ROAD()},
+  'pump-span':{0:OVER_SIL(), 2:OVER_SIL()}, 'pump-tow':{0:OVER_SIL(), 1:OVER_TEO(), 2:OVER_SIL()}, 'ferry-bridge':{open:OVER_SIL(), 2:OVER_MARA()},
   // the signal tower: from above her shoulder, the red lamp and the mic, the whole port in streets below
   'spire-entry':{open:TOWER()}, 'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
   'spire-calls':{3:TOWER()}, 'spire-bells':{0:TOWER()},
@@ -83,8 +83,6 @@ export const moves = {
   archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9),
     // behind Mara's cheek: them against the flames
     1:move(still([.9, 1.56, 2.75], [.32, 1.5, .82]), still([.85, 1.56, 2.6], [.32, 1.5, .82]), 10, 9)},
-  // the tag on our street's shelf, stamped OVERDUE (set.anchors.overdue)
-  draw:{1:move(still([.55, 1.46, -3.3], [1.63, 1.39, -3.96]), still([.65, 1.45, -3.37], [1.63, 1.39, -3.96]), 10, 8)},
   wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 2:WH_ENGINE(), 3:WH_ROOM(1.5), 4:WH_MARA(3), 8:WH_HANDS(2)},
   'ferry-entry':{open:DECK_PAIR()},
   little:{open:PUMP_WHEEL(), 0:PUMP_PHONE(), 2:PUMP_HAND(), 4:PUMP_HAND()},

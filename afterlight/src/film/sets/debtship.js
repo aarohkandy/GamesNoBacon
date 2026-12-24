@@ -7,6 +7,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as L from './lib.js';
+import { DRY } from './dry.js';
 import { gloveGeometry } from './hand.js';
 
 const { box, cyl, tube, rng } = L;
@@ -245,7 +246,7 @@ export async function dockNine(kit, set, shore, ashore) {
     { p: [.02, .6, .48], color: 0xffb066, power: 3 },
   ]);
   const water = L.createWater(kit, { y: WL, time, lamps: lampSet, mirror, fog: set.fog, swell: 1.3 });
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: low ? 2200 : 3400, area: 18, floor: WL });
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: low ? 2200 : 3400, area: 18, floor: WL, dry: DRY.debtship });
   root.add(water, rain);
   deck.add(root);
 

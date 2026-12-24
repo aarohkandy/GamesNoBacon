@@ -253,12 +253,22 @@ export function createActs({camera, lens, motion}) {
       tmp.copy(eye).sub(aim).setLength(T.MathUtils.clamp(eye.distanceTo(aim), 2.3, 3.6));
       eye.copy(aim).add(tmp);
       eye.y = Math.max(eye.y, aim.y + .3);
-      act.pov = {eye, aim};
+      const rail = set.data.anchors?.rail_mara; // where this place has a side to haul over
+      const sea = rail ? new T.Vector3(Math.sin(rail.yaw), 0, Math.cos(rail.yaw)) : null;
+      let look = aim, foul = null;
+      if (sea) {
+        const toward = aim.clone().sub(eye).setY(0).normalize(), way = toward.clone().addScaledVector(sea, 1.1).normalize();
+        look = eye.clone().addScaledVector(way.clone().add(toward).normalize(), eye.distanceTo(aim));
+        look.y = aim.y;
+        foul = eye.clone().addScaledVector(way, 2.6);
+        foul.y = eye.y - 1.25;
+      }
+      act.pov = {eye, aim, look, foul};
     }
     const haul = act.kind === 'haul', move = motion() ? 1 : 0;
     camera.position.copy(act.pov.eye);
     if (haul) camera.position.y += act.swell * .035 * move; // the deck under you
-    camera.lookAt(lookAt.copy(act.pov.aim).add(tmp.set(0, -.12, 0)));
+    camera.lookAt(lookAt.copy(haul ? act.pov.look : act.pov.aim).add(tmp.set(0, -.12, 0)));
     if (haul) camera.rotateZ(act.swell * .012 * move);
     camera.fov = 36 * (1 - .05 * act.grip);
     camera.updateProjectionMatrix();
@@ -275,8 +285,11 @@ export function createActs({camera, lens, motion}) {
     W.y = Math.min(S.y, C.y) - .8;
     let coil = 0, sag = .06;
     if (haul) { // fast to something under the water: slack as the wave falls, a bar as it rises
-      W.copy(act.pov.eye).add(tmp.copy(act.pov.aim).sub(act.pov.eye).setY(0).setLength(2.4));
-      W.y = act.pov.eye.y - 1.5;
+      if (act.pov.foul) W.copy(act.pov.foul);
+      else {
+        W.copy(act.pov.eye).add(tmp.copy(act.pov.aim).sub(act.pov.eye).setY(0).setLength(2.4));
+        W.y = act.pov.eye.y - 1.5;
+      }
       S.copy(W);
       // hand over hand, and what is hauled stays hauled
       C.addScaledVector(up.setFromMatrixColumn(camera.matrixWorld, 1), -.05 * ((act.shown * 3.001) % 1));
@@ -335,7 +348,7 @@ export function createActs({camera, lens, motion}) {
     if (!act.free) { // until the water takes over the camera
       camera.position.copy(hub).add(tmp.set(.25, .22, 1.15));
       camera.lookAt(lookAt.copy(hub).add(tmp.set(0, -.02, 0)));
-      camera.fov = 30 * (1 - .035 * act.grip);
+      camera.fov = 37 * (1 - .035 * act.grip);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       lens.set({dof:{focus:camera.position.distanceTo(hub), aperture:.12}});

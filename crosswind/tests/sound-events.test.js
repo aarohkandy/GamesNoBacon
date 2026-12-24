@@ -141,7 +141,7 @@ function stubPage(t, { missing = () => false } = {}) {
     sampleRate = 8000
     destination = new Node()
     listener = {}
-    constructor() { this.listener = Object.fromEntries(['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'].map(k => [k, param()])) }
+    constructor() { starts.context = this; this.listener = Object.fromEntries(['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'].map(k => [k, param()])) }
     createGain() { return new Node() }
     createBiquadFilter() { return new Node() }
     createStereoPanner() { return new Node() }
@@ -156,7 +156,7 @@ function stubPage(t, { missing = () => false } = {}) {
     createBufferSource() {
       const node = new Node()
       node.start = (at = 0, offset = 0) => starts.push({ name: node.buffer?.name, at, offset, node })
-      node.stop = () => {}
+      node.stop = () => { node.stopped = true }
       node.addEventListener = () => {}
       return node
     }
@@ -196,7 +196,7 @@ async function mixer(t, options, arena = 'storm') {
   await audio.unlock()
   await audio.loaded
   starts.length = 0
-  return { audio, starts, names: () => starts.map(s => s.name) }
+  return { audio, starts, names: () => starts.map(s => s.name), advance: seconds => { starts.context.currentTime += seconds } }
 }
 
 test('your own shot is close take, action, tail and case, and no take comes twice in a row', async t => {
@@ -287,4 +287,24 @@ test('the banner slaps once as a quick Blackwater round starts, and not again af
   state('end')
   state('buy')
   assert.equal(slaps() - before, 2)
+})
+
+test('a badly hurt player hears his own breath every 2.4 s, and it stops once he is well', async t => {
+  const { audio, starts, names, advance } = await mixer(t)
+  const breaths = () => names().filter(n => n === 'breath').length
+  const state = hp => audio.update({ phase: 'live', hp, alive: true, ear: { x: 0, y: 0, z: 10, yaw: 0 } }, 0.1)
+  const before = breaths()
+  state(80)
+  assert.equal(breaths(), before)
+  state(30)
+  state(30)
+  assert.equal(breaths() - before, 1)
+  advance(2.5)
+  state(30)
+  assert.equal(breaths() - before, 2)
+  state(100)
+  assert.ok(starts.filter(s => s.name === 'breath').at(-1).node.stopped, 'stops at once')
+  advance(5)
+  state(100)
+  assert.equal(breaths() - before, 2)
 })

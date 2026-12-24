@@ -1,3 +1,5 @@
+import { turned } from './city-fittings.js'
+
 // The central rail exchange is built in the same local facade coordinates as
 // the streets. Coarse stone drums support the clock and the four lanterns.
 const tau = Math.PI * 2
@@ -192,7 +194,7 @@ export function buildTerminus(frame, low, clock) {
     lancet(f,x,.67,2.41,7.98,false,4,low)
     f.relief(x,1.97,.134,2.32,3.52,.11,iron,'trim')
     for (const side of [-1,1]) {
-      f.plane(x+side*.52,2.62,.15,.85,1.82,0x876447,'lit')
+      stationWindow(f,x+side*.52,2.62,.85,1.82,Math.round((x+3.02)/3.02)*2+(side>0?1:0))
       f.relief(x+side*.52,1.06,.176,.88,1.02,.09,0x49413c,'trim')
     }
   }
@@ -249,6 +251,37 @@ function buttressWings(frame, f, low) {
   }
 }
 
+// What the booking hall shows through its doors, one bay unlike the next: the lamp is low, the
+// head of the pane is dim, and a curtain, a bench or the ticket board stands against the light.
+// Bay 0 to 5, west to east.
+function stationWindow(f,x,y,w,h,bay) {
+  const level = [.78,.46,.92,.34,.62,.84][bay]
+  const tone = k => [0xa9, 0x78, 0x48].reduce((hex,c) => hex * 256 + Math.round(c * level * k), 0)
+  const low = y-h/2
+  f.plane(x,y,.15,w,h,tone(1),'lit',null,[.9,.9,.3,.3])
+  const shape = (u,v,du,dv,k,z=.153) => f.plane(x+u*w,low+v*h,z,du*w,dv*h,tone(k),'lit')
+  if (bay%3 === 0) {
+    // A curtain drawn half across, in folds, on its rail.
+    for (let i=0;i<4;i++) shape(-.43+i*.11,.64-(i%2)*.03,.085,.64+(i%2)*.06,i%2 ? .3 : .22,.153+i*.0004)
+    shape(0,.965,.98,.025,.12,.156)
+  } else if (bay%3 === 1) {
+    // A waiting bench with a man's hat left on it.
+    shape(.06,.2,.82,.045,.16); shape(.06,.31,.82,.035,.16); shape(.06,.37,.82,.035,.16)
+    for (const u of [-.3,.04,.42]) shape(u,.21,.04,.4,.16,.154)
+    shape(.18,.245,.22,.03,.12,.155); shape(.18,.275,.11,.06,.12,.155)
+  } else {
+    // The ticket board with its rows of times.
+    shape(0,.58,.7,.42,.2)
+    for (let i=0;i<6;i++) shape(-.05+(i*5%3)*.04,.74-i*.062,.5-(i*7%4)*.06,.013,.72,.154+i*.0001)
+  }
+  // Grime banked in the lower corners.
+  for (const s of [-1,1]) f.quad('lit',tone(.42),f.pt(x+s*w/2,low,.158),f.pt(x+s*w*.16,low,.158),
+    f.pt(x+s*w*.36,low+h*.07,.158),f.pt(x+s*w/2,low+h*(.16+.05*(bay%2)),.158))
+  // Glazing bars in painted iron.
+  f.plane(x,y,.162,.035,h,mullion,'trim')
+  for (const v of [.3,.62,.82]) f.plane(x,low+v*h,.163,w,.032,mullion,'trim')
+}
+
 function stationCanopy(f, low) {
   const edge = 0x80958a, brass = 0xa88753
   for (let i = -2; i <= 2; ++i) {
@@ -263,7 +296,10 @@ function stationCanopy(f, low) {
     f.beam([x-1.04,4.59,1.375],[x-1.04,5.07,.13],.069,iron,'bronze')
     if (!low) {
       f.beam([x+1.04,4.59,1.375],[x+1.04,6.71,.14],.051,iron,'bronze')
-      f.relief(x,4.853,1.17,.46,.164,.38,0xf2cc8b,'lit',true)
+      // An enamel shade on a short stem with its bulb just showing under the rim.
+      f.beam([x,5.13,1.17],[x,4.98,1.17],.022,iron,'bronze',5)
+      turned(f,x,4.82,1.17,[[0,.23],[.1,.14],[.17,.035]],copper,'bronze',10)
+      turned(f,x,4.76,1.17,[[0,.01],[.025,.06],[.075,.055],[.1,.02]],0xb09260,'lit',8)
     }
   }
 }

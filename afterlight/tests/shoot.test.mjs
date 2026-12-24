@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from 'three';
-import { frameShot, findThing, inFrame, solidFrom } from '../src/film/framing.js';
+import { backsOnly, frameShot, findThing, inFrame, solidFrom } from '../src/film/framing.js';
 import { castFor, isPerson, peopleIn, planShots, setFor, speakerId } from '../src/film/shots.js';
 import { endings } from '../src/film/endings.js';
 import { about } from '../src/film/moves.js';
@@ -172,4 +172,18 @@ test('a picture of a thing on a spoken line is short, and the speaker or the lis
     });
   }
   assert.ok(brief > 0);
+});
+
+test('a picture of only a back, or of a body without its head, fails; a face with a shoulder passes', () => {
+  const set = room('office', ['sil', 'mara']); // they stand face to face
+  const at = (who, from, to, fov = 17) => {
+    const eye = set.actors[who].head(new T.Vector3()), yaw = set.actors[who].root.rotation.y;
+    const pos = eye.clone().add(new T.Vector3(Math.sin(yaw) * from, 0, Math.cos(yaw) * from));
+    return {pos, target:eye.clone().setY(eye.y + to), fov};
+  };
+  assert.equal(backsOnly(set, at('sil', -2.2, -.1), ['mara']), 'only a back');
+  assert.equal(backsOnly(set, at('sil', 2.2, -.55), ['mara']), 'a body without its head');
+  assert.equal(backsOnly(set, at('sil', 2.2, -.1), ['mara']), '');
+  const past = frameShot(set, {kind:'ots', on:'sil', second:'mara', cast:['sil', 'mara'], scene:'x'});
+  assert.equal(backsOnly(set, past, past.hide), '');
 });

@@ -7,7 +7,8 @@ import * as T from 'three';
 const offscreen = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType});
 
 // AbortSignal's timer also runs under a test clock, which freezes frames and setTimeout alike
-export const nextFrame = () => new Promise(done => { requestAnimationFrame(done); AbortSignal.timeout(100).addEventListener('abort', done); });
+// (tests build sets under node, which has no frames to wait for)
+export const nextFrame = () => new Promise(done => { if (!globalThis.requestAnimationFrame) return done(); requestAnimationFrame(done); AbortSignal.timeout(100).addEventListener('abort', done); });
 
 /**
  * A few objects per frame, so the picture that is up keeps moving, then wait until every program is linked.
@@ -16,6 +17,10 @@ export const nextFrame = () => new Promise(done => { requestAnimationFrame(done)
  * skinned, instanced and plain meshes has several. It also builds nothing for the shadow pass.)
  * target: what the scene will be drawn into; null for a renderer that draws straight to its canvas.
  */
+// how long a build may keep the frame; film.js says (longer while nothing on screen moves)
+let most = () => 8;
+export const paced = fn => { most = fn; };
+
 export async function ready(renderer, scene, camera, setup, target = offscreen) {
   // a view closed while this waits has no context left, and a lost one never says a program is linked
   const gone = () => renderer.getContext().isContextLost();
@@ -30,7 +35,7 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
   };
   let since = performance.now();
   const breathe = async () => {
-    if (performance.now() - since > 8) { await nextFrame(); since = performance.now(); }
+    if (performance.now() - since > most()) { await nextFrame(); since = performance.now(); }
   };
   const parts = [];
   scene.traverse(o => { if (o.material) parts.push(o); });

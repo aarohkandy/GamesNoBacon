@@ -36,7 +36,7 @@ export default async function sump(kit) {
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
   kit.materials.bulb.color.setRGB(8, 4.8, 2.2);
   kit.materials.timber.roughness = 1;   // sodden paddles: no white glare off the window light
-  L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: .12 });
+  L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: 0 });
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
   for (const name of ['plate', 'brass', 'tar']) kit.materials[name].userData.noShadow = true;
 
@@ -168,8 +168,13 @@ export default async function sump(kit) {
       g.fillStyle = 'rgba(14,20,24,.8)';   // roofs and a crane beyond
       for (let x = 0; x < W; x += 34) { const h = 40 + r() * 70; g.fillRect(x, H - h, 32, h); g.fillRect(x + 8, H - h - 14, 7, 14); }
       g.fillRect(176, 90, 6, 260); g.fillRect(70, 96, 130, 5);
-      g.strokeStyle = 'rgba(230,238,242,.35)';
-      for (let i = 0; i < 180; i++) { const x = r() * W, y = r() * H; g.lineWidth = .5 + r() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y + 5 + r() * 40); g.stroke(); }
+      const q = L.rng(7);
+      for (let i = 0; i < 900; i++) r(); // the room's later jitter and its baked light count on this
+      for (let i = 0; i < 700; i++) { // beads standing on the glass: a dark top, a bright foot
+        const x = q() * W, y = q() * H, a = .4 + q() * q() * q() * 2.4;
+        g.fillStyle = 'rgba(20,28,34,.35)'; g.beginPath(); g.ellipse(x, y, a, a * 1.25, 0, 0, 7); g.fill();
+        g.fillStyle = `rgba(235,242,246,${.15 + q() * .45})`; g.beginPath(); g.ellipse(x, y + a * .45, a * .6, a * .45, 0, 0, 7); g.fill();
+      }
       for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(20,16,10,${r() * .2})`; g.beginPath(); g.arc(r() * W, r() < .5 ? r() * 40 : H - r() * 50, 4 + r() * 22, 0, 7); g.fill(); }
     })),
   }));
@@ -344,7 +349,7 @@ export default async function sump(kit) {
   const mirror = L.createMirror(kit, WATER, low ? 320 : 448, low ? 180 : 252);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, color: LAMP, power: x.power * .14 })));
   const lampColors = lampSet.lampCol.value.map(c => c.clone());
-  const water = L.createWater(kit, { y: WATER, size: 12.4, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x1d2124, 0x0b0d0f] });
+  const water = L.createWater(kit, { y: WATER, size: 12.4, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x1d2124, 0x0b0d0f], rain: 0 });
   water.position.z = .2;          // under the floor too, for when it comes over
   group.add(water);
   // The story's boards, bench things and walk-ons (sump-stage.js).

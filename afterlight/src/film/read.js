@@ -16,7 +16,8 @@ const solidMeshes = set => {
   const walk = o => {
     if (!o.visible || skip.has(o)) return;
     const m = [o.material].flat()[0];
-    if (o.isMesh && !o.isSkinnedMesh && m && !m.transparent && m.blending !== T.AdditiveBlending && !/water|sea|sky|rain|fog/i.test(o.name + ' ' + m.name)) {
+    // glass and glazed tops count: a sheet found under one would be seen through it, or not at all
+    if (o.isMesh && !o.isSkinnedMesh && m && !(m.transparent && m.opacity < .3) && m.blending !== T.AdditiveBlending && !/water|sea\b|sky|rain|fog/i.test(o.name + ' ' + (m.name ?? ''))) {
       out.push({o, box:new T.Box3().setFromObject(o)});
     }
     for (const c of o.children) walk(c);
@@ -24,6 +25,26 @@ const solidMeshes = set => {
   walk(set.scene);
   return out;
 };
+
+// points under a whole sheet, from its middle outwards
+const FOOT = [[0, 0], ...[.09, .165].flatMap(r => Array.from({length:8}, (_, i) => [r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4)]))];
+
+/** The height a sheet at (x, z) would lie at, on top of whatever is there now: null if it would hang over an edge or
+    something stands in the way of lying flat. `meshes` as solidMeshes gives them, `from` above the surface. */
+function lie(meshes, ray, x, z, from) {
+  let low = Infinity, high = -Infinity;
+  for (const [dx, dz] of FOOT) {
+    const list = meshes.filter(({box}) => x + dx >= box.min.x && x + dx <= box.max.x && z + dz >= box.min.z && z + dz <= box.max.z && box.max.y > from - 1 && box.min.y < from).map(m => m.o);
+    ray.set(V(x + dx, from, z + dz), down);
+    ray.far = 1;
+    const hit = ray.intersectObjects(list, false)[0];
+    if (!hit) return null;
+    low = Math.min(low, hit.point.y);
+    high = Math.max(high, hit.point.y);
+    if (high - low > .035) return null;
+  }
+  return high;
+}
 
 /** Where in this place a sheet can lie and be seen from above: {p, az}. Found once per set. */
 export function findDesk(set) {
@@ -63,12 +84,10 @@ export function findDesk(set) {
     const hit = under(p.x, p.z, level + .45);
     if (!hit || hit.point.y < level - .55 || hit.point.y > level + .4 || !hit.face) continue;
     if (hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y < .96) continue;
-    const y = hit.point.y;
-    // flat and empty all round, so the whole sheet lies on it and nothing stands through it
-    if (![0, 1, 2, 3, 4, 5, 6, 7].every(i => {
-      const h = under(p.x + .165 * Math.cos(i * Math.PI / 4), p.z + .165 * Math.sin(i * Math.PI / 4), y + .4);
-      return h && Math.abs(h.point.y - y) < .012;
-    })) continue;
+    // flat and empty all round, on top of whatever lies there: the sheet is never under anything
+    rays += FOOT.length;
+    const y = lie(meshes, ray, p.x, p.z, hit.point.y + .4);
+    if (y === null || y < hit.point.y - .001) continue;
     for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
       const az = (set.data.walk?.yaw ?? 0) + turn * Math.PI / 4;
       const centre = V(p.x, y + .01, p.z);
@@ -174,9 +193,12 @@ export function readPaper(set, want, {camera, lens} = {}) {
   const made = kind ? set.papers?.[kind] : null;
   if (kind && !made) return null;
   const desk = findDesk(set), owned = [], own = o => (owned.push(o), o);
+  // something may have been put down here since the place was chosen: lie on top of it
+  const top = desk.own ? desk.p.y : lie(solidMeshes(set), new T.Raycaster(), desk.p.x, desk.p.z, desk.p.y + .12) ?? desk.p.y;
+  const rest = V(desk.p.x, Math.max(desk.p.y, top), desk.p.z);
   const group = new T.Group(), sheet = new T.Group();
   group.name = 'reading';
-  group.position.copy(desk.p);
+  group.position.copy(rest);
   group.rotation.y = desk.az;
   group.add(sheet);
   sheet.rotation.y = .045;
@@ -248,7 +270,7 @@ export function readPaper(set, want, {camera, lens} = {}) {
 
   // the camera leans over it until it fills the picture
   const distance = Math.max(height / .8, width / (.62 * (camera?.aspect ?? 2.39))) / (2 * Math.tan(FOV * Math.PI / 360));
-  const target = desk.p.clone().add(V(0, .004, 0));
+  const target = rest.clone().add(V(0, .004, 0));
   const eye = V(Math.sin(desk.az) * Math.cos(TILT), Math.sin(TILT), Math.cos(desk.az) * Math.cos(TILT));
   const side = V(Math.cos(desk.az), 0, -Math.sin(desk.az));
   const before = camera && {position:camera.position.clone(), quaternion:camera.quaternion.clone(), fov:camera.fov};
@@ -288,7 +310,7 @@ export function readPaper(set, want, {camera, lens} = {}) {
         set.flame.distance = 2.5;
         set.flame.visible = true;
       }
-      at?.copy(where.set(pen.x * width, .012, -pen.y * height).applyAxisAngle(V(0, 1, 0), desk.az).add(desk.p));
+      at?.copy(where.set(pen.x * width, .012, -pen.y * height).applyAxisAngle(V(0, 1, 0), desk.az).add(rest));
     },
     end() {
       if (ended) return;

@@ -21,8 +21,8 @@ export const POSES = {
   hair:(api, s, out, t, u) => { const k = smooth(u * .8); return set(out, api.at('Head', s * (.07 + .02 * k), .115 - .02 * k, .085 - .15 * k), api.dir(-s * .3, .5, -.8), api.dir(-s, -.5, 0), .25); },
   elbow:(api, s, out, t) => set(out, api.at(s > 0 ? 'L Forearm' : 'R Forearm', -s * .01, -.01 + Math.sin(t * 1.2) * .012, .045), api.dir(-s * .92, -.15, .35), api.dir(0, 0, -1), .6),
   forearm:(api, s, out, t) => { const p = api.at(s > 0 ? 'L Forearm' : 'R Forearm', 0, 0, .045), q = api.at(s > 0 ? 'L Hand' : 'R Hand', 0, .02, .045);
-    return set(out, p.lerp(q, .25 + .45 * smooth(Math.sin(t * 2.6) * .5 + .5)), api.dir(-s * .9, .1, .4), api.dir(0, 0, -1), .55); },
-  crossed:(api, s, out, t) => set(out, api.at('Spine1', -s * .1, .045 + s * .028 + Math.sin(t * .9) * .006, .175 - s * .018), api.dir(-s, -.05, -.25), api.dir(0, 0, -1), .4),
+    return set(out, p.lerp(q, .3 * smooth(Math.sin(t * 2.6) * .5 + .5)), api.dir(-s * .9, .1, .4), api.dir(0, 0, -1), .55); },
+  crossed:(api, s, out, t) => set(out, api.at('Spine1', -s * .185, .055 + s * .042 + Math.sin(t * .9) * .006, .165 - s * .022), api.dir(-s, -.05, -.25), api.dir(0, 0, -1), .4),
   // a hand open in front, for one thought
   offer:(api, s, out) => set(out, api.at('Spine1', s * .17, .03, .36), api.dir(-s * .15, .18, .97), api.dir(-s * .35, 1, -.05), .18),
   weigh:(api, s, out) => set(out, api.at('Spine2', s * .13, -.06, .34), api.dir(-s * .35, .75, .55), api.dir(-s * .2, -.15, 1), .3),

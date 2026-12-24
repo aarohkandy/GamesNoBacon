@@ -646,3 +646,21 @@ export function frameShot(set, req) {
   }
   return done(wide(ctx, centre, present, {signature}), 'wide', on);
 }
+
+/** A picture nobody should be shown while a line is said: a body cut off under its head, or backs and no face.
+ *  -> '' or what is wrong. `hide`: who the shot takes out. */
+export function backsOnly(set, cam, hide = []) {
+  let face = false, back = false;
+  for (const [name, actor] of Object.entries(set.actors)) {
+    if (!actor.root.visible || hide.includes(name)) continue;
+    const eye = actor.head(new T.Vector3());
+    const inside = (p, x, y) => { const s = inFrame(cam, p); return s.z > 0 && Math.abs(s.x) < x && Math.abs(s.y) < y; };
+    const head = inside(eye, 1.05, 1.02), torso = [.45, .75].some(drop => inside(eye.clone().setY(eye.y - drop), .85, .85));
+    if (!head && torso) return 'a body without its head';
+    const yaw = actor.root.rotation.y, dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z;
+    const front = (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (Math.hypot(dx, dz) || 1) > -.35;
+    if (head && front && .25 / (2 * eye.distanceTo(cam.pos) * tan(cam.fov)) > .045) face = true;
+    else if ((head || torso) && !front) back = true;
+  }
+  return back && !face ? 'only a back' : '';
+}

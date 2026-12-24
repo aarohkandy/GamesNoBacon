@@ -2,6 +2,7 @@
 // the sea-gate wheel. Everything else is silhouette.
 import * as T from 'three';
 import * as L from './lib.js';
+import { DRY } from './dry.js';
 import { mist } from './quay.js';
 import { createCity } from './city.js';
 import { addFronts } from './street.js';
@@ -244,11 +245,11 @@ export default async function memory(kit) {
 
   const mirror = L.createMirror(kit, .2, kit.quality === 'low' ? 480 : 640, kit.quality === 'low' ? 270 : 360);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .35 })));
-  const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x123440, 0x071820] });
+  const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x123440, 0x071820], rain: 0 });
   water.position.z = 15.4; // it stops at the gate: the street beyond is dry, so far
-  // Water sheeting off the gantry.
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: 1700, area: 12, height: 5, floor: 0 });
-  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-3, 3, -4.3, 1.5, .1], count: 260 });
+  // No rain under this roof: it falls past the window.
+  const rain = L.createRain(kit, { time, lamps: L.lampUniforms([4, 11, 17].map(x => ({ p: [x, -3.1, -16.4], power: 40 }))), count: 1700, area: 12, height: 11, floor: -6.4, dry: DRY.memory }); // the street, beyond the glass
+  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-3, 3, -4.3, 1.5, .1], count: 260, dry: DRY.memory });
   const haze = mist(kit, { time, lamps: lampSet, fog, y: .5, rects: [[-5, 5, -4.4, -1.6]], density: .24 });
   group.add(water, rain, splashes, haze);
 

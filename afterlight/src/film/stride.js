@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const HANG = .355; // from the lantern's feet to the top of its wire handle
-const ARM = .42; // from the shoulder down to the palm: she holds it up and out, to see by
+const ARM = .36; // from the shoulder down to the palm: she holds it up and out, to see by
 const WIRE = .25; // from the hand to the weight that swings
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp, Y = new T.Vector3(0, 1, 0);
 
@@ -95,7 +95,7 @@ export function createStride(actor, lantern) {
       // a carrying arm hardly swings: a few centimetres against the other leg
       person.joint('L Foot', left);
       person.joint('R Foot', right);
-      const ahead = .22 + clamp((left.x - right.x) * sin + (left.z - right.z) * cos, -.7, .7) * .07;
+      const ahead = .26 + clamp((left.x - right.x) * sin + (left.z - right.z) * cos, -.7, .7) * .07;
       hand.position.set(position.x - cos * .35 + sin * ahead, position.y + height, position.z + sin * .35 + cos * ahead);
       hand.palm.set(cos, 0, -sin);
       if (flame) {

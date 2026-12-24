@@ -663,9 +663,10 @@ export function build(ctx) {
       sparks.uniforms.time.value = time
       sparks.uniforms.burst.value = spit > .7 ? 1 : spit > .2 ? .2 : .04
       point.color.set(0xff6a1e)
-      point.position.set(SEAT.x + .4 * Math.sin(time * 8.3), SEAT.y - .4, SEAT.z + 1.5)
-      point.distance = 11
-      point.intensity = 380 * (flare + .25 * Math.sin(time * 27.1) * Math.sin(time * 3.7))
+      // Out from the seat, so that the fire reaches the house fronts either side of the court.
+      point.position.set(SEAT.x + .4 * Math.sin(time * 8.3), SEAT.y - 2, SEAT.z + 8)
+      point.distance = 40
+      point.intensity = 1500 * (flare + .25 * Math.sin(time * 27.1) * Math.sin(time * 3.7))
       // The dial's cold beam walks the wet avenue as it swings, out over the setts and the tram's roof.
       const x = FALL.x - 2 - swing * 110 + 1.5 * Math.sin(time * .31), z = -12 + 15 * Math.sin(time * .42)
       spot1.color.set(0xd8eee4)

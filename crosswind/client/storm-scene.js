@@ -8,7 +8,7 @@ import { buildSkyline, stormFlash } from './skyline.js'
 import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit, lampRank } from './lamps.js'
-import { lampGrid } from './lamp-grid.js'
+import { lampGrid, nearLamps } from './lamp-grid.js'
 import { skyVolume, storedPicture, takePicture } from './sky-volume.js'
 import { lightBeam } from './light-beam.js'
 import { DOORS, KINDS, MAPS, PENDANTS, kelvin, lampsFor } from './light-table.js'
@@ -348,7 +348,7 @@ let grid
 const pooled = new WeakSet()
 // `person`: hands, bodies and what they carry (lamp-grid.js lampWrap).
 function pools(root, person = false) {
-  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, ...street_.sky.uniforms, lampWrap: { value: person ? 1 : 0 } }
+  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, nearLamps, ...street_.sky.uniforms, lampWrap: { value: person ? 1 : 0 } }
   standard(root, pooled, material => {
     patch(material, 'pool', uniforms, street_.sky.header + grid.header, '#include <lights_fragment_maps>', `{
       ${spot}

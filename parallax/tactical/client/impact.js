@@ -41,7 +41,9 @@ uniform vec3 shellAt, shellDir, handAt; uniform vec4 shell; uniform float handK;
 float flashed( const in vec3 p ) {
 	vec3 v = p - shellAt; float d = length( v ), h = distance( p, handAt );
 	float cone = smoothstep( shell.z - 0.06, shell.z + 0.04, dot( v / max( d, 0.01 ), shellDir ) );
-	return shell.w * burstShell( d, shell.x, shell.y ) * cone * 1.3 + handK * handK / ( 1.0 + h * h * 9.0 ) * ( 1.0 - smoothstep( 0.8, 1.6, h ) );
+	float lit = shell.w * burstShell( d, shell.x, shell.y ) * cone * 1.3 + handK * handK / ( 1.0 + h * h * 9.0 ) * ( 1.0 - smoothstep( 0.8, 1.6, h ) );
+	// not on what is close to the eye: a lit drop there is a thick white bar across the picture
+	return lit * smoothstep( 1.2, 3.0, distance( p, cameraPosition ) );
 }
 `
 
@@ -100,7 +102,7 @@ function nearRain(fallen) {
         p = mod(p - cameraPosition + box * .5, box) - box * .5 + cameraPosition;
         float dist = distance(p, cameraPosition);
         shine = p.y < 0. ? 0. : flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * smoothstep(.3, .9, dist);
-        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.));
+        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist));
         vec3 across = normalize(cross(along, cameraPosition - p)) * clamp(.0006 * dist, .0005, .006);
         q = position.xy * 2.;
         gl_Position = shine > .01 ? projectionMatrix * viewMatrix * vec4(p + across * q.x + along * position.y, 1.) : vec4(2., 2., 2., 1.);
@@ -161,7 +163,7 @@ export function createImpact(scene) {
         intensity=max(intensity,flare*(.45+2.*rainSeed.w*rainSeed.w));
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
-      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+2.5*flare)*position.y')
+      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+2.5*flare*smoothstep(2.,6.,dist))*position.y')
     material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
       .replace('warmth),max(', 'warmth)+vec3(1.3,.95,.55)*flare,max(')
     material.needsUpdate = true

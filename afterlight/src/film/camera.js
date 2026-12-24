@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { shotFor } from './shots.js';
 import { VOICES } from '../story/where.js';
-import { coverage, frameShot, inFrame, MOST, through } from './framing.js';
+import { backsOnly, coverage, frameShot, inFrame, MOST, through } from './framing.js';
 import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
@@ -256,6 +256,11 @@ export function createCamera({camera, lens, canvas, fit}) {
   }
 
   function cut(set, next) {
+    // never a black picture: a shot that has no place of its own gets a computed one
+    if (!next.move && !(next.pos && next.target)) {
+      console.warn('Afterlight camera: shot with no place,', next.kind, next.on);
+      Object.assign(next, frameShot(set, {kind:'medium', on:next.on, cast:Object.keys(set.actors).filter(who => set.actors[who].root.visible), scene:next.scene}));
+    }
     fit(CLOSE.test(next.kind));
     // a set move has no position of its own to judge; and a choice the deck turns into its own profile has no `look`
     if (set.name === 'deck' && next.pos) keepSil(set, next);
@@ -268,7 +273,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     // on a face, or filling an ending's object so it never sits in the dark; otherwise parked unlit
     const lit = next.look ?? next.fill?.at;
     if (set.look) {
-      const toward = lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP;
+      const from = next.fill?.from ?? next.pos, toward = lit && from ? tmp.copy(from).sub(lit) : UP;
       // the key comes from the side the face is turned to, so the hairline falls away into shade
       const yaw = Math.atan2(toward.x, toward.z), lights = a => Math.sin(a) * (next.front?.x ?? 0) + Math.cos(a) * (next.front?.z ?? 0);
       set.look.aim(lit ?? UP, toward, next.kind === 'choose' ? 1.3 : (next.look ? .9 : next.fill ? .6 : 0) * (set.data.rig?.look ?? 1), lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
@@ -280,7 +285,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     // and the lamp behind her is only an edge of warm light
     set.rimColor ??= set.rim.color.clone();
     set.rim.color.copy(set.rimColor);
-    if (next.kind === 'choose') {
+    if (next.kind === 'choose' && next.pos && next.look) {
       set.rim.color.set(0xffb066);
       set.rim.position.copy(next.look).addScaledVector(flat(tmp.copy(next.pos).sub(next.look)), -1).add(tmp.set(0, .55, 0));
       set.rim.target.position.copy(next.look);
@@ -402,6 +407,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     const frame = want => frameShot(loaded, {cast, speaker, scene, signature:SIGNATURE[loaded.name], ...want});
     const done = (next, key = next.kind + ':' + (next.on ?? '')) => {
       next.scene = scene;
+      next.speaker = spec.choosing || spec.title || spec.pov || about[node.id]?.[spec.line]?.hold ? '' : speaker;
       api.shotKey = key;
     };
     // in the wheelhouse and the baths ward a line with no note of its own still has its hand-set picture (moves.js);
@@ -426,8 +432,8 @@ export function createCamera({camera, lens, canvas, fit}) {
         // the whole table: the open bag behind, what can be taken in a row before it, clear of the words below
         const target = loaded.props.mark('view', new T.Vector3());
         const toward = new T.Vector3(Math.sin(loaded.props.group.rotation.y), 0, Math.cos(loaded.props.group.rotation.y));
-        const pos = target.clone().addScaledVector(toward, .84).addScaledVector(UP, .73);
-        target.y -= .03;
+        const pos = target.clone().addScaledVector(toward, 1.06).addScaledVector(UP, .76);
+        target.y += .035; // the thrown-back flap, with the pencil on it, stays inside the picture
         const next = {pos, target, fov:30, aperture:0, focus:pos.distanceTo(target), kind:'bag', subject:target.clone(), front:toward, keep:cast};
         done(next);
         light(loaded, next.subject, toward, new T.Vector3(1, 0, 0), .4);
@@ -455,6 +461,18 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     // her eyes in the kitchen: the camera moves as she comes to him
     if (loaded.name === 'kitchen') { const next = stageMove(loaded, MEMORY); Object.assign(next, {kind:'pov', on:'memory'}); done(next, 'memory'); cut(loaded, next); return; }
+    // a short look at a thing that would show a back, or a body without its head, is given up for the speaker's face
+    if (beat?.brief && speaker && (present(speaker) || VOICES[node.id]?.[speaker])) {
+      const moved = move && ends(move)[1], shot = moved || frame(note);
+      if (backsOnly(loaded, shot, moved ? move.hide : shot.hide)) {
+        const other = ['mara', ...cast].find(who => who !== speaker && present(who));
+        const want = !voice ? {kind:'medium', on:other, people:[]} : other ? {kind:'ots', on:voice, second:other, people:[]} : {kind:'medium', on:voice, people:[]};
+        const next = withSpeaker(loaded, want, frame, voice, cast);
+        done(next);
+        show(loaded, next);
+        return;
+      }
+    }
     if (move && (!spoken || keeps(loaded, move, voice, node.id + ' ' + (beat?.when ?? spec.line)))) {
       const next = stageMove(loaded, move);
       Object.assign(next, {kind:beat?.kind ?? 'two', on:beat?.on ?? speaker, hide:move.hide});

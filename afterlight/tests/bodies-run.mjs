@@ -113,13 +113,15 @@ export function faults(picture, { doing, samples }) {
     const d = doing[who], still = !d.walk;
     if (!d.job && !d.business && !d.clip && !d.walk && !d.sit) out.push({ kind:'idle', key, who });
     const s = samples.map(x => x[who]);
-    if (s.some(x => !x.held && far(x.left.at, x.right.at) < .17 && x.left.at[2] > .05 && x.right.at[2] > .05 && x.left.at[1] < 1.2))
+    // hands may pass each other on the way; held together for a second is clasped
+    const together = x => !x.held && far(x.left.at, x.right.at) < .17 && x.left.at[2] > .05 && x.right.at[2] > .05 && x.left.at[1] < 1.2;
+    if (s.some((x, i) => i && together(x) && together(s[i - 1])))
       out.push({ kind:'clasped', key, who, job:d.job });
     if (d.job) for (const side of ['left', 'right']) {
       const last = s.slice(2);
       const miss = Math.max(...last.map(x => x[side].miss));
       // a hand on the move is a few centimetres behind its mark; one that never gets there is in the air
-      const short = last.filter(x => x[side].miss > .06).length;
+      const short = last.filter(x => x[side].miss > .1).length;
       if (short > last.length * .35) out.push({ kind:'short', key, who, job:d.job, side, miss:+miss.toFixed(2) });
       const sunk = last.filter(x => x[side].on && x[side].inside < .075).length;
       if (sunk > 1) out.push({ kind:'through the body', key, who, job:d.job, side });

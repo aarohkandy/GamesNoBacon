@@ -96,7 +96,7 @@ export function createAudio(arena = 'cape') {
   let space, score, bank, city, port
   let volume = 0.8, music = 1, voiceLevel = 1
   let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
-  let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = ''
+  let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = '', breath = null, breathe = 0
   let rain = -1, key = '', duckedUntil = 0
   let loaded = Promise.resolve()
   const voices = new Set()
@@ -688,6 +688,18 @@ export function createAudio(arena = 'cape') {
     } else if (finale && state.remaining < 3) setMusicLevel(0)
     if (phase !== 'live' && reloadSounds.size) cancelReload()
     // A new round is the buy time coming round again; a pause in between is not one.
+    // Badly hurt: your own breathing in time with the picture's 2.4 s, louder as health goes, gone once well.
+    const hp = phase === 'live' ? state.hp ?? 100 : 100
+    if (hp <= 40 && alive !== false) {
+      if (now >= breathe) {
+        breathe = now + 2.4
+        breath = hear(file('breath'), self, 0.3 + (40 - hp) / 80, { length: 1.9 })
+      }
+    } else if (breathe) {
+      breath?.source.stop()
+      breath = null
+      breathe = 0
+    }
     if (phase !== 'menu') {
       if (phase === 'buy' && round !== 'buy' && arena === 'storm' && night.key === 'quick') play('banner')
       round = phase

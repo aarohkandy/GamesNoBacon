@@ -26,7 +26,9 @@ export function litEyes(root) {
     m.onBeforeCompile = (shader, renderer) => {
       before.call(m, shader, renderer);
       shader.uniforms.eyeCatch = eyeCatch;
-      shader.fragmentShader = 'uniform vec3 eyeCatch;\n' + shader.fragmentShader.replace('vec3( -0.34, 0.33, 0.88 )', 'eyeCatch');
+      shader.fragmentShader = 'uniform vec3 eyeCatch;\n' + shader.fragmentShader.replace('vec3( -0.34, 0.33, 0.88 )', 'eyeCatch')
+        // a hard side light draws the kit's red skin wrap and red shadow as a pink blotch across the cheek
+        .replace('vec3( 0.3, 0.15, 0.09 )', 'vec3( 0.2, 0.14, 0.11 )').replace('vec3( 0.4, 0.22, 0.14 )', 'vec3( 0.28, 0.21, 0.17 )');
     };
     m.customProgramCacheKey = () => 'kit-head-lamp';
     m.needsUpdate = true;
@@ -48,8 +50,8 @@ function lampsOf(set, shot) {
   }
   // by day the lamps are out, the unwired ones too
   const list = wired && out === wired ? [] : found;
-  if (shot.lamp) list.push({p:shot.lamp.p.clone(), color:set.flame.color, cd:shot.lamp.power * 2});
-  else if (set.props) list.push({p:set.props.mark('lamp', new T.Vector3()), color:set.flame.color, cd:1.1});
+  if (shot.lamp) list.push({p:shot.lamp.p.clone(), color:set.flame.color, cd:shot.lamp.power * 2, flame:true});
+  else if (set.props) list.push({p:set.props.mark('lamp', new T.Vector3()), color:set.flame.color, cd:1.1, flame:true});
   if (list.length) return list;
   // no lamp burning: whatever really lights the place (a window, the sun)
   set.data.group.traverse(o => {
@@ -65,15 +67,21 @@ function lampsOf(set, shot) {
 /** How far it is free from the head towards a point: the framing grid (cheap) where there is one, else the ray. */
 const free = (set, clear, head, to) => set.solid ? set.solid.ray(head, to, .16) : clear(set, head, to);
 
+/** Every other light of the scene: not the rig's own, not the ones asked to be left out. */
+function others(set, wired, each) {
+  const own = new Set([set.key, set.rim, set.flame, set.data.closeKey?.light, ...(set.wicks ?? []), ...(set.look?.group.children ?? []), ...wired]);
+  set.scene.traverse(o => {
+    const light = /** @type {any} */ (o);
+    if ((light.isPointLight || light.isSpotLight) && !own.has(light) && light.intensity > .05) each(light, light.getWorldPosition(new T.Vector3()));
+  });
+}
+
 /** The nearest unwired lamp within arm's reach of the head. */
 function nearby(set, list, head) {
-  const wired = new Set(list.map(l => l.light));
   let found = null, best = .75;
-  set.data.group.traverse(o => {
-    const light = /** @type {any} */ (o);
-    if (!light.isPointLight || wired.has(light) || light.intensity <= .1) return;
-    const p = light.getWorldPosition(new T.Vector3()), d = p.distanceTo(head);
-    if (d < best) { best = d; found = {p, color:light.color, cd:light.intensity, spill:light}; }
+  others(set, list.map(l => l.light), (light, p) => {
+    const d = p.distanceTo(head);
+    if (light.isPointLight && d < best) { best = d; found = {p, color:light.color, cd:light.intensity, spill:light}; }
   });
   return found;
 }
@@ -90,18 +98,17 @@ function rest(spots) {
 // A set's own unwired lights in front of a face (a "warm spill" from behind the camera) are held down for the
 // shot and given back at the next cut, unless the set has changed them itself by then.
 function release(set) {
-  for (const [light, was, held] of set.faceHeld ?? []) if (Math.abs(light.intensity - held) < 1e-3) light.intensity = was;
+  // backwards: one light may be held twice
+  for (const [light, was, held] of (set.faceHeld ?? []).reverse()) if (Math.abs(light.intensity - held) < 1e-3) light.intensity = was;
   set.faceHeld = [];
 }
 function holdFront(set, list, head, camAz) {
-  const wired = new Set([...list.map(l => l.light), set.data.closeKey?.light]);
-  set.data.group.traverse(o => {
-    const light = /** @type {any} */ (o);
-    if (!(light.isPointLight || light.isSpotLight) || wired.has(light) || light.intensity <= .5) return;
-    const p = light.getWorldPosition(new T.Vector3());
-    if (p.distanceTo(head) > 8 || Math.abs(wrap(Math.atan2(p.x - head.x, p.z - head.z) - camAz)) > 80 * DEG) return;
-    set.faceHeld.push([light, light.intensity, light.intensity * .35]);
-    light.intensity *= .35;
+  others(set, list.map(l => l.light), (light, p) => {
+    const d = p.distanceTo(head);
+    if (d > 8 || light.intensity / Math.max(.3, d) ** 2 < .2) return;
+    if (Math.abs(wrap(Math.atan2(p.x - head.x, p.z - head.z) - camAz)) > 80 * DEG) return;
+    set.faceHeld.push([light, light.intensity, light.intensity * .3]);
+    light.intensity *= .3;
   });
 }
 
@@ -154,6 +161,13 @@ export function faceLight(set, shot, clear) {
     rel = sign * SIDE;
   } // further round the far eye is lost; from behind, one cheek and one eye must still read
   else rel = Math.sign(rel) * Math.min(Math.abs(rel), (Math.abs(rel) < 115 * DEG || shot.kind === 'two' ? 72 : 100) * DEG);
+  // one eye must read: the key is never on the side the face is turned away from
+  const yaw = actor?.root.visible ? actor.root.rotation.y : shot.front ? Math.atan2(shot.front.x, shot.front.z) : null;
+  if (yaw !== null && shot.kind !== 'two' && shot.kind !== 'wide') {
+    const away = r => Math.abs(wrap(camAz + r - yaw));
+    const tries = [rel, -rel, Math.sign(rel) * SIDE, -Math.sign(rel) * SIDE];
+    rel = tries.find(r => away(r) <= 75 * DEG) ?? tries.sort((a, b) => away(a) - away(b))[0];
+  }
   const side = Math.sign(rel) || 1;
   memo.az[who] = camAz + rel;
 
@@ -161,7 +175,8 @@ export function faceLight(set, shot, clear) {
   const exposure = set.data.exposure ?? 1;
   // the picture goes down a step behind a face and the face does not (film.js exposes by `stop`)
   const room = DIM_ROOM.test(set.name), two = shot.kind === 'two';
-  const stop = room || shot.kind === 'wide' ? (shot.look ? .9 : 1) : .74;
+  // (nine years ago is exposed by film.js alone)
+  const stop = set.name === 'memory' ? 1 : room || shot.kind === 'wide' ? (shot.look ? .9 : 1) : .74;
   const strength = (shot.kind === 'choose' ? 1.3 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure
     * (shot.look ? .9 : 1) / stop;
   const real = reach(lamp, head);
@@ -208,13 +223,12 @@ export function faceLight(set, shot, clear) {
   const second = list.filter(l => l !== lamp && !l.sun && l.p.distanceTo(head) < 5
     && Math.abs(wrap(Math.atan2(l.p.x - head.x, l.p.z - head.z) - camAz)) > 105 * DEG).sort((a, b) => reach(b, head) - reach(a, head))[0];
   set.rimColor ??= set.rim.color.clone();
-  if (second) {
-    put(set.rim, Math.atan2(second.p.x - head.x, second.p.z - head.z), .5, 1.1, T.MathUtils.clamp(reach(second, head), 1, 2) * strength);
-    set.rim.color.copy(second.color).lerp(WHITE, .35);
-  } else { // hair must stand off the dark behind it
-    put(set.rim, camAz - side * 148 * DEG, .6, 1.1, 1.1 * strength);
-    set.rim.color.copy(set.rimColor);
-  }
+  // an edge on the hair, never more than half the key and always from well behind
+  const edge = Math.min(.5 * want, strength * (second ? T.MathUtils.clamp(reach(second, head), .9, 1.6) : 1));
+  const behind = second ? wrap(Math.atan2(second.p.x - head.x, second.p.z - head.z) - camAz) : -side;
+  put(set.rim, camAz + (Math.sign(behind) || 1) * Math.max(145 * DEG, second ? Math.abs(behind) : 0), .6, 1.1, edge);
+  set.rim.color.copy(second ? second.color : set.rimColor);
+  if (second) set.rim.color.lerp(WHITE, .35);
   set.rim.updateMatrixWorld();
   set.rim.target.updateMatrixWorld();
 
@@ -223,7 +237,7 @@ export function faceLight(set, shot, clear) {
     set.faceHeld.push([lamp.spill, lamp.spill.intensity, lamp.spill.intensity * .3]);
     lamp.spill.intensity *= .3;
   }
-  if ((close || two) && !room) holdFront(set, list, head, camAz);
+  if (close || two) holdFront(set, list, head, camAz);
   // every other lamp on the lens side is a front fill in disguise
   const keep = new Map();
   for (const l of list) {
@@ -233,8 +247,10 @@ export function faceLight(set, shot, clear) {
     // the lamps behind light the wall: down a little too, the face is what counts
     keep.set(l.light, l === lamp ? held : room || !(close || two) ? 1 : behind ? .7 : two || shot.kind === 'medium' ? .7 : .4);
   }
-  return {keep, stop, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
-    'own', Math.round(own / DEG), 'E', want.toFixed(2)].join(' ')};
+  const lantern = list.find(l => l.flame);
+  const flame = lantern && (close || two) && Math.abs(wrap(Math.atan2(lantern.p.x - head.x, lantern.p.z - head.z) - camAz)) < 90 * DEG ? .35 : 1;
+  return {keep, stop, flame, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
+    'own', Math.round(own / DEG), 'E', want.toFixed(2), 'd', lamp.p.distanceTo(head).toFixed(1)].join(' ')};
 }
 
 /** After the set has set its lamps for this frame: hold them as the face in the picture wants. */
@@ -247,4 +263,5 @@ export function holdLamps(set, lit) {
   }
   const own = set.data.closeKey;
   if (own && lit) own.light.intensity = own.base * .1;
+  if (lit) set.flame.intensity *= lit.flame;
 }

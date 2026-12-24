@@ -466,7 +466,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
         h.mesh.position.set(from.x + way.x*reach, 1.55 + age*.12, from.z + way.z*reach)
         h.mesh.scale.setScalar((i ? 3.4 : 7) + age*(i ? 1.6 : 4))
         h.mesh.updateMatrixWorld()
-        h.own.power.value = age < 4 ? (i ? .16 : .3)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
+        h.own.power.value = age < 4 ? (i ? .12 : .23)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
         // never hidden, so its shader is built with the rest; put away small and unlit instead
         if (h.own.power.value <= .004) { h.mesh.scale.setScalar(.001); h.mesh.updateMatrixWorld() }
       })

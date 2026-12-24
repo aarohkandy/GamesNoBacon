@@ -8,6 +8,7 @@ import { createFistDetector } from './fist.ts'
 
 /** profile: a saved {F, O} or null. onProfile(p) keeps a newly learned one. onMouse() when the player takes
  *  the mouse instead. Anything else goes to createCameraSource.
+ *  @param {any} [settings]
  *  @returns {Promise<any>} the camera source, or null */
 export function startCamera({ profile = null, onProfile, onMouse, root = document.body, ...options } = {}) {
   return new Promise((resolve, reject) => {
@@ -73,7 +74,7 @@ export function judgeTake(data) {
   const standard = replay(null)
   readings.sort((a, b) => a - b)
   const at = q => readings[Math.floor((readings.length - 1) * q)]
-  const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v))
+  const clamp = (v, /** @type {number[]} */ [lo, hi]) => Math.min(hi, Math.max(lo, v))
   // prompted throws are half fist, half open hand: the quarter points are one of each
   const own = readings.length > 60 && at(.8) - at(.2) > .4 ? { F: clamp(at(.2), TUNED.F), O: clamp(at(.8), TUNED.O) } : null
   const mine = own && replay(own)

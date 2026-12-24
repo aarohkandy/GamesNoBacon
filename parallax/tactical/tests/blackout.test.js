@@ -4,11 +4,23 @@ import * as T from 'three'
 import { buildBlackout } from '../client/blackout.js'
 import { bakedLight, bakeUniforms, lamps } from '../client/blackout-light.js'
 import { boxes, spawns, sites } from '../shared/ridge.js'
+import { PLACES } from '../client/places.js'
 
 const scene=new T.Scene()
 const update=buildBlackout(scene,'medium')
 scene.updateMatrixWorld(true)
 const world=scene.getObjectByName('Rain District')
+
+test('from every stop of the night most of the town is left out',()=>{
+  const pieces=world.children.flatMap(mesh=>/** @type {T.Mesh[]} */(mesh.children))
+  for(const place of PLACES.filter(p=>p.map==='ridge'))for(const {at,look} of place.stops){
+    const eye=new T.PerspectiveCamera(72,16/9,.05,900)
+    eye.position.set(at.x,1.7,at.z);eye.lookAt(look.x,1.7,look.z);eye.updateMatrixWorld()
+    const sight=new T.Frustum().setFromProjectionMatrix(eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse))
+    const seen=pieces.filter(p=>sight.intersectsObject(p)).reduce((n,p)=>n+p.geometry.index.count/3,0)
+    assert.ok(seen<470000,place.id+' draws '+seen+' triangles')
+  }
+})
 
 test('the dark district is a handful of finite batches with a fixed set of lights',()=>{
   let triangles=0
@@ -18,7 +30,7 @@ test('the dark district is a handful of finite batches with a fixed set of light
     triangles+=g.attributes.position.count/3
   }
   assert.ok(world.children.length<=14)
-  assert.ok(triangles<450000,'triangles: '+triangles)
+  assert.ok(triangles<650000,'triangles: '+triangles)
   let lights=0
   scene.traverse(node=>{if(node.isLight)lights++;assert.ok(!node.castShadow||!node.isLight)})
   assert.ok(lights<=6)

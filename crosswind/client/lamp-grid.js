@@ -58,6 +58,11 @@ export function assignCells(lights, rooms, seen) {
   return { cells, homes, dropped }
 }
 
+// Lanterns that people carry (avatars.js writes them each frame): world place, and w how brightly it
+// burns, 0 for none. They light bodies only, within a step, so they are no lamps of the grid.
+const CARRIED = 10
+export const nearLamps = { value: Array.from({ length: CARRIED }, () => new THREE.Vector4()) }
+
 // Room for this many lamps: a night may bring its own after the street is built.
 const CAPACITY = 256
 
@@ -70,7 +75,7 @@ export function lampGrid(lights, rooms, seen) {
   // lampWrap above 0 (people: hands and bodies): the lamps' light reaches round the form, and the sky's
   // is taken partly as the ground round them takes it. Lit only face on, a man beside a lit window
   // or with every lamp ahead of him was a black cut-out.
-  const uniforms = { lampData: { value: texture }, lampDetail: { value: 1 }, lampWrap: { value: 0 } }
+  const uniforms = { lampData: { value: texture }, lampDetail: { value: 1 }, lampWrap: { value: 0 }, nearLamps }
   let count = 0, dropped = 0
   // Which lamps stand where. Levels start at 1: set them again after adding.
   function fill(all) {
@@ -99,6 +104,7 @@ export function lampGrid(lights, rooms, seen) {
       #define LAMP_WRAP
       uniform float lampWrap;
     #endif
+    uniform vec4 nearLamps[${CARRIED}];
     float lampRoom(vec3 p) {
       ${boxes}
       return 0.;
@@ -107,6 +113,18 @@ export function lampGrid(lights, rooms, seen) {
   `
   // Goes in front of <lights_fragment_maps>: `spot` is the world position of the pixel.
   const code = `{
+      #ifdef STANDARD
+        if (lampWrap > 0.) for (int k = 0; k < ${CARRIED}; k++) {
+          if (nearLamps[k].w <= 0.) continue;
+          vec3 to = nearLamps[k].xyz - spot;
+          float d2 = dot(to, to);
+          if (d2 > .81) continue;
+          float window = 1. - d2 * d2 / .6561;
+          float facing = dot(geometryNormal, normalize((viewMatrix * vec4(to, 0.)).xyz));
+          // Paraffin flame.
+          reflectedLight.directDiffuse += saturate((facing + .5) / 1.5) * vec3(1., .5, .16) * nearLamps[k].w * .16 * window * window / (d2 + .04) * BRDF_Lambert(material.diffuseContribution);
+        }
+      #endif
       vec2 lampCell = floor((spot.xz - vec2(${ORIGIN.toFixed(1)})) / ${CELL.toFixed(1)});
       if (all(greaterThanEqual(lampCell, vec2(0.))) && all(lessThan(lampCell, vec2(${SIDE}.)))) {
         int first = (int(lampCell.y) * ${SIDE} + int(lampCell.x)) * ${PER_CELL / 4};

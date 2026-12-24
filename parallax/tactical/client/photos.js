@@ -24,9 +24,16 @@ export function createPhotos(storage = globalThis.localStorage) {
   try { list = JSON.parse(storage?.getItem(KEY)) || [] }
   catch (err) { console.warn('Could not read the photographs.', err) }
   if (!Array.isArray(list)) list = []
+  // One picture for each place: the weightiest.
+  list = list.filter(p => !list.some(o => o.label === p.label && (o.p > p.p || o.p === p.p && o.n > p.n)))
   let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null, probe = null
 
   function keep(photo) {
+    const same = list.findIndex(p => p.label === photo.label)
+    if (same >= 0) {
+      if (list[same].p > photo.p) return
+      list.splice(same, 1)
+    }
     list.push(photo)
     // Full: drop the dullest, and among equals the oldest.
     if (list.length > KEEP) list.splice(list.indexOf(list.reduce((a, b) => b.p < a.p || b.p === a.p && b.n < a.n ? b : a)), 1)
@@ -36,12 +43,15 @@ export function createPhotos(storage = globalThis.localStorage) {
 
   return {
     get list() { return [...list].sort((a, b) => a.n - b.n) },
-    /** Is a shot of this weight still worth taking? */
-    wants: p => list.length < KEEP || list.some(x => x.p <= p),
+    /** Is a shot of this weight still worth taking? A place has one picture, the weightiest. */
+    wants(p, label) {
+      const same = list.find(x => x.label === label)
+      return same ? same.p <= p : list.length < KEEP || list.some(x => x.p <= p)
+    },
     /** Photograph the light about to be drawn. A frame that is nearly all black is never kept. */
     take(label, p = 1) {
       const source = typeof document === 'undefined' ? null : /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
-      if (!source?.width || !this.wants(p)) return
+      if (!source?.width || !this.wants(p, label)) return
       const n = order++, from = performance.now()
       let tries = 0
       // Runs after the game's own frame callback, while its picture is still in the canvas.

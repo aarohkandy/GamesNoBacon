@@ -2,6 +2,7 @@
 // masonry, steel and timber; geometry is merged into one mesh per material.
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { chunk } from './chunks.js'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { boxes } from '../shared/ridge.js'
@@ -769,7 +770,7 @@ export function buildBlackout(group, quality = 'medium') {
   function dress(place, build) {
     const from = ends()
     build()
-    for (const [key, end] of ends()) if (end > (from.get(key) || 0)) dressed.push({ place, key, start: from.get(key) || 0, end, kept: null })
+    for (const [key, end] of ends()) if (end > (from.get(key) || 0)) dressed.push({ place, key, start: from.get(key) || 0, end })
   }
 
   // Sodium bulkhead lamps: a bracket, a cast hood and a caged bowl you can see.
@@ -818,6 +819,7 @@ export function buildBlackout(group, quality = 'medium') {
 
   const root = new T.Group()
   root.name = 'Rain District'
+  const dressing = []
   for (const [key, list] of batches) {
     const geometry = mergeGeometries(list)
     for (const g of list) g.dispose()
@@ -828,6 +830,7 @@ export function buildBlackout(group, quality = 'medium') {
     mesh.receiveShadow = mesh.material.isMeshStandardMaterial
     mesh.matrixAutoUpdate = false
     root.add(mesh)
+    dressing.push(chunk(mesh, dressed.filter(d => d.key === key)))
   }
   for (const [key, mat] of Object.entries(mats)) if (!batches.has(key)) mat.dispose()
   group.add(root)
@@ -867,13 +870,7 @@ export function buildBlackout(group, quality = 'medium') {
       for (let k = g.start; k < g.end; k++) bulbColor.setXYZ(k, r, gr, b)
     }
     bulbColor.needsUpdate = true
-    for (const d of dressed) {
-      const at = /** @type {T.Mesh} */ (root.getObjectByName('Rain District / ' + d.key)).geometry.attributes.position
-      d.kept ||= at.array.slice(d.start*3, d.end*3)
-      if (!lampState.place || lampState.place === d.place) at.array.set(d.kept, d.start*3)
-      else at.array.fill(0, d.start*3, d.end*3)
-      at.needsUpdate = true
-    }
+    for (const show of dressing) show(lampState.place)
     steam.show(moodIds.indexOf(lampState.place), lampState.place !== 'needle-lane')
   }
   let sky = null, lamp = null, before = 0

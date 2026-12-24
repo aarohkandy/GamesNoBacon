@@ -113,7 +113,7 @@ function resetPlayer(g, p, fresh) {
 
 // People begin a round looking at what stands over the night; bots keep their own starts.
 function showPlace(g, team) {
-  const look = lookFor(g.landmarks, team)
+  const look = lookFor(g.landmarks, team, g.round)
   if (!look) return
   const [yaw, pitch, start = 0] = look
   const squad = g.players.filter(p => p.team === team)

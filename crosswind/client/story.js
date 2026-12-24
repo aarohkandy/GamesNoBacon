@@ -19,15 +19,25 @@ const smooth = x => x * x * (3 - 2 * x)
 export const OPENINGS = {
   Monday: { from: [4.6, 4.6, 33], to: [3.9, 4.4, 31.2], at: [-.6, 11, -36], fov: 44 },
   Tuesday: { from: [5.8, 3, -19.6], to: [5.7, 2.9, -22], at: [-6, 9, -37], fov: 58, back: .8, above: .5 },
-  Wednesday: { from: [3.4, 2.2, 21], to: [2.6, 2.1, 18.4], at: [-.5, 15, -14], fov: 56 },
+  Wednesday: { from: [3.4, 3.6, 21], to: [2.6, 3.5, 18.6], at: [-.5, 15, -14], fov: 56, above: 2.2 },
   Thursday: { from: [2, 7.5, -36], to: [1.2, 7, -34.5], at: [-18, 20, 20], fov: 58 },
   Friday: { from: [-2.4, 1.3, 14.5], to: [-1.6, 1.45, 16], at: [.6, 17, -4], fov: 66 },
   Saturday: { from: [6, 6, -34], to: [4.6, 5.6, -32], at: [-4, 26, 60], fov: 52 },
   Sunday: { from: [-4.2, 1.4, 27.5], to: [-3.4, 1.5, 25.5], at: [1.6, 14, -34], fov: 42 },
+  // A quick match may start at either end: a is the south, b the north.
   quick: {
-    storm: { from: [3.6, 3.6, 31], to: [2.8, 3.5, 29], at: [-3, 12, -10], fov: 50 },
-    cape: { from: [6, 7, 33], to: [4.8, 6.6, 31], at: [-40, 18, 6], fov: 56 },
-    ridge: { from: [8, 6, 34], to: [6.6, 5.6, 32], at: [3, 14, 6], fov: 52 }
+    storm: {
+      a: { from: [3.6, 3.9, 30], to: [2.8, 3.8, 28], at: [-3, 12, -10], fov: 50, above: 2.2 },
+      b: { from: [4, 4.4, -30.4], to: [3.2, 4.2, -28.4], at: [-3, 12, -6], fov: 52, back: 1.5, above: 1.6 }
+    },
+    cape: {
+      a: { from: [6, 7, 33], to: [4.8, 6.6, 31], at: [-40, 18, 6], fov: 56 },
+      b: { from: [6, 7, -32], to: [4.8, 6.6, -30], at: [-40, 18, 6], fov: 56, back: 1.5 }
+    },
+    ridge: {
+      a: { from: [8, 6, 34], to: [6.6, 5.6, 32], at: [3, 14, 6], fov: 52 },
+      b: { from: [8, 6, -34], to: [6.6, 5.6, -32], at: [3, 14, 6], fov: 52, back: 1.5 }
+    }
   }
 }
 export const LENGTH = { night: [4.3, 2.3], quick: [2, .8] }   // the whole shot, and the drift before it comes down
@@ -186,7 +196,8 @@ function place(camera, pose) {
 
 // ---- the opening ----------------------------------------------------------------------------------
 let visited = false
-function open(game) {
+// south: which end the player stands at.
+function open(game, south) {
   const match = MATCHES.find(m => m.day === night.key)
   // Over a network nothing can be held: only a room still waiting for its second player has the time.
   if (game.mode === 'lan' && !game.awaitPartner) return
@@ -196,7 +207,7 @@ function open(game) {
     visited = true
     session.setItem('crosswind.shot', '1')
   }
-  const shot = match ? OPENINGS[match.day] : OPENINGS.quick[game.map]
+  const shot = match ? OPENINGS[match.day] : OPENINGS.quick[game.map]?.[south ? 'a' : 'b']
   if (!shot) return
   // Less motion asked for: one still picture, then a plain cut.
   const calm = still()
@@ -389,7 +400,7 @@ export const story = {
     run.seen = game.phase
     if (fresh) {
       run.eyeFov = camera.fov
-      open(game)
+      open(game, camera.position.z > 0)
     }
     const o = run.opening
     if (!o) return false
