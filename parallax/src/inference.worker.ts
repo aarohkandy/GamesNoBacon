@@ -239,35 +239,22 @@ async function initialize() {
     if (view.box.w === image.width && view.box.h === image.height && image.width <= inputWidth) return run(image, time, campaign, body, view)
     cut(image, view).then(window => run(window, time, campaign, body, view), report).finally(() => image.close())
   }
-  // Run each model once as it comes in, so the first real picture is not the one that waits for it to compile.
+  if (role === 'hands' || role === 'hands-gpu') {
+    await load({ delegate: tracker, numHands: 1 }).catch(error => console.warn('One-hand tracking unavailable', error))
+    close = await makeHands(tracker, 1, 'IMAGE').catch(error => { console.warn('No second look for lost hands', error); return undefined })
+  }
+  // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
   // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
-  let blank: OffscreenCanvas
   try {
-    blank = new OffscreenCanvas(480, 360) // the size real pictures come in
+    const blank = new OffscreenCanvas(480, 360) // the size real pictures come in
     blank.getContext('2d')
-    hands?.detectForVideo(blank, 0)
+    for (const task of loaded.values()) task.detectForVideo(blank, 0)
+    close?.detect(blank)
     net?.detect(grey)
   } catch (error) {
     console.warn('Hand warm-up skipped', error)
   }
   send({ type: 'ready' })
-  // The two helpers come in behind: play does not wait for them.
-  if (role === 'hands' || role === 'hands-gpu') {
-    try {
-      const one = await makeHands(tracker, 1)
-      one.detectForVideo(blank!, 0)
-      loaded.set(tracker + 1, one)
-    } catch (error) {
-      console.warn('One-hand tracking unavailable', error)
-    }
-    try {
-      const again = await makeHands(tracker, 1, 'IMAGE')
-      again.detect(blank!)
-      close = again
-    } catch (error) {
-      console.warn('No second look for lost hands', error)
-    }
-  }
 }
 
 initialize().catch(report)

@@ -1,5 +1,6 @@
 // Flight Deck, stop 3: Lio sits against the last hammock and asks you to stay. Put your hands down and you sit beside him while
 // he finds his legs; throw, or keep them up, and you leave him a lamp and go. Nothing to fight, nothing to fail.
+import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { clearPath } from '../../shared/physics.js'
 import { deck } from '../places-art/flight-deck.js'
@@ -113,7 +114,7 @@ export function create(ctx) {
     },
     goal() {
       if (stayed || went || !asked) return ''
-      return ctx.camera ? 'Hands down stays. Throw goes.' : 'Do nothing: stay. Click: go.'
+      return words('stay', ctx.camera)
     },
   }
   return play

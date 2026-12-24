@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { createCrew } from '../client/crew.js'
+import { flightTime } from '../client/flash.js'
 import { clearPath } from '../shared/physics.js'
 
 // Down the ridge spawn street: the player at z=30, the crew up the road.
@@ -66,8 +67,8 @@ test('only those on the way to you hurry: not at the windup, not once stopped', 
 test('visor: a spark rings off the mask, a lance stops him', () => {
   const crew = one('visor')
   assert.equal(shoot(crew, 'spark', -3, 22), 0)
-  assert.ok(crew.update(0, { player }).some(e => e.name === 'ring'))
-  assert.equal(shoot(crew, 'lance', -3, 22), 1)
+  assert.ok(run(crew, flightTime(8) + .1).some(e => e.name === 'ring'), 'it rings when the light gets there')
+  assert.equal(shoot(crew, 'lance', -3, crew.members()[0].z), 1)
 })
 
 test('thrower: stands off and lobs; spark is too short, a lance stops her', () => {
@@ -274,4 +275,30 @@ test('nobody stands nearer than a metre and a half to the eye', () => {
   const [m] = crew.members()
   for (let i = 0; i < 400; i++) { crew.lure(m.id, player.x, player.z, 2); crew.update(1 / 30, { player }) }
   assert.ok(Math.hypot(m.x - player.x, m.z - player.z) >= 1.49)
+})
+
+test('the blow lands when the thrown light does, and the crew says where it has to fly', () => {
+  const flights = [], crew = createCrew(new THREE.Scene(), { flight: (...at) => flights.push(at) })
+  crew.update(0, { player })
+  crew.spawn('prybar', -3, 21)
+  assert.equal(shoot(crew, 'spark', -3, 21), 1)
+  assert.deepEqual(flights, [[-3, 1.2, 21]])
+  assert.equal(count(run(crew, flightTime(9) - .05), 'struck'), 0)
+  assert.equal(count(run(crew, .15), 'struck'), 1)
+})
+
+test('whoever comes against you carries a cold lamp that dies under your light; a friend never has one', () => {
+  const crew = createCrew(new THREE.Scene())
+  crew.update(0, { player })
+  crew.spawn('prybar', -3, 21)
+  crew.spawn('frightened', -2, 20)
+  const [foe, friend] = crew.members()
+  assert.ok(foe.cold && !friend.cold)
+  const glows = () => foe.cold.children.some(part => part.material.emissiveIntensity > 1)
+  run(crew, .2)
+  assert.ok(glows())
+  shoot(crew, 'spark', -3, 21)
+  assert.ok(glows(), 'still lit while the light is on its way')
+  run(crew, 1)
+  assert.ok(!glows())
 })

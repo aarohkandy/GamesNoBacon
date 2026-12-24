@@ -296,6 +296,27 @@ const CAST = [...new Set([...GENERIC, ...Object.values(looks).flatMap(l => [l.wh
 // close by. xyz world, w power. Only people's shaders carry it, so six coals cost the street nothing.
 export const coals = Array.from({ length: 6 }, () => new THREE.Vector4())
 
+// The cold lamp of whoever comes against you: blue-white glass in the same black cage. What it lights of its own
+// carrier is in `coldLights` (like the coals, only people's shaders carry it).
+export const coldLights = Array.from({ length: 4 }, () => new THREE.Vector4())
+const coldGlass = new THREE.MeshStandardMaterial({ color: 0x1b2633, emissive: 0x9fc6ff, emissiveIntensity: 2.6, roughness: .08, transparent: true, opacity: .85 })
+const coldWick = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 4.4, 7) })
+const deadGlass = coldGlass.clone()
+deadGlass.emissiveIntensity = 0
+const deadWick = new THREE.MeshBasicMaterial({ color: 0x06080a })
+const DRESS = { cold: [coldGlass, coldWick], dead: [deadGlass, deadWick] }
+/** Turns a lantern's flame cold, puts it out, or (no state) gives it back its own. */
+export function chill(lamp, state) {
+  for (const part of lamp.children) {
+    if (!part.isMesh) continue
+    const warm = part.userData.warm ??= part.material, [glass, wick] = DRESS[state] || []
+    part.material = state && warm.emissive?.getHex() ? glass : state && warm.isMeshBasicMaterial ? wick : warm
+  }
+}
+export const coldLamp = () => oneDraw(makeLantern(), 'lantern')
+// The kinds that come against you stand a head over your friends.
+const FOE = ['prybar', 'visor', 'thrower', 'stripped', 'snuffer', 'line']
+
 // The camera's exposure, so that skin and cloth can have their own limits after it: skin is never white.
 const film = { value: 2 }
 /** 1 at night. The sunrise on the deck (close-up.js) sets 0: there faces take the sun as it comes. */
@@ -310,12 +331,13 @@ function street(material) {
     before.call(material, shader, renderer)
     retroShader(shader, '0.0')
     shader.uniforms.coalAt = { value: coals }
+    shader.uniforms.coldAt = { value: coldLights }
     shader.uniforms.crewFilm = film
     shader.uniforms.crewNight = nightLook
     // Only the shared cast's skin, hair and cloth shaders say which pixel is what.
     const has = (name, or) => shader.fragmentShader.includes('float ' + name) || shader.fragmentShader.includes(', ' + name + ' = ') ? name : or
     const skin = has('kitSkin', '0.'), hair = has('kitHair', '0.'), eye = has('kitEye', '0.')
-    shader.fragmentShader = 'uniform vec4 coalAt[6];\nuniform float crewFilm, crewNight;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight;\n' + shader.fragmentShader
       // Little light from everywhere, and what there is has the night's colour: the side away from a flame falls into it.
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n      reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(.45, .55, .8), crewNight);')
       // A soft top on the light that lands on them, not on the colour that comes back: under a strong lamp skin, cloth
@@ -354,6 +376,12 @@ function street(material) {
           float facing = clamp(dot(coalN, to * inversesqrt(d2 + 1e-4)) * 1.05 - .05, 0., 1.);
           // near things only: face, chest and fingers. Legs and boots stay in the night.
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .6, .32) * (coalAt[i].w * facing / (d2 + .05)) * smoothstep(.75, .25, d2);
+        }
+        for (int i = 0; i < 4; i++) {
+          vec3 to = coldAt[i].xyz - vRetroPos;
+          float d2 = dot(to, to);
+          float facing = clamp(dot(coalN, to * inversesqrt(d2 + 1e-4)) * .8 + .2, 0., 1.);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.4, .66, 1.) * (coldAt[i].w * facing / (d2 + .1)) * smoothstep(1.7, .5, d2);
         }
         // No lamp paints a person orange: what lands on them is never redder than candlelight looks to an eye that
         // is used to it, so a red scarf, a blue coat and dark hair stay themselves beside any flame.
@@ -464,7 +492,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const root = person.root, model = person.model
   root.name = 'crew ' + kind
   if (tool) root.add(tool)
-  const scale = (look.scale || 1) * (deal < 0 ? 1 : sizes[deal % 5])
+  const foe = roam && FOE.includes(kind)
+  const scale = Math.min(1.18, (look.scale || 1) * (deal < 0 ? 1 : sizes[deal % 5]) * (foe ? 1.1 : 1))
   root.scale.setScalar(scale)
   root.updateMatrixWorld(true)
   const bone = name => person.bones['Bip01 ' + name]
@@ -538,8 +567,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       bone('L Forearm').attach(ring)
     }
     let kindOf = look.load !== undefined ? look.load : loads[deal % loads.length]
-    // One lamp is enough for someone already holding theirs.
-    if (kindOf === 'lamp' && look.tool === 'lantern') kindOf = 'blanket'
+    // One lamp is enough for someone already holding theirs, and whoever comes against you carries no warm one.
+    if (kindOf === 'lamp' && (foe || look.tool === 'lantern')) kindOf = 'blanket'
     const load = kindOf && carried[kindOf]()
     if (load) {
       load.object.rotation.z = load.tilt || 0
@@ -694,6 +723,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       if (look.tool === 'hammer') spin(upper, sideways, (.07 - .14 * Math.abs(step)) * h)
       // A pole or a lamp is carried steady, only nudged by the step.
       else if (side === 'R' && (look.tool === 'snuffer' || look.tool === 'lantern')) spin(upper, sideways, -.2 * forward * h)
+      // Their cold lamp is held out before them, steady, where it can be seen.
+      else if (side === 'L' && foe) {
+        point(upper, fore, [.3, -.93, .2 + .08 * forward], h)
+        point(fore, bone('L Hand'), [.02, -.2, 1], h)
+        curl('L', .9 * h)
+      }
       else {
         const a = -.1 + .7 * forward, b = a + 1.4 + .3 * forward
         point(upper, fore, [sign * .25, -Math.cos(a), Math.sin(a)], h)
@@ -879,8 +914,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   }
   const grip = (out, side) => at(hands[side.toUpperCase()][2][0], out)
   const hand = out => at(bone('R Hand'), out).lerp(at(hands.R[2][0], local), .8)
+  const off = out => at(bone('L Hand'), out).lerp(at(hands.L[2][0], local), .8)
   const body = {
-    group: root, person, who, whos: [who], tool, swing: 0, hand, cup, grip, apply, expression, fallback: false, leave, head: out => at(bone('Head'), out),
+    group: root, person, who, whos: [who], tool, swing: 0, hand, off, cup, grip, apply, expression, fallback: false, leave, head: out => at(bone('Head'), out),
     fade(opacity) { root.visible = opacity > .4 },
     // Kit geometry and materials are shared and stay; only what was made for this body goes.
     dispose() { present(who).here--; person.dispose(); for (const geometry of made) geometry.dispose() }
@@ -959,6 +995,7 @@ function standIn(kind, tool, who) {
   return {
     group: root, tool, fallback: true, who, whos: [who], expression: {}, head: out => root.localToWorld(out.set(0, 1.6, 0)),
     hand: out => root.localToWorld(out.set(-.28, 1, .2)),
+    off: out => root.localToWorld(out.set(.28, 1, .2)),
     apply(pose) {
       root.updateMatrixWorld(true)
       if (tool && (pose.wR ?? 0) > .5 && pose.armR[0][1] > .3) root.localToWorld(tool.position.set(0, 0, 0))

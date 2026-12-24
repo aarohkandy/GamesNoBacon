@@ -470,7 +470,12 @@ export function createActs({camera, lens, motion}) {
       }
       set.flame.visible = true;
     }
-    if (hand) hand.root.visible = false;
+    if (hand) hand.root.visible = Boolean(act.hands);
+    if (hand && act.hands) { // your own hand on it, and it goes where the thing goes (moments.js)
+      held.handle.getWorldPosition(tmp2);
+      const near = handPlace(0, camera.position.distanceTo(tmp2), camera.fov);
+      pose(hand, tmp2, {grip:held.grip, curl:.72 + .28 * act.grip, size:near.size});
+    }
     act.at.copy(aim);
   }
 

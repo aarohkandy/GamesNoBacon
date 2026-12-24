@@ -1,5 +1,6 @@
 // Night Market, stop 2: your hands are empty. What they throw at you is the only light you have: close on a
 // lamp as it arrives, throw it back, and the mirror ball over the lane fills with it and fills the place.
+import { words } from '../hand-help.js'
 import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three'
 import { clearPath } from '../../shared/physics.js'
 import { LINES } from '../places.js'
@@ -239,12 +240,8 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      if (HANDS.some(h => loaded[h])) return ctx.camera ? 'Throw it back.' : loaded.right && holding ? 'Aim at them. Let go.' : 'Click on one of them.'
-      if (free) return ctx.camera ? 'Make a fist. Throw.' : 'Hold, then let go.'
-      if (empty) return 'Empty. Catch theirs.'
-      if (blocked) return 'Don\'t block it. Catch.'
-      if (!sent || !flying()) return 'Catch theirs. Throw it back.'
-      return ctx.camera ? 'Close on it. Catch.' : 'Click as it arrives, hold.'
+      if (HANDS.some(h => loaded[h])) return words(!ctx.camera && loaded.right && holding ? 'loose' : 'atThem', ctx.camera)
+      return words(free ? 'open' : 'catch', ctx.camera)
     },
     dispose() {
       ball?.dispose()

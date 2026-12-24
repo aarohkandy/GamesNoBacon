@@ -1,6 +1,8 @@
 // Needle Lane: what colour anything is. Dyed cloth hung high over the lane, black until light falls on it,
 // the dyers' hanks, vats and wringer, and the foundry mouth at the end with its last embers.
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
+import { flares, glints, since } from './finale.js'
+
 const WARM = 0xffc084, FIRE = 0xffa45c, FROST = 0xc4d6ff, PALE = 0xffd6a8
 const MADDER = 0xb0231d, INDIGO = 0x2b3c8c, SAFFRON = 0xd99a1e, UNDYED = 0xbfb296
 const DYES = [MADDER, INDIGO, SAFFRON, UNDYED]
@@ -184,6 +186,22 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   strung([-26.5, 6.1, -7.4], [-26.5, 6.0, -16], Math.PI/2, [[.2, 1.2, 2.7, 0], [.47, .95, 1.8, 3], [.73, 1.4, 2.5, 1]])
   strung([-29.4, 6.05, -7.4], [-29.4, 5.9, -16], Math.PI/2, [[.3, 1.5, 2.3, 2], [.62, 1.1, 2.6, 0], [.85, .9, 2.0, 1]])
   stitch(sheets)
+  // The ending: firelight runs up the lane from the foundry and every length takes its own colour from it.
+  const roused = { value: 0 }
+  {
+    const material = /** @type {any} */ (sheets[0].material), before = material.onBeforeCompile, key = material.customProgramCacheKey()
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer)
+      shader.uniforms.roused = roused
+      shader.fragmentShader = 'uniform float roused;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+        if (roused > 0.) {
+          float due = clamp((lampPos.x + 34.)*.15, 0., 2.6) + .2;
+          outgoingLight += diffuseColor.rgb*smoothstep(due, due + .5, roused)*vec3(1.7, 1.15, .8)*(.45 + .75*vHang*vHang)*(1. + .08*sin(roused*9. + lampPos.z*2.));
+        }
+        #include <opaque_fragment>`)
+    }
+    material.customProgramCacheKey = () => key + '-roused'
+  }
 
   // ---- Hanks on racks along both edges, the four dyes. ----
   const hank = (x, y, z, tint, long) => {
@@ -317,6 +335,20 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   }
 
   const m = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0)
+  // Her fire is back: behind the foundry's lattice (the lodge's east face, x -31.5) the panes take the furnace
+  // from the floor up, and its stacks throw sparks into the night.
+  const furnace = (() => {
+    const panes = [], FACE = -31.42
+    for (const [z0, z1] of [[-15.3, -13.4], [-12.6, -10.7]]) for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+      const k = [1, .8, .55, .4][row]
+      panes.push({ at: [FACE, .75 + row*.86, z0 + (col + .5)*(z1 - z0)/3], yaw: Math.PI/2, delay: .25 + row*.45 + rand()*.35, colour: [3.6*k, 1.25*k*k + .12, .14*k*k] })
+    }
+    const fire = glints(T, 'foundry panes', panes, { shape: new T.PlaneGeometry(.54, .74), glow: 1.7, halo: .14, over: .7 })
+    const sparks = flares(T, Array.from({ length: 12 }, (_, i) => ({ from: [-32.2, 4.6, -15 + (i*7 % 12)*.4], to: [-30.9 - (i % 3)*.4, 6.6 + (i % 4)*.9, -15 + (i*5 % 12)*.42], at: 1.4 + i*.27, colour: [3.6, 1.4, .25] })), { stars: 60, size: .12, spread: 1.8 })
+    group.add(fire.group, sparks.points)
+    return [fire, sparks]
+  })()
+
   return {
     frame(dt, time, state) {
       fall.forEach((d, i) => {
@@ -327,6 +359,8 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
         rings.setMatrixAt(i, age > 0 && age < 1 ? m.makeScale(r*(1 - age*age*.3), 1, r*(1 - age*age*.3)).setPosition(d.x, d.y + .004, d.z) : none)
       })
       drops.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true
+      roused.value = since('needle-lane', dt)
+      for (const part of furnace) part.update(roused.value)
       // The embers breathe; lit, they throw more.
       const breath = .75 + .18*Math.sin(time*1.9) + .07*Math.sin(time*7.3)
       flight.forEach((f, i) => {

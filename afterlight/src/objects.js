@@ -72,7 +72,7 @@ export function mountSatchel(container, { sound, onChoice, onInspect }) {
     root.classList.toggle('examining',Boolean(o));
     onInspect(o ? 'inspect-' + o.id : 'light');
     if (!o) {
-      copy.innerHTML = '<span class="eyebrow">Your night bag</span><h2>Look in the bag</h2><p>Click a thing, or press 1–5, to look at it. To go on, take one: the paper in the torn lining (look at the red pencil) or the last lantern. Enter takes it.</p>';
+      copy.innerHTML = '<span class="eyebrow">Your night bag</span><h2>Look in the bag</h2><p>Click a thing, or press 1–5, to look at it. To go on, take one: press 1 and then Enter to take the notebook from the torn lining, or press 3 and then Enter to take the last lantern.</p>';
       return;
     }
     sound.cue(o.choice ? 'reveal' : 'open');

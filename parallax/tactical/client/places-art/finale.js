@@ -41,8 +41,13 @@ function soft(T) {
  * items: { at: [x,y,z], delay, colour: [r,g,b] (above 1 blooms), scale?, yaw?, pitch?, roll? }.
  * shape: the geometry of one thing. dark: [r,g,b] to show the thing unlit beforehand; without it, nothing shows.
  * glow: metres across the halo (0 none). face: a point every thing turns toward.
+ * @param {any} T
+ * @param {string} name
+ * @param {any[]} items
+ * @param {{ shape: any, dark?: number[] | null, glow?: number, halo?: number, face?: number[] | null, over?: number }} how
  */
-export function string(T, name, items, { shape, dark = null, glow = 0, halo = .5, face = null, over = .45 } = {}) {
+export function glints(T, name, items, how) {
+  const { shape, dark = null, glow = 0, halo = .5, face = null, over = .45 } = how
   const group = new T.Group()
   group.name = 'finale ' + name
   const body = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false }), items.length)
@@ -97,4 +102,48 @@ export function sag(a, b, n, drop) {
     const u = (i + .5)/n
     return [a[0] + (b[0] - a[0])*u, a[1] + (b[1] - a[1])*u - drop*4*u*(1 - u), a[2] + (b[2] - a[2])*u]
   })
+}
+
+/**
+ * Flares sent up one after another, each bursting into a slow falling ball of stars. One draw.
+ * shots: { from: [x,y,z], to: [x,y,z], at: seconds, colour: [r,g,b] }.
+ */
+export function flares(T, shots, { stars = 90, size = .7, spread = 7 } = {}) {
+  const TAIL = 14, each = stars + TAIL, n = shots.length*each
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(n*3), 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(n*3), 3))
+  const points = new T.Points(g, new T.PointsMaterial({ size, map: soft(T), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }))
+  points.name = 'finale flares'
+  points.frustumCulled = false
+  points.userData.skipDeckReflection = true
+  // the same directions every time: evenly round a ball
+  const way = Array.from({ length: stars }, (_, i) => {
+    const y = 1 - 2*(i + .5)/stars, r = Math.sqrt(1 - y*y), a = i*2.39996
+    return [r*Math.cos(a), y, r*Math.sin(a), .75 + .25*((i*7919) % 13)/13]
+  })
+  const p = g.attributes.position, c = g.attributes.color
+  let last = 0
+  function update(t) {
+    if (!t && !last) return
+    last = t
+    shots.forEach((shot, s) => {
+      const age = t - shot.at, rise = .9, [r, gr, b] = shot.colour
+      for (let i = 0; i < TAIL; i++) {
+        const j = s*each + i, k = Math.min(1, (age - i*.035)/rise), up = 1 - (1 - Math.max(0, k))**2
+        p.setXYZ(j, ...[0, 1, 2].map(a => shot.from[a] + (shot.to[a] - shot.from[a])*up))
+        const v = age > 0 && k > 0 && k < 1 ? (1 - i/TAIL)*.9 : 0
+        c.setXYZ(j, v*3, v*2, v)
+      }
+      const since = age - rise, open = since > 0 ? 1 - Math.exp(-since*2.6) : 0, left = since > 0 ? Math.max(0, 1 - since/2.8) : 0
+      way.forEach(([x, y, z, far], i) => {
+        const j = s*each + TAIL + i, reach = spread*open*far
+        p.setXYZ(j, shot.to[0] + x*reach, shot.to[1] + y*reach - since*since*.45, shot.to[2] + z*reach)
+        const v = left**1.4*(since < .15 ? 3 : 1)*(since > 1.2 && (i + Math.floor(t*14)) % 3 === 0 ? .25 : 1)
+        c.setXYZ(j, r*v, gr*v, b*v)
+      })
+    })
+    p.needsUpdate = c.needsUpdate = true
+  }
+  return { points, update }
 }

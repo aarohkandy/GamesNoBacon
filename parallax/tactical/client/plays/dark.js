@@ -4,6 +4,7 @@
 // by opening slowly, three times over, while more of them come. Once you have seen her, light thrown at her makes her
 // shrink back and go cold again by a step, and a second time she is off. Five blows and
 // they have what they came for: she runs, and the street stays dark.
+import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { setLampMask } from '../blackout-light.js'
 
@@ -198,10 +199,9 @@ export function create(ctx) {
     goal() {
       if (warmed || leaving) return ''
       if (api.child && found && !api.men.length) {
-        if (warmth) return camera ? 'Again. She is cold.' : 'Press E again.'
-        return camera ? 'Open slowly. Warm her.' : 'Press E. Warm her.'
+        return words('give', camera)
       }
-      return camera ? 'Make a fist. Look.' : 'Hold the button. Look.'
+      return words('fist', camera)
     },
     dispose() {
       if (beacon) { beacon.intensity = 0; beacon.color.copy(tone) }

@@ -14,14 +14,16 @@
 // A lamp tagged 'glass' is stopped only by a shield within 14 degrees of its thrower's bearing, else {type:'glass'}.
 //   alive()  hostiles still up or queued · reset() · ready (bodies loaded) · members() }
 // Events: {type:'hit'|'lamp-hit'|'stopped'|'struck'|'glint'|'scared'|'lit'|'catch'|'blocked'|'sound', id?, kind?, name?, x, z}
-// 'stopped' says a burst will stop them; 'struck' (big?) follows when its front reaches them, 60 to 250 ms later (FRONT_SPEED).
+// 'stopped' says a burst will stop them; 'struck' (big?) follows when the thrown light reaches them, .3 to .75 s later
+// (flightTime). `flash` is told where it has to fly. Whoever comes against you carries a cold blue lamp; it dies
+// and falls when your light lands, and nobody who is a friend ever has one.
 // Melee people come no closer than STAND metres: the swing is a step in and out again, and they fall where they stood.
 // Flashes (and their 3-per-second gate) belong to the caller; nothing here strobes.
 import * as THREE from 'three'
 import { clearPath, visible } from '../shared/physics.js'
-import { coals, createBody, holdTool, loadBodies } from './crew-body.js'
+import { chill, coals, coldLamp, coldLights, createBody, holdTool, loadBodies } from './crew-body.js'
 import { createLamps, makeLantern } from './lamps.js'
-import { FRONT_SPEED } from './light-events.js'
+import { flightTime } from './flash.js'
 
 const WINDUP = 1.2, GAP = .8, MAX = 4, SIT = 4, FADE = 1, STAY = 6
 export const STAND = 3
@@ -46,7 +48,7 @@ const FRIGHTENED = ['child', 'oldman', 'nurse']
 const WAYS = ['right', 'left', 'sat', 'right', 'sat', 'left']
 const POSES = {
   // Wind-ups put the weight on the back foot with the tool high behind: the shape says it before the glint does.
-  prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], tool: [-.1, -.6, .8] },
+  prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], armL: [[.34, -.9, .28], [.04, -.12, 1]], tool: [-.1, -.6, .8] },
     windup: { armR: [[-.3, .85, -.3], [.2, .45, -.9]], armL: [[.3, .85, -.05], [-.55, .7, -.45]], tool: [.1, .8, -.6], spine: [0, .91, -.42], head: [0, .97, .2], drop: .1,
       legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
     strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6], drop: .14,
@@ -58,12 +60,12 @@ const POSES = {
     strike: { armR: [[-.2, 0, 1], [.4, -.35, .85]], armL: [[.3, -.2, .9], [-.6, -.3, .75]], tool: [.45, -.3, .85], spine: [-.1, .85, .5], drop: .14,
       legs: [[.2, -.6, .8], [.03, -.95, -.3], [.12, -.85, -.5], [.05, -.8, -.6]] } },
   // A pole taller than he is, held upright in two hands with the cup over his head.
-  snuffer: { carry: { armR: [[-.56, -.78, .28], [-.14, -.1, .98]], tool: [-.1, 1, .02] },
+  snuffer: { carry: { armR: [[-.56, -.78, .28], [-.14, -.1, .98]], armL: [[.34, -.9, .28], [.04, -.12, 1]], tool: [-.1, 1, .02] },
     windup: { armR: [[-.45, .55, -.5], [.1, 1, -.1]], armL: [[.25, .75, .4], [-.55, .8, -.1]], tool: [-.1, .75, -.65], spine: [0, .93, -.36], head: [0, .97, .2], drop: .1,
       legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
     strike: { armR: [[-.2, -.1, 1], [.2, -.3, .9]], armL: [[.25, -.1, 1], [-.45, -.3, .8]], tool: [0, .2, 1], spine: [0, .82, .57], drop: .14,
       legs: [[.14, -.6, .8], [.03, -.95, -.3], [.1, -.85, -.5], [.04, -.8, -.6]] } },
-  thrower: { carry: { armR: [[-.3, -1, .15], [-.15, -.35, .95]], tool: [0, 1, 0] },
+  thrower: { carry: { armR: [[-.3, -1, .15], [-.15, -.35, .95]], armL: [[.3, -.95, .1], [.05, -.9, .4]], tool: [0, 1, 0] },
     windup: { armR: [[-.45, .85, -.3], [.05, 1, .05]], armL: [[.2, .05, 1], [.05, .2, 1]], tool: [.25, .95, .2], spine: [-.1, 1, -.2], legs: null },
     strike: { armR: [[-.2, .1, 1], [0, -.3, 1]], armL: [[.6, -.8, 0], [.3, -.9, .2]], tool: [0, .6, .8], spine: [0, .85, .5] } },
   stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.55, .35, .75], hurried: [-.3, -.2, .93], spine: [0, .55, .84], head: [0, .9, .44], drop: .28, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
@@ -144,7 +146,7 @@ function coalFlame() {
   return group
 }
 
-export function createCrew(scene, _flash) {
+export function createCrew(scene, flash) {
   const lamps = createLamps(scene)
   const root = new THREE.Group()
   root.name = 'night crew'
@@ -159,6 +161,9 @@ export function createCrew(scene, _flash) {
   const ember = coalFlame()
   ember.visible = false // kept in the scene so its shaders are warm; each person holds a clone
   root.add(spill, ember)
+  // The cold lamps' own light on the stones, for the two nearest who carry one. In the scene from the start.
+  const chilly = [0, 1].map(() => new THREE.PointLight(0x86b8ff, 0, 4.2, 1.8))
+  root.add(...chilly)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
   const gazeAt = new THREE.Vector3(), beside = new THREE.Vector3()
 
@@ -202,6 +207,12 @@ export function createCrew(scene, _flash) {
       m.notice = clock + Math.min(4.6, (type === 'stripped' ? .5 : 1.3) + members.filter(o => o.act).length + h * .7)
       m.yaw += (m.id % 2 ? 1 : -1) * (.9 + h * .7)
     }
+    if (type !== 'frightened' && type !== 'torch') {
+      // A thrower's own lantern is the cold one, and the three under the sheet keep theirs; the rest are given one.
+      m.cold = type === 'thrower' ? body.tool : type === 'line' ? body.lamp : null
+      if (type !== 'thrower' && type !== 'line') { m.cold = coldLamp(); m.mine = true; root.add(m.cold) }
+      if (m.cold) chill(m.cold, 'cold')
+    }
     body.group.position.set(x, 0, z)
     body.group.rotation.y = m.yaw
     root.add(body.group)
@@ -218,19 +229,29 @@ export function createCrew(scene, _flash) {
   }
   function remove(m) {
     root.remove(m.body.group)
+    if (m.mine) root.remove(m.cold)
     for (const prop of m.left || []) root.remove(prop)
     if (m.coal) root.remove(m.coal)
     m.body.dispose()
   }
 
+  // Their cold lamp goes out, and if it is its own thing in their hand it drops.
+  function quench(m) {
+    if (!m.cold || m.dead) return
+    m.dead = true
+    chill(m.cold, 'dead')
+    if (m.mine) falling.push({ tool: m.cold, owner: m.id, vy: .4, spin: 1.4, vx: Math.sin(m.yaw) * .25, vz: Math.cos(m.yaw) * .25, hops: 0, dead: true })
+  }
+
   // The tool leaves the hand and falls.
   function dropTool(m, away = null) {
+    quench(m)
     const tool = m.body.tool
     if (!tool) return
     root.attach(tool)
     const side = m.id % 2 ? 1 : -1
     falling.push({ tool, owner: m.id, vy: away ? 2.2 : .9, spin: (3 + m.id % 3) * side * (away ? 2 : 1),
-      vx: Math.cos(m.yaw) * .7 * side + (away ? away.x * 1.6 : 0), vz: -Math.sin(m.yaw) * .7 * side + (away ? away.z * 1.6 : 0), hops: 0 })
+      vx: Math.cos(m.yaw) * .7 * side + (away ? away.x * 1.6 : 0), vz: -Math.sin(m.yaw) * .7 * side + (away ? away.z * 1.6 : 0), hops: 0, dead: tool === m.cold })
     m.body.tool = null
     sound('drop', m)
   }
@@ -243,11 +264,15 @@ export function createCrew(scene, _flash) {
     falling.push({ tool, owner: -1, vy: 1.6, spin: 9, vx: back.x / back.length() * 2.4 + side, vz: back.z / back.length() * 2.4, hops: 0 })
     for (const old of falling.filter(f => f.owner === -1).slice(0, -2)) { root.remove(old.tool); falling.splice(falling.indexOf(old), 1) }
   }
+  // Tell the light where to fly; the answer is how long it takes to get there.
+  function throwAt(m) {
+    flash?.flight?.(m.x, chestOf(m).y, m.z)
+    return flightTime(Math.hypot(m.x - eye.x, m.z - eye.z))
+  }
   // Stopped from the moment of the throw (nothing they were doing can land), struck when the light gets there.
   function stop(m, big) {
-    const far = Math.hypot(m.x - eye.x, m.z - eye.z)
     set(m, 'stopped')
-    m.t = -Math.min(.25, Math.max(.06, far / FRONT_SPEED))
+    m.t = -throwAt(m)
     m.struck = false
     m.big = big
     m.turned = 0
@@ -337,6 +362,46 @@ export function createCrew(scene, _flash) {
     while (lit < coals.length) coals[lit++].w = 0
     if (nearest) spill.position.copy(nearest.coal.position).y -= .22
     spill.intensity += ((nearest ? .05 * nearest.glow * (nearest.look === 'child' ? .33 : 1) : 0) - spill.intensity) * Math.min(1, dt * 5)
+  }
+
+  // Where each cold lamp is: hanging from the left hand, or stood beside them while they are busy. The light on its
+  // carrier is crew-body's `coldLights`; the two nearest also get a real one for the stones at their feet.
+  function chillLight() {
+    const near = []
+    for (const m of members) {
+      if (!m.cold || m.dead) continue
+      if (m.kind === 'thrower') chill(m.cold, m.state === 'windup' ? null : 'cold')
+      const body = m.body.group, yaw = body.rotation.y, sin = Math.sin(yaw), cos = Math.cos(yaw)
+      if (m.mine) {
+        const size = body.scale.x
+        if (m.act) m.cold.position.set(body.position.x + cos * .55 + sin * .2, .33 * size, body.position.z - sin * .55 + cos * .2)
+        else {
+          m.body.off(m.cold.position)
+          // a little out and forward of the leg, so it is seen from the front
+          m.cold.position.x += cos * .06 + sin * .06
+          m.cold.position.z += -sin * .06 + cos * .06
+          m.cold.position.y = Math.max(.33 * size, m.cold.position.y)
+        }
+        m.cold.scale.setScalar(size)
+        m.cold.rotation.set(0, yaw, m.act ? 0 : Math.sin(clock * 2.3 + m.id) * .07)
+      }
+      if (!(m.kind === 'thrower' && m.state === 'windup')) near.push(m)
+    }
+    const away = m => (m.x - eye.x) ** 2 + (m.z - eye.z) ** 2
+    near.sort((a, b) => away(a) - away(b))
+    for (let i = 0; i < Math.max(coldLights.length, chilly.length); i++) {
+      const m = near[i]
+      if (m) {
+        m.cold.getWorldPosition(flame).y -= .2 * m.body.group.scale.x
+        const yaw = m.body.group.rotation.y
+        // in front of the body, so it is the chest and the underside of the face that take it
+        if (i < coldLights.length) coldLights[i].set(flame.x + Math.sin(yaw) * .28, flame.y + .25, flame.z + Math.cos(yaw) * .28, .42)
+        if (i < chilly.length) { chilly[i].position.set(flame.x + Math.sin(yaw) * .15, flame.y, flame.z + Math.cos(yaw) * .15); chilly[i].intensity = 2.4 }
+      } else {
+        if (i < coldLights.length) coldLights[i].w = 0
+        if (i < chilly.length) chilly[i].intensity = 0
+      }
+    }
   }
 
   // Ease every joint toward the pose this state asks for.
@@ -508,6 +573,12 @@ export function createCrew(scene, _flash) {
     m.cool -= dt
     m.jolt -= dt
     m.speed = 0
+    // Light that was not enough, arriving.
+    if (m.ding !== undefined && (m.ding -= dt) <= 0) {
+      m.ding = undefined
+      m.jolt = .3
+      sound(m.kind === 'visor' ? 'ring' : 'glance', m)
+    }
     const lure = m.lure
     m.lure = null
     if (m.act) {
@@ -626,10 +697,12 @@ export function createCrew(scene, _flash) {
         m.body.group.rotation.y = m.yaw + away
         animate(m, dt)
       }
+      chillLight()
       // Carried lamps light their carriers, and flare as the arm goes up: the tell you can see.
       for (const m of members) {
         const lamp = m.body.tool?.name === 'Lantern' ? m.body.tool : m.body.lamp
-        if (!lamp || m.state === 'stopped') continue
+        // (a cold one gives none of the warm: a thrower's catches only as the arm goes up)
+        if (!lamp || m.state === 'stopped' || lamp === m.cold && m.state !== 'windup') continue
         // Its world position: the lamp hangs in its carrier's own space.
         lamp.getWorldPosition(flame).y -= .2
         // (20 cm from their own legs: much brighter and the carrier is what it lights)
@@ -657,7 +730,7 @@ export function createCrew(scene, _flash) {
         const p = f.tool.position
         // A storm lantern lands on its foot; everything else ends up flat.
         const floor = f.tool.name === 'Lantern' ? .33 : .035
-        if (f.hops > 1) { if (f.tool.name === 'Lantern') lamps.hold(flame.set(p.x, p.y - .2, p.z), 1.6); continue }
+        if (f.hops > 1) { if (f.tool.name === 'Lantern' && !f.dead) lamps.hold(flame.set(p.x, p.y - .2, p.z), 1.6); continue }
         f.vy -= 9.8 * dt
         p.x += f.vx * dt
         p.z += f.vz * dt
@@ -688,11 +761,11 @@ export function createCrew(scene, _flash) {
       for (const m of members) {
         if (m.untouchable || m.state === 'stopped' || m.state === 'hidden' || m.state === 'lit' || !lit(m, origin, dir, cone, range)) continue
         if (m.kind === 'frightened') {
-          set(m, 'hidden'); dropTool(m); count++
+          throwAt(m); set(m, 'hidden'); dropTool(m); count++
           events.push({ type: 'scared', id: m.id, kind: m.look, x: m.x, z: m.z })
           sound('cry', m)
         } else if (RANK[tier] >= RANK[CREW[m.kind].needs]) { stop(m, tier === 'big'); count++ }
-        else { m.jolt = .3; sound(m.kind === 'visor' ? 'ring' : 'glance', m) }
+        else m.ding = throwAt(m)
       }
       return count
     },
@@ -758,7 +831,9 @@ export function createCrew(scene, _flash) {
       members = []; queue = []; events = []; falling = []
       guard = null; favourite = 0; frightened = 0; lastWindup = -GAP; clock = 0
       spill.intensity = 0
+      for (const light of chilly) light.intensity = 0
       for (const coal of coals) coal.w = 0
+      for (const light of coldLights) light.w = 0
       lamps.reset()
     }
   }

@@ -1,6 +1,7 @@
 // Flight Deck, stops 1 and 2: who is asleep. Hammocks on both sides, each with a lamp that is not lit, and three
 // embers for the six of them. A closed hand carried past wakes nobody; opened slowly beside a sleeper it lights
 // their lamp; a throw, or a bright fist held high, makes them stir and a lamp you lit goes out.
+import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { BEDS, deck } from '../places-art/flight-deck.js'
 import { createBody, loadBodies, coals } from '../crew-body.js'
@@ -135,7 +136,7 @@ export function create(ctx, spot) {
     goal() {
       if (over || !purse.left) return ''
       if (stir) return "Softly. They're asleep."
-      return ctx.camera ? 'Open slowly beside one.' : 'Hold E: open slowly.'
+      return words('give', ctx.camera)
     },
     dispose() { deck.fist = null; deck.glint = -1 },
   }

@@ -13,7 +13,7 @@ export const PLACE_BAKE = {
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.
-const STRENGTH = { bounce: 55, sky: 2.8, floor: .5, contact: .65 }
+const STRENGTH = { bounce: 120, sky: 3.4, floor: .2, contact: .9 }
 
 const KNOWN = new Set(['position', 'normal', 'uv', 'uv1', 'color', 'tangent', 'bakeUv'])
 /** Indexed geometry with attributes of its own is rewritten in play by vertex number: it cannot be split up. */
@@ -103,11 +103,11 @@ export function createPlaceBake(root) {
     let at = 0
     for (const m of bake.meshes) { wanted.set(m.id, { ...m, at }); at += m.count * 2 }
     const used = new Set()
-    let matched = 0
+    let matched = 0, expected = bake.meshes.length
     for (const [id, o] of seenBy()) {
       const entry = wanted.get(id)
       if (!entry || unbakeable(o)) continue
-      const why = o.geometry.index ? 'indexed' : ''; if (o.geometry.attributes.position.count !== entry.count || (!o.geometry.index && shapeHash(o.geometry.attributes.position) !== entry.h)) console.warn('BAKEDBG', bake.set, id, why, o.geometry.attributes.position.count, entry.count, shapeHash(o.geometry.attributes.position), entry.h) // TEMPDBG
+      if (o.userData.live) { expected--; continue } // reshaped in play: keeps the live light
       let geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry
       if (geometry.attributes.position.count !== entry.count || shapeHash(geometry.attributes.position) !== entry.h) continue
       if (used.has(geometry)) geometry = geometry.clone()
@@ -121,9 +121,8 @@ export function createPlaceBake(root) {
       worn.push(o)
       matched++
     }
-    if (matched < bake.meshes.length * .9) console.error(`STALE BAKE parallax/${bake.set}: ${matched}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py.`)
+    if (matched < expected * .9) console.error(`STALE BAKE parallax/${bake.set}: ${matched}/${expected} meshes match. Re-run kit/bake/bake.py.`)
     loaded = data
-    console.warn('BAKEDBG', bake.set, matched, bake.meshes.length, [...wanted.keys()].filter(k => !seenBy().some(([id]) => id === k)).join(';')) // TEMPDBG
     ;[uniforms.pbBounce.value, uniforms.pbSky.value, uniforms.pbAO.value] = maps
     uniforms.pbGain.value.set(bake.scale.lamp * STRENGTH.bounce, bake.scale.sky / Math.PI * STRENGTH.sky, STRENGTH.floor, STRENGTH.contact)
     uniforms.pbOn.value = 1

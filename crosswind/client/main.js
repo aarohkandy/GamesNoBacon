@@ -362,6 +362,12 @@ function cue(e, view) {
   } else if (e.type === 'hit') {
     if (e.id === myId) renderer.hurt(Math.atan2(e.dx, e.dz) - view.yaw, e.strength)
     else renderer.shove(e.id, e.dx, e.dz)
+    // A marksman's round under a flare has no shot of its own to be heard.
+    if (e.flare && e.id === myId) audio.play('hurt', { strength: e.strength })
+  } else if (e.type === 'flare') {
+    if (e.phase !== 'dark') audio.play(e.phase === 'warn' ? 'lastBell' : 'lamps', { lit: true, wall: 0 })
+  } else if (e.type === 'cable') {
+    audio.play('tramBell')
   } else if (e.type === 'death') {
     if (e.id !== myId) {
       renderer.shove(e.id, e.dx, e.dz)
@@ -375,8 +381,9 @@ function cue(e, view) {
     // Not every voice on the wire is a player's: Abel calls the lamps.
     const p = game.players.find(q => q.id === e.id), name = p?.name ?? e.name
     if (e.id !== myId) {
-      const spoken = audio.play('say', { id: e.id, line: e.line, name, side: sideName(e.team, player.team), any: true, at: p && [p.x, p.y, p.z], wall: p && !visible(view.x, view.z, p.x, p.z) ? 1 : 0 })
-      if (name) ui.radio(name, spoken ?? e.text)
+      const spoken = audio.play('say', { id: e.id, line: e.line, name, side: sideName(e.team, player.team), any: true, shout: e.shout, at: p && [p.x, p.y, p.z], wall: p && !visible(view.x, view.z, p.x, p.z) ? 1 : 0 })
+      // A guard's shout is written up with the side it comes from, for whoever has the sound off.
+      if (name) ui.radio(e.shout && p?.x != null ? name + ', ' + sideFrom(view, p) : name, spoken ?? e.text)
     }
   } else if (e.type === 'broadcast') { audio.play('broadcast', e)
   } else if (e.type === 'horn') {
@@ -400,6 +407,21 @@ function cue(e, view) {
     const call = radioLine(game, e, player.team)
     if (call) ui.notify(call)
   } else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))
+}
+
+// Which side of me a man stands on, in the words the orders use.
+function sideFrom(view, p) {
+  const turn = bearingTo(view, p) - view.yaw, at = Math.atan2(Math.sin(turn), Math.cos(turn))
+  return Math.abs(at) < .8 ? 'ahead of you' : Math.abs(at) > 2.35 ? 'behind you' : at > 0 ? 'on your left' : 'on your right'
+}
+
+// Going down: the man who did it, pinned on the street by name, over his head.
+function killerMark(state) {
+  const by = death?.by
+  if (by?.x == null) return []
+  const man = state.players.find(p => p.id === by.id), here = man?.alive && man.x != null
+  return [{ x: here ? man.x : by.x, y: here ? man.y + eyeHeight(man) + .3 : by.y + .3, z: here ? man.z : by.z,
+    tag: '!', label: (man?.name ?? 'He') + ' shot you', kind: 'killer' }]
 }
 
 // My shot (or falling load) found someone.
@@ -533,7 +555,7 @@ function frame(now) {
     marked = game
     pins = objectiveMarks(game)
   }
-  ui.marks(ui.blocked || view.fall != null ? [] : pins, renderer.project)
+  ui.marks(ui.blocked ? [] : view.fall != null ? killerMark(state) : pins, renderer.project)
   const { sensitivity, gap } = renderer.aimInfo
   input.focusScale(sensitivity)
   if (gap !== lastGap) {

@@ -1,6 +1,7 @@
 // North Quay, stop 3: a light blinks far out in white fog. Say it back and it comes nearer: first quick and long
 // throws, then the side his lamp is on picks the hand, then both at once. A wrong answer sends him further out;
 // three calls left unanswered, or six wrong ones, and he goes past. The bow of the boat only comes if you bring it.
+import { words } from '../hand-help.js'
 import { Mesh, PlaneGeometry } from 'three'
 import { LINES, PLACES } from '../places.js'
 import { startFinale } from '../places-art/finale.js'
@@ -189,8 +190,7 @@ export function create(ctx) {
           if (over < dt * 1.5) ring()
           if (over > 3.6 && !woke) {
             woke = true
-            // She steps out at your side to watch him in: never between you and the boat.
-            ctx.meet('Sena', { x: 7.4, z: -32.6 })
+            // (Sena says she will come down: campaign.js has her there when the place ends, after the tarp.)
             ring()
             ctx.sound?.wake?.()
             ctx.setLampMask()
@@ -221,8 +221,7 @@ export function create(ctx) {
     },
     goal() {
       if (over >= 0) return ''
-      if (ctx.camera) return ['Quick throw. Quick throw.', 'Quick, then hold long.', 'Two quick, one long.', 'Same hand as his lamp.', 'Same side, same length.'][call]
-      return ['Click. Click.', 'Click, then hold long.', 'Two clicks, one long.', 'Left: Space. Right: click.', 'Same side, same length.'][call]
+      return words('talk' + call, ctx.camera)
     },
     dispose() {
       for (const { mesh } of lights) {

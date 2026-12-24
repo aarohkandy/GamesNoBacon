@@ -47,6 +47,9 @@ test('squad talk never crosses to the other side', () => {
   g.events.push({ n: ++g.eventId, type: 'say', id: 2, team: 'a', text: 'Man down.' })
   assert.equal(snapshot(g, 0, g.players[0]).events.filter(e => e.type === 'say').length, 1)
   assert.equal(snapshot(g, 0, g.players[5]).events.filter(e => e.type === 'say').length, 0)
+  // But a guard's shout before he shoots is for the man he is shouting at.
+  g.events.push({ n: ++g.eventId, type: 'say', id: 2, team: 'a', text: 'All together. Advance.', shout: true })
+  assert.equal(snapshot(g, 0, g.players[5]).events.filter(e => e.shout).length, 1)
 })
 
 test('the company plays up to a sharp striker and down to a new one', () => {

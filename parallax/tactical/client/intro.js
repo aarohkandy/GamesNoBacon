@@ -29,7 +29,8 @@ const pia = text => ({ who: 'Pia', text })
 export const BEATS = Object.freeze([
   { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 0, need: 'raise', auto: 5, hold: 0 },
   { id: 'fist', line: iri('There you are. Close one. Tight.'), missed: iri('Close one hand. Tight.'), after: 'call', min: 0, need: 'fist', auto: 5, hold: 0 },
-  { id: 'release', line: iri("That red is you. Now let go, all at once."), mouse: iri('That red is you. Now click, and let it go.'), missed: iri('Now open it, all at once.'), after: 'fist', min: 0, need: 'open', auto: 5, hold: 1.2 },
+  // No line of its own for the mouse and no colour named: what to press is the one line at the top, with its drawing.
+  { id: 'release', line: iri('Now open it, all at once.'), min: 0, need: 'open', auto: 5, hold: 1.2 },
   { id: 'prybars', line: iri("Crowbars. Don't hurt them. Just make them look away."), min: 3, need: 'open',
     spawn: [['prybar', -3.3, 18], ['prybar', -.6, 17.6]] },
   // The camera walks up to them here (campaign.js). `missed` = said when the hands never did the thing.
@@ -60,8 +61,8 @@ export function createIntro({ crew, say, warm = false }) {
     told = {}
     const beat = BEATS[i]
     if (!beat) return
-    // A mouse player starts at 'release' with the fist already lit, so the red is real.
-    say(beat.missed && !did.has(beat.after) && !(warm && beat.id === 'release') ? beat.missed : warm && beat.mouse || beat.line)
+    // A mouse player starts at 'release', with the fist already lit on the title.
+    say(beat.missed && !did.has(beat.after) ? beat.missed : warm && beat.mouse || beat.line)
     spawnAll(beat)
     if (beat.id === 'warm') lit = true
   }

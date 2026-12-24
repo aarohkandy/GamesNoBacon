@@ -6,7 +6,7 @@ import * as T from 'three';
 import { createActs } from '../src/film/acts.js';
 import assert from 'node:assert/strict';
 import { nodes } from '../src/story/index.js';
-import { MOMENTS } from '../src/film/moments.js';
+import { MOMENTS, LAST } from '../src/film/moments.js';
 import { KINDS } from '../src/film/things.js';
 
 const byId = new Map(nodes.map(n => [n.id, n]));
@@ -100,5 +100,15 @@ test('no moment without a real anchor in its set shows an arm', () => {
       assert.equal(set.hand.root.visible, false, key + ' shows an arm');
     }
     made.end();
+  }
+});
+
+test('the last thing before a route’s ending: words already in the story, and something that can be done', () => {
+  const said = new Set(nodes.flatMap(n => n.lines.map(l => l[0] + '|' + (typeof l[1] === 'function' ? '' : l[1]))));
+  assert.deepEqual(Object.keys(LAST), ['pump', 'spire', 'ferry']);
+  for (const [route, {line, want}] of Object.entries(LAST)) {
+    for (const light of ['played', 'sealed']) assert.ok(said.has(line({flags:{light}, bonds:{}}).join('|')), `${route} ${light}: a line nobody recorded`);
+    assert.ok(want.stay && (want.prop === 'clasp' || want.hands), route + ': your own hand, and nobody else does it');
+    assert.ok(KINDS.includes(want.prop) || want.prop === 'clasp', route);
   }
 });

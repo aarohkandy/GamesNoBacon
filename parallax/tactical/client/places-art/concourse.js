@@ -1,5 +1,7 @@
 // Monument to the Concourse: the stopped clock with the ring round it, the square full of candles,
 // and the names. Imports nothing from the game: everything comes through kit (ART-KIT.md).
+import { catching, sag, since, glints } from './finale.js'
+
 const PALE = 0xffd6a8, FIRE = 0xffa45c, WARM = 0xffc084
 
 export const mood = {
@@ -480,12 +482,12 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     made('quilt', cloth(48, 36, (u, v) => {
       const sag = .09*Math.abs(Math.sin(u*Math.PI*4))*(1 - v*.7)
       const fold = (.025 + .085*v)*Math.sin(u*27 + Math.sin(v*4 + u*5)*1.3) + .03*v*Math.sin(u*61)
-      return [18.55 - u*3.5 + .03*Math.sin(v*9)*(u - .5), 3.62 - v*2.55 - sag + v*v*v*.07*Math.sin(u*13), -4.05 + fold]
+      return [18.95 - u*4.1 + .03*Math.sin(v*9)*(u - .5), 4.08 - v*2.85 - sag + v*v*v*.07*Math.sin(u*13), -5.4 + fold]
     }), quilt)
     // What it hangs from: a ship's spar on two ropes, and the tied tassels.
-    const bits = [new T.CylinderGeometry(.05, .06, 3.9, 9).rotateZ(Math.PI/2).translate(16.8, 3.66, -4.02)]
-    for (const x of [15.15, 18.45]) bits.push(new T.CylinderGeometry(.014, .014, 1.1, 5).translate(x, 4.2, -4.02))
-    for (let k = 0; k <= 4; k++) bits.push(new T.TorusGeometry(.075, .016, 5, 10).rotateY(Math.PI/2).translate(18.55 - k*.875, 3.64, -4.02))
+    const bits = [new T.CylinderGeometry(.05, .06, 4.5, 9).rotateZ(Math.PI/2).translate(16.9, 4.12, -5.37)]
+    for (const x of [14.95, 18.85]) bits.push(new T.CylinderGeometry(.014, .014, .9, 5).translate(x, 4.55, -5.37))
+    for (let k = 0; k <= 4; k++) bits.push(new T.TorusGeometry(.075, .016, 5, 10).rotateY(Math.PI/2).translate(18.95 - k*1.025, 4.1, -5.37))
     const spar = mergeParts(bits)
     const painted = (mesh, hex) => /** @type {any} */ (mesh.material).color.setHex(hex)
     painted(made('spar', spar, null, 'planks'), 0x4a3424)
@@ -515,9 +517,12 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     }
     painted(made('wax', mergeParts(wax), null, 'plaster'), 0xd8cbb0)
 
-    for (const [path, x, y, z, yaw, s] of /** @type {[string, number, number, number, number, number][]} */ ([['/props/vintage_suitcase.glb', 16.75, 1.56, -6.75, .35, 1.25], ['/props/vintage_suitcase.glb', 18.45, 0, -8.15, -.4, 1.5],
-      ['/props/vintage_suitcase.glb', 18.42, .5, -8.12, .12, 1.15], ['/props/wooden_bucket_01.glb', 17.95, 0, -8.25, .4, 1]]))
-      load(path).then(o => { o.position.set(x, y, z); o.rotation.y = yaw; o.scale.multiplyScalar(s); group.add(o) })
+    // Where the reader sits, and the bucket the candle ends go in.
+    for (const [path, x, z, yaw] of /** @type {[string, number, number, number][]} */ ([['/props/painted_wooden_bench.glb', 17.15, -8.22, Math.PI - .08],
+      ['/props/wooden_bucket_01.glb', 18.2, -8.4, .4]]))
+      load(path).then(o => { o.position.set(x, 0, z); o.rotation.y = yaw; group.add(o) })
+    // A square half sewn, left over the arm of the bench.
+    made('square', cloth(14, 12, (u, v) => [17.55 - u*.55, v < .4 ? .49 + .012*Math.sin(u*9) : .49 - (v - .4)*.62, v < .4 ? -7.98 - v*1.15 : -8.47 - .03*Math.sin(u*14)*(v - .4)], (u, v) => [.42 + u*.19, .48 - v*.24]), quilt)
   }
 
   // Several pieces as one, no index.
@@ -534,7 +539,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   }
 
   // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----
-  const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 }, seen: { value: 0 } }
+  const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 }, seen: { value: 0 }, ending: { value: 0 } }
   {
     const g = new T.PlaneGeometry(.18, .25, 3, 4), cells = new Float32Array(slips.length*3)
     const mesh = new T.InstancedMesh(g, new T.ShaderMaterial({
@@ -552,7 +557,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
           normalW = normalize(mat3(modelMatrix*instanceMatrix)*vec3(0., 0., 1.));
           gl_Position = projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D map; uniform float time, awake, seen; uniform vec4 burst; uniform vec3 burstAt;
+      fragmentShader: `uniform sampler2D map; uniform float time, awake, seen, ending; uniform vec4 burst; uniform vec3 burstAt;
         varying vec2 vUv; varying vec3 world, normalW; varying float seed;
         void main(){
           vec4 paper = texture2D(map, vUv);
@@ -562,6 +567,11 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
           float flick = .9 + .1*sin(time*7. + world.x*4. + world.z*5.)*sin(time*3.3 + world.z*2.);
           light += vec3(1., .5, .18)*exp(-max(world.y - .2, 0.)*1.5)*(.2 + .25*awake)*flick*(.6 + .8*seed);
           light += vec3(.5, .36, .2)*awake*.22;
+          // the ending: every name takes its own light, outward from where you stand, with a bright crest
+          if (ending > 0.) {
+            float due = length(world.xz - vec2(15., -10.))*.22 + seed*.35;
+            light += vec3(1.25, .82, .38)*smoothstep(due, due + .25, ending)*flick + vec3(2.6, 1.9, 1.)*exp(-pow((ending - due - .3)*3.5, 2.))*step(due, ending);
+          }
           // the player's light: white as the front passes, and the names stay legible for a while after
           vec3 away = burstAt - world;
           float hit = 1. - smoothstep(burst.w*.8, burst.w + 3., length(away));
@@ -645,11 +655,62 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   for (const [path, x, z, yaw, s] of [['/props/painted_wooden_bench.glb', 12.4, -31.45, 0, 1], ['/props/painted_wooden_chair_01.glb', 17.2, -28.9, -1.9, .62]])
     load(path).then(o => { o.position.set(x, 0, z); o.rotation.y = yaw; o.scale.multiplyScalar(s); group.add(o) })
 
+  // Her ending: the hall clock over the passage takes its light and its hands run round to now, and strings of
+  // lamps light away from it across the square, while every name below takes its own (the paper's shader).
+  const garlands = (() => {
+    const eye = [18, 1.55, -14.2], ahead = [-.64, 0, .768], side = [-.768, 0, -.64]
+    const at = (far, across, y) => [eye[0] + ahead[0]*far + side[0]*across, y, eye[2] + ahead[2]*far + side[2]*across]
+    const hub = at(6, .3, 3.35), yaw = Math.atan2(-ahead[0], -ahead[2])
+    const turned = a => [Math.cos(yaw)*Math.sin(a), Math.cos(a), -Math.sin(yaw)*Math.sin(a)]
+    const round = (r, a, out) => [hub[0] + turned(a)[0]*r - ahead[0]*out, hub[1] + turned(a)[1]*r, hub[2] + turned(a)[2]*r - ahead[2]*out]
+    // the case and the dark face are there all night
+    const face = card({ at: round(0, 0, .02), size: [1.8, 1.8], colour: [.05, .047, .042], map: dialMap(T, rand), yaw })
+    face.material.depthWrite = true
+    const frame = new T.Mesh(new T.TorusGeometry(.91, .07, 8, 48), new T.MeshBasicMaterial({ color: 0x1a150e }))
+    frame.name = 'finale clock rim'
+    frame.position.fromArray(hub)
+    frame.rotation.y = yaw
+    group.add(frame)
+    face.name = 'finale clock face'
+    const hands = [[.45, .07], [.72, .042]].map(([long, wide]) => {
+      const hand = new T.Mesh(new T.PlaneGeometry(wide, long).translate(0, long*.42, 0), new T.MeshBasicMaterial({ color: 0x0b0908, side: T.DoubleSide }))
+      hand.name = 'finale clock hand'
+      hand.position.fromArray(round(0, 0, .09 + wide*.2))
+      group.add(hand)
+      return hand
+    })
+    for (const s of [-1, 1]) { const rod_ = new T.Mesh(new T.CylinderGeometry(.018, .018, .9, 5).translate(0, .45, 0), frame.material); rod_.name = 'finale clock chain'; rod_.position.fromArray(round(.75, s*.6, 0)); group.add(rod_) }
+    const marks = Array.from({ length: 60 }, (_, i) => ({ at: round(.91, i/60*Math.PI*2, .09), delay: .15 + i*.022, colour: [4.5, 2.9, 1.1], scale: i % 5 ? .6 : 1.25 }))
+    const bulbs = []
+    for (const [n, end] of [at(2.6, -2.2, 3.75), at(2.6, 2, 3.75), at(7, -5, 3.3), at(5.5, 2.8, 3.1), at(13, -4, 3.9), at(13, 3.5, 3.9)].entries()) {
+      sag([hub[0], hub[1] + .95, hub[2]], end, 22, .45).forEach((p, i) => bulbs.push({ at: p, delay: 1 + (n % 2)*.2 + Math.floor(n/2)*.35 + i*.055, colour: i % 6 === 3 ? [4, 1.1, .5] : [4.6, 3, 1.3] }))
+    }
+    const parts = [
+      glints(T, 'concourse dial', marks, { shape: new T.SphereGeometry(.04, 8, 6), glow: .55, halo: .2, over: .2 }),
+      glints(T, 'concourse lamps', bulbs, { shape: new T.SphereGeometry(.05, 8, 6), glow: .6, halo: .2, over: .3 }),
+    ]
+    for (const part of parts) group.add(part.group)
+    parts.push({ group: face, update(t) {
+      const k = catching(t, .5, 1.1)
+      face.material.color.setRGB(.05 + 1.9*k, .047 + 1.55*k, .042 + 1.0*k)
+      // from fourteen past nine, running to catch up with the night
+      const run = t ? Math.min(1, Math.max(0, (t - .6)/3.6)) : 0, turns = run*run*(3 - 2*run)*5
+      for (const [i, hand] of hands.entries()) {
+        hand.rotation.set(0, yaw, 0, 'YXZ')
+        hand.rotateZ(-(i ? 14/60 + turns : (9 + 14/60)/12 + turns/12)*Math.PI*2)
+      }
+    } })
+    parts.at(-1).update(0)
+    return parts
+  })()
+
   return {
     frame(dt, time, state) {
       shared.awake.value += ((state.woken ? 1 : 0) - shared.awake.value)*Math.min(1, dt*.7)
       shared.seen.value = Math.max(shared.seen.value*Math.exp(-dt/1.4), Math.min(1, state.burst.k*3))
       shared.wave.value = state.woken ? shared.wave.value + dt*5 : 0
+      shared.ending.value = since('concourse', dt)
+      for (const part of garlands) part.update(shared.ending.value)
       const k = shared.awake.value
       dial.material.color.setRGB(.62 + .75*k, .58 + .55*k, .5 + .25*k)
     },

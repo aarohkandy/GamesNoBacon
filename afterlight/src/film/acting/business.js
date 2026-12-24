@@ -18,7 +18,7 @@ const flatDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const WHEELS = {
   'Wheelhouse':{c:[0, 1.02, -.92], n:[0, 0, 1], r:.36},
   'Low Bell sea gate':{c:[0, 1.12, -.9], n:[0, 0, 1], r:.56},
-  'Sump':{c:[3.5, 1.15, -4.94], n:[0, 0, 1], r:.3}, // the red-lead valve on the back wall
+  'Sump':{c:[-1.72, 1.08, -1.12], n:[0, 0, 1], r:.2}, // the red wheel with the order on its rail (sets/sump-stage.js)
 };
 // words for things -> anchor names a set may have
 /** @type {[RegExp, string[]][]} */

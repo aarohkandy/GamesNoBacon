@@ -64,7 +64,8 @@ export const MOMENTS = {
   'number:2':[{...sheet('Correct', ['LOST', '609', '611'], {mark:'strike', row:0}), kind:'let'}],
   'name:1':[{...hold('Close', 'book', {shut:true}), kind:'let'}],
   'authority:1':[shown(read('Read', 'POWER', 'PUMPS', 'TOWER', 'FERRIES'))],
-  'authority:3':[shown(hold('Take', 'key', {move:'take'}))],
+  // Voss asks, and it is your own hand that takes it, before anything is chosen
+  'authority:3':[{...hold('Take', 'key', {move:'take'}), what:'the key', hands:true, stay:true}],
   'signature:0':[shown(sign('Sign', 'KEY TAG', 'Holder of the key'))],
   'signature:2':[hold('Hang', 'key', {move:'hang'})],
   'refusal:0':[hold('Push', 'key', {move:'give'})],
@@ -201,4 +202,16 @@ export const MOMENTS = {
   'ferry-roots:2':[sheet('Post', ['SIL', 'care of', 'the hill'], {move:'lay', wide:true})],
   'ferry-current:3':[write('Write', 'DRY HILL', 'baths open', 'no names')],
   'ferry-breach:3':[{...turn('Coil', 'rope', {coil:true}), kind:'hold'}],
+};
+
+// The last thing before a route's ending: whatever was chosen, your own hands do it, and words that were said
+// to you stand over it (main.js lastAct). Lines already in the story, so they are already voiced.
+const mum = (state, played) => state.flags.light === 'sealed' ? ['Teo', 'Is this what Mum did?'] : played;
+export const LAST = {
+  pump:{line:state => mum(state, ['Mum', 'My children are down there.']),
+    want:{...turn('Turn', 'wheel'), kind:'heavy', steady:.75, what:'the wheel', hands:true, stay:true}},
+  spire:{line:state => mum(state, ['Mum', 'Teo. Mara. Wake up.']),
+    want:{...hold('Hold', 'mic'), what:'the microphone', hands:true, stay:true}},
+  ferry:{line:() => ['Sil', 'Mara! Mara, take my hand!'],
+    want:{...clasp('Take', 'sil'), what:'her hand', stay:true}},
 };

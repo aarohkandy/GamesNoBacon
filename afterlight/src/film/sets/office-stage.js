@@ -142,7 +142,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     at('sofa', -3.95, .66, 1.21);
 
     // ---------- the wall map with three lines, the name tag ----------
-    stand(.96, 1.3, -.5, .58, .4, has('WALL MAP'), { match: /^WALL MAP:/, glow: .35, draw: (g, w, h) => {
+    stand(-4, 1.3, -2.6, .58, .4, has('WALL MAP'), { match: /^WALL MAP:/, glow: .35, draw: (g, w, h) => {
       g.fillStyle = '#b9ab84'; g.fillRect(0, 0, w, h);
       words(g, 'LINES FROM THE WORKS', w * .05, h * .01, w * .9, h * .12);
       g.fillStyle = 'rgba(50,80,96,.55)'; g.fillRect(0, h * .84, w, h * .16);
@@ -157,7 +157,7 @@ export async function stageOffice(kit, group, stage, models, name) {
       g.fillStyle = '#1d1812'; g.beginPath(); g.arc(w / 2, h * .22, w * .032, 0, 7); g.fill();
       words(g, 'LOW BELL', w * .36, h * .86, w * .28, h * .1, { color: '#f0ead8' });
     } });
-    at('map', .96, 1.3, -.5);
+    at('map', -4, 1.3, -2.6);
     paper(/^KEY TAG:/, -.11, .27, .15, .085, { lift: .004, text: e => e.includes('blank') ? '' : e.replace(/^KEY TAG:\s*/, ''), draw: (g, w, h, value) => {
       g.fillStyle = '#eee8d6'; g.fillRect(0, 0, w, h);
       words(g, 'WORKS · AUTHORITY', w * .06, h * .04, w * .88, h * .28);

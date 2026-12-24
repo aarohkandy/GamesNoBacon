@@ -5,6 +5,7 @@ import { clearPath, visible } from './physics.js'
 import { CHANGES, changed, inZone, holdAt } from './changes.js'
 import { RULES, QUIET, leader, say } from './game.js'
 import { GEAR, recoil } from './gear.js'
+import { deedBot, deedIgnores } from './night-rules.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
 // Each arena's lie of the land, evened out by how the squads use it (measured over thousands of bot
@@ -283,7 +284,7 @@ function perceive(game, p, b, radio, skill) {
   let best = null, bestScore = Infinity
   const sourceY = eye(p)
   for (const foe of game.players) {
-    if (foe.team === p.team || !foe.alive || foe.id === game.leaving?.id) continue
+    if (foe.team === p.team || !foe.alive || foe.id === game.leaving?.id || deedIgnores(game, p, foe)) continue
     const d = dist(p, foe)
     const previous = b.memory.get(foe.id)
     const recent = previous && now - previous.time < .55
@@ -1090,6 +1091,21 @@ export function botInput(game, p, dt) {
     if (b.focus?.id === game.leaving.id) b.focus = null
     if (b.contact?.id === game.leaving.id) b.contact = null
   }
+  // The night's own rule (night-rules.js): what both sides do about it.
+  const deed = deedBot(game, p)
+  if (deed?.leave) return walkHome(game, p, b, u, dt)
+  if (deed?.wait) {
+    // Gun down, watching them come.
+    b.moving = false
+    b.focus = null
+    u.pitch = p.pitch + clamp(-.5 - p.pitch, -dt * 3, dt * 3)
+    return u
+  }
+  if (deed?.interact) {
+    b.moving = false
+    u.interact = true
+    return u
+  }
   if (game.horned && !b.horned) {
     b.horned = true
     b.think = 0
@@ -1166,8 +1182,9 @@ export function botInput(game, p, dt) {
   // The wire is being cut and this post cannot see it: go and look.
   if (b.cutAt && now - b.cutAt < .5 && !b.focus && game.device &&
       !visible(p.x, p.z, game.device.x, game.device.z, eye(p), .44)) b.goal = point(game.device)
+  if (deed?.goal && !urgent && !(deed.soft && b.focus)) b.goal = point(deed.goal)
   // Lamps: get off the avenue if caught on it, otherwise wait at its edge for the dark.
-  const lit = !urgent && !sent && !b.focus && !(game.device && p.team === 'b') && litGround(game)
+  const lit = !urgent && !sent && !deed?.goal && !b.focus && !(game.device && p.team === 'b') && litGround(game)
   if (lit && inZone(lit, p)) {
     b.shelter ??= nearestTo(navigation().anchors.filter(n => !inZone(lit, n)), p)
     b.goal = b.shelter
@@ -1186,6 +1203,10 @@ export function botInput(game, p, dt) {
   if (!urgent && !sent && !b.focus && !b.called && !game.device && !game.horned && elapsed < skill.creep && advanced(p) > CONTESTED &&
       !following(game, p)) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
+  else if (deed?.stand && !urgent) {
+    u.forward = u.strafe = 0
+    b.moving = false
+  }
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2
   const low = p.ammo <= GEAR[p.gun].mag * .34

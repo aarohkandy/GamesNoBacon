@@ -1,30 +1,35 @@
 // What a throw of light does to the world (flash.js owns one and drives it):
 //   (the front itself is flash.js's spot; here is the rain it passes through: SHELL and shellUniforms)
-//   struck(x, z, from, big)               hot rim on the person, water off the coat, tape blazing
+//   throwTo(ends)                         the thrown light itself: from the palm, along a curve, to what it was thrown at
+//   struck(x, z, from, big)               hot rim on the person, embers off the coat, tape blazing
 //   glint(x, y, z)                        the flat of a raised tool catching a lamp, the warning before a blow
 //   ring(origin)                          the big one: every window edge lights as it passes
 //   caught(at)                            a thrown lamp's flame sliding into the fist
-//   blocked(at, dir)                      a lamp broken on the raised palm: water and sparks thrown off sideways
+//   blocked(at, dir)                      a lamp broken on the raised palm: embers thrown off sideways, falling
 //   update(dt, camera, palm, hang)        the hand in camera space; hang 0..1 = how still the rain stands
 // Everything exists from the start (lights at zero, meshes drawn once), so nothing compiles mid-play.
 import * as THREE from 'three'
-import { FRONT_SPEED } from './light-events.js'
 import { ember } from './flash.js'
 
-const WATER = 210, FLAME = 6, RAIN = 900
+const EMBERS = 210, FLAME = 6, RAIN = 900
+
+/** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
+export const THROW_SPEED = 18
+/** Seconds a throw takes to reach somebody `far` metres off (crew.js answers when it lands). */
+export const flightTime = far => Math.min(.75, Math.max(.3, far / THROW_SPEED))
 
 // How strongly the thrown light holds something `d` metres from the hand when its front has run `front` metres.
 // Ahead of the front, the flash itself: the whole cone at once for a tenth of a second. The front brings the rest,
 // near things first, and behind it the light stays a moment and dies over half a second. Spark (short reach) dies faster.
 export const SHELL = `
 float burstShell( const in float d, const in float front, const in float reach ) {
-	float age = front / ${FRONT_SPEED.toFixed(1)};
-	float passed = ( front - d ) / ${FRONT_SPEED.toFixed(1)};
-	float tau = reach < 14.0 ? 0.06 : 0.11;
+	float age = front / ${THROW_SPEED.toFixed(1)};
+	float passed = ( front - d ) / ${THROW_SPEED.toFixed(1)};
+	float tau = reach < 14.0 ? 0.09 : 0.14;
 	// the whole throw burns down too, so what the front reaches late gets less (a lance keeps it to the end)
-	float left = exp( - max( age - 0.15, 0.0 ) / ( reach > 44.0 ? 0.9 : 0.3 ) );
+	float left = exp( - max( age - 0.15, 0.0 ) / ( reach > 44.0 ? 1.4 : 0.8 ) );
 	float band = passed < 0.0
-		? max( 0.45 * exp( - max( age - 0.07, 0.0 ) / 0.2 ), left * exp( - passed * passed / 0.0004 ) )
+		? max( 0.1 * exp( - max( age - 0.05, 0.0 ) / 0.1 ), left * exp( - passed * passed / 0.0016 ) )
 		: left * exp( - max( passed - 0.08, 0.0 ) / tau );
 	// held back close to the hand, or the stones at your feet go white before the street is lit at all
 	float near = smoothstep( 0.3, 2.0, d ) * mix( 0.4, 1.0, smoothstep( 1.5, 10.0, d ) );
@@ -75,7 +80,7 @@ function sparks(count, colour) {
         gl_Position = at.w > .001 ? projectionMatrix * p : vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: `uniform vec3 tone; varying float shine; varying vec2 q;
-      void main() { gl_FragColor = vec4(tone * shine * max(0., 1. - q.x * q.x) * (1. - .6 * q.y * q.y), 1.); }`
+      void main() { gl_FragColor = vec4(tone * shine * max(0., 1. - q.x * q.x) * max(0., 1. - q.y * q.y), 1.); }`
   })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.frustumCulled = false
@@ -116,6 +121,52 @@ function nearRain(fallen) {
   return mesh
 }
 
+// The thrown light: a ragged tongue of flame with a short tail that shows the way it came. Built once, three of
+// them, drawn only while one is in the air.
+const SPAN = 20, TRAIL = .14
+function tongue() {
+  const geometry = new THREE.BufferGeometry()
+  const points = new THREE.BufferAttribute(new Float32Array((SPAN * 2 + 4) * 3), 3)
+  points.setUsage(THREE.DynamicDrawUsage)
+  // x across, y along (tail 0 .. head 1) or the head's own square, z 1 on the head
+  const form = new Float32Array((SPAN * 2 + 4) * 3), index = []
+  for (let i = 0; i < SPAN; i++) {
+    form.set([-1, i / (SPAN - 1), 0, 1, i / (SPAN - 1), 0], i * 6)
+    if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
+  }
+  const n = SPAN * 2
+  form.set([-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1], n * 3)
+  index.push(n, n + 1, n + 2, n, n + 2, n + 3)
+  geometry.setIndex(index)
+  geometry.setAttribute('position', points)
+  geometry.setAttribute('form', new THREE.BufferAttribute(form, 3))
+  const material = new THREE.ShaderMaterial({
+    uniforms: { gain: { value: 0 }, clock: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 form; varying vec3 q;
+      void main() { q = form; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform float gain, clock; varying vec3 q;
+      void main() {
+        vec3 c;
+        if (q.z > .5) {
+          float r = length(q.xy), a = atan(q.y, q.x);
+          float d = r * (1. + .22 * sin(a * 3. + clock * 37.) + .14 * sin(a * 5. - clock * 23.));
+          c = (vec3(1., .8, .5) * 3.4 * exp(-d * d * 14.) + vec3(1., .42, .1) * .55 * exp(-d * d * 3.6)) * max(0., 1. - r * r);
+        } else {
+          float k = q.y, flick = .78 + .22 * sin(k * 38. - clock * 55.) * sin(k * 17. - clock * 31.);
+          c = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 2.4 * k * sqrt(k) * exp(-q.x * q.x * 3.5) * max(0., 1. - q.x * q.x) * flick;
+        }
+        gl_FragColor = vec4(c * gain, 1.);
+      }`
+  })
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.name = 'Thrown light'
+  mesh.frustumCulled = false
+  mesh.visible = false
+  mesh.userData.skipDeckReflection = true
+  return { mesh, points, from: new THREE.Vector3(), over: new THREE.Vector3(), to: new THREE.Vector3(), head: new THREE.Vector3(), t: 9, seconds: .4, live: false, shed: 0 }
+}
+
 // Upright window panes of the Rain District's merged glass (36 vertices a box).
 function paneFrames(glass) {
   const p = glass.geometry.attributes.position, box = new THREE.Box3(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Vector3()
@@ -139,16 +190,18 @@ function paneFrames(glass) {
 }
 
 export function createImpact(scene) {
-  const water = sparks(WATER, 0xcfd8e8), flame = sparks(FLAME, 0xffa044), glints = sparks(3, 0xfff0d8)
+  const embers = sparks(EMBERS, 0xff8a34), flame = sparks(FLAME, 0xffa044), glints = sparks(3, 0xfff0d8)
   const fallen = { value: 0 }, rain = nearRain(fallen)
-  scene.add(rain, water.mesh, flame.mesh, glints.mesh)
+  const thrown = [tongue(), tongue(), tongue()]
+  scene.add(rain, embers.mesh, flame.mesh, glints.mesh, ...thrown.map(f => f.mesh))
+  const eyeAt = new THREE.Vector3(), tangent = new THREE.Vector3(), view = new THREE.Vector3(), across = new THREE.Vector3(), along = new THREE.Vector3(), p = new THREE.Vector3()
   // The rim: one lamp that stands behind whoever the light has just reached.
   const rim = new THREE.PointLight(0xffd2a0, 0, 4.5, 1.4)
   const tick = new THREE.PointLight(0xffe4c0, 0, 2.5, 2)
   scene.add(rim, tick)
-  const drops = Array.from({ length: WATER }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, life: 1 }))
+  const drops = Array.from({ length: EMBERS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, life: 1 }))
   const taken = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3(), hand = new THREE.Vector3()
-  let bloomAge = 9, rimAge = 9, rimBig = 1, waterNext = 0, glintAge = 9, glintAt = 0, flameAge = 9
+  let bloomAge = 9, rimAge = 9, rimBig = 1, emberNext = 0, glintAge = 9, glintAt = 0, flameAge = 9
 
   // The city's own rain (citysky.js), taught to catch the flash: the drops already in the air, not new ones.
   let city = null
@@ -194,14 +247,76 @@ export function createImpact(scene) {
   let ringAge = 9
 
   function emit(x, y, z, vx, vy, vz, life) {
-    const d = drops[waterNext = (waterNext + 1) % WATER]
+    const d = drops[emberNext = (emberNext + 1) % EMBERS]
     d.p.set(x, y, z)
     d.v.set(vx, vy, vz)
     d.t = 0
     d.life = life
   }
 
+  // Where along its curve a throw is `t` seconds after leaving the hand; it gathers speed and arrives hard.
+  const gone = (f, t) => Math.min(1, Math.max(0, t / f.seconds)) ** 1.15
+  const curve = (f, u, out) => out.set(0, 0, 0).addScaledVector(f.from, (1 - u) * (1 - u)).addScaledVector(f.over, 2 * u * (1 - u)).addScaledVector(f.to, u * u)
+  function fly(f, dt) {
+    f.t += dt
+    f.live = f.t < f.seconds + TRAIL
+    f.mesh.visible = f.live
+    const u1 = gone(f, f.t), u0 = gone(f, f.t - TRAIL), was = gone(f, f.t - dt)
+    curve(f, u1, f.head)
+    if (!f.live) return
+    f.mesh.material.uniforms.clock.value = f.t
+    f.mesh.material.uniforms.gain.value = f.t < f.seconds ? Math.min(1, .4 + f.t / .08) : 1 - (f.t - f.seconds) / TRAIL
+    const at = f.points
+    for (let i = 0; i < SPAN; i++) {
+      const k = i / (SPAN - 1), u = u0 + (u1 - u0) * k
+      curve(f, u, p)
+      tangent.copy(f.over).sub(f.from).multiplyScalar(1 - u).addScaledVector(along.copy(f.to).sub(f.over), u)
+      view.copy(eyeAt).sub(p)
+      // the same size on screen near and far, so it can be followed
+      const wide = THREE.MathUtils.clamp(view.length() * .013, .006, .18) * (.15 + .85 * k * k)
+      across.crossVectors(tangent, view).normalize().multiplyScalar(wide)
+      at.setXYZ(i * 2, p.x - across.x, p.y - across.y, p.z - across.z)
+      at.setXYZ(i * 2 + 1, p.x + across.x, p.y + across.y, p.z + across.z)
+    }
+    // the head, drawn out a little the way it is going
+    view.copy(eyeAt).sub(f.head)
+    const size = THREE.MathUtils.clamp(view.length() * .036, .018, .5)
+    view.normalize()
+    along.copy(tangent).addScaledVector(view, -tangent.dot(view))
+    if (along.lengthSq() < 1e-6) along.set(0, 1, 0)
+    along.normalize()
+    across.crossVectors(along, view).normalize().multiplyScalar(size)
+    along.multiplyScalar(size * 1.35)
+    const n = SPAN * 2, h = f.head
+    for (let i = 0; i < 4; i++) {
+      const sx = i === 1 || i === 2 ? 1 : -1, sy = i < 2 ? -1 : 1
+      at.setXYZ(n + i, h.x + across.x * sx + along.x * sy, h.y + across.y * sx + along.y * sy, h.z + across.z * sx + along.z * sy)
+    }
+    at.needsUpdate = true
+    // It sheds embers as it goes, and breaks into them where it lands.
+    const landed = was < 1 && u1 >= 1
+    for (f.shed += u1 < 1 ? dt * 70 : 0; f.shed >= 1 || landed && f.shed > -18; f.shed--) {
+      const burst = f.shed < 1, s = burst ? 2.2 : .5
+      emit(h.x, h.y, h.z, (Math.random() - .5) * s * 2, (Math.random() - .35) * s * 1.6, (Math.random() - .5) * s * 2, (burst ? .25 : .18) + Math.random() * .3)
+    }
+    if (landed) f.shed = 0
+  }
+
   const api = {
+    /** `ends`: [{from, to, seconds, bend}] in the world. Returns the first, which flash.js lights. */
+    throwTo(ends) {
+      return ends.map(end => {
+        const f = thrown.find(f => !f.live) || thrown.reduce((a, b) => a.t > b.t ? a : b)
+        f.from.copy(end.from)
+        f.to.copy(end.to)
+        const far = f.from.distanceTo(f.to)
+        f.over.addVectors(f.from, f.to).multiplyScalar(.5).addScaledVector(end.bend, Math.min(1.7, .17 * far))
+        f.over.y += .2 + Math.min(.6, .03 * far)
+        f.head.copy(f.from)
+        Object.assign(f, { t: 0, seconds: end.seconds, live: true, shed: 0 })
+        return f
+      })[0] || null
+    },
     struck(x, z, eye, big, big2 = big ? 1.4 : 1) {
       const dx = x - eye.x, dz = z - eye.z, far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far
       // beside them and a shade toward the thrower: a hot edge down the side you can see
@@ -215,10 +330,10 @@ export function createImpact(scene) {
       tick.decay = 1.6
       tick.color.setRGB(1, .56, .22)
       bloomAge = 0
-      for (let i = 0; i < 70; i++) {
-        const a = Math.random() * Math.PI * 2, r = .1 + Math.random() * .2, s = .6 + Math.random() * 1.8
-        emit(x + Math.cos(a) * r - ux * .15, .75 + Math.random() * .85, z + Math.sin(a) * r - uz * .15,
-          Math.cos(a) * s + ux * 1.4, .4 + Math.random() * 2.2, Math.sin(a) * s + uz * 1.4, .25 + Math.random() * .35)
+      for (let i = 0; i < 36; i++) {
+        const a = Math.random() * Math.PI * 2, r = .08 + Math.random() * .18, s = .4 + Math.random() * 1.3
+        emit(x + Math.cos(a) * r - ux * .2, .85 + Math.random() * .6, z + Math.sin(a) * r - uz * .2,
+          Math.cos(a) * s + ux * .5, .3 + Math.random() * 1.6, Math.sin(a) * s + uz * .5, .3 + Math.random() * .5)
       }
     },
     glint(x, y, z) {
@@ -242,13 +357,19 @@ export function createImpact(scene) {
     },
     blocked(at, out) {
       v.set(-out.z, 0, out.x).normalize() // across what was held up
-      for (let i = 0; i < 54; i++) {
-        const a = i / 54 * Math.PI * 2, s = 1.6 + Math.random() * 2.6, side = Math.cos(a) * s
-        emit(at.x, at.y, at.z, v.x * side + out.x * (.5 + Math.random()), Math.sin(a) * s + .8, v.z * side + out.z * (.5 + Math.random()), .22 + Math.random() * .3)
+      for (let i = 0; i < 40; i++) {
+        const a = Math.random() * Math.PI * 2, s = .8 + Math.random() * 1.8, side = Math.cos(a) * s
+        emit(at.x, at.y, at.z, v.x * side + out.x * (.3 + Math.random()), Math.sin(a) * s * .7 + .6, v.z * side + out.z * (.3 + Math.random()), .2 + Math.random() * .4)
       }
     },
     /** Build what waits for the map (the window edges, the city's rain) while the loading screen is up. */
-    warm() { windows ??= edges(); wetAir() },
+    warm() {
+      windows ??= edges()
+      wetAir()
+      // drawn once behind the loading screen, so their programs exist before the first throw
+      for (const f of thrown) f.mesh.visible = true
+      embers.mesh.visible = true
+    },
     update(dt, camera, palm, hang = 0) {
       // the big one's breath: the rain stands where it is
       if (city) {
@@ -277,19 +398,27 @@ export function createImpact(scene) {
         glints.at.needsUpdate = glints.tail.needsUpdate = true
       }
 
-      let wet = false
-      for (let i = 0; i < WATER; i++) {
+      camera.getWorldPosition(eyeAt)
+      for (const f of thrown) if (f.live) fly(f, dt)
+      else f.mesh.visible = false
+
+      // Embers: thrown off, slowed by the air, falling, dying out. They light nothing.
+      let burning = false
+      for (let i = 0; i < EMBERS; i++) {
         const d = drops[i]
         d.t += dt
-        if (d.t >= d.life) { water.at.setW(i, 0); continue }
-        wet = true
-        d.v.y -= 9.8 * dt
+        if (d.t >= d.life) { embers.at.setW(i, 0); continue }
+        burning = true
+        d.v.multiplyScalar(Math.exp(-2.6 * dt))
+        d.v.y -= 6 * dt
         d.p.addScaledVector(d.v, dt)
-        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, .8 * (1 - d.t / d.life))
-        water.tail.setXYZW(i, d.v.x * .03, d.v.y * .03, d.v.z * .02, .008)
+        if (d.p.y < .03) { d.p.y = .03; d.v.set(0, 0, 0) }
+        const left = 1 - d.t / d.life
+        embers.at.setXYZW(i, d.p.x, d.p.y, d.p.z, 2.2 * left * Math.sqrt(left) * (.7 + .3 * Math.sin(i * 7 + d.t * 43)))
+        embers.tail.setXYZW(i, d.v.x * .012, d.v.y * .012, d.v.z * .012, Math.max(.009, d.p.distanceTo(eyeAt) * .0022))
       }
-      water.mesh.visible = wet
-      water.at.needsUpdate = water.tail.needsUpdate = true
+      embers.mesh.visible = burning
+      embers.at.needsUpdate = embers.tail.needsUpdate = true
 
       // A caught flame: it slides into the fist, lighting its own way, and the fist burns brighter for it.
       const was = flameAge
@@ -323,7 +452,8 @@ export function createImpact(scene) {
       shellUniforms.shell.value.w = shellUniforms.handK.value = 0
       rim.intensity = tick.intensity = 0
       if (windows) windows.visible = false
-      water.mesh.visible = flame.mesh.visible = glints.mesh.visible = false
+      embers.mesh.visible = flame.mesh.visible = glints.mesh.visible = false
+      for (const f of thrown) { f.live = f.mesh.visible = false; f.t = 9 }
     }
   }
   return api

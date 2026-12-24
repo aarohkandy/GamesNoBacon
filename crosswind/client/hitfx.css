@@ -58,6 +58,8 @@
 .fx-pins b { display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; border: 1.5px solid #d9b56a; border-radius: 50%; background: #0f211c99; font: 700 .95rem Georgia, serif }
 .fx-pins .wire b { border-color: #ff6a3c; background: #5a1c10cc }
 .fx-pins .change b { border-style: dashed }
+.fx-pins .killer b { border-color: #ff6a3c; background: #8a1f10e6 }
+#hud .fx-pins .killer span { font-size: 17px; background: #170c09d9; padding: 1px 8px }
 .fx-pins small { opacity: .75 }
 
 /* Going under: the street closes in from the edges. --open is how wide the clear middle still is. */

@@ -5,6 +5,7 @@ import { copyFile, readFile, rename, rm, stat, writeFile } from 'node:fs/promise
 import { resolve } from 'node:path';
 import { voiceCatalog } from '../../src/voice-catalog.js';
 import { LINES } from '../../src/night/lines.js';
+import { LOSS_LINES } from '../../src/film/loss.js';
 import { dialogueId } from '../../src/dialogue-id.js';
 
 const project = resolve(import.meta.dirname, '../..');
@@ -12,8 +13,8 @@ const source = resolve(process.argv[2]);
 const final = process.argv.includes('--final');
 // A take with the wrong words, noise or a cut ending is worse than silence.
 const bad = take => (take.rejected ?? []).some(why => ['error', 'words', 'clipped', 'cut ending', 'noise', 'rambles'].includes(why));
-// The night's lines are in no scene's list: a --final install of the script's takes must not drop them.
-const night = new Set(Object.values(LINES).map(([speaker, text]) => dialogueId(speaker, text)));
+// The night's lines and the ending's pictures are in no scene's list: a --final install of the script's takes must not drop them.
+const night = new Set([...Object.values(LINES), ...LOSS_LINES].map(([speaker, text]) => dialogueId(speaker, text)));
 const index = JSON.parse(await readFile(resolve(source, 'index.json'), 'utf8'));
 const catalog = { ...voiceCatalog };
 const wordsPath = resolve(project, 'assets/voices/words.json');

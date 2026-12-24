@@ -1,6 +1,7 @@
 // Turbine, stop 3: wind her by hand, on the beat. One hand then the other, and only once the blade has come
 // round: a throw too soon jams her and she slips. Snuffers come for the lanterns, then from both sides at once;
 // whoever reaches one puts it out for good. Sixteen beats and your hands go down and she runs by herself.
+import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { TIERS } from '../light-events.js'
 import { startFinale } from '../places-art/finale.js'
@@ -167,13 +168,11 @@ export function create(ctx) {
       return !!over && t > over + 3
     },
     goal() {
-      if (done >= 0) return 'Hands down. Listen.'
+      if (done >= 0) return 'Listen.'
       if (over) return ''
       if (jammed) return 'Wait for the blade.'
-      if (standing()) return 'Hold long. Throw at him.'
-      if (!hand) return ctx.camera ? 'One hand, then the other.' : 'Click, then Space. Alternate.'
-      if (ctx.camera) return api.next === 'left' ? 'Now your left hand.' : 'Now your right hand.'
-      return api.next === 'left' ? 'Now press Space.' : 'Now click.'
+      if (standing()) return words('long', ctx.camera)
+      return words(!hand ? 'alternate' : api.next === 'left' ? 'nowLeft' : 'nowRight', ctx.camera)
     }
   }
   api.dispose = () => { if (ctx.beacon) ctx.beacon.intensity = 0 }

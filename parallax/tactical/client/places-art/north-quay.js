@@ -1,6 +1,8 @@
 // North Quay: the only white night. Thick sea fog, grey shapes that harden into people, the Bathhouse
 // door pouring orange steam, a bell buoy of frightening size, and at the end the bow of a real boat
 // (PLACES.md 4). Imports nothing from the game: everything comes through kit (ART-KIT.md).
+import { sag, since, glints } from './finale.js'
+
 const WARM = 0xffb878, PALE = 0xd8ecec, DOOR = 0xff8c3a
 
 export const mood = {
@@ -447,9 +449,48 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
   const from = new T.Vector3(), way = new T.Vector3(1, 0, 0)
   let age = 9, was = 0, front = 0, woke = 0, seen = false
 
+  // ---- Her ending: you called, and they were all out there. Boat after boat lights its lamps across the fog,
+  // the far ones first, dressed from masthead to bow and stern, each with its glow lying on the water. ----
+  const fleet = (() => {
+    const hulls = [], masts = [], bulbs = [], heads = [], shine = []
+    const SIZE = 1.3
+    // x, z, size, turned, when, the lamps' colour
+    const AMBER = [5, 2.7, .8], GOLD = [5, 3.6, 1.5], RED = [5, .9, .5], GREEN = [1, 4, 2.2]
+    for (const [x, z, k0, turn, when, c] of /** @type {[number, number, number, number, number, number[]][]} */ ([
+      [-20, -61, 1.25, .2, .2, AMBER], [24, -63, 1.3, -.3, .65, GOLD], [-6, -67, 1.2, -.15, 1.1, RED], [13, -58, 1.15, .35, 1.55, AMBER],
+      [-25, -48, 1.05, .5, 2, GOLD], [30, -47, 1.05, -.5, 2.4, GREEN], [1, -52, 1.2, .12, 2.8, GOLD], [-11, -43, 1, -.25, 3.3, AMBER], [21, -42, .95, .2, 3.8, RED],
+    ])) {
+      const k = k0*SIZE, ax = Math.cos(turn), az = -Math.sin(turn)
+      const p = (along, y) => [x + ax*along*k, y*k - .2, z + az*along*k]
+      hulls.push({ at: p(0, 0), delay: when, colour: [.03, .055, .065], scale: k, yaw: turn })
+      masts.push({ at: p(0, 0), delay: when, colour: [.04, .07, .08], scale: k })
+      heads.push({ at: p(0, 4.9), delay: when, colour: c, scale: k*1.4 })
+      for (const end of [-2.7, 2.9]) sag(p(0, 4.7), p(end, 1.05), 9, .25*k).forEach((at, i) => bulbs.push({ at, delay: when + .12 + i*.055, colour: c, scale: k*.55 }))
+      for (const along of [-1.3, -.4, .5, 1.4]) bulbs.push({ at: [p(along, .62)[0], p(along, .62)[1], p(along, .62)[2] + .72*k], delay: when + .3, colour: GOLD, scale: k*.8 })
+      shine.push({ at: [x, -.19, z + 2.6*k], delay: when + .1, colour: [c[0]*.14, c[1]*.14, c[2]*.14], scale: k, pitch: -Math.PI/2 })
+    }
+    const hull = new T.ExtrudeGeometry(new T.Shape([[-2.9, 1.05], [3.3, 1.2], [2.3, 0], [-2.4, 0]].map(([a, b]) => new T.Vector2(a, b))), { depth: 1.3, bevelEnabled: false }).translate(0, 0, -.65)
+    const parts = [
+      glints(T, 'fleet hulls', hulls, { shape: hull, over: .9 }),
+      glints(T, 'fleet masts', masts, { shape: new T.BoxGeometry(.1, 4.2, .1).translate(0, 2.9, 0), over: .9 }),
+      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8), glow: 3.6, halo: .3 }),
+      glints(T, 'fleet bulbs', bulbs, { shape: new T.SphereGeometry(.12, 8, 6), glow: 1.1, halo: .22, over: .25 }),
+      glints(T, 'fleet shine', shine, { shape: new T.CircleGeometry(.6, 16).scale(.75, 4, 1) }),
+    ]
+    for (const part of parts) group.add(part.group)
+    // light on water: it adds to what is there
+    const water = /** @type {any} */ (parts[4].group.children[0]).material
+    water.blending = T.AdditiveBlending
+    water.transparent = true
+    water.depthWrite = false
+    return parts
+  })()
+
   return {
     boat: come,
     frame(dt, time, state) {
+      const end = since('north-quay', dt)
+      for (const part of fleet) part.update(end)
       const k = state.burst.k
       // a new throw: the light was out, or its front starts again from the hand
       const fired = k > .02 && (was <= .02 || state.burst.front + .5 < front)

@@ -28,6 +28,7 @@ import { steady } from './stand-ins.js';
 import { createLookLight } from './kit/skin.js';
 import { faceLight, holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
+import { dressLoss, mournScene } from './mourn.js';
 
 const damp = T.MathUtils.damp;
 // A set still being built, or one that failed, borrows its neighbour.
@@ -123,7 +124,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
       walk:() => null, pins() {}, consider() {}, cam() {}, release() {}, keep() {}, screen:() => null, pick:() => null, renderer:null,
-      direct:() => Promise.reject(new Error('Afterlight film unavailable')), preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => []};
+      direct:() => Promise.reject(new Error('Afterlight film unavailable')), preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => [],
+      mourn:() => Promise.reject(new Error('Afterlight film unavailable'))};
   }
 
   useRenderer(renderer);
@@ -143,7 +145,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let carried = inFrame(), squeeze = null, flare = null;
   let unseen = []; // taken out of this picture by the camera (camera.js unbehead); they are still there
   // a piece of the night (src/night) holds the camera: {set, p, look, fov, from, t, secs}. stays: its things, until the next scene
-  let directed = null, stays = [];
+  let directed = null, stays = [], mourned = null;
   const ray = new T.Raycaster(), eased = new T.Vector3();
   /** The piece's camera (api.cam): eased from where it was, breathing a little. */
   function aim(dt) {
@@ -813,6 +815,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     show(spec) {
       if (dead) return false;
       drown?.finish(true);
+      mourned?.(); // left in the middle of the ending's pictures: the set is given back first
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
       drowned &&= node.id === 'recording' && spec.line >= 3;
       playing = !spec.title;
@@ -857,6 +860,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       for (const shot of plan) needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
       // a scene's other places (a memory, the far end of a call) are built with its first line, not in the middle of it
       if (plan.length && node.id !== swept && !fromTitle) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
+        needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
+      }
+      // the callers a plug can cut to (patch.js) are built with their scene, never under the player's hand
+      if (!spec.title) for (const c of node.patch ? node.choices : []) for (const shot of c.caller ? peekShot(node, c.caller.see) : []) {
         needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
       }
       // everything this line cuts to is built before its picture moves: nothing is built behind a running one
@@ -1106,6 +1113,32 @@ export function createFilm(host, {quality = 'high'} = {}) {
       resize();
       run();
       return set;
+    },
+    /** The ending's three pictures (mourn.js). Everything is built and drawn under a black cover before the first;
+        show(i) puts picture i up and end() gives the set back. */
+    async mourn(who) {
+      const {set:name, node} = mournScene(who);
+      const set = await api.direct(name, ['mara'], {node});
+      // direct() runs the picture at once: covered again before its first frame
+      const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
+      try {
+        const loss = await dressLoss(set, who), mine = token;
+        direct(set.actors, node, 0, {choosing:false, set});
+        set.actors.mara.root.visible = true;
+        await upload(renderer, set.scene);
+        await compile(set);
+        mourned = () => { mourned = null; loss.undo(); };
+        return {
+          show(i) {
+            if (mine !== token) return;
+            const shot = loss.show(i);
+            api.cam(shot.from, shot.look, shot.fov);
+            // the slow move starts once the first position has been drawn
+            nextFrame().then(nextFrame).then(() => { if (mine === token) api.cam(shot.to, shot.look, shot.fov, 9); });
+          },
+          end() { mourned?.(); if (mine === token) api.release(); },
+        };
+      } finally { cover.remove(); }
     },
     /** While directed: the camera goes to `pos` looking at `look` (Vector3 or [x, y, z]). */
     cam(pos, look, fov = 35, seconds = 0) {

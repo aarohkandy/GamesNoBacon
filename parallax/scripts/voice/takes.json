@@ -97,6 +97,20 @@
   "peak": 0.472,
   "similarity": 0.929
  },
+ "11f6db88": {
+  "who": "Osei",
+  "text": "Take your time. Which lamp?",
+  "seconds": 2.03,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Take your time, Witch Lamp.",
+  "wer": 0.2,
+  "letters": 0.952,
+  "mos": 4.209,
+  "pitch_hz": 100,
+  "peak": 0.678,
+  "similarity": 0.898
+ },
  "14a07e93": {
   "who": "Boatman",
   "text": "Is that somebody? Do that again.",
@@ -769,20 +783,6 @@
   "peak": 0.634,
   "similarity": 0.93
  },
- "618112db": {
-  "who": "Osei",
-  "text": "Nothing, then. That's an answer too.",
-  "seconds": 2.79,
-  "take": "c0-1",
-  "takes": 6,
-  "heard": "Nothing then. That's an answer too.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.234,
-  "pitch_hz": 94,
-  "peak": 0.747,
-  "similarity": 0.912
- },
  "61fe7add": {
   "who": "Neri",
   "text": "Anton Neri. That's my dad.",
@@ -824,20 +824,6 @@
   "pitch_hz": 176,
   "peak": 0.586,
   "similarity": 0.919
- },
- "6b5d4ada": {
-  "who": "Iri",
-  "text": "That red is you. Now let go, all at once.",
-  "seconds": 3.85,
-  "take": "c0-1",
-  "takes": 6,
-  "heard": "That red is you. Now let go. All at once.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.42,
-  "pitch_hz": 200,
-  "peak": 0.546,
-  "similarity": 0.912
  },
  "6d241fa0": {
   "who": "Docker",
@@ -978,20 +964,6 @@
   "pitch_hz": 254,
   "peak": 0.359,
   "similarity": null
- },
- "783159b7": {
-  "who": "Iri",
-  "text": "That red is you. Now click, and let it go.",
-  "seconds": 4.08,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "That red is you. Now click and let it go.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.081,
-  "pitch_hz": 172,
-  "peak": 0.65,
-  "similarity": 0.931
  },
  "78df3ed1": {
   "who": "Deckhand",
@@ -1553,20 +1525,6 @@
   "peak": 0.741,
   "similarity": null
  },
- "b12cfc64": {
-  "who": "Osei",
-  "text": "Fourth floor has sixty children. I had nine lamps.",
-  "seconds": 4.22,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "Fourth floor has 60 children. I had 9 lamps.",
-  "wer": 0,
-  "letters": 0.838,
-  "mos": 4.423,
-  "pitch_hz": 107,
-  "peak": 0.451,
-  "similarity": 0.931
- },
  "b24e2cfd": {
   "who": "Iri",
   "text": "The foundry pilot. Do not throw it. Just hold.",
@@ -1580,20 +1538,6 @@
   "pitch_hz": 179,
   "peak": 0.706,
   "similarity": 0.903
- },
- "b2555977": {
-  "who": "Iri",
-  "text": "Give him yours, slowly. Or walk on.",
-  "seconds": 3.48,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "Give him yours, slowly, or walk on.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.374,
-  "pitch_hz": 190,
-  "peak": 0.589,
-  "similarity": 0.867
  },
  "bab734ab": {
   "who": "Pia",
@@ -1860,6 +1804,20 @@
   "pitch_hz": 113,
   "peak": 0.728,
   "similarity": null
+ },
+ "d4500fc8": {
+  "who": "Osei",
+  "text": "I had nine lamps for sixty children. Will you light mine?",
+  "seconds": 3.82,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "I had nine lambs for sixty children. Will you light mine?",
+  "wer": 0.091,
+  "letters": 0.978,
+  "mos": 4.289,
+  "pitch_hz": 129,
+  "peak": 0.538,
+  "similarity": 0.936
  },
  "d4750a51": {
   "who": "Iri",

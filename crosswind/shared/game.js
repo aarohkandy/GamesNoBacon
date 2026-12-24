@@ -5,6 +5,7 @@ import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from '
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
 import { QUICK_LANDMARKS, lookFor } from './landmarks.js'
 import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
+import { deedStart, deedTick, deedHold, deedLamps, deedOut } from './night-rules.js'
 
 export const RULES = Object.freeze({
   buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 9.5,
@@ -22,6 +23,9 @@ export const NIGHT = Object.freeze({
   grace: 1.2, skin: .65, dull: 4, again: 5, party: 3, order: 8,
   // How far from our start two of the company already are when a round opens.
   picket: 28,
+  // A guard he has not lately had in view (this long together, within `recall`) gives himself away
+  // this long before he can hurt him.
+  notice: .25, recall: 6, beat: .75,
   // When each sentence of the broadcast starts, as a share of the signal.
   sentences: [.04, .36, .68]
 })
@@ -234,8 +238,11 @@ function lamps(g) {
   const bit = darkBit(g)
   if (!g.lamps || !bit) return
   const period = NIGHT.dark + NIGHT.lit
-  const t = (g.time - g.liveAt) % period, turn = Math.floor((g.time - g.liveAt) / period)
-  const lit = t >= NIGHT.dark, soon = lit || t >= NIGHT.dark - NIGHT.warn
+  const t = (g.time - g.liveAt) % period
+  // The balloon's night keeps its own hours (night-rules.js).
+  const own = deedLamps(g)
+  const lit = own ? own.lit : t >= NIGHT.dark, soon = own ? own.soon : lit || t >= NIGHT.dark - NIGHT.warn
+  const turn = own ? own.turn : Math.floor((g.time - g.liveAt) / period)
   if (soon && g.warned !== turn) {
     g.warned = turn
     event(g, { type: 'say', id: null, name: 'Abel', team: ours(g), line: 'lamp', text: 'Lamps coming up.' })
@@ -297,16 +304,26 @@ const clear = (a, b) => visible(a.x, a.z, b.x, b.z, a.y + eyeHeight(a), b.y + ey
 // What the man in the seat can see: ahead of him, in range and not behind a wall.
 export const inView = (man, q) => distance(man, q) < 40 && Math.abs(turned(bearing(man, q) - man.yaw)) < .9 && clear(man, q)
 
-// A guard he has not laid eyes on puts the first one past him, so he learns where it is
-// (tracer, chips off the wall behind, the report from that side) before it can hurt.
+// No man is hurt out of nowhere. A guard he has not lately had in view shouts from where he stands
+// and puts the round past him (tracer, flash, chips, the report from that side), and nothing of that
+// man's can touch him until `beat` later.
 function wide(g, p) {
-  if (!g.foeTeam || p.team !== g.foeTeam || g.fair.seen[p.id] || g.fair.spent[p.id]) return null
+  if (!g.foeTeam || p.team !== g.foeTeam) return null
   const man = leader(g)
   if (!man?.alive) return null
   const d = Math.max(1, distance(p, man)), at = bearing(p, man)
-  if (Math.abs(turned(at - p.yaw)) > .15 + .5 / d || !clear(p, man)) return null
-  g.fair.spent[p.id] = true
-  return { yaw: at + ((p.id + g.round) % 2 ? 1 : -1) * Math.atan2(1.2, d), pitch: Math.atan2(man.y + 1.5 - p.y - eyeHeight(p), d) }
+  if (Math.abs(turned(at - p.yaw)) > .15 + .5 / d || g.time - (g.fair.seen[p.id] ?? -Infinity) < NIGHT.recall) return null
+  let warning = g.fair.warned[p.id]
+  if (!warning || g.time - warning.last > NIGHT.recall) {
+    warning = g.fair.warned[p.id] = { at: g.time }
+    event(g, { type: 'say', id: p.id, team: p.team, line: 'together', text: SAY.together, shout: true })
+  }
+  warning.last = g.time
+  if (g.time - warning.at >= NIGHT.beat - 1e-6) return null
+  // Past him on whichever side the tracer crosses in front of his eyes.
+  const off = Math.atan2(1.2, d)
+  const front = yaw => (man.x - p.x + Math.sin(yaw) * d) * Math.sin(man.yaw) + (man.z - p.z + Math.cos(yaw) * d) * Math.cos(man.yaw)
+  return { yaw: front(at + off) >= front(at - off) ? at + off : at - off, pitch: Math.atan2(man.y + 1.5 - p.y - eyeHeight(p), d) }
 }
 
 // No dull stretch: with nobody in his sight for a while, a mate calls it and a party of the
@@ -319,8 +336,12 @@ function watch(g) {
   }
   let contact = g.time - man.lastHurt < 1
   for (const q of g.players) {
-    if (q.team !== g.foeTeam || !q.alive || !inView(man, q)) continue
-    g.fair.seen[q.id] = true
+    if (q.team !== g.foeTeam || !q.alive || !inView(man, q)) {
+      delete g.fair.look[q.id]
+      continue
+    }
+    g.fair.look[q.id] ??= g.time
+    if (g.time - g.fair.look[q.id] >= NIGHT.notice) g.fair.seen[q.id] = g.time
     contact = true
   }
   // They keep coming to where he is now, not to where he was.
@@ -332,8 +353,8 @@ function watch(g) {
 }
 
 function send(g, man) {
-  const party = g.players.filter(q => q.team === g.foeTeam && q.alive && q.bot && q.id !== g.leaving?.id)
-    .sort((a, b) => distance(a, man) - distance(b, man)).slice(0, g.horn ? 1 : NIGHT.party)
+  const party = g.players.filter(q => q.team === g.foeTeam && q.alive && q.bot && q.id !== g.leaving?.id && !deedOut(g, q))
+    .sort((a, b) => distance(a, man) - distance(b, man)).slice(0, g.horn && g.deed?.rule !== 'flare' ? 1 : NIGHT.party)
   if (!party.length) return
   const at = turned(bearing(man, party[0]) - man.yaw)
   const side = Math.abs(at) < .8 ? 'ahead of you' : Math.abs(at) > 2.35 ? 'behind you' : at > 0 ? 'on your left' : 'on your right'
@@ -391,7 +412,7 @@ function beginRound(g, fresh = false) {
     g.city.lamps = { lit: false, soon: false }
   }
   Object.assign(g, { leaving: null, horned: false, aired: 0, warned: -1, liveAt: g.time, order: null, hunt: null })
-  g.fair = { seen: {}, spent: {}, quiet: 0 }
+  g.fair = { look: {}, seen: {}, warned: {}, quiet: 0 }
   // A tram that was sent east stays east.
   if (g.tram?.activatedBy != null) {
     Object.assign(g.tram, { shift: TRAM_DISTANCE, transition: 1, moving: false })
@@ -413,6 +434,8 @@ function beginRound(g, fresh = false) {
   g.feed.length = 0
   for (const p of g.players) resetPlayer(g, p, fresh)
   if (g.foeTeam) picket(g)
+  // After the picket: a night's rule may set its own men down.
+  deedStart(g)
   for (const team of ['a', 'b']) showPlace(g, team)
   event(g, { type: 'round', round: g.round })
 }
@@ -422,13 +445,13 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   foeTeam = null, foeLevel = level,
   // Campaign nights. Every one is off unless the night asks for it.
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
-  fund = 0, surrender = false, short = false, broadcast = null,
+  fund = 0, surrender = false, short = false, broadcast = null, rule = null,
   // Scenery only: what stands in the street. A night names its own.
   landmarks = QUICK_LANDMARKS[map] ?? [] } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, landmarks: [...landmarks],
+    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, landmarks: [...landmarks],
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -670,7 +693,7 @@ function shoot(g, p) {
   const spread = miss ? 0 : shotSpread(p)
   const yaw = miss?.yaw ?? p.yaw + kick.yaw, pitch = miss?.pitch ?? p.pitch + kick.pitch
   // A beat after the warning, for him to answer it.
-  if (miss) p.cooldown = Math.max(p.cooldown, .6)
+  if (miss) p.cooldown = Math.max(p.cooldown, NIGHT.beat)
   const eye = p.y + eyeHeight(p)
   const reaches = r => !gear.range || Math.hypot(r.x - p.x, r.y - eye, r.z - p.z) <= gear.range
   ++p.burst
@@ -714,7 +737,7 @@ function shoot(g, p) {
   event(g, {
     type: 'shot', id: p.id, team: p.team, gun: p.gun,
     x: p.x, y: eye, z: p.z, tx: result.x, ty: result.y, tz: result.z,
-    hit: hit?.id || null, kill, head
+    hit: hit?.id || null, kill, head, ...(miss && { warn: true })
   })
 }
 
@@ -757,6 +780,7 @@ function equipment(g, p, input, dt) {
 }
 
 function objective(g, p, input, dt) {
+  if (deedHold(g, p, input, dt)) return
   const s = p.team === 'a' && p.y <= 0.02 && !g.device &&
     sites.find(site => (!g.site || site.id === g.site) && distance(p, site) <= site.r)
   const canUnlink = p.team === 'b' && g.device && distance(p, g.device) <= 2.5 &&
@@ -897,6 +921,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     lastTram(g)
     moveTram(g, dt)
     resolveCity(g, dt)
+    deedTick(g)
     if (g.horn && !g.horned && !g.device && g.remaining <= g.horn) {
       g.horned = true
       event(g, { type: 'horn' })

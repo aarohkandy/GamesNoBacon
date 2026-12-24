@@ -206,7 +206,8 @@ export function build(ctx) {
   const red = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .3, .16), fog: false }))
   red.position.set(2.2, -2.72, 1.45)
   balloon.add(red)
-  group.add(balloon, shade(ctx.b.ground))
+  const patch = shade(ctx.b.ground)
+  group.add(balloon, patch)
 
   // The basket hangs still: wicker, its rim and posts, and the lamp under it.
   const car = [
@@ -214,12 +215,16 @@ export function build(ctx) {
     new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, .5, 0),
     new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, -.5, 0)
   ]
-  // The basket never moves, so its wicker and iron join the other wood and iron of the night.
+  // The basket goes up with her when her cable is cut, so it is a group of its own.
+  const gondola = new THREE.Group()
+  group.add(gondola)
   const place = new THREE.Matrix4().makeRotationY(HEADING).setPosition(BASKET)
-  const timbers = car.map(g => g.applyMatrix4(place))
+  const wicker = car.map(g => g.applyMatrix4(place))
+  gondola.add(new THREE.Mesh(mergeGeometries(wicker), wood))
   const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
   for (const x of [-.95, .95]) for (const z of [-.65, .65]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
   for (const g of iron) g.applyMatrix4(place)
+  gondola.add(new THREE.Mesh(mergeGeometries(iron.splice(0)), cord))
   // Every flame of the night, the gondola's lens among them, is one mesh with its colour per vertex.
   const painted = (g, r, gr, b) => {
     const flat = g.toNonIndexed(), colours = new Float32Array(flat.getAttribute('position').count * 3)
@@ -227,7 +232,9 @@ export function build(ctx) {
     return flat.setAttribute('color', new THREE.BufferAttribute(colours, 3))
   }
   const white = new THREE.Color(0xdfe8ff).multiplyScalar(5)
-  const lights = [painted(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(BASKET.x, BASKET.y - .93, BASKET.z), white.r, white.g, white.b)]
+  const lens = painted(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(BASKET.x, BASKET.y - .93, BASKET.z), white.r, white.g, white.b)
+  gondola.add(new THREE.Mesh(lens, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })))
+  const lights = []
 
   // Every rope in one batch: four mooring cables that sag and pull taut, and the basket's rigging.
   const moorings = [
@@ -254,9 +261,10 @@ export function build(ctx) {
   const from = v(0, 0, 0), to = v(0, 0, 0)
   // A point a share u of the way up a cable from the roof to the envelope, hanging slack by `sag`.
   const hang = (out, roof, u, sag) => { out.copy(roof).lerp(top, u).y -= 4 * u * (1 - u) * sag }
-  function rig(time) {
+  function rig(time, rise) {
     let n = 0
-    for (const [k, m] of moorings.entries()) {
+    // Cut loose, the mooring cables are gone and only the basket's rigging goes up with her.
+    for (const [k, m] of (rise ? [] : moorings).entries()) {
       top.copy(m.skin).applyMatrix4(balloon.matrixWorld)
       const sag = m.sag * (.65 + .35 * Math.sin(time * Math.PI / 10 + k * 2))
       for (let i = 0; i < PIECES; i++, n++) {
@@ -267,8 +275,10 @@ export function build(ctx) {
     }
     for (const r of rigging) {
       top.copy(r.skin).applyMatrix4(balloon.matrixWorld)
-      span(n++, a.copy(r.foot).applyAxisAngle(size.set(0, 1, 0), HEADING).add(BASKET), top, .022)
+      a.copy(r.foot).applyAxisAngle(size.set(0, 1, 0), HEADING).add(BASKET).y += rise
+      span(n++, a, top, .022)
     }
+    ropes.count = n
     ropes.instanceMatrix.needsUpdate = true
   }
 
@@ -278,7 +288,7 @@ export function build(ctx) {
   const rungs = []
   for (const z of [-.19, .19]) rungs.push(new THREE.BoxGeometry(.045, 3.6, .035).translate(6.43, 1.8, 4.9 + z))
   for (let i = 0; i < 11; i++) rungs.push(new THREE.CylinderGeometry(.018, .018, .38, 6).rotateX(Math.PI / 2).translate(6.43, .28 + i * .31, 4.9))
-  const timber = new THREE.Mesh(mergeGeometries([...timbers, ...rungs]), wood)
+  const timber = new THREE.Mesh(mergeGeometries(rungs), wood)
   timber.castShadow = timber.receiveShadow = true
   group.add(timber)
 
@@ -308,17 +318,21 @@ export function build(ctx) {
 
   const aim = v(0, 0, -39), at = v(0, 0, 0)
   let last = null, litAt = -10, was = true
-  function update(time) {
+  function update(time, game) {
+    // The cable cut (shared/night-rules.js): slowly at first, then away over the roofs.
+    const cut = game?.deed?.cut, rise = cut == null ? 0 : Math.min(70, 1.6 * Math.max(0, time - cut) ** 1.6)
+    gondola.position.set(rise * .18, rise, -rise * .3)
+    patch.visible = !rise
     const step = last === null ? 0 : Math.min(.1, Math.max(0, time - last))
     last = time
     // It breathes and yaws three degrees over twenty seconds.
     const yaw = Math.sin(time * Math.PI / 10)
-    balloon.position.y = HOME.y + .12 * Math.sin(time * .5)
+    balloon.position.set(HOME.x + rise * .18, HOME.y + rise + .12 * Math.sin(time * .5), HOME.z - rise * .3)
     balloon.rotation.y = HEADING + .05 * yaw
     balloon.rotation.z = .012 * Math.sin(time * .31)
     balloon.scale.setScalar(SCALE * (1 + .005 * Math.sin(time * 1.3)))
     balloon.updateMatrixWorld()
-    rig(time)
+    rig(time, rise)
     // Dark stays dark: the belly is warmed only by lamps that are alight, with a swell as they return.
     // Dark stays dark: only lamps that are alight warm the belly, pair by pair as they return.
     const lit = avenueLit()
@@ -337,10 +351,11 @@ export function build(ctx) {
     at.set(BASKET.x, BASKET.y - 1.05, BASKET.z)
     const spot = ctx.lights.spot1
     spot.position.copy(at)
+    spot.position.y += rise
     spot.target.position.copy(aim)
     spot.color.set(0xdfe8ff)
-    Object.assign(spot, { intensity: 1500, distance: 55, decay: 2, angle: .12, penumbra: .6 })
-    spot.userData.beam = .8
+    Object.assign(spot, { intensity: rise ? 0 : 1500, distance: 55, decay: 2, angle: .12, penumbra: .6 })
+    spot.userData.beam = rise ? 0 : .8
   }
   const shown = on => ctx.night.level('wednesday-doors', on ? 1 : 0)
   return { group, update, shown }

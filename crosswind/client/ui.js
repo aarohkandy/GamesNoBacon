@@ -5,7 +5,7 @@ import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon, gearName, gearNote } from './ui-gear.js'
 import { arenaHref, launcherMode, storage } from './launcher-mode.js'
-import { openCampaign, nightSoFar, deedLines } from './campaign-ui.js'
+import { openCampaign, nightSoFar } from './campaign-ui.js'
 import { BINDINGS, bindable, crouchNote, keyName, setKeys } from './input.js'
 import { MATCHES, ledgerLine, didNothing } from '../shared/campaign.js'
 import { setNight } from './nights.js'
@@ -207,6 +207,8 @@ export function cityChanges(game) {
 // One line that says what to do now, in the same words for both sides and every arena.
 export function objectiveLine(game, me) {
   if (game.phase === 'end' || game.phase === 'finished') return ''
+  // A night's own rule speaks first: it is what he has to do now.
+  if (game.deed?.line) return game.deed.line
   if (game.phase === 'buy') {
     const changed = cityChanges(game)
     return changed.length ? 'The city tonight: ' + changed.map(c => c.name).join(' · ') : ''
@@ -225,14 +227,16 @@ export function objectiveLine(game, me) {
 
 // The spots worth walking to, to be pinned on the street itself.
 export function objectiveMarks(game) {
+  // The night's rule pins its own thing, in the stores too: he sees where to go before the whistle.
+  const deed = game.deed?.marks ?? []
   if (game.phase === 'buy') {
-    return cityChanges(game).filter(c => c.zone).map(c => ({
+    return [...deed, ...cityChanges(game).filter(c => c.zone).map(c => ({
       x: (c.zone.minX + c.zone.maxX) / 2, y: 2.6, z: (c.zone.minZ + c.zone.maxZ) / 2, tag: '!', label: c.name, kind: 'change'
-    }))
+    }))]
   }
   if (game.phase !== 'live') return []
   if (game.device) return [{ x: game.device.x, y: 1.7, z: game.device.z, tag: game.device.site, label: 'Wire', kind: 'wire' }]
-  return sites.filter(s => !game.site || s.id === game.site)
+  return deed.length ? deed : sites.filter(s => !game.site || s.id === game.site)
     .map(s => ({ x: s.x, y: 2.4, z: s.z, tag: s.id, label: 'Site ' + s.id, kind: 'site' }))
 }
 
@@ -925,8 +929,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setNodeText(tally, sideName(me.team, me.team) + ' ' + game.score[me.team] + ' : ' + game.score[other] + ' ' + sideName(other, me.team))
     if (!left.length) return
     const key = left.map(ledgerLine).join('\n')
-    if (city.dataset.key === key) return
-    city.dataset.key = key
+    // Not data-key: that marks a key cap, and printKeys() writes a key's name over whatever carries it.
+    if (city.dataset.lines === key) return
+    city.dataset.lines = key
     setNodeText(city.firstElementChild, 'What the night did to ' + arenaName)
     city.lastElementChild.replaceChildren(...left.map(entry => element('li', ledgerLine(entry))))
   }
@@ -1003,8 +1008,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   // What happened this round, in up to three lines, under the result.
   function recap(lines) {
     const key = lines.join('\n')
-    if (story.dataset.key === key) return
-    story.dataset.key = key
+    if (story.dataset.lines === key) return
+    story.dataset.lines = key
     story.replaceChildren(...lines.map(line => element('li', line)))
   }
   // Money leaving the pocket is shown leaving it.
@@ -1087,7 +1092,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       taken.push({ x: px, y: py, half, high })
       el.style.transform = `translate(-50%,-100%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`
       // Never a plate over the man you are aiming at.
-      el.style.opacity = Math.hypot(x - .5, (y - .5) * .6) < .07 ? '.18' : '.9'
+      // The man who just shot you is the one thing to look at.
+      el.style.opacity = point.kind === 'killer' ? '1' : Math.hypot(x - .5, (y - .5) * .6) < .07 ? '.18' : '.9'
     }
   }
   // delay: the ticket waits for the fall, but from this instant the screen belongs to the death.
@@ -1168,15 +1174,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       const won = me.team === game.winner
       const reason = (REASONS[game.reason] || game.reason).replace(/Ember|Tide/, w => sideName(w === 'Ember' ? 'a' : 'b', me.team))
       setText('outcome', sideName(game.winner, me.team) + '  ·  ' + reason)
-      // At the end of a campaign night, only what he did himself is called his.
-      const deeds = match ? nightSoFar() : null
-      const idle = didNothing(deeds)
+      // A campaign night he did nothing in is not called his.
+      const idle = match && didNothing(nightSoFar())
       setText('result', idle ? (won ? 'They held it without you' : 'Lost without you') : (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
       byId('banner').classList.toggle('alone', idle)
       if (idle) show('personal-result', false)
       if (personal && !idle) {
-        setText('personal-context', deeds ? '' : match ? 'Your match' : 'You')
-        setText('personal-stats', deeds ? deedLines(deeds).join(' ') : match ? me.kills + ' down  ·  ' + me.assists + ' assisted  ·  ' + me.deaths + ' fallen' : personal)
+        setText('personal-context', match ? 'Your match' : 'You')
+        setText('personal-stats', match ? me.kills + ' down  ·  ' + me.assists + ' assisted  ·  ' + me.deaths + ' fallen' : personal)
       }
       // A solo match waits for the player; a shared one cannot.
       const waits = match && game.mode === 'solo'

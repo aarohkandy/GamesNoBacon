@@ -311,8 +311,7 @@ function endStory(home = true) {
   story.source.dispose()
   story = null
   thrown = false
-  ui.gesture(null)
-  goalLine('')
+  ui.instruct()
   crew.reset()
   renderer.world.flash.reset()
   voice.stop()
@@ -323,11 +322,6 @@ function endStory(home = true) {
 }
 
 const reticle = document.getElementById('reticle')
-const goalText = document.getElementById('goal')
-function goalLine(text) {
-  if (goalText.textContent !== text) goalText.textContent = text
-  goalText.hidden = !text
-}
 addEventListener('mousemove', e => { reticle.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' })
 for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', /** @type {MouseEvent} */ (e).buttons > 0))
 
@@ -371,15 +365,14 @@ function storyFrame(dt, now) {
   }
   // The held breath: the rain stands where it is. (Exactly zero would mean "warm up" to flash.js.)
   renderer.walk(view.pose, view.still ? 1e-5 : dt, view.light)
-  goalLine(view.goal || '')
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
   soundscape.update(renderer.world.camera, dt, crew, story.run.state, view.light)
   voice.listen(view.pose, view.pose.yaw)
   // The resting-hand lesson is for hands in front of the camera, not while the mouse has them.
-  speak(ui.paintStory(voice.clock(dt), story.camera && !story.source.away && !story.source.mouse ? view : { ...view, teach: '' }))
-  // The gesture still to be learned: one small picture and one line, until the hands have done it once.
-  ui.gesture(view.ghost, story.camera)
+  speak(ui.paintStory(voice.clock(dt), view))
+  // The one line, in the words of whatever is holding the light right now.
+  ui.instruct(view.goal || '', story.camera && !story.source.away && !story.source.mouse, view.mark)
   if (story.camera) tendHelp(now)
   reticle.hidden = story.camera
   if (++story.frames === 2) ui.veil('')

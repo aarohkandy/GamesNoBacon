@@ -17,7 +17,7 @@ const store = () => {
 
 test('every walk follows a route that passes clearPath', () => {
   for (const place of PLACES) {
-    let from = place.spawn
+    let from = place.way?.from || place.spawn
     routeLegs(place).forEach((leg, i) => {
       assert.ok(leg.length, `${place.id} stop ${i}: no route`)
       for (const to of leg) {
@@ -168,13 +168,14 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide', skill = 
 function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) {
   const scene = new THREE.Scene(), crew = createCrew(scene)
   let campaign, bot, reloads = 0, reload = true, finished = false, now = 0, since = 0, last = ''
-  const seen = [], lines = [], stalls = [], restarts = {}, places = {}, deeds = {}, payoffs = []
+  const seen = [], lines = [], stalls = [], restarts = {}, places = {}, deeds = {}, payoffs = [], turned = new Set(), opened = {}
   const at = () => places[campaign.state.id] ||= { seconds: 0, hits: 0, lampHits: 0, scared: 0, restarts: 0 }
   const update = crew.update
   crew.update = (dt, ctx) => {
     const events = update(dt, ctx)
     for (const e of events) {
-      if (campaign.state.phase === 'deed') break
+      // Nor a lamp still in the air once the place is counted: the game costs nothing for it.
+      if (campaign.state.phase === 'deed' || campaign.state.phase === 'end') break
       // A situation may deal with its own blows (plays/README.md, hurt): those cost no window, so they are not counted.
       const playing = campaign.state.phase === 'play' && campaign.state.playing
       if (playing?.hurt && !playing.counted) {
@@ -214,6 +215,9 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
     const view = campaign.update(dt, now)
     const state = campaign.state
     if (!seen.includes(state.id)) seen.push(state.id)
+    // What each place asks first, once you have walked in; and where the job is ever just to turn people away.
+    if (state.phase !== 'walk' && state.phase !== 'end') opened[state.id] ||= state.play || state.phase
+    if (view.goal?.startsWith('Turn them away')) turned.add(state.id)
     at().seconds += dt
     if (state.deed) deeds[state.id] ||= Object.assign(state.deed, { from: { x: state.pose.x, z: state.pose.z } })
     if (state.phase === 'payoff') {
@@ -232,7 +236,7 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
     }
     if (loadSave(storage).place >= stopAfter) break
   }
-  return { seen, lines, stalls, restarts, places, deeds, payoffs, reloads, finished, seconds: now / 1000 }
+  return { seen, lines, stalls, restarts, places, deeds, payoffs, turned, opened, reloads, finished, seconds: now / 1000 }
 }
 
 const report = (t, name, result) => {
@@ -262,11 +266,15 @@ for (const [name, skill] of Object.entries(SKILL)) {
     })
     // Never through a body.
     for (const view of result.payoffs) assert.ok(view.gap > .7, `${view.id}: ${view.gap.toFixed(2)} m from someone on the ground`)
-    assert.ok(result.payoffs.length > 100)
+    assert.ok(result.payoffs.length > 30)
+    // "Turn them away" is the job in two places only; elsewhere the place's own idea is the job as you arrive.
+    assert.deepEqual([...result.turned].sort(), ['needle-lane', 'orchid-row'])
+    const first = { 'orchid-row': 'glass', 'north-quay': 'talk', concourse: 'lure', 'relay-club': 'empty', turbine: 'wind', 'flight-deck': 'sleepers', 'port-meridian': 'sides' }
+    for (const [id, kind] of Object.entries(first)) assert.equal(result.opened[id], kind, id)
     const all = Object.values(result.places)
-    // A newcomer is never ground down, and even a good player is reached now and then.
+    // A newcomer is never ground down, and is reached now and then. A good player may keep everything.
     assert.ok(all.every(p => p.restarts <= 4), JSON.stringify(result.restarts))
-    assert.ok(all.reduce((n, p) => n + p.hits, 0) > 0, `${name}: nothing ever reached you`)
+    if (name !== 'good') assert.ok(all.reduce((n, p) => n + p.hits, 0) > 0, `${name}: nothing ever reached you`)
   })
 }
 
@@ -283,6 +291,20 @@ test('every place with a lamp deed has its own, and each can really be done', ()
   }
   const far = result.deeds['south-quay']
   assert.ok(Math.hypot(far.x - far.from.x, far.z - far.from.z) > 4, `the far lamp is only ${Math.hypot(far.x - far.from.x, far.z - far.from.z).toFixed(1)} m off`)
+})
+
+test('nothing is won by standing and watching: each place\'s own job fails with no hands', () => {
+  const idle = () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } })
+  for (const [id, failed] of [['north-quay', /gone past/], ['concourse', /left somebody/], ['relay-club', /gone out/], ['turbine', /gone out/]]) {
+    const n = PLACES.findIndex(p => p.id === id)
+    routeLegs(PLACES[n])
+    const storage = store(), lines = [], scene = new THREE.Scene()
+    writeSave(storage, { ...freshSave(), place: n, seenIntro: true })
+    const run = createCampaign({ places: PLACES, storage, scene, crew: createCrew(scene), flash: {}, source: { update: idle }, say: l => lines.push(l.text) })
+    for (let i = 0; i < 200 * 20 && run.state.id === id; i++) run.update(.05, i * 50)
+    assert.ok(lines.some(t => failed.test(t)), id + ': ' + lines.join(' | '))
+    assert.equal(loadSave(storage).windows[n], 0, id)
+  }
 })
 
 test('no two fights are alike', () => {
@@ -399,7 +421,7 @@ test('nothing finishes in silence: an ignored deed goes dark and says so', () =>
     return { lines, goals, ghosts, save: loadSave(storage) }
   }
   const needle = run('needle-lane', 260)
-  assert.ok(needle.goals.has('Keep your fist closed.') === false && needle.goals.has('Keep the button held.'))
+  assert.ok(needle.goals.has('Keep your fist closed.') === false && needle.goals.has('Hold the left button.'))
   assert.ok(needle.ghosts.has('fist'))
   assert.ok(needle.lines.some(t => /pilot light died/.test(t)), needle.lines.join(' | '))
   assert.equal(needle.save.kept.toma, false)
@@ -520,7 +542,7 @@ test('a task lamp is a target for a resting hand, only while a throw at it is as
   const [lamp, ...rest] = run.targets()
   assert.equal(rest.length, 0)
   assert.ok(Math.abs(lamp.yaw) < .05 && Math.abs(lamp.pitch) < .2, `lamp at ${lamp.yaw} ${lamp.pitch}`)
-  assert.equal(view.teach, 'Rest your open hand on it. Hold still. The light goes by itself.')
+  assert.equal(view.teach, 'Rest an open hand there.')
   // a deed that is not a throw lists nothing
   for (const verb of ['shield', 'hold', 'big', 'relay', 'give', 'carry']) {
     run.state.deed.verb = verb

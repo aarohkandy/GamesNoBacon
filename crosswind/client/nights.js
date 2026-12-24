@@ -23,6 +23,7 @@ import * as quick from './nights/quick.js'
 import * as quickCape from './nights/quick-cape.js'
 import * as quickRidge from './nights/quick-ridge.js'
 import { buildRemembers } from './remembers.js'
+import { buildNightThings } from './night-things.js'
 
 const NIGHTS = { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday, Morning }
 const MAPS = { Monday: 'storm', Tuesday: 'storm', Wednesday: 'storm', Thursday: 'cape', Friday: 'cape', Saturday: 'ridge', Sunday: 'storm', Morning: 'storm' }
@@ -161,8 +162,10 @@ export function buildNights(scene, mapName, quality = 'medium') {
   built = { nights, current: null }
   apply()
   const remember = buildRemembers(scene, map)   // what last night left (remembers.js)
+  const things = buildNightThings(scene, map, b.ground)
   return (time, game) => {
     built.current.update?.(time, game)
+    things(time, game)
     remember(time, game && night.key)   // not on the title: the camera stands where it hangs
   }
 }

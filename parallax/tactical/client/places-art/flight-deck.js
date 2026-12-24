@@ -1,6 +1,8 @@
 // Flight Deck: above the weather, people asleep in hammocks close on both sides of the way through, each with a
 // lamp that is not lit. One sleeper's shadow lies eight metres long on the windbreak, breathing. Imports nothing
 // from the game: everything comes through kit (the play hands over how to make a person, `deck.make`).
+import { sag, since, glints } from './finale.js'
+
 const FROST = 0xc4d6ff
 // The one lamp left burning, and the canvas its light is thrown on.
 const LAMP = [7.3, .14, -5.02], WALL = -6.55
@@ -265,6 +267,7 @@ export function build({ T, add, rod, rand, group, card }) {
     cradle.rotation.y = yaw
     group.add(cradle)
     const cover = mesh(drape(T, ASSUMED, n*2.3 + 1, b.blanket, b.band, side), cradle)
+    if (b.who) cover.userData.live = true // takes the sleeper's shape once they load: no bake can fit it
     // A rolled coat under the head.
     paint(new T.CapsuleGeometry(.075, .24, 6, 14).rotateX(Math.PI/2).scale(1.15, .8, 1).translate(.72, bed(.72, 0) + .055, 0).rotateY(yaw).translate(x, y, z), [0x4a4438, 0x5a4a3a, 0x38404a][n % 3])
     if (!b.who) {
@@ -522,9 +525,37 @@ export function build({ T, add, rod, rand, group, card }) {
     one.person = { root, position: root.position.clone(), quaternion: root.quaternion.clone(), hips: new T.Vector3(x, y + .15, z), head }
   }
 
+  // Her ending: you stayed (or left him a lamp), and the deck wakes. Every hammock's lantern takes, one after
+  // another from the far end, and strings of paper lanterns light outward from over Lio's head, in a wave.
+  const wave = (() => {
+    const lanterns_ = []
+    const eye = [-7.6, 1, -18.95], ahead = [-.99, 0, -.14], side = [-.14, 0, .99]
+    const at = (far, across, y) => [eye[0] + ahead[0]*far + side[0]*across, y, eye[2] + ahead[2]*far + side[2]*across]
+    const HONEY = [3.4, 1.7, .45], ROSE = [3.4, .9, .5], CREAM = [3, 2.4, 1.3]
+    for (const [n, [a, b, drop]] of /** @type {[number[], number[], number][]} */ ([
+      [[1.9, -2.8, 2.5], [2.2, 2.8, 2.5], .3], [[3.2, -4, 3.1], [3.6, 4, 3], .5], [[4.6, -5.2, 3.7], [4.4, 5.2, 3.8], .6],
+      // along the deckhouse wall, three tiers
+      [[5.85, -6, 2], [5.85, 6, 2], .3], [[5.85, -6, 3.2], [5.85, 6, 3.1], .4], [[5.85, -6, 4.4], [5.85, 6, 4.5], .45],
+      // and away over the open side
+      [[9, 4, 4.5], [20, 13, 9], 1.2], [[8, 6.5, 2.8], [17, 16, 6], 1],
+    ]).entries()) {
+      sag(at(...a), at(...b), n > 5 ? 17 : 11 + n, drop).forEach((p, i, all) => {
+        const when = .2 + n*.38 + Math.abs(i - (all.length - 1)/2)*.07
+        lanterns_.push({ at: p, delay: when, colour: [HONEY, HONEY, CREAM, ROSE][(i + n) % 4], scale: n > 5 ? 1.6 : 1 })
+      })
+    }
+    const part = glints(T, 'deck lanterns', lanterns_, { shape: new T.SphereGeometry(.09, 12, 9).scale(1, 1.3, 1), glow: .85, halo: .24 })
+    group.add(part.group)
+    return part
+  })()
+
   const from = new T.Vector3(), target = new T.Vector3()
   return {
     frame(dt, time, state) {
+      const end = since('flight-deck', dt)
+      wave.update(end)
+      // the hammocks' own, from the farthest to the one beside him
+      if (end) for (let i = beds.length - 1; i >= 0; i--) if (end > .3 + (beds.length - 1 - i)*.3) deck.lit[beds[i].n] = true
       // Chests rise and fall, slowly, no two together.
       lamps.bedTime.value = time % 600
       if (deck.make) for (const one of beds) if (one.b.who && !one.person) lay(one)

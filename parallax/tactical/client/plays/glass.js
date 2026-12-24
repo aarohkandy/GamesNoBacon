@@ -1,6 +1,7 @@
 // Orchid Row, stop 1: two men sling lit lamps at Mrs Han's glasshouse. Your palm, turned toward the man who
 // throws, stops his lamp; catching it does too. Every lamp that gets through leaves a black hole in her glass,
 // for as long as you are in the street. When their tins are empty one throw sits each of them down.
+import { words } from '../hand-help.js'
 import { CircleGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import { LINES } from '../places.js'
 
@@ -191,8 +192,7 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      if (emptied) return camera ? 'Now throw. Sit them down.' : 'Now click. Sit them down.'
-      return camera ? 'Palm toward that lamp.' : 'Right button, on the lamp.'
+      return words(emptied ? 'atThem' : 'shield', camera)
     },
     // The holes stay until you leave the place.
     dispose() {

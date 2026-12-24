@@ -42,10 +42,29 @@ test('a guard he has not seen puts the first shot past him', () => {
   assert.ok(Math.abs(first.tx - man.x) > .8, 'wide of him')
 })
 
+test('a guard out of his view shouts first, and cannot hurt him for seven tenths of a second', () => {
+  const { g, man } = night()
+  const guard = duel(g, man)
+  man.yaw = Math.PI
+  const from = g.time, before = g.eventId
+  let harmed = null
+  for (let i = 0; i < 180 && harmed == null; i++) {
+    pull(g, man, guard, 1 / 60)
+    if (man.hp < 100) harmed = g.time
+    if (i === 0) assert.ok(g.events.some(e => e.n > before && e.type === 'say' && e.shout && e.id === guard.id), 'he shouted')
+  }
+  assert.ok(harmed != null && harmed - from >= .7, 'hurt after ' + (harmed - from))
+  // Turned on him long enough to have seen him, then shot at from there: no second warning.
+  man.yaw = 0
+  man.hp = 100
+  for (let i = 0; i < 30; i++) step(g, new Map(), 1 / 60)
+  assert.ok(g.time - g.fair.seen[guard.id] < .1)
+})
+
 test('a body shot never kills from full health, and death waits for the grace time', () => {
   const { g, man } = night()
   const guard = duel(g, man, 4)
-  g.fair.seen[guard.id] = true
+  g.fair.seen[guard.id] = g.time
   Object.assign(guard, { gun: 'prism', ammo: 8, inventory: { prism: { ammo: 8, reserve: 8, bloom: 0 } }, primary: 'prism' })
   guard.pitch = -.15
   man.hp = 100

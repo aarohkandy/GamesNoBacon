@@ -12,10 +12,11 @@ import { voiceCatalog } from './voice-catalog.js';
 import { createFilm } from './film/film.js';
 import { consequence, costOf, hintFor } from './prices.js';
 import { beatAfter, knockAnswers, pressure } from './film/beats.js';
-import { bindHold, mountAct, MOMENTS } from './film/hold.js';
+import { bindHold, mountAct, MOMENTS, LAST } from './film/hold.js';
 import { montage } from './film/kept.js';
 import { createNight } from './night/play.js';
 import { endings as stagings } from './film/endings.js';
+import { LOSSES, lossFor } from './film/loss.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
@@ -236,9 +237,9 @@ function actSound(kind, name) {
   else if (name === 'help') sound.cue('brass');
 }
 // The things done in the picture at this line, one after another; the story waits for them.
-function play(list, i = 0) {
+function play(list, i = 0, done = null) {
   const want = list[i], world = want && film.act(want, () => sound.cue(want.prop === 'sheet' || want.paper ? 'ink' : want.kind === 'turn' ? 'rotate' : 'close'));
-  if (!world) return;
+  if (!world) { done?.(); return; }
   // only shown: her hand does it while the line is said, and nothing waits for it
   if (want.auto) { act = {ui:null, world}; return; }
   const token = renderCount;
@@ -261,7 +262,8 @@ function play(list, i = 0) {
       const after = () => {
         if (token !== renderCount) return;
         playing = false;
-        if (i + 1 < list.length) { dropAct(); play(list, i + 1); return; }
+        if (i + 1 < list.length) { dropAct(); play(list, i + 1, done); return; }
+        if (done) { done(); return; }
         act?.ui?.dispose();
         act = null; // the picture keeps what was done until the next shot
         scheduleAuto();
@@ -442,6 +444,10 @@ function take(choiceId) {
     decided(chapter, did);
   };
   const decided = (chapter, did) => {
+    if (chapter === 6 && byId.get(choice.to)?.ending) lastAct(() => chosen(chapter, did));
+    else chosen(chapter, did);
+  };
+  const chosen = (chapter, did) => {
     game.choose([choiceId, ...night.marks()].join('+'));
     save();
     // the last chapter runs straight into its ending, which has its own way back
@@ -460,6 +466,23 @@ function take(choiceId) {
     screen.querySelector(`[data-choice="${choice.id}"]`)?.classList.add('chosen');
     committing = window.setTimeout(commit,1200);
   } else commit();
+}
+// Between the last choice and any ending: words that were said to you, and your own hands (moments.js LAST).
+// The choice is saved only when it is done, so leaving here comes back to the choice.
+function lastAct(done) {
+  const node = game.node, last = LAST[node.id.split('-')[0]];
+  if (!last || app.dataset.film !== 'set') { done(); return; }
+  const [speaker, words] = last.line(game.state);
+  clearView();
+  screenMode('line'); // drawn as a spoken line is
+  view = 'last'; // and nothing but the hands goes on from it
+  header();
+  screen.dataset.scene = node.id;
+  screen.dataset.line = 'last';
+  screen.toggleAttribute('data-unvoiced', !(voiceCatalog[dialogueId(speaker,words)] && prefs.voices && !prefs.muted && prefs.volume && prefs.voiceVolume));
+  screen.innerHTML = `<button class="dialogue" type="button"><span class="subtitle" aria-live="polite">${nameTag(speaker)}<span class="spoken">${words}</span></span></button>`;
+  if (voiced && prefs.voices) voice.start(speaker, words);
+  play([last.want], 0, done);
 }
 function advance() {
   if (suspended() || covered() || view !== 'line' || busy()) return;
@@ -630,9 +653,9 @@ function summary(firstEnding) {
     <h1>${node.title}</h1>
     <div class="rule"><i></i></div><p>${dynamic(summaries[node.id],game.state)}</p>
     <div class="ending-details" ${firstEnding ? 'hidden' : ''}>
-    ${game.history.some(e => e.id === 'truth') ? '<button class="text-link knock" data-do="knock"><kbd>K</kbd> Knock</button>' : ''}
     <div class="ending-progress">${num(game.endings.length)} / ${endings.length} endings &nbsp; · &nbsp; ${choice.label}</div>
     <nav aria-label="Story complete">${menuItem('chart','Explore story chart')}${menuItem('after','Read the last delivery')}${menuItem('retry','Revisit last decision')}${menuItem('home','Main menu')}</nav>
+    ${game.history.some(e => e.id === 'truth') ? '<button class="text-link knock" data-do="knock"><kbd>K</kbd> Knock</button>' : ''}
     </div></section>`;
   scheduleEnding();
 }
@@ -677,6 +700,48 @@ function remember(shots, done) {
   keeping = finish;
   step();
 }
+// Who it took (film/loss.js), in three held pictures where the title card stood: their place empty, what passed
+// between them, Mara seeing it. A press goes to the next picture.
+function mourn(done, failed) {
+  const who = lossFor(game.node, game.state.flags, stagings[game.node.id].teoAlive);
+  screenMode('kept');
+  header();
+  auto = false;
+  sound.music(false);
+  screen.innerHTML = '';
+  app.dataset.film = 'set';
+  const token = renderCount;
+  film.mourn(who).then(pictures => {
+    if (token !== renderCount) { pictures.end(); return; }
+    let i = -1;
+    const next = () => {
+      if (token !== renderCount) return;
+      clearTimeout(keptTimer);
+      voice.stop();
+      if (++i === 3) { keeping = null; pictures.end(); done(); return; }
+      pictures.show(i);
+      const text = LOSSES[who][i] ?? '';
+      const recorded = voiceCatalog[dialogueId('Mara',text)] || 0;
+      screen.toggleAttribute('data-unvoiced', !(recorded && prefs.voices && !prefs.muted && prefs.volume && prefs.voiceVolume));
+      screen.innerHTML = `<button class="dialogue mourn" data-do="skip-kept" aria-label="Continue">
+        ${text ? `<span class="subtitle" aria-live="polite"><span class="spoken">${text}</span></span>` : ''}
+        <span class="next rest">Continue ${icon('chevron')}</span></button>`;
+      if (text && voiced && prefs.voices) voice.start('Mara',text);
+      // held: the words, then quiet. A paused game holds it too.
+      let left = Math.max(recorded + 3.5, 6);
+      const tick = () => {
+        if (!suspended()) left -= .25;
+        if (left <= 0) next(); else keptTimer = window.setTimeout(tick,250);
+      };
+      tick();
+    };
+    keeping = next;
+    next();
+  }).catch(error => {
+    console.warn('Afterlight mourning pictures', error);
+    if (token === renderCount) failed();
+  });
+}
 // A piece of the night has the screen; the story goes on when it is done.
 function nightPiece(piece, line, done, choice) {
   clearView();
@@ -719,7 +784,10 @@ function render(cut = false,firstEnding = false,kept = false) {
   }
   if (game.ended && kept && film.ok) {
     const shots = montage(game.history,nodes);
-    if (shots.length) { remember(shots,() => render(cut,firstEnding)); syncPause(); return; }
+    const after = () => { mourn(() => render(cut),() => render(cut,firstEnding)); syncPause(); };
+    if (shots.length) remember(shots,after); else after();
+    syncPause();
+    return;
   }
   screenMode(game.ended ? 'end' : atChoices() ? node.interaction || 'choices' : 'line');
   header();

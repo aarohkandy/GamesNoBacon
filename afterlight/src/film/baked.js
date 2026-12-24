@@ -10,7 +10,7 @@ import { steady } from './stand-ins.js';
 
 // Which places wear their bake. false switches one off; {lamp, sky, people} are its strengths over the baked ones.
 export const BAKED = {
-  quay: {lamp: 1.9, sky: 1.7}, lane: true, kitchen: true, stairs: true, deck: true, wheelhouse: {lamp: 2.5, sky: 1.7}, memory: true,
+  quay: {lamp: 1.9, sky: 1.7}, lane: true, kitchen: true, stairs: false, deck: true, wheelhouse: {lamp: 2.5, sky: 1.7}, memory: true,
   sump: true, office: true, vault: true, ward: true, heights: true, tower: true, market: true,
 };
 

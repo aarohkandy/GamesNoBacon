@@ -10,7 +10,7 @@ export function create(ctx, at) { return { update, goal, ... } }
 
 - `at` may be a list (two stops). The `at` given to `create` is your entry, so put your own settings in it.
 - `deed: false` drops that place's lamp deed.
-- `use: 'rest'` in an entry runs rest.js there: `{ place, stop, use: 'rest', lines: [LINES.c1, ...], seconds? }`.
+- places.js `WAYS` says which stops of a place are played, in what order and from where. A stop left out never runs.
 - `choice: { give: line, pass: line }` is said after that place's choice (Osei).
 - No `at` = a stub: the place plays as today. `create` runs when you arrive; the stop's own `line` was said on the walk.
 - Import from places.js (`LINES`) and crew.js if you need to, never from campaign.js.

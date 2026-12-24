@@ -2,6 +2,7 @@
 // carry the flame to five dark lamps, and stop or throw at them with the other hand. Each lamp lit brings more of
 // them, and the last two stand in the worst of the wind: cup them with the other palm. Opening the carrying hand
 // or a blow puts the flame out; lamps already lit stay lit, and what you do not light stays dark.
+import { words } from '../hand-help.js'
 import { Vector3 } from 'three'
 import { LINES } from '../places.js'
 
@@ -180,15 +181,10 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      const mouse = !ctx.camera
       if (!carry) {
-        if (outs && (spent.left || spent.right)) return mouse ? 'Let go. Hold Space again.' : 'Open, then close again.'
-        return mouse ? 'Hold Space. Keep holding.' : 'Make a fist. Keep it.'
+        return words(outs && (spent.left || spent.right) ? 'drop' : 'carry', ctx.camera)
       }
-      if (windy) return mouse ? 'Wind. Hold the right button.' : 'Cup it with your palm.'
-      if (air) return mouse ? 'Right button stops that lamp.' : 'Other palm stops that lamp.'
-      if (threat) return mouse ? carry === 'left' ? 'Click to throw at him.' : 'Space throws at him.' : 'Throw with your other hand.'
-      return mouse ? 'Hold it on a lamp.' : 'Hold it to a lamp.'
+      return words(windy || air ? 'shield' : threat ? carry === 'left' ? 'other' : 'otherSpace' : 'bring', ctx.camera)
     },
     dispose() { if (ctx.beacon) ctx.beacon.intensity = 0 }
   }

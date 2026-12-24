@@ -1,13 +1,92 @@
 // Plain help while playing: when the room is dark, the camera slow or the hands out of the picture, one
 // short line says what to do. It goes as soon as that is put right. createAdvice() is the rules alone.
 
+// ONE LANGUAGE for the controls. Every act has one short line for hands in front of the camera, one for the mouse,
+// and one small drawing of each. Nothing else in the game words a control: campaign.js and plays/ ask for an act,
+// ui.js draws it beside the line. Camera lines never name a button or a key; mouse lines never name a hand.
+/** @type {Record<string, [string, string, string, string]>} act -> [camera, mouse, hand drawing, mouse drawing] */
+export const ACTS = {
+  raise: ['Raise your hands.', 'Move the mouse.', 'open', 'move'],
+  fist: ['Close your hand.', 'Hold the left button.', 'fist', 'left'],
+  keep: ['Keep your fist closed.', 'Keep the left button held.', 'fist', 'left'],
+  longer: ['Keep your fist closed longer.', 'Hold the left button longer.', 'fist', 'left'],
+  open: ['Throw it open.', 'Click.', 'throw', 'left click'],
+  loose: ['Throw it open.', 'Let go.', 'throw', 'click'],
+  atThem: ['Throw at them.', 'Click on them.', 'throw', 'left click'],
+  atIt: ['Throw at it.', 'Click on it.', 'throw', 'left click'],
+  thrice: ['Throw at it three times.', 'Click on it three times.', 'throw', 'left click'],
+  again: ['Throw again and again.', 'Click again and again.', 'throw', 'left click'],
+  long: ['Throw after a long hold.', 'Let go after holding long.', 'throw', 'left click'],
+  lamp: ['Throw at one lamp.', 'Click on one lamp.', 'throw', 'left click'],
+  shield: ['Raise a flat palm.', 'Hold the right button.', 'palm', 'right'],
+  catch: ['Close as it arrives.', 'Click as it arrives.', 'fist', 'left'],
+  give: ['Open your hand slowly.', 'Press E.', 'slow', 'E'],
+  join: ['Two fists, side by side.', 'Hold left button and Space.', 'two', 'left Space'],
+  both: ['Throw both open.', 'Let go.', 'two', 'click'],
+  rest: ['Rest an open hand there.', 'Click on it.', 'rest', 'left click'],
+  lamps: ['Hold your fist to each.', 'Hold left button on each.', 'fist', 'left'],
+  bring: ['Hold your fist to it.', 'Aim at the lamp.', 'fist', 'move'],
+  carry: ['Close your hand.', 'Hold Space.', 'fist', 'Space'],
+  drop: ['Open your hand.', 'Let go of Space.', 'open', 'Space'],
+  other: ['Throw your other hand.', 'Click on them.', 'throw', 'left click'],
+  otherSpace: ['Throw your other hand.', 'Press Space.', 'throw', 'Space'],
+  alternate: ['One hand, then the other.', 'Take turns: click, Space.', 'two', 'left Space'],
+  nowLeft: ['Now your left hand.', 'Press Space.', 'throw', 'Space'],
+  nowRight: ['Now your right hand.', 'Click.', 'throw', 'left click'],
+  slowly: ['Move your fist slowly.', 'Move the mouse slowly.', 'fist', 'move'],
+  stay: ['Hands down stays. Throw goes.', 'Do nothing: stay. Click: go.', 'throw', 'left click'],
+  talk0: ['Quick throw. Quick throw.', 'Click. Click.', 'throw', 'left click'],
+  talk1: ['Quick, then hold long.', 'Click, then hold long.', 'throw', 'left click'],
+  talk2: ['Two quick, one long.', 'Two clicks, one long.', 'throw', 'left click'],
+  talk3: ['Same hand as his lamp.', 'Left: Space. Right: click.', 'two', 'left Space'],
+  talk4: ['Same side, same length.', 'Same side, same length.', 'two', 'left click']
+}
+/** The line for an act. */
+export const words = (act, camera) => ACTS[act][camera ? 0 : 1]
+/** The act a line on screen belongs to, or '' when it is not a control instruction. */
+export const actOf = text => Object.keys(ACTS).find(act => ACTS[act][0] === text || ACTS[act][1] === text) || ''
+
+// fingers wide apart
+const OPEN = 'M17 58c-2-6-9-10-13-18-2-4 3-6 5-3l5 5-4-24c-1-5 5-6 6-1l4 18V9c0-5 6-5 6 0v25l5-21c1-5 7-4 6 1l-4 23 7-11c3-4 8-1 5 3L34 46c0 7-3 9-4 12Z'
+// four knuckles and the thumb laid across them
+const FIST = 'M8 40V24a4 4 0 0 1 8 0v8-12a4 4 0 0 1 8 0v12-13a4 4 0 0 1 8 0v13-10a4 4 0 0 1 8 0v20c0 10-6 16-15 16S8 50 8 40Zm0-3h17a5 5 0 0 1 0 10h-8'
+// a flat hand, fingers together, upright
+const PALM = 'M15 58c-3-6-4-10-8-18-2-4 2-6 5-3l3 4V12c0-4 6-4 6 0V8c0-4 6-4 6 0v2c0-4 6-4 6 0v6c0-4 6-4 6 0v30c0 7-3 9-5 12Z M21 12v20 M27 10v22 M33 16v17'
+const RAYS = 'M4 8l5 5M24 1v6M44 8l-5 5'
+/** The small picture that goes beside an act's line: a drawn hand, or a drawn mouse. */
+export function picture(act, camera) {
+  const [, , hand, mouse] = ACTS[act]
+  const path = d => `<path d="${d}"/>`
+  if (camera) {
+    let inside = path(hand === 'fist' || hand === 'two' ? FIST : hand === 'palm' ? PALM : OPEN), box = '0 0 48 62'
+    if (hand === 'two') inside += `<g transform="translate(90 0) scale(-1 1)">${path(FIST)}</g>`, box = '0 0 90 62'
+    if (hand === 'throw') inside = `<g transform="translate(0 8)">${inside}</g>` + path(RAYS), box = '0 0 48 70'
+    // slowly: the fingers coming apart, drawn as three small steps beside the hand
+    if (hand === 'slow') inside += path('M45 30h4M50 30h4M55 30h4'), box = '0 0 62 62'
+    if (hand === 'rest') inside += '<circle cx="27" cy="34" r="31" stroke-dasharray="7 6"/>', box = '-6 1 66 66'
+    return `<svg viewBox="${box}" aria-hidden="true" fill="none" stroke="#ffb765" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${inside}</svg>`
+  }
+  const has = word => mouse.split(' ').includes(word)
+  const key = has('E') ? 'E' : has('Space') ? 'Space' : ''
+  const lit = side => has(side) ? '#ffb765' : 'none'
+  // E and Space are keys: a key alone is drawn without a mouse.
+  const body = mouse !== 'E' && mouse !== 'Space'
+  const left = body ? `<path d="M22 4C11 4 5 11 5 24H22Z" fill="${lit('left')}"/><path d="M22 4c11 0 17 7 17 20H22Z" fill="${lit('right')}"/><path d="M5 24v17c0 11 7 17 17 17s17-6 17-17V24"/>` +
+    (has('move') ? '<path d="M-6 31h6M-6 31l4-4M-6 31l4 4M50 31h-6M50 31l-4-4M50 31l-4 4"/>' : '') : ''
+  const rays = has('click') ? '<path d="M0 6l5 4M10-5l2 7M-4 18h6" stroke="#ffb765"/>' : ''
+  const at = body ? 50 : 2, wide = key === 'E' ? 38 : 52, high = body ? 24 : 36, y = body ? 34 : 16
+  const cap = key ? `<rect x="${at}" y="${y}" width="${wide}" height="${high}" rx="5" fill="#ffb765" stroke="none"/><text x="${at + wide / 2}" y="${y + high / 2 + 6}" text-anchor="middle" font-size="${key === 'E' ? 20 : 14}" font-weight="700" fill="#111319" stroke="none">${key}</text>` : ''
+  const from = has('click') || has('move') ? -8 : 0, to = key ? at + wide + 2 : has('move') ? 52 : 44
+  return `<svg viewBox="${from} -7 ${to - from} 70" aria-hidden="true" fill="none" stroke="#f4efe3" stroke-width="2.4" stroke-linecap="round">${left}${rays}${cap}</svg>`
+}
+
 const AFTER = 900 // a problem has to last this long before it is worth a word
 
-/** advise({ luma, fps, light, turned, teach }, t) -> the line to show, or ''. teach: there is somebody to shoot and
- *  the player has not yet let the light go by resting a hand on them. */
+/** advise({ luma, fps, light, turned }, t) -> the line to show, or ''. Camera trouble only: what to do in the game
+ *  is campaign.js's one line, so nothing here may word a control. */
 export function createAdvice() {
   let pending = '', since = 0, slowSince = -1
-  return function advise({ luma = 255, fps = 30, light, turned = false, teach = false, span = null }, t) {
+  return function advise({ luma = 255, fps = 30, light, turned = false, span = null }, t) {
     if (fps >= 14) slowSince = -1
     else if (slowSince < 0) slowSince = t
     let line = ''
@@ -23,7 +102,6 @@ export function createAdvice() {
         else if (at.size < .038) line = 'Come a little closer to the camera.'
         else if (at.size > .32) line = 'Move your hand back a little.'
       }
-      if (!line && teach && hands.some(h => h.open > .8 && !h.charge && !h.lock)) line = 'Rest your open hand on them and hold still. The light goes by itself.'
     }
     if (line !== pending) {
       pending = line
@@ -33,8 +111,8 @@ export function createAdvice() {
   }
 }
 
-/** Lock and go: a ring closes on whatever a resting hand is about to light, and says what to do. Its own thing, not
- *  part of createHelp(): the game runs the camera without that and must still show the ring. */
+/** Lock and go: a ring closes on whatever a resting hand is about to light. It says nothing: the one line on screen
+ *  (campaign.js) has already said it. Its own thing, not part of createHelp(). */
 export function createRings(root = document.body) {
   const NS = 'http://www.w3.org/2000/svg'
   const el = (name, attrs) => {
@@ -42,7 +120,6 @@ export function createRings(root = document.body) {
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value))
     return node
   }
-  let taught = false
   const rings = ['left', 'right'].map(side => {
     const ring = document.createElement('div')
     ring.className = 'lock-ring'
@@ -52,10 +129,7 @@ export function createRings(root = document.body) {
     const under = el('circle', { fill: 'none', stroke: '#0a0806', 'stroke-width': 7, 'stroke-opacity': .45 })
     const arc = el('circle', { fill: 'none', stroke: '#ffe6c4', 'stroke-width': 3.5, 'stroke-linecap': 'round', transform: 'rotate(-90)' })
     svg.append(under, arc)
-    const word = document.createElement('b')
-    word.style.cssText = 'position:absolute;top:208px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#eee8da;font:600 clamp(18px,1.6vw,30px)/1.3 Space,system-ui,sans-serif;text-shadow:0 0 6px #05070b,0 0 3px #05070b'
-    word.textContent = 'Hold still. Close your hand to wait.'
-    ring.append(svg, word)
+    ring.append(svg)
     root.append(ring)
     const draw = (radius, p, alpha) => {
       const round = 2 * Math.PI * radius
@@ -65,7 +139,7 @@ export function createRings(root = document.body) {
       }
       ring.style.opacity = String(alpha)
     }
-    return { side, ring, word, draw, last: 0, shut: 0 }
+    return { side, ring, draw, last: 0, shut: 0 }
   })
   const hide = () => { for (const one of rings) { one.ring.style.display = 'none'; one.last = one.shut = 0 } }
   let stale = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
@@ -78,13 +152,12 @@ export function createRings(root = document.body) {
       stale = setTimeout(hide, 300)
       const tall = Math.tan(36 * Math.PI / 180), now = performance.now()
       for (const one of rings) {
-        const { side, ring, word } = one, lock = light[side].lock
+        const { side, ring } = one, lock = light[side].lock
         if (lock) {
           const { yaw, pitch } = lock.aim, p = Math.min(1, lock.p)
           ring.style.display = 'block'
           ring.style.left = `${(Math.tan(yaw) / (tall * innerWidth / innerHeight) + 1) * 50}%`
           ring.style.top = `${(1 - Math.tan(pitch) / (Math.cos(yaw) * tall)) * 50}%`
-          word.style.display = taught ? 'none' : 'block'
           // it closes on them as it fills: wide and faint at first, small and whole as the light goes
           one.draw(96 - 56 * p * p, Math.max(.04, p), Math.min(1, .55 + p))
           one.last = p
@@ -92,10 +165,9 @@ export function createRings(root = document.body) {
           continue
         }
         // gone when nearly full: it went. The ring snaps shut on them and is gone.
-        if (one.last > .8) { one.shut = now; one.last = 0; taught = true }
+        if (one.last > .8) { one.shut = now; one.last = 0 }
         const gone = one.shut ? (now - one.shut) / 100 : 1
         one.last = 0
-        word.style.display = 'none'
         ring.style.display = gone < 1 ? 'block' : 'none'
         if (gone < 1) one.draw(40 - 22 * gone, 1, 1 - gone * gone)
       }
@@ -119,7 +191,7 @@ export function createHelp(video, root = document.body) {
   return {
     /** A fist was lost: most often it turned edge-on. */
     fizzled(t) { turnedUntil = t + 2500 },
-    tick(light, fps, t, teach, span) {
+    tick(light, fps, t, span) {
       if (t - looked > 900 && video.videoWidth) {
         looked = t
         probe.drawImage(video, 0, 0, 32, 24)
@@ -128,7 +200,7 @@ export function createHelp(video, root = document.body) {
         for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07
         luma = sum / 768
       }
-      const line = advise({ luma, fps, light, turned: t < turnedUntil, teach, span }, t)
+      const line = advise({ luma, fps, light, turned: t < turnedUntil, span }, t)
       if (line && note.textContent !== line) note.textContent = line
       note.style.opacity = line ? '1' : '0'
     },

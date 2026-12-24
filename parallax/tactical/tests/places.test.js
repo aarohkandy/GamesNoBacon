@@ -51,7 +51,7 @@ test('nine places, three stops, every walk and every wave is clear', () => {
 test('every line is short', () => {
   const lines = [
     ...PLACES.flatMap(p => [...p.stops.map(s => s.line), p.end]), ...BEATS.map(b => b.line),
-    OSEI.ask, OSEI.wait, OSEI.give, OSEI.pass, ...Object.values(OSEI.epilogue),
+    OSEI.wait, OSEI.give, OSEI.pass, ...Object.values(OSEI.epilogue),
     ...Object.values(ENDING), ...Object.values(LINES),
   ].map(l => typeof l === 'string' ? l : l.text)
   assert.ok(lines.length >= 45)

@@ -1,7 +1,7 @@
 // Turbine: the dark is what is moving (PLACES.md 8). A rotor 26 m across fills the sky north with her
 // furnace behind the blades; every throw kicks her round one blade and at the end she runs by herself.
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
-import { since, string } from './finale.js'
+import { since, glints } from './finale.js'
 
 const FROST = 0xc4d6ff
 const CENTRE = [-30.2, 21.4, -34]
@@ -358,7 +358,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     const a = i/n*Math.PI*2
     bulbs.push({ at: [CENTRE[0] + Math.sin(a)*r, CENTRE[1] + Math.cos(a)*r, CENTRE[2] + 1.9], delay: from + i*(2.2/n), colour: [6, 3.4, 1.3], scale })
   }
-  const running_lights = string(T, 'turbine', bulbs, { shape: new T.SphereGeometry(.24, 10, 8), glow: 3.4, halo: .34 })
+  const running_lights = glints(T, 'turbine', bulbs, { shape: new T.SphereGeometry(.24, 10, 8), glow: 3.4, halo: .34 })
   group.add(running_lights.group)
 
   // Battery lamps on her casing, amber: every light has a reason.
@@ -616,7 +616,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       set('wood', wood, g.translate(x, y, z), tint)
     }
     // A painted face that looks west, at the deck.
-    const panel = (name, material, x, y, z, w, h) => set(name, material, new T.PlaneGeometry(w, h).rotateY(-Math.PI/2).translate(x, y, z))
+    const panel = (name, material, x, y, z, w, h, tint) => set(name, material, new T.PlaneGeometry(w, h).rotateY(-Math.PI/2).translate(x, y, z), tint)
     const Z = -11.75, WIDE = 2.5
 
     // The counter: boards, a scrubbed top, a kick rail; its painted front.
@@ -638,10 +638,10 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       g.font = 'bold 66px Georgia, serif'; g.fillText('THE HULL FRYER', W/2, 158)
       g.font = 'italic 40px Georgia, serif'; g.fillText('hot till the last shift', W/2, 222)
     })
-    panel('front', stuff(front, grain, .6), -18.866, .565, Z, WIDE - .06, .88)
+    panel('front', stuff(front, grain, .6), -18.866, .565, Z, WIDE - .06, .88, 0xc4baa8)
 
     // Two posts, a back board with what it cost, and the shelf under it.
-    for (const z of [Z - WIDE/2 - .02, Z + WIDE/2 + .02]) { plank(-18.28, 1.35, z, .11, 2.7, .11, 0x6a5848); plank(-18.95, 1.62, z, .06, 1.12, .06, 0x6a5848) }
+    for (const z of [Z - WIDE/2 - .02, Z + WIDE/2 + .02]) { plank(-18.28, 1.42, z, .11, 2.84, .11, 0x6a5848); plank(-18.95, 1.62, z, .06, 1.12, .06, 0x6a5848) }
     plank(-18.2, 1.72, Z, .06, 1.02, WIDE, 0x4a4038)
     const menu = picture(768, 320, (g, W, H) => {
       g.fillStyle = '#1b2421'; g.fillRect(0, 0, W, H)
@@ -668,9 +668,9 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       g.computeVertexNormals()
       return g
     }
-    const span = WIDE + .34, edge = u => [-19.25, 2.14 - .07*Math.sin(u*Math.PI) - .012*Math.sin(u*37), Z - span/2 + u*span]
-    set('awning', awning, sheet(48, 10, (u, v) => [-18.3 - v*.95, 2.58 - v*.44 - Math.sin(v*Math.PI)*.04 - Math.sin(u*Math.PI)*.07*v - .02*Math.sin(u*25)*v, Z - span/2 + u*span]))
-    set('awning', awning, sheet(128, 3, (u, v) => { const [x, y, z] = edge(u); return [x - .02*v*Math.sin(u*44), y - v*(.13 + .09*Math.abs(Math.sin(u*Math.PI*16))), z] }))
+    const span = WIDE + .34, edge = u => [-19.25, 2.27 - .07*Math.sin(u*Math.PI) - .012*Math.sin(u*37), Z - span/2 + u*span]
+    set('awning', awning, sheet(48, 10, (u, v) => [-18.3 - v*.95, 2.71 - v*.44 - Math.sin(v*Math.PI)*.04 - Math.sin(u*Math.PI)*.07*v - .02*Math.sin(u*25)*v, Z - span/2 + u*span]), 0xb4aa9a)
+    set('awning', awning, sheet(128, 3, (u, v) => { const [x, y, z] = edge(u); return [x - .02*v*Math.sin(u*44), y - v*(.13 + .09*Math.abs(Math.sin(u*Math.PI*16))), z] }), 0xb4aa9a)
 
     // The name over it, big enough to read from where you stop, propped on the awning's back rail.
     const sign = picture(1024, 320, (g, W, H) => {
@@ -682,8 +682,8 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       g.fillStyle = '#f6d67a'; g.fillText('CHIPS', W/2, H/2 + 8)
       for (const x of [78, W - 78]) { g.fillStyle = '#c8462a'; g.beginPath(); g.arc(x, H/2, 24, 0, 7); g.fill() }
     })
-    plank(-18.33, 2.98, Z, .07, .74, 2.14, 0x5a4636)
-    panel('sign', stuff(sign, grain, .45), -18.368, 2.98, Z, 2.06, .66)
+    plank(-18.33, 3.08, Z, .07, .74, 2.14, 0x5a4636)
+    panel('sign', stuff(sign, grain, .45), -18.368, 3.08, Z, 2.06, .66, 0xccc4b4)
 
     // The card they hung out, askew.
     const shut = picture(384, 224, (g, W, H) => {
@@ -692,7 +692,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       g.font = 'bold 56px "Chalkboard SE", "Trebuchet MS", sans-serif'
       g.fillText('BACK WHEN', W/2, 74); g.fillText('SHE TURNS', W/2, 150)
     })
-    set('card', stuff(shut, weave, .8), new T.PlaneGeometry(.56, .33).rotateZ(-.09).rotateY(-Math.PI/2).translate(-18.9, .99, Z - .78))
+    set('card', stuff(shut, weave, .8), new T.PlaneGeometry(.56, .33).rotateZ(-.09).rotateY(-Math.PI/2).translate(-18.9, .72, Z + .94))
 
     // On the counter and the shelf: the pan with its lid, the kettle, vinegar, salt, a stack of old paper.
     const metal = materials.steel, paint = materials.paint
@@ -710,9 +710,9 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     // Potatoes, a crate of them and some that rolled.
     const skin = stuff(scan('hessian', 'd'), weave, .9)
     const spud = (x, y, z) => set('spuds', skin, new T.IcosahedronGeometry(.052 + r()*.018, 1).scale(1.3, .8, 1).rotateY(r()*6).rotateZ(r() - .5).translate(x, y, z), [0xc89a58, 0xb08048, 0xd8ac6c][Math.floor(r()*3)])
-    for (const [dx, dz] of [[-.27, 0], [.27, 0]]) plank(-19.3 + dx, .2, Z + .92 + dz, .03, .4, .66, 0x8a7056)
-    for (const dz of [-.33, .33]) plank(-19.3, .2, Z + .92 + dz, .54, .4, .03, 0x8a7056)
-    for (let i = 0; i < 46; i++) spud(-19.3 + (r() - .5)*.44, .34 + r()*.1, Z + .92 + (r() - .5)*.54)
+    for (const [dx, dz] of [[-.27, 0], [.27, 0]]) plank(-19.3 + dx, .2, Z + 1.34 + dz, .03, .4, .66, 0x8a7056)
+    for (const dz of [-.33, .33]) plank(-19.3, .2, Z + 1.34 + dz, .54, .4, .03, 0x8a7056)
+    for (let i = 0; i < 46; i++) spud(-19.3 + (r() - .5)*.44, .34 + r()*.1, Z + 1.34 + (r() - .5)*.54)
     for (let i = 0; i < 7; i++) spud(-19.3 - r()*.7, .045, Z + .4 - r()*1.3)
 
     for (const [name, { material, list }] of kinds) {

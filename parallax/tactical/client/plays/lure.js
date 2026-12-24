@@ -1,14 +1,11 @@
 // Concourse, stop 3: three people who hid from every lamp walk to the one you hold still. A closed fist draws
 // whoever it is nearest; move it fast and they shy; throw and they bolt. A man with a crowbar walks in on one you
 // are not drawing, and later two at once: your other hand has to see them off, or that one runs and their jars go out.
-// Stop 2 is a rest, where Neri reads.
+import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { TIERS } from '../light-events.js'
 
-export const at = [
-  { place: 'concourse', stop: 1, use: 'rest', seconds: 16, lines: [LINES.c1, LINES.c2, LINES.c3] },
-  { place: 'concourse', stop: 2 },
-]
+export const at = { place: 'concourse', stop: 2 }
 
 // Where each stands, who they are, and where they sit down: fanned out 3.6 m off, so none hides another.
 export const LOST = [
@@ -44,6 +41,8 @@ export function create(ctx) {
     }
   })
   ctx.join(false)
+  // Neri has been reading the names; these are the ones she could not find.
+  ctx.say(LINES.c1)
   ctx.say(LINES.c4)
   const off = (m, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - m.x, ctx.pose.z - m.z) - aim.yaw))
   const member = p => ctx.crew.members().find(m => m.id === p.id)
@@ -68,6 +67,7 @@ export function create(ctx) {
     brought++
     ctx.sound.ting?.(brought / who.length)
     if (brought === 1) ctx.say(LINES.c5)
+    if (p.look === 'oldman') ctx.say(LINES.c2)
   }
 
   const play = {
@@ -217,11 +217,10 @@ export function create(ctx) {
     },
     goal() {
       if (over || alone) return ''
-      if (coming().length > 1) return ctx.camera ? 'Throw at both men.' : 'Click on both men.'
-      if (coming().length) return ctx.camera ? 'Other hand: throw at him.' : 'Click on the man.'
-      if (scared) return "Don't throw. Hold still."
-      if (shy) return 'Slower. Hold it still.'
-      return ctx.camera ? 'Hold still. Let them come.' : 'Hold the button on them.'
+      // the fist that is drawing somebody is busy: the throw is for the other one (the mouse's left fist is Space)
+      const busy = hands.right.on ? 'right' : hands.left.on ? 'left' : ''
+      if (coming().length) return words(coming().length > 1 || !busy ? 'atThem' : busy === 'right' ? 'otherSpace' : 'other', ctx.camera)
+      return words(scared ? 'keep' : shy ? 'slowly' : busy ? 'keep' : 'fist', ctx.camera)
     },
   }
   return play

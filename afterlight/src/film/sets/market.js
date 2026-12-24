@@ -298,6 +298,7 @@ export default async function market(kit) {
   // The watchman stands behind his sill, his feet out of sight. On his own lines film.js casts a watchman and puts
   // him on this spot (a 'walk-on' gives way to him); this one holds the booth whenever that one is not in the picture.
   const watchman = await createActor('watchman').catch(error => (console.warn('Afterlight watchman missing', error), null));
+  let vacated = false; // the ending that lost him: the booth stands empty (mourn.js)
   const post = new T.Group();
   post.name = 'walk-on';
   post.position.set(watch.x, 0, watch.z);
@@ -379,13 +380,15 @@ export default async function market(kit) {
       stage.tick(dt, camera);
       air.tick(t, camera);
       const cast = group.parent?.children.find(o => o.name === 'watchman');
-      post.visible = !cast?.visible;
+      post.visible = !vacated && !cast?.visible;
+      if (watchman && vacated) watchman.root.visible = false;
       if (watchman && post.visible) {
         watchman.root.visible = true;
         watchman.update(dt, { look: herHead, mood: 'tension' });
       }
     },
     write: stage.write,
+    vacate(on) { vacated = on; },
     anchors: stage.merge({
       mara: { p: [.6, 0, .2], yaw: -PI / 2 },
       sil: { p: [-.6, 0, 0], yaw: PI / 2 },

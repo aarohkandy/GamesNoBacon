@@ -1,10 +1,11 @@
-// BLACKOUT's light, a photographer's flash in heavy rain. The palm goes white for two frames and the whole cone
-// is lit at once; a front then runs down the street at FRONT_SPEED over stone, walls, people and the falling
-// rain, casting shadows, and behind it the light dies over half a second from warm white to amber. Then the
-// dark is darker for a moment. No sprites, no particles.
+// BLACKOUT's light, thrown by hand in heavy rain. The palm goes white for two frames, then the light leaves it:
+// a tongue of flame (impact.js) flies to whoever it was thrown at, carrying a lamp that lights the wet ground and
+// walls as it passes, and a front runs down the street with it at THROW_SPEED over stone, walls, people and the
+// falling rain, casting shadows. Behind it the light dies from warm white to amber. Then the dark is darker.
 // fire(e, local): e = shot event {id,team,gun,hit,x,y,z,tx,ty,tz}
 // burst({origin,dir,cone,range,big}): the bare-hand flash (light-events.js). cone = degrees half-angle,
 //   origin/dir in world space. Returns false when the 3/s gate refused it (dim, but it still hits).
+// flight(x, y, z): crew.js says whom the burst just fired will reach; the light flies there.
 // ember: the hand rig writes the gather and both palms here (camera space) every frame, and reads
 //   ember.flash (0..1, the palm's white), ember.side (-1 left, 1 right, 0 both), ember.hang and ember.boost.
 // update(dt, camera, renderer): call once per frame before the world draw.
@@ -12,8 +13,11 @@
 // retroShader(shader, maskGLSL): make part of a material retroreflective.
 // Lights stay in the scene at intensity 0, so programs never recompile.
 import * as THREE from 'three'
-import { createImpact, SHELL, shellUniforms } from './impact.js'
-import { TIERS, FRONT_SPEED } from './light-events.js'
+import { createImpact, flightTime, SHELL, shellUniforms, THROW_SPEED } from './impact.js'
+import { TIERS } from './light-events.js'
+import { clearPath } from '../shared/physics.js'
+
+export { flightTime, THROW_SPEED } from './impact.js'
 
 // Photosensitivity: never more than `limit` full-strength flashes per `span` seconds.
 export function createFlashGate(limit = 3, span = 1) {
@@ -36,7 +40,7 @@ const chunk = THREE.ShaderChunk.lights_pars_begin
 if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lights_pars_begin = SHELL + chunk.replace(SPOT, `if ( spotLight.decay < 0.0 ) {
 				// a little from above, or a flash at hand height would only graze the stones it sweeps
 				light.direction = normalize( light.direction + 0.45 * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
-				float passed = ( spotLight.distance - lightDistance ) / ${FRONT_SPEED.toFixed(1)};
+				float passed = ( spotLight.distance - lightDistance ) / ${THROW_SPEED.toFixed(1)};
 				// warm white at the front, amber in what has been lit a while
 				light.color *= burstShell( lightDistance, spotLight.distance, - spotLight.decay )
 					* mix( vec3( 1.0 ), vec3( 1.0, 0.52, 0.2 ), smoothstep( 0.06, 0.35, passed ) );
@@ -120,11 +124,11 @@ export function retroShader(shader, maskGLSL = '1.0') {
 // How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m), and
 // what it leaves on every wall around (burstLight: no shadow, no cone).
 const KINDS = {
-  spark: { life: .45, peak: 22, angle: .45, reach: 12, after: .05 },
-  lance: { life: 1, peak: 18, angle: .17, reach: 46, after: .02 },
+  spark: { life: .8, peak: 22, angle: .45, reach: 12, after: .05 },
+  lance: { life: 1.2, peak: 18, angle: .17, reach: 46, after: .02 },
   full: { life: 1.35, peak: 80, angle: .92, reach: 32, after: .3 },
-  big: { life: 1.35, peak: 62, angle: 1.25, reach: 30, after: 1.1 },
-  other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
+  big: { life: 1.5, peak: 62, angle: 1.25, reach: 30, after: 1.1 },
+  other: { life: 1, peak: 30, angle: .6, reach: 24, after: .1 }
 }
 // How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
 const LOCK_LIGHT = 26
@@ -226,7 +230,7 @@ export function createFlash(scene, overlay) {
     shadowMatrices(lamp)
     lamp.distance = front
   }
-  // the palm's own white: the stones at your feet, for two frames
+  // the palm's own white for two frames, and then the lamp that travels with what was thrown
   const spill = new THREE.PointLight(0xffe6c2, 0, 8, 2)
   // the gather in the fist, on the wet stones below and whatever is near
   const hold = new THREE.PointLight(0xff9a44, 0, 6, 1.4)
@@ -261,6 +265,8 @@ export function createFlash(scene, overlay) {
   let gutter = 0
   const gate = createFlashGate()
   let pending = null, shape = KINDS.other, hands = [], brightness = 1, side = 1
+  // whom crew.js says this throw reaches, and the flight that carries the lamp
+  let aimed = [], carrier = null
   const queue = [], held = []
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), at = new THREE.Vector3(), aside = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
@@ -289,6 +295,7 @@ export function createFlash(scene, overlay) {
     }
     const ok = gate(now)
     side = local ? 1 : 0
+    carrier = null
     begin(KINDS.other, ok, local, [], 1, renderer, now, null)
   }
 
@@ -309,11 +316,27 @@ export function createFlash(scene, overlay) {
     mouth.copy(palm).applyMatrix4(camera.matrixWorld)
     const kind = shot.big ? KINDS.big : shot.range <= 12 ? KINDS.spark : shot.cone <= 5 ? KINDS.full : KINDS.lance
     if (shot.big && shot.full && !reduced) impact.ring(mouth)
+    carrier = launch(hand, kind, camera)
     ember.hang = 0
     if (hand <= 0) ember.kick[0] = 1
     if (hand >= 0) ember.kick[1] = 1
     begin(kind, shot.full, true, kind === KINDS.spark || kind === KINDS.lance ? [] : hand ? [hand] : [-1, 1],
       kind === KINDS.big ? .75 : kind === KINDS.full ? .45 : 1, renderer, now, camera)
+  }
+
+  // Out of the palm and away: to whoever it reaches (the three nearest), else as far as the street is open.
+  function launch(hand, kind, camera) {
+    let ends = aimed.map(p => new THREE.Vector3(p.x, p.y, p.z)).sort((a, b) => a.distanceToSquared(mouth) - b.distanceToSquared(mouth)).slice(0, 3)
+    aimed = []
+    if (!ends.length) {
+      let far = Math.min(kind.reach, 22)
+      while (far > 2 && !clearPath(mouth.x, mouth.z, mouth.x + dir.x * far, mouth.z + dir.z * far, .1)) far -= .5
+      const end = mouth.clone().addScaledVector(dir, far)
+      end.y = Math.max(.15, end.y)
+      ends = [end]
+    }
+    const bend = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(hand)
+    return impact.throwTo(ends.map(to => ({ from: mouth, to, bend, seconds: flightTime(Math.hypot(to.x - camera.position.x, to.z - camera.position.z)) })))
   }
 
   // The source starts in the hand and swings out to its side, so what stands in the street throws a moving shadow.
@@ -371,7 +394,7 @@ export function createFlash(scene, overlay) {
     const alive = age < shape.life
     const gain = (full ? 1 : .12) * (reduced ? .3 : 1)
     // Its shape in time is in the shader, from how far the front has run; the amber too.
-    spot.distance = Math.max(.01, age * FRONT_SPEED)
+    spot.distance = Math.max(.01, age * THROW_SPEED)
     ramp(spot.color, 0)
     ramp(tone, age / shape.life)
     // A lance is a flash first: everything in front for a tenth of a second, then the light draws into the beam.
@@ -432,8 +455,8 @@ export function createFlash(scene, overlay) {
     // the palm: white hot for a frame or two, gone by a tenth of a second
     level = !alive ? 0 : gain * (age < .05 ? 1 : Math.exp(-(age - .05) / .025))
     // what the street remembers for a moment (lampLit reads this, and rolls bright walls off by it)
-    const after = alive ? Math.exp(-Math.max(0, age - .1) / .19) * gain * shape.after : 0
-    burstLight.burst.value.set(tone.r * after, tone.g * after, tone.b * after, age * FRONT_SPEED)
+    const after = alive ? Math.exp(-Math.max(0, age - .1) / .35) * gain * shape.after : 0
+    burstLight.burst.value.set(tone.r * after, tone.g * after, tone.b * after, age * THROW_SPEED)
     burstLight.burstAt.value.copy(from)
 
     // the hand is still moving: the source stays in it
@@ -442,6 +465,21 @@ export function createFlash(scene, overlay) {
     spill.position.copy(mouth).addScaledVector(dir, .5)
     spill.distance = shape === KINDS.spark ? 5 : 8
     spill.intensity = level * (own ? shape === KINDS.spark ? 6 : 14 : 30)
+    spill.color.setHex(0xffe6c2)
+    spill.decay = 2
+    // Then it travels: a lamp in the flying light, and where it lands a hard bloom that dies in a third of a second.
+    const since = carrier ? carrier.t - carrier.seconds : 9
+    if (own && since < .5) {
+      spill.position.copy(carrier.head)
+      // (short of them and a little above, so it is their front and the ground before them that take it)
+      if (since >= 0) spill.position.lerp(camera.position, Math.min(.3, .8 / Math.max(1, spill.position.distanceTo(camera.position))))
+      spill.position.y += since < 0 ? .1 : .3
+      spill.color.setRGB(1, .6, .27)
+      spill.distance = 10
+      spill.decay = 1.6
+      const power = since < 0 ? 11 * Math.min(1, .3 + carrier.t / .15) : 18 * Math.exp(-since / .13)
+      spill.intensity = Math.max(spill.intensity, power * (full ? 1 : .35) * (reduced ? .4 : 1))
+    }
 
     // The gather: a hot core in the fist that only shows between the fingers, its light on sleeve and stones.
     const fist = Math.max(gathered(ember.charge), ember.boost * .9, ember.hang > 0 ? 1 : 0, lockK * .85)
@@ -471,7 +509,7 @@ export function createFlash(scene, overlay) {
     }
 
     ember.flash = own ? level : 0
-    retro.retroRoll.value = alive ? Math.exp(-Math.max(0, age - .15) / .25) * gain : 0
+    retro.retroRoll.value = alive ? Math.exp(-Math.max(0, age - .15) / .5) * gain : 0
     // tape blazes as the light leaves, and again for whoever it reaches late
     retro.retroPower.value = Math.max(level * 1.2, ember.tape)
     // the eye keeps what the palm did
@@ -481,7 +519,7 @@ export function createFlash(scene, overlay) {
     const u = shellUniforms
     u.shellAt.value.copy(from)
     u.shellDir.value.copy(dir)
-    u.shell.value.set(age * FRONT_SPEED, shape.reach, Math.cos(spot.angle), alive ? gain * (shape === KINDS.spark ? .6 : 1) : 0)
+    u.shell.value.set(age * THROW_SPEED, shape.reach, Math.cos(spot.angle), alive ? gain * (shape === KINDS.spark ? .6 : 1) : 0)
     u.handAt.value.copy(ember.at).applyMatrix4(camera.matrixWorld)
     u.handK.value = fist
     if (ember.guard > fist) {
@@ -495,12 +533,15 @@ export function createFlash(scene, overlay) {
 
   return {
     fire(e, local) { if (queue.length < 24) queue.push({ e, local }) },
+    flight(x, y, z) { if (aimed.length < 8) aimed.push({ x, y, z }) },
     get busy() { return !!pending || age < shape.life },
     burst({ origin, dir: toward, cone = TIERS.spark.cone, range = TIERS.spark.range, big = false }) {
       const ok = gate(performance.now() / 1000)
       // A refused burst never steals the frame from a full one.
-      if (ok || !pending?.full)
+      if (ok || !pending?.full) {
         pending = { origin: { x: origin.x, y: origin.y, z: origin.z }, dir: { x: toward.x, y: toward.y, z: toward.z }, cone, range, big, full: ok }
+        aimed = []
+      }
       return ok
     },
     update(dt, camera, renderer) {
@@ -539,7 +580,7 @@ export function createFlash(scene, overlay) {
       // Never while the light is up. After it the eye has not opened again: the night is darker than it was,
       // for a moment.
       const dark = own && full && !reduced
-        ? THREE.MathUtils.smoothstep(age, .42, .7) * (1 - THREE.MathUtils.smoothstep(age, .9, 1.8)) * (shape === KINDS.spark ? .35 : 1) : 0
+        ? THREE.MathUtils.smoothstep(age, .9, 1.2) * (1 - THREE.MathUtils.smoothstep(age, 1.35, 2.2)) * (shape === KINDS.spark ? .35 : 1) : 0
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
@@ -570,6 +611,8 @@ export function createFlash(scene, overlay) {
       burstLight.burst.value.set(0, 0, 0, 0)
       queue.length = 0
       pending = null
+      aimed = []
+      carrier = null
       ember.charge = ember.flash = ember.hang = ember.boost = ember.tape = ember.guard = struckPalm = 0
       guarding = false
       lockK = 0

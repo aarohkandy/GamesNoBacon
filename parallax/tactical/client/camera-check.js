@@ -33,8 +33,8 @@ const WORDS = {
   find: ['Show me your hands.', 'Open, facing the camera, about chest height.'],
   fists: ['Make two fists.', 'Fold all four fingers in, then hold.'],
   holding: ['Hold them there.', 'Keep still for a moment.'],
-  throw: ['Make a fist.', 'Then fling it open at the camera.'],
-  armed: ['Now fling it open.', 'All your fingers wide at once, toward the camera.'],
+  throw: ['Make a fist.', 'Then throw it open at the camera.'],
+  armed: ['Now throw it open.', 'All your fingers wide at once, toward the camera.'],
   denied: ['Allow the camera.', 'Click the camera icon in the address bar, then reload.'],
   mac: ['Let your browser see.', 'System Settings, Privacy & Security, Camera: switch your browser on.'],
   windows: ['Let your browser see.', 'Windows Settings, Privacy, Camera: switch your browser on.'],
@@ -53,9 +53,9 @@ const WORDS = {
   top: ['Lower your hands a little.', 'Their tops are leaving the picture.'],
   low: ['Raise your hands.', 'A little higher, up to your chest.'],
   notclosed: ['Close your hands.', 'Fold all four fingers in, tight.'],
-  nofist: ['Make a fist first.', 'Then fling it open at the camera.'],
-  unthrown: ['Now fling it open.', 'Snap all your fingers wide at once.'],
-  slowopen: ['Once more, much faster.', 'Make a fist, then snap it open.']
+  nofist: ['Make a fist first.', 'Then throw it open at the camera.'],
+  unthrown: ['Now throw it open.', 'Snap all your fingers wide at once.'],
+  slowopen: ['Once more, much faster.', 'Make a fist, then throw it open.']
 }
 const SLOW_NOTICE = 'The camera is running slowly, so hold each pose longer.'
 /** The words a fault is shown with, and the code it is reported as. */

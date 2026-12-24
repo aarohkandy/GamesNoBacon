@@ -66,7 +66,7 @@ export const PLACES = [
       [['line', 11.8, 1.8, 0], ['thrower', 11, 3.5, 1.5], ['visor', 9.3, 1.8, 5]]),
     stop(32, -4, 33.7, 5.8, iri("That's Osei. He isn't swinging. He's only standing there."),
       [['visor', 32, 5.5, 0], ['visor', 30.3, 5.8, 1], ['stripped', 32, 6, 4], ['thrower', 30.3, 5.8, 5]]),
-  ], end: say('Osei', 'Fourth floor has sixty children. I had nine lamps.'), choice: 'osei' },
+  ], end: say('Osei', 'I had nine lamps for sixty children. Will you light mine?'), choice: 'osei' },
 
   { id: 'turbine', map: 'cape', name: 'Aphelion turbine', card: 'III. Aphelion', spawn: { x: -24, z: 26, yaw: .57 }, stops: [
     stop(-33, 12, -31.3, 2.2, iri('Aphelion. Her turbine fed the great lamp. Listen. Nothing.'),
@@ -110,27 +110,27 @@ const AFTER = {
   'port-meridian': [say('Harbour man', 'Is that the Morrow you are going for?'), say('Osei crew', 'Go up. We will not stop you again.'), null],
 }
 // What each place wants done with your light before you leave it: campaign.js beginDeed(). No two alike.
-// goal = the camera's prompt, mouse = the mouse's where it differs. after = the stop it follows (default the last).
-const deed = (verb, goal, mouse, line, answer, after = undefined) => ({ verb, goal, mouse, line, answer, after })
+// What to do is worded by the verb (hand-help.js ACTS, campaign.js). after = the stop it follows (default the last).
+const deed = (verb, line, answer, after = undefined) => ({ verb, line, answer, after })
 const DEEDS = {
-  'south-quay': deed('far', 'Hold long. Light that lamp.', null,
+  'south-quay': deed('far',
     iri('The ferry lamp, way down there. Hold on longer.'), say('Pia', 'I can see the ferry road!')),
-  'orchid-row': deed('shield', 'Palm over that lamp.', 'Right button on the lamp.',
+  'orchid-row': deed('shield',
     iri("Mrs Han's lamp. It is drowning. Keep the rain off."), say('Mrs Han', 'There. Look at my orchids. Look at them.')),
-  'needle-lane': deed('hold', 'Close your hand and hold.', 'Hold the button on it.',
+  'needle-lane': deed('hold',
     iri('The foundry pilot. Do not throw it. Just hold.'), say('Stoker', 'She has caught. I can feel it from here.')),
-  'north-quay': deed('thrice', 'Three short throws at it.', null,
+  'north-quay': deed('thrice',
     iri('Somebody out there is steering by ear. Show them.'), say('Boatman', 'Seen you. Coming in on your mark.')),
-  concourse: deed('big', 'Both hands. Hold, then open.', 'Button and Space, then release.',
+  concourse: deed('big',
     iri('Under the clock. All of it at once.'), say('Neri', 'Windows. All round the square. Read me the names again.')),
   // Before Osei: Pia lobs you the lamps she saved.
-  'relay-club': deed('relay', 'Close as each lamp arrives.', 'Click as each lamp arrives.',
+  'relay-club': deed('relay',
     say('Pia', "Catch! Don't let them break."), say('Pia', 'You got all of them!'), 1),
-  turbine: deed('wind', 'Short throws. Keep going.', null,
+  turbine: deed('wind',
     iri('She wants winding. Little ones, one after another.'), say('Marek', 'Hear that? She is turning over.')),
-  'flight-deck': deed('give', 'Open slowly toward the lamp.', 'Hold, then Shift-release gently.',
+  'flight-deck': deed('give',
     iri('Leave one burning for when they wake. Gently.'), say('Lio', 'You left one. I can see the ladder.')),
-  'port-meridian': deed('carry', 'Stay closed. Visit each lamp.', 'Hold button. Visit each lamp.',
+  'port-meridian': deed('carry',
     iri('Now carry it. Lamp to lamp. Do not let go.'), say('Osei', "That's her road lit. Bring it up.")),
 }
 const GOALS = {
@@ -153,9 +153,24 @@ for (const [n, place] of PLACES.entries()) {
   place.stops.forEach((s, i) => { s.after = AFTER[place.id][i] })
 }
 
+// Where the director takes a place in another order than written, so that the place's own idea is the job as you
+// arrive. The stops stay as written: the lamps, the walls and the light bake are built from them.
+// stops = which are played, in turn. from = where you step in. say = whose walking line you hear on the way in.
+// fight = stop -> who is there instead of its waves.
+const WAYS = {
+  // Answer the light in the fog first; then the three under the tarp, for both fists.
+  'north-quay': { stops: [2, 1], from: at(-8, -23), fight: { 1: [['line', -2.2, -29.9, 0]] } },
+  // Bring the hidden in.
+  concourse: { stops: [2], from: at(25.5, -17) },
+  // Empty hands first; at the door there is nobody to fight, only Osei.
+  'relay-club': { stops: [1, 2], from: at(20.5, 8), say: 0, fight: { 2: [] } },
+  // Wind her.
+  turbine: { stops: [2], from: at(-28.5, -4.7), say: 0 },
+}
+for (const place of PLACES) place.way = WAYS[place.id]
+
 // Relay Club: Osei takes his helmet off. Light his lamp (give) or the boat's (pass).
 export const OSEI = Object.freeze({
-  ask: iri("He wants your light. His lamp, or the boat's. You choose."),
   wait: say('Osei', 'Take your time. Which lamp?'),
   give: say('Osei', "I'll carry it up myself. I won't drop it."),
   pass: say('Osei', 'Right. Go on, then. Get your boat in.'),

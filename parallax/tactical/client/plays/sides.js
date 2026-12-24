@@ -5,6 +5,7 @@
 // After the first such pair the two can be sat down, one throw each, and whoever learned that loses no second
 // lantern. A broken lantern stays black.
 
+import { words } from '../hand-help.js'
 export const at = { place: 'port-meridian', stop: 0 }
 
 // where the three lanterns stand, and where each comes from: the crowbars, and the two who sling
@@ -168,10 +169,8 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      if (flying.length > 1) return camera ? 'Palm him, then the other.' : 'Right button: him, then other.'
-      if (flying.length || swing) return camera ? 'Palm toward that man.' : 'Right button on him.'
-      if (api.walkers.length) return camera ? 'Throw at the crowbar.' : 'Click on the crowbar.'
-      if (api.men.length) return 'Now sit a thrower down.'
+      if (flying.length || swing) return words('shield', camera)
+      if (api.walkers.length || api.men.length) return words('atThem', camera)
       return 'Keep the three lamps lit.'
     },
     dispose() {

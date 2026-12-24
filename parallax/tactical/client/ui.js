@@ -1,4 +1,5 @@
 import { callouts, mapId } from '../shared/arena.js'
+import { actOf, picture, words } from './hand-help.js'
 import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
@@ -18,29 +19,6 @@ const CARDS = {
   'flight-deck': ['02:10', 'People are asleep up here. Go softly.'],
   'port-meridian': ['03:15', 'The great lamp is just above. The ferry is close.'],
   'great-lamp': ['04:10', 'The ferry is coming in. Light her home.']
-}
-// One small picture of one gesture, with one line: [mouse, camera].
-const GESTURES = {
-  raise: [null, 'Hands up, by your shoulders'],
-  fist: ['Hold the left button', 'Close your hand'],
-  open: ['Hold, then let go', 'Close it, then throw it open'],
-  palm: ['Hold the right button', 'Flat palm, hold it there'],
-  give: ['Hold E: open slowly', 'Open your hand slowly'],
-  join: ['Hold the button and Space, then let go', 'Fists side by side. Hold. Throw both open.']
-}
-function mousePicture(kind) {
-  const lit = side => (side === 'left' ? kind !== 'palm' && kind !== 'give' : kind === 'palm') ? '#ffb765' : 'none'
-  const key = kind === 'give' ? 'E' : kind === 'join' ? 'Space' : ''
-  return `<svg viewBox="0 0 ${key ? 76 : 44} 62" aria-hidden="true"><g fill="none" stroke="#f4efe3" stroke-width="2">
-    <path d="M22 4C11 4 5 11 5 24H22Z" fill="${lit('left')}"/><path d="M22 4c11 0 17 7 17 20H22Z" fill="${lit('right')}"/>
-    <path d="M5 24v17c0 11 7 17 17 17s17-6 17-17V24"/>${key ? `<rect x="44" y="36" width="30" height="20" rx="3" fill="#ffb765" stroke="none"/>` : ''}</g>
-    ${key ? `<text x="59" y="50" text-anchor="middle" font-size="${key.length > 1 ? 10 : 13}" font-weight="700" fill="#111319">${key}</text>` : ''}</svg>`
-}
-function handPicture(kind) {
-  const open = '<path d="M20 58c-6-4-13-17-13-22 0-3 4-4 6 0l5 7V14c0-4 6-4 6 0v18-24c0-4 6-4 6 0v24-22c0-4 6-4 6 0v24-16c0-4 6-4 6 0v26c0 8-4 14-8 14Z"/>'
-  const fist = '<path d="M14 52c-5-5-7-12-6-22 0-5 6-6 8-2 0-5 7-6 8-1 1-5 8-5 9 0 1-4 8-4 8 2v10c0 9-6 17-14 17-5 0-10-1-13-4Z"/>'
-  const shape = kind === 'fist' || kind === 'join' ? fist : open
-  return `<svg viewBox="0 0 ${kind === 'join' ? 90 : 48} 62" aria-hidden="true" fill="none" stroke="#ffb765" stroke-width="2.4" stroke-linejoin="round">${shape}${kind === 'join' ? `<g transform="translate(90 0) scale(-1 1)">${shape}</g>` : ''}</svg>`
 }
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
@@ -388,30 +366,26 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     onStoryCancel()
   }
   // Score and window news: its own quiet corner, never where people's words stand.
-  const scoreNote = element('p', ''), gestureBox = element('div', '')
+  const scoreNote = element('p', '')
   scoreNote.id = 'score-note'
-  gestureBox.id = 'gesture'
-  scoreNote.hidden = gestureBox.hidden = true
-  byId('story').append(scoreNote, gestureBox)
-  // The camera's one lesson (campaign.js `teach`): under whoever is speaking, until the hand has done it.
-  const lockHint = element('p', '')
-  lockHint.id = 'lock-hint'
-  lockHint.hidden = true
-  byId('captions').append(lockHint)
+  scoreNote.hidden = true
+  const mark = element('div', '')
+  mark.id = 'mark'
+  mark.hidden = true
+  byId('story').append(scoreNote, mark)
   // The choice (campaign.js `choice`): the question, and a card over each thing that answers it.
-  const choiceBox = element('div', ''), choiceAsk = element('p', ''), choiceHow = element('p', '')
+  const choiceBox = element('div', ''), choiceAsk = element('p', '')
   const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', ''), element('span', '')); return card })
   const choiceHead = element('header', '')
   choiceBox.id = 'choice'
   choiceBox.hidden = true
-  choiceHead.append(choiceAsk, choiceHow)
+  choiceHead.append(choiceAsk)
   choiceBox.append(choiceHead, ...choiceSigns)
   byId('story').insertBefore(choiceBox, byId('story-pause'))
   function paintChoice(choice) {
     choiceBox.hidden = !choice
     if (!choice) return
     choiceAsk.textContent = choice.question
-    choiceHow.textContent = choice.how
     // The same lens as the pointer (mouse-light.js): 72 degrees tall.
     const half = Math.tan(36 * Math.PI / 180), wide = half * innerWidth / innerHeight
     choice.signs.forEach((sign, i) => {
@@ -423,7 +397,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       card.style.top = 50 - 50 * Math.tan(sign.pitch) / Math.cos(sign.yaw) / half + '%'
     })
   }
-  let noteTimer, shownGesture = '', waitingNote = ''
+  let noteTimer, shownLine = '', waitingNote = ''
   // It never talks over anybody: it comes up at the edge once the speaker has finished.
   function note(text) {
     if (subtitle || lines.length) { waitingNote = text; return }
@@ -432,27 +406,37 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     clearTimeout(noteTimer)
     noteTimer = setTimeout(() => { scoreNote.hidden = true }, 4500)
   }
-  function gesture(kind, camera = false) {
-    const words = kind && GESTURES[kind]?.[camera ? 1 : 0]
-    const next = words ? kind + camera : ''
-    if (next === shownGesture) return
-    shownGesture = next
-    gestureBox.hidden = !next
-    if (next) gestureBox.innerHTML = (camera ? handPicture(kind) : mousePicture(kind)) + `<span>${words}</span>`
+  // The one line at the top: what to do, with its drawn hand or mouse (hand-help.js), or where you are going.
+  // `camera` = hands are in charge now; a camera night with the mouse picked up reads the mouse's words.
+  // `at` = the thing it applies to, as the eye sees it: a mark stands over it.
+  function instruct(text = '', camera = false, at = null) {
+    const act = actOf(text), goal = byId('goal')
+    const next = text ? (act ? act + camera : text) : ''
+    if (next !== shownLine) {
+      shownLine = next
+      goal.hidden = !next
+      goal.className = act ? 'act' : ''
+      if (act) goal.innerHTML = picture(act, camera) + `<span>${words(act, camera)}</span>`
+      else goal.textContent = text
+    }
+    const x = at ? Math.tan(at.yaw) / (Math.tan(36 * Math.PI / 180) * innerWidth / innerHeight) : 0
+    mark.hidden = !at || Math.abs(at.yaw) > 1.2 || Math.abs(x) > .96
+    if (mark.hidden) return
+    mark.style.left = 50 + 50 * x + '%'
+    mark.style.top = Math.max(6, Math.min(88, 50 - 50 * Math.tan(at.pitch) / Math.cos(at.yaw) / Math.tan(36 * Math.PI / 180))) + '%'
   }
   const talking = () => !!subtitle || lines.length > 0
   function storyStart() {
     for (const id of ['settings', 'guide']) dialog(id).close()
     scoreNote.hidden = true
     waitingNote = ''
-    gesture(null)
+    instruct()
     lines.length = 0
     subtitle = null
     changeScreen('story')
     show('story-pause', false)
     show('subtitle', false)
     show('mouse-hint', false)
-    show('lock-hint', false)
     paintChoice(null)
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
@@ -463,7 +447,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (at >= 0) lines.splice(at, 1)
     if (line && subtitle === line) subtitleLeft = 0
   }
-  function paintStory(dt, { dim = 0, card = '', waiting = false, teach = '', choice = null } = {}) {
+  function paintStory(dt, { dim = 0, card = '', waiting = false, choice = null } = {}) {
     let spoken = null
     subtitleLeft -= dt
     if (subtitle && subtitleLeft <= 0) { subtitle = null; show('subtitle', false) }
@@ -480,8 +464,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('story-dim').style.opacity = String(dim)
     setText('story-card', card)
     show('hands-lost', waiting)
-    setText('lock-hint', teach)
-    show('lock-hint', !!teach)
     paintChoice(choice)
     return spoken
   }
@@ -895,6 +877,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    storyStart, say, hush, paintStory, storyPause, veil, placeCard, askDone, note, gesture, talking, showMenu, loadFailed, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    storyStart, say, hush, paintStory, storyPause, veil, placeCard, askDone, note, instruct, talking, showMenu, loadFailed, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

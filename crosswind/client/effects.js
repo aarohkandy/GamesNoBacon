@@ -194,11 +194,14 @@ function createTags(root) {
     const up = new THREE.Vector3().crossVectors(side, dir)
     const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
     src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 34 : 22)
+    // A guard's warning shot is drawn whole and held a moment, so the eye can follow it back to him.
+    const warn = event.warn
+    gunlight.fire(src, warn ? 48 : event.gun === 'prism' || event.gun === 'coach' ? 34 : 22)
     smoke(src, dir, firstPerson)
     shots.push({
       src, dest, dir, color: TRACER, hit: event.hit != null, victim: event.hit, head: event.head, age: 0,
-      width: event.gun === 'prism' ? .008 : .005,
+      width: warn ? .018 : event.gun === 'prism' ? .008 : .005,
+      glow: warn ? .8 : .22, trail: warn ? 60 : 3, hold: warn ? .25 : 0,
       travel: Math.min(.108, .021 + distance * .00145)
     })
     if (shots.length > 80) shots.shift()
@@ -260,11 +263,12 @@ function createTags(root) {
       if (s.age >= s.travel && prev < s.travel) burst(s)
       const end = Math.min(1, s.age / s.travel)
       const length = s.src.distanceTo(s.dest)
-      const start = Math.max(0, s.age / s.travel - 3 / length)
+      const start = Math.max(0, (s.age - s.hold) / s.travel - s.trail / length)
       if (start >= 1) { shots.splice(i, 1); continue }
       a.lerpVectors(s.src, s.dest, start)
       b.lerpVectors(s.src, s.dest, end)
-      const alpha = .22 * (1 - Math.max(0, s.age - s.travel) / .04)
+      const alpha = s.glow * (1 - Math.max(0, s.age - s.travel - s.hold) / .04)
+      if (alpha <= 0) { shots.splice(i, 1); continue }
       batch.add(a, b, s.width, 0, s.color, alpha)
       batch.add(b, b, s.width * (s.hit && end === 1 ? 8 : 1.6), 1, s.color, alpha)
     }

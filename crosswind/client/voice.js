@@ -84,13 +84,14 @@ export function createSpeech({ ctx, out, base, place, duck }) {
    * wording of the same call may be used; without it only the words already on screen are spoken.
    * Returns the words spoken, or undefined when nothing is.
    */
-  function say({ id, line, side, name, at, wall = 0, any = false }) {
+  function say({ id, line, side, name, at, wall = 0, any = false, shout = false }) {
     const set = calls.get(speaker(id, side, name, line) + '_' + line)
     if (!set?.length || closed) return
-    const now = ctx.currentTime, urgent = URGENT[line] ?? 0
+    // A guard's shout before he shoots is the warning itself: it breaks in, at once and loud.
+    const now = ctx.currentTime, urgent = shout ? 3 : URGENT[line] ?? 0
     if (call && now < call.until && urgent <= call.urgent) return
     // Never over a hit or a step that matters: wait for it, or keep quiet.
-    const wait = Math.max(0, quietUntil - now)
+    const wait = shout ? 0 : Math.max(0, quietUntil - now)
     if (wait > 1) return
     let take = set[0]
     if (any && set.length > 1) {
@@ -99,7 +100,7 @@ export function createSpeech({ ctx, out, base, place, duck }) {
     }
     cut(call)
     const spot = at ? place(at, wall) : null
-    const voice = start(take.buffer, spot?.input ?? out, at ? 0.62 : 0.36, wait + 0.12)
+    const voice = start(take.buffer, spot?.input ?? out, shout ? 1.15 : at ? 0.62 : 0.36, shout ? 0 : wait + 0.12)
     voice.source.onended = () => spot?.free()
     call = { ...voice, urgent, take }
     return take.text

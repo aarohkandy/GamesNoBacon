@@ -171,7 +171,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) addEventListener(type, take, true)
   const help = options.help === false ? null : createHelp(video)
   const rings = createRings()
-  let helpAt = 0, goneAt = -1, locked = false  // has this player let the light go by resting a hand yet
+  let helpAt = 0, goneAt = -1
   const steady = createSteady()
 
   const source: any = { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -204,12 +204,11 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       }
       const light = steady(detector.state(now), dt)
       if (events.some(e => e.type === 'fizzle')) help?.fizzled(now)
-      locked ||= events.some(e => e.type === 'burst' && e.by === 'lock')
       rings.show(light)
       if (now - helpAt > 200) {
         helpAt = now
         // a recovered camera is not yet a slow one
-        help?.tick(light, stats.fps || 30, now, !locked && !!options.targets?.().length, stats.span)
+        help?.tick(light, stats.fps || 30, now, stats.span)
       }
       return { events, light }
     },

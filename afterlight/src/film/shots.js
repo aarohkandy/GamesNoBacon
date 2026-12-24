@@ -149,11 +149,11 @@ export function planShots(node, line, {set, cast, choosing = false}) {
   const beats = beatList(node);
   const when = choosing ? 'choice' : line;
   let now = beats.filter(b => b.when === when || (!choosing && line === 0 && b.when === 'open'));
-  // his wife's ninety seconds play when the shutter is open, which is the line after the note
+  // his wife's ninety seconds play after his line (he has his face in the picture while he speaks), once the bag is open
   if (node.id === 'returns') {
     const memory = beats.find(b => b.on === 'memory');
     now = now.filter(b => b !== memory);
-    if (memory && line === 2) now.unshift(memory);
+    if (memory && line === 3) now.push(memory);
   }
   const away = VOICES[node.id] ?? {};
   // at the first line of a call, a short cut to the caller in their own place
@@ -207,7 +207,7 @@ function withSpeaker(shots, who, {away, set, cast, line}) {
 }
 
 // ---- the whole answer for one line: the place, and who is in it ----
-const openingPlace = (node, line) => node.id === 'returns' && line === 2 ? 'kitchen' : ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
+const openingPlace = (node, line) => ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
 // some endings open where the scene heading says, before the ending's own set (first N lines)
 const EARLY = {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
   'pump-backward':1, 'pump-scales':2, 'pump-ice':2};

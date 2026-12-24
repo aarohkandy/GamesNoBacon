@@ -1,6 +1,8 @@
 // Orchid Row: Mrs Han's glasshouse, beyond the parapet. A cathedral of fogged glass that glows green
 // from one candle, with what is still alive standing as shadows on the panes (PLACES.md 2).
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
+import { sag, since, glints } from './finale.js'
+
 const WARM = 0xffc084, PALE = 0xffd6a8, GREEN = 0xc8ffd8
 
 export const mood = {
@@ -466,8 +468,62 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   const moth = card({ at: [-37, 2.2, 21.2], size: [.07, .045], colour: [.9, 1, .7], face: true })
   moth.userData.skipDeckReflection = flame.userData.skipDeckReflection = halo.userData.skipDeckReflection = true
 
+  // Her ending: "look at my orchids". They have taken the whole lane: vines cross over your head, and they hang
+  // from the bridge and climb both house fronts, and every bloom opens, pink, white and plum, from your end
+  // outward, with paper lanterns between.
+  const bloom = (() => {
+    const blooms = [], hearts = [], lanterns = [], stems = []
+    const eye = [-21.8, 1.55, 12], ahead = [.867, 0, .498], side = [-.498, 0, .867]
+    const at = (far, across, y) => [eye[0] + ahead[0]*far + side[0]*across, y, eye[2] + ahead[2]*far + side[2]*across]
+    const TONES = [[2.4, .42, 1.05], [2, 1.7, 1.6], [1.5, .2, 1.5], [2.6, .8, 1.2]]
+    const flower = (x, y, z, when, tone, scale) => {
+      blooms.push({ at: [x, y, z], delay: when, colour: TONES[tone % 4], scale, roll: rand()*.9 - .45 })
+      if (blooms.length % 3 === 0) hearts.push({ at: [x, y, z], delay: when, colour: [3, 2.1, .5] })
+    }
+    // overhead, in front of the bridge
+    for (const [n, [far, y, wide]] of [[3.2, 3.9, 3.6], [4.3, 3.6, 4], [5.4, 4.6, 4.6]].entries()) {
+      sag(at(far + (n % 2)*.4, -wide, y + .6), at(far - (n % 2)*.4, wide, y + .6), 24, .7).forEach((p, i) => {
+        const when = .2 + n*.4 + Math.abs(i - 12)*.04, count = i % 3 === 0 ? 7 : 3
+        for (let j = 0; j < count; j++) flower(p[0] + (rand() - .5)*.3, p[1] - (count > 3 ? j*.12 : rand()*.16), p[2] + (rand() - .5)*.3, when + j*.07, n + (rand() < .7 ? 0 : 1 + j), .7 + rand()*.55 - (count > 3 ? j*.05 : 0))
+        if (i % 6 === 3) lanterns.push({ at: [p[0], p[1] - .4, p[2]], delay: when + .25, colour: [3.2, 1.35, 1] })
+        stems.push({ at: p, delay: when - .15, colour: [.03, .12, .05], yaw: Math.atan2(side[0], side[2]) })
+      })
+    }
+    // long falls of blooms off the bridge (its face is x -16.4)
+    for (let n = 0; n < 17; n++) {
+      const z = 9.6 + n*.56 + (rand() - .5)*.25, long = 5 + ((n*5) % 7)*2
+      for (let j = 0; j < long; j++) flower(-16.25 + rand()*.1, 5.5 - j*.17 - rand()*.05, z + (rand() - .5)*.3, 1.3 + Math.abs(n - 8)*.07 + j*.05, n % 5 === 2 ? 1 : n, 1.25 - j*.04 + rand()*.3)
+    }
+    // climbing the house fronts, right (z 17.7) and left (z 10.5), from the ground up
+    for (const [z, out, x0, x1] of [[17.55, -1, -20.3, -16.7], [10.75, 1, -19.6, -17]]) {
+      for (let n = 0; n < 7; n++) {
+        let x = x0 + (n + .5)*(x1 - x0)/7
+        for (let j = 0; j < 17; j++) {
+          x += (rand() - .5)*.2
+          flower(x + (rand() - .5)*.2, .25 + j*.28, z + out*rand()*.08, 1.6 + n*.11 + j*.09, (n + (j > 11 ? 1 : 0)) % 4, .75 + rand()*.6)
+          if (rand() < .5) flower(x + (rand() - .5)*.5, .25 + j*.28 + rand()*.15, z + out*rand()*.08, 1.75 + n*.11 + j*.09, n + 1, .55 + rand()*.4)
+        }
+      }
+    }
+    // a five-petalled face: the two broad petals, three narrow, one lip
+    const petal = (angle, long, wide) => new T.CircleGeometry(1, 9).scale(wide, long, 1).translate(0, long*.85, 0).rotateZ(angle)
+    const parts = [petal(0, .11, .045), petal(1.35, .1, .075), petal(-1.35, .1, .075), petal(2.6, .1, .045), petal(-2.6, .1, .045)].map(g => g.toNonIndexed())
+    const face = new T.BufferGeometry()
+    face.setAttribute('position', new T.Float32BufferAttribute(parts.flatMap(g => [...g.attributes.position.array]), 3))
+    const parts_ = [
+      glints(T, 'orchid vines', stems, { shape: new T.BoxGeometry(.035, .035, .34), over: .2 }),
+      glints(T, 'orchid blooms', blooms, { shape: face, face: eye, over: .35 }),
+      glints(T, 'orchid hearts', hearts, { shape: new T.SphereGeometry(.022, 6, 4), glow: .42, halo: .16 }),
+      glints(T, 'orchid lanterns', lanterns, { shape: new T.SphereGeometry(.17, 14, 10).scale(1, 1.15, 1), glow: 1.6, halo: .28 }),
+    ]
+    for (const part of parts_) group.add(part.group)
+    return parts_
+  })()
+
   return {
     frame(dt, time, state) {
+      const end = since('orchid-row', dt)
+      for (const part of bloom) part.update(end)
       // (the flash reuses burst.at once the throw is over, so keep where it was)
       const thrown = Math.min(1, state.burst.k*2.5)
       own.reveal.value *= Math.exp(-dt*.7)

@@ -7,6 +7,7 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { advanceRoom, setFastForward } from '../shared/fast-forward.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, step, activate } from '../shared/game.js'
+import { DEEDS, deedView } from '../shared/night-rules.js'
 import { GEAR } from '../shared/gear.js'
 import { loudGround } from '../shared/bots.js'
 
@@ -56,6 +57,7 @@ const bool = v => typeof v === 'boolean'
 const limits = {
   // A campaign night's own rules.
   lastTram: bool, escort: bool, lamps: bool, surrender: bool, short: bool, lean: bool,
+  rule: v => DEEDS.includes(v),
   mate: v => typeof v === 'string' && /^[\p{L} .'-]{1,18}$/u.test(v),
   site: v => v === 'A' || v === 'B', horn: n => whole(n, 0, 120), fund: n => whole(n, 0, 12000),
   broadcast: v => Array.isArray(v) && v.length <= 3 && v.every(t => typeof t === 'string' && t.length <= 120),
@@ -213,7 +215,8 @@ export function snapshot(g, since, owner, watched = undefined) {
     } else if (g.mode === 'lan' && ['tram', 'link', 'unlink'].includes(e.type) && !friendly(e.id)) {
       events.push({ type: e.type, site: e.site })
     } else if (e.type === 'say') {
-      if (e.team === owner.team) events.push(e)
+      // His own side's calls, and the shout of a guard who is about to shoot at him.
+      if (e.team === owner.team || e.shout) events.push(e)
     } else if (g.mode === 'lan' && e.type === 'hit' && e.team !== owner.team && hidden.has(e.id) && !friendly(e.by)) {
       continue
     } else if (g.mode === 'lan' && (e.type === 'hit' || e.type === 'death') && e.by != null && hidden.has(e.by) && !friendly(e.by)) {
@@ -242,7 +245,7 @@ export function snapshot(g, since, owner, watched = undefined) {
     ? { ...g.tram, activatedBy: 0 } : g.tram
   return {
     time: g.time, mode: g.mode, map: g.map, phase: g.phase, round: g.round, score: g.score,
-    wins: g.wins, gear: g.gear, site: g.site, order: g.order?.team === owner.team && g.time < g.order.until ? g.order : null, night: g.night, landmarks: g.landmarks, city: g.city,
+    wins: g.wins, gear: g.gear, site: g.site, order: g.order?.team === owner.team && g.time < g.order.until ? g.order : null, night: g.night, landmarks: g.landmarks, city: g.city, deed: deedView(g, owner.team),
     // Who did it stays secret from the other side until the night is over.
     ledger: g.mode === 'lan' && g.phase !== 'finished'
       ? g.ledger.map(entry => entry.team === owner.team ? entry : { ...entry, name: null, crushed: undefined }) : g.ledger,
