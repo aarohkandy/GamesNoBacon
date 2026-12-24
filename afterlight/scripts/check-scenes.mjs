@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { nodes, summaries } from '../src/story/index.js';
-import { stageAt, setFor, castFor, shotFor, peopleIn, daylight, tide } from '../src/film/shots.js';
+import { stageAt, shotFor, daylight, tide } from '../src/film/shots.js';
 import { endings as rows, framings } from '../src/film/endings.js';
 import { moves, moveFor } from '../src/film/moves.js';
 import { makeProp } from '../src/film/props.js';
@@ -35,6 +35,7 @@ function at(node, line) {
 
 // Which set and cast film.js shows: the same function it calls (shots.js).
 const filmShot = (spec, node, art) => stageAt(node, spec.line, art, spec);
+const filmSource = source('src/film/film.js');
 
 const setIndex = new Map([...source('src/film/sets/index.js').matchAll(/^\s*(\w+): \(\) => import\('\.\/([\w-]+)\.js'\)/gm)]
   .map(m => [m[1], m[2]]));

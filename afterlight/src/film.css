@@ -125,14 +125,26 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
   .stamp,.goal {font-size:13px}
 }
 
-/* One verb beside the thing (hold.js): a ring that fills as it is done. */
-#screen .act {position:absolute;left:0;top:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:4px;margin:-30px 0 0 -90px;width:180px;padding:0;border:0;background:none;color:#f6efdf;cursor:pointer;touch-action:none;text-shadow:0 1px 3px #000,0 0 14px #000;animation:fade-in .35s both}
-.act svg {width:60px;height:60px;rotate:-90deg;filter:drop-shadow(0 0 6px #000c)}
+/* The one prompt (hold.js): a ring that fills, its verb, one short hint. Always at the bottom centre, in the dark
+   under the picture, the same place every time; never beside a thing or over a face. */
+#screen .act {position:absolute;left:50%;top:auto;translate:-50% 0;bottom:max(6px,calc(var(--bar) / 2 - 28px));z-index:3;display:grid;grid-template-columns:auto auto;column-gap:14px;align-content:center;align-items:center;justify-content:center;width:max-content;max-width:94vw;min-height:56px;margin:0;padding:0;border:0;background:none;color:#f6efdf;text-align:left;cursor:pointer;touch-action:none;text-shadow:0 1px 3px #000,0 0 14px #000;animation:fade-in .35s both}
+.act svg {grid-row:span 2;width:50px;height:50px;rotate:-90deg;filter:drop-shadow(0 0 6px #000c);transition:scale .08s}
 .act circle {fill:#05090a66;stroke:#f3e7cc80;stroke-width:1.5}
 .act circle.fill {fill:none;stroke:var(--gold);stroke-width:3;stroke-dasharray:var(--p,0) 1}
 .act .verb {font:500 clamp(18px,1.4vw,28px)/1.2 var(--serif);letter-spacing:.14em;text-transform:uppercase}
 .act small {font:400 clamp(13px,.9vw,17px)/1.3 var(--serif);color:#e4e6dd}
-.act[data-kind=turn] svg {animation:act-turn 3s linear infinite}
-.act[data-kind=turn] circle:not(.fill) {stroke-dasharray:10 6}
+.act:has(small[hidden]) .verb {grid-row:span 2}
+.act.down svg {scale:.86}
+.act.down circle:not(.fill) {stroke:var(--gold);fill:#f3d08a22}
+.act[data-beat=wait] .verb {opacity:.55}
+.act[data-beat=go] circle:not(.fill) {stroke:var(--gold);stroke-width:4;fill:#f3d08a40}
+.act.nudge svg {animation:act-nudge .9s ease-in-out infinite alternate}
+.act[data-kind=turn] svg,.act[data-kind=heavy] svg {animation:act-turn 3s linear infinite}
+.act[data-kind=turn] circle:not(.fill),.act[data-kind=heavy] circle:not(.fill) {stroke-dasharray:10 6}
+.act.story {opacity:.3;pointer-events:none;transition:opacity .4s}
 .act.done {opacity:0;pointer-events:none;transition:opacity .4s}
 @keyframes act-turn {from {rotate:-90deg} to {rotate:270deg}}
+@keyframes act-nudge {from {scale:1} to {scale:1.22}}
+/* the words stand clear of it, and nothing offers to go on while a hand is wanted */
+#game:has(.act:not(.done)) .subtitle {bottom:calc(max(var(--bar),72px) + 2.4vh)}
+#game:has(.act:not(.done)) .dialogue .next {visibility:hidden}

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { spruceTrees } from '../shared/ridge.js'
 import { ground } from './alpine-terrain.js'
-import { villageTrees } from './ridge-village.js'
+import { valleyMist, villageTrees } from './ridge-village.js'
 
 // Draw a little atlas of evergreen boughs once at startup. Foliage is
 // alpha-tested so branches from crossing layers interleave in depth and
@@ -105,6 +105,26 @@ function grove(scene, random, map, name, contact) {
     return mesh
   }
   return { plant, finish }
+}
+
+// The trees across the valley stand in the same snow mist as the village among them.
+function misted(mesh) {
+  const paint = mesh.material
+  paint.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 treeAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntreeAt = position;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 treeAt;
+        ${valleyMist}`)
+      // Only the far side of the valley, west of the station. The fog's colour arrives
+      // already encoded for the screen; the mist is mixed before that.
+      .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(fogColor, vec3(2.2)) * 1.12,
+          valleyMist(treeAt) * smoothstep(80., 100., -treeAt.x));
+        #include <tonemapping_fragment>`)
+  }
+  paint.customProgramCacheKey = () => 'frostline-misted'
 }
 
 // Two boughs seen from above, stem at the bottom of the tile: a ragged frond of needles
@@ -262,5 +282,5 @@ export function forest(scene, quality, random, contact) {
   for (const [x, z, h] of villageTrees(random).slice(0, low ? 90 : 190)) {
     far.plant(x, ground(x, z) - .8, z, h, h * .26, 2)
   }
-  far.finish()
+  misted(far.finish())
 }

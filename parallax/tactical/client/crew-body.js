@@ -548,23 +548,24 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       spin(neck, want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .35)
     }
     // Anyone brought to the ground goes down on one knee.
-    const knelt = story && drop < .6 ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
+    const sat = pose.way === 'sat', knelt = sat || (story && drop < .6) ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
     // Legs follow the pose unless the captured walk is carrying them.
     if (pose.legs && !(speed > .5 && drop < .3)) for (const [side, x] of /** @type {[string, number][]} */ ([['L', 1], ['R', -1]])) {
       // Two bones for both legs, or four: left then right, for a stance with one foot back.
       const legs = /** @type {number[][]} */ (pose.legs), at0 = side === 'R' && legs.length > 2 ? 2 : 0
       const thigh = legs[at0], calf = legs[at0 + 1]
-      const down = KNEEL[side]
+      const other = pose.way === 'left', onKnee = side === (other ? 'L' : 'R')
+      const down = KNEEL[onKnee ? 'R' : 'L'].map(([a, b, c]) => [other ? -a : a, b, c])
       point(bone(side + ' Thigh'), bone(side + ' Calf'), [thigh[0] * x, thigh[1], thigh[2]].map((n, i) => n + (down[0][i] - n) * knelt), weight)
       point(bone(side + ' Calf'), bone(side + ' Foot'), [calf[0] * x, calf[1], calf[2]].map((n, i) => n + (down[1][i] - n) * knelt), weight)
-      point(bone(side + ' Foot'), bone(side + ' Toe0'), [0, knelt && side === 'R' ? -1 : -.45, knelt && side === 'R' ? -.3 : 1], weight)
+      point(bone(side + ' Foot'), bone(side + ' Toe0'), [0, knelt && onKnee ? -1 : -.45, knelt && onKnee ? -.3 : 1], weight)
     }
     // The hips go where the legs can reach: a little for a crouch, to the knee for someone brought down.
     let sink = drop * scale
     const down = THREE.MathUtils.smoothstep(drop, .6, .84)
     if (down > 0) {
       const hips = root.worldToLocal(at(bone('Pelvis'), from)).y
-      sink += ((hips - .52) * scale - sink) * down
+      sink += ((hips - (sat ? .13 : .52)) * scale - sink) * down
     }
     model.position.y = -sink / scale
 

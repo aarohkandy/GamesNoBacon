@@ -18,6 +18,8 @@ export function createDrowning({set, camera, lens, mara}) {
   const own = set.scene.getObjectByName('oda')?.getObjectsByProperty('isMesh', true).filter(o => o.geometry.type === 'ConeGeometry') ?? [];
   for (const mesh of own) if (mesh.parent) mesh.parent.visible = false; // the one in her fingers: it is in her collar now
   let t = 0, part = '';
+  // every frame: the action's own code hides people while its hands are on the wheel
+  const only = who => { for (const actor of Object.values(set.actors)) actor.root.visible = actor === who; };
   const frame = (pos, at, fov) => {
     camera.position.copy(pos);
     camera.lookAt(at);
@@ -31,6 +33,10 @@ export function createDrowning({set, camera, lens, mara}) {
     step(dt) {
       t += dt;
       data.hold?.(-2.9); // the wheel where one pair of hands left it
+      if (t >= WHEEL_AT) { // away from the wheel: a face or a collar, not the hands with no arms
+        only(t < COLLAR_AT ? oda : mara);
+        for (const hand of set.wheelHands ?? []) hand.root.visible = false;
+      }
       if (t < WHEEL_AT) { // over the rim: the hands go under
         data.flood?.(mix(1, hub.y + .34, t / (WHEEL_AT - .2)));
         from.set(hub.x + .25, mix(hub.y + .22, hub.y + .62, t / WHEEL_AT), hub.z + 1.15);
@@ -38,7 +44,6 @@ export function createDrowning({set, camera, lens, mara}) {
       } else if (t < COLLAR_AT && oda) { // her collar and the red pencil; her face is over the top of the picture
         if (part !== 'collar') {
           part = 'collar';
-          for (const actor of Object.values(set.actors)) actor.root.visible = actor === oda;
           oda.head(eye);
           const yaw = oda.root.rotation.y;
           collar.set(eye.x + Math.sin(yaw) * .09, eye.y - .23, eye.z + Math.cos(yaw) * .09);
@@ -62,7 +67,6 @@ export function createDrowning({set, camera, lens, mara}) {
           part = 'mara';
           pencil.visible = false;
           data.group.visible = false;
-          for (const actor of Object.values(set.actors)) actor.root.visible = actor === mara;
           mara.root.position.set(20, 0, 20);
           mara.root.rotation.y = 0;
           mara.update(.05, {still:true});

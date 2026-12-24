@@ -280,7 +280,7 @@ export default async function market(kit) {
   const fill = { uSky: { value: new T.Color() }, uLamps: { value: 1 } };
   const night = new T.Color(0x3a5a78).multiplyScalar(.4); // next to nothing: every lit thing has a lamp that lights it
   fill.uSky.value.copy(night);
-  for (const m of group.children) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
+  for (const m of /** @type {any[]} */ (group.children)) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
 
   const people = await crowd(kit, group, models, street).catch(error => (console.warn('Afterlight market crowd missing', error), null));
 
@@ -289,7 +289,7 @@ export default async function market(kit) {
   await stageMarket(kit, group, stage, models, { hoistX: EDGE - .5 });
   bakePools(kit, group, pools, fill);
   // the hill stairs behind the gate (hill.js): after the pools, its people light themselves
-  const hill = await createHill(kit, group, models, { foot: FOOT, run: RUN, rise: RISE, steps: STEPS, head: HEAD, aim: [.25, .9, -5.6], time });
+  const hill = await createHill(kit, group, { foot: FOOT, run: RUN, rise: RISE, steps: STEPS, head: HEAD, aim: [.25, .9, -5.6], time });
   const mouths = people?.mouths ?? [];
   const air = puffs(kit, group, { steam: [[3.0, .98, -.3], [3.08, 1, -.92], [2.95, 1, -3.4]], mouths });
 
@@ -304,9 +304,9 @@ export default async function market(kit) {
   if (watchman) {
     watchman.place(V(), .32);
     // a hand either side of the coins (+x of the booth is his left)
-    for (const [hand, x] of [['left', .26], ['right', -.3]]) {
+    for (const hand of ['left', 'right']) {
       const sill = new T.Object3D();
-      sill.position.copy(V(x, 1.15, .5).applyMatrix4(booth));
+      sill.position.copy(V(hand === 'left' ? .26 : -.3, 1.15, .5).applyMatrix4(booth));
       group.add(sill);
       watchman.person.reach(hand, sill, 1);
     }
@@ -339,7 +339,7 @@ export default async function market(kit) {
   // hand-set shots marked `bare` are lit by the set's own lamps alone: the camera's portrait key and rim go out
   const path = new T.Line3(), near = V();
   const unlight = camera => {
-    let scene = group;
+    let scene = /** @type {any} */ (group);
     while (scene.parent) scene = scene.parent;
     if (scene === group) return;
     for (const shots of Object.values(moves)) for (const m of Object.values(shots)) {
@@ -363,7 +363,7 @@ export default async function market(kit) {
     mirrors: [mirror],
     mirrorEvery: 2,
     lean: true, // film.js: dark lamps leave the shaders, and the set's lamp is the only shadow caster
-    hide: [water, rain, splashes, street.mesh, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|fish|ice|sign-)/.test(o.name))],
+    hide: [water, rain, splashes, street.mesh, hill.group, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|fish|ice|sign-)/.test(o.name))],
     water(m) { tide = m; level(); },
     flood(m = 0) { street.flood(m); level(); },
     clock(h) { street.clock(h); level(); },

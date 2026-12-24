@@ -16,7 +16,7 @@ export const SKIES = {
   },
   'orchid-row': {
     sky: { zenith: 0x03100e, horizon: 0x1d5142, glow: 0x6fbf98, glowDir: dir(-.96, .12, -.25), stars: 0, cloud: .7, scroll: .8 },
-    ring: { at: [-390, 40, -150], radius: 260, tilt: [0, 2.77, 0], edge: 0x8fe0b4, gap: .06 },
+    ring: { at: [-420, 40, -10], radius: 260, tilt: [0, 3.06, 0], edge: 0x8fe0b4, gap: .06, face: .06 },
     moon: { colour: 0x9fe0c0, intensity: .55, dir: dir(-.8, .55, .2) }, fog: 0x0c201c, density: .024,
   },
   'needle-lane': {

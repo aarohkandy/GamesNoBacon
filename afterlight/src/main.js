@@ -1,3 +1,4 @@
+import './film/lamp-loop.js'; // first: it rewrites three's light code before anything copies it
 import { mergeProgress } from './story/merge.js';
 import { upgradeProgress, completedSummary } from './story/progress.js';
 import { enterWorld, isWorld } from './worlds.js';
@@ -219,7 +220,7 @@ function play(list, i = 0) {
   const want = list[i], world = want && film.act(want);
   if (!world) return;
   // only shown: her hand does it while the line is said, and nothing waits for it
-  if (want.auto) { act = {ui:null, world}; return; }
+  if (want.auto) { act = {ui:null, world}; sound.cue(want.prop === 'sheet' || want.paper ? 'ink' : want.kind === 'turn' ? 'rotate' : 'close'); return; }
   const token = renderCount;
   clearTimeout(nextLine);
   let turned = 0;

@@ -2,37 +2,18 @@ import { boxes } from '../shared/ridge.js'
 
 const iron = 0x263945, steel = 0x5e7279, red = 0x9a3422, brass = 0xc9a25e
 const warm = 0xffd69b, white = 0xffffff
-const ash = 0xc7a477, oak = 0x80634a, weathered = [0xaaa49a, 0x98938a, 0x86817a]
+const ash = 0xc7a477, oak = 0x80634a
 
 // These details sit on the existing floor, facade or roof surfaces. All solid
 // cover and every walkable floor are still supplied by the shared level plan.
 /** @param {{ top: Function, bank: Function }} [caps] */
 export function dressStation(frame, loc, low, lights = [], caps) {
   const world = frame(0,0)
-  let seed = 407
-  const rand = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
-
-  // Duckboards at the doors: grey worn slats half sunk in the trodden snow.
-  function duckboard(x,z,w,d,yaw=0) {
-    const f = frame(x,z,Math.sin(yaw),Math.cos(yaw))
-    f.top(0,.006,0,w+.26,d+.25,white,'weather',loc.scuff)
-    const slats = Math.max(3, Math.floor(d/.19))
-    for (let i=0;i<slats;i++) {
-      const v = (i+.5-slats*.5)*d/slats
-      f.solid((rand()-.5)*.09,.014,v,w-rand()*.12,.022,d/slats-.045,weathered[i%3],'timber')
-    }
-    // Snow has drifted and been kicked over the ends.
-    if (caps) for (const end of [-1,1]) {
-      for (let i=0;i<(low?1:3);i++) {
-        caps.top(f,end*(w/2-.06-rand()*.18),0,(rand()-.5)*d,.3+rand()*.4,.25+rand()*.4,.03+rand()*.03,{step:.3})
-      }
-    }
-  }
 
   // Snow banked against every footing. The wind comes from the north-west, so those
-  // walls carry deeper drifts. Nobody collides with a drift: it stays ankle deep.
+  // walls carry deeper drifts. Nobody collides with a drift: it is shin deep at most.
   function windrow(f,width,scale,lee) {
-    caps.bank(f,width,.15*scale*lee,.44*scale*lee,low?.9:.52)
+    caps.bank(f,width,.26*scale*lee,.68*scale*lee,low?.9:.52)
   }
   for (const b of boxes) {
     if (!['lodge','curb','spruce','bin','panel'].includes(b.kind)) continue
@@ -42,7 +23,7 @@ export function dressStation(frame, loc, low, lights = [], caps) {
       const x=b.x+nx*b.w*.5, z=b.z+nz*b.d*.5
       if (Math.abs(x)>36.01 || Math.abs(z)>36.01) continue
       const f=frame(x,z,nx,nz), width=nx?b.d:b.w
-      windrow(f,width,b.kind==='bin' ? .43 : b.kind==='panel' ? .64 : b.kind==='curb' ? .86 : 1, nx===-1 || nz===-1 ? 1.45 : .9)
+      windrow(f,width,b.kind==='bin' ? .8 : b.kind==='panel' ? .64 : b.kind==='curb' ? .86 : 1, nx===-1 || nz===-1 ? 1.45 : .9)
       if (b.kind==='lodge' && !low) {
         f.face(0,b.h-.8,.113,width-.21,1.41,white,'weather',loc.sleet)
         f.face(0,2.32,.12,width-.23,1.04,white,'weather',loc.sleet)
@@ -50,12 +31,11 @@ export function dressStation(frame, loc, low, lights = [], caps) {
     }
   }
 
-  duckboard(-3.23,8.38,3.1,1.2)
-  duckboard(4.46,8.38,3.1,1.2)
-  duckboard(20.7,1.15,2.9,1.2)
-  duckboard(25.6,-19.13,3,1.25)
-  duckboard(13.15,-10.5,2.9,1.15,-Math.PI/2)
-  duckboard(-22.15,22.32,2.6,1.15)
+  // Slush and cinders tracked out of each door.
+  for (const [x,z,w,d,yaw=0] of [[-3.23,8.38,3.1,1.2],[4.46,8.38,3.1,1.2],[20.7,1.15,2.9,1.2],[25.6,-19.13,3,1.25],
+    [13.15,-10.5,2.9,1.15,-Math.PI/2],[-22.15,22.32,2.6,1.15]]) {
+    frame(x,z,Math.sin(yaw),Math.cos(yaw)).top(0,.006,0,w+.5,d+.6,white,'weather',loc.scuff)
+  }
 
   // A swan-neck wall lamp with an enamel shade.
   function fixture(f,u,y) {

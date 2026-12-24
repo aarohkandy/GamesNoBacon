@@ -19,14 +19,19 @@ const HANDS = {
   'flight-deck': { rim: 0xb8ccff, rimDir: [-.2, 1, -.6], fill: 0x34446e, fillLevel: .25 },
   'port-meridian': { rim: 0xff2a1a, rimDir: [1, .25, -.5], fill: 0x4a6080, fillLevel: .3 },
 }
+// a thin edge, not a second key
+const RIM = 1.9
 const DEFAULT = { rim: 0x9db6e8, rimDir: [-1, .8, -.4], fill: 0x3a4460, fillLevel: .22 }
+
+const WHITE = new THREE.Color(0xffffff)
 
 export function createHandLight(overlay) {
   const sky = new THREE.HemisphereLight(0x8fa0c4, 0x2a1c14, .25)
-  const rim = new THREE.DirectionalLight(DEFAULT.rim, 2.4)
+  const rim = new THREE.DirectionalLight(DEFAULT.rim, RIM)
   const fill = new THREE.DirectionalLight(DEFAULT.fill, DEFAULT.fillLevel)
   const near = new THREE.DirectionalLight(0xffc084, 0)
-  fill.position.set(.7, .1, .7)
+  near.position.set(.3, .6, -1)
+  fill.position.set(.2, .5, 1) // from beside your own face, so the backs are never black
   overlay.add(sky, rim, fill, near)
   const want = { rim: new THREE.Color(), fill: new THREE.Color(), rimDir: new THREE.Vector3(), fillLevel: 0 }
   const lampDir = new THREE.Vector3(), lampTint = new THREE.Color(), toLamp = new THREE.Vector3()
@@ -34,11 +39,12 @@ export function createHandLight(overlay) {
 
   function show(mood, { woken = false } = {}) {
     const hands = { ...DEFAULT, ...(HANDS[lampState.place] || {}), ...(mood?.hands || {}) }
-    want.rim.set(hands.rim)
-    want.fill.set(hands.fill)
+    want.rim.set(hands.rim).lerp(WHITE, .25)
+    // skin stays skin: the place's colour is mostly in the rim
+    want.fill.set(hands.fill).lerp(WHITE, .3)
     want.rimDir.fromArray(hands.rimDir).normalize()
     // Its own lamp lit, the place gives a little more back.
-    want.fillLevel = hands.fillLevel * (woken ? 1.5 : 1)
+    want.fillLevel = hands.fillLevel * (woken ? 3.2 : 2.4)
     given = mood
   }
 
@@ -69,12 +75,12 @@ export function createHandLight(overlay) {
       near.position.lerp(lampDir, k).normalize()
       near.color.lerp(lampTint, k)
     }
-    near.intensity += (Math.min(1.4, best * .9) - near.intensity) * k
+    near.intensity += (Math.min(1.5, .15 + best * 1.1) - near.intensity) * k
     // In a burst the hands go to silhouette against their own light.
     const burst = Math.max(ember.boost || 0, ember.flash || 0)
-    rim.intensity = 2.4 * (1 - .5 * burst)
+    rim.intensity = RIM * (1 - .5 * burst)
     fill.intensity += (want.fillLevel * (1 + 1.6 * (ember.flash || 0)) - fill.intensity) * Math.min(1, k * 8)
-    overlay.environmentIntensity = .05
+    overlay.environmentIntensity = .14
   }
 
   show()

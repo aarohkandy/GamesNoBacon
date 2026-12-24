@@ -27,5 +27,23 @@ export const LANDMARKS = Object.freeze(NIGHTS.flatMap((ids, night) =>
 const KNOWN = new Set([...NIGHTS.flat(), ...Object.values(QUICK_LANDMARKS).flat()])
 export const knownLandmark = id => KNOWN.has(id)
 
+// Where a person is first looking: at the thing over the night, from the side he starts on.
+// look: [yaw, pitch, start]. Yaw 0 is north, positive turns left (west); pitch stays at or
+// under .09 so the ground ahead is in view. `start` is which of the side's five starts he
+// takes when the first cannot see it. Bots keep their own. The map's owner tunes these.
+export const LOOKS = Object.freeze({
+  searchlight: { a: [0, .05] },
+  'tram-9': { b: [1.44, .09, 3] },
+  balloon: { a: [-.04, .09] },
+  flares: { b: [2.85, .09, 3] },
+  'boat-hung': { a: [0, .09] },
+  'troop-train': { b: [3.07, .09, 4] },
+  'fallen-face': { a: [-.06, .09] },
+  'big-banner': { a: [.14, .09], b: [2.69, .09, 3] },
+  'red-eight': { a: [1.21, .09, 3], b: [2.26, .09, 1] },
+  'mail-plane': { a: [-.3, .09], b: [3.06, .09, 4] }
+})
+export const lookFor = (ids, team) => LOOKS[ids?.[0]]?.[team] ?? null
+
 /** The ids standing on night `index`. */
 export const landmarksFor = (save, index = save.match) => [...NIGHTS[index] ?? []]

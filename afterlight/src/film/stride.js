@@ -3,14 +3,21 @@
 import * as T from 'three';
 
 const HANG = .355; // from the lantern's feet to the top of its wire handle
-const ARM = .585; // from the shoulder down to the palm of a hanging arm
+const ARM = .55; // from the shoulder down to the palm, the elbow a little bent
 const WIRE = .25; // from the hand to the weight that swings
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp, Y = new T.Vector3(0, 1, 0);
 
 export function createStride(actor, lantern) {
   const {person, root} = actor;
   const flame = /** @type {any} */ (lantern.children.find(o => /** @type {any} */ (o).isPointLight));
-  const lit = flame && [flame.intensity, flame.distance];
+  const lit = flame && [flame.intensity, flame.distance, flame.decay];
+  // a lit lantern's panes glow (the model's own are black); only the colour changes, nothing compiles
+  const panes = [];
+  lantern.traverse(o => {
+    const m = /** @type {any} */ (o).material;
+    if (m?.emissive && /glass/i.test(m.name) && !panes.some(p => p[0] === m)) panes.push([m, m.emissive.clone(), m.emissiveIntensity]);
+  });
+  for (const [m] of panes) m.emissive.set(0xff9a3d);
   // where the hand is asked to be: straight down, palm to her own thigh
   const hand = {position:new T.Vector3(), along:new T.Vector3(0, -1, 0), palm:new T.Vector3()};
   const palm = new T.Object3D(), left = new T.Vector3(), right = new T.Vector3();
@@ -93,8 +100,12 @@ export function createStride(actor, lantern) {
       hand.palm.set(cos, 0, -sin);
       if (flame) {
         burn += dt;
-        flame.intensity = 2.2 * (1 + .05 * Math.sin(burn * 11) + .03 * Math.sin(burn * 27));
+        const flicker = 1 + .05 * Math.sin(burn * 11) + .03 * Math.sin(burn * 27);
+        // a soft fall: the coat is a hand's width away and the ground half a metre
+        flame.decay = 1.2;
         flame.distance = 3.4;
+        flame.intensity = .55 * flicker;
+        for (const [m] of panes) m.emissiveIntensity = .7 * flicker;
       }
     },
     /** Put the lantern back where it stood and give her the arm again. */
@@ -104,7 +115,8 @@ export function createStride(actor, lantern) {
       root.rotation.x = root.rotation.z = 0;
       if (lantern.userData.rest) lantern.position.copy(lantern.userData.rest);
       lantern.quaternion.identity();
-      if (flame) [flame.intensity, flame.distance] = lit;
+      if (flame) [flame.intensity, flame.distance, flame.decay] = lit;
+      for (const [m, colour, strength] of panes) { m.emissive.copy(colour); m.emissiveIntensity = strength; }
       actor.play('idle');
     },
   };

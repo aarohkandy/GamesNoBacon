@@ -24,14 +24,14 @@ const W_DOWN = () => ward(still([-.8, 5.2, .7], [-.85, 0, -.75]), still([-.8, 5,
 const W_HANDS = () => ward(still([.55, 1.2, -.62], [.6, .69, -1.4]), still([.56, 1.17, -.67], [.6, .69, -1.4]), 14, {lantern:true, hide:WARD_CAST});
 
 /** node id -> when -> move */
-// South Quay: the boat across the water; Sil by her lantern; back up the empty street from the flood.
+// South Quay: the boat across the water; Sil by her lantern; the laid table in the flood.
 // passing the laid table, low over the water
 const QUAY_TABLE = () => move(still([-2.7, 1.02, -9.9], [-.5, .8, -12.7]), still([-2.5, .98, -9.7], [-.45, .8, -12.7]), 17, 9, {through:true});
 // Sil far off at the rail, the table's lamp large in the near left
 const QUAY_SIL = () => move(still([.5, 1.2, -8.5], [-.5, 1.4, -27.7]), still([.4, 1.2, -9.2], [-.55, 1.42, -27.7]), 17, 9, {through:true});
-const QUAY_BACK = () => move(still([.3, .36, -17.4], [-.5, .85, -8]), still([.2, .42, -16.6], [-.5, .9, -8]), 30, 10, {through:true});
-// The Quince foredeck: the orchard from the bow.  The wheelhouse: through the rain on her glass.
-const DECK_ORCHARD = () => move(still([0, .8, -3.3], [0, 1.2, 1]), still([.15, .85, -3.1], [0, 1.2, 1]), 26, 10);
+// The Quince foredeck: the two of them.  The wheelhouse: through the rain on her glass.
+// the two of them in profile on the boat, the jar lamp over Sil, the saloon front behind
+const DECK_PAIR = () => move(still([.2, 1.5, -3.05], [0, 1.27, -.35]), still([.08, 1.48, -2.8], [.03, 1.29, -.35]), 30, 9, {through:true});
 const WHEEL_GLASS = () => move(still([1.1, 1.72, -4.1], [.3, 1.45, .4]), still([.85, 1.7, -3.9], [.3, 1.45, .4]), 17, 9, {through:true});
 // the wheel under their hands; her mouth at the radio
 // The pump house: the wheel over a small dark back; his hand on her red iron; the telephone, lamp behind the ear.
@@ -85,8 +85,7 @@ export const moves = {
   // the tag on our street's shelf, stamped OVERDUE (set.anchors.overdue)
   draw:{1:move(still([.55, 1.46, -3.3], [1.63, 1.39, -3.96]), still([.65, 1.45, -3.37], [1.63, 1.39, -3.96]), 10, 8)},
   wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 2:WH_ENGINE(), 3:WH_ROOM(1.5), 4:WH_MARA(3), 8:WH_HANDS(2)},
-  'pump-winter':{open:QUAY_BACK()}, 'ferry-current':{open:QUAY_BACK()}, 'ferry-breach':{open:QUAY_BACK()},
-  'ferry-entry':{open:DECK_ORCHARD()},
+  'ferry-entry':{open:DECK_PAIR()},
   little:{open:PUMP_WHEEL(), 0:PUMP_PHONE(), 2:PUMP_HAND(), 4:PUMP_HAND()},
   truth:{0:PUMP_WHEEL()}, silence:{0:PUMP_WHEEL()}, 'pump-wheel':{open:PUMP_WHEEL()},
   // the wheelhouse; wick's first two lines are on the quay (above, merged)
@@ -110,7 +109,12 @@ export const moves = {
     3:move(still([1.2, .62, 4.4], [.57, .5, 1.45]), still([1.12, .6, 4.05], [.52, .48, 1.2]), 28, 9, {bare:true}),
   },
   // the girl, at a child's height
-  rush:{1:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {bare:true, hide:['mara', 'sil']})},
+  rush:{
+    // the column of backs and lanterns climbing into the flood, over the heads at the gate
+    0:move(still([.45, 2.2, -1.6], [.25, 2.85, -8.5]), still([.42, 2.2, -2], [.25, 2.9, -8.5]), 16, 9, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
+    // boots passing, from a step, the light above
+    2:move(still([.45, .5, -3.55], [.25, 1.9, -8]), still([.42, .55, -3.75], [.25, 2, -8]), 34, 8, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
+    1:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {bare:true, hide:['mara', 'sil']})},
   // up from her desk to every lantern she ever charged rent on, out of the window
   rent:{open:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
 };
@@ -122,25 +126,30 @@ export function moveFor(nodeId, when) {
 /**
  * Who a choice or a big line is about, where no hand-set move says (framing.js 'about': that face at three quarters,
  * on 50 mm, nobody's back across it). Cast ids: Voss is 'ines'. A choice with no entry is about whoever spoke
- * last who is not Mara. A line where Mara's own hands work (hold.js takes her out) shows the one she answers.
+ * last who is not Mara. {hold:true}: the one in the picture is not the speaker on purpose (Mara's own hands are
+ * at work, or the thing decided over is shown); a speaker-in-picture rule leaves these lines alone.
  */
+const not = on => ({on, hold:true});
 export const about = {
-  cables:{2:'sil'},
-  wake:{0:'sil'},
-  'spire-needle':{0:'ines', choice:'ines'},
-  'spire-case':{1:'ines'},
-  'spire-pledge':{1:'ines'},
-  signature:{0:'ines'},
-  'advance-tag':{4:'ines'},
+  cables:{2:not('sil')},
+  wake:{0:not('sil')},
+  // the gate wheel and the water (acts.js, drowning.js), and Mum's last words heard in the black after it
+  recording:{3:{hold:true}, 4:{hold:true}},
+  'spire-needle':{0:not('ines'), choice:'ines'},
+  'spire-case':{1:not('ines')},
+  'spire-pledge':{1:not('ines')},
+  signature:{0:not('ines')},
+  'advance-tag':{4:not('ines')},
   little:{4:'teo'},
-  'pump-breath':{1:'teo', 2:'teo', 3:'teo', choice:'teo'},
+  'pump-breath':{1:not('teo'), 2:'teo', 3:not('teo'), choice:'teo'},
   'pump-blue':{0:'teo'},
 };
 
 /** Whom the picture of a line (or of 'choice') is about, of those who are there. -> a cast id, or undefined. */
 export function whomOf(node, when, present) {
+  const entry = about[node.id]?.[when];
   const said = when === 'choice' ? (node.lines ?? []).map(line => speakerId(line[0])).reverse() : [];
-  return [about[node.id]?.[when], ...said].find(who => who && who !== 'mara' && present(who));
+  return [typeof entry === 'string' ? entry : entry?.on, ...said].find(who => who && who !== 'mara' && present(who));
 }
 
 import { castId } from '../story/stage.js';

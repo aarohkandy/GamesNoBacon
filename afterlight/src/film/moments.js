@@ -1,14 +1,14 @@
 // Where your own hand comes in, by scene and line. An action is a ring only where it is the thing the
 // scene is about: at most three a chapter on any path, never two of the same kind in a row, and every
-// ending has one on its last line. `shown(...)` is the same picture with no ring: her hand does it while
-// the line is said. A `prop` is held up and worked on (things.js; 'clasp' is another person's hand); the
-// others work on the set itself (acts.js). `without`/`hurt`: what the story says if somebody else had to
+// ending has one on its last line. `shown(...)` is two seconds of the thing itself, with no ring and no
+// hand. A `prop` lies under a lamp and is worked there (things.js; 'clasp' is another person's hand); the
+// others work on the set itself (acts.js). An arm is drawn only where its hand touches something real: the
+// gate wheel, the rope, another hand. `without`/`hurt`: what the story says if somebody else had to
 // do it, or if it went wrong. `steady`: a wheel that cannot fail, and stops moving at that share.
 
 /** Something of your own to work on. */
 // `anchor` names the real one in the set: the hand goes to that, and the prop is only for a set without it.
 const own = (kind, verb, prop, opts, more) => ({kind, verb, target:'hand', prop, ...(opts && {opts}), ...more});
-const look = (verb, prop, opts) => own('look', verb, prop, opts);
 const hold = (verb, prop, opts, more) => own('hold', verb, prop, opts, more);
 const let_ = (verb, prop, opts) => own('let', verb, prop, opts);
 const turn = (verb, prop, opts) => own('turn', verb, prop, opts);
@@ -24,7 +24,8 @@ const paper = sheetKind => ({kind:'look', verb:'Look', paper:sheetKind});
 
 export const MOMENTS = {
   // ---- the lane and the quay ----
-  'returns:1':[{kind:'hold', verb:'Open', target:'lantern', world:'shutter'}],
+  // the old man stays in the picture: it is his arms the lantern is in
+  'returns:1':[{kind:'hold', verb:'Open', target:'lantern', world:'shutter', keep:true}],
   'notebook:0':[shown(paper('order'))],
   'notebook:1':[shown(peel)],
   'notebook:2':[shown(hold('Button', 'coat'))],
@@ -35,36 +36,23 @@ export const MOMENTS = {
   'wick:1':[{kind:'catch', verb:'Catch', target:'line', world:'line', helper:'sil',
     hurt:'It hit the water. Sil threw again.', without:'Sil hooks the line to you herself.'}],
   'wick:2':[shown({kind:'turn', verb:'Plug', target:'engine', world:'plug'})],
-  'wick:4':[shown(hold('Answer', 'handset'))],
   // ---- the wheelhouse, and inside her mother ----
   'wick:5':[shown(paper('photo'))],
   'wick:6':[shown(paper('order'))],
   'recording:0':[shown({kind:'look', verb:'Look', target:'board'})],
   'recording:1':[shown({kind:'let', verb:'Hold', target:'wheel', world:'release'})],
   'recording:3':[{kind:'heavy', verb:'Turn', target:'wheel', world:'together', steady:.75}],
-  'sealed:0':[shown(hold('Answer', 'handset'))],
   'wake:0':[shown(hold('Speak', 'handset', undefined, {anchor:'radio'}))],
   // ---- the crossing ----
-  'home:2':[shown(hold('Take', 'handset'))],
   'uniform:0':[shown(sheet('Give', ['CITY REQUISITION', 'One launch, one night', 'M. VENN'], {move:'give'}))],
   'answer:0':[shown(hold('Speak', 'handset', undefined, {anchor:'radio'}))],
-  'quiet:0':[shown(hold('Hang', 'handset', {move:'hang'}))],
-  'static:1':[shown(hold('Call', 'handset'))],
-  'passage:1':[shown(turn('Steer', 'wheel', {wood:true}))],
-  'mooring:1':[shown(hold('Tie', 'rope', {coil:true}))],
   'cables:0':[{kind:'haul', verb:'Haul', target:'line', world:'line', helper:'sil',
     hurt:'The wire ran through your glove. Your palm is burnt.', without:'Sil takes the line and hauls it in herself.'}],
-  'cables:2':[shown(hold('Open', 'hand', {move:'raise'}))],
   // ---- the market stairs ----
-  'stairs:1':[shown(hold('Grip', 'rope', {hang:true}))],
-  'rush:2':[shown(clasp('Help', 'ines'))],
-  'line:2':[shown(hold('Take', 'parcel'))],
   'undertow:0':[clasp('Take', 'sil', {from:[-.5, 1.9]})],
   // ---- the pump room ----
   'little:1':[shown(hold('Speak', 'handset', undefined, {anchor:'radio'}))],
-  'little:3':[shown(hold('Hold', 'lantern', {move:'set', to:0}))],
   'truth:1':[{...hold('Knock', 'hand', {move:'knock', wall:true, grip:'fist'}), kind:'knock'}],
-  'silence:1':[shown(hold('Listen', 'handset'))],
   // ---- the store ----
   'archive:0':[shown(turn('Unlock', 'key', {move:'turn'}))],
   'advance-tag:0':[shown(sheet('Unhook', ['T. VENN', 'PUMPS', 'DUTY TONIGHT'], {move:'take'}))],
@@ -82,65 +70,44 @@ export const MOMENTS = {
   'signature:0':[shown(sign('Sign', 'KEY TAG', 'Holder of the key'))],
   'signature:2':[hold('Hang', 'key', {move:'hang'})],
   'refusal:0':[hold('Push', 'key', {move:'give'})],
-  'switch:1':[shown(hold('Listen', 'handset'))],
 
   // ---- the pumps ----
-  'pump-entry:2':[shown(hold('Offer', 'lantern', {move:'raise'}))],
   'pump-hands:0':[turn('Turn', 'lantern', {move:'turn', foot:true})],
-  'pump-strap:2':[shown(hold('Take', 'cup'))],
-  'pump-ways:1':[shown(turn('Grip', 'wheel'))],
-  'pump-draw:2':[turn('Crank', 'crank')],
   'pump-names:0':[shown(hold('Speak', 'mic', undefined, {anchor:'microphone'}))],
   'pump-names:2':[{...sheet('Strike', ['LIGHTS GIVEN', 'Lin, stair 4', 'Oke, stair 2', 'Sefa, stair 7'], {mark:'strike', row:1}), kind:'let'}],
   'pump-lot:3':[clasp('Steady', 'teo')],
-  'pump-hooks:0':[shown(hold('Count', 'hooks'))],
-  'pump-pilot:1':[shown(hold('Lift', 'lantern', {move:'raise'}))],
   'pump-pilot:2':[turn('Wind', 'crank')],
   'pump-lottery:1':[{...hold('Weigh', 'key', {move:'take'}), kind:'let'}],
-  'pump-lift:1':[shown(hold('Reach', 'hand', {grip:'open'}))],
-  'pump-lift:3':[{...hold('Grip', 'lever', {part:.2}, {anchor:'lever'}), kind:'let'}],
-  'pump-garden:2':[shown(hold('Listen', 'handset'))],
+  'pump-lift:3':[{...hold('Grip', 'lever', {part:.2}), kind:'let'}],
   'pump-sleepers:2':[hold('Flip', 'switch', {guard:true})],
   'pump-arcade:2':[shown(read('Trace', 'TWO ARROWS', 'DOCKS', 'BURIAL STEPS'))],
-  'pump-span:1':[shown(hold('Haul', 'rope'))],
   'pump-cage:0':[{...write('Chalk', 'THE CAGE', '109'), kind:'let'}],
   'pump-terraces:1':[shown(read('Read', 'BURIAL STEPS', 'row 1   VENN', 'row 2   LIN', 'row 3   OKE'))],
   'pump-tow:2':[{...hold('Haul', 'rope', {coil:true}), kind:'let'}],
   'pump-wheel:1':[turn('Crank', 'wheel')],
-  'pump-pit:0':[shown(hold('Lift', 'sandals'))],
   'pump-pit:2':[{...hold('Hold', 'sandals'), kind:'let'}],
-  'pump-marks:2':[shown(hold('Open', 'book'))],
-  'pump-hawser:1':[shown(hold('Touch', 'plant', {tub:true}))],
-  'pump-breath:1':[shown(clasp('Reach', 'teo'))],
-  'pump-breath:3':[{...hold('Grip', 'lever', {part:.2}, {anchor:'lever'}), kind:'let'}],
-  'pump-arrows:2':[{...sheet('Trace', ['TIDE MARKS', 'W   winter', 'S   summer'], {mark:'circle', row:0}), kind:'turn'}],
+  'pump-breath:3':[{...hold('Grip', 'lever', {part:.2}), kind:'turn'}],
+  'pump-arrows:2':[{...sheet('Trace', ['TIDE MARKS', 'W   winter', 'S   summer'], {mark:'circle', row:0}), kind:'let'}],
   'pump-pull:1':[{...hold('Haul', 'rope', {coil:true}), kind:'let'}],
   // ---- the tower ----
-  'spire-entry:1':[shown(look('Trace', 'jacks'))],
-  'spire-needle:0':[shown(hold('Grip', 'mic'))],
   'spire-jack:1':[shown(sheet('Mark', ['THE BAY', 'fever ward', 'the channel'], {mark:'circle', row:0}))],
   'spire-pledge:1':[shown(sheet('Lift', ['ORDER', 'OPEN THE SEA GATE', '', 'WITNESS: ______'], {move:'lift'}, 'look'))],
   'spire-case:1':[shown(hold('Speak', 'mic', undefined, {anchor:'microphone'}))],
-  'spire-calls:1':[own('hold', 'Write', 'glass', {words:['CROSSING', 'lights out', 'market shutters']})],
+  'spire-calls:1':[{...own('hold', 'Write', 'glass', {words:['CROSSING', 'lights out', 'market shutters']}), kind:'let'}],
   'spire-orders:2':[shown(read('Trace', 'THE FORK', 'HILL RESERVOIR', 'OUR STREET'))],
-  'spire-orders:4':[shown(hold('Take', 'mic', {move:'slide'}))],
   'spire-stay:0':[shown(read('Read', 'DIRECTOR’S COPY', 'OPEN THE GATE', 'tonight', 'VOSS'))],
   'spire-stay:2':[{...write('Copy', 'THE RED BOOK', 'from memory', 'two arrows', 'W and S'), kind:'turn'}],
   'spire-brother:1':[{...hold('Offer', 'mic', {move:'slide'}), kind:'let'}],
   'spire-claims:1':[{...write('Write', 'CLAIMS', 'name', 'next of kin', 'witness: M. VENN'), kind:'turn'}],
-  'spire-bells:1':[{...hold('Ring', 'bell'), world:'bell'}],
+  'spire-bells:1':[{...hold('Ring', 'bell'), world:'bell', kind:'turn'}],
   'spire-shutters:1':[shown(read('Look', 'EVACUATION', 'MARKET SQUARE', 'ARCADE', 'SALT PANS'))],
-  'spire-bridge:2':[{...clasp('Steady', 'sil'), kind:'let'}],
+  'spire-bridge:2':[{...clasp('Steady', 'sil'), kind:'turn'}],
   'spire-seal:2':[{...hold('Tap', 'spoon', {lock:true}), kind:'knock'}],
   'spire-reserve:1':[{...hold('Hold', 'lantern', {move:'set', to:.3}), kind:'let'}],
   'spire-office:0':[{...hold('Offer', 'mic', {move:'slide'}), kind:'let'}],
   'spire-office:3':[shown(read('Look', 'GATE BOARD', 'HILL', 'PUMPS', 'FERRY YARD'))],
   // ---- the ferries ----
-  'ferry-entry:0':[shown(hold('Touch', 'fruit', {of:'quince'}))],
-  'ferry-entry:2':[shown(hold('Grip', 'rope'))],
   'ferry-promise:3':[hold('Take', 'glove')],
-  'ferry-landings:1':[shown(hold('Listen', 'handset'))],
-  'ferry-baths:1':[shown(hold('Listen', 'handset'))],
   'ferry-bridge:2':[shown(read('Look', 'FOOTBRIDGE', 'the hole', 'customs steps', 'market'))],
   'ferry-nine:1':[shown(read('Read', 'DOCK NINE', 'PERSONS IN DEBT', '106'))],
   'ferry-nine:4':[{...hold('Shut', 'book', {shut:true}), kind:'let'}],
@@ -148,12 +115,11 @@ export const MOMENTS = {
   'ferry-roof:2':[{...hold('Signal', 'lantern', {move:'raise', lit:.8}), kind:'let'}],
   'ferry-ward:1':[{...hold('Hold', 'lantern', {move:'set', to:.3}), kind:'let'}],
   'ferry-gap:1':[{...hold('Take', 'lever', {brass:true, part:.55}), kind:'let'}],
-  'ferry-gap:2':[shown(clasp('Hold', 'sil'))],
   'ferry-customs:1':[{...sheet('Stamp', ['CITY BOND', 'bring them through', '', 'SIGNATORY'], {mark:'stamp'}), kind:'let'}],
   'ferry-arcade:1':[shown(read('Look', 'THE ARCADE', 'barrows', 'fish crane', 'railway'))],
-  'ferry-account:0':[{...hold('Open', 'book'), kind:'let'}],
+  'ferry-account:0':[{...hold('Open', 'book'), kind:'turn'}],
   'ferry-order:2':[shown(read('Count', 'MOORING ORDER', '11 SHIPS', 'sealed: VOSS'))],
-  'ferry-hatch:1':[{...hold('Tie', 'rope', {coil:true}), kind:'let'}],
+  'ferry-hatch:1':[{...hold('Tie', 'rope', {coil:true}), kind:'turn'}],
 
   // ---- endings: the last thing your own hand does ----
   'pump-ninety:2':[hold('Hold', 'lantern', {move:'dark', lit:.9})],
@@ -172,7 +138,6 @@ export const MOMENTS = {
   'pump-ice:2':[hold('Keep', 'sheet', {words:['THE MEN BELOW', 'Aron Lin', 'Sami Oke', 'Pieter Sefa', 'Joss Amari']})],
   'pump-bones:3':[turn('Sift', 'sieve')],
   'pump-waltz:4':[hold('Break', 'bread')],
-  'pump-hem:1':[shown(hold('Wash', 'cloth', {move:'wash', basin:true}))],
   'pump-hem:3':[hold('Take', 'cloth', {move:'unfold'})],
   'pump-mattresses:2':[hold('Hang', 'cloth', {move:'hang', line:true, color:0xbfb6a2})],
   'pump-socks:3':[hold('Give', 'socks')],
@@ -187,7 +152,7 @@ export const MOMENTS = {
   'spire-injunction:2':[sheet('Press', ['WITNESS', 'against the city', '', 'mark here'], {mark:'thumb'})],
   'spire-dismissed:2':[write('Write', '', 'Hill: dry.', 'Our street: under,', 'to the fourth floor.')],
   'spire-correction:1':[hold('Button', 'coat', {color:0x54606a})],
-  'spire-first-turn:2':[hold('Raise', 'hand', {move:'raise'})],
+  'spire-first-turn:2':[write('Write', 'WHO GAVE THE WORD', 'Teo Venn', 'and all of us')],
   'spire-window:2':[hold('Hold', 'cloth', {move:'unfold', color:0x7d2019, width:.3, height:.08})],
   'spire-voice:3':[write('Write', 'QUESTIONS', '1. Who was first?', '2. Who signed?')],
   'spire-homecoming:1':[hold('Take', 'bag', {lamp:true})],
@@ -203,15 +168,15 @@ export const MOMENTS = {
   'spire-eleven-yards:3':[hold('Take', 'key', {move:'take'})],
   'spire-triage:3':[sheet('Keep', ['THE LIST', '20 made the road', '4 machines'], {move:'take'})],
   'spire-lilies:2':[hold('Take', 'plant', {lily:true})],
-  'spire-impostor:2':[hold('Touch', 'hand', {pane:true})],
+  'spire-impostor:2':[hold('Hold', 'lantern', {move:'set', to:.3})],
   'spire-pears:3':[hold('Plant', 'plant', {tub:true})],
   'spire-ninety:2':[hold('Take', 'cup')],
   'spire-trickle:3':[hold('Take', 'lantern', {move:'raise', to:.35})],
   'spire-seconds:2':[hold('Set', 'lantern', {move:'set', lit:.8})],
-  'spire-caucus:2':[hold('Raise', 'hand', {move:'raise'})],
+  'spire-caucus:2':[sheet('Press', ['ONE VOTE', 'no one runs', 'the gates alone', 'mark here'], {mark:'thumb'})],
   'spire-office-hours:2':[sheet('Take', ['301', 'please wait'], {move:'take', wide:true})],
   'spire-successor:3':[write('Write', 'THE FERRY YARD', 'every name', 'every one')],
-  'ferry-count:2':[hold('Lift', 'cloth', {move:'unfold', color:0x6f6c66})],
+  'ferry-count:2':[hold('Set', 'lantern', {move:'set', to:.3})],
   'ferry-note:3':[clasp('Take', 'ines')],
   'ferry-beds:3':[clasp('Take', 'sil')],
   'ferry-tea:3':[sign('Sign', 'RECEIPT', 'one boat, lost', 'for her')],
@@ -233,9 +198,9 @@ export const MOMENTS = {
   'ferry-stay:2':[{...let_('Hold', 'glove'), kind:'hold'}],
   'ferry-deed:4':[hold('Catch', 'rope', {coil:true})],
   'ferry-eleven:3':[clasp('Take', 'ines')],
-  'ferry-spoon:3':[let_('Hold', 'spoon', {move:'drop'})],
+  'ferry-spoon:3':[{...let_('Hold', 'spoon', {move:'drop'}), kind:'hold'}],
   'ferry-forgery:3':[hold('Hang', 'handset', {move:'hang'})],
   'ferry-roots:2':[sheet('Post', ['SIL', 'care of', 'the hill'], {move:'lay', wide:true})],
-  'ferry-current:3':[hold('Open', 'hand', {move:'raise'})],
-  'ferry-breach:3':[turn('Coil', 'rope', {coil:true})],
+  'ferry-current:3':[write('Write', 'DRY HILL', 'baths open', 'no names')],
+  'ferry-breach:3':[{...turn('Coil', 'rope', {coil:true}), kind:'hold'}],
 };

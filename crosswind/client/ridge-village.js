@@ -1,6 +1,8 @@
 // The village across the valley from the lookout, 100 to 200 m off and built at
 // that size: farmhouses, barns, a church, an inn and the halt, gathered in
-// knots along the road that climbs the slope. One lit batch, one of smoke.
+// knots along the road that climbs the slope. From the station it is only snow on
+// roofs, smoke and lit windows, standing in the valley's mist: no trim, no shutters,
+// nothing with a hard edge to make it read as a model. One lit batch, one of smoke.
 import * as THREE from 'three'
 import { District } from './scenery-mesh.js'
 import { aerial } from './alpine-weather.js'
@@ -8,7 +10,6 @@ import { aerial } from './alpine-weather.js'
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // Window light is brighter than white, which the shader reads as self-lit.
 const lamp = [new THREE.Color(2.3, 1.1, .36), new THREE.Color(1.7, .76, .22), new THREE.Color(2.7, 1.55, .62), new THREE.Color(1.2, .5, .17)]
-const pane = [0x1c2836, 0x2a394a, 0x131b26]
 const snow = 0xdfe8f2, snowShade = 0xc2d0e2, soot = 0x2b2421, stone = 0x77716c
 // The lookout the village is composed for.
 const eye = v(-32, 1.6, 9)
@@ -42,7 +43,7 @@ const kinds = {
   shed: { w: 5, d: 4, h: 2.6, pitch: .55, wall: [0x43342a, 0x54412f], rows: 1, barn: true },
   inn: { w: 22, d: 10.5, h: 9.2, pitch: .62, wall: [0xbca883], rows: 3, chimneys: 3, shutters: true, dormers: 4 },
   halt: { w: 15, d: 6, h: 3.8, pitch: .42, wall: [0x8d5f45], rows: 1, chimneys: 2, canopy: true },
-  church: { w: 17, d: 8.4, h: 6.4, pitch: 1.05, wall: [0xc9c0ac], rows: 1, tall: true, tower: true }
+  church: { w: 17, d: 8.4, h: 6.4, pitch: .9, wall: [0x6f6a63], rows: 1, tall: true, tower: true }
 }
 
 function builder(mesh, x, y, z, yaw) {
@@ -114,10 +115,7 @@ function house(mesh, plot, ground, random, chimneys) {
       side.at(a - width / 2, up - height / 2, out), side.at(a + width / 2, up - height / 2, out),
       side.at(a + width / 2, up + height / 2, out), side.at(a - width / 2, up + height / 2, out), paint)
     if (k.barn) {
-      // Boarding and a wide hay door; a lantern only now and then.
-      for (let a = -side.span / 2 + .5; a < side.span / 2 - .3; a += 1.1) panel(a, (h + .75) / 2, .09, h - .8, .03, 0x221a16)
-      panel(side.span * .12, 1.7, 2.4, 2.4, .06, 0x281e19)
-      panel(side.span * .12, 1.7, .1, 2.4, .08, 0x58452f)
+      // A lantern only now and then.
       if (random() < .2) panel(-side.span * .3, 2, .55, .6, .07, lamp[3])
       continue
     }
@@ -128,32 +126,14 @@ function house(mesh, plot, ground, random, chimneys) {
         const a = ((col + .5) / columns - .5) * (side.span - .8) + (random() - .5) * .16
         const up = .9 + storey * (row + .52)
         const width = k.tall ? .95 : .9, height = k.tall ? storey * .64 : Math.min(1.25, storey * .52)
-        if (row === 0 && col === 1 && side.gable && !k.tall) {
-          panel(a, 1.55, 1.15, 2.15, .05, 0x251a14)
-          continue
-        }
-        const lit = random() < (row === 0 ? .46 : .3)
-        panel(a, up, width + .24, height + .24, .045, k.shutters || k.tall ? 0xd6ccb8 : 0x8a735a)
-        panel(a, up, width, height, .075, lit ? lamp[Math.floor(random() * lamp.length)] : pane[Math.floor(random() * pane.length)])
-        panel(a, up, .085, height, .1, 0x3a2a1e)
-        panel(a, up + height * .14, width, .08, .1, 0x3a2a1e)
-        panel(a, up - height / 2 - .17, width + .4, .14, .13, snow)
-        if (k.shutters) {
-          for (const way of [-1, 1]) panel(a + way * (width / 2 + .33), up, .34, height + .1, .06, kind === 'inn' ? 0x35503f : 0x51392b)
-        }
+        // Some windows burn; the rest are lost in the dark of the wall.
+        if (random() < (row === 0 ? .52 : .36)) panel(a, up, width, height, .075, lamp[Math.floor(random() * lamp.length)])
       }
     }
-    if (side.gable && rise > 2 && !k.tall) {
-      const lit = random() < .3
-      panel(0, h + rise * .34, .86, .9, .045, 0x8a735a)
-      panel(0, h + rise * .34, .66, .7, .07, lit ? lamp[1] : pane[1])
-    }
+    if (side.gable && rise > 2 && !k.tall && random() < .3) panel(0, h + rise * .34, .66, .7, .07, lamp[1])
     if (k.balcony && side.gable) {
       const up = .9 + storey
       b.quad(side.at(-side.span / 2, up, 0), side.at(side.span / 2, up, 0), side.at(side.span / 2, up, .95), side.at(-side.span / 2, up, .95), snow)
-      panel(0, up - .09, side.span, .18, .96, soot)
-      panel(0, up + .98, side.span, .12, .96, 0x3b2a1f)
-      for (let a = -side.span / 2 + .1; a <= side.span / 2; a += .44) panel(a, up + .48, .13, .94, .95, 0x4a3425)
     }
   }
   for (let i = 0; i < (k.dormers || 0); i++) {
@@ -163,9 +143,10 @@ function house(mesh, plot, ground, random, chimneys) {
       const front = way * (d / 2 - 1.1), up = h + Math.tan(k.pitch) * 1.1 + .2
       b.box(u - .7, u + .7, up, up + 1.35, Math.min(front, front - way * 1.6), Math.max(front, front - way * 1.6), wall)
       b.box(u - .9, u + .9, up + 1.35, up + 1.62, Math.min(front + way * .2, front - way * 2), Math.max(front + way * .2, front - way * 2), snow)
-      const lit = random() < .35
-      b.quad(b.p(u - .34, up + .28, front + way * .03), b.p(u + .34, up + .28, front + way * .03),
-        b.p(u + .34, up + 1.08, front + way * .03), b.p(u - .34, up + 1.08, front + way * .03), lit ? lamp[0] : pane[0])
+      if (random() < .35) {
+        b.quad(b.p(u - .34, up + .28, front + way * .03), b.p(u + .34, up + .28, front + way * .03),
+          b.p(u + .34, up + 1.08, front + way * .03), b.p(u - .34, up + 1.08, front + way * .03), lamp[0])
+      }
     }
   }
   for (let i = 0; i < (k.chimneys || 0); i++) {
@@ -188,22 +169,17 @@ function house(mesh, plot, ground, random, chimneys) {
   }
   if (k.tower) {
     const u = w / 2 + 2.1
-    b.box(u - 2.5, u + 2.5, low - floor - .7, 17, -2.5, 2.5, wall)
-    for (const up of [9.5, 16.6]) b.box(u - 2.72, u + 2.72, up, up + .35, -2.72, 2.72, snowShade)
+    b.box(u - 2.5, u + 2.5, low - floor - .7, 12.5, -2.5, 2.5, wall)
+    b.box(u - 2.72, u + 2.72, 12.5, 12.85, -2.72, 2.72, snowShade)
     for (const [du, dw] of [[2.53, 0], [0, 2.53], [0, -2.53]]) {
-      const thin = du ? [.04, .55] : [.55, .04]
-      b.box(u + du - thin[0], u + du + thin[0], 13.4, 15.5, dw - thin[1], dw + thin[1], 0x171a20)
       // The clock, lit from behind.
-      b.box(u + du - (du ? .05 : .8), u + du + (du ? .05 : .8), 10.6, 12.2, dw - (du ? .8 : .05), dw + (du ? .8 : .05), lamp[2])
+      b.box(u + du - (du ? .05 : .6), u + du + (du ? .05 : .6), 9.4, 10.6, dw - (du ? .6 : .05), dw + (du ? .6 : .05), lamp[3])
     }
-    // Onion-less alpine spire: a tall eight-sided slate cone.
-    const tip = b.p(u, 29, 0)
+    const tip = b.p(u, 19.5, 0)
     for (let i = 0; i < 8; i++) {
       const a0 = i / 8 * Math.PI * 2, a1 = (i + 1) / 8 * Math.PI * 2
-      mesh.triangle(b.p(u + Math.cos(a0) * 3.1, 17.3, Math.sin(a0) * 3.1), tip, b.p(u + Math.cos(a1) * 3.1, 17.3, Math.sin(a1) * 3.1), i % 2 ? 0x31414d : 0x3d5060)
+      mesh.triangle(b.p(u + Math.cos(a0) * 2.9, 12.8, Math.sin(a0) * 2.9), tip, b.p(u + Math.cos(a1) * 2.9, 12.8, Math.sin(a1) * 2.9), i % 2 ? snowShade : 0x2c3843)
     }
-    b.box(u - .07, u + .07, 28.6, 30.6, -.07, .07, 0x2a2a2a)
-    b.box(u - .07, u + .07, 29.7, 29.86, -.55, .55, 0x2a2a2a)
   }
 }
 
@@ -264,6 +240,15 @@ export function villageTrees(random) {
   return spots
 }
 
+// Snow mist lying in the valley: thickest low down and far off, so only what is high
+// or bright stands clear of it.
+export const valleyMist = `
+  float valleyMist(vec3 at) {
+    float far = 1. - exp(-max(0., distance(at, cameraPosition) - 55.) / 105.);
+    return far * (1. - .34 * smoothstep(-4., 22., at.y));
+  }
+`
+
 const villageMaterial = uniforms => new THREE.ShaderMaterial({
   name: 'Frostline / village at dusk',
   uniforms,
@@ -285,24 +270,26 @@ const villageMaterial = uniforms => new THREE.ShaderMaterial({
     varying vec3 tone;
     varying vec3 facing;
     uniform vec3 mist;
-    uniform vec3 sunPosition;
-    uniform vec3 nightDim;
-    ${aerial}
+    uniform vec3 glowAt;
+    uniform vec3 sunLight;
+    uniform float nightMix;
+    uniform vec3 nightZenith;
+    uniform vec3 nightHorizon;
+    ${valleyMist}
     void main() {
       vec3 n = normalize(gl_FrontFacing ? facing : -facing);
-      vec3 sun = normalize(sunPosition);
       vec3 colour;
-      if (tone.r > 1.) colour = tone * .9;
+      if (tone.r > 1.) colour = tone * .95;
       else {
-        vec3 sky = mix(vec3(.12, .14, .19), vec3(.26, .39, .63), .5 + .5 * n.y);
-        colour = tone * (sky + vec3(1.15, .55, .32) * max(0., dot(n, sun)));
-        // Walls are darkest under the eaves and pale where the snow throws light up.
-        colour *= 1. + .16 * sin(world.x * 1.7 + world.z * 2.3) * sin(world.y * 3.1);
+        // The night's own sky from above and its own low sun: snow takes both, and
+        // walls turned from them go nearly black, so a house is its roof and windows.
+        vec3 sky = mix(vec3(.17, .24, .4), mix(nightHorizon, nightZenith, .4) * 1.5, nightMix);
+        float up = .5 + .5 * n.y;
+        colour = tone * (sky * up * up * 1.4 + sunLight * .3 * max(0., dot(n, normalize(glowAt))));
       }
-      if (tone.r <= 1.) colour *= nightDim;
-      vec3 hazed = aerial(colour, world, mist, sun);
+      float veil = valleyMist(world);
       // Lit glass carries further through the air than a painted wall.
-      gl_FragColor = vec4(tone.r > 1. ? mix(hazed, colour, .45) : hazed, 1.);
+      gl_FragColor = vec4(mix(colour, mist * 1.12, veil * (tone.r > 1. ? .35 : 1.)), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }

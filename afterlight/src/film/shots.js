@@ -163,7 +163,7 @@ export function planShots(node, line, {set, cast, choosing = false}) {
   }
   // the line's own picture is the far end: any other face is back where Mara is
   const there = cast.length === 1 && away[cast[0]]?.set === set ? cast[0] : '';
-  return now.map(beat => {
+  const shots = now.map(beat => {
     let at = set, who = cast, {kind, on, second} = beat;
     if (node.id === 'returns' && line === 2 && beat.on !== 'memory') { at = 'lane'; who = ['mara', 'old_man']; }
     if (second && away[second]) { second = undefined; if (kind === 'two') kind = 'medium'; }
@@ -177,6 +177,24 @@ export function planShots(node, line, {set, cast, choosing = false}) {
     }
     return {...beat, kind, on, second, set:at, cast:who};
   });
+  return choosing ? shots : withSpeaker(shots, caller, {away, set, cast, line});
+}
+
+// ---- the speaker is in the picture ----
+// A picture of a thing on a spoken line is a short one (`brief`: two seconds at most, film.js) and the picture
+// after it is the speaker's (`auto`); over a telephone or a radio, the listener's with the set the voice comes out of.
+const WHOLE = new Set(['two', 'wide', 'long', 'crane', 'dawn']);
+const ofThing = shot => shot.on !== 'memory' && !WHOLE.has(shot.kind) && !isPerson(shot.on);
+function withSpeaker(shots, who, {away, set, cast, line}) {
+  if (!who || !isPerson(who) || !shots.some(ofThing)) return shots;
+  const things = shots.filter(ofThing), others = shots.filter(shot => !ofThing(shot));
+  const here = !away[who] || away[who].set === set;
+  const listener = cast.find(id => id === 'mara' && id !== who) ?? cast.find(id => id !== who);
+  const follow = shot => ({...shot, when:line, kind:here ? 'cu' : 'two', on:here ? who : THING[away[who].by] ?? listener ?? who,
+    second:undefined, people:[], note:'', secs:0, set, cast:here && !cast.includes(who) ? [...cast, who] : cast, auto:true});
+  const out = [];
+  for (const thing of things) out.push({...thing, brief:true}, others.shift() ?? follow(thing));
+  return [...out, ...others];
 }
 
 // ---- the whole answer for one line: the place, and who is in it ----
@@ -199,4 +217,15 @@ export function stageAt(node, line, art = '', {title = false, pov = false} = {})
   const base = row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
   // the kitchen is seen through her eyes
   return {set, cast:set === 'kitchen' ? [] : peopleIn(node, set, base, art), row, moved:Boolean(moved)};
+}
+
+const LEADS = new Set(['mara', 'sil', 'teo', 'voss', 'ines', 'oda', 'mum', 'old_man']);
+/** A walk-on's name on a set marks where their head is looked for (sets/city-stage.js), not where they stand:
+    stood on it they hang in the air over their own silent double, so they take the double's ground and place.
+    `at` is the mark, `walkOns` the set's doubles. -> the height to stand at, and the doubles to put away. */
+export function footing(who, at, walkOns, floor) {
+  if (LEADS.has(who)) return {y:at.y, doubles:[]};
+  const doubles = walkOns.filter(o => Math.hypot(o.position.x - at.x, o.position.z - at.z) < .6);
+  const ground = doubles[0]?.position.y ?? floor;
+  return at.y - ground > .8 ? {y:ground, doubles} : {y:at.y, doubles:[]};
 }

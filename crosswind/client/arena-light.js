@@ -85,6 +85,7 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     id: 'lantern-' + (i + 1), kind: 'lantern', at: Array.isArray(p) ? p : [p.x, p.y, p.z]
   })))
   const grid = sky ? lampGrid(lanterns, [], visible) : null
+  grid?.hands(overlay)
   const lantern = () => (night.row?.lampLevel ?? (night.row?.probe ? 1 : 0))
   let extra = 0
   const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])

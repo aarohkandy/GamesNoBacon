@@ -53,10 +53,10 @@ function translucent(material, glow) {
           // Amber through the flesh; only where skin is thinnest does it come out red.
           float through = exp(-max(depth, .28) * 1.9);
           vec3 hue = mix(vec3(1., .5, .16), vec3(1., .16, .04), smoothstep(.6, .92, thin));
-          totalEmissiveRadiance += glowK[i] * grain * through * hue * .9;
+          totalEmissiveRadiance += glowK[i] * grain * through * hue * .5;
           // a small hot core, amber-white, where the flesh lies closest to the light
-          float core = smoothstep(.042, .012, d) * (1. - .8 * bone) * mix(.5, 1., thin);
-          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(1.1, .78, .4);
+          float core = smoothstep(.028, .006, d) * (1. - .8 * bone) * mix(.5, 1., thin);
+          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(.62, .38, .14);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // What is lit from inside stops reading as lit from outside.
@@ -389,7 +389,7 @@ export function createViewModel(camera, source) {
       const lit = glow.glowK.value[i]
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))
-      hand.light.intensity = lit * .03
+      hand.light.intensity = lit * lit * .012
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
       else if (!strongest && i) ember.at.copy(heart)
     }

@@ -718,10 +718,10 @@ function streets(boxes, ground) {
   for (const p of perches(boxes, { height: [.9, 2.3], every: 4.5, chance: .75, seed: 5 }).slice(0, 140)) items.push({ kind: KIND.letter, ...p, size: pick(.3, .45), aspect: 1.3 })
   for (const c of lowSolids(boxes).slice(0, 70)) {
     items.push({ kind: KIND.letter, x: c.x + pick(-.3, .3) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.3, .3) * c.d, size: pick(.3, .4), turn: random() * 6.28, aspect: 1.3 })
-    items.push({ kind: KIND.splinter, x: c.x + pick(-.4, .4) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.4, .4) * c.d, size: pick(.5, 1), turn: random() * 6.28, aspect: 3 })
+    items.push({ kind: KIND.splinter, x: c.x + pick(-.4, .4) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.4, .4) * c.d, size: pick(.22, .38), turn: random() * 6.28, aspect: 2.6 })
   }
   for (const [i, p] of groundSpots({ boxes, ground, count: 330, seed: 31, west: -35 }).entries()) {
-    items.push(i % 3 ? { kind: KIND.letter, ...p, y: p.y + .03, size: pick(.28, .42), turn: random() * 6.28, aspect: 1.3 } : { kind: KIND.splinter, ...p, y: p.y + .03, size: pick(.5, 1.2), turn: random() * 6.28, aspect: 3 })
+    items.push(i % 3 ? { kind: KIND.letter, ...p, y: p.y + .03, size: pick(.28, .42), turn: random() * 6.28, aspect: 1.3 } : { kind: KIND.splinter, ...p, y: p.y + .03, size: pick(.22, .4), turn: random() * 6.28, aspect: 2.6 })
   }
   return items
 }

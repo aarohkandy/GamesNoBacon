@@ -386,7 +386,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
     rod('trim', [x, y, z], [x, cy + .17, z], .004, 0x56524a, 3)
     for (const h of [.17, -.17]) add('trim', new T.CylinderGeometry(.065, .065, .035, 10).translate(x, cy + h, z), 0x1c1612)
     for (const h of [-.1, -.035, .035, .1]) add('trim', new T.TorusGeometry(.149*Math.sqrt(1 - (h/.18)**2), .0045, 3, 16).rotateX(Math.PI/2).translate(x, cy + h, z), 0x50242e)
-    rod('trim', [x, cy - .18, z], [x, cy - .3, z], .008, 0x6a2838, 3)
+    rod('trim', [x, cy - .18, z], [x, cy - .24, z], .008, 0x6a2838, 3)
     glow(new T.SphereGeometry(.15, 14, 10).scale(1, 1.15, 1).translate(x, cy, z), 'orchid-row', [.085, .02, .04], [1.5, .2, .48])
   }
 

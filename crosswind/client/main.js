@@ -326,7 +326,12 @@ function cue(e, view) {
       return audio.play('step', { ...sound, at, wall: 1 })
     }
     if (!distant) renderer.shot(e, local)
-    audio.play('fire', { gun: e.gun, ...sound })
+    // Walls muffle a report; a round that hit nobody is heard striking where it went.
+    const where = distant ? { wall: 1 } : {
+      at: local ? undefined : [e.x, e.y, e.z], to: e.tx == null ? undefined : [e.tx, e.ty, e.tz], hit: !!e.hit,
+      wall: local || visible(view.x, view.z, e.x, e.z) ? 0 : 1
+    }
+    audio.play('fire', { gun: e.gun, ...sound, ...where })
     if (e.hit === myId) {
       const blow = game.events.find(h => h.type === 'hit' && h.id === myId && h.by === e.id)
       hitfx.hurt(distant ? e.bearing : bearingTo(view, e), view.yaw, blow?.strength)

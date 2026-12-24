@@ -98,12 +98,21 @@ export function buildArena(scene, quality = 'high') {
         }
       }
     }
-    bridge.solid(0,y - .14,0,1.32,.137,.44,dark,'metal')
-    bridge.solid(0,y - .23,0,1.19,.047,.36,0xffedc5,'glow')
-    if (!low) {
-      for (const u of [-.54,-.18,.18,.54]) bridge.solid(u,y-.245,0,.026,.046,.386,dark,'metal')
-      for (const side of [-1,1]) bridge.solid(0,y-.22,side*.19,1.24,.068,.033,0xab8454,'metal')
+    // One shaded lamp on a drop rod from the crown of the vault: green enamel outside, the bulb and the
+    // white inside of the shade lit. The lamp grid lights the brick above it and the setts below.
+    bridge.solid(0,y - .2,0,.034,.4,.034,dark,'metal')
+    bridge.solid(0,y - .43,0,.11,.06,.11,dark,'metal')
+    const shade = (top, bottom, drop) => {
+      const at = (k, r, yy) => bridge.p(Math.sin(k / 8 * Math.PI * 2) * r, yy, Math.cos(k / 8 * Math.PI * 2) * r)
+      for (let k = 0; k < 8; k++) {
+        bridge.quad('metal',0x2f4a3c,at(k,top,y - .46),at(k + 1,top,y - .46),at(k + 1,bottom,y - .46 - drop),at(k,bottom,y - .46 - drop))
+        bridge.quad('glow',0xffedc5,at(k,top,y - .47),at(k,bottom,y - .47 - drop),at(k + 1,bottom,y - .47 - drop),at(k + 1,top,y - .47))
+      }
     }
+    shade(.06,.27,.22)
+    bridge.solid(0,y - .62,0,.1,.1,.1,0xfff2d0,'glow')
+    bridge.solid(0,y - .69,0,.07,.04,.07,0x8a6a2c,'metal')
+    build3.lamps.push(bridge.p(0,y - .66,0))
     bridge.top(0,.009,0,w,d,0xd1c1a8,'paving')
     bridge.top(0,.017,0,Math.min(3.35,w-.62),Math.min(2.44,d-.25),0xffd5a7,'lightPool',loc.light)
     for (const sign of [-1,1]) bridge.top(sign*(w/2-.26),.012,0,.19,d,0xa76543,'stone')
@@ -143,7 +152,9 @@ export function buildArena(scene, quality = 'high') {
   }
   function mark(f, tile, u, y, v, w, h) {
     const [l, bottom, r, , , top] = grime.loc[tile]
-    f.face(u, y, v, w, h, 0xffffff, 'grime', rnd() < .5 ? [r, bottom, l, bottom, l, top, r, top] : [l, bottom, r, bottom, r, top, l, top])
+    // Stains may be turned over for variety; lettering never is.
+    const turn = rnd() < .5 && tile !== 'bonded' && tile !== 'dock'
+    f.face(u, y, v, w, h, 0xffffff, 'grime', turn ? [r, bottom, l, bottom, l, top, r, top] : [l, bottom, r, bottom, r, top, l, top])
   }
   function partition(b) {
     const { x,z,w,d,h,tone } = b
@@ -211,7 +222,6 @@ export function buildArena(scene, quality = 'high') {
       build3.lantern(obs,side*1.68,2.494)
       obs.solid(side*1.68,2.76,.057,.035,.267,.044,0x3b4848,'metal')
     }
-    mark(obs, 'bonded', 0, .72, .02, 5.6, .62)
   }
   // The upper floor over the bonded store's passage.
   function upper({ x, z, w, d, h, y, tone }) {

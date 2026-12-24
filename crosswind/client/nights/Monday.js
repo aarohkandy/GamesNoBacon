@@ -12,7 +12,7 @@ import { perches, strew } from '../nights.js'
 // The beam never blinds: its whole cone stays above head height everywhere a player can stand
 // (tests/night-scenes.test.js). It rakes the avenue's house fronts and roof edges from side to side,
 // passing over everybody's head, and now and then lifts out over one side of town or the other.
-export const BEAM = { angle: .08, wide: 1.2, lift: .15, drum: 1.6 }
+export const BEAM = { angle: .065, wide: 1.2, lift: .15, drum: 1.6 }
 
 // A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
 export const row = { fog: [0x1b2c48, 20, 120], sky: [0x0a1730, 0x2b4468], key: [0x86a8e8, .55], lampLevel: .75, rain: 0, fires: [true, false, false] }
@@ -103,16 +103,18 @@ function lands(boxes, from, dir, reach) {
   return near
 }
 
-// The shaft itself, seen in the smoke and mist the whole way: a hard-edged cone of added light, from
-// the glass to wherever it lands. Depth tested, so houses cut it. One draw; a few noise lookups a pixel.
+// The shaft itself, seen in the smoke: a thin cone of added light from the glass to wherever it lands.
+// A narrow hot core, edges that melt into the sky, brightest at the lamp, smoke drifting through it in
+// bands, and gone before a house front it only passes. One draw; a few noise lookups a pixel.
 function shaft() {
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 40, 24, true).translate(0, .5, 0).rotateX(Math.PI / 2)
   const material = new THREE.ShaderMaterial({
-    uniforms: { reach: { value: 80 }, wide: { value: .05 }, mouth: { value: 1.2 }, seconds: { value: 0 }, glow: { value: new THREE.Color(0xcfe4ff) } },
+    uniforms: { reach: { value: 80 }, wide: { value: .05 }, mouth: { value: 1.05 }, seconds: { value: 0 }, glow: { value: new THREE.Color(0xcfe4ff) } },
     vertexShader: `
       uniform float reach, wide, mouth;
-      varying vec3 at, out_; varying float h;
+      varying vec3 at, out_, along; varying float h;
       void main() {
+        along = normalize(mat3(modelMatrix) * vec3(0., 0., 1.));
         h = position.z * reach;
         float r = mouth + h * wide;
         vec4 world = modelMatrix * vec4(position.xy * r, h, 1.);
@@ -122,7 +124,7 @@ function shaft() {
       }`,
     fragmentShader: `
       uniform float reach, seconds; uniform vec3 glow;
-      varying vec3 at, out_; varying float h;
+      varying vec3 at, out_, along; varying float h;
       float grain(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float smoke(vec3 p) {
         vec3 i = floor(p), f = fract(p);
@@ -131,18 +133,24 @@ function shaft() {
           mix(mix(grain(i + vec3(0, 0, 1)), grain(i + vec3(1, 0, 1)), f.x), mix(grain(i + vec3(0, 1, 1)), grain(i + 1.), f.x), f.y), f.z);
       }
       void main() {
-        // A hard edge, a body, and a hot core down the middle.
-        float through = abs(dot(normalize(out_), normalize(cameraPosition - at)));
-        float body = smoothstep(.02, .1, through) * (.22 + .3 * through + 2.8 * pow(through, 6.));
-        vec3 drift = vec3(.21, -.06, .13) * seconds;
-        float cloud = smoke(at * .17 + drift);
-        float mist = .2 + 1.7 * cloud * cloud + .7 * smoke(at * .65 - drift * 2.);
+        // One on the axis, nothing at the silhouette, however slanted the view: a soft body round a
+        // narrow core, a little thicker the more the eye looks along it.
+        vec3 eye = normalize(cameraPosition - at);
+        float slant = max(.2, length(eye - along * dot(eye, along)));
+        float through = min(1., abs(dot(normalize(out_), eye)) / slant);
+        float body = (.26 * pow(through, 2.5) + 1.15 * pow(through, 14.)) * min(1.7, 1. / slant);
+        float band = smoke(vec3(h * .23 - seconds * .6, at.y * .4, at.x * .4));
+        float wisp = smoke(at * .75 + vec3(.21, -.1, .13) * seconds);
+        float mist = .25 + 1.5 * band * band + .55 * wisp * wisp;
         // Denser where it crosses the columns over the brazier and the burnt car.
         vec2 lean = at.xz - vec2(.5, -.3) * (at.y - 3.) * .2;
         float column = exp(-dot(lean - vec2(-3.5, 19.55), lean - vec2(-3.5, 19.55)) / 9.) + exp(-dot(lean - vec2(3., -8.7), lean - vec2(3., -8.7)) / 9.);
-        mist += 1.6 * column * cloud;
-        float fade = (.45 + .55 * exp(-h / 34.)) * smoothstep(reach, reach * .92, h);
-        gl_FragColor = vec4(glow * body * mist * fade * .66, 1.);
+        mist += 1.6 * column * wisp;
+        float fade = (.14 + .86 * exp(-h / 27.)) * smoothstep(reach, reach * .8, h);
+        // It melts away beside the avenue's house fronts, except where it is about to strike one.
+        float clear = max(smoothstep(8.9, 6.4, abs(at.x)), smoothstep(14., 19., at.y));
+        if (reach < 129.) clear = max(clear, smoothstep(reach - 7., reach - 2., h));
+        gl_FragColor = vec4(glow * body * mist * fade * clear * .62, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -321,7 +329,7 @@ export function build(ctx) {
     to.setFromMatrixPosition(camera.matrixWorld).sub(glare.position)
     const distance = to.length()
     const facing = Math.max(0, to.divideScalar(distance).dot(dir))
-    glare.material.opacity = Math.min(1, .35 + 1.1 * facing ** 12) * Math.min(1, Math.max(.25, (distance - 8) / 40))
+    glare.material.opacity = Math.min(.8, .25 + .6 * facing ** 12) * Math.min(1, Math.max(.25, (distance - 8) / 40))
   }
   group.add(fork, head, glare, beam)
 
@@ -344,18 +352,19 @@ export function build(ctx) {
     head.lookAt(aim)
     fork.rotation.y = yaw
     glare.position.copy(LAMP).addScaledVector(dir, 1.5)
-    glare.scale.setScalar(14 + .5 * Math.sin(time * 23) * Math.sin(time * 7.3))
+    glare.scale.setScalar(10.5 + .4 * Math.sin(time * 23) * Math.sin(time * 7.3))
     beam.position.copy(LAMP).addScaledVector(dir, 1.1)
     beam.lookAt(aim)
     beam.material.uniforms.reach.value = lands(ctx.boxes, beam.position, dir, 130)
-    beam.material.uniforms.wide.value = Math.tan(BEAM.angle) * .7
+    beam.material.uniforms.wide.value = .033
     beam.material.uniforms.seconds.value = time
     const spot = ctx.lights.spot1
     spot.position.copy(LAMP).addScaledVector(dir, 1.3)
     spot.target.position.copy(aim)
     spot.color.set(0xcfe4ff)
-    Object.assign(spot, { intensity: 12000, distance: 130, decay: 2, angle: BEAM.angle, penumbra: .25 })
-    spot.userData.beam = .5
+    Object.assign(spot, { intensity: 20000, distance: 130, decay: 2, angle: BEAM.angle, penumbra: .12 })
+    // Its shaft is drawn here, so light's own cone of mist is left off for it.
+    spot.userData.beam = 0
     for (const man of men) man.update(step)
     // The clock creeps from five to nine up to nine over the first round (blackwater's hands).
     hands ??= { minute: ctx.b.find('Blackwater / clock minute'), hour: ctx.b.find('Blackwater / clock hour') }
@@ -363,8 +372,20 @@ export function build(ctx) {
     if (hands.minute) hands.minute.rotation.z = -(minutes % 60) / 60 * Math.PI * 2
     if (hands.hour) hands.hour.rotation.z = -(minutes % 720) / 720 * Math.PI * 2
   }
-  // The city's clock goes back to where it stood when the night is over.
+  // The Company has cut the city's power: the lamp behind the clock is out and the dial is only a pale
+  // face in the moon, so the searchlight is the one bright thing. All put back when the night is over.
+  let dials
   function shown(on) {
+    if (!dials) {
+      dials = []
+      ctx.b.find('Blackwater / clock face')?.traverse(mesh => {
+        if (!/dial$/.test(mesh.name)) return
+        const moonlit = mesh.material.clone()
+        moonlit.color.setRGB(.17, .22, .34)
+        dials.push({ mesh, lit: mesh.material, moonlit })
+      })
+    }
+    for (const d of dials) d.mesh.material = on ? d.moonlit : d.lit
     if (on || !hands) return
     if (hands.hour) hands.hour.rotation.z = 1.03
     if (hands.minute) hands.minute.rotation.z = -1.13

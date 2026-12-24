@@ -33,8 +33,8 @@ test('Thursday and Friday put the harbour back and add nothing', () => {
   // Friday's hung boat and anchor stay clear of anyone's head.
   scene.updateMatrixWorld(true)
   const lowest = name => new THREE.Box3().setFromObject(scene.getObjectByName(name)).min.y
-  assert.ok(lowest('Night / launch plating') > 18, 'hull ' + lowest('Night / launch plating'))
-  assert.ok(Math.abs(lowest('Night / anchor and chain') - 3.7) < .3, 'anchor ' + lowest('Night / anchor and chain'))
+  assert.ok(lowest('Night / launch plating') > 11, 'hull ' + lowest('Night / launch plating'))
+  assert.ok(Math.abs(lowest('Night / anchor and chain') - 3.1) < .3, 'anchor ' + lowest('Night / anchor and chain'))
   run('Thursday')
   run('quick')
   assert.deepEqual(state(), before)

@@ -221,9 +221,10 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
   // ---------------------------------------------------------------- the businesses
   const lantern = () => shared.lantern;
   /** the one lantern two people have their hands on */
-  function sharedThing(kind, other, up) {
+  // a thing is a child of whoever it is made on and is hidden with them: `holder` is who ends up with it
+  function sharedThing(kind, other, up, holder) {
     if (shared.thing) return shared.thing;
-    const thing = prop(kind), spot = out => between2(other, up + (thing.hangs ? .14 : 0), out);
+    const thing = (holder?.prop ?? prop)(kind), spot = out => between2(other, up + (thing.hangs ? .14 : 0), out);
     ticks.push(() => { spot(c); lay(thing.object, c.clone(), upright()); });
     shared.thing = {thing, spot};
     if (kind === 'lantern') shared.lantern = thing;
@@ -277,7 +278,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       const other = partner();
       if (!other) return;
       meet(other, .6);
-      const {thing, spot} = sharedThing('lantern', other, -.08);
+      // his to keep: she only lays her hands over his
+      const {thing, spot} = sharedThing('lantern', other, -.08, shared.hands.get(other));
       const p = v(), n = v();
       for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
         spot(p);
@@ -818,6 +820,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
   };
 
   Object.assign(self, {
+    prop,
     run(name, args, words) {
       axes();
       B[name]?.(args, words);

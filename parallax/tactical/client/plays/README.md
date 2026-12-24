@@ -38,7 +38,10 @@ Never dead-end, never punish somebody for doing what the screen said.
 | | |
 |---|---|
 | `crew` | the crew (crew.js): `members()`, `burst`, `give`, `lamps`, `reset` ... |
-| `spawn(type, x, z) -> id` | `crew.spawn`, at exactly that spot |
+| `spawn(type, x, z, {look, now, aim, tag, untouchable}) -> id` | `crew.spawn`, at exactly that spot. `look`: a named person ('child', 'oldman', 'nurse', 'prybar'...). `aim`: a point a thrower throws at while keeping their ground. `tag: 'glass'`: their lamp is stopped only by a palm within 14 degrees of them, otherwise you get a `glass` event. `untouchable`: light passes them |
+| `crew.tune(id, {aim, tag, untouchable})` | the same, on someone already there or still queued |
+| `crew.lure(id, x, z, speed)` | call it EVERY frame they should walk; stop calling and they stop. They do not find a way round things: give them a clear straight path |
+| `crew.ember(id)` | they go down with a coal in their hands and one `lit` event comes |
 | `meet(name, {x, z}, opts) -> person` | a named person (lamp-set.js PEOPLE; opts.pose 'lantern', 'cup', 'stand'). The director updates them; to move one call `person.move(x, z, face)`, set `person.x`, `.z`, `.speed`. Gone when the place is left. May be null |
 | `lamp(x, y, z, scale) -> {x, y, z, lamp, glass}` | a storm lantern in the street (y about .34 on the ground). Light it with `glass.emissiveIntensity` (.2 dim, 2.2 lit). Gone when the place is left |
 | `openSpot(here, fars?, swing?, high?) -> {x, z}` | a spot you can really see, in front of you |

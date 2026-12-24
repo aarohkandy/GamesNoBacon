@@ -1,14 +1,18 @@
 // The speed gate: loading time and every frame of a live match, on all three maps, in one command.
-//   node scripts/perf-live.js [--arena storm|cape|ridge] [--out DIR] [--vsync] [--cpu] [--warm] [--headed] [--overlay DIR]
+//   node scripts/perf-live.js [--arena storm|cape|ridge] [--nights Thursday,Sunday|none] [--full] [--out DIR] [--vsync]
+//                             [--cpu] [--warm] [--headed] [--overlay DIR]
 //   M3_VSYNC=1 python3 round2/leads/crosswind/gate.py m3 perf crosswind --no-build --timeout 600 --out DIR -- node scripts/perf-live.js --out DIR
 // --vsync (or M3_VSYNC=1) keeps the screen's 60 a second; without it the frame rate is uncapped and shows the headroom.
 // --cpu samples the JavaScript and names, for loading and for every frame over the limit, what ran in it.
 // --overlay DIR builds with the files in DIR (crosswind/client/x.js, kit/people/y.js) in place of the game's: a
 // change can be measured before it is made.
 // Real build, server and menu in Chrome at 1920x1080, medium quality, muted, no window unless --headed.
-// Each map: load on shaders nothing has cached (--warm to allow the cache), buy, every gun, hits, the
-// city's changes, the tram, a planted wire, death and spectating, round resets, the last round, then a
-// second match from the menu. Only the match server's state is nudged. Exit code 1 if a limit is broken.
+// Three campaign nights (opened from the title with an honest save), then the three quick maps. Each loads on
+// shaders nothing has cached (--warm to allow the cache), then plays buy, shooting, a hit, a round change, a
+// planted wire, death and spectating. --full plays the long match instead: every gun, the city's changes, the
+// tram, the last round and a second match from the menu. It ends with one table: loading time and the worst
+// frame of the first 15 s after it, of buying, of round changes and of death. Only the match server's state is
+// nudged. Exit code 1 if a limit is broken.
 import { build } from 'vite'
 import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,6 +27,7 @@ import { CHANGES } from '../shared/changes.js'
 import { sites as stormSites } from '../shared/storm.js'
 import { sites as capeSites } from '../shared/cape.js'
 import { sites as ridgeSites } from '../shared/ridge.js'
+import { MATCHES, SAVE_KEY, newSave, matchOptions } from '../shared/campaign.js'
 
 // Ready in 10 s; no frame over 100 ms after the start; 60 a second with headroom for a fanless M5:
 // uncapped, 19 frames in 20 inside 16.7 ms and the middle one inside 13; with vsync, at most 1 frame in 20
@@ -33,6 +38,22 @@ const sitesOf = { storm: stormSites, cape: capeSites, ridge: ridgeSites }
 const arg = (name, or) => { const i = process.argv.indexOf(name); return i < 0 ? or : process.argv[i + 1] }
 const flag = name => process.argv.includes(name)
 const arenas = arg('--arena') ? [arg('--arena')] : ['storm', 'cape', 'ridge']
+const full = flag('--full')
+const nights = arg('--nights', arg('--arena') || full ? 'none' : 'Thursday,Saturday,Sunday').split(',').filter(d => d !== 'none')
+// The week as it stands on the evening of night i: every night before it won, by the game's own rules.
+function weekBefore(i) {
+  let save = newSave()
+  for (let j = 0; j < i; j++) save = { ...save, match: j + 1, won: [...save.won, true], maskByMap: { ...save.maskByMap, [MATCHES[j].map]: matchOptions(save).mask } }
+  return { ...save, tutorial: 99 }
+}
+const runs = [
+  ...nights.map(day => {
+    const night = MATCHES.findIndex(m => m.day === day)
+    if (night < 0) throw new Error('No night called ' + day)
+    return { name: day, arena: MATCHES[night].map, night }
+  }),
+  ...arenas.map(arena => ({ name: arena, arena, night: null }))
+]
 const out = arg('--out')
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dist = mkdtempSync(join(tmpdir(), 'crosswind-live-'))
@@ -132,7 +153,8 @@ function stats(frames) {
     cpu: one(pick(sorted('cpu'), .5)), gpu: one(pick(sorted('gpu'), .5)), draws: pick(sorted('draws'), .5) }
 }
 
-async function match(page, arena) {
+async function match(page, { arena, night }) {
+  const long = full && night === null
   const wait = ms => page.waitForTimeout(ms * (slow > 1 ? 2 : 1))
   const tag = name => page.evaluate(name => { window.__log.tag = name }, name)
   const until = async (test, ms = 4000) => { for (const end = Date.now() + ms * slow; !test() && Date.now() < end;) await wait(50) }
@@ -149,7 +171,9 @@ async function match(page, arena) {
     await tag(label)
     const old = room
     room = null
-    await page.click('#play')
+    // A night is taken up from the title, as a player does it: the match starts after the loading screen.
+    if (night === null) await page.click('#play')
+    else { await page.click('#campaign'); await page.click('dialog.campaign[open] button.go') }
     await until(() => room, 6000)
     room ??= old
     await page.locator('#hud').waitFor({ state: 'visible', timeout: 30000 * slow })
@@ -182,12 +206,12 @@ async function match(page, arena) {
   await buy('r1')
   await live('r1')
   await tag('look around'); await spin()
-  for (const id of guns) { await tag('first shot ' + id); give(id); await wait(350); await shoot() }
+  for (const id of long ? guns : guns.slice(0, 1)) { await tag('first shot ' + id); give(id); await wait(350); await shoot() }
   await tag('hit'); give(guns.find(i => GEAR[i].mag > 10) || guns[0])
   for (let i = 0; i < 3; i++) { near(); await shoot() }
   await tag('got hurt'); { const e = foes().find(p => p.alive); if (e) { me().hp = 60; emit({ type: 'hit', id: me().id, by: e.id, team: me().team, strength: .3, head: false, kill: false, dx: 0, dz: 1 }); await wait(600); me().hp = 100000 } }
   await tag('kill'); { const e = near(); if (e) { e.hp = 1; await shoot(); await shoot() } await wait(600) }
-  for (const [i, c] of CHANGES[arena].entries()) {
+  for (const [i, c] of (long ? CHANGES[arena] : []).entries()) {
     const z = c.zone, t = c.trigger.shoot || c.trigger.hold
     await tag('go to ' + c.id)
     Object.assign(me(), { x: t.x + (t.x > 0 ? -5 : 5), z: t.z + 4, y: 0 }); await wait(500); await lookAt(t.x, t.z); await wait(700)
@@ -199,7 +223,7 @@ async function match(page, arena) {
     await wait(2500)
     await lookAt((z.minX + z.maxX) / 2, (z.minZ + z.maxZ) / 2); await wait(500)
   }
-  if (g().tram) {
+  if (long && g().tram) {
     await tag('tram')
     Object.assign(me(), { x: -8, z: 14, y: 0 }); await wait(400); await lookAt(.1, .5); await wait(700); await tag('tram move')
     g().tram.activatedBy = me().id; g().tram.moving = true; emit({ type: 'tram', id: me().id }); await wait(6500)
@@ -220,13 +244,15 @@ async function match(page, arena) {
   await tag('spectate'); for (let i = 0; i < 4; i++) { await page.mouse.down(); await page.mouse.up(); await wait(600) }
   g().device = null
   await reset('r2')
-  g().score.a = g().wins - 1; g().score.b = g().wins - 1
-  await live('last round'); await shoot(); await spin()
-  await reset('last round')
-  await wait(1500)
-  await tag('leave to menu'); await page.evaluate(() => document.getElementById('leave').click()); await wait(2000)
-  await join('second match')
-  await live('second match'); await spin(); give(guns[0]); await shoot(); await wait(1500)
+  if (long) {
+    g().score.a = g().wins - 1; g().score.b = g().wins - 1
+    await live('last round'); await shoot(); await spin()
+    await reset('last round')
+    await wait(1500)
+    await tag('leave to menu'); await page.evaluate(() => document.getElementById('leave').click()); await wait(2000)
+    await join('second match')
+    await live('second match'); await spin(); give(guns[0]); await shoot(); await wait(1500)
+  }
   await tag('done'); await wait(300)
 }
 
@@ -307,7 +333,8 @@ try {
       ...(vsync ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']),
       ...(mac ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
   })
-  for (const arena of arenas) {
+  for (const run of runs) {
+    const { name, arena, night } = run
     const load = loadavg()[0]
     const context = await browser.newContext({ viewport: { width: WIDE, height: HIGH }, deviceScaleFactor: 1 })
     const page = await context.newPage()
@@ -315,6 +342,7 @@ try {
     page.on('pageerror', err => errors.push(err.message))
     await page.addInitScript(() => localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'medium' })))
     await page.addInitScript(record, flag('--warm') ? '' : 'uCold' + Date.now())
+    if (night !== null) await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [SAVE_KEY, JSON.stringify(weekBefore(night))])
     let log, broke = '', ran = null
     const sampler = cpu && await context.newCDPSession(page)
     if (sampler) {
@@ -325,10 +353,10 @@ try {
     const beside = others()
     try {
       room = null
-      await page.goto('http://127.0.0.1:' + host.port + '/?arena=' + arena, { timeout: 90000 * slow, waitUntil: 'commit' })
+      await page.goto('http://127.0.0.1:' + host.port + '/?arena=' + arena + (night === null ? '' : '&mode=solo'), { timeout: 90000 * slow, waitUntil: 'commit' })
       await page.waitForFunction(() => window.__log?.ready, null, { timeout: 90000 * slow, polling: 100 })
       const atLoad = await page.evaluate(() => window.__log.links)
-      await match(page, arena).catch(err => { broke = err.message.split('\n')[0] })
+      await match(page, run).catch(err => { broke = err.message.split('\n')[0] })
       log = await page.evaluate(() => window.__log)
       log.linked = log.links - atLoad
     } catch (err) {
@@ -340,13 +368,13 @@ try {
       ran = reader((await sampler.send('Profiler.stop')).profile, synced)
     }
     await context.close()
-    if (!log?.ready) { say(`== ${arena}: did not load. ${broke} ${errors.join(' | ')}`); failures.push(arena + ': did not load'); continue }
+    if (!log?.ready) { say(`== ${name}: did not load. ${broke} ${errors.join(' | ')}`); failures.push(name + ': did not load'); continue }
     const readyS = log.ready / 1000
     // The menu and the buy screen are held at 30 a second by the game itself: stalls count there, rates do not.
     const play = log.frames.filter(f => !['menu', 'buy screen', 'leave to menu'].includes(f.tag))
     const all = stats(play), wide = stats(play.filter(f => f.draws > 300))
     const stalls = log.frames.filter(f => f.gap > LIMIT.frameMs)
-    say(`== ${arena}: ready in ${readyS.toFixed(1)} s | load average ${load.toFixed(1)} -> ${loadavg()[0].toFixed(1)} on ${cpus().length} cores | shaders linked after loading ${log.linked}`)
+    say(`== ${name}: ready in ${readyS.toFixed(1)} s | load average ${load.toFixed(1)} -> ${loadavg()[0].toFixed(1)} on ${cpus().length} cores | shaders linked after loading ${log.linked}`)
     say(`   graphics: ${log.card} | ${vsync ? 'vsync on' : 'uncapped'} | other automated browsers on the machine: ${beside} at the start, ${others()} at the end`)
     say('   loading steps (s): ' + log.steps.map(([name, at], i) => `${name} ${(((log.steps[i + 1]?.[1] ?? log.ready) - at) / 1000).toFixed(1)}`).join(', ') + `; first step at ${((log.steps[0]?.[1] ?? 0) / 1000).toFixed(1)}`)
     if (ran) for (const line of ran(0, log.ready, 25)) say(line)
@@ -365,22 +393,28 @@ try {
       const s = byTag[tagName] = stats(log.frames.filter(f => f.tag === tagName))
       say(`   ${tagName.padEnd(24)} ${String(s.n).padStart(6)} ${String(s.median).padStart(6)} ${String(s.p95).padStart(6)} ${String(s.max).padStart(6)}`)
     }
-    if (broke) { say('   the match did not run to its end: ' + broke); failures.push(arena + ': ' + broke) }
-    if (errors.length) { say('   page errors: ' + errors.join(' | ')); failures.push(arena + ': page error') }
-    if (readyS > LIMIT.loadS) failures.push(`${arena}: ready in ${readyS.toFixed(1)} s, limit ${LIMIT.loadS}`)
-    if (stalls.length) failures.push(`${arena}: ${stalls.length} frames over ${LIMIT.frameMs} ms, worst ${Math.max(...stalls.map(f => f.gap)).toFixed(0)}`)
+    if (broke) { say('   the match did not run to its end: ' + broke); failures.push(name + ': ' + broke) }
+    if (errors.length) { say('   page errors: ' + errors.join(' | ')); failures.push(name + ': page error') }
+    if (readyS > LIMIT.loadS) failures.push(`${name}: ready in ${readyS.toFixed(1)} s, limit ${LIMIT.loadS}`)
+    if (stalls.length) failures.push(`${name}: ${stalls.length} frames over ${LIMIT.frameMs} ms, worst ${Math.max(...stalls.map(f => f.gap)).toFixed(0)}`)
     const late = play.filter(f => f.gap > 20).length / (play.length || 1)
     say(`   frames later than 20 ms: ${(late * 100).toFixed(1)}%`)
     if (vsync) {
-      if (late > LIMIT.late) failures.push(`${arena}: ${(late * 100).toFixed(1)}% of frames late, limit ${LIMIT.late * 100}%`)
-      if (all.cpu > LIMIT.median || all.gpu > LIMIT.median) failures.push(`${arena}: middle frame takes ${all.cpu} ms of script, ${all.gpu} ms of graphics, limit ${LIMIT.median}`)
+      if (late > LIMIT.late) failures.push(`${name}: ${(late * 100).toFixed(1)}% of frames late, limit ${LIMIT.late * 100}%`)
+      if (all.cpu > LIMIT.median || all.gpu > LIMIT.median) failures.push(`${name}: middle frame takes ${all.cpu} ms of script, ${all.gpu} ms of graphics, limit ${LIMIT.median}`)
     } else {
-      if (all.median > LIMIT.median) failures.push(`${arena}: median ${all.median} ms, limit ${LIMIT.median}`)
-      if (all.p95 > LIMIT.p95) failures.push(`${arena}: p95 ${all.p95} ms, limit ${LIMIT.p95}`)
+      if (all.median > LIMIT.median) failures.push(`${name}: median ${all.median} ms, limit ${LIMIT.median}`)
+      if (all.p95 > LIMIT.p95) failures.push(`${name}: p95 ${all.p95} ms, limit ${LIMIT.p95}`)
     }
-    results[arena] = { readyS, linked: log.linked, card: log.card, vsync, late, play: all, wide, stalls, moments: byTag }
+    // The four moments the coordinator asks for, worst frame each.
+    const worst = test => Math.round(Math.max(0, ...log.frames.filter(test).map(f => f.gap)))
+    results[name] = { arena, night: night === null ? null : name, readyS, broke, first15: worst(f => f.at < log.ready + 15000),
+      buy: worst(f => /first buy$|^buy screen$/.test(f.tag)), change: worst(f => /(end|reset)$/.test(f.tag)), death: worst(f => f.tag === 'death'),
+      over: stalls.length, linked: log.linked, card: log.card, vsync, late, play: all, wide, stalls, moments: byTag }
     save()
   }
+  say('\nworst frame, ms        ready s  first 15 s     buy  round change   death   frames over ' + LIMIT.frameMs)
+  for (const [name, r] of Object.entries(results)) say(`${(name + ' (' + r.arena + ')').padEnd(22)} ${r.readyS.toFixed(1).padStart(7)} ${String(r.first15).padStart(11)} ${String(r.buy).padStart(7)} ${String(r.change).padStart(13)} ${String(r.death).padStart(7)} ${String(r.over).padStart(17)}${r.broke ? '   DID NOT FINISH: ' + r.broke : ''}`)
   if (!mac) say('SOFTWARE GRAPHICS: the times above say nothing about speed; only the Mac run counts.')
   say(failures.length ? 'FAIL\n  ' + failures.join('\n  ') : 'PASS: every limit held')
   process.exitCode = failures.length ? 1 : 0

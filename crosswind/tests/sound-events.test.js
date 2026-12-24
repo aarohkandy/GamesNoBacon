@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame } from '../shared/game.js'
 import { snapshot } from '../server/host.js'
+import { createAudio } from '../client/audio.js'
 
 function scene() {
   const g = createGame({ mode: 'lan', map: 'storm' })
@@ -116,4 +117,157 @@ test('simultaneous listeners hear the same cadence without new global events', (
   }
   assert.equal(count, 2)
   assert.deepEqual(g.events, [shot])
+})
+
+// The mixer itself, driven without a sound card: every source it starts is recorded with its file's name.
+function stubPage(t, { missing = () => false } = {}) {
+  const starts = []
+  const param = (value = 0) => ({
+    value,
+    setTargetAtTime(v) { this.value = v }, setValueAtTime(v) { this.value = v },
+    linearRampToValueAtTime(v) { this.value = v }, cancelScheduledValues() {}, setValueCurveAtTime() {}
+  })
+  class Node {
+    constructor() {
+      Object.assign(this, { gain: param(1), frequency: param(), Q: param(), pan: param(), playbackRate: param(1), delayTime: param(), positionX: param(), positionY: param(), positionZ: param() })
+      this.outputs = []
+    }
+    connect(node) { this.outputs.push(node); return node }
+    disconnect() {}
+  }
+  class Context {
+    currentTime = 0
+    state = 'running'
+    sampleRate = 8000
+    destination = new Node()
+    listener = {}
+    constructor() { this.listener = Object.fromEntries(['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'].map(k => [k, param()])) }
+    createGain() { return new Node() }
+    createBiquadFilter() { return new Node() }
+    createStereoPanner() { return new Node() }
+    createPanner() { return new Node() }
+    createConvolver() { return new Node() }
+    createDelay() { return new Node() }
+    createWaveShaper() { return new Node() }
+    createBuffer(channels, length, rate) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      return { duration: length / rate, getChannelData: c => data[c] }
+    }
+    createBufferSource() {
+      const node = new Node()
+      node.start = (at = 0, offset = 0) => starts.push({ name: node.buffer?.name, at, offset, node })
+      node.stop = () => {}
+      node.addEventListener = () => {}
+      return node
+    }
+    async decodeAudioData(name) { return { duration: 20, name } }
+    async resume() {}
+    async close() { this.state = 'closed' }
+  }
+  const before = { AudioContext: globalThis.AudioContext, location: globalThis.location, fetch: globalThis.fetch, warn: console.warn }
+  Object.assign(globalThis, {
+    AudioContext: Context,
+    location: { href: 'http://game.test/' },
+    fetch: async url => {
+      const file = String(url).split('/').pop()
+      const name = file.replace(/\.m4a$/, '')
+      return {
+        ok: !missing(name), status: 404,
+        arrayBuffer: async () => name,
+        json: async () => ({ bpm: 120, stems: {} })
+      }
+    }
+  })
+  console.warn = () => {}
+  t.after(() => {
+    console.warn = before.warn
+    for (const key of ['AudioContext', 'location', 'fetch']) {
+      if (before[key]) globalThis[key] = before[key]
+      else delete globalThis[key]
+    }
+  })
+  return starts
+}
+
+async function mixer(t, options, arena = 'storm') {
+  const starts = stubPage(t, options)
+  const audio = createAudio(arena)
+  t.after(() => audio.dispose())
+  await audio.unlock()
+  await audio.loaded
+  starts.length = 0
+  return { audio, starts, names: () => starts.map(s => s.name) }
+}
+
+test('your own shot is close take, action, tail and case, and no take comes twice in a row', async t => {
+  const { audio, names } = await mixer(t)
+  for (let i = 0; i < 20; i++) audio.play('fire', { gun: 'gust', distance: 0, pan: 0 })
+  const takes = names().filter(n => n.startsWith('gun_thompson_close'))
+  // Outdoors each shot also has its echo off the wall opposite: the same take, so count shots in pairs.
+  const shots = takes.filter((_, i) => i % 2 === 0)
+  assert.equal(shots.length, 20)
+  for (let i = 1; i < shots.length; i++) assert.notEqual(shots[i], shots[i - 1])
+  assert.equal(new Set(shots).size, 3)
+  for (const part of ['gun_thompson_dry', 'gun_thompson_tail']) assert.equal(names().filter(n => n === part).length, 20, part)
+  assert.equal(names().filter(n => n.startsWith('casing_')).length, 20)
+})
+
+test('a far gun is the distant recording and a wall muffles a near one', async t => {
+  const { audio, starts, names } = await mixer(t)
+  audio.play('fire', { gun: 'vector', distance: 6, pan: 0.4 })
+  assert.ok(names().some(n => n.startsWith('gun_carbine_close')))
+  assert.ok(!names().includes('gun_carbine_distant'))
+  const open = starts.find(s => s.name.startsWith('gun_carbine_close')).node.outputs[0]
+  starts.length = 0
+  audio.play('fire', { gun: 'vector', distance: 45, pan: 0.4 })
+  assert.deepEqual(names(), ['gun_carbine_distant'])
+  starts.length = 0
+  audio.play('fire', { gun: 'vector', distance: 6, pan: 0.4, wall: 1 })
+  const behind = starts.find(s => s.name.startsWith('gun_carbine_close')).node.outputs[0]
+  assert.ok(behind.frequency.value < 1000 && behind.frequency.value < open.frequency.value)
+})
+
+test('another man, hit, killed and fallen, is heard; the near miss and your own death too', async t => {
+  const { audio, names } = await mixer(t)
+  const cases = [['hit', {}, /impact_(wool|flesh)/], ['hit', { head: true }, /hit_badge/], ['kill', {}, /city_tram_bell/],
+    ['hurt', { strength: 0.5 }, /voice_man_hurt/], ['eliminated', {}, /voice_man_death/], ['struck', { kill: true, distance: 8 }, /voice_man_death/],
+    ['pass', { pan: 1 }, /nearmiss_crack/], ['bodyFall', { surface: 'puddle', distance: 4 }, /body_wet/], ['fall', { surface: 'wood' }, /body_wood/],
+    ['reload', { gun: 'prism' }, /gun_mosin_boltback/], ['planting', {}, /gun_mosin_round/], ['wireKey', { distance: 5 }, /gun_pistol_dry/],
+    ['change', { id: 'shutter', distance: 5 }, /impact_metal/]]
+  for (const [cue, opts, file] of cases) {
+    const n = names().length
+    audio.play(cue, opts)
+    assert.ok(names().slice(n).some(name => file.test(name)), cue + ' should play ' + file)
+  }
+})
+
+test('each surface has its own recorded footfall, and site radio clicks tell site and intent apart', async t => {
+  const { audio, starts } = await mixer(t)
+  const heard = []
+  for (const surface of ['stone', 'puddle', 'wood', 'metal', 'snow']) {
+    starts.length = 0
+    audio.play('step', { surface, at: [0, 0, 4], wall: 0 })
+    await new Promise(resolve => setImmediate(resolve))
+    heard.push(starts.at(-1).name)
+  }
+  assert.equal(new Set(heard).size, 5, heard.join())
+  const calls = []
+  for (const name of ['siteCall', 'siteAck']) {
+    for (const site of ['A', 'B']) {
+      starts.length = 0
+      audio.play(name, { site })
+      calls.push([starts[0].name, starts[0].node.playbackRate.value])
+    }
+  }
+  assert.equal(new Set(calls.map(String)).size, 4)
+})
+
+test('a match is playable when files fail: nothing throws, the guns that loaded still speak', async t => {
+  const { audio, names } = await mixer(t, { missing: name => /^gun_thompson|^city_|^step_|^record_/.test(name) })
+  for (const cue of ['fire', 'step', 'kill', 'horn', 'change', 'start', 'win']) {
+    assert.doesNotThrow(() => audio.play(cue, { gun: 'gust', id: 'crane' }), cue)
+  }
+  audio.update({ phase: 'live', alive: true, grounded: true, speed: 5, ear: { x: 0, y: 0, z: 0, yaw: 0 } }, 0.1)
+  assert.ok(names().some(n => n.startsWith('gun_pistol_close')), 'Another gun stands in for the one that failed')
+  assert.doesNotThrow(() => audio.play('nothing of the kind'))
 })

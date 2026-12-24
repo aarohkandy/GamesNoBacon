@@ -8,10 +8,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const outfits = {
-  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, bag: 'kitbag', scarf: 0x8a2a1c },
-  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, bag: 'haversack', scarf: 0xd6d0c0 },
-  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, bag: 'haversack', scarf: 0xd6d0c0 },
-  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, bag: 'kitbag', scarf: 0x8a2a1c },
+  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, jacket: 0x4d3d2c, bag: 'kitbag', scarf: 0x8a2a1c },
+  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, jacket: 0x3f4440, bag: 'haversack', scarf: 0x8f8874 },
+  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, jacket: 0x53442f, bag: 'haversack', scarf: 0x8f8874 },
+  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, jacket: 0x45382e, bag: 'kitbag', scarf: 0x8a2a1c },
   company_1: { coat: 0x191c24 }, company_2: { coat: 0x191c24 }, company_3: { coat: 0x191c24 }, company_4: { coat: 0x191c24 },
 }
 
@@ -39,8 +39,8 @@ export function weathered(material, lamplit = false) {
       .replace('#include <common>', '#include <common>\nuniform float rain;' + (lamplit ? '\nvarying vec3 vLit;' : ''))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float soaked = rain * smoothstep(0.2, 0.75, inverseTransformDirection(normal, viewMatrix).y);
-        roughnessFactor = mix(roughnessFactor, 0.24, soaked);
-        diffuseColor.rgb *= 1.0 - 0.2 * soaked;` + (lamplit ? `
+        roughnessFactor = mix(roughnessFactor, 0.66, soaked);
+        diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? `
         roughnessFactor = mix(roughnessFactor, 0.28, vLit.z);
         metalnessFactor = mix(metalnessFactor, 0.85, vLit.z);` : ''))
     if (lamplit) {
@@ -188,10 +188,10 @@ function halves(corners, s) {
   return sides.filter(side => side.length > 2)
 }
 
-// Shirt sleeves rolled above the wrist, made from the man's own arms and moving with them: cloth
-// down to a thick fold below the elbow, then bare forearm. Returns [cloth, skin].
+// Sleeves made from the man's own arms and moving with them: the jacket down over the elbow, a
+// turned-back shirt cuff below it, then bare forearm. Returns [jacket, shirt, skin].
 function sleeves(person, bones) {
-  const out = [0, 1].map(() => ({ position: [], normal: [], skinIndex: [], skinWeight: [] }))
+  const out = [0, 1, 2].map(() => ({ position: [], normal: [], skinIndex: [], skinWeight: [] }))
   const arms = ['L', 'R'].map(side => {
     const elbow = person.bones[`Bip01 ${side} Forearm`].getWorldPosition(V())
     return { elbow, axis: person.bones[`Bip01 ${side} Hand`].getWorldPosition(V()).sub(elbow).normalize() }
@@ -237,12 +237,13 @@ function sleeves(person, bones) {
       })]
       for (const plane of [ROLL - 0.042, ROLL - 0.012, ROLL]) parts = parts.flatMap(corners => halves(corners, plane))
       for (const corners of parts) {
-        const bare = corners.reduce((t, c) => t + c.s, 0) / corners.length > ROLL
-        const to = out[bare ? 1 : 0]
+        const middle = corners.reduce((t, c) => t + c.s, 0) / corners.length
+        const bare = middle > ROLL, over = middle < ROLL - 0.042
+        const to = out[bare ? 2 : over ? 0 : 1]
         for (let i = 2; i < corners.length; i++) for (const c of [corners[0], corners[i - 1], corners[i]]) {
           // The fold stands proudest just above the edge; bare skin below it lies close.
           const fold = bare ? 0 : Math.max(0, 1 - Math.abs(c.s - ROLL + 0.012) / 0.03)
-          const at = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : 0.005) + 0.012 * fold)
+          const at = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : over ? 0.009 : 0.005) + 0.0025 * fold)
           to.position.push(at.x, at.y, at.z)
           to.normal.push(c.n.x, c.n.y, c.n.z)
           const most = [...c.bind].sort((a, b) => b[1] - a[1]).slice(0, 4)
@@ -370,7 +371,7 @@ function watchKit(person, bones, look) {
   const where = bone => person.bones['Bip01 ' + bone].getWorldPosition(V())
   const pelvis = where('Pelvis'), knee = where('R Calf'), foot = where('R Foot')
   const waist = pelvis.y + 0.1, hem = THREE.MathUtils.lerp(foot.y, knee.y, 0.42)
-  const around = 32, down = 12
+  const around = 48, down = 12
   // How far out the body and its own coat reach, at a height and a bearing.
   const out = (y, x, z) => {
     let r = 0.1
@@ -384,10 +385,12 @@ function watchKit(person, bones, look) {
   const rows = []
   for (let k = 0; k <= down; k++) {
     const t = k / down, y = THREE.MathUtils.lerp(waist, hem, t), row = []
+    // Below the belt it parts in front, as a greatcoat does, so a knee can come through it.
+    const gap = 0.42 * THREE.MathUtils.smoothstep(t, 0.05, 0.7)
     for (let i = 0; i <= around; i++) {
-      const a = i / around * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a)
-      // deep folds that open toward the hem
-      const fold = 0.016 * t * Math.sin(a * 9 + 1.3)
+      const a = THREE.MathUtils.lerp(gap, Math.PI * 2 - gap, i / around), x = Math.sin(a), z = -Math.cos(a)
+      // deep folds that open toward the hem, and one front edge lapped over the other
+      const fold = t * (0.024 * Math.sin(a * 8 + 1.3) + 0.009 * Math.sin(a * 13 + t * 2)) + (a < 0.3 ? 0.014 : 0)
       let r = Math.max(out(y, x, z) + 0.022, out(waist, x, z) + 0.02 + 0.13 * t) + fold
       if (k) r = Math.max(r, Math.hypot(rows[k - 1][i].x - pelvis.x, rows[k - 1][i].z - pelvis.z) + 0.004)
       row.push(V(pelvis.x + x * r, y, pelvis.z + z * r))
@@ -399,10 +402,11 @@ function watchKit(person, bones, look) {
     const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
     // The front goes where the thighs go, or a crouch puts them through it; the back hangs.
     const front = 1 - THREE.MathUtils.smoothstep(p.z - pelvis.z, -0.06, 0.06)
-    const thigh = Math.min(THREE.MathUtils.lerp(0.55, 0.96, front), t * THREE.MathUtils.lerp(1, 2.6, front))
-    const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.1, 0.1)
+    const thigh = Math.min(THREE.MathUtils.lerp(0.28, 0.94, front), t * THREE.MathUtils.lerp(0.8, 2.6, front))
+    // Each flap goes with its own leg; only the very middle of the back is shared.
+    const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.05, 0.05)
     // Below the knee it hangs from the shin, or kneeling holds it out like a board.
-    const shin = thigh * THREE.MathUtils.smoothstep(knee.y + 0.07 - p.y, 0, 0.16) * Math.abs(right * 2 - 1)
+    const shin = thigh * THREE.MathUtils.smoothstep(knee.y + 0.07 - p.y, 0, 0.16)
     const upper = 1 - shin / (thigh || 1)
     return { index: [...legs.slice(0, 3), legs[right > 0.5 ? 3 : 4]], weight: [1 - thigh, thigh * right * upper, thigh * (1 - right) * upper, shin] }
   }
@@ -428,11 +432,24 @@ function watchKit(person, bones, look) {
   }
   const brass = () => [0, 0, 1], glass = () => [1, 0, 0]
   // mud along the hem
-  const kit = [piece(sheet(rows), look.coat, onLegs, p => 1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16), lamp)]
-  // A pale webbing belt with a brass buckle, over the dark greatcoat.
+  const soil = p => {
+    const a = (Math.atan2(p.x - pelvis.x, -(p.z - pelvis.z)) + Math.PI * 2) % (Math.PI * 2)
+    const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
+    // dark down each fold's hollow and along the lapped edge
+    const hollow = 1 + 0.42 * Math.min(1, t * 2) * Math.sin(a * 8 + 1.3)
+    const edge = a > 0.26 && a < 0.44 ? 0.45 : 1
+    return hollow * edge * (1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))
+  }
+  const kit = [piece(sheet(rows), look.coat, onLegs, soil, lamp)]
+  // A pale webbing belt with a brass buckle, over the dark greatcoat: flat, and drawn tight.
   const belt = rows[0].slice(0, around)
-  kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt, true), 64, 0.026, 5, true), PALE, hips, undefined, lamp))
-  kit.push(piece(new THREE.BoxGeometry(0.07, 0.056, 0.02).translate(belt[0].x, belt[0].y, belt[0].z - 0.026), BRASS, hips, undefined, brass))
+  const strapping = [0.03, -0.028].map(lift => rows[0].map(p => {
+    const d = Math.hypot(p.x - pelvis.x, p.z - pelvis.z), x = (p.x - pelvis.x) / d, z = (p.z - pelvis.z) / d
+    const r = Math.max(d, out(waist + Math.max(0, lift), x, z) + 0.02) + 0.006
+    return V(pelvis.x + x * r, waist + lift, pelvis.z + z * r)
+  }))
+  kit.push(piece(sheet(strapping), PALE, hips, undefined, lamp))
+  kit.push(piece(new THREE.BoxGeometry(0.062, 0.066, 0.012).translate(belt[0].x, belt[0].y, strapping[0][0].z - 0.006), BRASS, hips, undefined, brass))
   // Two rows of brass buttons, down to the belt.
   const chest = where('Spine2')
   const nearest = point => {
@@ -478,6 +495,99 @@ function watchKit(person, bones, look) {
   return { cap: null, kit: mergeGeometries(kit), inverses, flame }
 }
 
+// A short work jacket hanging open: from the shoulders to over the hips, so neither the waist nor
+// the waistcoat reads as one smooth drum. It moves with the body under it.
+function jacket(person, bones, colour, cover) {
+  const body = surface(person, bones, ['body']).filter(({ index, weight }) => {
+    const bone = bones[index[weight.indexOf(Math.max(...weight))]]
+    return !/(UpperArm|Forearm|Hand|Finger)/.test(bone.userData.name ?? bone.name)
+  })
+  const where = bone => person.bones['Bip01 ' + bone].getWorldPosition(V())
+  const pelvis = where('Pelvis'), spine = where('Spine2'), neck = where('Neck'), arm = where('R UpperArm')
+  const top = arm.y - 0.035, hem = pelvis.y - 0.1, around = 48, down = 22
+  const out = (y, x, z) => {
+    let r = 0.09
+    for (const { p } of body) {
+      if (Math.abs(p.y - y) > 0.035) continue
+      const dx = p.x - spine.x, dz = p.z - pelvis.z, d = Math.hypot(dx, dz)
+      if (d < 0.27 && (dx * x + dz * z) / d > 0.95) r = Math.max(r, d)
+    }
+    return r
+  }
+  const rows = []
+  for (let k = 0; k <= down; k++) {
+    const t = k / down, y = THREE.MathUtils.lerp(top, hem, t), row = []
+    // open down the front, wider toward the hem
+    const gap = 0.3 + 0.32 * t * t
+    for (let i = 0; i <= around; i++) {
+      const a = THREE.MathUtils.lerp(gap, Math.PI * 2 - gap, i / around), x = Math.sin(a), z = -Math.cos(a)
+      // drawn in at the waist, skirted below it, creased where a man bends, a seam down the back
+      const waisted = Math.exp(-(((t - 0.66) / 0.16) ** 2))
+      const loose = 0.026 - 0.008 * waisted + 0.085 * Math.max(0, t - 0.74) + 0.008 * t * Math.sin(a * 7 + 2)
+        + 0.0075 * waisted * Math.sin(y * 150 + Math.sin(a * 3) * 2.5) - 0.003 * Math.exp(-(((a - Math.PI) / 0.07) ** 2)) + 0.009 * Math.max(0, 1 - t / 0.3)
+      let r = out(y, x, z) + loose
+      // it hangs from the chest and follows the waist in only part of the way
+      if (k) r = Math.max(r, Math.hypot(rows[k - 1][i].x - spine.x, rows[k - 1][i].z - pelvis.z) - 0.011)
+      row.push(V(spine.x + x * r, y, pelvis.z + z * r))
+    }
+    rows.push(row)
+  }
+  const nearest = point => {
+    let best = body[0], near = Infinity
+    for (const q of body) {
+      const d = q.p.distanceToSquared(point)
+      if (d < near) { near = d; best = q }
+    }
+    return best
+  }
+  const shade = p => {
+    const t = (top - p.y) / (top - hem), a = (Math.atan2(p.x - spine.x, -(p.z - pelvis.z)) + Math.PI * 2) % (Math.PI * 2)
+    const back = Math.abs(a - Math.PI)
+    const seam = back < 0.08 ? (t > 0.76 ? 0.35 : 0.74) : back < 1.9 && Math.abs(t - 0.2 - 0.05 * Math.cos(back * 1.5)) < 0.028 ? 0.72 : 1
+    const worn = 1 + 0.55 * Math.exp(-(((back - 1.1) / 0.6) ** 2) - ((t - 0.08) / 0.16) ** 2)
+    return seam * worn * (t > 0.95 ? 0.6 : 1) * (1 + 0.2 * Math.sin(a * 7 + 2)) * (1 + 0.16 * Math.exp(-(((t - 0.66) / 0.14) ** 2)) * Math.sin(p.y * 150 + Math.sin(a * 3) * 2.5))
+  }
+  const parts = [piece(sheet(rows), colour, nearest, shade)]
+  cover.push(...rows.flat())
+  // a half belt across the small of the back, buttoned at both ends
+  const row = rows[Math.round(down * 0.66)]
+  const band = row.filter((p, i) => Math.abs(THREE.MathUtils.lerp(0.62, Math.PI * 2 - 0.62, i / around) - Math.PI) < 0.95)
+    .map(p => V(p.x + (p.x - spine.x) * 0.055, p.y, p.z + (p.z - pelvis.z) * 0.085))
+  parts.push(piece(ribbon(band, 0.046, V(0, 0, 1)), colour, nearest, () => 1.55))
+  for (const p of [band[1], band.at(-2)]) {
+    const bound = nearest(p)
+    parts.push(piece(new THREE.SphereGeometry(0.014, 8, 6).scale(1, 1, 0.5).translate(p.x, p.y, p.z + 0.008), 0x9c8a6a, () => bound))
+  }
+  // a flap over each side pocket
+  for (const side of [1, -1]) {
+    const flap = [0.72, 0.96, 1.2].map(a => {
+      const p = rows[Math.round(down * 0.74)][Math.round(((side > 0 ? a : Math.PI * 2 - a) - 0.55) / (Math.PI * 2 - 1.1) * around)]
+      return V(p.x + (p.x - spine.x) * 0.06, p.y, p.z + (p.z - pelvis.z) * 0.06)
+    })
+    parts.push(piece(ribbon(flap, 0.034, V(flap[1].x - spine.x, 0, flap[1].z - pelvis.z).normalize()), colour, nearest, () => 1.6))
+  }
+  // the fronts turned back into lapels, and a collar standing round the neck
+  for (const i of [0, around]) {
+    const edge = rows.slice(0, 7).map((row, k) => row[i].clone().add(V(Math.sign(row[i].x - spine.x) * 0.014 * (1 - k / 7), 0, -0.006)))
+    parts.push(piece(ribbon(edge, 0.038, V(0, 0, -1)), colour, nearest, () => 1.5))
+  }
+  // Over the shoulders to the neck, lying on whatever is highest under it, then the collar.
+  const yoke = Array.from({ length: 7 }, (_, j) => Array.from({ length: around + 1 }, (_, i) => {
+    const end = rows[0][i], a = Math.atan2(end.x - spine.x, -(end.z - pelvis.z)), t = j / 6
+    const p = V(neck.x + Math.sin(a) * 0.075, neck.y - 0.014, neck.z - Math.cos(a) * 0.075).lerp(end, t)
+    if (j === 6) return p
+    for (const q of body) if (q.p.y < neck.y + 0.02 && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 0.035) p.y = Math.max(p.y, q.p.y + 0.016)
+    return p
+  }))
+  parts.push(piece(sheet(yoke), colour, nearest, shade))
+  cover.push(...yoke.flat())
+  // the collar: up round the neck, then turned down over the yoke
+  const turned = (out, rise) => yoke[0].map(p => p.clone().add(V((p.x - neck.x) * out, rise, (p.z - neck.z) * out)))
+  parts.push(piece(sheet([turned(0.08, 0.034), turned(0.02, 0.004)]), colour, nearest, () => 0.7))
+  parts.push(piece(sheet([turned(0.1, 0.036), turned(0.72, -0.012)]), colour, nearest, () => 1.7))
+  return parts
+}
+
 function build(person, name, bones) {
   const look = outfits[name]
   if (look.coat) return watchKit(person, bones, look)
@@ -503,7 +613,12 @@ function build(person, name, bones) {
         if (Math.abs(p.x - x) > reach || Math.abs(p.y - y) > reach) continue
         if (best == null || p.z * side > best * side) best = p.z
       }
-      if (best != null) return V(x, y, best + side * 0.016)
+      if (best != null) {
+        // over the jacket, where he wears one there
+        let z = best + side * 0.016
+        for (const p of cover) if (Math.abs(p.x - x) < 0.05 && Math.abs(p.y - y) < 0.045 && p.z * side > z * side - 0.011) z = p.z + side * 0.011
+        return V(x, y, z)
+      }
     }
     return V(x, y, side * 0.12)
   }
@@ -511,7 +626,7 @@ function build(person, name, bones) {
   const middle = spine.x, shoulder = arm.y + 0.045, wide = Math.abs(arm.x - middle)
 
   const cap = mergeGeometries(flatCap(head, look.cap, only('Head')))
-  const kit = []
+  const cover = [], kit = jacket(person, bones, look.jacket, cover)
   const canvas = 0x7d7253, leather = 0x4a3524
   // A strap over one shoulder to the other hip, front and back. `from` is +1 for his right.
   function strap(from, colour) {
@@ -549,7 +664,7 @@ function build(person, name, bones) {
     // of the back made it bristle on a man with creases in his coat.
     const backAt = y => skin(middle, THREE.MathUtils.clamp(y, pelvis.y + 0.08, shoulder - 0.07), 1).z
     const low = backAt(spine.y - 0.2), high = backAt(spine.y + 0.12)
-    const rest = y => THREE.MathUtils.lerp(low, high, THREE.MathUtils.clamp((y - spine.y + 0.2) / 0.32, 0, 1)) + 0.056
+    const rest = y => THREE.MathUtils.lerp(low, high, THREE.MathUtils.clamp((y - spine.y + 0.2) / 0.32, 0, 1)) + 0.04
     const parts = /** @type {[THREE.BufferGeometry, number][]} */ ([[bag, 0x554b36], [tie, 0x2e281b], [mouth, 0x4b4230]])
     for (const [g, colour] of parts) {
       g.applyMatrix4(lay)
@@ -580,8 +695,8 @@ function build(person, name, bones) {
     }
     strap(1, canvas)
   }
-  const [cloth, bare] = sleeves(person, bones)
-  kit.push(piece(cloth, look.shirt, null), piece(bare, 0x8d6450, null))
+  const [over, cloth, bare] = sleeves(person, bones)
+  kit.push(piece(over, look.jacket, null), piece(cloth, look.shirt, null), piece(bare, 0x8d6450, null))
   if (look.scarf) {
     const base = neck.y - 0.005
     const around = []
@@ -594,9 +709,9 @@ function build(person, name, bones) {
         const dx = p.x - neck.x, dz = p.z - neck.z, d = Math.hypot(dx, dz)
         if (d < 0.105 && (dx * x + dz * z) / d > 0.96) r = Math.max(r, d)
       }
-      around.push(V(neck.x + x * (r + 0.01), y, neck.z + z * (r + 0.01)))
+      around.push(V(neck.x + x * (r + 0.004), y, neck.z + z * (r + 0.004)))
     }
-    const collar = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(around, true), 40, 0.019, 8, true)
+    const collar = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(around, true), 40, 0.01, 6, true)
     kit.push(piece(collar, look.scarf, nearest))
     for (const side of [-1, 1]) {
       const path = [around[0].clone().add(V(side * 0.008, 0, -0.012))]
@@ -633,7 +748,14 @@ export function dressWorker(person) {
     mesh.bind(new THREE.Skeleton(bones, worn.inverses), new THREE.Matrix4())
     return mesh
   })
-  for (const mesh of person.meshes) if (['body', 'cap'].includes(materialName(mesh))) weathered(mesh.material)
+  for (const mesh of person.meshes) {
+    const material = /** @type {any} */ (mesh.material), name = materialName(mesh)
+    // Rough cloth and dry skin: the kit's one hard shine made dolls of them.
+    if (name === 'body') { material.roughness = 1.2; material.specularIntensity = 0.2; material.envMapIntensity = 0.6 }
+    if (name === 'cap') { material.roughness = 0.94; material.envMapIntensity = 0.6 }
+    if (name === 'head') { material.roughness = 1.15; material.specularIntensity = 0.4 }
+    if (name === 'body' || name === 'cap') weathered(material)
+  }
   const lantern = worn.flame && { bone: person.bones['Bip01 Pelvis'], at: worn.flame }
   return { cap, kit, lantern }
 }

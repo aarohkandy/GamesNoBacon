@@ -20,7 +20,7 @@ export const mood = {
   spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 10000, angle: .46, penumbra: .3, distance: 220, decay: 1.5 },
   hands: { rim: 0xff6a20, rimDir: [.1, .25, -1], fill: 0x2f6a5c, fillLevel: .35 },
   hemi: 0.03, litHemi: 0.08, litMoon: .8,
-  steam: [[-28.9, .05, -.2, 3.4, .9, 1.5, .075, .8], [-31.6, .05, -3.5, 3.6, 1.1, 1.8, .06, .8], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
+  steam: [[-28.9, .05, -.2, 3.4, .9, 1.5, .055, .9], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
     [-33.6, .05, 5.2, 2.6, .7, 1.2, .09, .8], [-35.2, 1.4, -1, 2, .4, .8, .14, .1], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
 }
 
@@ -346,6 +346,8 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   bars.name = 'turbine shadows'
   bars.position.set(-29, .012, .5)
   bars.renderOrder = 2
+  // The wet deck mirrors her fire and blades; the rest is not worth drawing twice.
+  for (const m of [stator, shafts, bars]) m.userData.skipDeckReflection = true
   group.add(fire, stator, rotor, shafts, bars)
 
   // Battery lamps on her casing, amber: every light has a reason.

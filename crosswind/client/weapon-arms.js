@@ -230,6 +230,8 @@ ${lighting}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 #ifdef USE_ROUGHNESSMAP
   skinMask = texelRoughness.r;
+  // a working hand is dry, not polished
+  roughnessFactor = mix(roughnessFactor, max(roughnessFactor, .74), skinMask);
 #endif`)
   }
 }

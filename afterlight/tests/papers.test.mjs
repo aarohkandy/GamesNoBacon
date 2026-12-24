@@ -22,7 +22,7 @@ function page(width = 1, height = 1) {
 const plain = text => text.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 const drawn = kind => {
   const canvas = page();
-  DESIGNS[kind].draw(canvas.getContext(), null, []);
+  DESIGNS[kind].draw(canvas.getContext(), {width:768, height:768}, []);
   return plain(canvas.words.join(' '));
 };
 
@@ -113,8 +113,6 @@ test('the photograph is one picture, large enough to hold close', () => {
   assert.ok(Math.abs(width / height - DESIGNS.photo.size[0] / DESIGNS.photo.size[1]) < .03);
 });
 
-test('every paper held up to be read is one that is made, and has a hand', () => {
-  const acts = readFileSync(new URL('../src/film/acts.js', import.meta.url), 'utf8');
+test('every paper to be read is one that is made (it lies under a lamp: moments.test.mjs, no arm)', () => {
   for (const list of Object.values(MOMENTS)) for (const m of list) if (m.paper) assert.ok(DESIGNS[m.paper], m.paper);
-  assert.match(acts, /if \(held\) pose\(set\.hand, spot, \{grip:'pinch'/);
 });

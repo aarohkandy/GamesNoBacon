@@ -2,13 +2,13 @@
 // windbreak behind them as a country of hills. Imports nothing from the game: everything comes through kit.
 const HONEY = 0xffa648, FROST = 0xc4d6ff
 // The lantern, and the canvas its light is thrown on.
-const LAMP = [7.3, .14, -4.86], WALL = -6.64
+const LAMP = [7.3, .14, -5.02], WALL = -6.64
 
 export const mood = {
   word: 'hush', map: 'cape',
   lamps: [[LAMP[0], .7, LAMP[2] + .25, .35, 3.5, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST], [2.3, .55, -11.7, .55, 4.5, 0xffa648]],
   key: { at: [LAMP[0] - .2, 1.05, LAMP[2] + .9], colour: 0xffa648, power: 3.5, woken: 0xffc084 },
-  spot: { at: [LAMP[0], .2, LAMP[2]], to: [LAMP[0] + .1, 1.15, WALL], colour: HONEY, intensity: 36, angle: 1.27, penumbra: .35, distance: 16, decay: 1.4 },
+  spot: { at: [LAMP[0], .2, LAMP[2]], to: [LAMP[0] + .1, 1.15, WALL], colour: HONEY, intensity: 31, angle: 1.27, penumbra: .35, distance: 16, decay: 1.4 },
   // The work lamps are off so that nobody wakes.
   dim: .09, litDim: .6,
   sky: 0x171d2b, litSky: 0x28242a, fog: 0x16233f, density: .004, hemi: 0.035, litHemi: 0.09, moon: .62, litMoon: .8,
@@ -26,7 +26,7 @@ const SHAPES = {
 
 // A blanket over that shape: it touches the lumps, hangs between them and lies in folds on the deck.
 function blanket(T, shape, seed, bands) {
-  const long = 1.74, wide = 1.3, nx = 76, nz = 46
+  const long = 1.74, wide = 1.3, nx = 58, nz = 36
   const g = new T.PlaneGeometry(long, wide, nx, nz).rotateX(-Math.PI/2).translate(.18, 0, 0), p = g.attributes.position
   const h = new Float32Array(p.count)
   for (let i = 0; i < p.count; i++) {
@@ -38,9 +38,9 @@ function blanket(T, shape, seed, bands) {
   }
   // Cloth does not follow hollows: it spans them, sagging a little for every step.
   const row = nx + 1, lift = new Float32Array(h)
-  for (let pass = 0; pass < 22; pass++) for (let z = 1; z < nz; z++) for (let x = 1; x < nx; x++) {
+  for (let pass = 0; pass < 15; pass++) for (let z = 1; z < nz; z++) for (let x = 1; x < nx; x++) {
     const i = z*row + x
-    lift[i] = Math.max(h[i], (lift[i - 1] + lift[i + 1] + lift[i - row] + lift[i + row])/4 - .0035)
+    lift[i] = Math.max(h[i], (lift[i - 1] + lift[i + 1] + lift[i - row] + lift[i + row])/4 - .0055)
   }
   const colour = new Float32Array(p.count*3), c = new T.Color(), stripe = new T.Color()
   for (let i = 0; i < p.count; i++) {

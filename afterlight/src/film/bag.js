@@ -34,7 +34,6 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
   group.add(bag);
   const owned = [];
   const own = o => (owned.push(o), o);
-  const random = noise(41);
 
   const paint = (w, h, draw) => {
     const c = makeCanvas(w, h);

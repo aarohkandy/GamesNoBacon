@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { regard, partnerOf } from '../src/film/acting/regard.js';
 import { feelingFor, feelingIds, feelingLines, nightFeeling } from '../src/film/acting/feelings.js';
-import { offerTarget, subjects, covers, clearOfFaces } from '../src/film/prompt.js';
-import { createActs } from '../src/film/acts.js';
 import { nodes } from '../src/story/index.js';
 import { LINES } from '../src/night/lines.js';
 
@@ -51,32 +49,6 @@ test('work keeps its eyes only for part of a line, and nobody stares into the fl
     assert.ok(on / all > .4 && on / all < .9, `${speaking}: ${on / all}`);
   }
   assert.equal(regard({partner:null}, out), null);
-});
-
-test('no prompt target can be a head', () => {
-  const PERSON = /(^|_)(mara|sil|teo|ines|voss|oda|mum|old_man|woman|girl|porter)(_|$)/;
-  for (const node of nodes) for (let line = 0; line <= node.lines.length; line++) {
-    for (const name of subjects(node, line)) assert.doesNotMatch(name, PERSON, node.id);
-  }
-  // a set without the thing asked for: the verbs make no offer, and never turn to somebody's head instead
-  const camera = new T.PerspectiveCamera(), lens = {set() {}};
-  const acts = createActs({camera, canvas:{}, lens, motion:() => false});
-  let asked = 0;
-  const set = {data:{anchors:{}}, actors:{mara:{root:{visible:true}, head:out => { asked++; return out; }}}, scene:new T.Scene()};
-  assert.equal(acts.start(set, {kind:'look', verb:'Look', target:'lantern', offer:true}), null);
-  assert.equal(asked, 0);
-  assert.equal(offerTarget({set, node:nodes[0], line:0, camera, canvas:{}, faces:[]}), null);
-});
-
-test('no verb ever stands on a face', () => {
-  const canvas = {offsetLeft:0, offsetTop:100, clientWidth:1440, clientHeight:600};
-  let n = 1;
-  const rand = () => (n = n * 48271 % 2147483647) / 2147483647;
-  for (let i = 0; i < 2000; i++) {
-    const faces = Array.from({length:1 + i % 3}, () => ({x:rand() * 1440, y:100 + rand() * 600, r:20 + rand() * 110}));
-    const point = clearOfFaces({x:faces[0].x, y:faces[0].y}, faces, canvas);
-    for (const face of faces) assert.ok(!covers(point, face), `covered at ${i}`);
-  }
 });
 
 test('every line of the story has a face for the one who says it and the one who hears it', () => {

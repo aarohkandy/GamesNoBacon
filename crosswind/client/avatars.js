@@ -271,6 +271,25 @@ function swingTo(bone, child, target) {
   child.getWorldPosition(_e).sub(_d).normalize();
   turnBone(bone, swing.setFromUnitVectors(_e, _c.copy(target).sub(_d).normalize()));
 }
+// The kit holds a gun with the elbows winged out. Turn each arm about the line from shoulder to
+// wrist until the elbow hangs lower: the hands stay where they are, on the gun.
+const swivel = new THREE.Quaternion(), wrist = new THREE.Quaternion(), TUCK = 0.5;
+function tuck(near) {
+  near.root.updateWorldMatrix(true, true);
+  for (const side of ['R', 'L']) {
+    const upper = near.bones[`Bip01 ${side} UpperArm`], fore = near.bones[`Bip01 ${side} Forearm`], hand = near.bones[`Bip01 ${side} Hand`];
+    upper.getWorldPosition(_a);
+    fore.getWorldPosition(_b).sub(_a);
+    hand.getWorldPosition(_c).sub(_a).normalize();
+    _b.addScaledVector(_c, -_b.dot(_c));
+    _d.copy(_c).multiplyScalar(_c.y).setY(_d.y - 1);
+    const angle = Math.atan2(_e.crossVectors(_b, _d).dot(_c), _b.dot(_d));
+    hand.getWorldQuaternion(wrist);
+    turnBone(upper, swivel.setFromAxisAngle(_c, angle * TUCK));
+    hand.parent.getWorldQuaternion(hand.quaternion).invert().multiply(wrist);
+    hand.updateWorldMatrix(false, true);
+  }
+}
 /** Returns how far the shoulders moved, in world metres. */
 function stoop(body, drop, lean, facing) {
   const { bones, root } = body.near;
@@ -724,6 +743,7 @@ export function createAthlete(team, createTagger, side) {
       }
     }
     near.update(step);
+    if (held && alive) tuck(near);
     if (kneeling) {
       near.root.updateWorldMatrix(true, true);
       lay(-KNEEL_LEAN * deploy / 2, facing);

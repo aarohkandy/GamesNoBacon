@@ -6,6 +6,8 @@ import { createScore } from './kit/score.js'
 import { emergency } from './night.js'
 
 const MUSIC = .6
+const UNDER = .28 // the music while someone speaks: about 11 dB down
+const QUIET = 6 // seconds without music after a lamp takes
 const POWER = { spark: .25, lance: .6, full: 1 }
 // South Quay and Orchid Row have `rain`; every other pair of places has its own kind of piece.
 const DISTRICT = { 'needle-lane': 'works', 'north-quay': 'works', concourse: 'ward', 'relay-club': 'ward', turbine: 'aphelion', 'flight-deck': 'sleep', 'port-meridian': 'port' }
@@ -19,6 +21,7 @@ export function createSoundscape() {
   let people = new WeakMap(), fought = 0, threatened = 0, charging = false, gaveAt = 0, given = false, music = null
   const sliders = { ambience: 1, music: 1, voices: 1, effects: 1 }
   let hull = null, dripIn = 0, groanIn = 8 // the ship's own water and steel
+  let speech = null, pause = null, spokenUntil = 0, quietFrom = 0 // the two ways the music gets out of the way
 
   const level = () => document.hidden ? 0 : volume
   function play(name) {
@@ -35,7 +38,9 @@ export function createSoundscape() {
     mix.connect(ctx.destination)
     music = ctx.createGain()
     music.gain.value = MUSIC * sliders.music
-    music.connect(mix)
+    speech = ctx.createGain()
+    pause = ctx.createGain()
+    music.connect(speech).connect(pause).connect(mix)
     score = createScore(ctx, new URL('/audio/score/parallax/', location.href), music)
     return true
   }
@@ -59,6 +64,25 @@ export function createSoundscape() {
     mix?.gain.setTargetAtTime(level(), ctx.currentTime, .015)
   }
 
+  // Down quickly under a spoken line, and back slowly once nobody is speaking.
+  function speak(seconds) {
+    if (!speech || !(seconds > 0)) return
+    const t = ctx.currentTime
+    spokenUntil = Math.max(spokenUntil, t + seconds)
+    speech.gain.cancelScheduledValues(t)
+    speech.gain.setTargetAtTime(UNDER, t, .09)
+    speech.gain.setTargetAtTime(1, spokenUntil, .9)
+  }
+  // Silence, then the music comes back: after `seconds`, over about four more.
+  function rest(seconds, away = .25, back = 1.6) {
+    if (!pause) return
+    const t = ctx.currentTime
+    pause.gain.cancelScheduledValues(t)
+    if (seconds > 0) pause.gain.setTargetAtTime(0, t, away)
+    pause.gain.setTargetAtTime(1, t + seconds, back)
+    quietFrom = seconds > 0 ? t : 0
+  }
+
   // The settings sliders. 100% is the designed mix, and space.js keeps its ambience at .7 of that.
   function levels() {
     music?.gain.setTargetAtTime(MUSIC * sliders.music, ctx.currentTime, .05)
@@ -80,6 +104,8 @@ export function createSoundscape() {
     people = new WeakMap()
     fought = threatened = 0
     charging = given = false
+    spokenUntil = 0
+    rest(0, 0, .05)
     score?.fizzle()
     score?.layer('walk')
     setVolume(setting)
@@ -158,7 +184,10 @@ export function createSoundscape() {
       (m.state === 'windup' || m.state === 'recover' || Math.hypot(m.x - x, m.z - z) < CLOSE))
     // Held a few seconds, so the gap between two waves does not swap the layers twice.
     fought = close ? 4 : fought - dt
-    threatened = (Array.isArray(up) ? up.length : Number(up) || 0) ? 4 : threatened - dt
+    const standing = Array.isArray(up) ? up.length : Number(up) || 0
+    threatened = standing ? 4 : threatened - dt
+    // Trouble does not wait for the quiet after a lamp: the music comes back for it.
+    if (quietFrom && standing && ctx.currentTime - quietFrom > 2) rest(0, 0, .4)
     play(state.phase.startsWith('lamp') ? 'ending' : DISTRICT[state.id] ?? 'rain')
     score.layer(fought > 0 ? 'fight' : threatened > 0 ? 'danger' : 'walk')
     const gathering = Math.max(light?.left?.charge || 0, light?.right?.charge || 0) > 0
@@ -187,6 +216,22 @@ export function createSoundscape() {
           play('title')
         } else enter(name)
         sound.scene(space && name === 'rain' ? 'off' : name, !hull)
+      },
+      // A subtitle came up. One with a name is spoken aloud; one without is only read.
+      radio(text, who) {
+        const seconds = sound.radio(text, who)
+        if (who !== '') speak(Math.max(seconds || 0, 1 + .3 * String(text || '').split(/\s+/).length))
+        return seconds
+      },
+      // For voice.js's `duck`, which knows exactly how long a take is.
+      hush(seconds = 2) {
+        sound.hush(seconds)
+        speak(seconds)
+      },
+      // A place's lamp takes: the match and the gas are heard alone.
+      wake() {
+        sound.wake()
+        rest(QUIET)
       },
       event(event) {
         sound.event(event)

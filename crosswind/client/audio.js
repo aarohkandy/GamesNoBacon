@@ -19,6 +19,8 @@ import { night } from './nights.js'
 import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
 
+/** What a call may say about where and how; every field has a sensible absence.
+ * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number}} Cue */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
 const level = db => 10 ** (db / 20)
@@ -26,7 +28,7 @@ const level = db => 10 ** (db / 20)
 // Gains by gun: your own, another's up close, the distant recording, the tail.
 const GUNS = {
   pulse: { own: 0.55, near: 0.7, far: 0.55, tail: 0.95 },
-  gust: { own: 0.6, near: 0.72, far: 0.4, tail: 1.1 },
+  gust: { own: 0.72, near: 0.72, far: 0.4, tail: 1.1 },
   vector: { own: 0.68, near: 0.85, far: 0.55, tail: 1.3 },
   prism: { own: 0.55, near: 0.72, far: 0.55, tail: 1.2 },
   coach: { own: 0.68, near: 0.85, far: 0.52, tail: 1.15 }
@@ -162,13 +164,14 @@ export function createAudio(arena = 'cape') {
         space.load(),
         bank.load(SOUND_FILES).then(() => city.start()),
         score.load([...new Set([...Object.values(STEMS), 'won', 'lost', 'matchwon', 'matchlost'])])
-      ]).catch(err => console.warn('Some sounds could not be loaded.', err))
+      ]).then(() => {}, err => console.warn('Some sounds could not be loaded.', err))
     }
   }
 
   // One recording, once. Returns what is needed to fade it, or nothing if it is not there.
   function hear(buffer, to, amount, { rate = 1, delay = 0, pan = 0, sweep = 0, lp = 0, length = 0, offset = 0 } = {}) {
-    if (!buffer || !to || voices.size >= 110) return null
+    // Under load the least important go first; what concerns you is always heard.
+    if (!buffer || !to || (voices.size >= 110 && to !== self)) return null
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = rate
@@ -255,7 +258,9 @@ export function createAudio(arena = 'cape') {
     })
   }
 
-  function shot({ gun: id = 'pulse', distance = 0, pan = 0, wall = 0, at, to, hit }) {
+  /** @param {Cue} o */
+  function shot(o) {
+    const { gun: id = 'pulse', distance = 0, pan = 0, wall = 0, at, to, hit } = o
     const gun = GUN_FILES[id] ? id : 'pulse', name = GUN_FILES[gun], mix = GUNS[gun]
     const d = range(at, distance), own = !distance && !at
     // A few decibels and a few per cent apart, so that a burst is never one sample stuttering.
@@ -314,7 +319,9 @@ export function createAudio(arena = 'cape') {
     return (x * Math.cos(ear.yaw) - z * Math.sin(ear.yaw)) / (Math.hypot(x, z) || 1)
   }
 
-  function impact({ kind = 'brick', at, distance, pan, delay = 0, wall = 0 }) {
+  /** @param {Cue} o */
+  function impact(o) {
+    const { kind = 'brick', at, distance, pan, delay = 0, wall = 0 } = o
     const d = range(at, distance)
     const where = { delay, pan: (at && ear.set ? sideOf(at) : pan ?? 0) * 0.85, rate: between(0.92, 1.08), lp: wall ? 900 : 16000 / (1 + d * 0.06) }
     const amount = 0.85 / (1 + d * 0.11) * (wall ? 0.45 : 1)
@@ -327,8 +334,8 @@ export function createAudio(arena = 'cape') {
   // A round going past your head: the loudest warning there is.
   function nearMiss(pan) {
     const edge = pan > 0.05 ? 1 : pan < -0.05 ? -1 : Math.random() < 0.5 ? -1 : 1
-    hear(take('crack'), self, between(0.85, 1.05), { rate: between(0.92, 1.1), pan: edge * 0.7 })
-    hear(take('whizz'), self, between(0.55, 0.75), { rate: between(0.9, 1.15), delay: 0.012, sweep: edge * 0.9 })
+    hear(take('crack'), self, between(1.45, 1.75), { rate: between(0.92, 1.1), pan: edge * 0.7 })
+    hear(take('whizz'), self, between(1.1, 1.4), { rate: between(0.9, 1.15), delay: 0.012, sweep: edge * 0.9 })
     makeRoom(0.5)
   }
 
@@ -349,7 +356,9 @@ export function createAudio(arena = 'cape') {
     }
   }
 
-  function struck({ head: headshot, pan = 0, distance = 8, kill, wall = 0 }) {
+  /** @param {Cue} o */
+  function struck(o) {
+    const { head: headshot, pan = 0, distance = 8, kill, wall = 0 } = o
     const amount = 1.1 / (1 + distance * 0.13) * (wall ? 0.4 : 1)
     const where = { delay: distance / 340, pan: pan * 0.85, lp: wall ? 900 : 16000 / (1 + distance * 0.07), rate: between(0.93, 1.05) }
     hear(take('wool'), world, amount, where)
@@ -358,7 +367,9 @@ export function createAudio(arena = 'cape') {
     else if (Math.random() < 0.45) hear(take('hurt'), world, amount * 0.6, { ...where, delay: where.delay + 0.11, rate: between(0.92, 1.08) })
   }
 
-  function hurt({ head: headshot, pan = 0, strength = 0.35 }, dead) {
+  /** @param {Cue} o */
+  function hurt(o, dead) {
+    const { head: headshot, pan = 0, strength = 0.35 } = o
     heard = ctx.currentTime
     const s = clamp(strength, 0, 1), aside = pan * 0.6
     hear(take('wool'), self, 0.95 + s * 0.5, { pan: aside, rate: 1.0 - s * 0.18 })
@@ -403,7 +414,9 @@ export function createAudio(arena = 'cape') {
   }
 
   // Each change to the city, placed where it happens. The delays are part of the sound.
-  function change({ id, distance = 10, pan = 0, wall = 0 }) {
+  /** @param {Cue} o */
+  function change(o) {
+    const { id, distance = 10, pan = 0, wall = 0 } = o
     const amount = (wall ? 0.5 : 1) / (1 + distance * 0.055), aside = pan * 0.85
     const lp = wall ? 1100 : 15000 / (1 + distance * 0.04)
     const put = (buffer, gain, delay = 0, rate = 1, length = 0) =>
@@ -468,7 +481,7 @@ export function createAudio(arena = 'cape') {
     musicOut?.gain.setTargetAtTime(value * music, ctx.currentTime, time || 0.05)
   }
 
-  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean}} [opts] */
+  /** @param {Cue} [opts] */
   function play(name, opts = {}) {
     if (!ctx || !volume || closed) return
     const { pan = 0, distance = 0, gun = 'pulse' } = opts

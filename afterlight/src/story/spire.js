@@ -331,6 +331,7 @@ export const spire = [
     writing: ['COURT PAGE: two red thumbprints side by side', 'NEWSPAPER: DIRECTOR ARRESTED'],
     stage: [
       'open | insert:pages | magistrate: hold-two-pages-to-light, neutral, >pages',
+      '0 | cu:magistrate | magistrate: hold-two-pages-to-light, neutral, >mara | cut: the judge by his face, as he rules',
       '1 | insert:ink | clerk: slide-red-pad, warm, >mara',
       '2 | insert:print | mara: press-thumb, grief, >page',
     ],

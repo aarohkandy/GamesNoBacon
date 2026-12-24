@@ -208,9 +208,9 @@ export default {
       });
     };
     for (const [i, {id, y}] of MARKS.slice(0, 5).entries()) {
-      if (i) { close(y, .75); writer.rate = 7; writer.goal.copy(lift(y)); await ctx.wait(.6); }
-      await write(mark(id), i ? 1.15 : 1.6);
-      await ctx.wait(.3);
+      if (i) { close(y, .7); writer.rate = 7; writer.goal.copy(lift(y)); await ctx.wait(.5); }
+      await write(mark(id), i ? .95 : 1.35);
+      await ctx.wait(.2);
     }
 
     // ---- 2. her own: the pencil from behind her ear ----
@@ -358,9 +358,9 @@ export default {
     list.setAttribute('role', 'status');
     for (const line of lines) {
       list.appendChild(document.createElement('p')).textContent = line;
-      await ctx.wait(2.3);
+      await ctx.wait(2);
     }
-    await ctx.wait(1.2);
+    await ctx.wait(.8);
     await ctx.button('Close', {idle:lines.length ? 10 : 4});
     veil.style.opacity = '1';
     await ctx.wait(1.3);

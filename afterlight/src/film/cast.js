@@ -174,6 +174,15 @@ export async function createActor(name, options = {}) {
         point = aim.copy(point);
         point.y = Math.max(point.y, head.y - (eyes.level ? .27 : .45) * Math.hypot(point.x - head.x, point.z - head.z));
       }
+      // the kit ignores a point behind the back and looks ahead: somebody at a wheel turns their head as far as it goes
+      if (point && eyes) {
+        const head = actor.head(ahead), dx = point.x - head.x, dz = point.z - head.z;
+        const off = Math.atan2(Math.sin(Math.atan2(dx, dz) - root.rotation.y), Math.cos(Math.atan2(dx, dz) - root.rotation.y));
+        if (Math.abs(off) > 1.7) {
+          const yaw = root.rotation.y + Math.sign(off) * 1.7, away = Math.hypot(dx, dz);
+          point = aim.set(head.x + Math.sin(yaw) * away, point.y, head.z + Math.cos(yaw) * away);
+        }
+      }
       person.look(point, 1);
       if (still && !mood) for (let i = 0; i < 20; i++) person.update(.05);
       if (speech?.track !== track) {

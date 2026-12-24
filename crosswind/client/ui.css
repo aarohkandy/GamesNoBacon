@@ -109,7 +109,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 26px; border: 0; bord
 #loading { display: grid; place-items: center; z-index: 8; background: linear-gradient(#000a,#000c), url('/dress/tex/dark_wood-color.jpg') 0 0 / 512px }
 .load-lockup { display: grid; justify-items: center; gap: .9rem; width: min(86vw,560px); padding: 2.2rem 2.6rem 1.6rem; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 60px #7a552055, 0 18px 40px #000c; transform: rotate(-.5deg) }
 .bill-top { font-weight: 750; font-size: var(--small); letter-spacing: .22em; text-transform: uppercase; border-block: 3px double var(--ink); padding: .35rem 0; width: 100%; text-align: center }
-.load-brand { font: 800 clamp(4rem,9vw,7.4rem)/.86 var(--display); text-transform: uppercase; letter-spacing: .02em; color: var(--oxide) }
+.load-brand { font: 800 clamp(3rem,9vw,5.8rem)/.9 var(--display); text-transform: uppercase; letter-spacing: .02em; color: var(--oxide) }
 .load-lockup .kicker { color: var(--ink) }
 .bill-line { font: 800 1.5rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .08em; text-align: center }
 .load-line { width: 100%; height: 9px; position: relative; overflow: hidden; border: 1px solid var(--ink); background: #1c161018 }
@@ -134,7 +134,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 26px; border: 0; bord
 .secondary:hover:not(:disabled) { filter: brightness(1.18) }
 .secondary:disabled { filter: saturate(.3) brightness(.8) }
 /* The night is the game: its name and its line stacked inside the big card. */
-#campaign.primary { flex-direction: column; justify-content: center; gap: .15rem; font-size: 2.3rem; padding: .7rem 1rem; text-shadow: 0 1px 0 #fff8 }
+#campaign.primary { flex-direction: column; justify-content: center; gap: .15rem; font-size: 1.9rem; letter-spacing: .06em; padding: .7rem 1rem; text-shadow: 0 1px 0 #fff8 }
 #campaign.primary small { font: 500 var(--small)/1.3 var(--text); letter-spacing: 0; text-transform: none }
 /* The quick match arrow keeps to its own line's end. */
 #play.secondary { flex-direction: row; gap: .7rem; min-height: 58px }
@@ -231,6 +231,7 @@ dialog.panel { overflow: auto }
 .controls dt { font-weight: 700 }
 .controls dd { text-align: right }
 #credits-text { max-height: 62vh; overflow: auto; font-size: var(--small); user-select: text; -webkit-user-select: text; scrollbar-width: thin; padding-right: .6rem }
+#credits small { font-size: var(--small) }
 #credits-text h3 { font-size: 1.2rem; margin: 1rem 0 .4rem; border-bottom: 1px solid var(--rule) }
 #credits-text p { margin: .35rem 0 }
 #credits-text table { width: 100%; border-collapse: collapse; margin: .4rem 0 }

@@ -4,8 +4,8 @@
 //   glint(x, y, z)                        the flat of a raised tool catching a lamp, the warning before a blow
 //   ring(origin)                          the big one: every window edge lights as it passes
 //   caught(at)                            a thrown lamp's flame sliding into the fist
-//   guard(on) / blocked()                 the shield, a thin curved sheet unrolling off the palm, flaring where struck
-//   update(dt, camera, palm, shieldPalm, hang)  the hands in camera space; hang = the rain stands still
+//   blocked(at, dir)                      a lamp broken on the raised palm: water and sparks thrown off sideways
+//   update(dt, camera, palm, hang)        the hand in camera space; hang 0..1 = how still the rain stands
 // Everything exists from the start (lights at zero, meshes drawn once), so nothing compiles mid-play.
 import * as THREE from 'three'
 import { FRONT_SPEED } from './light-events.js'
@@ -127,7 +127,7 @@ function paneFrames(glass) {
   return bars
 }
 
-export function createImpact(scene, overlay) {
+export function createImpact(scene) {
   const water = sparks(WATER, 0xcfd8e8), flame = sparks(FLAME, 0xffa044), glints = sparks(3, 0xfff0d8)
   const fallen = { value: 0 }, rain = nearRain(fallen)
   scene.add(rain, water.mesh, flame.mesh, glints.mesh)
@@ -181,61 +181,6 @@ export function createImpact(scene, overlay) {
   }
   let ringAge = 9
 
-  // ---- the shield: a thin sheet curved round the palm, unrolling upward off it ----
-  const sheet = { open: { value: 0 }, time: { value: 0 }, flare: { value: new THREE.Vector3(.5, .5, 0) } }
-  const shield = new THREE.Mesh(new THREE.PlaneGeometry(.4, .32, 32, 64), new THREE.ShaderMaterial({
-    uniforms: sheet, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float open; varying vec2 st; varying float roll;
-      void main() {
-        st = uv;
-        vec3 p = position;
-        float lip = mix(-.16, .165, open);
-        // bowed round the hand, its head leaning away
-        p.z = p.x * p.x * 1.7 - max(p.y, 0.) * max(p.y, 0.) * 1.1;
-        roll = 0.;
-        if (p.y > lip) {
-          float a = (p.y - lip) / .016, r = .016 * (1. - .03 * a);
-          p.y = lip + sin(a) * r;
-          p.z -= (1. - cos(a)) * r;
-          roll = 1.;
-        }
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
-      }`,
-    fragmentShader: `uniform float time; uniform vec3 flare; varying vec2 st; varying float roll;
-      float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-      void main() {
-        vec2 size = vec2(.4, .32), q = (st - .5) * size;
-        // a rounded square's border, in metres
-        vec2 c = abs(q) - size * .5 + .05;
-        float border = -(length(max(c, 0.)) + min(max(c.x, c.y), 0.) - .05);
-        if (border < 0.) discard;
-        float high = smoothstep(.15, 1., st.y);
-        float edge = exp(-border / .0022) * (.12 + .7 * high) + exp(-border / .014) * .05 * high;
-        // rain: it runs down the sheet in bright drops with a thin wet line behind, or stands as a bead
-        float column = floor(st.x * 34.), seed = hash(column), water = 0.;
-        float x = (fract(st.x * 34.) - .5 - (hash(column + 3.) - .5) * .5) * size.x / 34.;
-        for (int i = 0; i < 2; i++) {
-          float s = hash(column + float(i) * 17.);
-          float y = (st.y - 1. + fract(time * (.25 + .7 * s * s) + s)) * size.y;
-          water += step(.45, s) * (smoothstep(.0042, .0012, length(vec2(x, y * .75)))
-            + .25 * step(0., y) * exp(-y / .035) * smoothstep(.0016, .0004, abs(x)));
-        }
-        vec2 cell = floor(st * vec2(46., 36.));
-        water += smoothstep(.0036, .001, length((fract(st * vec2(46., 36.)) - .5) * size / vec2(46., 36.)))
-          * step(.9, hash(dot(cell, vec2(1., 57.)) + floor(time * .8 + seed)));
-        vec2 f = (st - flare.xy) * size;
-        float d = length(f), k = flare.z * flare.z;
-        float struck = k * (1.6 * exp(-d * d / .0009) + .8 * exp(-pow((d - (1. - flare.z) * .2) / .008, 2.)));
-        float a = .006 + edge * (1. + 3. * k) + water * (.3 + .3 * high) * (1. + 4. * k * exp(-d * d / .008)) + struck + roll * .08;
-        gl_FragColor = vec4(vec3(1., .74, .46) * a * smoothstep(0., .25, st.y), 1.);
-      }`
-  }))
-  shield.name = 'Shield'
-  shield.frustumCulled = false
-  shield.visible = false
-  overlay?.add(shield)
-  let guarding = false
-
   function emit(x, y, z, vx, vy, vz, life) {
     const d = drops[waterNext = (waterNext + 1) % WATER]
     d.p.set(x, y, z)
@@ -273,21 +218,25 @@ export function createImpact(scene, overlay) {
       taken.copy(at)
       flameAge = 0
     },
-    guard(on) { guarding = !!on },
-    blocked(u = .3 + Math.random() * .4, t = .4 + Math.random() * .3) { sheet.flare.value.set(u, t, 1) },
+    blocked(at, out) {
+      v.set(-out.z, 0, out.x).normalize() // across what was held up
+      for (let i = 0; i < 54; i++) {
+        const a = i / 54 * Math.PI * 2, s = 1.6 + Math.random() * 2.6, side = Math.cos(a) * s
+        emit(at.x, at.y, at.z, v.x * side + out.x * (.5 + Math.random()), Math.sin(a) * s + .8, v.z * side + out.z * (.5 + Math.random()), .22 + Math.random() * .3)
+      }
+    },
     /** Build what waits for the map (the window edges, the city's rain) while the loading screen is up. */
     warm() { windows ??= edges(); wetAir() },
-    update(dt, camera, palm, held = palm, hang = false) {
+    update(dt, camera, palm, hang = 0) {
       // the big one's breath: the rain stands where it is
       if (city) {
-        if (hang) city.lag += dt
+        city.lag += dt * hang
         city.own.value = city.clock.value - city.lag
       }
-      if (!hang) fallen.value += dt
+      fallen.value += dt * (1 - hang)
       rimAge += dt
       glintAge += dt
       ringAge += dt
-      sheet.time.value += dt
       hand.copy(palm).applyMatrix4(camera.matrixWorld)
 
       // Rim: hot for a moment, then it lets go.
@@ -344,21 +293,12 @@ export function createImpact(scene, overlay) {
         ringR.value = ringAge * 40
         ringK.value = on ? Math.min(1, ringAge * 12) * (1 - THREE.MathUtils.smoothstep(ringAge, 1.4, 2.6)) : 0
       }
-
-      sheet.open.value = THREE.MathUtils.clamp(sheet.open.value + dt / (guarding ? .12 : -.1), 0, 1)
-      shield.visible = sheet.open.value > 0
-      sheet.flare.value.z = Math.max(0, sheet.flare.value.z - dt / .45)
-      // the sheet's middle sits just beyond the palm, curving back toward you
-      shield.position.set(held.x * .8, held.y + .03, held.z + .24 - .07)
     },
     reset() {
       rimAge = glintAge = ringAge = flameAge = 9
-      guarding = false
-      sheet.open.value = 0
       for (const d of drops) d.t = d.life
       shellUniforms.shell.value.w = shellUniforms.handK.value = 0
       rim.intensity = tick.intensity = 0
-      shield.visible = false
       if (windows) windows.visible = false
       water.mesh.visible = flame.mesh.visible = glints.mesh.visible = false
     }

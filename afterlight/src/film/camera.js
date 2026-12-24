@@ -2,7 +2,8 @@
 // moves.js, an ending's own picture), where it stands, the light that goes with it and how it moves while it holds.
 import * as T from 'three';
 import { shotFor } from './shots.js';
-import { frameShot, inFrame } from './framing.js';
+import { VOICES } from '../story/where.js';
+import { frameShot, inFrame, through } from './framing.js';
 import { moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
@@ -115,6 +116,42 @@ export function createCamera({camera, lens, canvas, fit}) {
     return Math.abs(at.x) < .9 && Math.abs(at.y) < .9 && at.z < 1 && clear(set, head, from) >= head.distanceTo(from) - .2;
   }
 
+  /**
+   * What is wrong with this camera for a line `who` says, or ''. The speaker is in the picture: face, profile, or
+   * back and shoulder with the listener's face. `who` '' is a voice on a wire: then somebody who listens is.
+   * `hide`: who the shot takes out; `turn`: how it turns people.
+   */
+  function fault(set, cam, who, {hide = [], turn = {}} = {}) {
+    const there = Object.entries(set.actors).filter(([name, actor]) => actor.root.visible && !hide.includes(name));
+    const sight = ([name, actor]) => {
+      const eye = actor.head(new T.Vector3()), at = inFrame(cam, eye);
+      const open = drop => {
+        const p = eye.clone().setY(eye.y - drop), s = inFrame(cam, p);
+        return s.z > 0 && Math.abs(s.x) < .96 && Math.abs(s.y) < .98 && !(set.solid && set.solid.ray(p, cam.pos, .25) < p.distanceTo(cam.pos) - .12)
+          && !there.some(([other, body]) => other !== name && through(body, p, cam.pos, .16));
+      };
+      const yaw = turn[name] ?? actor.root.rotation.y, dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z;
+      return {name, at, head:[0, .08, -.07].filter(open).length > 1, body:open(.42), size:.25 / (2 * eye.distanceTo(cam.pos) * Math.tan(cam.fov * Math.PI / 360)),
+        front:(Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (Math.hypot(dx, dz) || 1) > -.35};
+    };
+    const seen = there.map(sight);
+    const face = p => p.head && p.front && p.size > .045;
+    const middle = p => (p.head || p.body) && Math.abs(p.at.x) < .66;
+    if (!who) return seen.some(p => face(p) && middle(p)) ? '' : 'no listener in the picture';
+    const me = seen.find(p => p.name === who);
+    if (!me) return 'the speaker is not in it';
+    // a shoulder at the edge of the frame, the head partly cut by the side of it, is still the speaker
+    const shoulder = me.body && Math.abs(me.at.x) < 1.25 && me.at.y < 1;
+    if (!me.head && !shoulder) return 'the speaker is not seen';
+    if (me.size < .04) return 'the speaker is a speck';
+    if (!(me.head && me.front) && !seen.some(p => p !== me && face(p))) return 'the speaker’s back and no face';
+    if (!seen.some(p => middle(p) && (p === me || p.front))) return 'the middle is empty';
+    return '';
+  }
+
+  /** A move (moves.js) as two cameras, its ends. */
+  const ends = move => [move.from, move.to].map(end => ({pos:vec(end.p), target:vec(end.at), fov:move.fov}));
+
   /** A hand-set camera (moves.js) for one line. */
   function stageMove(set, m) {
     for (const who of m.hide ?? []) if (set.actors[who]) set.actors[who].root.visible = false;
@@ -190,17 +227,27 @@ export function createCamera({camera, lens, canvas, fit}) {
     return {pos, target, fov:32, aperture:.25, focus:9};
   }
 
-  /** Someone whose head is outside a close picture stands there as a headless body: out they go, unless they are
-   *  speaking or are who the shot is built on. Never everyone. */
+  /** Someone whose head is outside the picture stands there as a headless body: out they go, unless they are
+   *  speaking, are who the shot is built on, or have a hand on the thing it shows. In a close picture whoever is
+   *  outside it goes too (never everyone). */
   function unbehead(set, cast, speaker) {
-    if (!shot?.pos || !/^(cu|tight|choose|profile|medium)$/.test(shot.kind)) return [];
+    const cam = shot?.move ? ends(shot.move)[1] : shot;
+    if (!cam?.pos || shot.move?.hold || shot.kind === 'crane' || shot.kind === 'pov') return [];
+    const close = !shot.move && /^(cu|tight|choose|profile|medium)$/.test(shot.kind);
     const there = cast.map(who => [who, set.actors[who]]).filter(([, actor]) => actor?.root.visible);
-    const framed = actor => {
-      const p = inFrame(shot, actor.head(new T.Vector3()));
-      return Math.abs(p.x) < .98 && Math.abs(p.y) < .98 && p.z > 0;
+    const inside = (p, x, y) => { const s = inFrame(cam, p); return s.z > 0 && Math.abs(s.x) < x && Math.abs(s.y) < y; };
+    const headless = actor => {
+      const head = actor.head(new T.Vector3());
+      // the two of a shoulder shot may be cut by the side of the frame, not by the top of it
+      return !inside(head, 1.15, 1.02) && [.45, .9].some(drop => inside(head.clone().setY(head.y - drop), .9, .92));
     };
-    const out = there.filter(([who, actor]) => who !== speaker && !shot.keep?.includes(who) && !framed(actor));
-    if (out.length === there.length) return [];
+    const busy = actor => shot.kind === 'insert' && shot.subject && actor.hand(new T.Vector3()).distanceTo(shot.subject) < .4;
+    const out = there.filter(([who, actor]) => {
+      if (who === speaker) return false;
+      if (close) return !shot.keep?.includes(who) && !inside(actor.head(new T.Vector3()), .98, .98);
+      return !busy(actor) && headless(actor);
+    });
+    if (close && out.length === there.length) return [];
     for (const [, actor] of out) actor.root.visible = false;
     return out.map(([, actor]) => actor);
   }
@@ -275,6 +322,39 @@ export function createCamera({camera, lens, canvas, fit}) {
     return next;
   }
 
+  /** A hand-set camera that loses the speaker (moves.js): says so once, and the computed one is taken. */
+  const refused = new Set();
+  function keeps(set, move, who, where) {
+    if (move.hold) return true;
+    for (const actor of Object.keys(move.turn ?? {})) if (!set.actors[actor]) return true;
+    const wrong = ends(move).map(cam => fault(set, cam, who, {hide:move.hide, turn:move.turn})).find(Boolean);
+    if (wrong && !refused.has(where)) {
+      refused.add(where);
+      console.info('Afterlight camera: hand-set', where, 'refused,', wrong);
+    }
+    canvas.dataset.refused = wrong ? where + ' ' + wrong : '';
+    return !wrong;
+  }
+
+  /** The picture for a spoken line: the one asked for when the speaker is in it, else the first that has them. */
+  function withSpeaker(set, want, frame, who, cast) {
+    const next = frame(want), hidden = shot => ({hide:shot.hide});
+    let wrong = fault(set, next, who, hidden(next));
+    if (!wrong) return next;
+    const here = name => name && cast.includes(name) && set.actors[name]?.root.visible;
+    const other = [want.on, 'mara', ...cast].find(name => name !== who && here(name));
+    const tries = who ? [
+      other && {kind:'ots', on:other, second:who}, other && {kind:'two', on:who, second:other},
+      {kind:'medium', on:who}, {kind:'profile', on:who}, {kind:'cu', on:who}, {kind:'wide', on:who},
+    ] : [other && {kind:'medium', on:other}, other && {kind:'cu', on:other}, other && {kind:'wide', on:other}];
+    for (const alt of tries.filter(Boolean)) {
+      const shot = frame({people:[], ...alt});
+      if (!fault(set, shot, who, hidden(shot))) return shot;
+    }
+    canvas.dataset.refused = want.kind + ' ' + want.on + ' ' + wrong;
+    return next;
+  }
+
   /** Is the picture that is up still the right one for a line the script gives no shot of its own? */
   function holds(set, scene, speaking) {
     if (!shot || shot.scene !== scene || shot.set !== set.name || shot.kind === 'choose' || shot.move) return false;
@@ -291,8 +371,13 @@ export function createCamera({camera, lens, canvas, fit}) {
   function take(api, loaded, spec, {cast, name, last, row, speaker, beat, scene}) {
     const {node = {}, art = ''} = spec;
     asked = null;
+    canvas.dataset.refused = '';
     const present = who => cast.includes(who) && loaded.actors[who]?.root.visible;
     const lead = present(speaker) ? speaker : present('mara') ? 'mara' : cast.find(present) ?? cast[0];
+    // a line someone says aloud has them in the picture (fault); a short look at a thing is the one exception
+    const spoken = Boolean(speaker) && !spec.choosing && !spec.title && !spec.pov && !spec.insert && !last && !beat?.brief
+      && (present(speaker) || Boolean(VOICES[node.id]?.[speaker]));
+    const voice = present(speaker) ? speaker : '';
     const note = beat && {kind:beat.kind, on:beat.on, second:beat.second, people:beat.people};
     const frame = want => frameShot(loaded, {cast, speaker, scene, signature:SIGNATURE[loaded.name], ...want});
     const done = (next, key = next.kind + ':' + (next.on ?? '')) => {
@@ -302,7 +387,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     // in the wheelhouse and the baths ward a line with no note of its own still has its hand-set picture (moves.js);
     // in the ward so has a choice
     const ward = loaded.name === 'ward';
-    const hung = !spec.insert && (!spec.choosing || ward) && loaded.name === name && !last
+    const hung = !spec.insert && (!spec.choosing || ward) && loaded.name === name && !last && !beat?.auto
       && moveFor(node.id, ward && spec.choosing ? 'choice' : beat?.when ?? (ward || loaded.name === 'wheelhouse' ? spec.line : undefined));
     // and only for a line's first note with that `when`: the same move twice is a jump back, not a cut
     const again = Boolean(beat) && node.stage[beat.i - 1]?.startsWith(beat.when + ' |');
@@ -348,7 +433,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     // her eyes in the kitchen: the camera moves as she comes to him
     if (loaded.name === 'kitchen') { const next = stageMove(loaded, MEMORY); Object.assign(next, {kind:'pov', on:'memory'}); done(next, 'memory'); cut(loaded, next); return; }
-    if (move && (move.through || shows(loaded, move, speaker))) { // through: shot through a window
+    if (move && (!spoken || keeps(loaded, move, voice, node.id + ' ' + (beat?.when ?? spec.line)))) {
       const next = stageMove(loaded, move);
       Object.assign(next, {kind:beat?.kind ?? 'two', on:beat?.on ?? speaker, hide:move.hide});
       const seen = [next.on, speaker, 'mara'].map(who => loaded.actors[who]).find(actor => actor?.root.visible);
@@ -379,7 +464,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     let want = note;
     if (!want) {
       // cut on an action or a look, not because a line ended
-      if (holds(loaded, scene, present(speaker) ? speaker : '')) {
+      if (holds(loaded, scene, present(speaker) ? speaker : '') && !(spoken && fault(loaded, shot, voice, {hide:shot.hide}))) {
         for (const who of shot.hide ?? []) if (loaded.actors[who]) loaded.actors[who].root.visible = false;
         return;
       }
@@ -395,7 +480,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       const other = [want.second, 'mara', ...cast].find(who => who && who !== speaker && present(who));
       want = !other ? {...want, kind:'medium'} : spec.line % 3 === 2 ? {...want, kind:'two', second:other} : {kind:'ots', on:other, second:speaker, people:[]};
     }
-    const next = frame(want);
+    const next = spoken ? withSpeaker(loaded, want, frame, voice, cast) : frame(want);
     done(next);
     show(loaded, next);
   }

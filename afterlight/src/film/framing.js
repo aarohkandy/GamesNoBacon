@@ -92,7 +92,7 @@ const OPEN = {floor:0, ray:() => Infinity, near:() => false};
 // ---- people as posts ----
 
 /** Does the line from a to b pass through this person? */
-function through(actor, a, b, radius = .2) {
+export function through(actor, a, b, radius = .2) {
   const root = actor.root.position, top = actor.head(new T.Vector3()).y + .13;
   const dx = b.x - a.x, dz = b.z - a.z, length = dx * dx + dz * dz || 1e-6;
   const t = Math.max(0, Math.min(1, ((root.x - a.x) * dx + (root.z - a.z) * dz) / length));

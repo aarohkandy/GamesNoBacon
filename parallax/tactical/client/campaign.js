@@ -721,7 +721,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     return {
       crew, say, flash, sound, camera, pose, body, place, save, source, beacon, still,
       here: place.stops[stop], stage: theatre(),
-      spawn: (type, x, z) => crew.spawn(type, x, z),
+      spawn: (type, x, z, opts) => crew.spawn(type, x, z, opts),
       meet(name, at, options) {
         const p = meet(name, at, options)
         if (p) cast.push(Object.assign(p, { name }))

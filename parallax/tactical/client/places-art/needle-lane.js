@@ -64,7 +64,9 @@ function mend(material) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     // Unlit it is nearly black; your light gives it its colour.
-    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp').replace('hit*.55', 'min(hit*22., 7.)')
+    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp').replace('hit*.55', 'min(hit*9., 2.6)')
+      // The street's own lamps barely touch the dye; what you throw meets all of it.
+      .replace('lampE * shade * facing * diffuseColor.rgb', 'lampE * shade * facing * diffuseColor.rgb * .28')
       .replace('lampE * .32', 'lampE * .05').replace('transformed.z += hang', 'transformed += objectNormal*hang')
   }
   material.customProgramCacheKey = () => key + '-dyed'
@@ -144,7 +146,7 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   // One length over a wire: top middle, facing yaw.
   function length(x, top, z, width, high, dye, yaw, key) {
     const height = Math.min(high, top - 3.2), facing = yaw + (rand() - .5)*.34
-    const tint = () => new T.Color(DYES[dye]).multiplyScalar(.2).getHex()
+    const tint = () => new T.Color(DYES[dye]).multiplyScalar(.62).getHex()
     const mesh = sheet({ at: [x, top, z], width, height, yaw: facing, colour: tint(), sag: .09, folds: .12, sway: .12, through: .25 })
     const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
     // Each hangs its own way: twisted by its own weight, gathered, the hem in points.

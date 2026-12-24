@@ -9,10 +9,11 @@ export function cup(sign, narrow, sway = 0) {
   const x = -sign, left = sign > 0
   // Not a mirror: the right hand rides a touch higher and nearer, its fingers a shade looser.
   return {
-    wrist: V((x * .156 + sway) * narrow, left ? -.276 : -.262, left ? -.428 : -.414),
-    forward: V(-x * .5, left ? .36 : .42, -.78), palm: V(-x * .72, left ? .62 : .56, .3),
-    elbow: V(-x * (left ? .66 : .6), .34, -.68),
-    curls: left ? [.2, .3, .38, .48, .56] : [.16, .24, .33, .43, .52], splay: .05,
+    wrist: V((x * .112 + sway) * narrow, left ? -.232 : -.22, left ? -.375 : -.362),
+    // fingers ahead and up, palms facing one another: the thumbs' side is what you see
+    forward: V(-x * (left ? .24 : .18), left ? .46 : .5, -.84), palm: V(-x * .97, left ? .22 : .16, -.12),
+    elbow: V(-x * (left ? .6 : .54), .4, -.7),
+    curls: left ? [.62, .27, .33, .39, .46] : [.56, .23, .29, .36, .43], splay: -.75,
   }
 }
 
@@ -23,5 +24,7 @@ export function restTurn(pose, sign, hand) {
   pose.forward.lerp(rest.forward, .7)
   pose.palm.lerp(rest.palm, .8)
   pose.elbow.lerp(rest.elbow, .7)
+  // the thumb is not read from the camera: keep it lying by the hand, not pointing at your eye
+  pose.curls[0] = Math.max(pose.curls[0], .5)
   return pose
 }

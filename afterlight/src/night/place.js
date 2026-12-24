@@ -186,7 +186,14 @@ export async function runPlace(ctx, place) {
   function hold(label, {seconds = 1.2, idle:wait = IDLE, onProgress = /** @type {(p:number, down:boolean) => void} */ (() => {})} = {}) {
     const button = el('button', 'night-btn', label);
     button.focus({preventScroll:true});
-    return ctx.hold(button, {seconds, idle:wait, onProgress}).finally(() => button.remove());
+    // E holds it too: passed on as the space bar, which the game's own hold already knows
+    const offs = ['keydown', 'keyup'].map(type => ctx.listen(window, type, e => {
+      if (e.key.toLowerCase() !== 'e' || e.repeat) return;
+      e.preventDefault();
+      button.focus({preventScroll:true});
+      button.dispatchEvent(new KeyboardEvent(type, {key:' ', code:'Space', bubbles:true}));
+    }, true));
+    return ctx.hold(button, {seconds, idle:wait, onProgress}).finally(() => { offs.forEach(off => off()); button.remove(); });
   }
   /** Held, it goes on; let go, it stops where it is (walking with something heavy). One press for reduced motion. */
   function carry(label, seconds, onProgress) {
@@ -357,7 +364,7 @@ export async function runPlace(ctx, place) {
     lamp.p.lerp(want.p, 1 - Math.exp(-dt * 5));
     lamp.power += (want.power - lamp.power) * (1 - Math.exp(-dt * 4));
     place.tick?.(dt, room);
-    if (free) hud(dt);
+    if (free) hud();
   });
 
   // ---------- what you can do ----------
@@ -384,7 +391,8 @@ export async function runPlace(ctx, place) {
   outButton.dataset.out = '';
   outButton.hidden = true;
   outButton.addEventListener('click', () => { ctx.cue('select'); pick('out'); });
-  if (views.length > 1) turners = [['‹', -1, 'Look left'], ['›', 1, 'Look right']].map(([sign, by, label]) => {
+  const arrows = /** @type {[string, number, string][]} */ ([['‹', -1, 'Look left'], ['›', 1, 'Look right']]);
+  if (views.length > 1) turners = arrows.map(([sign, by, label]) => {
     const button = el('button', 'place-turn', sign);
     button.setAttribute('aria-label', label);
     button.style[by < 0 ? 'left' : 'right'] = 'calc(var(--pad) * .5)';

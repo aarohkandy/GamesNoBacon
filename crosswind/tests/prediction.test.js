@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { activateMap } from '../shared/arena.js'
 import { movePlayer, displaceTram } from '../shared/physics.js'
 import { createGame, joinGame } from '../shared/game.js'
+import { lookFor } from '../shared/landmarks.js'
 import { predictMotion } from '../client/prediction.js'
 import { queueInput, stepRoom } from '../server/host.js'
 
@@ -68,12 +69,13 @@ test('both tick parities broadcast a clean spawn and discard delayed controls fr
     const stale = { round: 1, seq: 700, yaw: 2.6, pitch: 1.31, jump: true, slot: 2 }
     queueInput(room, p, stale)
     stepRoom(room, 1000)
-    assert.deepEqual(sends, ['enter', [2, 0, 0]])
+    const [yaw, pitch] = lookFor(game.landmarks, 'a')
+    assert.deepEqual(sends, ['enter', [2, yaw, pitch]])
     assert.equal(room.inputs.size, 0)
     assert.equal(queueInput(room, p, stale), false)
     stepRoom(room, 1017)
-    assert.equal(p.yaw, 0)
-    assert.equal(p.pitch, 0)
+    assert.equal(p.yaw, yaw)
+    assert.equal(p.pitch, pitch)
     assert.equal(queueInput(room, p, { ...stale, round: 2, yaw: 0.5 }), true)
     stepRoom(room, 1034)
     assert.equal(p.yaw, 0.5)

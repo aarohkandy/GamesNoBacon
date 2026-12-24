@@ -1,14 +1,14 @@
 // The campaign's night rules. Every one is off unless a match asks for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { callSite, createGame, step } from '../shared/game.js'
+import { callSite, createGame, joinGame, step } from '../shared/game.js'
 import { changed } from '../shared/changes.js'
 import { sites } from '../shared/arena.js'
 import { eyeHeight } from '../shared/physics.js'
 import {
   MATCHES, newSave, matchOptions, finishMatch, replayOptions, nightRecord, letter, briefing, broadcastFor
 } from '../shared/campaign.js'
-import { NIGHT_MAPS, knownLandmark } from '../shared/landmarks.js'
+import { NIGHT_MAPS, knownLandmark, lookFor } from '../shared/landmarks.js'
 
 const still = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 // A match gone live with nobody acting: every man stands where he is put.
@@ -218,4 +218,29 @@ test('each night has its own landmark, and a quick match a fixed set', () => {
   }
   assert.deepEqual(matchOptions(save).landmarks, ['searchlight'])
   assert.ok(!knownLandmark('crane') && !knownLandmark(3))
+})
+
+test('a person starts each round looking at the night\'s landmark, from his own side', () => {
+  const nights = MATCHES.map((_, i) => matchOptions({ ...newSave(), match: i }))
+  const quick = ['storm', 'cape', 'ridge'].flatMap(map => ['a', 'b'].map(team => ({ map, team })))
+  for (const { team, ...options } of [...nights, ...quick]) {
+    const g = createGame(options)
+    const man = joinGame(g, { team })
+    const [yaw, pitch] = lookFor(g.landmarks, team)
+    assert.ok(pitch > 0 && pitch <= .09)
+    const squad = g.players.filter(p => p.team === team)
+    const looked = () => {
+      assert.equal(man.yaw, yaw, g.landmarks[0])
+      assert.equal(man.pitch, pitch)
+      assert.equal(new Set(squad.map(p => p.x + ',' + p.z)).size, 5, 'no two on one spot, ' + g.landmarks[0])
+    }
+    looked()
+    man.yaw = 1
+    man.alive = false
+    g.phase = 'end'
+    g.remaining = .01
+    step(g, new Map(), 1 / 60)
+    assert.equal(g.round, 2)
+    looked()
+  }
 })

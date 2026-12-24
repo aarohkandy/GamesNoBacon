@@ -41,6 +41,7 @@ export const CREW = {
 const FRIGHTENED = ['child', 'oldman', 'nurse']
 
 // Poses, body space: +x left, +z forward; the right arm is on -x.
+const WAYS = ['right', 'left', 'sat', 'right', 'sat', 'left']
 const POSES = {
   // Wind-ups put the weight on the back foot with the tool high behind: the shape says it before the glint does.
   prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], tool: [-.1, -.6, .8] },
@@ -263,14 +264,14 @@ export function createCrew(scene, _flash) {
       else if (m.t < .95) { want = POSES.cover; rate = 12 }
       else if (m.t < 1.4) { want = POSES.buckle; rate = 9 }
       else if (m.t < 2.5) {
-        want = POSES.sit; rate = 11
+        want = POSES.sit; rate = 11; settle(m)
         // They land, they don't settle: one small jolt through the hips.
         const after = m.t - 1.62
         if (after > 0) bounce = Math.sin(after * 24) * Math.exp(-after * 9) * .06
-      } else { want = POSES.spent; rate = 3 }
+      } else { want = POSES.spent; rate = 3; settle(m) }
     }
     else if (m.state === 'hidden') want = POSES.hide
-    else if (m.state === 'lit') { want = m.kneels ? POSES.spent : POSES.lit; rate = 3 }
+    else if (m.state === 'lit') { want = m.kneels ? POSES.spent : POSES.lit; rate = 3; if (m.kneels) settle(m) }
     else if (m.state === 'lured') want = POSES.lured
     else if (m.kind === 'frightened') want = POSES.huddle
     else if (m.state === 'windup') { want = poses.windup; rate = 9 }
@@ -304,6 +305,11 @@ export function createCrew(scene, _flash) {
     m.body.apply(pose, dt)
     pose.drop -= bounce
     holdTool(m.body, pose.toolDir, dt ? k : 1)
+  }
+
+  // No two come down alike: on the left knee, on the right, or sat back with their knees up.
+  function settle(m) {
+    m.pose.way = WAYS[m.id % WAYS.length]
   }
 
   // Straight for the player, sliding along walls.

@@ -6,6 +6,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
 import { outfit } from './crowd.js';
+import { mixFor } from './crowd-plan.js';
 import { createFlight } from './parts/flight.js';
 
 // townsfolk_4 is the watchman's body
@@ -17,12 +18,12 @@ const LANES = [
   { x: .92, rate: 1, both: false }, { x: 1.6, rate: .44, both: true },
 ];
 const LOW = -1, SPAN = 20; // treads: from just behind the gate to the glare over the landing
-const COLD = new T.Color(0xcfe0ff), FLAME = new T.Color(1, .5, .17);
+const COLD = new T.Color(0xcfe0ff), FLAME = new T.Color(1, .4, .09);
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
 const ease = u => u * u * (3 - 2 * u);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
-export async function createHill(kit, group, models, { foot, run, rise, steps, head, aim, time }) {
+export async function createHill(kit, group, { foot, run, rise, steps, head, aim, time }) {
   const hill = new T.Group();
   hill.name = 'hill';
   group.add(hill);
@@ -45,14 +46,28 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
     vertexShader: 'varying vec2 vAt; void main(){ vAt = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec2 vAt; uniform float on; uniform vec3 tone;
       void main(){ float d = length(vAt * vec2(1.15, 1.));
-        float core = exp(-d * d * 5.);
-        gl_FragColor = vec4(tone * (.08 + 2.2 * core) * on, (1. - smoothstep(.35, 1., d)) * (.55 + .45 * core));
+        float core = exp(-d * d * 7.);
+        gl_FragColor = vec4(tone * (.06 + 3.2 * core) * on, (1. - smoothstep(.2, 1., d)) * (.5 + .5 * core));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   })));
   glare.position.set(head[0], head[1] - .25, treadZ(20) - .06);
   hill.add(glare);
+  // the same light in the wet air just behind the sign, for every eye that looks up from below the gate
+  const air = new T.Mesh(kit.own(new T.PlaneGeometry(4.6, 2.6)), kit.own(new T.ShaderMaterial({
+    name: 'spill', transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { on: haze, tone: { value: COLD.clone() } },
+    vertexShader: glare.material.vertexShader,
+    fragmentShader: `varying vec2 vAt; uniform float on; uniform vec3 tone;
+      void main(){ float d = length(vAt);
+        gl_FragColor = vec4(tone * .11 * on * pow(max(0., 1. - d), 2.), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })));
+  air.position.set(head[0], 3.6, foot - .45);
+  air.raycast = glare.raycast = () => {};
+  hill.add(air);
 
   // ---------- the people ----------
   const api = await import('../../../../kit/people/people.js');
@@ -71,7 +86,7 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
         if (!m.isMeshStandardMaterial) return m;
         if (made.has(m)) return made.get(m);
         const c = m.clone(), before = m.onBeforeCompile, key = m.customProgramCacheKey;
-        c.color?.multiplyScalar(.62);
+        c.color?.multiplyScalar(.42);
         c.onBeforeCompile = (shader, renderer) => {
           before.call(c, shader, renderer);
           Object.assign(shader.uniforms, { hillLamp: lamp, hillGone: gone, hillBorn: born, hillFar: { value: far } });
@@ -84,7 +99,7 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
               vec3 to = hillLamp.xyz - vHill;
               float d = max(length(to), .001);
               float facing = .2 + .8 * max(dot(inverseTransformDirection(normal, viewMatrix), to / d), 0.);
-              outgoingLight += diffuseColor.rgb * vec3(1., .5, .18) * hillLamp.w * facing / (d * d + .05) * (1. - smoothstep(.45, 1.15, d));
+              outgoingLight += diffuseColor.rgb * vec3(1., .5, .18) * hillLamp.w * facing / (d * d + .05) * (1. - smoothstep(.55, 1.35, d));
               outgoingLight = mix(outgoingLight, hillFar, hillGone);
             }
             #include <opaque_fragment>`);
@@ -117,7 +132,9 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
     person.play('idle', { root: false, at: r() * 6 });
     person.reach(hand, { position: V(side * hold[0], hold[1], hold[2]), curl: .85 }, 1);
     for (let k = 0; k < 40; k++) person.update(1 / 30);
-    outfit(kit, person, i, { busy: hand }); // coat, headwear, load: crowd.js
+    // coat, headwear, load: crowd.js. Two mattress rolls in the whole line, the others shoulder a sack.
+    const mix = mixFor(i);
+    outfit(kit, person, mix.load === 'roll' && i % 12 !== 1 ? { ...mix, load: 'sack' } : mix, { busy: hand, seed: i });
     dim(person, lamp, gone, born);
     root.scale.setScalar(size);
     root.updateMatrixWorld(true);
@@ -170,33 +187,11 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
   const glowGeometry = kit.own(new T.BufferGeometry());
   glowGeometry.setAttribute('position', glowAt);
   glowGeometry.setAttribute('color', glowTone);
-  const glow = new T.Points(glowGeometry, kit.own(new T.PointsMaterial({ map: soft, size: .55, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
+  const glow = new T.Points(glowGeometry, kit.own(new T.PointsMaterial({ map: soft, size: .8, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
   glow.name = 'glow';
   glow.frustumCulled = false;
   glow.raycast = () => {};
   hill.add(glow);
-
-  // ---------- dropped on the lower steps: a suitcase, a birdcage, one shoe ----------
-  const still = (mesh, x, n, y, turn = 0) => {
-    mesh.position.set(x, treadY(n) + y, treadZ(n));
-    mesh.rotation.y = turn;
-    mesh.traverse(o => { o.raycast = () => {}; });
-    hill.add(mesh);
-  };
-  if (models.vintage_suitcase) {
-    const bag = models.vintage_suitcase.clone();
-    bag.scale.setScalar(.45);
-    still(bag, 2.02, 2, .24, .5);
-  }
-  const wires = [new T.CylinderGeometry(.15, .15, .03, 16).translate(0, .015, 0), new T.TorusGeometry(.15, .007, 4, 20).rotateX(Math.PI / 2).translate(0, .22, 0), new T.TorusGeometry(.035, .006, 4, 10).translate(0, .42, 0)];
-  for (let k = 0; k < 6; k++) wires.push(new T.TorusGeometry(.15, .004, 4, 12, Math.PI).rotateY(k * Math.PI / 6).translate(0, .23, 0));
-  for (let k = 0; k < 12; k++) wires.push(new T.CylinderGeometry(.004, .004, .21, 4).translate(Math.cos(k * Math.PI / 6) * .15, .125, Math.sin(k * Math.PI / 6) * .15));
-  const brass = kit.own(new T.MeshStandardMaterial({ color: 0x8a6a34, roughness: .35, metalness: .85 }));
-  still(new T.Mesh(kit.own(merge(wires)), brass), -1.55, 1, .02, .3);
-  const leather = kit.own(new T.MeshStandardMaterial({ color: 0x2a140c, roughness: .4 }));
-  const shoe = new T.Mesh(kit.own(merge([new T.CapsuleGeometry(.05, .15, 3, 8).rotateX(Math.PI / 2).scale(1, .7, 1).translate(0, .035, 0), new T.CylinderGeometry(.052, .048, .07, 8).translate(0, .07, -.06)])), leather);
-  still(shoe, .55, 3, 0, 1.1);
-  shoe.rotation.z = .5;
 
   // ---------- motion ----------
   /** turn a bone by a world rotation, carrying its children */
@@ -282,7 +277,7 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
       }
 
       // gone into the glare at the top; come out of the dark at the foot
-      const gone = smooth(LOW + SPAN - 4, LOW + SPAN - .3, b), born = smooth(LOW - .4, LOW + .9, b);
+      const gone = smooth(LOW + SPAN - 2.4, LOW + SPAN - .2, b), born = smooth(LOW - .4, LOW + .9, b);
       who.gone.value = gone;
       who.born.value = born;
       const flame = who.bright * (.9 + .1 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 6.7 + i)) * (1 - gone) * born;
@@ -294,11 +289,11 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
       m.compose(at, quat.setFromEuler(euler.set(swing * .5, heading, swing, 'YXZ')), size.copy(one).multiplyScalar(born > .5 && gone < .9 ? 1 : 0));
       cages.setMatrixAt(i, m);
       flames.setMatrixAt(i, m);
-      flames.setColorAt(i, tone.copy(FLAME).multiplyScalar(5 * flame * (.25 + .75 * lit)));
+      flames.setColorAt(i, tone.copy(FLAME).multiplyScalar(2.3 * flame * (.25 + .75 * lit)));
       glowAt.setXYZ(i, at.x, at.y, at.z);
-      tone.copy(FLAME).multiplyScalar(.55 * flame * (.2 + .8 * lit));
+      tone.copy(FLAME).multiplyScalar(1.5 * flame * (.2 + .8 * lit));
       glowTone.setXYZ(i, tone.r, tone.g, tone.b);
-      who.lamp.value.set(at.x, at.y, at.z, 1.5 * flame * (.3 + .7 * lit));
+      who.lamp.value.set(at.x, at.y, at.z, 4.5 * flame * (.3 + .7 * lit));
       const n = Math.round((foot + run / 2 - at.z) / run), above = at.y - treadY(n);
       pools.setMatrixAt(i, m.compose(scratch.set(at.x, treadY(n) + .008, treadZ(n)), quat.identity(), size.set(1.2, 1, run * .95)));
       pools.setColorAt(i, tone.copy(FLAME).multiplyScalar(.22 * flame / (1 + above * above * 1.5)));
@@ -310,6 +305,8 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
 
   update(0);
   return {
+    // the market keeps this out of the wet stone's mirror: a second draw of twenty-four people nobody sees
+    group: hill,
     update,
     /** 1 at night, 0 by day: the flood goes out and the lanterns burn small */
     light(on) {

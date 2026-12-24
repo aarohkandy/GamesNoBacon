@@ -33,6 +33,8 @@ export function setReducedFlashes(value) { reduced = !!value }
 const SPOT = 'light.color *= getDistanceAttenuation( lightDistance, spotLight.distance, spotLight.decay );'
 const chunk = THREE.ShaderChunk.lights_pars_begin
 if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lights_pars_begin = SHELL + chunk.replace(SPOT, `if ( spotLight.decay < 0.0 ) {
+				// a little from above, or a flash at hand height would only graze the stones it sweeps
+				light.direction = normalize( light.direction + 0.45 * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
 				float passed = ( spotLight.distance - lightDistance ) / ${FRONT_SPEED.toFixed(1)};
 				// white in the band itself, amber in what it leaves behind
 				light.color *= burstShell( lightDistance, spotLight.distance, - spotLight.decay )
@@ -41,7 +43,8 @@ if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lig
 
 export const ember = {
   // hang: seconds the rain stands still before the big one. boost: a caught flame in the fist. tape: its blaze.
-  hang: 0, boost: 0, tape: 0,
+  // guard: how far a palm is raised as a shield, 0..1.
+  hang: 0, boost: 0, tape: 0, guard: 0,
   charge: 0, at: new THREE.Vector3(.17, -.14, -.5), flash: 0, side: 1,
   palm: [new THREE.Vector3(-.17, -.14, -.55), new THREE.Vector3(.17, -.14, -.55)]
 }
@@ -112,6 +115,8 @@ const KINDS = {
   big: { life: 1.05, peak: 26, angle: 1.2, reach: 34 },
   other: { life: .7, peak: 12, angle: .6, reach: 24 }
 }
+// A palm held up: metres its light reaches, how it falls off, candela.
+const PALM = { reach: 13, decay: 1.2, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
 const RAMP = [[0, 1, .84, .64], [.35, 1, .74, .46], [.7, 1, .5, .2], [1, .75, .22, .05]]
 
@@ -162,7 +167,7 @@ function createCookie() {
       g.fillStyle = heel
       g.fillRect(0, c, N, c)
       g.filter = 'blur(2px)'
-      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .6 : .85})`
+      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .4 : .55})`
       for (const hand of hands) for (const [deg, size] of WEDGES) {
         // curled: every finger lies across the middle. open: they stand well apart.
         const a = (90 + (deg - 90) * (.2 + .8 * open) * (hands.length > 1 ? .8 : 1)) * Math.PI / 180
@@ -236,7 +241,7 @@ export function createFlash(scene, overlay) {
   core.position.set(0, 0, -1)
   core.frustumCulled = false
 
-  const impact = createImpact(scene, overlay)
+  const impact = createImpact(scene)
   const eye = new THREE.Vector3()
   let gutter = 0
   const gate = createFlashGate()
@@ -245,6 +250,7 @@ export function createFlash(scene, overlay) {
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), at = new THREE.Vector3(), aside = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
   let exposure = 0, dimmed = 0
+  let guarding = false, struckPalm = 0, drawn = 0
   let age = 9, level = 0, full = false, own = false, burn = 0, burnAt = -1, lastShadow = 0
   // Draw the invisible things once, so the first shot compiles nothing.
   let warm = 2
@@ -355,6 +361,23 @@ export function createFlash(scene, overlay) {
       cookie.draw(.35 + .65 * THREE.MathUtils.smoothstep(age, 0, .24), hands, brightness)
       if (full && shape !== KINDS.spark) shadow(renderer)
     }
+    // The raised palm: the same lamp, burning steadily just beyond the hand. The fingers' shadows lie on whatever
+    // stands in front, whoever comes throws a shadow away from you, and a lamp broken on it flares.
+    ember.guard = THREE.MathUtils.clamp(ember.guard + dt / (guarding ? .14 : -.2), 0, 1)
+    struckPalm = Math.max(0, struckPalm - dt / .35)
+    if (!alive && ember.guard > 0) {
+      const k = ember.guard * ember.guard * (3 - 2 * ember.guard)
+      camera.getWorldDirection(dir)
+      from.copy(ember.palm[0]).applyMatrix4(camera.matrixWorld).addScaledVector(dir, .14)
+      aim()
+      cookie.draw(.9, [-1], 1)
+      spot.angle = .92
+      spot.decay = PALM.decay
+      spot.distance = shadowFar = PALM.reach
+      spot.color.setRGB(1, .7, .4)
+      spot.intensity = k * PALM.power * (1 + (reduced ? .8 : 4) * struckPalm * struckPalm)
+      if (drawn++ % 2 === 0) shadow(renderer)
+    } else drawn = 0
     // the palm: white hot for a frame or two, gone by a tenth of a second
     level = !alive ? 0 : gain * (age < .05 ? 1 : Math.exp(-(age - .05) / .025))
     // what the street remembers for a moment (lampLit reads this, and rolls bright walls off by it)
@@ -384,15 +407,20 @@ export function createFlash(scene, overlay) {
       core.material.uniforms.tone.value.setRGB(1, .92, .8).multiplyScalar(9 * level)
     } else {
       glow.color.setRGB(1, .62, .28)
-      glow.intensity = fist * .004
+      glow.intensity = fist * fist * .0016
       glow.position.copy(ember.at)
       // deep in the fist, so the fingers hide all but what leaks between them
       core.position.copy(ember.at)
       core.position.z -= .016
-      core.scale.setScalar(.003 + .004 * fist)
-      core.material.uniforms.tone.value.setRGB(1, .62, .24).multiplyScalar(2.6 * fist)
+      core.scale.setScalar(.0024 + .0028 * fist)
+      core.material.uniforms.tone.value.setRGB(1, .66, .3).multiplyScalar(2.2 * fist)
     }
     core.visible = bright || fist > .02
+    if (!bright && ember.guard > fist) { // from the far side of the hand: its edges glow, its back stays dark
+      glow.position.copy(ember.palm[0])
+      glow.position.z -= .05
+      glow.intensity = ember.guard * (.012 + .05 * struckPalm)
+    }
 
     ember.flash = own ? level : 0
     // tape blazes as the light leaves, and again for whoever it reaches late
@@ -408,6 +436,10 @@ export function createFlash(scene, overlay) {
     u.shell.value.set(age * FRONT_SPEED, shape.reach, Math.cos(spot.angle), alive ? gain * (shape === KINDS.spark ? .6 : 1) : 0)
     u.handAt.value.copy(ember.at).applyMatrix4(camera.matrixWorld)
     u.handK.value = fist
+    if (ember.guard > fist) {
+      u.handAt.value.copy(from)
+      u.handK.value = ember.guard
+    }
     hold.position.copy(u.handAt.value)
     hold.intensity = fist * fist * 8
     hold.distance = 2 + 4.5 * fist
@@ -449,7 +481,7 @@ export function createFlash(scene, overlay) {
       animate(dt, camera, renderer)
       const charge = ember.charge
       ember.charge = 0
-      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1], ember.palm[0], ember.hang > 0)
+      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1], ember.hang > 0 ? 1 : ember.guard * .94)
       if (warm || dt === 0) {
         impact.warm()
         // drawn behind the loading screen (render.warm draws at dt 0)
@@ -473,8 +505,11 @@ export function createFlash(scene, overlay) {
     // The world's answers (campaign.js calls these).
     struck(x, z, big) { impact.struck(x, z, eye.copy(retro.retroPos.value), big) },
     glint: impact.glint,
-    shield(on) { impact.guard(on) },
-    blocked() { impact.blocked() },
+    shield(on) { guarding = !!on },
+    blocked() {
+      struckPalm = 1
+      impact.blocked(eye.copy(from).addScaledVector(dir, .25), dir)
+    },
     caught(at) { impact.caught(eye.set(at.x, at.y, at.z)) },
     gutter(seconds = 1) { gutter = Math.min(1, Math.max(gutter, seconds)) },
     imprint() {
@@ -486,7 +521,8 @@ export function createFlash(scene, overlay) {
       burstLight.burst.value.set(0, 0, 0, 0)
       queue.length = 0
       pending = null
-      ember.charge = ember.flash = ember.hang = ember.boost = ember.tape = 0
+      ember.charge = ember.flash = ember.hang = ember.boost = ember.tape = ember.guard = struckPalm = 0
+      guarding = false
       age = 9
       burnAt = -1
       impact.reset()

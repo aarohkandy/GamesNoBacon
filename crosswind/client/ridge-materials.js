@@ -2,6 +2,7 @@ import { weather } from './weathering.js'
 import * as THREE from 'three'
 import { scanMaps, SCAN_METRES } from './materials.js'
 import { lodgeGlass } from './ridge-windows.js'
+import { shadeSnow } from './ridge-snow.js'
 
 // All three layers describe the same four-metre tile. Heights in millimetres
 // let both presets use the same physical slope at a different sample density.
@@ -158,7 +159,9 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     paint.normalScale.setScalar(name==='paving' ? 1.1 : .86)
     paint.roughness = .93
     // Snow is the palest thing in the district: undo the soot wash the batches carry.
-    paint.color.setRGB(1.45,1.43,1.38)
+    paint.color.setRGB(1.41,1.43,1.45)
+    // The paving shades itself as it is trodden (ridge-snow.js).
+    if (name==='plaster') shadeSnow(paint)
   } else if (name==='metal' || name==='deck') {
     const scan=scanMaps('rust')
     paint.normalMap=scan.normalMap

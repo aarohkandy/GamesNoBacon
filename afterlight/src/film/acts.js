@@ -25,7 +25,7 @@ export const ARM = .5;
 /** Where the hand is drawn for a thing at `y` (-1..1, up) of the picture and `far` metres away: near enough
     and low enough that the arm always leaves the frame and never ends inside it. */
 export function handPlace(y, far, fov) {
-  const depth = far > 1 ? NEAR : far;
+  const depth = Math.min(far, NEAR);
   return {depth, size:Math.min(1, depth / 1.1 * Math.tan(fov * Math.PI / 360) / Math.tan(Math.PI / 12)), y:Math.min(y, .2)};
 }
 
@@ -65,7 +65,25 @@ function outfit(set) {
   });
   const glint = set.glint = new T.Sprite(new T.SpriteMaterial({map:shine, transparent:true, opacity:0, depthWrite:false, depthTest:false,
     blending:T.AdditiveBlending}));
-  for (const object of [rope, spray, glint]) {
+  // what a thing of your own lies on: dark boards that fill the picture, so nothing is ever held up in the air
+  const grain = canvasTexture(256, 256, g => {
+    g.fillStyle = '#3b2b1e';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 220; i++) {
+      const y = i * 53.7 % 256;
+      g.strokeStyle = i % 2 ? 'rgba(20,12,6,.35)' : 'rgba(120,88,56,.22)';
+      g.lineWidth = 1 + i * 7 % 3;
+      g.beginPath();
+      g.moveTo(0, y);
+      g.bezierCurveTo(80, y + i % 5 - 2, 170, y - i % 7 + 3, 256, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(8,5,3,.7)';
+    for (const x of [64, 192]) g.fillRect(x, 0, 2, 256);
+  });
+  const board = set.board = new T.Mesh(new T.PlaneGeometry(1, 1),
+    new T.MeshStandardMaterial({color:grain ? 0xffffff : 0x3b2b1e, map:grain, roughness:.8}));
+  for (const object of [rope, spray, glint, board]) {
     object.visible = false;
     object.frustumCulled = false;
     set.scene.add(object);
@@ -146,8 +164,8 @@ export async function equip(set, {renderer, quality}) {
 
 const within = (object, root) => { for (let o = object; o; o = o.parent) if (o === root) return true; return false; };
 
-export function createActs({camera, canvas, lens, motion}) {
-  const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
+export function createActs({camera, lens, motion}) {
+  const tmp = new T.Vector3(), lookAt = new T.Vector3();
   let time = 0;
   let act = null;
   const spot = new T.Vector3(), from = new T.Vector3(), aimed = new T.Vector3();
@@ -199,7 +217,7 @@ export function createActs({camera, canvas, lens, motion}) {
     hand.root.visible = true;
     const near = handPlace(0, camera.position.distanceTo(point), camera.fov);
     axes();
-    theirs.copy(point).addScaledVector(right, -.06 * near.size).addScaledVector(up, -(1 - smooth(k)) * .5);
+    theirs.copy(point).addScaledVector(right, -.06 * near.size).addScaledVector(up, -(1 - smooth(k)) * .25);
     pose(hand, theirs, {grip:'grip', curl:1, size:near.size}, [-1.7, -1.6]);
   }
 
@@ -224,7 +242,7 @@ export function createActs({camera, canvas, lens, motion}) {
    * The line, out of your own eyes: thrown to you (catch) or fast in your hand against the swell (haul).
    * Leaves `spot` at the end of it.
    */
-  function line(set, dt) {
+  function line(set) {
     const sil = set.actors[act.helper ?? 'sil'], me = set.actors[HANDS[set.name] ?? 'mara'];
     if (!act.pov) {
       const eye = me ? me.head(new T.Vector3()) : camera.position.clone();
@@ -341,79 +359,82 @@ export function createActs({camera, canvas, lens, motion}) {
     act.at.copy(hub);
   }
 
-  /** A thing of your own, held up and worked on; or another hand, taken. */
+  /** A thing lies under a lamp and fills the picture: the boards behind it, `depth` away, cover the room. */
+  function still(set, depth, middle) {
+    const tan = Math.tan(camera.fov * Math.PI / 360), board = set.board;
+    axes();
+    if (board) {
+      board.visible = true;
+      inView(0, 0, depth, board.position);
+      board.quaternion.copy(camera.quaternion);
+      board.scale.set(2 * tan * camera.aspect * depth * 1.2, 2 * tan * depth * 1.2, 1);
+    }
+    if (!set.flame) return;
+    set.flame.position.copy(middle).addScaledVector(right, -.16).addScaledVector(up, .12).addScaledVector(out, .14);
+    set.flame.intensity = .05;
+    set.flame.visible = true;
+  }
+
+  /** A thing of your own, lying where it is worked on; or another hand, taken. */
   function holding(set, k, come) {
     const held = act.held, hand = set.hand;
     camera.updateMatrixWorld();
     axes();
     const tan = Math.tan(camera.fov * Math.PI / 360);
     // things are built life size for about a metre away; nearer the eye they are made smaller to match
-    const size = NEAR / 1.1 * tan / Math.tan(Math.PI / 12) * (held.clasp ? 1.15 : 1);
-    const after = act.done ? act.age - act.done : 0;
-    // a picture that is only shown stays for as long as the line does
-    const away = act.auto ? 0 : smooth((after - (act.kind === 'let' ? 1.1 : 1.8)) / .5);
-    const let_ = act.kind === 'let' && act.done > 0;
-    // your own body is not in your own view; nor is theirs while it is their hand you have
-    for (const [who, was] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = away < 1 ? false : was;
-    focus(away < 1 ? {focus:NEAR, aperture:.09} : shotDof);
-    let curl = smooth((act.age - .2) / .35);
+    const size = NEAR / 1.1 * tan / Math.tan(Math.PI / 12);
     const jolt = Math.max(0, 1 - since(act.jolt) * 3) * (motion() ? 1 : 0);
-    if (held.clasp) {
-      inView(.14, .02 - (1 - come) * .5 - away * 1.3, NEAR, spot);
-      const close = smooth(k * 1.5);
+    // your own body is not in your own view; nor is theirs while it is their hand you have
+    for (const [who] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = false;
+    focus({focus:NEAR, aperture:.09});
+    if (held.clasp) { // two hands, and each is the real thing the other holds
+      inView(.14, .02 - (1 - come) * .5, NEAR, spot);
+      const close = smooth(k * 1.5), big = size * 1.15;
       // yours closes over the palm of theirs, not on the tips of the fingers
-      mine.copy(spot).addScaledVector(right, (-.028 + .24 * (1 - close)) * size).addScaledVector(up, (.022 - .17 * (1 - close)) * size);
+      mine.copy(spot).addScaledVector(right, (-.028 + .24 * (1 - close)) * big).addScaledVector(up, (.022 - .17 * (1 - close)) * big);
       theirs.copy(spot);
       const other = set.others?.[held.who];
       if (other) {
-        other.root.visible = away < 1;
-        other.pose(camera, theirs, {grip:'cup', curl:.3 + .7 * close, size, twist:-.5, from:held.from});
+        other.root.visible = true;
+        other.pose(camera, theirs, {grip:'cup', curl:.3 + .7 * close, size:big, twist:-.5, from:held.from});
       }
-      curl = .25 + .75 * close;
-    } else {
-      const root = held.holder;
-      root.visible = away < 1;
-      inView(held.at[0] + Math.sin(act.age * 60) * .03 * jolt, held.at[1] + .08 - (1 - come) * 1.1 - away * 1.5, NEAR, root.position);
-      root.quaternion.copy(camera.quaternion);
-      if (held.tilt) root.quaternion.multiply(tilt.setFromEuler(lean.set(held.tilt[0], held.tilt[1], held.tilt[2])));
-      root.scale.setScalar(size);
-      // let go: it falls out of the hand
-      if (let_ && !held.loose) root.position.addScaledVector(up, -after * after * .7);
-      held.set(held.loose ? let_ ? .15 + .85 * Math.min(1, after) : k * .15 : k, time);
-      root.updateMatrixWorld(true);
-      for (const lamp of act.doubles) lamp.visible = false;
-      if (let_) spot.copy(act.rest).applyMatrix4(camera.matrixWorld).addScaledVector(up, -away * .3);
-      else {
-        held.handle.getWorldPosition(spot);
-        act.rest.copy(spot).applyMatrix4(camera.matrixWorldInverse);
+      const curl = .25 + .75 * close;
+      if (hand) {
+        hand.root.visible = true;
+        pose(hand, mine, {grip:held.grip, curl:Math.min(1, curl * (.8 + .2 * act.grip) + .2 * act.grip), size:big, twist:0});
       }
-      mine.copy(spot);
-      if (held.light) { // the lantern is the light on your own hands
-        const level = T.MathUtils.lerp(held.light.from, held.light.to, smooth(k));
-        held.light.at.getWorldPosition(set.flame.position).addScaledVector(out, .16).addScaledVector(up, .07);
-        set.flame.intensity = .012 + .09 * level;
-        set.flame.visible = true;
-      }
+      act.at.copy(spot);
+      return;
     }
-    if (let_) curl *= 1 - smooth(after * 4);
-    else if (act.kind !== 'turn' && act.kind !== 'heavy') curl = Math.min(1, curl * (.8 + .2 * act.grip) + .2 * act.grip);
-    if (hand) {
-      // if it has to be done without you, your hand drops and somebody else's takes it
-      const gone = act.story ? smooth(since(act.story) / .5) : 0;
-      hand.root.visible = away < 1 && gone < 1;
-      if (hand.root.visible) {
-        const twist = act.opts?.move === 'turn' && act.prop === 'key' ? -1.5 * smooth(k) : act.prop === 'lantern' && act.opts?.move === 'turn' ? .9 * smooth(k) : 0;
-        mine.addScaledVector(up, -gone * .4);
-        pose(hand, mine, {grip:held.grip, curl, size, twist}, held.clasp ? undefined : held.from);
-      }
+    // no arm: the thing itself, lying under a lamp
+    const root = held.holder, box = act.box;
+    root.visible = true;
+    const fit = Math.min(size * 1.2, 1.3 * tan * NEAR / box.size.y, 1.6 * tan * camera.aspect * NEAR / box.size.x);
+    root.quaternion.copy(camera.quaternion);
+    if (held.tilt) root.quaternion.multiply(tilt.setFromEuler(lean.set(held.tilt[0], held.tilt[1], held.tilt[2])));
+    root.scale.setScalar(fit);
+    inView(0, .02, NEAR, root.position)
+      .addScaledVector(right, (-box.mid.x + .03 * Math.sin(act.age * 60) * jolt) * fit)
+      .addScaledVector(up, -box.mid.y * fit);
+    held.set(held.loose ? act.kind === 'let' && act.done ? .15 + .85 * Math.min(1, act.age - act.done) : k * .15 : k, time);
+    root.updateMatrixWorld(true);
+    for (const lamp of act.doubles) lamp.visible = false;
+    still(set, NEAR + box.back * fit + .02, inView(0, .02, NEAR, spot));
+    if (held.light && set.flame) { // the lantern is its own lamp
+      const level = T.MathUtils.lerp(held.light.from, held.light.to, smooth(k));
+      held.light.at.getWorldPosition(set.flame.position).addScaledVector(out, .16).addScaledVector(up, .07);
+      set.flame.intensity = .012 + .09 * level;
     }
-    if (!held.clasp && away < 1 && (act.story || act.helped)) theirHand(set, spot, since(act.story || (act.helpedAt ||= act.age)) / .6);
+    if (hand) hand.root.visible = false;
     act.at.copy(spot);
   }
 
   function thing(set, target, out) {
     if (target?.isVector3) return out.copy(target); // a piece of the night points at its own thing
     if (target === 'engine') return out.copy(set.anchor('sil_helm').p).add(tmp.set(.5, .9, -.3));
+    // in somebody's arms: the prop's origin is its ring, the glass hangs under it
+    const carried = target === 'lantern' && Object.values(set.actors ?? {}).find(a => a.root.visible && a.root.userData?.props?.lantern?.visible);
+    if (carried) return carried.root.userData.props.lantern.getWorldPosition(out).add(tmp.set(0, -.17, 0));
     if (target === 'lantern' && set.data.lantern) return set.data.lantern.getWorldPosition(out).add(tmp.set(0, .17, 0));
     if (target === 'lantern' && set.props) return set.props.mark('lamp', out);
     if (set.data.anchors[target]) return out.copy(set.anchor(target).p);
@@ -442,8 +463,11 @@ export function createActs({camera, canvas, lens, motion}) {
     // your own hand on your own thing: nobody stands between
     if (!act.held && !act.keep && view && world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
     act.age += dt;
+    // a picture of a thing is short: two seconds when it is only shown, then back to whoever speaks
+    if (act.auto && act.age > 2) return clearAct();
+    if ((act.paper || act.held && !act.held.clasp) && act.done && act.age - act.done > 1.4) return clearAct();
     // a picture that is only shown does itself, at the pace of a hand
-    if (act.auto) { act.p = Math.min(1, smooth((act.age - .4) / 1.8)); if (act.p === 1 && !act.done) act.done = act.age; }
+    if (act.auto) { act.p = Math.min(1, smooth((act.age - .2) / 1.4)); if (act.p === 1 && !act.done) act.done = act.age; }
     act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
     // the answer to a hand on it: all there within a tenth of a second, and as quick to let go
     act.grip += ((act.down ? 1 : 0) - act.grip) * Math.min(1, dt * 22);
@@ -457,7 +481,7 @@ export function createActs({camera, canvas, lens, motion}) {
     for (const [who] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = false;
     if (world === 'together') return gate(set);
     if (world === 'line' && set.rope) {
-      line(set, dt);
+      line(set);
       spray(set, act.age);
       act.at.copy(spot);
       return;
@@ -497,31 +521,23 @@ export function createActs({camera, canvas, lens, motion}) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const tan = Math.tan(camera.fov * Math.PI / 360);
-    let held = false;
-    if (paper && set.papers[paper]) { // up into the light, in your hand
-      // your own eyes on your own hand: at its real size, close enough to read, sharp, with the place soft behind
-      const sheet = set.papers[paper], {width, height} = sheet.geometry.parameters;
-      const far = height / (1.5 * tan), rise = smooth(Math.max(k * 1.8, act.age / 1.2));
-      const down = act.done ? smooth((act.age - act.done - .9) / .45) : 0;
-      sheet.visible = down < 1;
+    if (paper && set.papers?.[paper]) { // lying under a lamp, seen from above
+      const sheet = set.papers[paper], {height} = sheet.geometry.parameters;
+      const far = height / (1.2 * tan);
+      sheet.visible = true;
       sheet.quaternion.copy(camera.quaternion);
-      sheet.rotateX(-.12);
       sheet.rotateZ(.045);
-      sheet.position.set(.1 * far * tan, (.03 - 1.9 * (1 - rise) - 1.9 * down) * far * tan, -far).applyMatrix4(camera.matrixWorld);
+      inView(0, .02, far, sheet.position);
       sheet.material.emissiveIntensity = paper === 'photo' ? .3 : .22;
-      spot.set(width * .36, -height * .37, .004).applyQuaternion(sheet.quaternion).add(sheet.position);
-      focus(down < 1 ? {focus:far, aperture:.1} : shotDof);
-      // a small warm lamp up and to the left: a light side to the sheet, and a shade under its corners
-      axes();
-      set.flame.position.copy(sheet.position).addScaledVector(right, -.14).addScaledVector(up, .1).addScaledVector(out, .12);
-      set.flame.intensity = .02;
-      held = true;
+      spot.copy(sheet.position);
+      focus({focus:far, aperture:.1});
+      still(set, far + .01, spot);
     } else if (!paper && !thing(set, target, spot)) inView(0, -.45, 1.4, spot);
     if (world === 'plug' && set.tackle) {
       thing(set, 'engine', set.tackle.position);
       const lamp = set.tackle.userData.lantern;
       lamp.position.x = lamp.position.z = 0;
-      lamp.position.y = .22 * (1 - smooth(k * 1.4));
+      lamp.position.y = act.auto ? 0 : .22 * (1 - smooth(k * 1.4)); // seated: nothing flies into it by itself
       lamp.rotation.y = k * Math.PI * 1.5;
       set.tackle.visible = true;
       spot.copy(set.tackle.position).add(tmp.set(.05, .24 - .14 * k, .06));
@@ -529,26 +545,13 @@ export function createActs({camera, canvas, lens, motion}) {
       set.flame.intensity = .5 + 2.2 * k * k;
       set.flame.visible = true;
     }
-    if (world === 'shutter') set.data.shine(.07 + 1.3 * k + .08 * act.grip);
+    if (world === 'shutter') set.data.shine?.(.07 + 1.3 * k + .08 * act.grip);
     if (world === 'peel') set.data.peel?.(k);
     if (world === 'bell') set.data.pull?.(k);
     if (world === 'release') set.data.hold?.(k < 1 ? -.2 * k + Math.sin(time * 31) * .03 * k : null);
     act.at.copy(spot);
-    // the hand stands on the line from the eye to the thing, its arm out of the bottom of the picture
-    if (set.hand) {
-      set.hand.root.visible = world !== 'walk' && !(!act.auto && act.done && act.age > act.done + (paper ? 1.35 : .5));
-      if (set.hand.root.visible) {
-        tmp2.copy(spot).project(camera);
-        const near = handPlace(tmp2.y, camera.position.distanceTo(spot), camera.fov);
-        inView(T.MathUtils.clamp(tmp2.x, -.7, .7), near.y - (1 - smooth(act.age / .5)) * 1.2 - (act.story ? smooth(since(act.story) / .5) : 0), near.depth, mine);
-        axes();
-        const twist = kind === 'turn' || kind === 'heavy' ? k * 2.6 : 0;
-        // a paper is between the fingers, life size like the paper
-        if (held) pose(set.hand, spot, {grip:'pinch', curl:1});
-        else pose(set.hand, mine, {grip:'grip', curl:Math.min(1, smooth(k * 2) + .5 * act.grip), twist, size:near.size});
-        if (act.story) theirHand(set, mine, since(act.story) / .6);
-      }
-    }
+    // an arm is in the picture only while its hand touches something: out here it touches nothing
+    if (set.hand) set.hand.root.visible = false;
     glint(set);
   }
 
@@ -566,7 +569,7 @@ export function createActs({camera, canvas, lens, motion}) {
     if (act.held || act.pov || act.paper || act.world === 'together') focus(shotDof);
     for (const sheet of Object.values(set.papers ?? {})) sheet.visible = false;
     for (const hand of set.wheelHands ?? []) hand.root.visible = false;
-    for (const object of [set.hand?.root, set.tackle, set.rope, set.spray, set.glint]) if (object) object.visible = false;
+    for (const object of [set.hand?.root, set.tackle, set.rope, set.spray, set.glint, set.board]) if (object) object.visible = false;
     camera.fov = fov;
     camera.updateProjectionMatrix();
     act = null;
@@ -595,6 +598,18 @@ export function createActs({camera, canvas, lens, motion}) {
       held.set(0, time);
       current.scene.add(held.holder);
     }
+    let box = null;
+    if (held && !held.clasp) {
+      held.holder.position.set(0, 0, 0);
+      held.holder.quaternion.identity();
+      if (held.tilt) held.holder.rotation.set(held.tilt[0], held.tilt[1], held.tilt[2]);
+      held.holder.scale.setScalar(1);
+      held.holder.updateMatrixWorld(true);
+      const bounds = new T.Box3().setFromObject(held.holder);
+      if (bounds.isEmpty()) bounds.set(new T.Vector3(-.1, -.1, -.05), new T.Vector3(.1, .1, .05));
+      box = {size:bounds.getSize(new T.Vector3()).max(new T.Vector3(.05, .05, .01)), mid:bounds.getCenter(new T.Vector3()),
+        back:Math.max(0, -bounds.min.z) + .04}; // room behind for what tips back as it is worked
+    }
     // there is only one of her lantern: while it is in your hand it is not also on the table
     const doubles = [];
     if (want.prop === 'lantern') current.scene.traverse(o => {
@@ -605,7 +620,7 @@ export function createActs({camera, canvas, lens, motion}) {
     // a paper is read by the one who holds it: nobody stands behind it, so it is never a card over a face
     const gone = want.paper ? Object.keys(current.actors) : [eyes, ...(held?.clasp ? [held.who] : [])];
     const hidden = gone.filter(who => current.actors[who]).map(who => [who, current.actors[who].root.visible]);
-    const now = act = {...want, held, doubles, hidden, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3(), rest:new T.Vector3(),
+    const now = act = {...want, held, box, doubles, hidden, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3(),
       down:false, grip:0, flight:0, swell:0, pressed:0, jolt:0, story:0, lost:0, nudged:false, helped:false};
     if (!held && !thing(current, want.target, now.at)) {
       camera.updateMatrixWorld();
@@ -622,7 +637,7 @@ export function createActs({camera, canvas, lens, motion}) {
         const at = now.age || .001;
         if (name === 'press') { now.pressed = at; now.nudged = false; }
         else if (name === 'throw') now.pressed = 0;
-        else if (name === 'slip' || name === 'slam') now.jolt = at;
+        else if (name === 'slip' || name === 'slam' || name === 'knock') now.jolt = at;
         else if (name === 'help') now.helped = true;
         else if (name === 'lost') now.lost = at;
         else if (name === 'giveup') now.story = at;

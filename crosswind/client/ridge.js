@@ -72,6 +72,8 @@ function followNight(scene, overlay, key, renderer) {
       sky.glowAt.value.copy(key.position).normalize()
       sky.glowColour.value.set(row.glow ?? colour)
     }
+    else sky.glowAt.value.copy(ridgeSun)
+    sky.sunLight.value.set(colour).multiplyScalar(intensity)
     const [left, cast = 0xffffff] = row.land ?? [1]
     sky.nightDim.value.set(cast).multiplyScalar(left)
     // The far trees are flat pictures with no lights of their own.

@@ -3,8 +3,12 @@
 // reach it, so a pixel only pays for those. Lamps keep to their side of a room's walls.
 import * as THREE from 'three'
 
-const CELL = 3, PER_CELL = 8, WIDTH = 16
+const CELL = 3, PER_CELL = 12, WIDTH = 16
 const ORIGIN = -37.5, SIDE = 25
+const STEPS = [.02, .25, .5, .75, .98], HEIGHTS = [1.4, .05, 3.2]
+// How far past its own edges a cell looks for a street lamp it can see. Seen from the cell alone, a
+// lamp dropped out along a straight 3 m border and drew a square of light on the wall.
+const AROUND = 1.5
 
 /** @typedef {{ x:number, y:number, z:number, color:number[], dir?:number[], inner?:number, outer?:number,
  *  radius?:number, soft?:number, level?:number, sweep?:number }} Lamp */
@@ -17,20 +21,35 @@ export function assignCells(lights, rooms, seen) {
   let dropped = 0
   for (let row = 0; row < SIDE; row++) for (let col = 0; col < SIDE; col++) {
     const x0 = ORIGIN + col * CELL, z0 = ORIGIN + row * CELL, found = []
-    const points = []
-    for (const fx of [.05, .5, .95]) for (const fz of [.05, .5, .95]) points.push([x0 + fx * CELL, z0 + fz * CELL])
+    // Points of the cell on each side of its walls: 0 the street, k inside room k. A room's points are
+    // taken from the part of the cell it covers, so that the strip along its wall is not left dark.
+    const sides = []
+    const pointsOf = home => sides[home] ??= (() => {
+      const r = rooms[home - 1]
+      const ax = r ? Math.max(x0, r.x - r.w / 2 + .08) : x0 - AROUND, bx = r ? Math.min(x0 + CELL, r.x + r.w / 2 - .08) : x0 + CELL + AROUND
+      const az = r ? Math.max(z0, r.z - r.d / 2 + .08) : z0 - AROUND, bz = r ? Math.min(z0 + CELL, r.z + r.d / 2 - .08) : z0 + CELL + AROUND
+      const points = []
+      if (ax < bx && az < bz) for (const fx of STEPS) for (const fz of STEPS) {
+        const x = ax + fx * (bx - ax), z = az + fz * (bz - az)
+        if (roomAt(rooms, x, z) === home) points.push([x, z])
+      }
+      return points
+    })()
     lights.forEach((l, i) => {
       // A lamp that rides along x (the tram) belongs to every cell on its way.
       const sweep = l.sweep ?? 0
       const dx = Math.max(x0 - l.x - sweep, 0, l.x - x0 - CELL), dz = Math.max(z0 - l.z, 0, l.z - z0 - CELL)
       const radius = l.radius ?? 8, d2 = dx * dx + dz * dz
       if (d2 >= radius * radius) return
-      const home = homes[i]
-      const inside = points.filter(([x, z]) => roomAt(rooms, x, z) === home)
-      if (!inside.length) return
-      if (!sweep && d2 > 0 && !inside.some(([x, z]) => seen(l.x, l.z, x, z, l.y, 1.4) || seen(l.x, l.z, x, z, l.y, .05))) return
-      const power = l.color[0] + l.color[1] + l.color[2]
-      found.push([power / (d2 + l.y * l.y * .25 + 1.5) * (1 - d2 / (radius * radius)), i])
+      const points = pointsOf(homes[i])
+      if (!points.length) return
+      // At the ground, at chest height, and up the wall over the crates that hide its foot.
+      if (!sweep && d2 > 0 && !points.some(([x, z]) => HEIGHTS.some(y => seen(l.x, l.z, x, z, l.y, y)))) return
+      // Ranked by the most it could put on a surface here, as the shader counts it.
+      const near = d2 + Math.max(0, l.y - 3) ** 2
+      const reach = 1 - (near / (radius * radius)) ** 2
+      if (reach <= 0) return
+      found.push([(l.color[0] + l.color[1] + l.color[2]) * reach * reach / (near + (l.soft ?? .6) + .5), i])
     })
     found.sort((a, b) => b[0] - a[0])
     dropped += Math.max(0, found.length - PER_CELL)
@@ -43,12 +62,14 @@ export function assignCells(lights, rooms, seen) {
 const CAPACITY = 256
 
 export function lampGrid(lights, rooms, seen) {
-  const cellRows = Math.ceil(SIDE * SIDE * 2 / WIDTH), lightRows = Math.ceil(CAPACITY * 4 / WIDTH)
+  const cellRows = Math.ceil(SIDE * SIDE * PER_CELL / 4 / WIDTH), lightRows = Math.ceil(CAPACITY * 4 / WIDTH)
   const data = new Float32Array(WIDTH * (cellRows + lightRows) * 4)
   const base = WIDTH * cellRows
   const texture = new THREE.DataTexture(data, WIDTH, cellRows + lightRows, THREE.RGBAFormat, THREE.FloatType)
   // lampDetail 0 (the puddle mirror): no lamp glints, only the light they cast.
-  const uniforms = { lampData: { value: texture }, lampDetail: { value: 1 } }
+  // lampWrap above 0 (the first-person hands only): the lamps' light reaches round the form. The lamps
+  // that light a man from in front otherwise light nothing he can see of his own arms.
+  const uniforms = { lampData: { value: texture }, lampDetail: { value: 1 }, lampWrap: { value: 0 } }
   let count = 0, dropped = 0
   // Which lamps stand where. Levels start at 1: set them again after adding.
   function fill(all) {
@@ -72,7 +93,7 @@ export function lampGrid(lights, rooms, seen) {
   const boxes = rooms.map((r, i) => `if (abs(p.x - ${r.x.toFixed(3)}) < ${(r.w / 2 - .08).toFixed(3)} && abs(p.z - ${r.z.toFixed(3)}) < ${(r.d / 2 - .08).toFixed(3)}) return ${i + 1}.;`).join('\n')
   const header = `
     uniform highp sampler2D lampData;
-    uniform float lampDetail;
+    uniform float lampDetail, lampWrap;
     float lampRoom(vec3 p) {
       ${boxes}
       return 0.;
@@ -83,7 +104,7 @@ export function lampGrid(lights, rooms, seen) {
   const code = `{
       vec2 lampCell = floor((spot.xz - vec2(${ORIGIN.toFixed(1)})) / ${CELL.toFixed(1)});
       if (all(greaterThanEqual(lampCell, vec2(0.))) && all(lessThan(lampCell, vec2(${SIDE}.)))) {
-        int first = (int(lampCell.y) * ${SIDE} + int(lampCell.x)) * 2;
+        int first = (int(lampCell.y) * ${SIDE} + int(lampCell.x)) * ${PER_CELL / 4};
         float here = lampRoom(spot);
         for (int k = 0; k < ${PER_CELL}; k++) {
           float index = lampTexel(first + k / 4)[k % 4];
@@ -105,6 +126,10 @@ export function lampGrid(lights, rooms, seen) {
           lamp.color = b.rgb * e.z * cone * window * window / (d2 + c.w);
           lamp.visible = true;
           #ifdef STANDARD
+            if (lampWrap > 0.) {
+              float facing = dot(geometryNormal, lamp.direction);
+              reflectedLight.directDiffuse += (saturate((facing + lampWrap) / (1. + lampWrap)) - saturate(facing)) * lamp.color * BRDF_Lambert(material.diffuseContribution);
+            }
             // A glint costs more than the light itself, and a rough surface or the mirror shows none.
             if (lampDetail < .5 || (material.roughness > .62 && metalnessFactor < .3)) {
               reflectedLight.directDiffuse += saturate(dot(geometryNormal, lamp.direction)) * lamp.color * BRDF_Lambert(material.diffuseContribution);
@@ -125,6 +150,11 @@ export function lampGrid(lights, rooms, seen) {
   }
   return {
     uniforms, header, code, fill,
+    // The scene the hands are drawn in: its lamps wrap, and only while it draws.
+    hands(scene, wrap = 1) {
+      scene.onBeforeRender = () => { uniforms.lampWrap.value = wrap }
+      scene.onAfterRender = () => { uniforms.lampWrap.value = 0 }
+    },
     get count() { return count },
     get dropped() { return dropped },
     move(i, x, y, z) { write(base4 + i * 16, [x, y, z]) },

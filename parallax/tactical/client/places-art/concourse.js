@@ -210,6 +210,15 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   for (let i = 0; i < 46; i++) slip(face - .085 - rand()*.012, 1.66 + rand()*1.42, mid + (rand() - .5)*4.3, -Math.PI/2)
 
   // ---- The candles, the shoes and the flowers on the wet stones. ----
+  // Wax, wicks, shoes and stems: one mesh of this place's own, lit by the baked lamps like the street.
+  const pieces = []
+  function small(geometry, tint) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry, c = new T.Color(tint)
+    const colour = new Float32Array(g.attributes.position.count*3)
+    for (let i = 0; i < colour.length; i += 3) c.toArray(colour, i)
+    g.setAttribute('color', new T.BufferAttribute(colour, 3))
+    pieces.push(g)
+  }
   const flames = []
   // The walk from the spawn and where the night crew stand stay bare.
   const open = (x, z) => !(x > 12.9 && x < 16.9 && z > -27.4 && z < -25.05) && !(x > 16.1 && z > -26.95 && z < -25.5)
@@ -222,17 +231,17 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     if (kind < .16) {
       // A glass jar with the flame down inside it.
       const r = (.042 + rand()*.018)*scale, h = (.09 + rand()*.05)*scale, red = rand() < .6
-      add('glass', new T.CylinderGeometry(r*1.08, r, h, 10, 1, true).translate(x, y + h/2, z), red ? 0x8a2a1a : 0xa8701a)
-      add('trim', new T.TorusGeometry(r*1.08, .006, 4, 10).rotateX(Math.PI/2).translate(x, y + h, z), 0x8a8070)
-      add('leaf', new T.CylinderGeometry(r*.8, r*.8, h*.35, 8).translate(x, y + h*.18, z), 0xd8ceb6)
+      small(new T.CylinderGeometry(r*1.08, r, h, 10, 1, true).translate(x, y + h/2, z), red ? 0x8a2a1a : 0xa8701a)
+      small(new T.TorusGeometry(r*1.08, .006, 4, 10).rotateX(Math.PI/2).translate(x, y + h, z), 0x8a8070)
+      small(new T.CylinderGeometry(r*.8, r*.8, h*.35, 8).translate(x, y + h*.18, z), 0xd8ceb6)
       flame(x, y + h*.75, z, .75*scale)
       return
     }
     const r = (kind > .93 ? .05 : .016 + rand()*.022)*scale, h = (.05 + rand()*rand()*.26)*scale
-    add('leaf', new T.CylinderGeometry(r*.92, r*1.05, h, 8).translate(x, y + h/2, z), pick(WAX))
+    small(new T.CylinderGeometry(r*.92, r*1.05, h, 8).translate(x, y + h/2, z), pick(WAX))
     // Run wax round its foot.
-    add('leaf', new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), 0x8a8270)
-    rod('leaf', [x, y + h, z], [x, y + h + .018, z], .003, 0x14100c, 3)
+    small(new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), 0x8a8270)
+    small(new T.CylinderGeometry(.003, .003, .018, 3).translate(x, y + h + .009, z), 0x14100c)
     flame(x, y + h + .045*scale, z, scale*(.8 + rand()*.45))
   }
   const drift = (x, z, n, sx, sz) => {
@@ -264,22 +273,22 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   const shoe = (x, z, yaw, s, tint) => {
     for (const side of [-1, 1]) {
       const at = g => g.scale(s, s, s).translate(side*.075*s, 0, side*(rand() - .5)*.03).rotateY(yaw).translate(x, 0, z)
-      add('leaf', at(new T.SphereGeometry(.055, 10, 6).scale(.92, .66, 2.1).translate(0, .036, .02)), tint)
-      add('leaf', at(new T.CylinderGeometry(.047, .056, .07, 10).translate(0, .062, -.055)), tint)
-      add('leaf', at(new T.BoxGeometry(.1, .014, .235).translate(0, .007, .012)), 0x141210)
-      add('leaf', at(new T.CircleGeometry(.036, 9).rotateX(-Math.PI/2).translate(0, .098, -.055)), 0x0a0807)
+      small(at(new T.SphereGeometry(.055, 10, 6).scale(.92, .66, 2.1).translate(0, .036, .02)), tint)
+      small(at(new T.CylinderGeometry(.047, .056, .07, 10).translate(0, .062, -.055)), tint)
+      small(at(new T.BoxGeometry(.1, .014, .235).translate(0, .007, .012)), 0x141210)
+      small(at(new T.CircleGeometry(.036, 9).rotateX(-Math.PI/2).translate(0, .098, -.055)), 0x0a0807)
     }
   }
   // Stems in brown paper, the heads all one way, some already going over.
   const bunch = (x, z, yaw) => {
     const bloom = pick([0xb83a48, 0xd8d0c0, 0xc8a030, 0x8a4a9a, 0xd87858])
     const at = g => g.rotateY(yaw).translate(x, 0, z)
-    add('tarp', at(new T.CylinderGeometry(.085, .018, .28, 9, 1, true).rotateX(Math.PI/2).translate(0, .065, 0)), pick([0x9a7a56, 0xc8bca4, 0x6a5a48]))
+    small(at(new T.CylinderGeometry(.085, .018, .28, 9, 1, true).rotateX(Math.PI/2).translate(0, .065, 0)), pick([0x9a7a56, 0xc8bca4, 0x6a5a48]))
     for (let i = 0; i < 9; i++) {
       const px = (rand() - .5)*.17, py = .045 + rand()*.11, pz = .15 + rand()*.13
-      add('leaf', at(new T.CylinderGeometry(.004, .004, .3, 3).rotateX(Math.PI/2).translate(px*.6, py*.8, .03)), 0x3a5a30)
-      add('leaf', at(new T.IcosahedronGeometry(.024 + rand()*.016, 1).scale(1, .75, 1).translate(px, py, pz)), bloom)
-      if (i % 2) add('leaf', at(new T.SphereGeometry(.035, 6, 4).scale(.5, .12, 1).rotateY(rand()*2 - 1).translate(px*1.2, py*.6, pz*.6)), 0x3f6034)
+      small(at(new T.CylinderGeometry(.004, .004, .3, 3).rotateX(Math.PI/2).translate(px*.6, py*.8, .03)), 0x3a5a30)
+      small(at(new T.IcosahedronGeometry(.024 + rand()*.016, 1).scale(1, .75, 1).translate(px, py, pz)), bloom)
+      if (i % 2) small(at(new T.SphereGeometry(.035, 6, 4).scale(.5, .12, 1).rotateY(rand()*2 - 1).translate(px*1.2, py*.6, pz*.6)), 0x3f6034)
     }
   }
   for (const [x, z, n] of [[17.9, -23.6, 3], [18.2, -28.1, 4], [12.4, -28.6, 3], [15.6, -30.3, 4], [13, -23.6, 3], [18.4, -30.6, 3], [15, -19, 2], [11, -9, 3]]) {
@@ -302,7 +311,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   // ground, a runner, photographs pinned to it and candles on top.
   {
     const x0 = 12.56, x1 = 16.95, z0 = -27.42, z1 = -25.06, top = 1.52
-    const drape = new T.BoxGeometry(x1 - x0, top, z1 - z0, 64, 14, 40), p = drape.attributes.position
+    const drape = new T.BoxGeometry(x1 - x0, top, z1 - z0, 40, 8, 24), p = drape.attributes.position
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hang = Math.min(1, (top/2 - y)/top)
       const side = Math.abs(x) > (x1 - x0)/2 - .001, end = Math.abs(z) > (z1 - z0)/2 - .001, u = side ? z : x
@@ -315,6 +324,22 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     add('tarp', new T.PlaneGeometry(x1 - x0 + .06, .9).rotateX(-Math.PI/2).translate((x0 + x1)/2, top + .012, -26.2), 0xb0a490)
     for (let i = 0; i < 17; i++) slip(x0 - .2 - i*.0012, .62 + (i % 3)*.27 + rand()*.14, -27.3 + rand()*2.1, -Math.PI/2, { scale: .7 + rand()*.45 })
     for (let i = 0; i < 34; i++) candle(x0 + .1 + rand()*rand()*1.4, -27.3 + rand()*2.1, top + .012, .9)
+  }
+
+  {
+    const mesh = card({ at: [0, 0, 0], colour: 0xffffff, lit: true })
+    const material = /** @type {T.MeshStandardMaterial} */ (mesh.material)
+    Object.assign(material, { vertexColors: true, transparent: false, depthWrite: true, side: T.FrontSide, roughness: .75 })
+    const all = new T.BufferGeometry()
+    for (const name of ['position', 'normal', 'color']) {
+      const data = new Float32Array(pieces.reduce((n, g) => n + g.attributes[name].array.length, 0))
+      let from = 0
+      for (const g of pieces) { data.set(g.attributes[name].array, from); from += g.attributes[name].array.length }
+      all.setAttribute(name, new T.BufferAttribute(data, 3))
+    }
+    for (const g of pieces) g.dispose()
+    mesh.geometry = all
+    mesh.name = 'candles'
   }
 
   // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----

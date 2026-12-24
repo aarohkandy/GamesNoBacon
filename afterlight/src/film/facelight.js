@@ -100,7 +100,8 @@ export function faceLight(set, shot, clear) {
   const at = shot.look ?? shot.fill?.at ?? shot.person?.at;
   const from = shot.person?.from ?? shot.fill?.from ?? shot.pos;
   const by = shot.lit ?? set.data.rig?.lamp;
-  if (by === false || !at || !from || !(shot.kind || shot.person) || /^(insert|bag|title)$/.test(shot.kind)) return null;
+  // __flatFaces: the old light, for before pictures
+  if (by === false || /** @type {any} */ (globalThis).__flatFaces || !at || !from || !(shot.kind || shot.person) || /^(insert|bag|title)$/.test(shot.kind)) return null;
   const head = at.clone();
   if (!set.faceMemo || set.faceMemo.scene !== shot.scene) set.faceMemo = {scene:shot.scene, lamp:null, az:{}};
   const memo = set.faceMemo;

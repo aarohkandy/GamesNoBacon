@@ -9,16 +9,27 @@ import { precompile, prefilter } from './sets/lib.js';
 
 const MARK = 2.001; // light.decay that tells the shader "my diffuse is already in the lightmap"
 
-// three's own light loop, except baked lamps add specular only to lightmapped surfaces
-function lightLoop() {
-  const restore = (loop, count, test) => chunk => chunk.replace(
-    new RegExp(`(for \\( int i = 0; i < ${loop}; i \\+\\+ \\) \\{[\\s\\S]*?)(RE_Direct\\( directLight[^;]*;)`),
-    `$1bakeKeep = reflectedLight.directDiffuse;\n$2\n#if !( UNROLLED_LOOP_INDEX < ${count} )\nif ( ${test} ) reflectedLight.directDiffuse = bakeKeep;\n#endif`);
+// three's own light loop, except baked lamps add specular only to lightmapped surfaces. The point lamps come either
+// written out one by one (three) or, after film/lamp-loop.js, as shadow lamps written out and one loop for the rest.
+export function lightLoop(source = T.ShaderChunk.lights_fragment_begin) {
+  // a miss would light the baked lamps twice and say nothing
+  const must = (chunk, pattern, text) => {
+    const out = chunk.replace(pattern, text);
+    if (out === chunk) throw new Error('bake: a light loop of three is not where it was: ' + pattern.source);
+    return out;
+  };
+  const restore = (from, loop, after) => chunk => must(chunk,
+    new RegExp(`(for \\( int i = ${from}; i < ${loop}; i \\+\\+ \\) \\{[\\s\\S]*?)(RE_Direct\\( directLight[^;]*;)`),
+    `$1bakeKeep = reflectedLight.directDiffuse;\n$2\n${after}`);
+  const written = (count, test) => `#if !( UNROLLED_LOOP_INDEX < ${count} )\nif ( ${test} ) reflectedLight.directDiffuse = bakeKeep;\n#endif`;
+  const lamps = 'bakeOn > .5 && pointLight.decay > 2.0005';
   return 'vec3 bakeKeep;\n' + [
-    restore('NUM_POINT_LIGHTS', 'NUM_POINT_LIGHT_SHADOWS', 'bakeOn > .5 && pointLight.decay > 2.0005'),
-    restore('NUM_SPOT_LIGHTS', 'NUM_SPOT_LIGHT_SHADOWS', 'bakeOn > .5 && spotLight.decay > 2.0005'),
-    restore('NUM_DIR_LIGHTS', 'NUM_DIR_LIGHT_SHADOWS', 'bakeOn > .5'),
-  ].reduce((chunk, f) => f(chunk), T.ShaderChunk.lights_fragment_begin);
+    source.includes('int i = NUM_POINT_LIGHT_SHADOWS;')
+      ? restore('NUM_POINT_LIGHT_SHADOWS', 'NUM_POINT_LIGHTS', `if ( ${lamps} ) reflectedLight.directDiffuse = bakeKeep;`)
+      : restore('0', 'NUM_POINT_LIGHTS', written('NUM_POINT_LIGHT_SHADOWS', lamps)),
+    restore('0', 'NUM_SPOT_LIGHTS', written('NUM_SPOT_LIGHT_SHADOWS', 'bakeOn > .5 && spotLight.decay > 2.0005')),
+    restore('0', 'NUM_DIR_LIGHTS', written('NUM_DIR_LIGHT_SHADOWS', 'bakeOn > .5')),
+  ].reduce((chunk, f) => f(chunk), source);
 }
 
 // A copy of a material (models share them between sets) that still follows the game's colour changes:

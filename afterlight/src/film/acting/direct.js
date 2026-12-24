@@ -100,6 +100,8 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
       let person = ctx.partner, thing = null;
       // a note to look at somebody stands, and only work in the hands takes the eyes off them
       if (target && target !== self && target.root.visible) { person = target; if (own && current.busy) thing = own; }
+      // 'the lantern' is the one in somebody's hands before it is the place where one stood
+      else if (beat?.look === 'lantern' && current.lantern()) thing = current.lantern().object.getWorldPosition(far);
       else if (anchor) thing = anchor;
       else if (own) thing = own;
       else if (current.lantern() && /lantern|tag|photo|glow|coat/.test(beat?.look ?? '')) thing = current.lantern().object.getWorldPosition(far);

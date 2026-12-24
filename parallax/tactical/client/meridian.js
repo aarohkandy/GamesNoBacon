@@ -172,7 +172,8 @@ function sea(shared) {
             c=mix(c, mix(vec3(.17,.15,.25), vec3(.7,.28,.08), road), foam*dawn*.55);
           }
           // The ring's other half, standing in the water: traced, so it is whole and trembles with the sea.
-          vec3 ray=reflect(-normalize(eye), n);
+          // (a gentler sea than the mirror's: at four hundred metres the full chop would grind the circle to noise)
+          vec3 ray=reflect(-normalize(eye), normalize(vec3(-slope.x*.16, 1., -slope.y*.16)));
           if(ray.z<-.05 && ringLit>0.){
             vec3 from_=vWorld-home;
             vec3 hit=from_+ray*((ringSeat.z-from_.z)/ray.z);
@@ -463,7 +464,7 @@ function town(beam) {
         vec3 bulb = vec3(sin(bearing)*${QUAY_RANGE}, ${QUAY_HIGH}, -cos(bearing)*${QUAY_RANGE} - 6.) - from;
         float away2 = dot(bulb, bulb);
         totalEmissiveRadiance += vec3(1.,.55,.2) * diffuseColor.rgb * (.15 + .85*max(0., dot(normalize(vOut), bulb*inversesqrt(away2))))
-          * 19./(5. + away2) * (.55 + .45*min(1., lampPower)) * (1. - .85*dawn);
+          * 27./(5. + away2) * (.55 + .45*min(1., lampPower)) * (1. - .85*dawn);
         totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 4.5;
       }`)
       // A thinner haze than the scene's, so the far shore keeps its shape. At dawn: three depths,
@@ -589,7 +590,7 @@ function quayFolk() {
     if (i % 3 === 0) knot = (random() < .5 ? -1 : 1) * (.24 + random() * .8)
     const a = knot + (i % 3) * .017 + (random() - .5) * .006
     const range = 56.9 + random() * 1.6
-    seat.push(Math.sin(a) * range, SEA + 1.36, -Math.cos(a) * range - 6, .82 + random() * .3)
+    seat.push(Math.sin(a) * range, SEA + 1.36, -Math.cos(a) * range - 6, 1. + random() * .28)
     own.push(random(), random())
   }
   const geometry = new THREE.InstancedBufferGeometry()
@@ -618,9 +619,9 @@ function quayFolk() {
         float body=max(head,coat)*come;
         vec2 lamp=q-vec2(.36*side, .72+.5*step(.7,fract(pick*7.)));
         float d=dot(lamp,lamp);
-        vec3 flame=vec3(1.,.55,.18)*(5.*exp(-d*70.)+.4*exp(-d*5.))*come*smoothstep(1.3,.5,sqrt(d));
+        vec3 flame=vec3(1.,.55,.18)*(3.5*exp(-d*170.)+.16*exp(-d*7.))*come*smoothstep(1.3,.5,sqrt(d));
         // The side of the coat by the lamp takes its light.
-        vec3 cloth=vec3(.006,.005,.006)+vec3(.45,.18,.05)*exp(-d*2.2);
+        vec3 cloth=vec3(.006,.005,.006)+vec3(.3,.12,.035)*exp(-d*3.);
         gl_FragColor=vec4(cloth*body+flame, body);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

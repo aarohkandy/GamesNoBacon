@@ -87,6 +87,7 @@ export const RULES = [
   [/^(shout-into|speak-into-phone|speak-into-handset|hold-phone-to-ear|hold-phone-close|keep-phone-to-ear|hold-handset$|answer-radio|hold-radio-handset|give-call-sign|hold-listening|hold-phone-both)/, 'ear'],
   [/^(speak-into-microphone|lean-to-microphone|draw-microphone|hold-microphone|grip-microphone|read-names-aloud|read-labels|sing|hum|recite|speak-from)/, 'mouth'],
   [/^(put-both-hands-behind|hands-behind)/, 'behind'],
+  [/^stand-with-hands-down/, 'still'], // no business of that name: the arms hang as the idle has them
   [/^(fold-hands)/, 'folded', {low:true}], [/^arms-folded/, 'folded', {}],
   [/^(hold-both-hands-up|hands-up|raise-her-own-hand|hold-paper-up|hold-up-signed|hold-up-order|wave-sheet|hold-up)/, 'up', {}],
   [/^(cover-coat|hold-coat-closed|hold-lantern-to-coat|hold-radio-to-chest|hold-sandal-to-chest|hug-dressing|plug-nothing|hold-phone-water|do-up|open-her-coat)/, 'chest'],

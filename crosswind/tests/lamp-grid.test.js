@@ -23,11 +23,20 @@ test('a room lamp stays in its room and a street lamp stays out of it', () => {
 })
 
 test('the strongest lamps keep a crowded cell', () => {
-  const many = Array.from({ length: 12 }, (_, i) => lamp(0, 29, { color: [i + 1, 0, 0] }))
+  const many = Array.from({ length: 16 }, (_, i) => lamp(0, 29, { color: [i + 1, 0, 0] }))
   const { cells, dropped } = assignCells(many, rooms, () => true)
-  assert.equal(cells[cellAt(0, 29)].length, 8)
-  assert.ok(cells[cellAt(0, 29)].includes(11))
+  assert.equal(cells[cellAt(0, 29)].length, 12)
+  assert.ok(cells[cellAt(0, 29)].includes(15))
   assert.ok(dropped > 0)
+})
+
+test('the strip along a room wall gets the room lamp', () => {
+  const bar = rooms[0]
+  // Just inside the wall, in a cell whose own middle points are all outside the room.
+  const x = bar.x + bar.w / 2 - .2, z = bar.z
+  const { cells } = assignCells([lamp(bar.x + bar.w / 2 - 1.5, bar.z)], rooms, () => true)
+  assert.equal(roomAt(rooms, x, z), 1)
+  assert.deepEqual(cells[cellAt(x, z)], [0])
 })
 
 test('lamps can be put out and moved after the grid is made', () => {

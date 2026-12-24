@@ -29,14 +29,17 @@ async function scene(page, id) {
 
 const still = () => !document.querySelector('.world-loading') && !('staging' in document.querySelector('#game').dataset);
 
-// The thing the picture asks for before the words go on: look, hold, let go or turn.
+// The thing the picture asks for before the words go on (src/film/hold.js).
 async function perform(page) {
   const act = page.locator('#screen .act:not(.done)');
   const kind = await act.getAttribute('data-kind');
-  const key = kind === 'turn' ? 'ArrowRight' : kind === 'look' ? 'e' : 'Space';
-  for (let tries = 0; tries < 6 && await act.count(); tries += 1) {
+  const key = kind === 'turn' || kind === 'heavy' ? 'ArrowRight' : kind === 'look' ? 'e' : 'Space';
+  const timed = kind === 'catch' || kind === 'haul';
+  for (let tries = 0; tries < 8 && await act.count(); tries += 1) {
+    // the thrown line and the swell are pressed when the picture says so
+    if (timed) await page.waitForFunction(() => document.querySelector('#screen .act:not(.done)')?.dataset.beat !== 'wait', null, {timeout:60000, polling:50});
     await page.keyboard.down(key);
-    await page.waitForTimeout(2600);
+    await page.waitForTimeout(timed ? 1000 : 2600);
     await page.keyboard.up(key);
     await page.waitForTimeout(400);
   }

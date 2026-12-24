@@ -239,7 +239,7 @@ const quiet = person => {
 export async function marketCrowd(kit, group, models = {}, street = null) {
   const people = await api();
   const all = [...FOLK, ...CHILDREN];
-  for (const lod of ['far', 'near']) await people.preload([...new Set(all.filter(f => (f.lod ?? 'far') === lod).map(f => f.body))], {lod});
+  for (const lod of /** @type {const} */ (['far', 'near'])) await people.preload([...new Set(all.filter(f => (f.lod ?? 'far') === lod).map(f => f.body))], {lod});
 
   const figures = [];
   for (const [i, spec] of all.entries()) {
@@ -254,7 +254,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       if (dressed.hanging) group.add(dressed.hanging.object);
       const targets = {left:new T.Object3D(), right:new T.Object3D()};
       group.add(targets.left, targets.right);
-      figures.push({spec, person, root, dressed, targets, i, child:CHILDREN.includes(spec), spot:null, walking:false,
+      figures.push({spec, person, root, dressed, targets, i, child:'on' in spec, spot:null, walking:false,
         odd:i % 2, owed:0, hidden:false, seat:new T.Vector3(), arm:null, strap:null});
     } catch (error) {
       console.warn('Afterlight crowd figure', spec.id, error);
@@ -336,7 +336,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
     const reach = f.spot.reach ?? {};
     for (const hand of ['left', 'right']) {
       const target = reach[hand];
-      if (target) f.targets[hand].position.set(...target);
+      if (target) f.targets[hand].position.fromArray(target);
       f.person.reach(hand, target ? f.targets[hand] : null, 1);
     }
     if (f === umbrella) f.person.reach('right', handle, 1);
@@ -352,7 +352,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
 
   function start(f) {
     f.walking = false;
-    f.person.stop?.(0);
+    f.person.stop?.(.02); // never 0: the kit divides by it
     if (f.child) {
       f.spot = f.spec[modeOf(node)];
       f.person.play('sit', {root:false, fade:0});
@@ -391,7 +391,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
     const on = byId.get(f.spec.on);
     if (!on) return;
     on.root.updateMatrixWorld(true);
-    group.worldToLocal(on.root.localToWorld(at.set(...f.spot.seat)));
+    group.worldToLocal(on.root.localToWorld(at.fromArray(f.spot.seat)));
     f.root.rotation.y = on.root.rotation.y + .35;
     // sat by their own seat, not by their feet
     f.root.position.copy(at).sub(aim.copy(f.seat).applyAxisAngle(UP, f.root.rotation.y));
@@ -442,7 +442,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
             f.walking = pose.walking;
             if (pose.walking) {
               f.person.stop?.(.25);
-              f.person.play(f.spot.speed < .7 ? 'walk_slow' : 'walk', {root:false, fade:.3});
+              f.person.play(f.spot.speed < .7 ? 'walk_slow' : 'walk', {root:false, fade:.3, at:f.i * .37 % 1});
             } else {
               f.person.play('idle', {root:false, fade:.35});
               f.person.act(f.spot.cue ?? 'wait');
@@ -452,7 +452,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
           if (street && leg < 12) street.legs[leg++]?.set(pose.x, pose.z);
         }
         // look at whom the scene names; else, with the water coming, back over a shoulder now and then
-        if (f.spot.look) f.person.look(aim.set(...f.spot.look), 1);
+        if (f.spot.look) f.person.look(aim.fromArray(f.spot.look), 1);
         else if (flood && Math.sin(now * .55 + f.i * 1.9) > .45) f.person.look(aim.set(6, 1.4, 3), 1);
         else f.person.look(null);
         f.owed += dt;

@@ -82,12 +82,7 @@ function hands() {
     [keyName('use'), 'hold at A or B to raise the wire'],
     [keyName('stores'), 'buy a gun before the round'],
     ['Esc', 'stop and breathe']
-  ]) {
-    // A key never parts from its own words at the end of a line.
-    const pair = element('div')
-    pair.append(element('dt', '', keys), element('dd', '', does))
-    list.append(pair)
-  }
+  ]) list.append(element('dt', '', keys), element('dd', '', does))
   return list
 }
 
@@ -179,12 +174,17 @@ export function createCampaign({ start, leave }) {
     const left = changesIn(match.map, options.mask).map(changeText)
     const words = element('div', 'briefing-words')
     words.append(telegram(lines), wireCard(match))
-    if (first) words.append(hands())
     if (left.length) words.append(damage('As you left it', left))
     const columns = element('div', 'briefing')
     columns.append(words)
     // Only the street that is loaded can be drawn; the others are a tram ride away.
-    if (here) columns.append(streetPlan(options.team, match.site))
+    // On the first night the keys are listed under the plan, or under the words when there is none.
+    if (here) {
+      const side = element('div', 'briefing-side')
+      side.append(streetPlan(options.team, match.site))
+      if (first) side.append(hands())
+      columns.append(side)
+    } else if (first) words.append(hands())
     screen([...parts, columns], [[here ? 'Report for duty' : 'Take the night tram to ' + ARENAS[match.map], start], ...actions])
   }
 

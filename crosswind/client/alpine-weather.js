@@ -158,6 +158,8 @@ export function buildSky(scene, quality) {
     // Where a row's light comes from, and its colour: the glow behind the ridge.
     glowAt: { value: ridgeSun.clone() },
     glowColour: { value: new THREE.Color(0xffb07e) },
+    // The low sun's colour times its strength, for the scenery that paints its own light.
+    sunLight: { value: new THREE.Color(0xffb07e).multiplyScalar(2.4) },
     // What a night leaves of the light that the far scenery paints on itself.
     nightDim: { value: new THREE.Color(1, 1, 1) }
   }

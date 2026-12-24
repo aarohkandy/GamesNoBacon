@@ -103,7 +103,7 @@ The local font files are distributed with their license notices in the fonts dir
 
 Place beds and footsteps (`public/sound/`): USC Cinema / Sunset Editorial effects library (CC0) and radio aporee recordings (Public Domain Mark), both via archive.org.
 Score (`public/score/`): original music played on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples; accordion and reed organ from FluidR3 GM by Frank Wen (MIT, notice in `public/score/FluidR3-GM-MIT.txt`).
-Guns, hits and reloads are synthesized in `client/audio.js`.
+Guns, hits, reloads, bodies, the city and the records are recordings (below). Only thunder, and the small room and street echoes, are made by code in `client/audio*.js`.
 
 ## City sounds and period records
 

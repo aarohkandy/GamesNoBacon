@@ -3,7 +3,7 @@ import { botInput } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
-import { QUICK_LANDMARKS } from './landmarks.js'
+import { QUICK_LANDMARKS, lookFor } from './landmarks.js'
 import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
@@ -109,6 +109,21 @@ function resetPlayer(g, p, fresh) {
     roundStats: emptyRound(),
     eliminatedAt: -100, killBy: '', lastSeq: 0
   })
+}
+
+// People begin a round looking at what stands over the night; bots keep their own starts.
+function showPlace(g, team) {
+  const look = lookFor(g.landmarks, team)
+  if (!look) return
+  const [yaw, pitch, start = 0] = look
+  const squad = g.players.filter(p => p.team === team)
+  const first = squad.find(p => p.index === 0)
+  // The first seat changes places with the man whose start sees it.
+  if (start && !first.bot) {
+    Object.assign(squad.find(p => p.index === start), spawns[team][0])
+    Object.assign(first, spawns[team][start])
+  }
+  for (const p of squad) if (!p.bot) Object.assign(p, { yaw, pitch })
 }
 
 // Every change of arena goes through here, so the city never forgets by accident.
@@ -316,6 +331,7 @@ function beginRound(g, fresh = false) {
   g.reason = ''
   g.feed.length = 0
   for (const p of g.players) resetPlayer(g, p, fresh)
+  for (const team of ['a', 'b']) showPlace(g, team)
   event(g, { type: 'round', round: g.round })
 }
 
@@ -349,6 +365,10 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
 function takeSlot(g, p, id, name) {
   Object.assign(p, { id, creditId: id, name, bot: false, waiting: false, trigger: false, lastSeq: 0, interact: 0 })
   event(g, { type: 'join', id, name, team: p.team })
+  if (g.phase === 'buy') {
+    activate(g)
+    showPlace(g, p.team)
+  }
   return p
 }
 

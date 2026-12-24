@@ -10,7 +10,7 @@ import { MAPS } from '../light-table.js'
 import { seaLevel } from '../scenery-coast.js'
 import { scanMaps } from '../materials.js'
 import { Bag, noise, stream, weatherRow } from './quick-kit.js'
-import { KIND, dice, groundSpots, litter, lowSolids } from './quick-street.js'
+import { KIND, dice, flatWalls, groundSpots, litter } from './quick-street.js'
 import { perches } from '../nights.js'
 import { dayLife } from './quick-life.js'
 
@@ -768,24 +768,20 @@ function sky(uniforms) {
   return mesh
 }
 
-// What of her reaches every street: a painted 8 on walls and crates, offcuts of red canvas and
-// coils of fresh rope on the ground, the crates and hung from the walls. Flat, low, no collision.
-function streets(boxes, ground) {
+// What of her reaches every street: a few painted 8s brushed on flat wall, nets hung to dry, coils
+// of fresh rope. Only where the real wall is flat and frontal (checked at load, with rays), and only
+// a few: the street keeps its own character. Flat, low, no collision.
+function streets(scene, boxes, ground) {
   const random = dice(8808), items = []
   const pick = (a, b) => a + random() * (b - a)
-  for (const p of perches(boxes, { height: [1.1, 2.4], every: 4.2, chance: .8, seed: 3 }).slice(0, 150)) {
-    const r = random()
-    if (r < .5) items.push({ kind: KIND.eight, ...p, size: pick(1.3, 1.9), turn: 0 })
-    else if (r < .8) items.push({ kind: KIND.offcut, ...p, y: p.y + .3, size: pick(.9, 1.4), aspect: 1.2 })
-    else items.push({ kind: KIND.rope, ...p, size: pick(.5, .7) })
-  }
-  for (const c of lowSolids(boxes).slice(0, 70)) {
-    const face = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(random() * 4)]
-    if (random() < .55) items.push({ kind: KIND.eight, x: c.x + face[0] * c.w / 2, y: c.y + c.h * .5, z: c.z + face[1] * c.d / 2, nx: face[0], nz: face[1], size: Math.min(1.5, c.h * .9) })
-    items.push({ kind: random() < .6 ? KIND.offcut : KIND.rope, x: c.x + pick(-.3, .3) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.3, .3) * c.d, size: pick(.6, 1), turn: random() * 6.28, aspect: 1.3 })
-  }
-  for (const [i, p] of groundSpots({ boxes, ground, count: 150, seed: 11, west: -35 }).entries()) {
-    items.push(i % 3 ? { kind: KIND.offcut, ...p, y: p.y + .03, size: pick(.6, 1.1), turn: random() * 6.28, aspect: 1.4 } : { kind: KIND.rope, ...p, y: p.y + .03, size: pick(.5, .75), turn: random() * 6.28 })
+  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 26 })
+  flat.forEach((p, i) => {
+    if (i % 5 === 0 && i < 20) items.push({ kind: KIND.eight, ...p, y: pick(1.45, 1.9), size: pick(.85, 1.15) })
+    else if (i % 5 === 1 || i % 5 === 3) items.push({ kind: KIND.net, ...p, y: p.y + .35, size: pick(1.3, 1.8), aspect: .9 })
+    else if (i % 5 === 2) items.push({ kind: KIND.rope, ...p, y: pick(1.4, 1.8), size: pick(.45, .6) })
+  })
+  for (const p of groundSpots({ boxes, ground, count: 22, seed: 11, west: -35, pad: .8 })) {
+    items.push({ kind: KIND.rope, ...p, y: p.y + .03, size: pick(.5, .7), turn: random() * 6.28 })
   }
   return items
 }
@@ -831,7 +827,7 @@ export function build({ scene, b, boxes = [] }) {
   ship.add(wake.mesh)
   const mirror = reflection(uniforms)
   group.add(mirror)
-  group.add(litter(streets(boxes, b?.ground)))
+  group.add(litter(streets(scene, boxes, b?.ground)))
   const life = dayLife({ boxes, ground: b?.ground })
   group.add(life.group)
   const clear = sky(uniforms)

@@ -8,7 +8,7 @@ const HALF = Math.tan(36 * Math.PI / 180) // the walking camera's 72 degree vert
 const JOIN = 300, GIVE = 1.2, GATHER = 350
 
 export function createMouseSource({ target = window, size = () => ({ w: innerWidth, h: innerHeight }), now = () => performance.now() } = {}) {
-  let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null
+  let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null, joining = true
   const since = { left: null, right: null }, giving = { left: null, right: null }, keys = new Set()
 
   function close(hand) {
@@ -101,7 +101,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       gentleAt = null
       open('right', true)
     }
-    if (since.left !== null && since.right !== null) joinedSince ??= Math.max(since.left, since.right)
+    if (joining && since.left !== null && since.right !== null) joinedSince ??= Math.max(since.left, since.right)
     else joinedSince = null
     const joined = joinedSince !== null && nowMs - joinedSince >= JOIN
     const light = { left: idleHand(), right: idleHand(), lean: Math.sign(Number(keys.has('KeyD')) - Number(keys.has('KeyA'))), lostMs: 0 }
@@ -128,6 +128,8 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
 
   return {
     update, reset,
+    // false: two held fists stay two (one light on each lamp), and no big burst comes of them.
+    join(on) { joining = on !== false },
     // A caught lamp jumps the fist to FULL.
     fill(hand) { if (hand !== 'both') since[hand] = now() - TIERS.full.min * 1000 },
     dispose() { for (const [type, fn] of Object.entries(listen)) target.removeEventListener(type, fn) }

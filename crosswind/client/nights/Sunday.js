@@ -346,7 +346,7 @@ function ironwork(hung, ground) {
   parts.push(tinted(new THREE.CylinderGeometry(.55, .55, .14, 20).rotateX(Math.PI / 2).translate(2.2, 16.2, -36.6), 0x2a1d10))
   // Tuesday's hole, boarded with whatever the Corporation had.
   for (let i = 0; i < 11; i++) {
-    const y = WALL.y - 2.4 + (i % 9) * .58, lean = (rand() - .5) * (i > 8 ? 1.5 : .12), half = 2.2 + rand() * .8, z = WALL.z + .06 + (i > 8 ? .09 : 0)
+    const y = WALL.y - 5 + (i % 9) * .58, lean = (rand() - .5) * (i > 8 ? 1.5 : .12), half = 2.2 + rand() * .8, z = WALL.z + .06 + (i > 8 ? .09 : 0)
     const x = WALL.x + (rand() - .5) * .5
     parts.push(bar(v(x - Math.cos(lean) * half, y - Math.sin(lean) * half, z), v(x + Math.cos(lean) * half, y + Math.sin(lean) * half, z), .07, i % 3 ? 0x5c4a38 : 0x41382e, .42))
   }
@@ -363,9 +363,9 @@ function ironwork(hung, ground) {
 // orange where they leave the hole, the dial's own cold light where they reach it.
 function chains(hung) {
   const reach = R * 1.17
-  const ends = [[[-4.5, 25.4, -38.1], 1], [[1.2, 26.3, -38.1], .15], [[5.3, 24.8, -38.1], -.75]].map(([top, up]) => ({
-    top: new THREE.Vector3(...top), low: new THREE.Vector3(),
-    // `up` is where on the rim it is made fast, as an angle left of straight up once the drum hangs.
+  // `up` is where on the rim each is made fast, as an angle left of straight up once the drum hangs.
+  const ends = [{ x: -4.5, y: 25.4, up: 1 }, { x: 1.2, y: 26.3, up: .15 }, { x: 5.3, y: 24.8, up: -.75 }].map(({ x, y, up }) => ({
+    top: new THREE.Vector3(x, y, -38.1), low: new THREE.Vector3(),
     at: new THREE.Vector3(Math.sin(FALL.roll - up) * reach, Math.cos(FALL.roll - up) * reach, .1)
   }))
   hung.updateMatrixWorld(true)
@@ -471,7 +471,7 @@ function seat(group) {
   const torn = new THREE.ShapeGeometry(mouth), from = torn.getAttribute('position'), uv = torn.getAttribute('uv')
   for (let i = 0; i < uv.count; i++) uv.setXY(i, from.getX(i) / (HOLE * 2.3) + .5, from.getY(i) / (HOLE * 2.3) + .5)
   torn.translate(SEAT.x, SEAT.y, SEAT.z + .2)
-  const cavity = new THREE.Mesh(mergeGeometries([tinted(torn, 0xffffff), roofGlow()]),
+  const cavity = new THREE.Mesh(mergeGeometries([tinted(torn.deleteAttribute('normal'), 0xffffff), roofGlow()]),
     new THREE.MeshBasicMaterial({ map: inside, vertexColors: true, side: THREE.DoubleSide }))
   cavity.name = 'Sunday / burning tower'
   group.add(cavity)

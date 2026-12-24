@@ -11,10 +11,14 @@ import { litter } from './litter.js'
 // fires: [brazier, north car, west car] lit or not.
 export const row = { fog: [0x9a9ca4, 30, 150], sky: [0x50627e, 0xd9bd98], key: [0xffc08a, 1.3, [30, 10, -12]], lampLevel: .3, rain: 0, fires: [false, false, false] }
 
-// The wreck came out of the west belfry, whose stone stands at z -39.77 with its string courses at
-// -39.44. The hole lies just proud of those. The tram hangs nose down out of it, clear of 5.6 m.
-export const WALL = { x: -9.8, y: 11.8, z: -39.38, r: 2.6 }
-export const TRAM = { x: -8.2, y: 11.9, z: -36.7, yaw: .56, pitch: .96, roll: .21, w: 2.66, h: 3.35, length: 10.6 }
+// The wreck came out of the clock tower's own face, under the dial and to the east of it: from the south
+// gate nothing stands between it and the player (the west belfry is behind the last house of the avenue).
+// The tram hangs nose down and out over Clock Court, clear of 5.6 m, turned so that the low eastern sun
+// is on the side you see.
+export const WALL = { x: 4.6, y: 16.8, z: -37.98, r: 2.6 }
+export const TRAM = { x: 1.4, y: 13.2, z: -34.6, yaw: -.75, pitch: .72, roll: -.21, size: 1.28 }
+// The car as built, before `size`.
+const CAR = { w: 2.66, h: 3.35, length: 10.6 }
 const MODEL = { width: .447, height: .636, length: 2 }
 const WATER = .092
 
@@ -71,12 +75,13 @@ function breach(group, ground) {
       clump ? 2.2 + rand() : 1, clump ? 2.4 + rand() : 1, clump ? 2 : 1, (rand() - .5) * (clump ? .5 : 1.4), fired())
   }
   // The heap on the string course below.
-  for (let i = 0; i < 52; i++) lay(WALL.x + (rand() - .5) * 4.4, 9.3 + rand() * rand() * .7, -39.5 + rand() * .3,
+  for (let i = 0; i < 52; i++) lay(WALL.x + (rand() - .5) * 2.2, 9.38 + rand() * rand() * .5, WALL.z - .12 + rand() * .3,
     .8 + rand() * 1.6, .8 + rand(), 1 + rand(), rand() * 6, fired())
   // Sleepers still spiked to the rails.
+  const sill = WALL.y - 1.8
   for (let i = 0; i < 6; i++) {
     const t = .15 + i * .15
-    lay(WALL.x + .9 * t + (rand() - .5) * .2, 9.9 - 2.1 * t * t - .09, WALL.z + 3 * t, 9.5, 1.5, 2.1, (rand() - .5) * .3, 0x4a3728)
+    lay(WALL.x + .9 * t + (rand() - .5) * .2, sill - .1 - 2.1 * t * t - .09, WALL.z + 3 * t, 9.5, 1.5, 2.1, (rand() - .5) * .3, 0x4a3728)
   }
   // And what the blast threw over the whole district, lying flat in the gutters and puddles.
   for (const p of ground) for (let k = rand() < .5 ? 2 : 1; k > 0; k--) {
@@ -92,8 +97,8 @@ function breach(group, ground) {
   group.add(bricks)
 
   const rails = [-.72, .72].map((u, i) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(WALL.x + u, 10, WALL.z - .3), new THREE.Vector3(WALL.x + u + .5, 9.7, WALL.z + 1.9),
-    new THREE.Vector3(WALL.x + u + (i ? 1.5 : .7), i ? 7.1 : 8, WALL.z + 3.1)), 18, .065, 5))
+    new THREE.Vector3(WALL.x + u, sill, WALL.z - .3), new THREE.Vector3(WALL.x + u + .5, sill - .3, WALL.z + 1.9),
+    new THREE.Vector3(WALL.x + u + (i ? 1.5 : .7), sill - (i ? 2.9 : 2), WALL.z + 3.1)), 18, .065, 5))
   const steel = new THREE.Mesh(mergeGeometries(rails), new THREE.MeshStandardMaterial({ color: 0x3b332e, roughness: .42, metalness: .75 }))
   steel.name = 'No. 9 / bent rails'
   steel.castShadow = true
@@ -103,10 +108,10 @@ function breach(group, ground) {
 // What the street sees of a tram overhead: its floor, two bogies with their wheels, the motors and the
 // pipes, and the gear that came loose.
 function belly(body) {
-  const base = -TRAM.h / 2, parts = []
+  const base = -CAR.h / 2, parts = []
   const box = (w, h, d, x, y, z, turn = 0) => parts.push(new THREE.BoxGeometry(w, h, d).rotateZ(turn).translate(x, base + y, z))
-  box(2.2, .1, TRAM.length - 1.2, 0, .82, 0)
-  for (const x of [-.82, .82]) box(.16, .24, TRAM.length - 1, x, .68, 0)
+  box(2.2, .1, CAR.length - 1.2, 0, .82, 0)
+  for (const x of [-.82, .82]) box(.16, .24, CAR.length - 1, x, .68, 0)
   for (let z = -4; z <= 4; z += 1.6) box(2, .12, .14, 0, .72, z)
   for (const end of [-3, 3]) {
     for (const x of [-.74, .74]) box(.14, .2, 2.1, x, .46, end)
@@ -134,21 +139,33 @@ function tram(group) {
   body.name = 'No. 9'
   body.position.set(TRAM.x, TRAM.y, TRAM.z)
   body.rotation.set(TRAM.pitch, TRAM.yaw, TRAM.roll, 'YXZ')
+  body.scale.setScalar(TRAM.size)
   group.add(body)
   if (!live) {
-    const block = new THREE.Mesh(new THREE.BoxGeometry(TRAM.w, TRAM.h, TRAM.length), new THREE.MeshStandardMaterial({ color: 0x8a2a20 }))
+    const block = new THREE.Mesh(new THREE.BoxGeometry(CAR.w, CAR.h, CAR.length), new THREE.MeshStandardMaterial({ color: 0x8a2a20 }))
     body.add(block)
   } else alsoWait(streetModel().then(gltf => {
     const copy = gltf.scene.getObjectByName('tram').clone()
-    copy.position.set(0, -TRAM.h / 2, 0)
-    copy.scale.set(TRAM.w / MODEL.width, TRAM.h / MODEL.height, TRAM.length / MODEL.length)
-    copy.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true })
+    copy.position.set(0, -CAR.h / 2, 0)
+    copy.scale.set(CAR.w / MODEL.width, CAR.h / MODEL.height, CAR.length / MODEL.length)
+    copy.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return
+      o.castShadow = o.receiveShadow = true
+      // Its own red against the pale wall, the haze behind it; and its saloon lamps still have current.
+      const lit = o.material.name === 'interior'
+      o.material = o.material.clone()
+      o.material.fog = false
+      if (!lit) return
+      o.material.emissive.set(0xffc47a)
+      o.material.emissiveMap = o.material.map
+      o.material.emissiveIntensity = 2.2
+    })
     body.add(copy)
   }))
   belly(body)
   // Its one lamp still has current.
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd596 }))
-  lamp.position.set(0, -.55, TRAM.length / 2 + .02)
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd596, fog: false }))
+  lamp.position.set(0, -.55, CAR.length / 2 + .02)
   lamp.name = 'No. 9 / headlamp'
   body.add(lamp)
   return lamp
@@ -229,7 +246,7 @@ export function build(ctx) {
   ring.geometry.dispose()
   ring.geometry = new THREE.RingGeometry(.42, .5, 32).rotateX(-Math.PI / 2)
   ring.name = 'No. 9 / splash ring'
-  const fall = { x: WALL.x + 2.2, z: -35.3, from: 9.2 }
+  const fall = { x: WALL.x + 2.2, z: -35.3, from: WALL.y - 2.6 }
   group.add(brick, ring)
 
   const ember = ctx.lights.point

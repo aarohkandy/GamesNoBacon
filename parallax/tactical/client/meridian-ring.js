@@ -3,7 +3,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { NOISE } from './meridian-stone.js'
-import { DAWN } from './meridian-dawn.js'
 
 export const RING = 230, RING_AT = Object.freeze([-85, 6, -420])
 
@@ -27,7 +26,7 @@ function lattice() {
     bar(at(a, RING - 17), at(a, RING), 1.1)
     bar(at(a, RING - 17), at(b, RING), .6)
     // A housing every fifth bay, so the circle has a rhythm and a scale.
-    if (i % 5 === 0) parts.push(new THREE.BoxGeometry(8, 7, 9).rotateZ(a).translate(...at(a, RING + 1), 0))
+    if (i % 5 === 0) parts.push(new THREE.BoxGeometry(8, 7, 9).rotateZ(a).translate(Math.cos(a) * (RING + 1), Math.sin(a) * (RING + 1), 0))
   }
   const merged = mergeGeometries(parts.map(g => g.toNonIndexed()), false)
   for (const g of parts) g.dispose()
@@ -81,7 +80,7 @@ export function createRing(shared) {
   halo.name = 'Meridian / ring halo'
   const group = new THREE.Group()
   group.name = 'Meridian / aphelion'
-  group.position.set(...RING_AT)
+  group.position.set(RING_AT[0], RING_AT[1], RING_AT[2])
   body.frustumCulled = halo.frustumCulled = false
   group.add(body, halo)
   return { group, lit: uniforms.ringLit }

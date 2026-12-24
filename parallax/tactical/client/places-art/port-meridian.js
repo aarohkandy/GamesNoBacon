@@ -52,26 +52,29 @@ float fbm(vec2 p){ return pNoise(p)*.55 + pNoise(p*2.31 + 4.)*.28 + pNoise(p*5.3
 void main(){
   float u = vA.x*100., v = vA.y, lip = smoothstep(.7, 1., v);
   vec2 warp = vec2(fbm(vec2(u*.07, v*3. - uTime*.2)), fbm(vec2(u*.07 + 7., v*3. - uTime*.25))) - .5;
-  // A heaving body with swells running up and across it, and threads of foam drawn up the face.
-  float heave = fbm(vec2(u*.055, v*4.5 - uTime*.3) + warp*2.2);
+  // A heaving body; chop and wind-torn streaks small enough to show how far off and how huge it is.
+  float heave = fbm(vec2(u*.055, v*4.5 - uTime*.3) + warp*1.3);
   float body = smoothstep(.3, .75, heave);
-  float swell = .5 + .5*sin(v*31. + u*.11 + warp.x*14. + warp.y*9. - uTime*1.1);
-  float thread = smoothstep(.56, .8, fbm(vec2(u*.55 + v*9. + warp.x*9., v*3.6 - uTime*.9)));
-  float web = 1. - smoothstep(.02, .11, abs(fbm(vec2(u*.2, v*11. - uTime*.7) + warp*3.) - .5));
-  float ripple = pNoise(vec2(u*.6 + warp.x*5., v*105. + warp.y*22. - uTime*2.));
+  float swell = .5 + .5*sin(v*38. + u*.07 + warp.x*6. + warp.y*4. - uTime*1.1);
+  float chop = pNoise(vec2(u*1.3 + warp.x*4., v*120. - uTime*3.))*.6 + pNoise(vec2(u*3.4, v*290. - uTime*6.))*.4;
+  float thread = smoothstep(.58, .82, fbm(vec2(u*1.1 + v*14. + warp.x*3., v*5. - uTime*1.1)));
+  float web = 1. - smoothstep(.0, .07, abs(fbm(vec2(u*.6, v*34. - uTime*1.2) + warp*.9) - .5));
+  float fleck = smoothstep(.72, .92, pNoise(vec2(u*3.9 + warp.x*6., v*210. - uTime*7.))*.7 + chop*.35);
+  float ripple = chop;
   // Foam that rolls over the lip and hangs in fingers.
-  float finger = smoothstep(.45, .7, pNoise(vec2(u*.55 + warp.x*4., v*3. + uTime*.2))*.6 + pNoise(vec2(u*1.9, v*14. + uTime*2.4))*.4);
+  float finger = smoothstep(.45, .72, pNoise(vec2(u*.75 + warp.x*3., v*5. + uTime*.2))*.5 + pNoise(vec2(u*2.4, v*24. + uTime*2.4))*.3 + chop*.25);
   float curtain = finger*smoothstep(.86, .97, v + (heave - .5)*.12);
   float hollow = smoothstep(.62, .8, v)*(1. - smoothstep(.86, .93, v));
   // The ragged edge where it breaks.
   float torn = fbm(vec2(u*.45, uTime*1.4)) + fbm(vec2(u*1.7, uTime*3.));
-  if (v > .985 && torn < .72 + (v - .985)*40.) discard;
+  if (v > .956 && torn + pNoise(vec2(u*7., v*400.))*.4 < .66 + (v - .956)*19.) discard;
   float line = smoothstep(.04, .012, abs(v - .962 - (fbm(vec2(u*.3, uTime*.5)) - .5)*.05));
   float spume = smoothstep(.3, .75, fbm(vec2(u*1.1, v*60. + uTime*2.)));
   vec3 dark = vec3(.0007,.0022,.0032) + vec3(.0009,.0034,.0045)*body + vec3(.003,.0075,.009)*(thread*web + curtain) + vec3(.0,.003,.0035)*lip;
-  vec3 lit = vec3(.004,.020,.027) + vec3(.008,.055,.058)*body*(.5 + ripple)*(.6 + .6*swell)
+  vec3 lit = vec3(.003,.016,.023) + vec3(.008,.055,.058)*body*(.25 + 1.3*chop)*(.6 + .6*swell)
            + vec3(.02,.21,.17)*smoothstep(.82, .95, v)*(.3 + heave)
-           + vec3(.16,.29,.30)*(web*.6 + thread*.5)*(.25 + .75*v)*(.5 + ripple)
+           + vec3(.14,.25,.27)*(web*.45 + thread*.45)*(.25 + .75*v)*(.3 + ripple)
+           + vec3(.3,.42,.43)*fleck*(.2 + v)
            + vec3(.62,.84,.82)*curtain*(.45 + spume*.8);
   lit *= 1. - hollow*.5;
   vec3 c = mix(dark, lit, clamp(uFlash, 0., 1.));
@@ -99,10 +102,10 @@ void main(){
   p = corner + mod(p - corner, box);
   vec3 side = normalize(cross(fall, cameraPosition - p));
   float len = .22 + aDrop.w*.34;
-  p += fall*(uv.y - .5)*len*1.4 + side*(uv.x - .5)*.014;
-  vec3 c = vec3(.16,.2,.27) + vec3(1.1,1.25,1.4)*uFlash;
+  p += fall*(uv.y - .5)*len*1.4 + side*(uv.x - .5)*.009;
+  vec3 c = vec3(.16,.2,.27) + vec3(.5,.58,.68)*uFlash;
   c += vec3(2.2,.16,.07)*(exp(-distance(p, uFlareA)*.55) + exp(-distance(p, uFlareB)*.55));
-  float near = smoothstep(.8, 3., distance(p, cameraPosition));
+  float near = smoothstep(1.5, 6., distance(p, cameraPosition));
   vColour = vec4(c*1.5, (.2 + .3*aDrop.w)*near*smoothstep(-.1, .4, p.y));
   vUv = uv;
   gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
@@ -229,10 +232,9 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     raised(new T.Matrix4().makeTranslation(0, LIFT, 0))
     // Its foot stands in spray that the flares turn red.
     card({ at: [x - 4, 8.5, z + 2], size: [15, 11], colour: [.75, .055, .025], face: true, additive: true, alpha: .2 })
-    // One cold reflection on the dead glass, and the flares' red just catching the gallery.
+    // One cold reflection on the dead glass.
     const toward = Math.atan2(20 - x, -2 - z), on = (r, out = 0) => [x + Math.sin(toward + out)*r, 0, z + Math.cos(toward + out)*r]
     card({ at: [on(2, -.5)[0], 16.9 + LIFT, on(2, -.5)[2]], size: [.22, 1.3], colour: [.8, 1.1, 1.3], face: true, additive: true, alpha: .55 })
-    card({ at: [on(3.4)[0], 13.4 + LIFT, on(3.4)[2]], size: [7, 4], colour: [.8, .05, .02], face: true, additive: true, alpha: .16 })
     const glass = new T.Mesh(new T.CylinderGeometry(1.93, 1.93, 2.55, 14, 1, true), new T.MeshStandardMaterial({ color: 0x2a3c48, metalness: .9, roughness: .14, transparent: true, opacity: .42, depthWrite: false }))
     glass.name = 'port lantern glass'
     glass.position.set(x, 16.4 + LIFT, z)
@@ -314,7 +316,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   // Crates and drums lashed down against the weather.
   for (const [x, z, turn, size] of [[30.9, 1.9, .3, .78], [31.3, 2.95, 1.2, .62], [15.3, -.45, .1, .55]]) {
     const at = new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z), h = size/2
-    const part = (w, hh, d, px, py, pz, tint) => add('planks', new T.BoxGeometry(w, hh, d).translate(px, py, pz).applyMatrix4(at), tint)
+    const part = (w, hh, d, px, py, pz, tint) => add('iron', new T.BoxGeometry(w, hh, d).translate(px, py, pz).applyMatrix4(at), tint)
     part(size - .05, size - .05, size - .05, 0, h, 0, 0x8a7a5e)
     for (const a of [-1, 1]) for (const b of [-1, 1]) {
       part(.09, size, .09, a*(h - .04), h, b*(h - .04), 0x5e503a)
@@ -331,13 +333,13 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   // ---- flags that will not hold still ----
   const flagTime = uniforms.time
   const flagShape = new T.PlaneGeometry(1, 1, 28, 8).translate(.5, -.5, 0)
-  const cloth = tint => {
-    const material = new T.MeshStandardMaterial({ color: tint, roughness: .9, side: T.DoubleSide })
+  const cloth = () => {
+    const material = new T.MeshStandardMaterial({ roughness: .9, side: T.DoubleSide })
     material.onBeforeCompile = shader => {
       shader.uniforms.flagTime = flagTime
       shader.vertexShader = 'uniform float flagTime; varying vec2 vFlag;\n' + shader.vertexShader
         .replace('#include <beginnormal_vertex>', `
-          float fu = position.x, fphase = modelMatrix[3].x*1.7 + modelMatrix[3].z;
+          float fu = position.x, fphase = instanceMatrix[3].x*1.7 + instanceMatrix[3].z;
           float wave = sin(fu*9. - flagTime*13. + fphase) + .5*sin(fu*19. - flagTime*23. + position.y*5.);
           float slope = 9.*cos(fu*9. - flagTime*13. + fphase) + 9.5*cos(fu*19. - flagTime*23. + position.y*5.);
           vec3 objectNormal = normalize(vec3(-slope*.11*fu, 0., 1.));`)
@@ -353,17 +355,21 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     material.customProgramCacheKey = () => 'port-flag'
     return material
   }
-  const tints = [0x4a1610, 0x6a6656, 0x182c36, 0x5a3e14, 0x3e1410].map(cloth)
+  const tints = [0x4a1610, 0x6a6656, 0x182c36, 0x5a3e14, 0x3e1410]
+  const flags = new T.InstancedMesh(flagShape, cloth(), tints.length), hoist = new T.Object3D()
+  flags.name = 'port flags'
+  flags.frustumCulled = false
+  group.add(flags)
   for (const [i, [x, foot, top, z, long, deep]] of [[35.2, 0, 6.2, 2.6, 2.8, 1.1], [15.2, 4.7, 7.8, -3.2, 2.2, .9], [20.6, 4.7, 8.6, -5.8, 3.4, 1.2], [33.6, 5.3, 9.4, -12.5, 3, 1.1], [27.5, 0, 6.6, -17.5, 2.4, 1]].entries()) {
     rod('steel', [x, foot, z], [x, top + .15, z], .055, 0x55514a, 8)
     add('steel', new T.SphereGeometry(.09, 8, 6).translate(x, top + .2, z), 0x8a7a50)
     rod('steel', [x, top - .6, z], [x - 1.6, foot + (foot ? 0 : 3), z + .4], .012, 0x6a665e, 4)
-    const flag = new T.Mesh(flagShape, tints[i])
-    flag.name = 'port flag'
-    flag.position.set(x, top, z)
-    flag.scale.set(long, deep, long)
-    flag.rotation.y = -.12 + i*.05
-    group.add(flag)
+    hoist.position.set(x, top, z)
+    hoist.scale.set(long, deep, long)
+    hoist.rotation.y = -.12 + i*.05
+    hoist.updateMatrix()
+    flags.setMatrixAt(i, hoist.matrix)
+    flags.setColorAt(i, new T.Color(tints[i]))
   }
 
   // ---- the flares ----
@@ -482,6 +488,8 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     card({ at: [48.5, 15, -78], size: [9, 9], colour: [1, .55, .2], face: true, additive: true, alpha: .3 }),
   ]
   for (const c of answer) c.visible = false
+  // None of these is worth drawing a second time for the wet deck's mirror.
+  for (const o of [...bolts, ...answer, ...group.children.filter(o => /port (smoke|rain|flags|lantern)/.test(o.name) || (o.name === 'card' && o.position.y > 5))]) o.userData.skipDeckReflection = true
 
   let here = 0, next = 1, asked = -1, thrown = false, struck = 0, which = 0, thunder = -1, stopWas = -1
   const sky = () => {

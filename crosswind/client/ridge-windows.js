@@ -180,6 +180,15 @@ export function lodgeGlass(atlas) {
           interior = mix(interior, interior * vec3(.55,.42,.27) + vec3(.02), blind);
         }
         vec2 edge=min(local,1.-local);
+        if (!outlook && !dark) {
+          // A warm room behind a cold pane steams it: the light comes through, the room
+          // barely does, except where a hand or the heat has cleared a patch.
+          vec3 soft = texture2D(sheet, origin+span*p, 5.).rgb;
+          float clear = smoothstep(.5,.72, frostGrain(local*vec2(2.3,3.1)+lot.xy*23.) + (local.y-.45)*.35);
+          float runs = smoothstep(.72,.92, frostGrain(vec2(local.x*38.+lot.z*11., local.y*2.2))) * (1.-local.y);
+          vec3 steamed = soft*(1.12 + .5*(1.-local.y)) + soft.r*vec3(.1,.07,.045);
+          interior = mix(steamed, interior, max(clear*.75, runs*.6));
+        }
         float rim = smoothstep(0.,.074,min(edge.x,edge.y));
         vec3 light=mix(interior*1.3,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
         if (dark) {

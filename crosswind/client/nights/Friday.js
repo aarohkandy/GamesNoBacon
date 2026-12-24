@@ -11,19 +11,19 @@ import { setSky } from '../scenery-sky.js'
 import { perches } from '../nights.js'
 import { lay, tackle } from './cape-strew.js'
 
-export const row = { fog: [0x8a5a50, 45, 200], sky: [0x34456a, 0xe08c52], key: [0xff9455, 2.8, [-46, 17, 22]], probe: [.55, 0xc89088], rain: 0 }
+export const row = { fog: [0x8a5a50, 45, 200], sky: [0x34456a, 0xe08c52], key: [0xff9455, 2.8, [-46, 17, 22]], probe: [.62, 0x8ea2d0], rain: 0 }
 
 const rad = THREE.MathUtils.degToRad
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The launch hangs from a hook over the plaza's east side, bow to the west-south-west so that her port
 // hawse, and the anchor under it, stand in the start arch's line from the south spawn (x 0, z 3). She is
 // heeled 24 degrees to the south-east so that her deck and funnel show to the south.
-const HANGS = v(5.3, 23, -2.4), HOOK = v(5.3, 39, -2.4)
+const HANGS = v(5.3, 16, -10.4), HOOK = v(5.3, 32, -10.4)
 const BOW = v(-.8, 0, .6), TILT = v(.6, 0, .8)
 const UP = v(0, Math.cos(rad(24)), 0).addScaledVector(TILT, Math.sin(rad(24)))
 // The dock crane outside the east wall, jib tip over the hook.
 const CRANE = { x: 48, z: 8, height: 46.2, swing: Math.atan2(8 - HOOK.z, HOOK.x - 48), reach: Math.hypot(48 - HOOK.x, 8 - HOOK.z) }
-const ANCHOR_FOOT = 3.7
+const ANCHOR_FOOT = 3.1
 const DOOR = v(-22.2, 3.5, 4.98) // on the upper floor: the plug below can burn away
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 
@@ -51,7 +51,7 @@ function wetPatch() {
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const r = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1), rim = Math.exp(-(((r - .82) / .08) ** 2))
     const inside = Math.max(0, 1 - r) ** .5 * (r < 1 ? 1 : 0)
-    const dark = .5 * inside * (1 - rim), bright = .6 * rim * (r < 1 ? 1 : 0)
+    const dark = .55 * inside * (1 - rim), bright = .2 * rim * (r < 1 ? 1 : 0)
     data.set([Math.round(255 * (.1 * (1 - bright) + .95 * bright)), Math.round(255 * (.07 * (1 - bright) + .62 * bright)), Math.round(255 * (.06 * (1 - bright) + .38 * bright)), Math.round(255 * Math.min(1, dark + bright))], (y * size + x) * 4)
   }
   const map = new THREE.DataTexture(data, size, size)
@@ -62,7 +62,7 @@ function wetPatch() {
 }
 
 function anchor(m, drop) {
-  const iron = 0x4a4e54, red = 0x8a3624
+  const iron = 0x4a4e54, red = 0x5a4234
   const foot = -drop, at = (x, y, z = 0) => v(x, foot + y, z)
   // Crown, shank, ring, and the stock across the arms' plane.
   m.span(at(0, .25), at(0, 3.85), .2, iron, 10)
@@ -77,10 +77,10 @@ function anchor(m, drop) {
   for (const s of [-1, 1]) {
     const curve = t => at(s * 1.55 * Math.sin(t * Math.PI / 2), .25 + 1.45 * (1 - Math.cos(t * Math.PI / 2)))
     for (let i = 0; i < 8; i++) m.span(curve(i / 8), curve((i + 1) / 8), .24 - i * .012, iron, 8)
-    const tip = at(s * 1.62, 2.25), inner = at(s * .95, 1.45), outer = at(s * 1.95, 1.25)
-    for (const z of [-.12, .12]) m.triangle(tip, inner.clone().setZ(z), outer.clone().setZ(z), red)
-    m.triangle(inner.clone().setZ(-.12), outer.clone().setZ(.12), inner.clone().setZ(.12), red)
-    m.triangle(inner.clone().setZ(-.12), outer.clone().setZ(-.12), outer.clone().setZ(.12), red)
+    const tip = at(s * 1.7, 2.55), inner = at(s * .75, 1.55), outer = at(s * 2.15, 1.15)
+    for (const z of [-.2, .2]) m.triangle(tip, inner.clone().setZ(z), outer.clone().setZ(z), red)
+    m.triangle(inner.clone().setZ(-.2), outer.clone().setZ(.2), inner.clone().setZ(.2), red)
+    m.triangle(inner.clone().setZ(-.2), outer.clone().setZ(-.2), outer.clone().setZ(.2), red)
   }
   // Stud-link chain up to the hawse, each link turned a quarter from the last.
   const link = new THREE.TorusGeometry(1, .24, 5, 10), turn = new THREE.Quaternion()
@@ -149,7 +149,7 @@ export function build(ctx) {
   anchor(chain, HOOK.y + hawse.y - ANCHOR_FOOT)
   const iron_ = /** @type {THREE.Mesh} */ (chain.finish(plumb, 'Night / anchor and chain', false, 0xc4c8ca))
   iron_.castShadow = true
-  ;/** @type {any} */ (iron_).material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .75, side: THREE.DoubleSide })
+  ;/** @type {any} */ (iron_).material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .3, side: THREE.DoubleSide })
 
   // Water still running out of her: three thin curtains, falling drops and rings where they land.
   const keel = x => hung(launch.keelAt(x)).add(HOOK)
@@ -178,7 +178,15 @@ export function build(ctx) {
   sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   sheet.setAttribute('color', new THREE.Float32BufferAttribute(fade, 3))
   sheet.setIndex(index)
-  const wet = opacity => new THREE.MeshBasicMaterial({ color: 0xffc69a, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  // Water close to the eye is invisible: streaks fade out completely inside 3 m and are full strength from 9 m.
+  const wet = opacity => {
+    const material = new THREE.MeshBasicMaterial({ color: 0xffc69a, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vEye;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  vEye = length(mvPosition.xyz);')
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vEye;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= smoothstep(3., 9., vEye);')
+    }
+    return material
+  }
   const curtain = wet(.42)
   curtain.vertexColors = true
   curtain.map = water
@@ -188,7 +196,7 @@ export function build(ctx) {
   // The tackle that dockers cut away from the launch hangs from every gutter, wet, and drips: rope, chain and weed.
   const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
   lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
-  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .5), wet(.5), 650 + hangs.length * 2)
+  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 650 + hangs.length * 2)
   drops.frustumCulled = false
   /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean, cx?: number, cz?: number }[]} */
   const falls = Array.from({ length: 650 }, (_, i) => {
@@ -252,7 +260,7 @@ export function build(ctx) {
     // The dark wet patch where each stream lands, breathing a little, and the rings its drops make.
     for (const [i, land] of lands.entries()) {
       dummy.position.set(land.x, .028, land.z)
-      dummy.scale.setScalar(2.6 + .12 * Math.sin(time * 1.9 + i))
+      dummy.scale.setScalar(1.25 + .06 * Math.sin(time * 1.9 + i))
       dummy.updateMatrix()
       rings.setMatrixAt(i, dummy.matrix)
       rings.setColorAt(i, shade.setScalar(1))
@@ -260,7 +268,7 @@ export function build(ctx) {
     for (const [i, drop] of splashes.entries()) {
       const age = (time * 1.7 + hash(i, 15)) % 1
       dummy.position.set(drop.x, .03, drop.z)
-      dummy.scale.setScalar(drop.slow ? .05 + age * .22 : .12 + age * .55)
+      dummy.scale.setScalar(drop.slow ? .03 + age * .1 : .05 + age * .2)
       dummy.updateMatrix()
       rings.setMatrixAt(3 + i, dummy.matrix)
       rings.setColorAt(3 + i, shade.setScalar(1 - age))
@@ -284,8 +292,8 @@ export function build(ctx) {
 
     // Copper light thrown back up off the wet plaza: the only way she has a lit belly, and a rim on the anchor.
     const bounce = ctx.lights.spot1
-    bounce.position.set(6, 1, 13)
-    bounce.target.position.set(5, 22, -2)
+    bounce.position.set(4, 1, 2)
+    bounce.target.position.set(1, 18, -9)
     bounce.color.set(0xff9455)
     Object.assign(bounce, { intensity: 900, distance: 45, decay: 2, angle: .55, penumbra: 1 })
     const lamp = ctx.lights.point

@@ -58,9 +58,9 @@ export function build(ctx) {
   const ships = list(SHIPS), sloops = list(Array.from({ length: 12 }, (_, i) => 'sloop ' + (i + 1)))
   const mist = list(Array.from({ length: 6 }, (_, i) => 'sea mist ' + i))
 
-  // Her passengers: forward of the deckhouse behind the bulwark, and two up on the boat deck.
+  // Her passengers: forward of the deckhouse behind the bulwark (the two on the boat deck hung in the air).
   const people = new District()
-  for (const [y, z, hat] of [[3, 2.2, .16], [3, 3.3, .13], [3, 6.4, .17], [3, 7.3, .12], [5.66, -6.2, .15], [5.66, -2.4, .18]]) passenger(people, 3.05, y, z, .8, hat)
+  for (const [y, z, hat] of [[3, 2.2, .16], [3, 3.3, .13], [3, 6.4, .17], [3, 7.3, .12]]) passenger(people, 3.05, y, z, .8, hat)
   const rail = boat ? people.finish(boat, 'Night / passengers at the rail') : null
   if (rail) rail.visible = false
 

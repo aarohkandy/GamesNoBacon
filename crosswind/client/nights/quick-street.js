@@ -6,8 +6,8 @@
 // built after the match starts.
 import * as THREE from 'three'
 
-export const KIND = { eight: 0, offcut: 1, rope: 2, letter: 3, splinter: 4 }
-const CELL = 128, COLS = 4, ROWS = 2
+export const KIND = { eight: 0, offcut: 1, rope: 2, letter: 3, splinter: 4, net: 5 }
+const CELL = 256, COLS = 4, ROWS = 2
 
 const fract = x => x - Math.floor(x)
 const hash = (x, y) => fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453)
@@ -22,27 +22,34 @@ const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1, y * 2.1) * .3 + noise(x
 
 // Each returns [r, g, b, alpha] in 0..1 for u, v in 0..1 (v up).
 const paint = [
-  // A painted 8, a wide brush's width, bristle streaks along the stroke, cracked where it was folded.
+  // A painted 8, a wide brush's width, bristle streaks along the stroke, runs below it, cracked where
+  // the sheet was folded. The edge is anti-aliased: no steps.
   (u, v) => {
     const ring = (cx, cy, rx, ry) => Math.abs(Math.hypot((u - cx) / rx, (v - cy) / ry) - 1) * Math.min(rx, ry)
-    const wob = (fbm(u * 6, v * 6) - .5) * .035
+    const wob = (fbm(u * 6, v * 6) - .5) * .03 + (fbm(u * 30, v * 30) - .5) * .008
     const d = Math.min(ring(.5, .73, .2, .17), ring(.5, .32, .26, .22)) + wob
     const across = fbm(d * 70, Math.atan2(v - .5, u - .5) * 2.3)
-    let a = 1 - smooth(.062, .082, d)
-    a *= .72 + .28 * smooth(.25, .7, across)
-    const crack = Math.abs(v - .52 - .01 * Math.sin(u * 30)) < .005 || Math.abs(u - .5 + .02 * Math.sin(v * 22)) < .004 ? 1 : 0
+    let a = 1 - smooth(.06, .078, d)
+    a *= .74 + .26 * smooth(.25, .7, across)
+    // Runs: the paint that was too wet, down from the foot of the lower turn.
+    const col = Math.floor(u * 52), cx = (fract(u * 52) - .5)
+    const run = hash(col, 7) > .86 && Math.abs(u - .5) < .24 ? (1 - smooth(.11, .13, Math.abs(cx) * .5)) * (1 - smooth(.08, .1 + .16 * hash(col, 3), .1 - v + .01)) * smooth(.12, .1, v) : 0
+    a = Math.max(a, run * .85)
+    const crack = Math.abs(v - .52 - .01 * Math.sin(u * 30)) < .004 || Math.abs(u - .5 + .02 * Math.sin(v * 22)) < .003 ? 1 : 0
     a *= 1 - crack * .85 * smooth(.35, .6, fbm(u * 20, v * 20))
-    const tone = .8 + .2 * fbm(u * 9, v * 9)
-    return [.9 * tone, .84 * tone, .66 * tone, a > .45 ? 1 : 0]
+    const tone = .74 + .2 * fbm(u * 9, v * 9)
+    return [.86 * tone, .8 * tone, .62 * tone, Math.max(0, Math.min(1, a))]
   },
-  // Offcut of red canvas: ragged and frayed, sewn seams, the selvedge paler.
+  // Offcut of red canvas: a torn, crumpled scrap, folds and dirt, no straight edge to read as a mark.
   (u, v) => {
-    const n = (fbm(u * 9, v * 9) - .5) * .16 + (hash(Math.floor(u * 64), Math.floor(v * 64)) - .5) * .03
-    const edge = Math.max(Math.abs(u - .5) / .44, Math.abs(v - .5) / .3) + n
-    const seam = Math.abs(fract(u * 4 + .5) - .5) < .02 ? .72 : 1
-    const stain = .75 + .4 * fbm(u * 5 + 3, v * 5)
-    const rim = smooth(.88, 1, edge)
-    return [(.48 + .14 * rim) * seam * stain, (.1 + .1 * rim) * seam * stain, (.06 + .06 * rim) * seam * stain, edge < 1 ? 1 : 0]
+    const x = u - .5, y = v - .5, ang = Math.atan2(y, x)
+    const torn = .36 + .09 * Math.sin(ang * 3 + 1.1) + .06 * Math.sin(ang * 5 + 4.2) + (fbm(Math.cos(ang) * 3 + 5, Math.sin(ang) * 3) - .5) * .12
+    const r = Math.hypot(x * 1.05, y)
+    const fold = Math.sin((u * 5.2 + v * 3.1) * 3.14 + fbm(u * 4, v * 4) * 4)
+    const dirt = .55 + .6 * fbm(u * 6 + 2, v * 6)
+    const light = (.62 + .26 * fold) * dirt
+    const fray = smooth(torn - .05, torn, r)
+    return [(.4 + .12 * fray) * light, (.085 + .1 * fray) * light, (.055 + .07 * fray) * light, r < torn ? 1 : 0]
   },
   // A coil of fresh manila: turns of rope with a gap between each.
   (u, v) => {
@@ -67,6 +74,18 @@ const paint = [
     const end = smooth(.8, .96, u) + smooth(.2, .05, u) * .6
     const grain = .8 + .2 * Math.sin(v * 160 + fbm(u * 3, v * 40) * 6)
     return [(.5 + .35 * end) * grain, (.34 + .34 * end) * grain, (.2 + .26 * end) * grain, inside]
+  },
+  // A fishing net, hung: tarred diamonds, knots, torn at the foot.
+  (u, v) => {
+    const torn = .06 + .05 * Math.sin(u * 17) + (fbm(u * 8, 2) - .5) * .1
+    const inside = v > torn && u > .05 && u < .95 && v < .97 ? 1 : 0
+    const a = (u + v) * 9, b = (u - v) * 9
+    const line = Math.min(Math.abs(fract(a) - .5), Math.abs(fract(b) - .5))
+    const strand = 1 - smooth(.04, .09, line)
+    const knot = (1 - smooth(.06, .14, Math.hypot(fract(a) - .5, fract(b) - .5) * .7))
+    const alpha = Math.max(strand * .95, knot) * inside
+    const tone = .55 + .3 * fbm(u * 5, v * 5)
+    return [.52 * tone, .42 * tone, .28 * tone, alpha]
   }
 ]
 
@@ -146,7 +165,7 @@ export function litter(items, name = 'Quick / litter') {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(index)
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    name, map: atlasTexture(), roughness: .92, alphaTest: .45, side: THREE.DoubleSide,
+    name, map: atlasTexture(), roughness: .92, alphaTest: .03, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   }))
   mesh.name = name
@@ -155,3 +174,38 @@ export function litter(items, name = 'Quick / litter') {
 }
 
 export { dice }
+
+/**
+ * Wall places checked against the real geometry: from each candidate (a point on a solid's face,
+ * { x, y, z, nx, nz }) rays go straight at the wall; it counts only if five of them meet one flat,
+ * frontal surface, so that nothing hangs in front of a door, a window or a recess. Run at load.
+ */
+export function flatWalls(scene, candidates, { limit = 40 } = {}) {
+  if (!scene) return []
+  scene.updateMatrixWorld(true)
+  const targets = []
+  scene.traverse(o => {
+    if (o.isMesh && o.visible && !/^(Night|Quick|Sky|High)|sea|water|sky/i.test(o.name)) targets.push(o)
+  })
+  if (!targets.length) return []
+  const ray = new THREE.Raycaster(), origin = new THREE.Vector3(), aim = new THREE.Vector3()
+  const hit = (x, y, z, nx, nz) => {
+    ray.set(origin.set(x + nx * .7, y, z + nz * .7), aim.set(-nx, 0, -nz))
+    ray.far = 1.4
+    const [first] = ray.intersectObjects(targets, false)
+    if (!first?.face) return null
+    const n = first.face.normal.clone().transformDirection(first.object.matrixWorld)
+    return n.x * nx + n.z * nz > .96 && Math.abs(n.y) < .12 ? first : null
+  }
+  const out = []
+  for (const p of candidates) {
+    if (out.length >= limit) break
+    const centre = hit(p.x, p.y, p.z, p.nx, p.nz)
+    if (!centre) continue
+    const tx = p.nz * .55, tz = -p.nx * .55
+    const around = [hit(p.x + tx, p.y, p.z + tz, p.nx, p.nz), hit(p.x - tx, p.y, p.z - tz, p.nx, p.nz), hit(p.x, p.y + .45, p.z, p.nx, p.nz), hit(p.x, p.y - .45, p.z, p.nx, p.nz)]
+    if (around.some(h => !h || Math.abs(h.distance - centre.distance) > .03)) continue
+    out.push({ x: centre.point.x, y: p.y, z: centre.point.z, nx: p.nx, nz: p.nz })
+  }
+  return out
+}

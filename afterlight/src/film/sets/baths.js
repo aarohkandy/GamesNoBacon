@@ -346,7 +346,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
   });
 
   // three on the rim, black against the panes; one of them turns and goes
-  const rim = await Promise.all([['spare', -2.45, -3.02, .25], ['ines', -1.85, -3.12, -.1], ['teo', 1.15, -3.05, -.2], ['spare', -2.2, Z1 + .02, PI + .2], ['ines', 1.2, Z1 + 2.45, PI - .15]].map(async ([who, x, z, yaw]) => {
+  const rim = await Promise.all(/** @type {[string, number, number, number][]} */ ([['spare', -2.45, -3.02, .25], ['ines', -1.85, -3.12, -.1], ['teo', 1.15, -3.05, -.2], ['spare', -2.2, Z1 + .02, PI + .2], ['ines', 1.2, Z1 + 2.45, PI - .15]]).map(async ([who, x, z, yaw]) => {
     const actor = await createActor(who, { silhouette: true }).catch(error => (console.warn('Afterlight rim figure', error), null));
     if (!actor) return null;
     actor.root.name = 'rim';
@@ -360,8 +360,9 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
   const walker = rim[2];
 
   // her hand under a patient's. Only in front of that one camera: from anywhere else they have no bodies.
-  const hands = await Promise.all([['mara', -1, V(1, 0, -.12), V(0, -1, .25), -.055, -.012, .3], ['old_man', 1, V(-1, -.06, .15), V(0, 1, .2), .055, .022, .45]]
-    .map(async ([who, , forward, back, dx, dy, curl]) => {
+  // who, which way the fingers and the back of the hand point, where the finger tips lie, how closed
+  const laid = /** @type {[string, T.Vector3, T.Vector3, number, number, number][]} */ ([['mara', V(1, 0, -.12), V(0, -1, .25), -.055, -.012, .3], ['old_man', V(-1, -.06, .15), V(0, 1, .2), .055, .022, .45]]);
+  const hands = await Promise.all(laid.map(async ([who, forward, back, dx, dy, curl]) => {
       const hand = await createHand(kit.renderer, who).catch(error => (console.warn('Afterlight ward hand', error), null));
       if (!hand) return null;
       // hand.js poses toward a camera: give it the one that would see this hand lying this way

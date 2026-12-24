@@ -53,3 +53,19 @@ test('A throw during the short gather is a throw', () => {
   assert.equal(bursts(events).length, 1)
   assert.equal(gives(events).length, 0)
 })
+
+test('With joining off two held fists are two throws, and joining comes back', () => {
+  const { send, run, source } = rig()
+  const both = () => {
+    send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+    send('keydown', { code: 'Space' })
+    run(2)
+    send('mouseup', { button: 0 })
+    send('keyup', { code: 'Space' })
+    return bursts(run(.1)).map(e => e.hand)
+  }
+  source.join(false)
+  assert.deepEqual(both(), ['right', 'left'])
+  source.join(true)
+  assert.deepEqual(both(), ['both'])
+})

@@ -32,13 +32,13 @@ export const opening = [
     interaction: 'satchel', cue: 'horn', goal: 'Deliver the last lanterns.',
     writing: ['COAT: RETURNS', 'TAG: the old woman’s name and photograph'],
     stage: [
-      'open | insert:lantern | mara: carry-lantern, neutral, >door | cut: it swings against the yellow coat, then her back in the narrow lane; player walks 6 m to the one lit door',
-      '0 | ots:oldman | mara: offer-tag-and-lantern, worry, >oldman ; oldman: hold-door-frame, grief, >lantern | cut: he sees what she carries and grips the frame',
+      'open | insert:lantern | mara: carry-lantern, neutral, >door ; oldman: stand-with-hands-down, neutral, >door | cut: it swings against the yellow coat, then her back in the narrow lane; player walks 6 m to the one lit door',
+      '0 | ots:oldman | mara: offer-tag-and-lantern, worry, >oldman ; oldman: stand-with-hands-down, grief, >lantern | cut: at his door, he sees what she carries',
       '1 | insert:hands | mara: guide-his-hands-to-shutter, warm, >oldman ; oldman: take-lantern-two-hands, grief, >lantern | player holds: open the shutter',
       '1 | pov:memory | kitchen by day, floury hands, the same man young and laughing, coming close; 10 s, a thin ring at the frame edge empties; player looks',
       '2 | cu:mara | mara: watch-him-not-the-light then hand-to-coat-pocket, grief, >oldman | cut: her hand finds the photograph in her pocket',
-      '2 | wide:lane | oldman: sit-on-step-lantern-in-lap, grief, >lantern | the light goes out; he keeps holding it',
-      '3 | low:bag | mara: kneel-open-bag, tired, >bag | cut: one lit lantern left, and a stiff paper showing in the torn lining',
+      '2 | wide:lane | oldman: hold-lantern-to-coat, grief, >lantern | the light goes out; he holds it to his chest',
+      '3 | low:bag | mara: kneel-open-bag, tired, >bag ; oldman: sit-on-step-lantern-in-lap, grief, >lantern | cut: one lit lantern left, and a stiff paper showing in the torn lining',
     ],
   }),
 

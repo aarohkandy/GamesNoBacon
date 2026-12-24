@@ -147,3 +147,28 @@ test('a face is never shot with a headless body beside it', () => {
   const seen = body.z > 0 && body.z < shot.pos.distanceTo(shot.subject) * 1.15 && Math.abs(body.x) < .85 && Math.abs(body.y) < 1;
   assert.ok(!seen || shot.hide.includes('old_man'), JSON.stringify(body));
 });
+
+test('a picture of a thing on a spoken line is short, and the speaker or the listener comes after it', () => {
+  let brief = 0;
+  for (const node of nodes) {
+    const row = endings[node.id];
+    node.lines.forEach((spoken, line) => {
+      const art = typeof (spoken[2] ?? node.art) === 'string' ? spoken[2] ?? node.art : '';
+      const set = row ? row.set : setFor(node, art);
+      const cast = peopleIn(node, set, row ? row.who.slice(0, 3) : castFor(set, art, node.lines.map(l => l[0])));
+      const who = speakerId(spoken[0] ?? ''), plan = planShots(node, line, {set, cast});
+      if (!isPerson(who)) return;
+      plan.forEach((shot, k) => {
+        const thing = shot.on !== 'memory' && !['two', 'wide', 'long', 'crane', 'dawn'].includes(shot.kind) && !isPerson(shot.on);
+        const where = `${node.id}:${line} ${shot.kind} ${shot.on}`;
+        assert.equal(Boolean(shot.brief), thing, where + ' a thing is held');
+        if (!thing) return;
+        brief++;
+        const next = plan[k + 1];
+        assert.ok(next && !next.brief, where + ' nothing after the thing');
+        if (next.auto && next.on === who) assert.ok(next.cast.includes(who), where + ' the speaker is not there');
+      });
+    });
+  }
+  assert.ok(brief > 0);
+});

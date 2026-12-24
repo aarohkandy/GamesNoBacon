@@ -8,7 +8,7 @@ import { createActor, direct, rainOn } from './cast.js';
 import { partnerOf, turnToward } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
-import { stageAt, daylight, tide, planShots, speakerId } from './shots.js';
+import { stageAt, daylight, tide, planShots, speakerId, footing } from './shots.js';
 import { solidFrom } from './framing.js';
 import { ready, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
@@ -18,6 +18,7 @@ import { places, canStand, slide, walkUI } from './walk.js';
 import { createStride } from './stride.js';
 import { createLantern } from '../lantern-model.js';
 import { buildNightBag } from './bag.js';
+import { findDesk } from './read.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { createLookLight } from './kit/skin.js';
@@ -25,8 +26,6 @@ import { holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
 
 const damp = T.MathUtils.damp;
-// how hard the two helper lamps still follow her on foot: the lane's lamps and her lantern do the rest
-const KEY = 2, RIM = 2.5;
 // A set still being built, or one that failed, borrows its neighbour.
 const borrow = {lane:'quay', kitchen:'wheelhouse', stairs:'market', quay:'deck', wheelhouse:'deck', memory:'deck', vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
 // Where each person stands in the sets that already have marks. Elsewhere an anchor
@@ -40,7 +39,6 @@ const spots = {
   kitchen:{old_man:'old_man', oda:'oda', mara:'mara'},
   stairs:{mara:'mara', sil:'sil'},
 };
-const LEADS = new Set(['mara', 'sil', 'teo', 'voss', 'ines', 'oda', 'mum', 'old_man']);
 // The opening's own places, by scene (and by line where it moves on).
 
 // Loudness of a voice take, sixty values a second, for the mouth.
@@ -126,7 +124,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
   const sets = new Map();
   const events = new AbortController();
-  let current = null, token = 0, walking = null, pinned = null, bagView = null, face = null, shown = [], drown = null;
+  let current = null, token = 0, walking = null, pinned = null, bagView = null, face = null, shown = [], drown = null, drowned = false;
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
   // how the people take what the player's hand did, or did not do (act() below)
@@ -208,6 +206,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean || data.oneShadow) key.castShadow = false; // the set's own lamp is the one caster
       await equip(set, {renderer, quality});
+      // where a paper can lie here is looked for now, behind the loading picture, not when it is wanted
+      try { findDesk(set); } catch (error) { console.warn('Afterlight reading place', name, error); }
       await compile(set);
       return set;
     })();
@@ -390,16 +390,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (set.name === 'wheelhouse' && who === 'mara' && /^radio|teo|^spire/.test(art)) id = 'mara_radio';
       if (set.name === 'wheelhouse' && who === 'ines' && marks.get('mara') === 'mara_radio') id = 'mara_door';
       let spot = id && anchors[id] ? set.anchor(id) : null;
-      // a walk-on's name on a set marks where their head is looked for (sets/city-stage.js), not where they stand:
-      // stood on it they hang in the air over their own double, so they take the double's ground and its place
-      if (spot && !spots[set.name]?.[who] && !LEADS.has(who)) {
-        const double = [];
-        set.data.group?.traverse(o => { if (o.name === 'walk-on' && Math.hypot(o.position.x - spot.p.x, o.position.z - spot.p.z) < .6) double.push(o); });
-        const ground = double[0]?.position.y ?? set.floor;
-        if (spot.p.y - ground > .8) {
-          spot = {p:spot.p.clone().setY(ground), yaw:spot.yaw};
-          for (const o of double) for (const part of o.children) part.visible = false;
-        }
+      if (spot && !spots[set.name]?.[who]) {
+        const walkOns = [];
+        set.data.group?.traverse(o => { if (o.name === 'walk-on') walkOns.push(o); });
+        const {y, doubles} = footing(who, spot.p, walkOns, set.floor);
+        if (y !== spot.p.y) spot = {p:spot.p.clone().setY(y), yaw:spot.yaw};
+        for (const o of doubles) for (const part of o.children) part.visible = false;
       }
       if (!spot) {
         const base = taken[0] ?? set.anchor(anchors.mara ? 'mara' : Object.keys(anchors)[0]);
@@ -724,6 +720,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (dead) return false;
       drown?.finish(true);
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
+      drowned &&= node.id === 'recording' && spec.line >= 3;
+      if (drowned) { api.black(); return true; }
       directed = null;
       stays = stays.filter(k => k.node === node.id || (k.object.removeFromParent(), false));
       // which place and who is in it (shots.js; tests/there.test.mjs holds every scene to it)
@@ -840,7 +838,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const words = text.split(/\s+/).length;
           // a shot gets its share of the line as spoken, never under two seconds, longer where the note says how long
           const span = () => voice && voiceFor === key && Number.isFinite(voice.audio.duration) ? voice.audio.duration : Math.max(3.05, 1 + words * .365);
-          reel = {at:0, held:0, count:plan.length, shoot, seconds:k => Math.max(2.2, span() / plan.length, Math.min(10, plan[k].secs))};
+          // a picture of a thing gives way to the speaker within two seconds (shots.js `brief`)
+          reel = {at:0, held:0, count:plan.length, shoot, seconds:k => plan[k].brief ? Math.min(2, Math.max(1.2, span() * .4))
+            : Math.max(2.2, span() / plan.length, Math.min(10, plan[k].secs))};
         }
         shoot(0);
         // not for the title or a look through her eyes: those are not a new scene
@@ -1011,6 +1011,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         drown = {step:scene.step, finish(cut = false) { drown = null; scene.end(); done(cut); }};
       });
       if (left) return; // somebody left the scene: nothing to black out or wait for
+      drowned = true; // her last words are heard with nothing to see
       api.black(); // the old picture is gone before anything is said about the next
       await new Promise(done => setTimeout(done, 2000));
     },
@@ -1136,8 +1137,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         body.update(dt, position, heading);
         onStep?.(camera, position, dt);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
-        camTarget.set(position.x - fz * .42 + fx * .5, position.y + 1.42, position.z + fx * .42 + fz * .5);
-        tmp.set(position.x - fz * .72 - fx * 2.25, position.y + 1.78, position.z + fx * .72 - fz * 2.25);
+        camTarget.set(position.x - fz * .42 + fx * .5, position.y + 1.25, position.z + fx * .42 + fz * .5);
+        tmp.set(position.x - fz * .72 - fx * 2.5, position.y + 1.76, position.z + fx * .72 - fz * 2.5);
         const distance = camTarget.distanceTo(tmp), free = rig.clear(set, camTarget, tmp);
         if (free < distance) tmp.sub(camTarget).setLength(Math.max(.6, free)).add(camTarget);
         camAt.x = damp(camAt.x, tmp.x, 7, dt);
@@ -1145,14 +1146,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         camAt.z = damp(camAt.z, tmp.z, 7, dt);
         camera.position.copy(camAt);
         camera.lookAt(camTarget);
-        // lantern-warm from one side, sea-cold from the other
-        const head = mara.head(tmp2.set(0, 0, 0));
-        set.key.position.set(head.x + fz * 1.6 - fx * .4, head.y + 1.1, head.z - fx * 1.6 - fz * .4);
-        set.key.target.position.copy(head).y -= .5;
-        set.key.intensity = KEY;
-        set.rim.position.set(head.x - fz * 1.2 + fx * 1.6, head.y + .9, head.z + fx * 1.2 + fz * 1.6);
-        set.rim.target.position.copy(head).y -= .3;
-        set.rim.intensity = RIM;
+        // no lamp follows her: the lane's own lamps, the lit window and the lantern in her hand
+        set.key.intensity = set.rim.intensity = 0;
         near = null;
         let best = 1;
         for (const place of places) {

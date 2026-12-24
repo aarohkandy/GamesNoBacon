@@ -256,22 +256,51 @@ function armband(line) {
   return geometry
 }
 
-/** The person's own arm, cut off just inside the new cuff and drawn in to fit it. */
+/**
+ * The person's own arm, cut off just inside the new cuff. Their own cuff reached past the wrist and
+ * flared wider than it: those points are drawn in to the wrist's own outline and take their colour
+ * from the skin beside them, so that what shows below the new cuff is a bare wrist.
+ */
 export function trimArm(mesh, arm) {
   const E = arm.at(arm.fore), W = arm.at(arm.hand), on = W.clone().sub(E).normalize()
+  const u = arm.palm.clone().addScaledVector(on, -arm.palm.dot(on)).normalize(), w = on.clone().cross(u)
   const geometry = mesh.geometry.clone()
-  const p = geometry.getAttribute('position'), index = geometry.index, bind = mesh.bindMatrix, unbind = bind.clone().invert()
-  const from = new Float32Array(p.count), v = V(), middle = V()
+  const p = geometry.getAttribute('position'), normal = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv')
+  const index = geometry.index, bind = mesh.bindMatrix, unbind = bind.clone().invert()
+  const from = new Float32Array(p.count), turn = new Float32Array(p.count), v = V(), out = V()
+  const SECTORS = 10, sector = a => Math.floor((a / (Math.PI * 2) + 1) * SECTORS) % SECTORS
+  const wrist = Array.from({ length: SECTORS }, () => ({ radius: 0, skin: -1 }))
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(bind)
     const q = W.clone().sub(v).dot(on)
     from[i] = v.distanceTo(W) > 0.2 && q < 0 ? Infinity : q
-    if (q < -0.01 || q > 0.09) continue
-    middle.copy(W).addScaledVector(on, -q)
-    // their own cuff flares wider than a wrist: it goes in under the new one
-    const limit = THREE.MathUtils.lerp(0.038, 0.03, smooth(q, -0.01, 0.012)), out = v.distanceTo(middle)
-    if (out <= limit) continue
-    v.sub(middle).multiplyScalar(limit / out).add(middle).applyMatrix4(unbind)
+    out.copy(v).sub(W).addScaledVector(on, q)
+    turn[i] = Math.atan2(out.dot(w), out.dot(u))
+    const bin = wrist[sector(turn[i])], r = out.length()
+    if (q > -0.036 && q < -0.014 && r < 0.046 && r > bin.radius) Object.assign(bin, { radius: r, skin: i })
+  }
+  const known = wrist.filter(bin => bin.radius)
+  const mean = known.reduce((sum, bin) => sum + bin.radius, 0) / (known.length || 1)
+  const outline = a => wrist[sector(a)].radius || mean || 0.032
+  const skinAt = a => {
+    for (let step = 0; step < SECTORS; step++) {
+      for (const side of [1, -1]) {
+        const found = wrist[(sector(a) + side * step + SECTORS) % SECTORS].skin
+        if (found >= 0) return found
+      }
+    }
+    return 0
+  }
+  for (let i = 0; i < p.count; i++) {
+    const q = from[i]
+    if (q < -0.012 || q > 0.09) continue
+    v.fromBufferAttribute(p, i).applyMatrix4(bind)
+    const middle = W.clone().addScaledVector(on, -q)
+    const r = v.distanceTo(middle), limit = Math.min(outline(turn[i]) * 0.98, THREE.MathUtils.lerp(0.038, 0.03, smooth(q, -0.01, 0.012)))
+    if (r <= limit) continue
+    v.sub(middle).multiplyScalar(1 / r)
+    normal.setXYZ(i, v.x, v.y, v.z)
+    v.multiplyScalar(limit).add(middle).applyMatrix4(unbind)
     p.setXYZ(i, v.x, v.y, v.z)
   }
   const kept = []
@@ -280,7 +309,17 @@ export function trimArm(mesh, arm) {
     if (corners.every(c => from[c] < 0.035)) kept.push(...corners)
   }
   geometry.setIndex(kept)
-  return geometry
+  // Faces that were cloth are painted from a small patch of the skin beside them.
+  const flat = geometry.toNonIndexed(), coat = flat.getAttribute('uv')
+  for (let i = 0; i < kept.length; i += 3) {
+    const corners = kept.slice(i, i + 3)
+    if (corners.every(c => from[c] < -0.011)) continue
+    const skin = skinAt(turn[corners[0]])
+    const x = corners.reduce((sum, c) => sum + uv.getX(c), 0) / 3, y = corners.reduce((sum, c) => sum + uv.getY(c), 0) / 3
+    corners.forEach((c, k) => coat.setXY(i + k, uv.getX(skin) + (uv.getX(c) - x) * 0.15, uv.getY(skin) + (uv.getY(c) - y) * 0.15))
+  }
+  geometry.dispose()
+  return flat
 }
 
 const cut = new Map()

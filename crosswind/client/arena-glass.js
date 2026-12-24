@@ -120,17 +120,24 @@ export function glazing(panes) {
           vec3 cloth = paneRand(seed + 11.) < .45 ? vec3(.52, .47, .36) : paneRand(seed + 11.) < .7 ? vec3(.34, .13, .09) : paneRand(seed + 11.) < .86 ? vec3(.16, .25, .2) : vec3(.2, .24, .33);
           vec3 catchLight = vec3(.13, .145, .165) + warm * lit * .5;
           float left = W * (.06 + .4 * paneRand(seed + 12.) * paneRand(seed + 13.)), right = W * (.06 + .4 * paneRand(seed + 14.) * paneRand(seed + 15.));
-          if (style < .52) {
+          if (style < .2) {
             float tie = 1. - .55 * exp(-pow((near.y / H - .34) * 5., 2.)) * step(.5, paneRand(seed + 16.));
             if (near.x < left * tie + .02 * sin(near.y * 7. + seed) || near.x > W - right * tie) {
               inside = cloth * catchLight * (.6 + .4 * sin(near.x * 41. + sin(near.y * 3.) * 1.3));
             }
-          } else if (style < .72) {
+          } else if (style < .38) {
             float drop = H * (.15 + .65 * paneRand(seed + 15.));
             if (near.y > H - drop) inside = vec3(.5, .42, .26) * catchLight * (near.y < H - drop + .03 ? .45 : .9 + .1 * step(.5, fract(near.y * 14.)));
-          } else if (style < .9 && near.y < H * .52) {
+          } else if (style < .55 && near.y < H * .52) {
             float lace = .5 + .5 * step(.35, fract(near.x * 38.)) * step(.35, fract(near.y * 38.));
             inside = mix(inside, vec3(.62, .6, .54) * catchLight * (.8 + .2 * sin(near.x * 70.)), .45 + .35 * lace);
+          } else if (style < .78) {
+            // Something standing on the sill: a jar, a pot with a stem, a lamp base; its black against the room.
+            float sx = W * (.15 + .7 * paneRand(seed + 17.)), kindOf = paneRand(seed + 18.);
+            float width = kindOf < .4 ? .07 : kindOf < .75 ? .11 : .05, tallness = kindOf < .4 ? .3 : kindOf < .75 ? .2 : .42;
+            float body = step(abs(near.x - sx), width * (1. - .35 * smoothstep(.0, tallness, near.y))) * step(near.y, tallness);
+            float stem = kindOf >= .4 && kindOf < .75 ? step(abs(near.x - sx - .03 * sin(near.y * 12.)), .012) * step(near.y, tallness + .38) : 0.;
+            inside = mix(inside, vec3(.03, .035, .03) * (1. + lit * 2.), max(body, stem));
           }
         }
         // Each light of old glass sits a hair out of true.

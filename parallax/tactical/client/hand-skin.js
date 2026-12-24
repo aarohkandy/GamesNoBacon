@@ -29,10 +29,12 @@ export function skin(material, glow) {
     ` +
       shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       // A night's work: weathered, ruddy over the joints, never one even colour.
-      diffuseColor.rgb *= vec3(.84, .74, .68);
+      diffuseColor.rgb *= vec3(.7, .66, .65);
+      // the backs, turned away from what they hold, are nearly dark
+      diffuseColor.rgb *= 1. - .38 * emberK * smoothstep(.1, -.6, dot(normalize(vNormal), normalize(emberAt + vViewPosition)));
       #ifdef USE_MAP
         float blotch = handNoise(vec3(vMapUv * 90., 1.)) * .65 + handNoise(vec3(vMapUv * 260., 2.)) * .35;
-        diffuseColor.rgb *= mix(vec3(1.1, .8, .74), vec3(.92, 1., 1.02), smoothstep(.3, .7, blotch));
+        diffuseColor.rgb *= mix(vec3(1.03, .9, .86), vec3(.95, 1., 1.01), smoothstep(.3, .7, blotch));
       #endif`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
@@ -55,9 +57,9 @@ export function skin(material, glow) {
           depth += (.5 - sin(vRoughnessMapUv.x * 310. + sin(vRoughnessMapUv.y * 170.) * 2.) * sin(vRoughnessMapUv.y * 260. + sin(vRoughnessMapUv.x * 130.) * 2.) * .5) * .5 - .25;
           float through = exp(-max(depth, .28) * 1.9);
           vec3 hue = mix(vec3(1., .5, .16), vec3(1., .16, .04), smoothstep(.6, .92, thin));
-          totalEmissiveRadiance += glowK[i] * grain * through * hue * .9;
-          float core = smoothstep(.042, .012, d) * (1. - .8 * bone) * mix(.5, 1., thin);
-          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(1.1, .78, .4);
+          totalEmissiveRadiance += glowK[i] * grain * through * hue * .5;
+          float core = smoothstep(.028, .006, d) * (1. - .8 * bone) * mix(.5, 1., thin);
+          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(.62, .38, .14);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // The ember in front of the palms: where its light falls behind a finger, the finger burns red from
@@ -69,9 +71,9 @@ export function skin(material, glow) {
           float near = emberK / (1. + d * d * 380.);
           float behind = smoothstep(.45, -.55, ndl);
           float flesh = thin * thin * (1. - .7 * bone);
-          totalEmissiveRadiance += near * grain * behind * (flesh * 1.5 + edge * edge * edge * .5) * vec3(1.35, .13, .025);
+          totalEmissiveRadiance += near * grain * behind * (flesh * flesh * .9 + edge * edge * edge * .3) * vec3(1.2, .2, .035);
           // the soft wrap of light round skin, which plain shading cuts off hard
-          totalEmissiveRadiance += near * grain * smoothstep(-.35, .15, ndl) * smoothstep(.55, .0, ndl) * diffuseColor.rgb * vec3(2.2, .35, .15);
+          totalEmissiveRadiance += near * grain * smoothstep(-.85, .1, ndl) * smoothstep(.6, -.1, ndl) * diffuseColor.rgb * vec3(.85, .34, .2);
         }
         // What is lit from inside stops reading as lit from outside.
         diffuseColor.rgb *= 1. - .3 * min(1., held);
@@ -109,9 +111,9 @@ export function coat(mesh, joints) {
 /** Wet, dark, worn dock coat: oilskin over a wool cuff. */
 export function cloth(material, maps) {
   if (maps) Object.assign(material, { map: maps.cloth, normalMap: maps.clothN })
-  material.color.setRGB(.62, .66, .72)
-  material.normalScale.set(1.6, -1.6)
-  material.roughness = .5
+  material.color.setRGB(.75, .7, .64)
+  material.normalScale.set(1.2, -1.2)
+  material.roughness = .8
   material.metalness = 0
 }
 
@@ -134,14 +136,14 @@ float noise(vec2 p) {
 void main() {
   vec2 q = at + (vec2(noise(at * 5. + time * 1.7), noise(at * 5. - time * 1.3 + 7.)) - .5) * .09;
   float r = length(q);
-  float body = smoothstep(.17, .08, r * (1. + (noise(q * 14. + time * .6) - .5) * .7));
+  float body = smoothstep(.2, .02, r * (1. + (noise(q * 14. + time * .6) - .5) * .9));
   float crust = noise(q * 24. - vec2(0., time * .9));
-  vec3 colour = body * mix(vec3(2.6, .55, .06), vec3(7., 4.6, 2.2), smoothstep(.34, .72, crust) * smoothstep(.16, .02, r));
+  vec3 colour = body * mix(vec3(1.5, .3, .03), vec3(5.5, 3.4, 1.5), smoothstep(.42, .8, crust) * smoothstep(.13, .01, r));
   // flame licking upward off it
   vec2 f = vec2(q.x * (1. + max(0., q.y) * 2.6), q.y - .09);
   float tongue = smoothstep(.2, .0, length(f * vec2(1.5, .72))) * smoothstep(.25, .75, noise(vec2(q.x * 11., q.y * 7. - time * 4.2)));
-  colour += tongue * vec3(2.4, .85, .18);
-  colour += vec3(1., .34, .07) * (exp(-r * r * 26.) * .45 + exp(-r * 4.2) * .09);
+  colour += tongue * vec3(1.1, .36, .07);
+  colour += vec3(1., .34, .07) * (exp(-r * r * 30.) * .55 + exp(-r * r * 6.) * .2 + exp(-r * 3.2) * .07);
   for (int i = 0; i < 5; i++) {
     float s = float(i), life = fract(time * (.27 + .05 * s) + hash(vec2(s, 3.)));
     vec2 p = vec2((hash(vec2(s, 1.)) - .5) * .3 + sin(life * 6. + s * 2.) * .07 * life, .05 + life * .8);
@@ -152,14 +154,16 @@ void main() {
 
 /** The held ember: the key light on both palms, and the coal you see. One light, one draw, always there. */
 export function createMote() {
-  const light = new THREE.PointLight(0xff8a34, 0, .6, 2)
+  const light = new THREE.PointLight(0xffb062, 0, .6, 2)
   light.name = 'held ember'
   const material = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, k: { value: 0 } }, vertexShader: MOTE_VERTEX, fragmentShader: MOTE_FRAGMENT,
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    // light added to what is behind, leaving the layer's coverage alone (frame.js lays the hands over by it)
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true, depthWrite: false,
   })
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material)
-  mesh.scale.setScalar(.13)
+  mesh.scale.setScalar(.19)
   mesh.frustumCulled = false
   light.add(mesh)
   return {
@@ -168,7 +172,7 @@ export function createMote() {
     update(at, k, time) {
       const breath = .9 + .07 * Math.sin(time * 7.3) * Math.sin(time * 2.9) + .05 * Math.sin(time * 13.1)
       light.position.set(-at.x, at.y, -at.z) // the rig's group faces +Z
-      light.intensity = .02 * k * breath
+      light.intensity = .019 * k * breath
       material.uniforms.k.value = k * breath
       material.uniforms.time.value = time
       mesh.visible = k > .01

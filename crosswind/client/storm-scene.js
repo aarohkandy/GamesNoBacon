@@ -271,6 +271,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   street_.lampData = lamps_.uniforms.lampData
   street_.lampDetail = lamps_.uniforms.lampDetail
   grid = lamps_
+  grid.hands(overlay)
+  street_.lampWrap = lamps_.uniforms.lampWrap
   for (const i of hung) lamps_.level(i, 0)
   progress(.05, 'laying the streets')
   await materialsReady()
@@ -342,11 +344,11 @@ const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatr
 
 // Every lamp, window and lantern as real light, from the grid (lamp-grid.js), through the same BRDF as
 // the engine's own lights; and the sky and bounce light (sky-volume.js).
-const street_ = { lampData: { value: /** @type {any} */ (null) }, lampDetail: { value: 1 }, sky: /** @type {any} */ (null) }
+const street_ = { lampData: { value: /** @type {any} */ (null) }, lampDetail: { value: 1 }, lampWrap: { value: 0 }, sky: /** @type {any} */ (null) }
 let grid
 const pooled = new WeakSet()
 function pools(root) {
-  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, ...street_.sky.uniforms }
+  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, lampWrap: street_.lampWrap, ...street_.sky.uniforms }
   standard(root, pooled, material => {
     patch(material, 'pool', uniforms, street_.sky.header + grid.header, '#include <lights_fragment_maps>', `{
       ${spot}

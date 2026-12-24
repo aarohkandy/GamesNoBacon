@@ -243,7 +243,7 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
           p = Math.max(0, p - .22);
           wrong('slip');
         }
-      } else p = Math.max(0, p - dt * .04);
+      } else if (!calm) p = Math.max(0, p - dt * .04);
     } else if (kind === 'heavy' && steady) { // it goes while both of you pull, and then it will not
       if (pressed) p += dt * (p < steady ? .22 : .13);
       p += turned;
@@ -328,12 +328,13 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
     e.stopPropagation();
     if (e.repeat) return;
     start();
-    if (circling) keys++;
+    // a wheel that fights goes round on the arrows; Space only holds it where it is
+    if (kind === 'turn' || (kind === 'heavy' && key.startsWith('arrow'))) keys++;
   });
   on('keyup', e => {
     if (!holds(e.key.toLowerCase())) return;
     e.preventDefault();
-    keys = Math.max(0, keys - 1);
+    if (kind === 'turn' || (kind === 'heavy' && e.key.toLowerCase().startsWith('arrow'))) keys = Math.max(0, keys - 1);
     stop();
   });
   window.addEventListener('blur', () => { down = false; keys = 0; }, {signal});

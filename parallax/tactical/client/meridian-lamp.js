@@ -336,7 +336,7 @@ export function createGreatLamp() {
     shared.lampPower.value = p
     haze.visible = ray.visible = lance.visible = p > .001 // nothing to light, nothing to pay for
     shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
-    light.intensity = p * (30 + 16 * s)
+    light.intensity = p * (23 + 12 * s)
     wick.material.color.copy(WARM).multiplyScalar(.012 + p * 45)
     aim()
   }

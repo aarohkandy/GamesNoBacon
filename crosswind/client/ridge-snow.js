@@ -3,7 +3,7 @@
 // boot prints gives it its grain up close, and ribbons lay down lorry ruts and
 // sledge runners.
 import * as THREE from 'three'
-import { boxes, nav, spawns } from '../shared/ridge.js'
+import { boxes, nav, sites, spawns } from '../shared/ridge.js'
 import { northern } from './scenery-mesh.js'
 
 const generator = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -109,6 +109,41 @@ export function lanes() {
   return list
 }
 
+// The ways men have walked all week: the shortest way over the lanes from each start
+// to each site.
+export function routes() {
+  const next = new Map()
+  const list = lanes()
+  // The same point is one object in every lane that uses it.
+  for (const [a, b] of list) {
+    const d = Math.hypot(a.x - b.x, a.z - b.z)
+    for (const [from, to] of [[a, b], [b, a]]) {
+      if (!next.has(from)) next.set(from, [])
+      next.get(from).push([to, d])
+    }
+  }
+  const nearest = p => [...next.keys()].reduce((best, q) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z) ? q : best)
+  return [spawns.a[0], spawns.b[0]].flatMap(start => {
+    const from = nearest(start), cost = new Map([[from, 0]]), came = new Map(), open = new Set([from])
+    while (open.size) {
+      const at = [...open].reduce((a, b) => cost.get(b) < cost.get(a) ? b : a)
+      open.delete(at)
+      for (const [to, d] of next.get(at)) {
+        const through = cost.get(at) + d
+        if (through >= (cost.get(to) ?? Infinity)) continue
+        cost.set(to, through)
+        came.set(to, at)
+        open.add(to)
+      }
+    }
+    return sites.map(site => {
+      const path = [nearest(site)]
+      while (came.has(path[0])) path.unshift(came.get(path[0]))
+      return [start, ...path]
+    })
+  })
+}
+
 // Doorways: the snow there is trodden to slush and grit is thrown down.
 const doors = [[-3.2, 7.7], [4.4, 7.7], [-1.7, -4.7], [8.7, 1.3], [-8.7, 1.3], [20.7, .6], [13.6, -10.5], [25.6, -18.6], [30.4, -4.1],
   [-20, 23.4], [13.8, 24.4], [-13.3, 20.8], [20.1, 9], [-19.2, 3]]
@@ -136,6 +171,24 @@ export function groundControl() {
       g.stroke()
     }
   }
+  // From start to site: a broad beaten path, the grooves of two runners, ash and grit.
+  g.lineJoin = 'round'
+  for (const path of routes()) {
+    for (const [width, style, shift] of [[2.6, 'rgba(255,0,0,.1)', 0], [1.3, 'rgba(255,0,0,.17)', 0],
+      [.1, 'rgba(255,0,0,.4)', .36], [.1, 'rgba(255,0,0,.4)', -.36], [.7, 'rgba(0,255,0,.06)', 0]]) {
+      g.strokeStyle = String(style)
+      g.lineWidth = Number(width) * scale
+      g.beginPath()
+      path.forEach((p, i) => {
+        const before = path[Math.max(0, i - 1)], after = path[Math.min(path.length - 1, i + 1)]
+        const run = Math.hypot(after.x - before.x, after.z - before.z) || 1
+        const at = [x(p.x - (after.z - before.z) / run * Number(shift)), x(p.z + (after.x - before.x) / run * Number(shift))]
+        if (i) g.lineTo(at[0], at[1])
+        else g.moveTo(at[0], at[1])
+      })
+      g.stroke()
+    }
+  }
   for (const [px, pz] of doors) {
     for (const [radius, style] of [[1.8, 'rgba(255,0,0,.45)'], [1.5, 'rgba(0,255,0,.45)'], [.8, 'rgba(0,255,0,.3)']]) {
       const spot = g.createRadialGradient(x(px), x(pz), 0, x(px), x(pz), Number(radius) * scale)
@@ -157,6 +210,24 @@ export function groundControl() {
   map.name = 'Frostline / ground control'
   map.anisotropy = 4
   return map
+}
+
+// Snow in shade is lit by the sky alone, so it goes blue; the sun and the lamps that
+// reach it directly stay warm.
+const SHADE = `
+  #if defined( RE_IndirectDiffuse )
+    irradiance *= vec3(.78, .93, 1.26);
+    #if defined( USE_ENVMAP )
+      iblIrradiance *= vec3(.78, .93, 1.26);
+    #endif
+  #endif`
+
+export function shadeSnow(paint) {
+  paint.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `${SHADE}
+      #include <lights_fragment_end>`)
+  }
+  paint.customProgramCacheKey = () => 'frostline-shaded-snow'
 }
 
 export function treadSnow(paving, low) {
@@ -187,13 +258,15 @@ export function treadSnow(paving, low) {
         vec2 frostUv = frostW / ${PRINT_METRES.toFixed(2)};
         vec4 frostPrint = texture2D(frostPrints, frostUv);
         diffuseColor.rgb *= .9 + .17 * frostNoise(frostW * .21) + .05 * frostNoise(frostW * .9);
-        diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .66, .65) * (.42 + .68 * frostPrint.a), frostTrod);
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.56, .58, .62) * (.38 + .78 * frostPrint.a), frostTrod);
         float frostGrit = frostAt.g * smoothstep(.42, .8, frostNoise(frostW * 13.) * .55 + frostNoise(frostW * 3.3) * .25 + frostAt.g * .42);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .085, .066), frostGrit * .8);
         float frostSpeck = step(.93, frostHash(floor(frostW * 45.))) * min(1., frostAt.g * 2. + frostTrod * .35);
         diffuseColor.rgb *= 1. - .6 * frostSpeck;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .7, frostTrod * frostAt.g);`)
+      .replace('#include <lights_fragment_end>', `${SHADE}
+        #include <lights_fragment_end>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(mix(normal, nonPerturbedNormal, frostTrod * .7) +
           (viewMatrix * vec4(frostPrint.r * 2. - 1., 0., frostPrint.g * 2. - 1., 0.)).xyz * frostTrod * 1.35);`)
@@ -392,8 +465,8 @@ export function snowCaps() {
       const at = f.p(u, 0, 0)
       const swell = Math.max(.35, 1 + .7 * lumps(at[0] * .55, at[2] * .55))
       for (const [out, up] of section) {
-        const p = f.p(u, 0, out * Math.min(.62, reach * (.55 + .45 * swell)) * (out > 0 ? tail : 1))
-        positions.push(p[0], p[1] + .003 + Math.min(.27, height * swell) * up * tail, p[2])
+        const p = f.p(u, 0, out * Math.min(.95, reach * (.55 + .45 * swell)) * (out > 0 ? tail : 1))
+        positions.push(p[0], p[1] + .003 + Math.min(.42, height * swell) * up * tail, p[2])
         const dirt = 1 - .16 * Math.max(0, lumps(p[0] * .31 + 9, p[2] * .31)) - .12 * (1 - up)
         colours.push(tone.r * dirt, tone.g * dirt, tone.b * dirt)
         uvs.push(p[0] * .25, -p[2] * .25)
