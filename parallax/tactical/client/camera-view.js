@@ -210,7 +210,7 @@ const STYLE = `
 #calibrate.cam .mouse{background:none;color:#a9b0bc;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#a9b0bc55;padding:13px 6px}
 #calibrate.cam .mouse:hover{color:#f4efe3;background:none}
 #calibrate.cam.help{background:radial-gradient(90% 75% at 50% 45%,#ffe9c9,#fff6e8 70%);color:#1a1206}
-#calibrate.cam.help :is(.rain,.cost){display:none}
+#calibrate.cam.help :is(.rain,.cost,.coach p){display:none}
 #calibrate.cam.help .view{width:64%}
 #calibrate.cam.help :is(.lede,h2,p,.private,.note,.cost,.fill){color:#1a1206;text-shadow:none}
 #calibrate.cam.help button{color:#f4efe3;background:#1c1710}
@@ -662,7 +662,9 @@ export function createMirror(source, root = document.body) {
       else if (goneAt < 0) goneAt = t
       box.classList.toggle('away', goneAt >= 0)
       if (goneAt >= 0) lost = false
-      const words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || (lamp.lit ? DARK : "I can't see your hand. Lift it up.") : line
+      let words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || (lamp.lit ? DARK : "I can't see your hand. Lift it up.") : line
+      // "It's dark" only once no hand has been seen for a few seconds: never over a working hand
+      if (words === DARK && (present || light.lostMs < 3000)) words = lost ? "I can't see your hand. Lift it up." : ''
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''

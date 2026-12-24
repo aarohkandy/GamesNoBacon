@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { ready } from './film/ready.js';
+import { nextFrame, ready } from './film/ready.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const cap = (width,height,high) => Math.min(
@@ -56,6 +56,7 @@ export function mountWorld(container, build, options) {
       () => viewport?.disconnect(),
       () => world?.dispose(),
       () => sky?.dispose(),
+      () => offscreen.dispose(),
       () => scene?.clear(),
       () => renderer?.dispose(),
       () => {
@@ -98,6 +99,87 @@ export function mountWorld(container, build, options) {
     tick = requestAnimationFrame(draw);
   }
   let built = false;
+  const offscreen = new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});
+  // What `draw` would draw is linked first, side by side and unwaited for: left to the draw, the page stops for each.
+  async function prelink(draw) {
+    const casts = [], real = renderer.renderBufferDirect;
+    renderer.renderBufferDirect = (view, from, geometry, material, object) => casts.push([view, from, material, object]);
+    try { draw(); } finally { renderer.renderBufferDirect = real; }
+    let since = performance.now();
+    for (const [view, from, material, object] of casts) {
+      if (closed) return;
+      renderer.setRenderTarget(offscreen);
+      renderer.compile(Object.create(object,{material:{value:material},children:{value:[]}}), view, from?.traverseVisible ? from : null);
+      renderer.setRenderTarget(null);
+      if (performance.now() - since > 8) { await nextFrame(); since = performance.now(); }
+    }
+    while (!closed && renderer.info.programs.some(program => !program.isReady())) await nextFrame();
+  }
+  async function prepare() {
+    await nextFrame();
+    if (closed) return;
+    const env = new RoomEnvironment(), pmrem = new T.PMREMGenerator(renderer);
+    try {
+      await prelink(() => pmrem.fromScene(env,.045).dispose());
+      if (closed) return;
+      sky = pmrem.fromScene(env,.045);
+      scene.environment = sky.texture;
+      scene.environmentIntensity = kind === 'lantern' ? .36 : kind === 'harbor' ? .14 : .23;
+    } finally {
+      releaseGraphics(() => env.dispose(), () => pmrem.dispose());
+    }
+    await nextFrame();
+    if (closed) return;
+    world = build(scene,{...options,container:root,renderer,camera,quality,motion});
+    if (paused) world.setPaused?.(true);
+    viewport = new ResizeObserver(() => {
+      try { resize(); }
+      catch (error) { fail(error); }
+    });
+    viewport.observe(root);
+    resize();
+    await nextFrame();
+    if (closed) return;
+    // all the programs side by side, and only then a frame: the page is not held while they link
+    await ready(renderer, scene, camera, null, null).catch(error => console.warn('Afterlight walk shaders', error));
+    if (closed) return;
+    await prelink(() => world.update(0, 0)); // and what the set draws for itself, its reflections
+    // pictures to the card one per frame, once they have all arrived
+    const maps = new Set();
+    scene.traverse(o => {
+      for (const material of [o.material].flat()) if (material) {
+        for (const value of Object.values(material)) if (value?.isTexture) maps.add(value);
+        for (const u of Object.values(material.uniforms ?? {})) if (u?.value?.isTexture) maps.add(u.value);
+      }
+    });
+    const late = performance.now() + 5000;
+    const coming = map => !map.isRenderTargetTexture && (!map.image || map.image.complete === false);
+    while (!closed && [...maps].some(coming) && performance.now() < late) await nextFrame();
+    for (const map of maps) {
+      if (closed) return;
+      if (map.isRenderTargetTexture || !map.version || coming(map)) continue;
+      renderer.initTexture(map);
+      await nextFrame();
+    }
+    // then a few meshes per frame: each one's buffers and pipeline are made at its first draw
+    const meshes = [], lamps = [], eye = camera.clone();
+    eye.layers.set(30); // only what is named is drawn; a layer, unlike visible, is not passed on to children
+    scene.traverseVisible(o => {
+      if (o.isLight) { if (o.layers.mask & 1) { o.layers.enable(30); lamps.push(o); } }
+      else if (o.isMesh || o.isPoints || o.isLine || o.isSprite) meshes.push(o);
+    });
+    for (let i = 0; i < meshes.length; i += 6) {
+      if (closed) return;
+      const group = meshes.slice(i, i + 6), was = group.map(o => [o.layers.mask, o.frustumCulled]);
+      for (const o of group) { o.layers.enable(30); o.frustumCulled = false; }
+      renderer.render(scene, eye);
+      group.forEach((o, k) => { [o.layers.mask, o.frustumCulled] = was[k]; });
+      await nextFrame();
+    }
+    for (const lamp of lamps) lamp.layers.disable(30);
+    built = true;
+    if (!closed && !paused) { previous = 0; tick = requestAnimationFrame(draw); }
+  }
   function setPaused(value) {
     if (closed || paused === value) return;
     paused = value;
@@ -115,37 +197,14 @@ export function mountWorld(container, build, options) {
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = high && kind === 'lantern';
     renderer.shadowMap.type = T.PCFShadowMap;
-    renderer.debug.onShaderError = (gl, prog, vertex, fragment) => {
-      const log = [gl.getProgramInfoLog(prog),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join(' ');
-      queueMicrotask(() => fail(new Error('Unable to draw this scene. ' + log)));
-    };
+    renderer.debug.checkShaderErrors = false; // asking for the logs stops the page until each program has linked
     scene = new T.Scene();
     scene.background = new T.Color(0x07161a);
-    const env = new RoomEnvironment();
-    let pmrem;
-    try {
-      pmrem = new T.PMREMGenerator(renderer);
-      sky = pmrem.fromScene(env,.045);
-      scene.environment = sky.texture;
-      scene.environmentIntensity = kind === 'lantern' ? .36 : kind === 'harbor' ? .14 : .23;
-    } finally {
-      releaseGraphics(() => env.dispose(), () => pmrem?.dispose());
-    }
     camera = new T.PerspectiveCamera(54,1,.05,kind === 'harbor' ? 520 : 110);
     resize();
-    world = build(scene,{...options,container:root,renderer,camera,quality,motion});
-    viewport = new ResizeObserver(() => {
-      try { resize(); }
-      catch (error) { fail(error); }
-    });
-    viewport.observe(root);
-    resize();
     canvas.addEventListener('webglcontextlost', () => fail(new Error('Graphics context lost.')), {signal:events.signal});
-    // all the programs side by side, and only then a frame: the page is not held while they link
-    ready(renderer, scene, camera, null, null).catch(error => console.warn('Afterlight walk shaders', error)).then(() => {
-      built = true;
-      if (!closed && !paused) { previous = 0; tick = requestAnimationFrame(draw); }
-    });
+    // in steps, a frame between them: built and drawn in one go, the radio desk stopped the page for over a second
+    prepare().catch(fail);
   } catch (error) {
     destroy();
     throw error;

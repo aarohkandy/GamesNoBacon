@@ -5,7 +5,8 @@
 // Night is baked. set.light('first'|'day') switches the bake off and you get the old live lighting.
 // Lamp colour and brightness follow set.practicals (dim, flicker, retune: no rebake); shadow lights stay live.
 import * as T from 'three';
-import { precompile, prefilter } from './sets/lib.js';
+import { precompile, prefilter, slice } from './sets/lib.js';
+import { nextFrame } from './ready.js';
 import { steady } from './stand-ins.js';
 
 // Which places wear their bake: only those a blind judge found better with it. false = no maps in assets/bake.
@@ -188,7 +189,10 @@ export async function applyBake(set, url, renderer, files) {
     console.warn(`baked light is stale for ${bake.set}: ${matched.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
     if (!bake.config.aoOnly && matched.length < .85 * bake.meshes.length) return null;
   }
+  // one 2048 map a frame: left to the recapture, all of them went to the card inside one render (200 ms)
+  for (const t of maps) { renderer.initTexture?.(t); await nextFrame(); }
   for (let [o, geometry, entry] of matched) {
+    await slice();
     if (used.has(geometry)) geometry = geometry.clone();
     used.add(geometry);
     if (geometry !== o.geometry) made.push(geometry);

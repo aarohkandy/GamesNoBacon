@@ -202,12 +202,13 @@ export async function createActor(name, options = {}) {
       person.stop?.(.3);
       person.play(next, {root:false, fade:.35});
     },
+    // only the chain up from the bone: the whole skeleton, at every try of every shot, held a cut for 45 ms
     head(target) {
-      root.updateMatrixWorld(true);
-      if (eyes.length === 2) return target.setFromMatrixPosition(eyes[0].matrixWorld).add(eye.setFromMatrixPosition(eyes[1].matrixWorld)).multiplyScalar(.5);
-      return head.getWorldPosition(target);
+      if (eyes.length !== 2) return head.getWorldPosition(target);
+      for (const bone of eyes) bone.updateWorldMatrix(true, false);
+      return target.setFromMatrixPosition(eyes[0].matrixWorld).add(eye.setFromMatrixPosition(eyes[1].matrixWorld)).multiplyScalar(.5);
     },
-    hand(target) { root.updateMatrixWorld(true); return hand.getWorldPosition(target); },
+    hand(target) { return hand.getWorldPosition(target); },
     /** who is attended to on this frame (film.js); acting/direct.js reads it */
     eyes:/** @type {any} */ (null),
     place(position, yaw) { root.position.copy(position); root.rotation.y = yaw; },

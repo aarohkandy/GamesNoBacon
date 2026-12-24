@@ -1,11 +1,45 @@
 // The street is drawn a little smaller than the screen and sharpened back up to it: at .85 that is
-// 28% fewer pixels to light. The hands and the HUD stay at full size. Sizes are set while loading
-// (and on a window resize), never in play.
+// 28% fewer pixels to light. The hands and the HUD stay at full size. A machine that misses frames
+// gets a smaller share while it plays (createGovernor). Every size is made while loading (and on a
+// window resize), so a change in play only picks another one.
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 // Share of the screen's width and height, per map, on medium.
 export const PLACE_SCALE = { storm: .85, cape: 1, ridge: .85 }
+
+// The smaller shares a slow machine steps down through, below the map's own.
+export const STEPS = [.85, .72, .62, .54]
+
+// Watches the time between frames and says which rung of the ladder to draw on: 0 is the map's own
+// share. Four late frames in forty (under 50 a second) is a step down, two when half are late. Ten
+// clean seconds is a step back up; a rung that is left again soon after is not tried a second time.
+export function createGovernor(rungs) {
+  let rung = 0, best = 0, seen = 0, late = 0, clean = 0, rest = 30, climbed = 0, time = 0
+  return gap => {
+    // A stall or a hidden tab says nothing about the size of the picture.
+    if (!(gap > 0 && gap < 100)) return rung
+    time += gap
+    if (rest) { rest--; return rung }
+    seen++
+    if (gap > 20) late++
+    const bad = late >= 4
+    if (!bad && seen < 40) return rung
+    clean = late <= 1 ? clean + 1 : 0
+    // Late straight after a climb: that rung was too much. Back one, and stay there.
+    const failed = bad && climbed > 0 && time - climbed < 8000
+    const to = bad ? Math.min(rungs - 1, rung + (late * 2 >= seen && !failed ? 2 : 1)) : clean >= 15 ? Math.max(best, rung - 1) : rung
+    if (to !== rung) {
+      if (failed) best = rung + 1
+      climbed = to < rung ? time : 0
+      rung = to
+      clean = 0
+      rest = 20
+    }
+    seen = late = 0
+    return rung
+  }
+}
 
 // Contrast-adaptive sharpening (after AMD's CAS): the four neighbours are taken away in proportion to
 // the room left before black or white, so an edge firms up without a halo. Takes values 0 to 1.
@@ -21,18 +55,28 @@ export const sharpenGLSL = /* glsl */ `
 // For a map drawn straight to the screen (Frostline, Cape Solis): into a corner of the screen, out as a
 // texture, and back over the whole of it. The materials compile and blend as they always have.
 export function createScaled(renderer) {
-  let picture = null, quad = null
+  let rungs = [], picture = null, quad = null, govern = null, rung = 0
   const size = new THREE.Vector2()
   const uniforms = { image: { value: null }, pixel: { value: new THREE.Vector2() } }
-  function resize(scale) {
-    picture?.dispose()
-    picture = null
-    if (scale >= 1) return
-    renderer.getDrawingBufferSize(size)
-    picture = new THREE.FramebufferTexture(Math.round(size.x * scale), Math.round(size.y * scale))
-    picture.minFilter = picture.magFilter = THREE.LinearFilter
+  function use(next) {
+    rung = next
+    picture = rungs[rung].picture
+    if (!picture) return
     uniforms.image.value = picture
     uniforms.pixel.value.set(1 / picture.image.width, 1 / picture.image.height)
+  }
+  function resize(scale) {
+    for (const r of rungs) r.picture?.dispose()
+    renderer.getDrawingBufferSize(size)
+    rungs = [scale, ...STEPS.filter(s => s < scale - .05)].map(share => {
+      if (share >= 1) return { share, picture: null }
+      const made = new THREE.FramebufferTexture(Math.round(size.x * share), Math.round(size.y * share))
+      made.minFilter = made.magFilter = THREE.LinearFilter
+      renderer.initTexture(made)
+      return { share, picture: made }
+    })
+    govern = createGovernor(rungs.length)
+    use(0)
     quad ??= new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms, depthWrite: false, depthTest: false, blending: THREE.NoBlending,
       vertexShader: 'varying vec2 st; void main() { st = uv; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -47,6 +91,15 @@ export function createScaled(renderer) {
             texture2D(image, st + vec2(pixel.x, 0.)).rgb, texture2D(image, st - vec2(pixel.x, 0.)).rgb), 1.);
         }`
     }))
+  }
+  // Behind the loading screen: each size is drawn once, so none is new to the GPU in play.
+  function warm(scene, camera) {
+    for (let i = rungs.length - 1; i >= 0; i--) use(i), draw(scene, camera)
+  }
+  // The time since the frame before, while a match is on.
+  function pace(gap) {
+    const next = govern(gap)
+    if (next !== rung) use(next)
   }
   function draw(scene, camera) {
     if (!picture) {
@@ -66,5 +119,5 @@ export function createScaled(renderer) {
     renderer.setViewport(0, 0, size.x / ratio, size.y / ratio)
     quad.render(renderer)
   }
-  return { resize, draw }
+  return { resize, warm, pace, draw, get share() { return rungs[rung].share } }
 }

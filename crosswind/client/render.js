@@ -233,6 +233,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     }, lighting(.9, .05))
     // The mirror last, the same way.
     if (district) await drawInParts([scene], () => district.reflect(true), lighting(.95, .03))
+    if (!district) scaled.warm(scene, camera)
     frame()
     // All casters share one shadow shader, chosen by whichever mesh is in hand when the kind
     // changes (skinned body to wall and back). So each kind takes a turn beside a body.
@@ -353,8 +354,13 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       if (avatar.clipsCamera(camera, view.team, eyeHeight(p))) group.visible = false
     }
   }
+  let drawnAt = 0
   function draw(game, view, dt, look) {
     state.time += dt
+    // A match only: the title may be slow while things arrive.
+    const now = performance.now()
+    if (game && !district) scaled.pace(now - drawnAt)
+    drawnAt = game ? now : 0
     weather?.(state.time)
     const morning = !game && story.stage(dt)   // Monday after the week, as a made-up moment of a match
     if (morning) ({ game, view } = morning)

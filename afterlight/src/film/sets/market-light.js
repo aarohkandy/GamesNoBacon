@@ -24,7 +24,7 @@ export function lantern(batch, [x, y, z], size, cord = .46) {
 }
 
 // Cut long triangles near the lamps, so a pool of light has vertices to live on.
-function refine(geometry, lamps, edge = .42) {
+async function refine(geometry, lamps, edge = .42) {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   const names = Object.keys(flat.attributes), size = names.map(n => flat.attributes[n].itemSize);
   const out = names.map(() => []);
@@ -35,6 +35,7 @@ function refine(geometry, lamps, edge = .42) {
   const near = (a, b, c) => lamps.some(({ p, reach }) => [0, 1, 2].every(i => Math.min(a[at][i], b[at][i], c[at][i]) - reach < p[i] && p[i] < Math.max(a[at][i], b[at][i], c[at][i]) + reach));
   let added = false;
   for (let i = 0; i < flat.attributes.position.count; i += 3) {
+    if (i % 96 === 0) await L.slice(); // one task held the page for 2.5 s: the card and the page go on between slices
     const stack = [[read(i), read(i + 1), read(i + 2)]];
     while (stack.length) {
       const [a, b, c] = stack.pop();
@@ -77,20 +78,23 @@ function teach(material, fill) {
 }
 
 /** Give every lit surface under `group` the cold of the sky and the warmth of the lamps that are not real lights. */
-export function bakePools(kit, group, lamps, fill) {
+export async function bakePools(kit, group, lamps, fill) {
   group.updateMatrixWorld(true);
   const p = V(), n = V(), to = V(), normal = new T.Matrix3();
-  group.traverse((/** @type {any} */ o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.material.isMeshStandardMaterial) return;
+  const meshes = [];
+  group.traverse((/** @type {any} */ o) => { if (o.isMesh && !o.isInstancedMesh && o.material.isMeshStandardMaterial) meshes.push(o); });
+  for (const o of meshes) {
+    await L.slice();
     teach(o.material, fill);
     if (!o.isSkinnedMesh) {
       // world-space boxes: the batched meshes sit at the origin, the people are too fine to need cutting
-      if (o.name !== 'crowd') o.geometry = kit.own(refine(o.geometry, lamps));
+      if (o.name !== 'crowd') o.geometry = kit.own(await refine(o.geometry, lamps));
     } else o.skeleton.update();
     const { position, normal: normals } = o.geometry.attributes;
     const pool = new Float32Array(position.count * 4), both = o.material.side === T.DoubleSide;
     normal.getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < position.count; i++) {
+      if (i % 256 === 0) await L.slice();
       if (o.isSkinnedMesh) o.getVertexPosition(i, p);
       else p.fromBufferAttribute(position, i);
       p.applyMatrix4(o.matrixWorld);
@@ -107,7 +111,7 @@ export function bakePools(kit, group, lamps, fill) {
       pool.set([WARM.r * e, WARM.g * e, WARM.b * e, (.55 + .45 * (both ? Math.abs(n.y) : n.y)) * open(p.x, p.y, p.z)], i * 4);
     }
     o.geometry.setAttribute('pool', new T.BufferAttribute(pool, 4));
-  });
+  }
 }
 
 /** Long streaks on wet stone under each lamp, running toward the eye. Call after L.wet. */

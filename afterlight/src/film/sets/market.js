@@ -294,7 +294,7 @@ export default async function market(kit) {
   // the story's signs, papers, props and walk-ons; before the pools so the lamps reach them too
   const stage = createStage(kit, group);
   await stageMarket(kit, group, stage, models, { hoistX: EDGE - .5 });
-  bakePools(kit, group, pools, fill);
+  await bakePools(kit, group, pools, fill);
   // the hill stairs behind the gate (hill.js): after the pools, its people light themselves
   const hill = await createHill(kit, group, { foot: FOOT, run: RUN, rise: RISE, steps: STEPS, head: HEAD, aim: [.25, .9, -5.6], time });
   const mouths = people?.mouths ?? [];

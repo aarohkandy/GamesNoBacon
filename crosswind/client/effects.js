@@ -36,6 +36,8 @@ function createBatch(root) {
     depthWrite: false,
     side: THREE.DoubleSide,
     forceSinglePass: true,
+    // Colour is multiplied by cover in the shader, so a mark can add a little light to the wall it is on.
+    premultipliedAlpha: true,
     vertexShader: `
       attribute vec4 originWidth, endKind, tint;
       varying vec4 ink;
@@ -66,6 +68,8 @@ function createBatch(root) {
           vec3 u = abs(n.y) > .5 ? vec3(1.,0.,0.) : vec3(n.z, 0., -n.x);
           vec3 world = originWidth.xyz + r * (u * v.x + cross(n, u) * v.y);
           q = (modelViewMatrix * vec4(world, 1.)).xyz;
+          // Each hole its own, and the same from wherever it is looked at.
+          seed = fract(dot(originWidth.xyz, vec3(12.9898, 78.233, 37.719)));
         }
         gl_Position = projectionMatrix * vec4(q, 1.);
       }`,
@@ -82,6 +86,7 @@ function createBatch(root) {
       void main() {
         float d = length(v);
         vec4 c = ink;
+        float own = -1.;    // set by a mark: how much of its colour is laid on, apart from its cover
         if (kind < .5) {
           float edge = abs(v.y);
           c.rgb = mix(c.rgb, vec3(1.), .2 * (1. - smoothstep(.02, .38, edge)));
@@ -97,15 +102,56 @@ function createBatch(root) {
           c.a *= (1. - smoothstep(.32, 1., d + (n - .5) * 1.4)) * clamp(n * 2.8 - .35, 0., 1.);
           c.rgb *= .65 + .75 * n;
         } else {
-          float angle = atan(v.y, v.x);
-          float rim = .52 + .09 * sin(angle * 6.) + .09 * cos(angle * 11.) + .045 * sin(angle * 17.);
-          float drop = min(length(v - vec2(.63, -.43)), length(v + vec2(.51, .48)));
-          c.a *= max(1. - smoothstep(rim - .12, rim + .06, d), 1. - smoothstep(.055, .1, drop));
-          // The hole, and round it the face of the thing broken fresh (the colour given).
-          c.rgb *= .08 + .92 * smoothstep(.17, .36, d);
+          // A bullet hole. v is metres / quad half size; kind: 2.8 snow, 3 masonry, 3.2 wood, 3.4 metal.
+          float k = floor(fract(seed * 7.31) * 4.) * 5.17 + 1.3;    // four shapes
+          float aa = fwidth(v.x) * .7 + .02;
+          // On the screen's own colours, or on a linear target (Blackwater): how much of the face's
+          // colour may be laid back on it, so that it reads a little lighter and never as paint.
+          float screen = step(.6, linearToOutputTexel(vec4(.5)).r);
+          float cover = 0.;
+          own = 0.;
+          if (kind > 3.1 && kind < 3.3) {
+            // Wood tears along the grain (level): splinters of unequal length, some dark, some pale.
+            vec2 p = v * vec2(fract(seed * 13.7) < .5 ? -1. : 1., fract(seed * 29.3) < .5 ? -1. : 1.);
+            p.y += (noise(vec2(p.x * 3., k)) - .5) * .08;
+            float row = floor(p.y * 11. + k), side = step(0., p.x);
+            float h = hash(vec2(row, k + side * 3.1)), tone = hash(vec2(row + 9., k + side));
+            float across = abs(p.y) / .44;
+            float reach = (.2 + .75 * h * h) * (1. - .55 * across * across);
+            float torn = (1. - smoothstep(reach - .18, reach + aa, abs(p.x))) * (1. - smoothstep(.85, 1.1, across));
+            float streak = noise(vec2(p.x * 4. + k, p.y * 34.));
+            float crack = step(tone, .3);
+            float d = length(p * vec2(.8, 1.) + (noise(p * 11. + k) - .5) * .1);
+            float hole = 1. - smoothstep(.19 - aa, .19 + aa, d);
+            cover = max(hole * .96, torn * (crack * .62 + .1 + .18 * (1. - streak)));
+            own = (1. - hole) * torn * (1. - crack) * (.35 + 1.1 * streak) * mix(.09, .36, screen);
+          } else if (kind > 2.9) {
+            // Turned at random: a dark hole in a small ragged crater, shadowed above and lit below.
+            float turn = fract(seed * 17.9) * 6.283;
+            vec2 p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * v;
+            float d = length(v);
+            vec2 ray = p / max(d, .001);
+            bool iron = kind > 3.3;
+            float edge = iron ? .7 : .66 + (noise(ray * 2.1 + k) - .5) * .55 + (noise(p * 8. + k * 3.) - .5) * .3;
+            float bore = (iron ? .34 : .25) + (noise(ray * 3.3 + k * 7.) - .5) * (iron ? .06 : .13);
+            float hole = 1. - smoothstep(bore - aa, bore + aa, d);
+            float rim = 1. - smoothstep(edge - aa, edge + aa, d);
+            float grain = noise(p * 9. + k * 2.);
+            float shade = smoothstep(-.4, .9, v.y / max(d, .001)) * (1. - smoothstep(bore, edge, d) * .6);
+            cover = max(hole * .96, rim * (.08 + .5 * shade + (iron ? 0. : .22 * smoothstep(.55, .85, 1. - grain))));
+            own = (1. - hole) * rim * (.3 + 1.2 * grain) * (1. - .7 * shade) * mix(.09, .34, screen);
+          } else {
+            // Snow only dents: a soft bluish pit.
+            cover = .6 * (1. - smoothstep(.15, .8, length(v) + (noise(v * 4. + k) - .5) * .3));
+            own = cover;
+          }
+          c.a = cover * ink.a;
+          own *= ink.a;
+          if (c.a + own < .004) discard;
         }
         gl_FragColor = c;
         #include <colorspace_fragment>
+        gl_FragColor.rgb *= own < 0. ? gl_FragColor.a : own;
       }`
   })
   const mesh = new THREE.Mesh(geometry, material)
@@ -161,6 +207,8 @@ const MATTER = {
   snow: { dust: colour(.55, .62, .76), core: colour(.2, .25, .36), chips: [8, colour(.9, .93, .99), .022, 1], sparks: 0, puffs: 8, big: .38, rise: .8 },
   water: { dust: colour(.3, .36, .45), chips: [0], sparks: 0, puffs: 3, big: .24, rise: .5 }
 }
+// The shape a mark takes in the batch's shader (kind), and half the width of its square in metres.
+const HOLES = { brick: [3, .037], stone: [3, .037], wood: [3.2, .047], metal: [3.4, .022], snow: [2.8, .045] }
 // The city's fronts, carts and barricades stand proud of the solid a round stops on. What flies is
 // drawn this far back along the round's own path: the same spot to whoever fired it, and in sight.
 const PROUD = .2
@@ -247,8 +295,9 @@ function createTags(root) {
     const start = s.dest.clone().addScaledVector(normal, .014)
     if (normal.y > .5 && s.dest.y < .03) start.y += floorHeight(start.x, start.z)
     if (met.material !== 'water') {
-      const size = (.055 + Math.random() * .028) * (met.material === 'wood' ? .85 : 1)
-      marks.push({ start, normal, color: stuff.rim ?? stuff.core ?? HOLE, size, age: 0 })
+      // Half the width of the square it is drawn in: a hole of 1 to 2 cm in a chipped rim of 4 to 6.
+      const [kind, half] = HOLES[met.material] ?? HOLES.stone
+      marks.push({ start, normal, color: stuff.rim ?? stuff.core ?? HOLE, size: half * (.85 + Math.random() * .3), kind, age: 0 })
       if (marks.length > 120) marks.shift()
     }
     const front = start.clone().addScaledVector(s.dir, -Math.min(PROUD, s.src.distanceTo(s.dest) / 3))
@@ -315,7 +364,7 @@ function createTags(root) {
       const m = marks[i]
       m.age += dt
       if (m.age > 20) marks.splice(i, 1)
-      else batch.add(m.start, m.normal, m.size, 3, m.color, .9 * Math.min(1, (20 - m.age) / 4))
+      else batch.add(m.start, m.normal, m.size, m.kind, m.color, Math.min(1, (20 - m.age) / 4))
     }
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]

@@ -79,8 +79,13 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
   const state = { time: 0, viewId: -1, height: 1.55, footY: 0, kick: 0, roll: 0, stride: 0, bob: 0, zoom: 0 }
   let currentQuality=quality, reduced=false, pixelLimit=0
+  // A machine that likely has no fan (a base Apple chip as in a MacBook Air, or Intel graphics) shows a smaller
+  // picture from the start: 1690 x 954 on a 13 inch Air instead of 2020 x 1140.
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
+  const card = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+  const fanless = /Apple M\d+(?!\d| Pro| Max| Ultra)|Intel/.test(card) || (/Apple GPU/.test(card) && navigator.hardwareConcurrency <= 10)
   // A big window always came down a step half a second into play (164 ms on an M3 Pro): start there.
-  const autoSize = createAutoSize((globalThis.innerWidth || 0) * (globalThis.innerHeight || 0) >= 1.5e6 ? 1 : 0), timer = createGpuTimer(renderer.getContext()), seen = new Float32Array(16)
+  const autoSize = createAutoSize((globalThis.innerWidth || 0) * (globalThis.innerHeight || 0) >= 1.5e6 ? 1 : 0), timer = createGpuTimer(renderer.getContext())
   let fps = 60
   // ?size=.85 holds the render size still and &sharp=0 leaves it soft, for measuring.
   const asked = new URLSearchParams(globalThis.location?.search)
@@ -90,12 +95,15 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
     const fit = pixels => Math.sqrt(pixels / (w * h))
-    const shown = Math.min(devicePixelRatio, fit(preset.screen))
+    const shown = Math.min(devicePixelRatio, fit(preset.screen), fanless && currentQuality !== 'high' ? Math.min(1.15, fit(1690 * 955)) : Infinity)
     const drawn = Math.min(shown, preset.density, fit(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity))) * (held || autoSize.scale)
-    renderer.setPixelRatio(shown)
     frame.setScale(Math.max(.5, drawn / shown)) // under half, there is not enough to fill the picture from
     frame.sharpness = plain ? 0 : .75
-    renderer.setSize(w, h, false)
+    // Setting a canvas its own size still throws its buffer away: only when the picture shown really changes.
+    if (renderer.getPixelRatio() !== shown || canvas.width !== Math.floor(w * shown) || canvas.height !== Math.floor(h * shown)) {
+      renderer.setPixelRatio(shown)
+      renderer.setSize(w, h, false)
+    }
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
     hands.updateProjectionMatrix()
@@ -218,10 +226,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     return flypast
   }
   function present(holding, dt) {
-    const e = camera.matrixWorld.elements
-    const moving = e.some((v, i) => Math.abs(v - seen[i]) > .001)
-    seen.set(e)
-    if (autoSize.update(dt, timer.ms, { burst: flash.busy, moving, frame: 1 / fps })) resize()
+    if (autoSize.update(dt, timer.ms, { burst: flash.busy, frame: 1 / fps })) resize()
     timer.begin()
     flash.update(dt, camera, renderer)
     handLight.frame(dt, camera)

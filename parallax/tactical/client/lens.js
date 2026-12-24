@@ -168,7 +168,7 @@ export function createLens(renderer, options = {}) {
   })
   const u = final.uniforms, threshold = { value: 3 }
   let samples = 4, effects = true, dof = null, targets = null, pending = 0, burnStrength = 0, burnAge = 9, time = 0
-  const size = new THREE.Vector2()
+  const size = new THREE.Vector2(), inners = new Map() // the street's buffers, kept for each size it is drawn at
   let frame = null
 
   function set(next = {}) {
@@ -194,32 +194,41 @@ export function createLens(renderer, options = {}) {
   }
 
   function dispose() {
-    for (const t of targets?.all ?? []) t.dispose()
+    for (const t of targets?.outer ?? []) t.dispose()
+    for (const set of inners.values()) for (const t of set.all) t.dispose()
+    inners.clear()
     targets = null
   }
+  function make(all, w, h, extra) {
+    const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)),
+      { type: THREE.HalfFloatType, depthBuffer: false, ...extra })
+    all.push(t)
+    return t
+  }
+  // The scene and its AO render at rw x rh (smaller with a frame), everything after at w x h. When the automatic
+  // size steps, only the former change, and a size seen before is taken up again without a new buffer.
   function build(w, h, rw, rh) {
-    dispose()
-    const all = []
-    const target = (d, extra) => {
-      const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d)),
-        { type: THREE.HalfFloatType, depthBuffer: false, ...extra })
-      all.push(t)
-      return t
+    const fresh = !targets || targets.w !== w || targets.h !== h
+    if (fresh) {
+      dispose()
+      const outer = [], target = d => make(outer, w / d, h / d)
+      targets = { w, h, outer, dof: target(2), burn: target(4), burn2: target(4), mips: Array.from({ length: LEVELS }, (_, i) => target(2 ** (i + 1))) }
+      burnAge = 9
     }
-    // the scene and its AO render at rw x rh (smaller with a frame), everything after at w x h
-    const inner = (d, extra) => {
-      const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(rw / d)), Math.max(1, Math.round(rh / d)),
-        { type: THREE.HalfFloatType, depthBuffer: false, ...extra })
-      all.push(t)
-      return t
+    const key = rw + 'x' + rh
+    let set = inners.get(key)
+    if (!set) {
+      if (inners.size >= 3) { // the oldest goes
+        const [old, gone] = inners.entries().next().value
+        for (const t of gone.all) t.dispose()
+        inners.delete(old)
+      }
+      const all = [], inner = (d, extra) => make(all, rw / d, rh / d, extra)
+      set = { all, hdr: inner(1, { depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(rw, rh) }), ao: inner(2), ao2: inner(2) }
+      inners.set(key, set)
     }
-    const hdr = inner(1, { depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(rw, rh) })
-    targets = {
-      w, h, rw, rh, all, hdr, ao: inner(2), ao2: inner(2), dof: target(2), burn: target(4), burn2: target(4),
-      mips: Array.from({ length: LEVELS }, (_, i) => target(2 ** (i + 1)))
-    }
-    burnAge = 9
-    pass(burnPass, targets.burn) // compile now, so the first shot does not hitch
+    Object.assign(targets, { rw, rh, hdr: set.hdr, ao: set.ao, ao2: set.ao2 })
+    if (fresh) pass(burnPass, targets.burn) // compile now, so the first shot does not hitch
   }
   function pass(material, to) {
     quad.material = material

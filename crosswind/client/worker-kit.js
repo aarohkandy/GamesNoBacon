@@ -33,9 +33,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0)
 const materialName = mesh => /** @type {THREE.Material} */ (mesh.material).name
 
-// The Company's oilskin, straw grey. The coat is built in the dark dye above and lifted to this in
+// The Company's oilskin, a warm straw against the blue walls. The coat is built in the dark dye above and lifted to this in
 // the shader, so that one uniform gives him the dark coat again where pale is lost (the snow).
-const OILSKIN = new THREE.Color(0xaaa48e), OILSKIN_ROUGH = 0.72
+const OILSKIN = new THREE.Color(0xaea07c), OILSKIN_ROUGH = 0.72
 export const paleCoat = { value: 1 }
 const glslColour = c => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`
 
@@ -103,7 +103,11 @@ const paleCloth = `
         {
           float coated = paleCoat;
           #ifdef GUARD_HANDS
-            coated *= vCoat * step(0.5, kitId) * step(kitId, 3.5);
+            coated *= vCoat;
+            // the close body alone carries the people kit's cloth ids; the far one is a plain material
+            #ifdef PHYSICAL
+              coated *= step(0.5, kitId) * step(kitId, 3.5);
+            #endif
           #endif
           float grain = clamp(sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) / 0.085, 0.7, 1.25);
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColour(OILSKIN)} * 0.65 * grain, coated);

@@ -17,7 +17,14 @@ const away = (high, fov) => high / (2 * tan(fov));
 
 /** The set as a grid of filled cells, built once behind the loading picture: a ray through it costs microseconds,
  *  one through half a million triangles costs milliseconds, and every cut tries dozens. */
-export function solidFrom(group, around, floor, {cell = .11, half = 11, high = 7} = {}) {
+export function solidFrom(group, around, floor, options) {
+  const steps = solidSteps(group, around, floor, options);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+/** The same in pieces (yields between them): a big set was 250 ms in one task. */
+export function* solidSteps(group, around, floor, {cell = .11, half = 11, high = 7} = {}) {
   const x0 = around.x - half, y0 = floor - .5, z0 = around.z - half;
   const n = Math.ceil(half * 2 / cell), m = Math.ceil((high + .5) / cell);
   const grid = new Uint8Array(n * m * n);
@@ -31,12 +38,16 @@ export function solidFrom(group, around, floor, {cell = .11, half = 11, high = 7
   };
   const one = new T.Matrix4(), world = new T.Matrix4(), point = new T.Vector3();
   const min = [x0, y0, z0], max = [x0 + n * cell, y0 + m * cell, z0 + n * cell];
-  function raster(mesh, matrix) {
+  function* raster(mesh, matrix) {
     const position = mesh.geometry.attributes.position, index = mesh.geometry.index;
     const at = new Float32Array(position.count * 3);
-    for (let v = 0; v < position.count; v++) point.fromBufferAttribute(position, v).applyMatrix4(matrix).toArray(at, v * 3);
+    for (let v = 0; v < position.count; v++) {
+      if (v % 4096 === 4095) yield;
+      point.fromBufferAttribute(position, v).applyMatrix4(matrix).toArray(at, v * 3);
+    }
     const corners = index ? index.count : position.count;
     for (let f = 0; f + 2 < corners; f += 3) {
+      if (f % 768 === 0) yield;
       const a = (index ? index.getX(f) : f) * 3, b = (index ? index.getX(f + 1) : f + 1) * 3, c = (index ? index.getX(f + 2) : f + 2) * 3;
       let out = false, longest = 0;
       for (let d = 0; d < 3; d++) {
@@ -53,17 +64,17 @@ export function solidFrom(group, around, floor, {cell = .11, half = 11, high = 7
     }
   }
   group.updateMatrixWorld(true);
-  (function walk(object) {
+  yield* (function* walk(object) {
     if (!object.visible) return;
     const material = Array.isArray(object.material) ? object.material[0] : object.material;
     if (object.isMesh && !object.isSkinnedMesh && material && !material.transparent && material.visible !== false && object.geometry.attributes.position) {
-      if (!object.isInstancedMesh) raster(object, object.matrixWorld);
+      if (!object.isInstancedMesh) yield* raster(object, object.matrixWorld);
       else if (object.count <= 300) for (let i = 0; i < object.count; i++) {
         object.getMatrixAt(i, one);
-        raster(object, world.multiplyMatrices(object.matrixWorld, one));
+        yield* raster(object, world.multiplyMatrices(object.matrixWorld, one));
       }
     }
-    object.children.forEach(walk);
+    for (const child of object.children) yield* walk(child);
   })(group);
 
   const step = new T.Vector3(), p = new T.Vector3();

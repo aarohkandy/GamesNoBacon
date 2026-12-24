@@ -9,7 +9,7 @@ import { partnerOf, turnToward, halfTurn } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
 import { stageAt, daylight, tide, planShots, peekShot, speakerId, footing } from './shots.js';
-import { solidFrom } from './framing.js';
+import { solidSteps } from './framing.js';
 import { standCard } from '../clock-card.js';
 import { paced, ready, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
@@ -326,9 +326,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
   // behind a picture that is up, building gets a few ms of a frame; behind a curtain or the title, much more
-  const curtained = () => paused || !current || curtain || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
-  budget(() => curtained() ? 100 : 6);
-  paced(() => curtained() ? 100 : 8);
+  const curtained = () => rehearsing && !playing || paused || !current || curtain || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
+  // under 100 ms with what a step overshoots: a longer one is a freeze even under a card
+  budget(() => curtained() ? 40 : 6);
+  paced(() => curtained() ? 40 : 8);
   // A pipeline is made for one kind of target only, and a set is drawn into two: the lens's own (multisampled, with
   // a depth texture) and a mirror's. A 4x4 of each serves, so the picture that is up is never drawn over.
   const lensKind = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType, samples:4, depthTexture:new T.DepthTexture(4, 4)});
@@ -393,7 +394,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let urgent = null;
   // places only preload() has asked for (behind the title or the chapter chart) are not built under a story picture:
   // their first draws stop the page. Whatever a line, the walk or a night piece needs leaves this set and runs.
-  let playing = false, curtain = false;
+  let playing = false, curtain = false, rehearsing = false;
   let chapter = new Set(), listed = []; // the chapter's people and places
   let lastNode = null; // the scene of the last line
   const stocked = new Set(); // 'place who' that has been built and drawn once
@@ -453,7 +454,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const enough = () => new Promise(done => setTimeout(done, Math.max(0, CARD_MOST - (performance.now() - begun))));
     const mine = Promise.all(needed.map(([name, who]) => stage(name, who))).then(built => got = built);
     // the rest of the chapter is a kindness: its failures are its own
-    const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
+    // one after another: when the card lifts at CARD_MOST only one is half built behind the picture, the rest step aside
+    const extra = others.reduce((before, {place, people}) => before.then(() => stage(place, people))
+      .catch(error => console.warn('Afterlight place ahead', error)), Promise.resolve());
     const all = [...needed, ...others.map(one => [one.place, one.people])];
     return jumpQueue(all.map(([name]) => name), within(all, mine.then(() => Promise.race([extra, enough()]))).then(() => got, error => got ?? Promise.reject(error)));
   }
@@ -482,7 +485,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (!set.solid) {
       await slice();
       const marks = Object.keys(set.data.anchors).map(id => set.anchor(id).p);
-      set.solid = solidFrom(set.data.group, marks.reduce((sum, v) => sum.add(v), new T.Vector3()).divideScalar(marks.length || 1), set.floor);
+      const steps = solidSteps(set.data.group, marks.reduce((sum, v) => sum.add(v), new T.Vector3()).divideScalar(marks.length || 1), set.floor);
+      let step = steps.next();
+      while (!step.done) { await slice(); step = steps.next(); }
+      set.solid = step.value;
     }
     builtPlaces.add(name);
     for (const who of cast) stocked.add(name + ' ' + who);
@@ -664,6 +670,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     tick = 0;
     if (!active || paused || !current) return;
     tick = requestAnimationFrame(draw);
+    if (rehearsing && !playing) return; // under the first start's page: nothing to see, and the building wants the frame
     const gap = previous ? (now - previous) / 1000 : 1 / 60;
     if (previous && gap < 1 / 62) return;
     previous = now;
@@ -1240,7 +1247,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         building a set stalls the page for seconds, so it happens under that scene's own loading picture. */
     prepare(nodes) { upcoming = nodes; },
     /** Every place these scenes show, on any line and in any shot, with everyone in each, in story order. */
-    places(nodes) {
+    places(nodes, late = false) {
       const all = new Map();
       for (const node of nodes) {
         const art = typeof node.art === 'string' ? node.art : '';
@@ -1248,10 +1255,36 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const {set, cast} = stageAt(node, line, art);
           // memory and ward come late or in few endings: each gets the black at its own cut
           for (const [name, who] of [[set, cast], ...planShots(node, line, {set, cast}).map(shot => [shot.set, shot.cast])])
-            if (name !== 'memory' && name !== 'ward') all.set(name, [...new Set([...all.get(name) ?? [], ...who])]);
+            if (late || name !== 'memory' && name !== 'ward') all.set(name, [...new Set([...all.get(name) ?? [], ...who])]);
         }
       }
       return [...all].map(([place, people]) => ({place, people}));
+    },
+    /** A test server's software renderer: nothing there to prepare. */
+    software,
+    /** The first start of a build (prepare.js): every place is built and drawn once, so the graphics card has compiled
+        it before the player asks; the driver keeps that. `first`: the places met first stay built, the others are let
+        go again (memory). No place is started after `until` (performance.now). */
+    async rehearse(nodes, first, step, until) {
+      const all = api.places(nodes, true).sort((a, b) => first.has(b.place) - first.has(a.place));
+      rehearsing = true;
+      for (const [i, {place:name, people}] of all.entries()) {
+        step(i, all.length);
+        if (dead || playing || performance.now() > until) break; // the story has begun: nothing is let go under it
+        try {
+          const set = await jumpQueue([name], stage(name, people));
+          if (first.has(name) || playing) continue;
+          for (const actor of Object.values(set.actors)) actor.dispose();
+          set.scene.traverse(o => o.shadow?.dispose());
+          set.dispose();
+          sets.delete(name);
+          building.delete(name);
+          builtPlaces.delete(name);
+          for (const key of stocked) if (key.startsWith(name + ' ')) stocked.delete(key);
+        } catch (error) { console.warn('Afterlight first start', name, error); }
+      }
+      step(all.length, all.length);
+      rehearsing = false;
     },
     /** The night street (recording:3): how far its water has come and how many lamps are out; null anywhere else. */
     street: () => STREET && current?.name === 'memory' ? current.data.street?.() ?? null : null,

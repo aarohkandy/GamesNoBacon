@@ -82,8 +82,11 @@ function boulders(scene, random, contact, stone) {
   const rocks = mesh.finish(scene, 'Weathered granite')
   const positions = rocks.geometry.attributes.position
   for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i), z = positions.getZ(i)
-    positions.setY(i, positions.getY(i) + .16 * Math.sin(z * 3.2 + x * 2.4) + .093 * Math.sin(x * 5.9))
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i)
+    positions.setY(i, y + .16 * Math.sin(z * 3.2 + x * 2.4) + .093 * Math.sin(x * 5.9))
+    // Broken outlines, not ovals. Shared corners move together, so the faces stay closed.
+    positions.setX(i, x + .27 * Math.sin(y * 4.1 + z * 2.7))
+    positions.setZ(i, z + .27 * Math.sin(x * 3.3 + y * 5.2))
   }
   rocks.geometry.setAttribute('layer', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1))
   rocks.material.dispose()

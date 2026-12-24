@@ -25,6 +25,7 @@ import { mountPatch, patchBoard } from './patch.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
 import { clockCard, openingCard } from './clock-card.js';
+import { firstStart } from './prepare.js';
 import { forgetRadio, radioQuiet } from './clock-radio.js';
 import { bindPad, choiceForKey, dynamic, icon, layoutChoices, lineSeconds, mark, num, offered, speakerColour,
   storyDefault, timeLimit, tool } from './ui.js';
@@ -452,6 +453,8 @@ function menu() {
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
       if (ended) film.preload?.([game.node], null, onTitle);
     });
+    // the first start of a new build: every place is prepared once before Begin (prepare.js)
+    queueMicrotask(() => firstStart(app, film, nodes, new Set(needed.map(one => one.place ?? one))));
   }
   header();
   echo.classList.remove('visible');

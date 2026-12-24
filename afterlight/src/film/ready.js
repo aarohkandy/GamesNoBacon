@@ -26,9 +26,18 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
   const gone = () => renderer.getContext().isContextLost();
   // compile() takes lights, fog and sky light from the target; the shadow pass has neither fog nor sky light
   const bare = Object.create(scene, {fog:{value:null}, environment:{value:null}});
+  // compile() walks the whole scene for its lamps, and so did stand-ins.js before it, once for every part of a set:
+  // seconds of one place. Both are done once per slice, and compile() is handed the lamps alone.
+  let lamps = null;
+  const lit = Object.create(scene, {traverseVisible:{value:fn => lamps.forEach(fn)}});
+  const count = () => {
+    scene.onBeforeRender(renderer, scene, camera); // compile() counts lamps without calling it (stand-ins.js)
+    lamps = [];
+    scene.traverseVisible(o => { if (o.isLight) lamps.push(o); });
+  };
   const run = fn => {
     const before = renderer.getRenderTarget(), undo = setup?.();
-    scene.onBeforeRender(renderer, scene, camera); // compile() counts lamps without calling it (stand-ins.js)
+    if (!lamps) count();
     renderer.setRenderTarget(target);
     fn();
     renderer.setRenderTarget(before);
@@ -36,19 +45,19 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
   };
   let since = performance.now();
   const breathe = async () => {
-    if (performance.now() - since > most()) { await nextFrame(); since = performance.now(); }
+    if (performance.now() - since > most()) { await nextFrame(); since = performance.now(); lamps = null; }
   };
   const parts = [];
   scene.traverse(o => { if (o.material) parts.push(o); });
   for (const part of parts) {
     if (gone()) return;
     // alone, without its children: compile() would count a light under it a second time, on top of the scene's
-    run(() => renderer.compile(Object.create(part, {children:{value:[]}}), camera, scene));
+    run(() => renderer.compile(Object.create(part, {children:{value:[]}}), camera, lit));
     const glass = [].concat(part.material).filter(m => m.transmission > 0 && m.side === T.DoubleSide);
     if (glass.length) run(() => {
       const turn = side => { for (const m of glass) { m.side = side; m.needsUpdate = true; } };
       turn(T.BackSide);
-      renderer.compile(Object.create(part, {children:{value:[]}}), camera, scene);
+      renderer.compile(Object.create(part, {children:{value:[]}}), camera, lit);
       turn(T.DoubleSide);
     });
     await breathe();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { dressWorker, rain } from './worker-kit.js';
+import { dressWorker, paleCoat, rain } from './worker-kit.js';
 import { nearLamps } from './lamp-grid.js';
 import { clearPath } from '../shared/physics.js';
 
@@ -886,6 +886,7 @@ export function createAthlete(team, createTagger, side) {
     if (!body && kit && (state.id != null || dt > 0)) spawn();
     if (state.mapId) {
       rain.value = state.mapId === 'storm' ? 1 : 0;
+      paleCoat.value = state.mapId === 'ridge' ? 0 : 1;   // pale is lost against the snow
       if (group.parent?.parent) lampFor(group.parent.parent);
     }
     const time = state.time ?? elapsed;

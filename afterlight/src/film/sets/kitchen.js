@@ -9,6 +9,8 @@ const PI = Math.PI;
 
 export default async function kitchen(kit) {
   L.commonMaterials(kit);
+  // window paint stays matte: its glossy flecks caught the lamps as white speckle on the crossbar and sill
+  Object.assign(kit.materials.whitePaint, { roughnessMap: null, roughness: .85 });
   const ids = ['painted_wooden_table', 'painted_wooden_chair_01', 'brass_pot_01', 'pot_enamel_01', 'wooden_cutting_board',
     'barrel_stove', 'jug_01', 'painted_wooden_shelves', 'wooden_bowl_01', 'wooden_spoon', 'food_apple_01', 'tea_set_01', 'standing_picture_frame_01', 'wicker_basket_01',
     'yellow_onion', 'wine_bottles_01', 'vintage_oil_lamp', 'wall_clock', 'brass_pan_01', 'ceramic_pot', 'potted_plant_04',

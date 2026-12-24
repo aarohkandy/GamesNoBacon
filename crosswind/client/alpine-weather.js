@@ -133,9 +133,12 @@ const rockFragment = `
       albedo = mix(albedo, vec3(.1, .09, .075), scrub * smoothstep(40., 70., length(world.xz)) * .4);
       albedo *= mix(vec3(1.), vec3(.36, .46, .62), shade);
     } else {
-      vec3 rock = mix(vec3(.04, .04, .044), vec3(.15, .128, .11), texture2D(weather, world.xz * .19 + world.y * .15).r);
-      rock *= .5 + 1.1 * fine;
-      albedo = mix(rock, albedo, smoothstep(.6, .78, n.y + (grit - .5) * .5 + (fine - .5) * .35));
+      // The boulders: under the winter's snow, with cold dark stone in ledges where it is too steep to lie.
+      float strata = texture2D(weather, vec2(world.y * .9 + drift * .6, (world.x + world.z) * .045)).r;
+      vec3 rock = mix(vec3(.018, .024, .036), vec3(.085, .095, .115), strata) * (.45 + 1.1 * fine);
+      float bare = 1. - smoothstep(.08, .34, n.y + (grit - .5) * .7 + (fine - .5) * .45 + (strata - .5) * .4);
+      n = normalize(mix(n, flatN, bare));
+      albedo = mix(albedo, rock, bare);
     }
     vec3 sky = mix(vec3(.12, .14, .19), vec3(.26, .4, .65), .5 + .5 * n.y);
     vec3 colour = albedo * (sky + vec3(1.7, .78, .42) * max(0., dot(n, sun)) * (1. - shade * .85));
