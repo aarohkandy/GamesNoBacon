@@ -22,14 +22,14 @@ export const MATCHES = [
     lost: ['THE SQUARE IS THEIRS AND THE GALLERY WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
   },
   {
-    day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 4.2, wins: 4, broken: 'fusebox',
+    day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 4.25, wins: 4, broken: 'fusebox',
     lamps: true,
     before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THEY SENT A BALLOON UP WITH ONE RED LAMP. IT SITS ON THE AVENUE ROOFS', 'THE LAMPLIGHTERS PUT THE FUSES BACK, A FEW SECONDS AT A TIME', 'OLD ABEL WILL CALL BEFORE THE LAMPS COME UP', 'CROSS IN THE DARK. STAY OFF THE AVENUE WHILE IT IS LIT'],
     won: ['ABEL THE LAMPLIGHTER CAME TO THE HALL', 'HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS', 'HE SAID HE DID NOT MIND IT DARK ONCE'],
     lost: ['THE DARK DID NOT TAKE SIDES', 'WE ARE COUNTING THE CHALK ON THE AVENUE', 'GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS']
   },
   {
-    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 4.95, wins: 4, live: 60,
+    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 4.9, wins: 4, live: 60,
     site: 'A', horn: 20,
     before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN ABOARD', 'IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES', 'THE TIDE GIVES THEM ONLY A MINUTE AT A TIME', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],

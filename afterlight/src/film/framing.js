@@ -474,8 +474,23 @@ function takes(cam, actor, than = Infinity) {
   }
   return cells;
 }
-/** The share of the picture a person covers. */
-export const coverage = (cam, actor) => takes(cam, actor).size / (CELLS[0] * CELLS[1]);
+/** The share of the picture a person covers (`than`: only what of them is nearer than that). */
+export const coverage = (cam, actor, than = Infinity) => takes(cam, actor, than).size / (CELLS[0] * CELLS[1]);
+/** The share of the picture taken by what is near the lens, on the way to a face `far` metres off: the set's solid
+ *  things, or `others` standing before the face. The larger of the two. */
+export function nearCover(solid, cam, others, far) {
+  let hit = 0;
+  if (solid) {
+    const {ahead, right, up} = basis(cam.pos, cam.target), t = tan(cam.fov), to = new T.Vector3();
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) {
+      to.copy(ahead).addScaledVector(right, (i / 4.5 - 1) * .9 * t * ASPECT).addScaledVector(up, (j / 2.5 - 1) * .83 * t)
+        .normalize().multiplyScalar(far * .55).add(cam.pos);
+      if (solid.ray(cam.pos, to, .04) !== Infinity) hit++;
+    }
+  }
+  const cells = new Set(others.flatMap(actor => [...takes(cam, actor, far - .3)]));
+  return Math.max(hit / 60, cells.size / (CELLS[0] * CELLS[1]));
+}
 /** Nobody's head, back or hair takes more of the picture than this, nor more of the face it is about than that. */
 export const MOST = .2, OVER_FACE = .1;
 

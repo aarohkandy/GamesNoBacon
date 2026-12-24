@@ -33,19 +33,9 @@ export function createAdvice() {
   }
 }
 
-/** The line on screen. tick() once a drawn frame; hide() when the camera is not in charge. */
-export function createHelp(video, root = document.body) {
-  const advise = createAdvice()
-  const note = document.createElement('div')
-  note.id = 'hand-help'
-  note.setAttribute('role', 'status')
-  note.style.cssText = 'position:fixed;left:50%;bottom:7%;transform:translateX(-50%);z-index:60;max-width:min(88vw,640px);' +
-    'padding:10px 18px;background:#05070bd0;border-left:2px solid #e8a35c;color:#eee8da;font:500 16px/1.4 Space,system-ui,sans-serif;' +
-    'text-align:center;pointer-events:none;opacity:0;transition:opacity .35s'
-  root.append(note)
-  const probe = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }).getContext('2d', { willReadFrequently: true })
-  let luma = 255, looked = 0, turnedUntil = 0
-  // Lock and go: a ring closes on whatever the resting hand is about to light.
+/** Lock and go: a ring closes on whatever a resting hand is about to light, and says what to do. Its own thing, not
+ *  part of createHelp(): the game runs the camera without that and must still show the ring. */
+export function createRings(root = document.body) {
   const rings = ['left', 'right'].map(side => {
     const ring = document.createElement('div')
     ring.className = 'lock-ring'
@@ -58,10 +48,15 @@ export function createHelp(video, root = document.body) {
     root.append(ring)
     return { side, ring, arc }
   })
-  const unring = () => { for (const { ring } of rings) ring.style.display = 'none' }
+  const hide = () => { for (const { ring } of rings) ring.style.display = 'none' }
+  let stale = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
   return {
+    hide,
     /** Once a drawn frame. The aim is relative to the view (72 degrees up and down, as the walking camera). */
-    ring(light) {
+    show(light) {
+      // a paused game stops calling: the ring must not stay on top of the menu
+      clearTimeout(stale)
+      stale = setTimeout(hide, 300)
       const tall = Math.tan(36 * Math.PI / 180)
       for (const { side, ring, arc } of rings) {
         const lock = light[side].lock
@@ -73,6 +68,23 @@ export function createHelp(video, root = document.body) {
         arc.style.background = `conic-gradient(#ffd29a ${lock.p * 360}deg, #ffd29a33 0)`
       }
     },
+    dispose() { clearTimeout(stale); for (const { ring } of rings) ring.remove() }
+  }
+}
+
+/** The line on screen. tick() once a drawn frame; hide() when the camera is not in charge. */
+export function createHelp(video, root = document.body) {
+  const advise = createAdvice()
+  const note = document.createElement('div')
+  note.id = 'hand-help'
+  note.setAttribute('role', 'status')
+  note.style.cssText = 'position:fixed;left:50%;bottom:7%;transform:translateX(-50%);z-index:60;max-width:min(88vw,640px);' +
+    'padding:10px 18px;background:#05070bd0;border-left:2px solid #e8a35c;color:#eee8da;font:500 16px/1.4 Space,system-ui,sans-serif;' +
+    'text-align:center;pointer-events:none;opacity:0;transition:opacity .35s'
+  root.append(note)
+  const probe = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }).getContext('2d', { willReadFrequently: true })
+  let luma = 255, looked = 0, turnedUntil = 0
+  return {
     /** A fist was lost: most often it turned edge-on. */
     fizzled(t) { turnedUntil = t + 2500 },
     tick(light, fps, t, teach, span) {
@@ -88,7 +100,7 @@ export function createHelp(video, root = document.body) {
       if (line && note.textContent !== line) note.textContent = line
       note.style.opacity = line ? '1' : '0'
     },
-    hide() { note.style.opacity = '0'; unring() },
-    dispose() { note.remove(); for (const { ring } of rings) ring.remove() }
+    hide() { note.style.opacity = '0' },
+    dispose() { note.remove() }
   }
 }

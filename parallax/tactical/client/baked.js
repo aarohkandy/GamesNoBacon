@@ -8,12 +8,12 @@ import { lampState } from './blackout-light.js'
 
 /** Which places use their bake: set one to false to switch it off. */
 export const PLACE_BAKE = {
-  'south-quay': false, 'orchid-row': false, 'needle-lane': false, 'north-quay': false, concourse: false, 'relay-club': false,
+  'south-quay': true, 'orchid-row': false, 'needle-lane': false, 'north-quay': false, concourse: false, 'relay-club': false,
   turbine: false, 'flight-deck': false, 'port-meridian': false,
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.
-const STRENGTH = { bounce: 1, sky: 1, floor: .5, contact: .6 }
+const STRENGTH = { bounce: 40, sky: 2.5, floor: .4, contact: .7 }
 
 const KNOWN = new Set(['position', 'normal', 'uv', 'uv1', 'color', 'tangent', 'bakeUv'])
 /** Indexed geometry with attributes of its own is rewritten in play by vertex number: it cannot be split up. */

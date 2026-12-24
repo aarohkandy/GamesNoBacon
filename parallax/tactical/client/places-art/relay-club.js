@@ -447,7 +447,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     })
     g.setAttribute('fruitShade', new T.BufferAttribute(shade, 2))
     g.setIndex(index)
-    const peel = noise(128, 128, () => 205 + 50*rand() - (rand() < .08 ? 70 : 0))
+    const peel = noise(128, 128, () => 226 + 29*rand() - (rand() < .08 ? 30 : 0))
     peel.repeat.set(3, 2)
     const material = painted(.42, peel)
     const before = material.onBeforeCompile, key = material.customProgramCacheKey()
@@ -462,7 +462,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
         vWake = wake; vUp = normal.y; vStem = uv.y; vGain = fruitShade.x; vContact = fruitShade.y;`)
       // Lit from inside: brightest through the top, a darker dimpled underside.
       shader.fragmentShader = 'varying float vWake, vUp, vStem, vGain, vContact;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
-        float dimple = .81 + .38*grimeNoise(vec2(lampPos.x + lampPos.y, lampPos.z - lampPos.y)*95.);
+        float dimple = .9 + .2*grimeNoise(vec2(lampPos.x + lampPos.y, lampPos.z - lampPos.y)*95.);
         float thick = .25 + .75*pow(clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 1.5);
         outgoingLight += vec3(1., .11, .001) * vWake * vGain * dimple*dimple * thick * (.16 + .78*smoothstep(-.6, .9, vUp));
         // asleep it is still orange under a blue sky, not brown

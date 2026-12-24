@@ -49,7 +49,7 @@ export function createSteady() {
  *  Frames stay in this page and its worker: nothing is recorded, saved or sent. */
 export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean; calibrate?: boolean; help?: boolean; onSource?: (source: any) => void } = {}) { // eslint-disable-line @typescript-eslint/no-explicit-any
   // Loaded on demand: fist.ts re-exports this file, and Node tools that load the detector must not pull in DOM or worker code.
-  const [{ LocalCamera }, { createMouseSource }, { createHelp }, { runCalibration }] = await Promise.all(
+  const [{ LocalCamera }, { createMouseSource }, { createHelp, createRings }, { runCalibration }] = await Promise.all(
     [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js')])
   const params = new URLSearchParams(location.search)
   const video = document.createElement('video')
@@ -170,6 +170,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   }
   for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) addEventListener(type, take, true)
   const help = options.help === false ? null : createHelp(video)
+  const rings = createRings()
   let helpAt = 0, goneAt = -1, locked = false  // has this player let the light go by resting a hand yet
   const steady = createSteady()
 
@@ -198,12 +199,13 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       source.away = goneAt >= 0 && performance.now() - goneAt > AWAY_AFTER
       if (source.away || performance.now() < mouseUntil) {
         help?.hide()
+        rings.hide()
         return byMouse
       }
       const light = steady(detector.state(now), dt)
       if (events.some(e => e.type === 'fizzle')) help?.fizzled(now)
       locked ||= events.some(e => e.type === 'burst' && e.by === 'lock')
-      help?.ring(light)
+      rings.show(light)
       if (now - helpAt > 200) {
         helpAt = now
         // a recovered camera is not yet a slow one
@@ -232,6 +234,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       camera.stop()
       video.remove()
       help?.dispose()
+      rings.dispose()
       source.lamp?.dispose()
       mouse.dispose()
       for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) removeEventListener(type, take, true)

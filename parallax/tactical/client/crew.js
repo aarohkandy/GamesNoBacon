@@ -491,11 +491,12 @@ export function createCrew(scene, _flash) {
       const gap = Math.hypot(nx - o.x, nz - o.z)
       if (o !== m && gap < .8 && gap > 1e-3) { nx += (nx - o.x) / gap * (.8 - gap) * .5; nz += (nz - o.z) / gap * (.8 - gap) * .5 }
     }
-    const ok = (x, z) => clearPath(m.x, m.z, x, z, .3)
+    const ok = (x, z) => clearPath(m.x, m.z, x, z, .3), was = [m.x, m.z]
     if (ok(nx, nz)) { m.x = nx; m.z = nz }
     else if (ok(nx, m.z)) m.x = nx
     else if (ok(m.x, nz)) m.z = nz
-    m.speed = speed
+    // Held by a wall or a stall they stand: no marching on the spot.
+    m.speed = m.x === was[0] && m.z === was[1] ? 0 : speed
     m.step -= dt
     if (m.kind === 'stripped' && m.step <= 0) { m.step = .42 * k; sound('step', m) }
   }

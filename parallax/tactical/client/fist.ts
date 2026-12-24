@@ -76,7 +76,8 @@ export const FIST = {
   // sizes (wrist to knuckle), so it is the same near and far. lockMs 0 turns it off.
   lockMs: 450, lockReach: 1, lockSpeed: .8,   // ms of rest · hand sizes from it · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
-  lockOpen: 1.6, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is neither
+  lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  lockY: .8, lockLeave: .6,                  // palm height it may rest at · hand sizes it moves before it can fire again
   // lean, in shoulder widths
   leanOn: .28, leanOff: .18, leanStill: .15, leanDrift: 4, poseLost: 700,
 }
@@ -246,7 +247,8 @@ function createTrack(side: Side, cfg: FistConfig) {
     fingers: [] as number[],                                               // each finger's openness in the fist
     fist: [] as number[], fistX: 0, fistS: 0, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
     prev: 9, armedAt: -1, low: 9, lowAt: 0, limboAt: -1, giving: false,
-    lockFrom: -1, lockSeen: 0, lockMiss: 0, lockOn: null as Aim | null, spent: null as Aim | null, speed: Infinity,
+    lockFrom: -1, lockSeen: 0, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
+    spent: null as { x: number; y: number } | null,                        // where this hand last fired from
     shield: false, flatAt: -1, burstAt: -Infinity, mergedOpen: 0,
   }
 }
@@ -336,7 +338,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const aim = shotAim(track)
     out.push({ type: 'burst', hand: track.side, tier: tierFor(charge) as Tier, charge, aim, t })
     track.burstAt = t
-    track.spent = aim
+    track.spent = { x: track.spot.x, y: track.spot.y }
     track.lockFrom = -1
     disarm(track)
   }
@@ -363,13 +365,13 @@ export function createFistDetector(options: FistOptions = {}) {
   }
 
   /** Lock and go. A gap of lockGap is bridged with the last reading. One shot a thing: to shoot it again the hand
-   *  has to leave it or close. A shield still goes up as it always did: a palm on somebody is both. */
+   *  has to move on or close. A shield still goes up as it always did: a palm on somebody is both. */
   function lock(track: Track, t: number) {
     const seen = track.seen!
     if (t - track.t > cfg.lockGap) { track.lockFrom = -1; return }
     if (track.t === t) {
       const x = track.spot.x, y = track.spot.y, S = seen.S
-      if (track.spent && (seen.o < thresholds().closed || reach(track.spent, x, y, S, track.aspect) > 1.5 * cfg.lockReach)) track.spent = null
+      if (track.spent && (seen.o < thresholds().closed || Math.hypot(x - track.spent.x, y - track.spent.y) > cfg.lockLeave * S)) track.spent = null
       let on: Aim | null = null, best = cfg.lockReach * (track.lockFrom >= 0 ? 1.3 : 1)
       for (const target of options.targets?.() ?? []) {
         const d = reach(target, x, y, S, track.aspect)
@@ -377,7 +379,7 @@ export function createFistDetector(options: FistOptions = {}) {
       }
       const resting = track.speed === Infinity || track.speed * track.aspect / S <= cfg.lockSpeed
       if (on && resting && !track.spent && track.armedAt < 0 && seen.o >= cfg.lockOpen && (seen.blind || seen.tilt <= cfg.lockTilt) &&
-          seen.palm.y < cfg.raisedY && !options.receiver?.(track.aim)) {
+          seen.palm.y < cfg.lockY && !options.receiver?.(track.aim)) {
         if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = 0 }
         track.lockSeen++
         track.lockMiss = 0
@@ -389,7 +391,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const aim = track.lockOn!
     out.push({ type: 'burst', hand: track.side, tier: 'lance', charge: TIERS.lance.min, aim: { yaw: aim.yaw, pitch: aim.pitch }, t, by: 'lock' })
     track.burstAt = t
-    track.spent = aim
+    track.spent = { x: track.spot.x, y: track.spot.y }
     track.lockFrom = -1
     disarm(track)
   }
@@ -537,7 +539,7 @@ export function createFistDetector(options: FistOptions = {}) {
       if (track.giving || (gentle && t - track.lowAt >= cfg.giveWindow)) {
         const open = clamp((o - th.closed) / (th.full - th.closed), 0, 1)
         out.push({ type: 'give', hand: track.side, open, aim: track.aim, t })
-        track.spent = track.aim  // the hand that has just given does not then throw at whoever stands there
+        track.spent = { x: track.spot.x, y: track.spot.y }  // the hand that has just given does not then throw at whoever stands there
         if (open >= 1) disarm(track)
         return
       }

@@ -862,7 +862,7 @@ mkdir -p $R/base $R/jobs $B/lock $B/live; for d in $(find $R/jobs -mindepth 1 -m
 mkdir -p $J/gb $J/private/tmp $J/apps/Blender.app/Contents/MacOS {' '.join('$J/' + shlex.quote(p) for p in pads)}
 ln -s {BLENDER} $J/apps/Blender.app/Contents/MacOS/Blender
 # .dist-*: a half-finished build that came along once broke every other game's picture jobs
-(flock 8; rsync -a -@-1 --exclude='.dist-*' $B/live/ $R/base/ || [ $? = 24 ]
+(flock 8; rsync -a -@-1 --delete --exclude='.dist-*' $B/live/ $R/base/ || [ $? = 24 ]
 rsync -a --exclude=node_modules --exclude=/downloads --exclude=dist --exclude='.dist-*' {skip} $R/base/ $J/gb/
 cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done
 {link}) 8>$B/lock/base

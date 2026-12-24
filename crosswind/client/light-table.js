@@ -69,7 +69,10 @@ export const EDITS = {
     'post-8': { radius: 13, dir: [0, -.75, .66] },
     'post-5': { power: 500, radius: 11 },
     'window-23': { power: 45, radius: 9 },
-    'sconce-16': BESIDE, 'sconce-11': BESIDE
+    'sconce-16': BESIDE, 'sconce-11': BESIDE,
+    // The gallery is fought end to end in dark coats: the pendants at its two end walls burn hard,
+    // so that whoever stands in the middle of the room has a lit wall behind him.
+    'gallery-1': { power: 85 }, 'gallery-4': { power: 85 }, 'gallery-6': { power: 85 }
   },
   cape: {}
 }

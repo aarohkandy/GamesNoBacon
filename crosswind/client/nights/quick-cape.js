@@ -13,6 +13,7 @@ import { Bag, noise, stream, weatherRow } from './quick-kit.js'
 import { KIND, dice, flatWalls, litter } from './quick-street.js'
 import { perches } from '../nights.js'
 import { dayLife } from './quick-life.js'
+import { sailcloth } from './cloth.js'
 
 export const row = {
   fog: [0xb3c9de, 60, 480], sky: [0x3a68a8, 0xc6d9ea], key: [0xfff0d8, 3.2], rain: 0
@@ -837,6 +838,8 @@ export function build({ scene, b, boxes = [] }) {
   // every night's shown() has run; put back only if this night did it.
   const names = ['High pressure', 'Solis / barque alongside', 'Solis / steamer', ...[0, 1, 2, 3, 4, 5].map(i => 'Solis / sea mist ' + i)]
   let hidden = null
+  // A coat was lost against this dark stack.
+  sailcloth(group, 'cover on the south stack', [-27, 0, 7.45], 3, 2.1, Math.PI)
   return {
     group,
     shown(on) {

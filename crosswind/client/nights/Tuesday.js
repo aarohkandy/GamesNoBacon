@@ -286,11 +286,12 @@ export function build(ctx) {
   const drift = boats(group, ground)
   dust(group, ground, blot)
 
-  // Mist lying on the water, twelve low cards in one mesh.
-  const mist = ctx.card(1, 1, { color: 0xc9c4bc, opacity: .11, texture: blot })
+  // Mist lying on the water, twelve low cards in one mesh. Thin, and west of the avenue's long view:
+  // a guard down it stood in grey up to the knees against grey.
+  const mist = ctx.card(1, 1, { color: 0xc9c4bc, opacity: .06, texture: blot })
   mist.geometry.dispose()
   mist.geometry = mergeGeometries(Array.from({ length: 12 }, (_, i) => new THREE.PlaneGeometry(6 + rand() * 3, .75)
-    .translate((i % 3 - 1) * 4.6 + (rand() - .5) * 2, .36 + rand() * .12, 7 + i * 1.1)))
+    .translate((i % 3 - 1.3) * 4.6 + (rand() - .5) * 2, .36 + rand() * .12, 7 + i * 1.1)))
   mist.name = 'No. 9 / mist'
   group.add(mist)
 

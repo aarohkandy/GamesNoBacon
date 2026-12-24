@@ -2,7 +2,9 @@ import * as THREE from 'three'
 
 // Render the city from below the horizontal street plane. A vertical flip in
 // camera space restores handedness so all the normal backface rules still work.
-const sizes = { low: [320, 180, 12], medium: [640, 360, 30], high: [960, 540, 60] }
+// Width, height, drawings a second, and how many mip levels sharper to read: the wet street only ever
+// reads it blurred, so medium draws 480 wide and takes the same blur from less far down the chain.
+const sizes = { low: [320, 180, 12, 0], medium: [480, 270, 20, .415], high: [960, 540, 60, 0] }
 const groundFlip = new THREE.Matrix4().makeScale(1, -1, 1)
 const clip = new THREE.Vector4()
 const corner = new THREE.Vector4()
@@ -54,11 +56,13 @@ export function streetMirror(group, quality) {
     streetGlass: { value: target.texture },
     streetProjector: { value: projector },
     rainTime: { value: 0 },
-    mirrorValid: { value: 0 }
+    mirrorValid: { value: 0 },
+    mirrorSharper: { value: 0 }
   }
   let active = false, next = -1, before = -1, delay = 0
   function setQuality(q) {
-    const [width, height, fps] = sizes[q]
+    const [width, height, fps, sharper] = sizes[q]
+    uniforms.mirrorSharper.value = sharper
     target.setSize(width, height)
     delay = 1 / fps
     uniforms.mirrorValid.value = 0
@@ -116,6 +120,7 @@ const wetInputs = /* glsl */ `
   uniform sampler2D streetGround;
   uniform float rainTime;
   uniform float mirrorValid;
+  uniform float mirrorSharper;
   uniform float rainCoverage;
   uniform float flagStones;
   uniform float stoneCourse;
@@ -204,19 +209,19 @@ const wetReflection = /* glsl */ `
       texture2D(streetGrain, roadXZ.yx * .11 - rainTime * vec2(.019, .011)).r - texture2D(streetGrain, roadXZ.yx * .19 + rainTime * vec2(.013, .023)).r);
     // Drawn out in length, as moving water draws a lamp or a tram towards the eye.
     vec2 at = uvReflect + ripple * .034 + chop * vec2(.022, .03);
-    vec3 mirrored = textureLod(streetGlass, clamp(at, .001, .999), .8).rgb * .34
-      + textureLod(streetGlass, clamp(at + vec2(chop.x * .02, -.028), .001, .999), 1.3).rgb * .24
-      + textureLod(streetGlass, clamp(at + vec2(-chop.y * .016, .028), .001, .999), 1.3).rgb * .24
-      + textureLod(streetGlass, clamp(at + vec2(chop.x * .03, -.064), .001, .999), 2.).rgb * .18;
+    vec3 mirrored = textureLod(streetGlass, clamp(at, .001, .999), .8 - mirrorSharper).rgb * .34
+      + textureLod(streetGlass, clamp(at + vec2(chop.x * .02, -.028), .001, .999), 1.3 - mirrorSharper).rgb * .24
+      + textureLod(streetGlass, clamp(at + vec2(-chop.y * .016, .028), .001, .999), 1.3 - mirrorSharper).rgb * .24
+      + textureLod(streetGlass, clamp(at + vec2(chop.x * .03, -.064), .001, .999), 2. - mirrorSharper).rgb * .18;
     // Black water over dark stone gives back less than it gets, and less colour.
     mirrored = mix(vec3(dot(mirrored, vec3(.3, .55, .15))), mirrored, .78) * .82;
     outgoingLight = outgoingLight * (1. - sheen * .7) + mirrored * sheen;
   }
   if (gloss > .001) {
     vec2 st = uvReflect + micro * vec2(.05, .14);
-    vec3 streak = textureLod(streetGlass, clamp(st - vec2(0., .035), .001, .999), 2.3).rgb * .9
-      + textureLod(streetGlass, clamp(st, .001, .999), 1.8).rgb * 1.3
-      + textureLod(streetGlass, clamp(st + vec2(0., .055), .001, .999), 2.8).rgb * .8;
+    vec3 streak = textureLod(streetGlass, clamp(st - vec2(0., .035), .001, .999), 2.3 - mirrorSharper).rgb * .9
+      + textureLod(streetGlass, clamp(st, .001, .999), 1.8 - mirrorSharper).rgb * 1.3
+      + textureLod(streetGlass, clamp(st + vec2(0., .055), .001, .999), 2.8 - mirrorSharper).rgb * .8;
     outgoingLight += streak / 3. * gloss;
   }
   outgoingLight += vec3(.17,.22,.27) * dot(ripple, ripple) * puddle;
