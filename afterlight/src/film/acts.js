@@ -165,6 +165,7 @@ export async function equip(set, {renderer, quality}) {
 
 const within = (object, root) => { for (let o = object; o; o = o.parent) if (o === root) return true; return false; };
 
+/** @param {{camera:any, canvas?:any, lens:any, motion:any}} options */
 export function createActs({camera, lens, motion}) {
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   let time = 0;

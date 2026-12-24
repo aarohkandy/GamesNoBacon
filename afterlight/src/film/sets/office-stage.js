@@ -145,7 +145,7 @@ export async function stageOffice(kit, group, stage, models, name) {
       g.fillStyle = '#b9ab84'; g.fillRect(0, 0, w, h);
       words(g, 'LINES FROM THE WORKS', w * .05, h * .01, w * .9, h * .12);
       g.fillStyle = 'rgba(50,80,96,.55)'; g.fillRect(0, h * .84, w, h * .16);
-      const ends = [['PUMPS', .17, '#c8321c'], ['TOWER', .5, '#e8920c'], ['FERRIES', .83, '#1c6ab0']];
+      const ends = /** @type {[string, number, string][]} */ ([['PUMPS', .17, '#c8321c'], ['TOWER', .5, '#e8920c'], ['FERRIES', .83, '#1c6ab0']]);
       for (const [label, x, color] of ends) {
         g.strokeStyle = color; g.lineWidth = w * .016; g.shadowColor = color; g.shadowBlur = 18;
         g.beginPath(); g.moveTo(w / 2, h * .22); g.bezierCurveTo(w / 2, h * .45, w * x, h * .4, w * x, h * .66); g.stroke();
@@ -560,7 +560,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     // ---------- the lift cage with its chalked count ----------
     const CAGE = [-3.5, 0, 2.0];
     const cage = new T.Group();
-    cage.position.set(...CAGE);
+    cage.position.set(.../** @type {[number, number, number]} */ (CAGE));
     cage.rotation.y = 1.15;
     group.add(cage);
     const lattice = L.createBatch(kit);

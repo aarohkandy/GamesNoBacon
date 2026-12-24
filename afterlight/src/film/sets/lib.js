@@ -70,7 +70,7 @@ async function regrade(image, mean) {
   g.drawImage(image, 0, 0);
   const data = g.getImageData(0, 0, canvas.width, canvas.height), p = data.data;
   const linear = Float32Array.from({ length: 256 }, (_, i) => new T.Color().setRGB(i / 255, 0, 0, T.SRGBColorSpace).r);
-  const srgb = Uint8ClampedArray.from({ length: 4097 }, (_, i) => Math.round(255 * new T.Color(i / 4096, 0, 0).getRGB({}, T.SRGBColorSpace).r));
+  const srgb = Uint8ClampedArray.from({ length: 4097 }, (_, i) => Math.round(255 * new T.Color(i / 4096, 0, 0).getRGB(/** @type {any} */ ({}), T.SRGBColorSpace).r));
   // a 1k scan is tens of ms of this: in bands of 64k pixels, so it never takes a frame whole
   const bands = async each => {
     for (let from = 0; from < p.length; from += 262144) {
@@ -82,7 +82,7 @@ async function regrade(image, mean) {
   await bands((from, to) => { for (let i = from; i < to; i += 4) for (let k = 0; k < 3; k++) sum[k] += linear[p[i + k]]; });
   const average = sum.map(v => Math.max(v / (p.length / 4), 1e-4));
   const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
-  const flat = luma(...average);
+  const flat = luma(.../** @type {[number, number, number]} */ (average));
   await bands((from, to) => {
     for (let i = from; i < to; i += 4) {
       const shade = luma(linear[p[i]], linear[p[i + 1]], linear[p[i + 2]]) / flat;
@@ -327,7 +327,7 @@ export function pierced(width, height, depth, holes) {
 }
 
 // Window infill: recessed pane, timber frame and glazing bars. `lit` 0 = dark glass.
-export function windowUnit(batch, { x, y, w, h, z, lit = 0, frame = 'timber', tint = 0x6a6258, bars = [1, 1], matrix }) {
+export function windowUnit(batch, /** @type {{x:any, y:any, w:any, h:any, z:any, lit?:number, frame?:string, tint?:number, bars?:number[], matrix?:any}} */ { x, y, w, h, z, lit = 0, frame = 'timber', tint = 0x6a6258, bars = [1, 1], matrix }) {
   const put = (name, g, p, extra = {}) => {
     const local = new T.Matrix4().makeTranslation(p[0], p[1], p[2]);
     batch.add(name, g, { ...extra, matrix: matrix ? matrix.clone().multiply(local) : local });

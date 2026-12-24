@@ -16,7 +16,7 @@ const PATH = [[.1, -8.2], [-1.6, -11.6], [-1.9, -16], [.1, -20.5], [2.7, -24.6],
 const CAME = [[1.9, 8.4], [.1, 11.6], [-1.5, 16], [-1, 21], [1.4, 25.6], [2.6, 31]];
 /** where the moon hangs from anywhere: bearing and height in radians */
 const MOON = { night: [.105, .056], first: [.2, .042] };
-export const toward = ([yaw, up]) => V(Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up));
+export const toward = (/** @type {number[]} */ [yaw, up]) =>V(Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up));
 
 const NOISE = `float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -293,7 +293,8 @@ export function createBridge(kit, group, water) {
     return kit.own(m);
   };
   // the one who stands still is the one seen against the moon
-  const crossing = [['sil', 4.45, 0, 0], ['spare', 6.4, .18, .14], ['ines', 8.3, .15, -.14], ['teo', 9.9, .17, .1], ['oda', 11.6, .13, -.1], ['teo', HULLS + 1.5, 0, .12], ['ines', HULLS + 5.2, .14, -.1], ['spare', HULLS + 3.4, .14, .14]];
+  /** @type {[string, number, number, number][]} */
+  const crossing = [['sil', 4.45, 0, 0],['spare', 6.4, .18, .14], ['ines', 8.3, .15, -.14], ['teo', 9.9, .17, .1], ['oda', 11.6, .13, -.1], ['teo', HULLS + 1.5, 0, .12], ['ines', HULLS + 5.2, .14, -.1], ['spare', HULLS + 3.4, .14, .14]];
   const ready = Promise.all(crossing.map(([who, start, speed, x]) => createActor(/** @type {string} */ (who), { silhouette: true }).then(actor => {
     for (const mesh of actor.person.meshes) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(shade) : shade(mesh.material);
     actor.root.name = 'walk-on';

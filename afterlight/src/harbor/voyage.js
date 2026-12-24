@@ -63,7 +63,7 @@ function lanternGates(scene) {
   const chair = mergeGeometries([stick(.46,.05,.46,0,.22,0), stick(.46,.55,.05,0,.5,-.21),
     ...[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b]) => stick(.05,.44,.05,a*.2,0,b*.2))]);
   const crate = mergeGeometries([stick(.62,.36,.44,0,0,0), stick(.66,.04,.48,0,.19,0), stick(.66,.04,.48,0,-.14,0)]);
-  for (const [geo,x,z,turn] of [[chair,2.6,-11,.7],[crate,-4.4,-22,.3],[crate,3.8,-47,1.2],[chair,-2.2,-68,2.6],[crate,-7.5,-84,.9],[chair,8,-118,4],[crate,1.5,-134,2.1],[crate,-3,-176,.5]]) {
+  for (const [geo,x,z,turn] of /** @type {[T.BufferGeometry, number, number, number][]} */ ([[chair,2.6,-11,.7],[crate,-4.4,-22,.3],[crate,3.8,-47,1.2],[chair,-2.2,-68,2.6],[crate,-7.5,-84,.9],[chair,8,-118,4],[crate,1.5,-134,2.1],[crate,-3,-176,.5]])) {
     const mesh = new T.Mesh(geo,wood);
     mesh.position.set(x,0,z);
     mesh.rotation.set(.3,turn,.18);

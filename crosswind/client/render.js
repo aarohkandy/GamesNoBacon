@@ -3,6 +3,7 @@ import { mapId } from '../shared/arena.js'
 import { eyeHeight } from '../shared/physics.js'
 import { GEAR, shotSpread, recoil } from '../shared/gear.js'
 import { materialsReady, setScanQuality } from './materials.js'
+import { shadePlace } from './baked-places.js'
 import { createAvatar, createViewModel } from './models.js'
 import { loadHumans, sideOf } from './avatars.js'
 import { createEffects } from './effects.js'
@@ -95,6 +96,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     lights.configure(configureCapeLighting)
     await materialsReady()
   }
+  if (!storm) await shadePlace(scene, mapId, renderer) // Blackwater shades itself (storm-scene.js)
   progress(.3, 'calling the squads')
   await humans
   lights.complete(district)

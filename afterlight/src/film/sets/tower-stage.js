@@ -50,7 +50,7 @@ export async function stageTower(kit, group, stage, models, { radius, doorTurn }
   // ---------- three jacks, three coloured cords ----------
   const jacks = prop(b => {
     b.add('walnut', slab(.34, .1, .12, .02), { p: [0, .05, 0] });
-    for (const [i, cord] of [[-1, 'cordRed'], [0, 'cordGreen'], [1, 'tar']]) {
+    for (const [i, cord] of /** @type {[number, string][]} */ ([[-1, 'cordRed'], [0, 'cordGreen'], [1, 'tar']])) {
       b.add('brass', new T.TorusGeometry(.022, .007, 8, 18), { p: [i * .1, .103, 0], r: [PI / 2, 0, 0] });
       b.add('brass', cyl(.012, .012, .05, 10), { p: [i * .1, .125, 0] });
       b.add(cord, cyl(.017, .017, .05, 12), { p: [i * .1, .165, 0] });
@@ -150,7 +150,7 @@ export async function stageTower(kit, group, stage, models, { radius, doorTurn }
   // ---------- the fever ward's lamp across the bay ----------
   const far = [.6, .35, -11];
   const red = new T.Mesh(kit.own(new T.SphereGeometry(.16, 16, 12)), kit.basic('wardLamp', { color: new T.Color(7, .9, .4), fog: false }));
-  red.position.set(...far);
+  red.position.set(.../** @type {[number, number, number]} */ (far));
   group.add(red);
   stage.show(red, has('FEVER WARD'));
   card({ match: /^FEVER WARD/, text: () => 'FEVER WARD', style: 'enamel', w: 2.2, h: .5, p: [far[0], far[1] - .55, far[2]], glow: .5, px: 260 });

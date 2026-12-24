@@ -5,8 +5,9 @@
 //   press.progress(share)    the one line at the foot
 //   press.play(day?)         before a night (or a quick match): resolves when the page is folded away
 //   press.clipping(day, caption)  the same photograph, for the page between nights
+//   press.last(save)          Monday the 24th, after the morning: the week in seven lines; any key
 import { mapId } from '../shared/arena.js'
-import { MATCHES, loadSave } from '../shared/campaign.js'
+import { MATCHES, loadSave, verdict, changeText } from '../shared/campaign.js'
 import { storage } from './launcher-mode.js'
 
 const PAPERS = {
@@ -112,6 +113,39 @@ const PAPERS = {
   }
 }
 
+// The last paper of the week. A settled week has the trams out too, so it shares the won photograph.
+const LAST = {
+  won: { head: 'The trams run again', deck: 'Strike won. Blackwater goes back at the new rate', photo: 'last-won', caption: 'Tram 17 on Clock Avenue this morning.' },
+  settled: { head: 'Half the rise, eight hours', deck: 'The Committee accepts. Trams out this morning', photo: 'last-won', caption: 'Tram 17 on Clock Avenue this morning.' },
+  lost: { head: 'Back at the old rate', deck: 'Depot gates chained. No tram this morning', photo: 'last-lost', caption: 'Clock Avenue and the chained depot gate this morning.' }
+}
+
+// What a night was, from its record: [held, lost]. An old save may have no record.
+const HAPPENED = [
+  [n => n.wire ? 'The set sent from Clock Avenue.' : 'The street held; the set never sent.', n => n.tram ? 'The nine o\u2019clock tram went through.' : 'The avenue was cleared before nine.'],
+  [() => 'Square and Gallery held.', () => 'Square and Gallery taken.'],
+  [n => n.wire ? 'Our wire sent from a dark avenue.' : 'The dark avenue was taken.', () => 'The avenue was lost in the dark.'],
+  [() => 'The hired men\u2019s boat turned back.', () => 'The hired men came ashore.'],
+  [() => 'The strike fund is out of the bond.', n => n.burned ? 'The bond burned, the fund still theirs.' : 'The fund stays behind the iron door.'],
+  [() => 'The troop train held on the viaduct.', () => 'The troop train came down.'],
+  [n => n.wire ? 'Every kitchen heard the broadcast.' : 'The station taken, the set cold.', n => n.wire ? 'It went out once; the station was retaken.' : n.air ? 'The air went dead at sentence ' + n.air + '.' : 'The set never warmed.']
+]
+const number = (n, one, many) => n === 1 ? 'One ' + one : n + ' ' + many
+
+/** One line a night: { day, held, text }. Only what the record and the city's marks say. */
+export function weekLines(save) {
+  return MATCHES.map((match, i) => {
+    const held = !!save.won[i], record = save.nights?.[i] ?? {}, mate = record.mate
+    const parts = [HAPPENED[i][held ? 0 : 1](record)]
+    if (mate) parts.push(mate.name + (mate.falls >= 3 ? ' is in the infirmary.' : mate.falls ? ' came home cut.' : ' came home whole.'))
+    if (record.home) parts.push(number(record.home, 'soldier went home.', 'soldiers went home.'))
+    if (record.shot) parts.push(number(record.shot, 'was shot asking to go.', 'were shot asking to go.'))
+    const mark = save.changes?.findLast(c => c.match === i)
+    if (mark) parts.push(changeText(mark.id))
+    return { day: match.day, held, text: parts.join(' ') }
+  })
+}
+
 const picture = key => '/press/' + key + '.webp'
 const dom = typeof document !== 'undefined'
 const INK = [28, 25, 21], PAPER = [217, 208, 188]
@@ -149,6 +183,13 @@ const STYLE = `
 .fp.fold { opacity: 0; pointer-events: none }
 .fp.fold .fp-sheet { transform: translateY(42vh) rotateX(72deg) scale(.55) }
 @keyframes fp-in { from { opacity: 0 } }
+.fp-week { grid-column: 2 / -1; grid-row: span 2; margin: 0; padding: 0 0 0 1.1em; list-style: none; text-align: left; border-left: .05em solid #1c191566; display: flex; flex-direction: column; min-height: 0 }
+.fp-week li { font-size: 1.34em; line-height: 1.2; padding: .14em 0 .1em 1.5em; position: relative; border-top: .06em solid #1c191540; flex: 1 }
+.fp-week li::before { content: ''; position: absolute; left: 0; top: .34em; width: .8em; height: .8em; box-sizing: border-box; border: .13em solid #1c1915 }
+.fp-week li.held::before { background: #1c1915 }
+.fp-week b { display: block; font: 800 1.12em/1.1 var(--display, sans-serif); text-transform: uppercase; letter-spacing: .05em }
+.fp.flash::after { content: ''; position: absolute; inset: 0; background: #fff6e2; pointer-events: none; animation: fp-flash 1.1s cubic-bezier(.3,0,.4,1) both }
+@keyframes fp-flash { from { opacity: 1 } to { opacity: 0 } }
 .fp-clip { margin: 0 auto .8rem; width: min(100%, 22rem); padding: .5rem .5rem .35rem; background: #d7ceb9; color: #1c1915; box-shadow: 0 3px 10px #0008; transform: rotate(-.6deg) }
 .fp-clip canvas { display: block; width: 100%; aspect-ratio: 8 / 5 }
 .fp-clip figcaption { font: italic 400 .95rem/1.3 Baskerville, Georgia, serif; text-align: center; padding-top: .3rem }
@@ -156,7 +197,7 @@ const STYLE = `
 
 const images = new Map()
 function preload(key) {
-  if (!dom || !PAPERS[key]) return Promise.resolve(null)
+  if (!dom || !(PAPERS[key] || key.startsWith('last-'))) return Promise.resolve(null)
   if (!images.has(key)) images.set(key, new Promise(resolve => {
     const image = new Image()
     image.onload = () => resolve(image)
@@ -210,11 +251,9 @@ function dress() {
 const seen = new Set()
 let page = null
 
-// Builds the page and lays it over everything. `ready` settles once the photograph is on the paper.
-function open(key, note) {
-  drop()
+// Builds the page. `ready` settles once the photograph is on the paper (it must be in the document).
+function build(key, note) {
   dress()
-  seen.add(key)
   const paper = PAPERS[key]
   const root = make('div', 'fp'), sheet = make('div', 'fp-sheet')
   root.setAttribute('role', 'img')
@@ -242,7 +281,6 @@ function open(key, note) {
   foot.append(make('span', '', 'The presses are running'), line, said)
   sheet.append(mast, date, make('h2', 'fp-head', paper.head), make('p', 'fp-deck', paper.deck), body, foot)
   root.append(sheet)
-  document.body.append(root)
   let image = null
   const print = () => screen(canvas, image)
   addEventListener('resize', print)
@@ -251,7 +289,15 @@ function open(key, note) {
     print()
     return /** @type {Promise<void>} */ (new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   })
-  page = { root, fill, said, print, ready }
+  return { root, sheet, fill, said, print, ready }
+}
+
+// Lays the page over everything.
+function open(key, note) {
+  drop()
+  seen.add(key)
+  page = build(key, note)
+  document.body.append(page.root)
   return page
 }
 
@@ -269,6 +315,39 @@ function fold() {
   removeEventListener('resize', gone.print)
   gone.root.classList.add('fold')
   setTimeout(() => gone.root.remove(), 650)
+}
+
+// Monday the 24th: the photograph, and the week down the side.
+function buildLast(save) {
+  dress()
+  const paper = LAST[verdict(save)], lines = weekLines(save)
+  const root = make('div', 'fp flash'), sheet = make('div', 'fp-sheet')
+  root.setAttribute('role', 'img')
+  root.setAttribute('aria-label', 'The Blackwater Herald, Monday 24 November. ' + paper.head + '. ' + lines.map(l => l.day + (l.held ? ', held. ' : ', lost. ') + l.text).join(' '))
+  sheet.lang = 'en'
+  const mast = make('div', 'fp-mast')
+  mast.append(make('i', '', 'Strike\nedition'), make('b', '', 'The Blackwater Herald'), make('i', '', 'Price\nthree halfpence'))
+  const date = make('div', 'fp-date')
+  date.append(make('span', '', 'No. 14218'), make('span', '', 'Monday, 24 November 1947'), make('span', '', 'Blackwater & Cape Solis'))
+  const photo = make('figure', 'fp-photo'), canvas = make('canvas')
+  photo.append(canvas, make('figcaption', '', paper.caption))
+  const week = make('ul', 'fp-week')
+  for (const line of lines) {
+    const row = make('li', line.held ? 'held' : 'lost')
+    row.append(make('b', '', line.day + (line.held ? '  \u00b7  held' : '  \u00b7  lost')), document.createTextNode(line.text))
+    week.append(row)
+  }
+  const body = make('div', 'fp-body')
+  body.append(photo, week)
+  const foot = make('div', 'fp-foot')
+  foot.append(make('span', '', 'The week in Blackwater'), make('s'), make('span', '', 'Press any key'))
+  sheet.append(mast, date, make('h2', 'fp-head', paper.head), make('p', 'fp-deck', paper.deck), body, foot)
+  root.append(sheet)
+  let image = null
+  const print = () => screen(canvas, image)
+  addEventListener('resize', print)
+  preload(paper.photo).then(loaded => { image = loaded; print() })
+  return { root, print }
 }
 
 // The paper for whatever the street is being set for: the night a tram ride was taken to, else this
@@ -304,6 +383,12 @@ export const press = {
     if (booting) booting.fill.style.transform = 'scaleX(' + Math.min(1, share).toFixed(3) + ')'
   },
 
+  /** The sheet alone, for the getting-ready page: no keys, not counted as read. */
+  sheet(key) {
+    const { sheet, fill, said } = build(key, '')
+    return { sheet, fill, said }
+  },
+
   /** A night's page is shown once a visit. It stays a few seconds, or until a key or a click. */
   play(day) {
     const key = day ?? 'quick-' + mapId
@@ -337,6 +422,30 @@ export const press = {
         up.fill.style.transition = 'transform ' + HOLD + 'ms linear'
         up.fill.style.transform = 'scaleX(1)'
       })
+    }))
+  },
+
+  /** The paper that ends the week: up out of the photographer's flash, and it stays until a key. */
+  last(save) {
+    if (!dom) return Promise.resolve()
+    drop()
+    page = buildLast(save)
+    document.body.append(page.root)
+    page.print()
+    return /** @type {Promise<void>} */ (new Promise(resolve => {
+      const from = performance.now()
+      const turn = e => {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        // Deaf at first, so the key that ended the morning does not throw the paper away unread.
+        if (e.repeat || performance.now() - from < 1500) return
+        removeEventListener('keydown', turn, true)
+        removeEventListener('mousedown', turn, true)
+        fold()
+        resolve()
+      }
+      addEventListener('keydown', turn, true)
+      addEventListener('mousedown', turn, true)
     }))
   },
 

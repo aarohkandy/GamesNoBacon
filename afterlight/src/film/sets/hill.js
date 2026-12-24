@@ -130,7 +130,7 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
     root.position.set(0, 0, 0);
     hill.add(root);
     person.play('idle', { root: false, at: r() * 6 });
-    person.reach(hand, { position: V(side * hold[0], hold[1], hold[2]), curl: .85 }, 1);
+    person.reach(hand, /** @type {any} */ ({ position: V(side * hold[0], hold[1], hold[2]), curl: .85 }), 1);
     for (let k = 0; k < 40; k++) person.update(1 / 30);
     // coat, headwear, load: crowd.js. Two mattress rolls in the whole line, the others shoulder a sack.
     const mix = mixFor(i);

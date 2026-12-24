@@ -237,6 +237,20 @@
   "peak": 0.618,
   "similarity": 0.888
  },
+ "1e5b1f86": {
+  "who": "Iri",
+  "text": "Neri won't be coming down to the boat now.",
+  "seconds": 2.46,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Naria won't be coming down to the boat now.",
+  "wer": 0.1,
+  "letters": 0.954,
+  "mos": 3.995,
+  "pitch_hz": 204,
+  "peak": 0.442,
+  "similarity": 0.825
+ },
  "1ef81684": {
   "who": "Baker",
   "text": "There was a child. Tell me I did not frighten her.",
@@ -264,20 +278,6 @@
   "pitch_hz": 85,
   "peak": 0.672,
   "similarity": 0.891
- },
- "2746bf4b": {
-  "who": "Iri",
-  "text": "Don't throw it. Hold it, then let it out slowly.",
-  "seconds": 3.48,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "Don't throw it, hold it, then let it out slowly.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.299,
-  "pitch_hz": 204,
-  "peak": 0.602,
-  "similarity": 0.908
  },
  "27845c63": {
   "who": "Iri",
@@ -853,6 +853,20 @@
   "peak": 0.566,
   "similarity": null
  },
+ "6fbcff2e": {
+  "who": "Iri",
+  "text": "One window back there stayed dark.",
+  "seconds": 2.27,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "One window back there stayed dark.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.386,
+  "pitch_hz": 205,
+  "peak": 0.428,
+  "similarity": 0.867
+ },
  "731f11bb": {
   "who": "Iri",
   "text": "They have gone back in. For now.",
@@ -1146,6 +1160,20 @@
   "pitch_hz": 149,
   "peak": 0.64,
   "similarity": 0.905
+ },
+ "87b48ed3": {
+  "who": "Iri",
+  "text": "Sena won't be coming down to the boat now.",
+  "seconds": 2.59,
+  "take": "d0-2",
+  "takes": 6,
+  "heard": "Saina won't be coming down to the boat now.",
+  "wer": 0.1,
+  "letters": 0.954,
+  "mos": 4.317,
+  "pitch_hz": 173,
+  "peak": 0.659,
+  "similarity": 0.772
  },
  "8930cb9c": {
   "who": "Iri",
@@ -1833,6 +1861,20 @@
   "peak": 0.728,
   "similarity": null
  },
+ "d4750a51": {
+  "who": "Iri",
+  "text": "Toma won't be coming down to the boat now.",
+  "seconds": 2.39,
+  "take": "d0-2",
+  "takes": 6,
+  "heard": "Toma won't be coming down to the boat now.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.973,
+  "pitch_hz": 173,
+  "peak": 0.556,
+  "similarity": 0.757
+ },
  "d572050b": {
   "who": "Pia",
   "text": "Aren't we giving him any?",
@@ -1846,6 +1888,20 @@
   "pitch_hz": 380,
   "peak": 0.499,
   "similarity": 0.874
+ },
+ "d908ff1b": {
+  "who": "Iri",
+  "text": "Some windows back there stayed dark.",
+  "seconds": 2.51,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Some windows back there stayed dark.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.484,
+  "pitch_hz": 189,
+  "peak": 0.457,
+  "similarity": 0.84
  },
  "d9d8b27e": {
   "who": "Tram crew",
@@ -1959,6 +2015,20 @@
   "peak": 0.552,
   "similarity": 0.836
  },
+ "e6283e61": {
+  "who": "Iri",
+  "text": "Aurel won't be coming down to the boat now.",
+  "seconds": 2.56,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Aral won't be coming down to the boat now.",
+  "wer": 0.1,
+  "letters": 0.954,
+  "mos": 3.824,
+  "pitch_hz": 224,
+  "peak": 0.56,
+  "similarity": 0.849
+ },
  "e6328629": {
   "who": "Pia",
   "text": "You got all of them!",
@@ -1972,6 +2042,20 @@
   "pitch_hz": 314,
   "peak": 0.561,
   "similarity": 0.851
+ },
+ "e936d772": {
+  "who": "Iri",
+  "text": "Pia won't be coming down to the boat now.",
+  "seconds": 2.3,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Pia won't be coming down to the boat now.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.155,
+  "pitch_hz": 205,
+  "peak": 0.498,
+  "similarity": 0.834
  },
  "e9627369": {
   "who": "Neri",
@@ -2098,6 +2182,20 @@
   "pitch_hz": 126,
   "peak": 0.525,
   "similarity": 0.904
+ },
+ "f29b464c": {
+  "who": "Iri",
+  "text": "Lio won't be coming down to the boat now.",
+  "seconds": 2.54,
+  "take": "d0-1",
+  "takes": 6,
+  "heard": "Leo won't be coming down to the boat now.",
+  "wer": 0.1,
+  "letters": 0.968,
+  "mos": 4.256,
+  "pitch_hz": 173,
+  "peak": 0.516,
+  "similarity": 0.809
  },
  "f2c1a197": {
   "who": "Porter",
@@ -2252,5 +2350,19 @@
   "pitch_hz": 170,
   "peak": 0.537,
   "similarity": 0.921
+ },
+ "fef761b0": {
+  "who": "Iri",
+  "text": "Marek won't be coming down to the boat now.",
+  "seconds": 2.44,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Merrick won't be coming down to the boat now",
+  "wer": 0.1,
+  "letters": 0.912,
+  "mos": 3.913,
+  "pitch_hz": 174,
+  "peak": 0.537,
+  "similarity": 0.838
  }
 }

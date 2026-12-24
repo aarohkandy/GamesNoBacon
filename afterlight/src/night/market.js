@@ -224,7 +224,7 @@ function note(prefs, midi = 57) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.value = f * ratio;
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(gain, t + .006);
+    g.gain.linearRampToValueAtTime(gain, t + .02);
     g.gain.exponentialRampToValueAtTime(.001, t + life);
     o.connect(g).connect(tone);
     o.start(t);
@@ -235,7 +235,8 @@ function note(prefs, midi = 57) {
   knock.type = 'triangle';
   knock.frequency.setValueAtTime(130, t);
   knock.frequency.exponentialRampToValueAtTime(60, t + .05);
-  k.gain.setValueAtTime(.25, t);
+  k.gain.setValueAtTime(0, t);
+  k.gain.linearRampToValueAtTime(.25, t + .02);
   k.gain.exponentialRampToValueAtTime(.001, t + .09);
   knock.connect(k).connect(out);
   knock.start(t);

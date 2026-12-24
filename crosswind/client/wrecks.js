@@ -34,6 +34,10 @@ function canvasCanopy(lorry) {
     if (at.getZ(i) < -.92) at.setZ(i, -.96)
   }
   geometry.computeVertexNormals()
+  // Pressing it flat leaves faces of no area. A normal of no length is not-a-number on the glass, and one
+  // such pixel in the puddle mirror spreads down its mips into a patch of black dots on the road.
+  const normal = geometry.getAttribute('normal')
+  for (let i = 0; i < normal.count; i++) if (Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < .5) normal.setXYZ(i, 0, 1, 0)
   const material = cloth.material.clone()
   material.name = 'Lorry canopy'
   // The canvas fills the lower left of its sheet; stay inside it.

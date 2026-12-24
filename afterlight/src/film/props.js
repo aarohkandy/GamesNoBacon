@@ -160,7 +160,7 @@ function book(add, c, open) {
 
 // For a thing modelled hanging up: laid on its back instead, its top towards -z, `middle` the height that
 // ends up over the origin. Flat and short, it goes on the table and not on the floor in front of someone.
-const laid = (add, middle, lift, size = 1) => (name, geometry, { p = [0, 0, 0], r = null, ...rest } = {}) => {
+const laid = (add, middle, lift, size = 1) => (name, geometry, /** @type {{p?:number[], r?:number[], tint?:any}} */ { p = [0, 0, 0], r = null, ...rest } = {}) => {
   if (r) geometry.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(r[0], r[1], r[2])));
   add(name, geometry.translate(p[0], p[1], p[2]).rotateX(-PI / 2).translate(0, 0, middle).scale(size, size, size).translate(0, lift, 0), rest);
 };

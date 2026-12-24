@@ -367,9 +367,17 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     const base = new T.SphereGeometry(1, 8, 6), bp = base.attributes.position, bi = base.index.array, V = bp.count
     const position = [], normal = [], uv = [], colour = [], home = [], index = [], fruit = []
     const c = new T.Color(), v = new T.Vector3(), turn = new T.Euler()
-    const put = (x, y, z, r) => {
+    const put = (x, y, z, r0) => {
       const from = fruit.length*V
+      // Each fruit its own size (0.8 to 1.2), lifted so it still sits where it was put.
+      const r = r0*(.8 + .4*rand())
+      y += (r - r0)*.88
+      // Its own tone: a few darker, the rest deeper or paler, some yellower, some redder.
       c.set([0xd8690c, 0xe2740e, 0xc85a08, 0xcc6410, 0xd88a18][rand()*5 | 0])
+      c.multiplyScalar(rand() < .15 ? .72 : .9 + .2*rand())
+      c.g *= .9 + .25*rand()
+      // Its own glow when lit: a quarter more or less than the next.
+      const gain = .875 + .25*rand()
       turn.set(rand()*3, rand()*6, 0)
       const squat = .86 + rand()*.1
       for (let i = 0; i < V; i++) {
@@ -383,7 +391,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       for (const i of bi) index.push(from + i)
       // The stretch nearest the barrow is awake from the start: the first thing to look at.
       const awake = Math.hypot(x - 21.2, z - 8.6) < 1.55 ? 1 : 0
-      fruit.push({ x, y, z, awake, glow: awake, shown: -1 })
+      fruit.push({ x, y, z, r, gain, awake, glow: awake, shown: -1 })
     }
     const clear = (x, z) => Math.hypot(x - 18.5, z - 5.5) > .8 && Math.hypot(x - 21.9, z - 6.1) > .8
     const taken = []
@@ -430,6 +438,14 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     const g = new T.BufferGeometry()
     for (const [name, data, n] of /** @type {[string, number[], number][]} */ ([['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', colour, 3], ['home', home, 2]])) g.setAttribute(name, new T.Float32BufferAttribute(data, n))
     g.setAttribute('wake', new T.BufferAttribute(new Float32Array(fruit.length*V), 1))
+    // Per fruit: its glow gain, and how much it sits against others (touching fruit are darker there).
+    const shade = new Float32Array(fruit.length*V*2)
+    fruit.forEach((f, i) => {
+      let touch = 0
+      for (const o of fruit) if (o !== f && (f.x - o.x)**2 + (f.y - o.y)**2 + (f.z - o.z)**2 < (f.r + o.r)**2*1.2) touch++
+      for (let k = 0; k < V; k++) { shade[(i*V + k)*2] = f.gain; shade[(i*V + k)*2 + 1] = Math.min(1, touch/3) }
+    })
+    g.setAttribute('fruitShade', new T.BufferAttribute(shade, 2))
     g.setIndex(index)
     const peel = noise(128, 128, () => 205 + 50*rand() - (rand() < .08 ? 70 : 0))
     peel.repeat.set(3, 2)
@@ -439,20 +455,23 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       before.call(material, shader, renderer)
       shader.uniforms.fruitFeet = feet
       // Fruit parts round your feet and drifts back behind you.
-      shader.vertexShader = 'attribute vec2 home; attribute float wake; uniform vec2 fruitFeet; varying float vWake, vUp, vStem;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      shader.vertexShader = 'attribute vec2 home; attribute float wake; attribute vec2 fruitShade; uniform vec2 fruitFeet; varying float vWake, vUp, vStem, vGain, vContact;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vec2 away = home - fruitFeet;
         float near = length(away);
         transformed.xz += away / max(near, .001) * .35 * (1. - smoothstep(.3, 1., near)) * step(position.y, .5);
-        vWake = wake; vUp = normal.y; vStem = uv.y;`)
+        vWake = wake; vUp = normal.y; vStem = uv.y; vGain = fruitShade.x; vContact = fruitShade.y;`)
       // Lit from inside: brightest through the top, a darker dimpled underside.
-      shader.fragmentShader = 'varying float vWake, vUp, vStem;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
-        float dimple = .62 + .76*grimeNoise(vec2(lampPos.x + lampPos.y, lampPos.z - lampPos.y)*95.);
+      shader.fragmentShader = 'varying float vWake, vUp, vStem, vGain, vContact;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float dimple = .81 + .38*grimeNoise(vec2(lampPos.x + lampPos.y, lampPos.z - lampPos.y)*95.);
         float thick = .25 + .75*pow(clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 1.5);
-        outgoingLight += vec3(1., .11, .001) * vWake * dimple*dimple * thick * (.16 + .78*smoothstep(-.6, .9, vUp));
+        outgoingLight += vec3(1., .11, .001) * vWake * vGain * dimple*dimple * thick * (.16 + .78*smoothstep(-.6, .9, vUp));
         // asleep it is still orange under a blue sky, not brown
         outgoingLight += vec3(.075, .019, 0.) * (1. - vWake) * dimple * (.4 + thick*.6);
         // the stalk's scar
         outgoingLight *= 1. - .55*smoothstep(.93, .98, vStem);
+        // darker towards the underside and where the fruit touches others
+        float under = smoothstep(.2, -.8, vUp);
+        outgoingLight *= 1. - .42*under - .3*vContact*(.35 + .65*under);
         #include <opaque_fragment>`)
     }
     material.customProgramCacheKey = () => key + '-fruit'

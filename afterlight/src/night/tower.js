@@ -78,7 +78,7 @@ async function warm(ctx, set) {
  * on(0..1); it is put back as the set had it at the end.
  */
 function airLamp(ctx, shop, set) {
-  let glass = null, light = null;
+  let /** @type {any} */ glass = null, /** @type {any} */ light = null;
   set.data.group.traverse(o => {
     if (o.isMesh && o.material?.name === 'onAir') glass = o.material;
     if (o.isPointLight && o.color.r > .5 && o.color.g < .1) light = o;
@@ -358,7 +358,7 @@ function herRoom(ctx) {
     table.position.set(.2, DESK + .05, -.5);
     table.updateMatrixWorld();
     const idle = idleClock(ctx);
-    let drag = null, dragged = false, plugged = 0, finish = () => {};
+    let drag = null, dragged = false, plugged = 0, /** @type {(value?:any) => void} */ finish = () => {};
     const all = new Promise(resolve => { finish = resolve; });
 
     const wake = line => {

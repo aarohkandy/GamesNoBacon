@@ -51,7 +51,7 @@ export function evacuation(kit, parent, models, r) {
   // the flame has a material of its own, so that it can go out
   const fire = new T.Color(0xffb060).multiplyScalar(5);
   const flameMesh = new T.Mesh(kit.own(new T.SphereGeometry(.022, 10, 8)), kit.own(new T.MeshBasicMaterial({ color: fire.clone() })));
-  flameMesh.position.set(...flame);
+  flameMesh.position.set(.../** @type {[number, number, number]} */ (flame));
   flameMesh.scale.y = 2.1;
   parent.add(flameMesh);
   for (const [cx, cz, turn] of CHAIRS) still.model(models.painted_wooden_chair_01, { p: [cx, -.3, cz], r: [0, turn, 0] });

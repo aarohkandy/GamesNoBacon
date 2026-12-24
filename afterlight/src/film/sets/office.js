@@ -110,7 +110,7 @@ export default async function office(kit, name = 'office') {
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
   const shade = kit.materials.greenGlass;
 
-  const { book, ...marks } = anchors;
+  const { book, ...marks } = /** @type {Record<string, any>} */ (anchors);
   if (aisle) {
     marks.overdue = { p: aisle.overdue.toArray(), yaw: -PI / 2 };
     marks.gap = { p: aisle.gap.toArray(), yaw: PI / 2 };
@@ -448,7 +448,7 @@ function desk(kit, batch, group, r, lamp, black) {
   // The same lamp off the papers: warm from below, on the visitor and on whoever leans in.
   const bounce = new T.PointLight(0xffd090, black ? .9 : 2, black ? 3 : 4.5, 2);
   // in her office it sits under the shade on her side, so one cheek and the chin are always drawn
-  bounce.position.set(...(black ? [lx + .12, DESK + .42, lz - .2] : [lx + .25, DESK + .6, lz + .45]));
+  bounce.position.set(.../** @type {[number, number, number]} */ (black ? [lx + .12, DESK + .42, lz - .2] : [lx + .25, DESK + .6, lz + .45]));
   group.add(bounce);
   lamp({ p: [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
 

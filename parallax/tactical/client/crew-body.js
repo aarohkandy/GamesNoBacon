@@ -401,7 +401,9 @@ function oneDraw(tool, key) {
 const v = () => new THREE.Vector3()
 const from = v(), to = v(), want = v(), local = v()
 const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
-const UP = v().set(0, 1, 0)
+const UP = v().set(0, 1, 0), SIDE = v().set(1, 0, 0)
+// How far each kind tips into its stride (radians); .38 unless said.
+const LEAN = { stripped: .52, visor: .24, snuffer: .26, thrower: .3 }
 const dealt = {}
 /** Who stands in the street now, and when each was last dealt. @type {Record<string, { here: number, last: number }>} */
 const about = {}
@@ -435,6 +437,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
   const who = enters(roam && deal >= 0 && look.deal === undefined ? deal1(look.pool || []) : look.who)
   if (!loaded) return standIn(kind, tool, who)
+  // Where in the stride this one starts, so two who set off together are never in step.
+  const beat = deals * .618 % 1
   dressWorn()
   const person = kit.createPerson(who)
   const root = person.root, model = person.model
@@ -646,17 +650,56 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     }
   }
 
-  // pose: { speed, drop (metres), spine, head, armR:[upper,lower], armL, legs:[thigh,calf], wR, wL, body, hands, fist }
+  // In a hurry: arms bent at the elbow and pumping against the legs, the trunk tipped forward and turning with
+  // each step. The beat is read off the feet, so it holds with any captured walk at any speed.
+  let hurried = 0
+  const sideways = v()
+  function hurry(h) {
+    const ahead = name => root.worldToLocal(at(bone(name), from)).z
+    // 1: the left foot is out in front, -1: the right.
+    const step = THREE.MathUtils.clamp((ahead('L Foot') - ahead('R Foot')) / .55, -1, 1)
+    sideways.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world))
+    const lean = h * ((LEAN[kind] ?? .38) + .06 * Math.abs(step))
+    spin(bone('Spine1'), sideways, lean * .55)
+    spin(bone('Spine2'), sideways, lean * .45)
+    spin(bone('Spine2'), UP, .17 * step * h)
+    // The head stays on where they are going.
+    spin(bone('Neck'), sideways, -lean * .6)
+    spin(bone('Neck'), UP, -.13 * step * h)
+    for (const [side, sign] of /** @type {[string, number][]} */ ([['L', 1], ['R', -1]])) {
+      // 1: this arm is forward, with the other side's leg.
+      const forward = -sign * step
+      const upper = bone(side + ' UpperArm'), fore = bone(side + ' Forearm')
+      // Both hands on the sledge: the grip stays and rides the step.
+      if (look.tool === 'hammer') spin(upper, sideways, (.07 - .14 * Math.abs(step)) * h)
+      // A pole or a lamp is carried steady, only nudged by the step.
+      else if (side === 'R' && (look.tool === 'snuffer' || look.tool === 'lantern')) spin(upper, sideways, -.2 * forward * h)
+      else {
+        const a = -.1 + .7 * forward, b = a + 1.4 + .3 * forward
+        point(upper, fore, [sign * .25, -Math.cos(a), Math.sin(a)], h)
+        point(fore, bone(side + ' Hand'), [-sign * .22 * Math.max(0, forward), -Math.cos(b), Math.sin(b)], h)
+        if (!tool || side === 'L') curl(side, .7 * h)
+      }
+    }
+    // What the right hand carries swings with it (holdTool).
+    body.swing = h * step * (look.tool === 'hammer' ? 0 : look.tool === 'snuffer' || look.tool === 'lantern' ? .2 : .75)
+  }
+
+  // pose: { speed, hurry, drop (metres), spine, head, armR:[upper,lower], armL, legs:[thigh,calf], wR, wL, body, hands, fist }
   function apply(pose, dt) {
     // Past fifteen metres nobody can tell that the bones move every other frame.
     if (camera && roam && (odd = !odd) && seen.distanceTo(root.position) > 15) { owed += dt; return }
     dt += owed
     owed = 0
-    const drop = pose.drop || 0, speed = pose.speed || 0
+    hurried += ((pose.hurry ? 1 : 0) - hurried) * Math.min(1, dt * 7)
+    if (hurried < .01) hurried = body.swing = 0
+    // A stoop that was posed for standing gives way to the lean of the stride.
+    const drop = (pose.drop || 0) * (1 - hurried), speed = pose.speed || 0
     // Walking and running are captured; the clip keeps step with how fast the game moves them.
-    const next = drop > .3 ? 'idle' : speed > 1.4 ? 'run' : speed > .15 ? (look.slow || speed < .95 ? 'walk_slow' : 'walk') : 'idle'
+    // The captured run is made for 3 m/s: any slower and it floats or slides, so below 2.4 they stride out instead.
+    const next = drop > .3 ? 'idle' : speed > 2.4 ? 'run' : speed > 1.35 ? 'walk_fast' : speed > .15 ? (look.slow || speed < .95 ? 'walk_slow' : 'walk') : 'idle'
     stagger -= dt
-    if (next !== gait && stagger <= 0) person.play(gait = next, { fade: .25 })
+    if (next !== gait && stagger <= 0) person.play(gait = next, { fade: .25, at: beat * 1.1 })
 
     // The head turned hard aside is the arm going over the eyes (the arm itself is in the pose); then a stagger.
     const shielding = !!(pose.head && pose.head[0] < -.5 && drop < .3)
@@ -680,7 +723,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     if (e.mouth) morph('JawOpen', e.mouth)
     root.updateMatrixWorld(true)
 
-    const weight = pose.body || 0
+    const weight = (pose.body || 0) * (1 - hurried)
     if (pose.spine) {
       point(bone('Spine1'), bone('Spine2'), pose.spine, weight)
       point(bone('Spine2'), bone('Neck'), pose.spine, weight)
@@ -740,6 +783,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       reach('L', bone('Head'), -.13, .1, .15, pose.wL ?? 1, .7, -.12, .75)
       point(bone('L Hand'), hands.L[2][0], [-.9, .1, -.4], pose.wL ?? 1)
     }
+    if (hurried && !shielding && !pose.hands) hurry(hurried)
     if (pose.hands) {
       // Cupped, palms up, the fingers toward each other, so the two make one bowl.
       for (const [side, sign, w] of /** @type {[string, number, number][]} */ ([['R', 1, pose.wR ?? 1], ['L', -1, pose.wL ?? 1]])) {
@@ -815,12 +859,13 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   }
   const grip = (out, side) => at(hands[side.toUpperCase()][2][0], out)
   const hand = out => at(bone('R Hand'), out).lerp(at(hands.R[2][0], local), .8)
-  return {
-    group: root, person, who, whos: [who], tool, hand, cup, grip, apply, expression, fallback: false, leave, head: out => at(bone('Head'), out),
+  const body = {
+    group: root, person, who, whos: [who], tool, swing: 0, hand, cup, grip, apply, expression, fallback: false, leave, head: out => at(bone('Head'), out),
     fade(opacity) { root.visible = opacity > .4 },
     // Kit geometry and materials are shared and stay; only what was made for this body goes.
     dispose() { present(who).here--; person.dispose(); for (const geometry of made) geometry.dispose() }
   }
+  return body
 }
 
 // Three neighbours under one wet tarpaulin: one body to the crew, three to the eye. Two hold its corners,
@@ -909,8 +954,9 @@ export function holdTool(body, dir, ease = 1) {
   body.hand(local)
   body.group.worldToLocal(local)
   body.tool.position.copy(local)
-  q.setFromUnitVectors(UP, want.fromArray(dir).normalize())
-  body.tool.quaternion.slerp(q, ease)
+  // Swung about the body's sideways axis with the arm that holds it, and then it may not lag behind.
+  q.setFromUnitVectors(UP, want.fromArray(dir).normalize().applyAxisAngle(SIDE, -(body.swing || 0)))
+  body.tool.quaternion.slerp(q, body.swing ? Math.max(ease, .7) : ease)
 }
 
 

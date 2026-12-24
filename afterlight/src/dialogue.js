@@ -56,8 +56,9 @@ export class DialogueTrack {
       clearTimeout(this.#watchdog);
       const {audio, level} = this.#clip;
       if (level) {
-        level(0, .015);
-        setTimeout(() => { if (stamp === this.#stamp) audio.pause(); }, 25);
+        // 20 ms is the shortest change the ear does not hear as a click; the timer waits out the audio clock's lag.
+        level(0, .02);
+        setTimeout(() => { if (stamp === this.#stamp) audio.pause(); }, 60);
       } else audio.pause();
       this.#activity(false);
     } else this.#play();
@@ -81,7 +82,7 @@ export class DialogueTrack {
     }, Math.ceil(this.remaining * 1000) + 5000);
     arm(this.#clip.audio.currentTime || 0);
     // a resume within the 25 ms of a pause: the element never stopped, so no 'playing' comes
-    if (this.#clip.level && this.#clip.audio.paused === false) this.#clip.level(this.#volume, .008);
+    if (this.#clip.level && this.#clip.audio.paused === false) this.#clip.level(this.#volume, .02);
     this.#clip.audio.play().catch(error => {
       if (stamp !== this.#stamp) return;
       this.stop();
@@ -98,7 +99,7 @@ export class DialogueTrack {
     const audio = this.#create('./assets/voices/' + id + '.m4a');
     const level = this.#wire(audio);
     this.#clip = {audio,duration,level};
-    if (level) audio.onplaying = () => { if (this.#clip?.audio === audio && !this.#paused) level(this.#volume, .008); };
+    if (level) audio.onplaying = () => { if (this.#clip?.audio === audio && !this.#paused) level(this.#volume, .02); };
     else audio.volume = this.#volume;
     audio.onended = () => { if (this.#clip?.audio === audio) this.stop(); };
     audio.onerror = () => {
@@ -119,8 +120,8 @@ export class DialogueTrack {
     audio.onended = audio.onerror = audio.onplaying = null;
     const release = () => { audio.pause(); audio.removeAttribute('src'); audio.load(); };
     if (level && !audio.paused && !audio.ended) {
-      level(0, .015);
-      setTimeout(release, 25);
+      level(0, .02);
+      setTimeout(release, 60);
     } else release();
     this.#activity(false);
   }

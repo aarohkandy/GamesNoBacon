@@ -53,6 +53,16 @@ test('the windup is readable: at least 1.2 s from its sound to the blow, longer 
   }
 })
 
+test('only those on the way to you hurry: not at the windup, not once stopped', () => {
+  const crew = one('prybar')
+  const [m] = crew.members()
+  for (let i = 0; i < 300 && !m.speed; i++) run(crew, 1 / 30)
+  assert.ok(m.speed > 0 && m.pose.hurry)
+  shoot(crew, 'spark', m.x, m.z)
+  run(crew, .5)
+  assert.equal(m.pose.hurry, false)
+})
+
 test('visor: a spark rings off the mask, a lance stops him', () => {
   const crew = one('visor')
   assert.equal(shoot(crew, 'spark', -3, 22), 0)

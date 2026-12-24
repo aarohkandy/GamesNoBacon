@@ -122,7 +122,8 @@ export function createSigning(scene,options) {
     if (event.key==='1' && hand.mode==='survey') pickUp(true);
     else if (event.key==='2' && hand.mode==='survey') finish('refuse');
     else if (event.key==='Backspace' && hand.mode!=='survey') putBack(true);
-    else if (event.code==='Space' && hand.mode==='writing' && !event.target.closest('button')) {
+    // only the buttons on screen keep Space: just after the click, the hidden "Pick up the pen" still has the focus
+    else if (event.code==='Space' && hand.mode==='writing' && !event.target.closest('.auth-toolbar button')) {
       focusAfter=true; hand.hold(true);
     } else if (event.key==='Enter' && !event.target.closest('button')) {
       if (hand.mode==='survey') pickUp(true);

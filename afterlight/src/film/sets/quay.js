@@ -165,8 +165,8 @@ export default async function quay(kit) {
   if (ferryLamps[0]?.light) { ferryLamps[0].light.intensity *= 2.4; ferryLamps[0].power *= 2.4; }
   // Light that is only baked (hidden, so it costs nothing per frame): the far wall lamp, the skiff's lamp,
   // and what the lit windows of the Quince throw onto her deck.
-  for (const [p, color, power] of [[[-4.6, 2.8, -19], 0xffc084, 14], [[6.25, -.44, -10.6], 0xffc084, 9],
-    [[-4.6, 1.9, -27.7], 0xffc890, 2.5], [[-2.9, 1.9, -27.7], 0xffc890, 2.5], [[-1.0, 1.9, -27.7], 0xffc890, 2.5], [[-1.7, 4.1, -28.2], 0xffc890, 3]]) {
+  for (const [p, color, power] of /** @type {[[number, number, number], number, number][]} */ ([[[-4.6, 2.8, -19], 0xffc084, 14], [[6.25, -.44, -10.6], 0xffc084, 9],
+    [[-4.6, 1.9, -27.7], 0xffc890, 2.5], [[-2.9, 1.9, -27.7], 0xffc890, 2.5], [[-1.0, 1.9, -27.7], 0xffc890, 2.5], [[-1.7, 4.1, -28.2], 0xffc890, 3]])) {
     const spill = new T.PointLight(color, power, 9, 2);
     spill.position.set(...p);
     spill.visible = false;
@@ -191,7 +191,7 @@ export default async function quay(kit) {
   // The clock on its tower off the quay head: what is left of the night, red on white.
   const clock = addClockTower(kit, group, { at: [6.5, WATER - .6, -34], turn: -.42, height: 14 });
   // the second thing seen: its face burns red-white over the boat
-  group.traverse(o => { if (o.name === 'clock-face') { o.material.emissive.set(0xffa090); o.material.emissiveIntensity = 1.7; o.material.fog = false; } });
+  group.traverse((/** @type {any} */ o) => { if (o.name === 'clock-face') { o.material.emissive.set(0xffa090); o.material.emissiveIntensity = 1.7; o.material.fog = false; } });
   L.blockers(kit, group, [
     [1, 8, 38, -5.75, 4, -6], // warehouse fronts
     [9.6, 2.4, 3.7, -5.2, 2, -29.9], // saloon of the Quince

@@ -78,7 +78,7 @@ function glide(param, value, now, time) {
   const v = param.value;
   param.cancelScheduledValues(now);
   param.setValueAtTime(v, now);
-  param.linearRampToValueAtTime(value, now + Math.max(.01, time));
+  param.linearRampToValueAtTime(value, now + Math.max(.02, time));
 }
 
 function impulse(ctx, {rt, pre, damp}) {
@@ -302,11 +302,17 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     source.buffer = data;
     source.playbackRate.value = (o.rate ?? 1) * between(.94, 1.06);
     const chain = place({...o, gain: (o.gain ?? 1) * between(.85, 1.15)});
-    source.connect(chain.input);
+    // A take starts and ends from silence: its wave may begin or stop partway through a cycle.
+    const length = SPRITES[name][1], begin = ctx.currentTime + (o.delay ?? 0), span = length / source.playbackRate.value;
+    const fade = Math.min(.02, span / 3), edge = gain(0);
+    edge.gain.setValueAtTime(0, begin);
+    edge.gain.linearRampToValueAtTime(1, begin + fade);
+    edge.gain.setValueAtTime(1, begin + span - fade);
+    edge.gain.linearRampToValueAtTime(0, begin + span);
+    source.connect(edge).connect(chain.input);
     voices++;
-    source.onended = () => { voices--; source.disconnect(); chain.nodes.forEach(n => n.disconnect()); };
-    const length = SPRITES[name][1];
-    source.start(ctx.currentTime + (o.delay ?? 0), take(name) * length, length);
+    source.onended = () => { voices--; source.disconnect(); edge.disconnect(); chain.nodes.forEach(n => n.disconnect()); };
+    source.start(begin, take(name) * length, length);
     return source;
   }
 

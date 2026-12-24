@@ -331,7 +331,7 @@ export class Soundscape {
     tone.frequency.setValueAtTime(from, at);
     tone.frequency.exponentialRampToValueAtTime(to, at + decay);
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + .004);
+    gain.gain.linearRampToValueAtTime(level, at + .02);
     gain.gain.exponentialRampToValueAtTime(.00001, at + decay);
     tone.connect(gain).connect(this.#buses.effects);
     tone.start(at);
@@ -469,8 +469,10 @@ export class Soundscape {
       // Alternate the pressure on successive strokes of the same mechanism.
       source.playbackRate.value = [1, .968, 1.021, .986][this.#variation++ % 4];
     }
+    // Starts from silence: a sample may begin partway through its wave.
     const gain = ctx.createGain();
-    gain.gain.value = FOLEY[name];
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(FOLEY[name], ctx.currentTime + .02);
     source.connect(gain).connect(this.#buses.effects);
     source.start();
     source.onended = () => {
@@ -531,9 +533,9 @@ export class Soundscape {
     const gain = ctx.createGain();
     // First contact, a little skip, then the pen lifts clear of the page.
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(peak, now + .006);
-    gain.gain.linearRampToValueAtTime(peak * .45, now + .031);
-    gain.gain.linearRampToValueAtTime(peak * .78, now + .047);
+    gain.gain.linearRampToValueAtTime(peak, now + .02);
+    gain.gain.linearRampToValueAtTime(peak * .45, now + .05);
+    gain.gain.linearRampToValueAtTime(peak * .78, now + .07);
     gain.gain.linearRampToValueAtTime(0, end);
     source.connect(gain).connect(this.#buses.effects);
     source.onended = () => {
@@ -570,7 +572,7 @@ export class Soundscape {
         tone.frequency.setValueAtTime(pitch(note) * ratio, begin);
         tone.frequency.exponentialRampToValueAtTime(pitch(end) * ratio, finish);
         gain.gain.setValueAtTime(0, begin);
-        gain.gain.linearRampToValueAtTime(level * [1, .19, .055][index] * this.#levels.effects, begin + .009);
+        gain.gain.linearRampToValueAtTime(level * [1, .19, .055][index] * this.#levels.effects, begin + .02);
         gain.gain.exponentialRampToValueAtTime(.00001, finish);
         tone.connect(gain).connect(panner);
         tone.start(begin);

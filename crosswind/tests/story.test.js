@@ -87,7 +87,7 @@ test('the morning is 20 to 30 seconds, can be skipped after 2, and the letter fi
   assert.ok(times.at(-1) + 1.5 <= MORNING.length, 'the signature is not left up long enough')
   // Room for each recorded line (the longest of the two endings) before the next one starts.
   for (const [i, long] of [3.3, 2.1, 2.5].entries()) assert.ok(times[i + 1] - times[i] >= Math.min(long, 2.4), 'line ' + (i + 1) + ' is cut off')
-  for (const shots of [MORNING.won, MORNING.lost]) {
+  for (const shots of [MORNING.won, MORNING.settled, MORNING.lost]) {
     assert.ok(shots.length >= 3 && shots.length <= 4)
     for (const [i, shot] of shots.entries()) {
       const long = (shots[i + 1]?.t ?? MORNING.length) - shot.t

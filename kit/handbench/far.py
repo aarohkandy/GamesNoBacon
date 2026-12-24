@@ -115,7 +115,8 @@ def judge(videos, path):
 if __name__ == '__main__':
     if sys.argv[1] == 'post':
         hb = sys.argv[2]
-        clips = sorted(os.path.basename(p)[:-5] for p in glob.glob(f'{hb}/truth/far-*.json'))
+        clips = sorted(c for c in (os.path.basename(p)[:-5] for p in glob.glob(f'{hb}/truth/far-*.json'))
+                       if len(glob.glob(f'{hb}/frames/{c}/*.png')) >= len(json.load(open(f'{hb}/truth/{c}.json'))['frames']))
         with Pool(min(10, len(clips))) as pool:
             pool.map(post, [(hb, c) for c in clips])
     else:

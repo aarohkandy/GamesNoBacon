@@ -81,24 +81,34 @@ export function flight(shot, eye, k, [length, drift], out) {
 
 // ---- Monday morning -------------------------------------------------------------------------------
 // Four photographs, cut together. t: when the shot is on; from → to and at → then move slowly.
-const WIDE = { t: 0, from: [3.4, 5.6, 31.5], to: [2.6, 5.2, 28.5], at: [-.4, 9.5, -36], fov: 46 }
+// sun: where the low sun stands for that picture, so that whoever it is of has it on the face.
+const WIDE = { t: 0, from: [2.6, 3.6, 2], to: [2.2, 3.4, -.5], at: [-.6, 5, -34], fov: 52, sun: [14, 30, 34] }
+const PASS = { t: 5, from: [-4.6, 1.5, 4.6], to: [-4.3, 1.55, 3.8], at: [.3, 2.1, -6], then: [.2, 2, -2], fov: 52, sun: [-12, 30, 34] }
+const UP = { t: 14.8, from: [3.1, 2.3, 21.7], to: [3.2, 4.4, 21.8], at: [-.8, 2.6, 10], then: [.4, 10, -30], fov: 52, sun: [10, 30, 34] }
 export const MORNING = {
   won: [
     WIDE,
-    { t: 5, from: [-6.6, 1.25, 6], to: [-6.3, 1.3, 7.2], at: [1, 2.6, -10], then: [1.2, 2.5, -3], fov: 46 },
-    { t: 10, from: [6.4, 1.7, 27.6], to: [5.8, 1.7, 27], at: [-1.6, 1.9, 16], fov: 50 },
-    { t: 14.8, from: [-3.6, 2.6, 30], to: [-3.3, 3.3, 30.4], at: [.4, 7.5, -20], then: [.2, 10.5, -30], fov: 46 }
+    PASS,
+    { t: 10, from: [3.1, 1.6, 21.7], to: [2.7, 1.6, 21.6], at: [-.3, 1.75, 16], fov: 52, sun: [10, 30, 34] },
+    UP
+  ],
+  // The same street, and three men who are not taken back: they stand by while the car comes in.
+  settled: [
+    WIDE,
+    PASS,
+    { t: 10, from: [-.2, 1.55, 22], to: [0, 1.5, 21.5], at: [1.7, 1.5, 14], fov: 50, sun: [8, 30, 34] },
+    UP
   ],
   lost: [
-    WIDE,
-    { t: 5, from: [6.4, 1.6, 28], to: [5.6, 1.6, 27.2], at: [-2, 1.4, 20], fov: 50 },
-    { t: 10, from: [1.6, 1.5, 8], to: [2.4, 1.5, 6.8], at: [9, 1.3, -.4], fov: 42 },
-    { t: 14.8, from: [-1.5, 2.2, 22], to: [-2.2, 2.5, 21], at: [-8.6, 4.6, 17], fov: 44 }
+    { ...WIDE, from: [-1.5, 3.4, 13], to: [-1, 3.2, 10.5], at: [2.6, 3.4, -20] },
+    { t: 5, from: [1.9, 1.5, 16.6], to: [1.4, 1.35, 17.6], at: [-1.2, .95, 21.8], fov: 48, sun: [8, 30, -20] },
+    { t: 10, from: [2.2, 1.6, 6.6], to: [3.2, 1.5, 5.2], at: [9, 1.2, .2], fov: 44, sun: [-10, 34, 18] },
+    { t: 14.8, from: [-3.4, 1.8, 20.6], to: [-3.9, 2, 19.6], at: [-8.6, 3.6, 15.6], fov: 46, sun: [20, 30, 24] }
   ],
-  length: 25.5,
+  length: 24.6,
   // When each line of the letter appears, then the name under it. The recorded lines (sound plays
   // one on each 'letter' cue) are at most 3.3, 2.1 and 2.5 s long.
-  letter: [15.2, 18.8, 21.2, 23.8],
+  letter: [14.9, 18.3, 20.6, 23.1],
   skip: 2
 }
 
@@ -107,27 +117,44 @@ export const tramAt = t => lerp(-17.5, 12.6, smooth(clamp((t - 2) / 17, 0, 1)))
 
 // The people of the morning, as the match draws people: side, spot, facing, and what they do.
 // walk: [to x, to z, from second, seconds]. wave: the second a hand goes up. home: eyes on the road.
+const RIDERS = [
+  // On the platforms, carried along (z is measured from the tram's middle).
+  { side: 'a', at: [-1.25, 5], yaw: -1.57, ride: true, lift: .42, wave: 7 },
+  { side: 'a', at: [1.25, 4.4], yaw: 1.57, ride: true, lift: .42, wave: 12 }
+]
 export const CAST = {
   won: [
-    { side: 'a', at: [-.9, 21.7], yaw: 0, walk: [-5.2, 21.8, 12, 3.4], wave: 17 },
-    { side: 'a', at: [1.1, 21.6], yaw: 0, walk: [4.8, 21.4, 13, 3], wave: 18.5 },
-    { side: 'a', at: [-5.9, 12.2], yaw: -1.9, wave: 10.8 },
-    { side: 'a', at: [6.9, 19.7], yaw: 1.2, wave: 13.5 },
-    { side: 'a', at: [-6, -2.4], yaw: -1.5, wave: 7 },
-    { side: 'a', at: [5.9, 4.6], yaw: 1.75 },
-    { side: 'a', at: [6.3, 25.4], yaw: .35 },
-    // Riding on the platforms, carried along (z is measured from the tram's middle).
-    { side: 'a', at: [-1.25, 5], yaw: -1.57, ride: true, lift: .42, wave: 9 },
-    { side: 'a', at: [1.25, 4.4], yaw: 1.57, ride: true, lift: .42 }
+    // Along the rails as the car passes.
+    { side: 'a', at: [-3.1, -1.4], yaw: -1.9, wave: 6.4 },
+    { side: 'a', at: [-3, 2.5], yaw: -1.3, wave: 7.8 },
+    { side: 'a', at: [3, -2.6], yaw: 1.9, wave: 7.2 },
+    // At the stop, turned to whoever is looking.
+    { side: 'a', at: [1.9, 19], yaw: 2.5, wave: 11 },
+    { side: 'a', at: [-1.9, 19.4], yaw: -2.6, wave: 11.8 },
+    { side: 'a', at: [.3, 19.9], yaw: 3.1, wave: 12.5 },
+    { side: 'a', at: [2.5, 16.4], yaw: 1.9, wave: 13 },
+    { side: 'a', at: [-2.1, 16], yaw: -1.8, wave: 10.6 },
+    ...RIDERS
+  ],
+  settled: [
+    { side: 'a', at: [-3.1, -1.4], yaw: -1.9, wave: 6.4 },
+    { side: 'a', at: [3, -2.6], yaw: 1.9 },
+    { side: 'a', at: [-2.1, 17.2], yaw: -1.8, wave: 12 },
+    // Not taken back.
+    { side: 'a', at: [1.55, 18.4], yaw: 3, home: true },
+    { side: 'a', at: [2.55, 17.6], yaw: 2.75, home: true },
+    { side: 'a', at: [1.9, 16.2], yaw: -3, home: true },
+    RIDERS[0]
   ],
   lost: [
-    { side: 'a', at: [-1.2, 21.7], yaw: Math.PI, crouch: true },
-    { side: 'a', at: [.7, 21], yaw: 2.6, walk: [.9, 19, 8.4, 6], home: true },
-    { side: 'a', at: [-5.6, 21.6], yaw: -2.2, crouch: true },
+    { side: 'a', at: [-1.2, 21.6], yaw: .15, crouch: true },
+    { side: 'a', at: [.3, 21.5], yaw: -.35, crouch: true },
+    { side: 'a', at: [-2.3, 21.7], yaw: .5, home: true },
+    { side: 'a', at: [-.4, 20], yaw: 0, walk: [-.4, 9, 6.5, 9], home: true },
     { side: 'a', at: [-5.6, 9.4], yaw: 3.14, walk: [-5.4, 16.4, 2, 16], home: true },
     { side: 'b', at: [7.95, -.15], yaw: -1.57, work: true },
     { side: 'b', at: [6.6, 2.3], yaw: .6 },
-    { side: 'a', at: [-7.4, 15.4], yaw: -1.57, home: true }
+    { side: 'a', at: [-7.3, 15.3], yaw: 1.9, home: true }
   ]
 }
 
@@ -238,18 +265,18 @@ function close() {
 // ---- the morning ----------------------------------------------------------------------------------
 const mix = (a, b, x) => a.map((n, i) => lerp(n, b[i], x))
 function morningPose(m) {
-  const shots = MORNING[m.won ? 'won' : 'lost']
+  const shots = MORNING[m.verdict]
   let i = shots.length - 1
   while (i && shots[i].t > m.t) i--
   const shot = shots[i], end = shots[i + 1]?.t ?? MORNING.length
   const x = still() ? 0 : clamp((m.t - shot.t) / (end - shot.t), 0, 1)
   out.position.fromArray(mix(shot.from, shot.to, x))
   const to = angles(out.position, shot.then ? mix(shot.at, shot.then, smooth(x)) : shot.at)
-  return Object.assign(out, { yaw: to.yaw, pitch: to.pitch, fov: shot.fov, shot: i })
+  return Object.assign(out, { yaw: to.yaw, pitch: to.pitch, fov: shot.fov, shot: i, sun: shot.sun })
 }
 
 function people(m) {
-  return CAST[m.won ? 'won' : 'lost'].map((c, i) => {
+  return CAST[m.verdict].map((c, i) => {
     const p = m.players[i] ??= { id: 101 + i, name: '', team: c.side, gun: 'pulse', hp: 100, armor: 0, alive: true, grounded: true, reload: 0, lastShot: -9, pitch: 0 }
     let [x, z] = c.at, vx = 0, vz = 0, yaw = c.yaw
     if (c.walk) {
@@ -306,6 +333,26 @@ function raise(group, amount, wag) {
   }
 }
 
+// Head down: the neck swung forward. Aimed, not added, so it is the same however often it is asked.
+const necks = new WeakMap()
+function bow(group) {
+  let bones = necks.get(group)
+  if (!bones) {
+    bones = []
+    group.traverse(o => {
+      if (o.isBone && /Neck(_\d+)?$/.test(o.name)) {
+        const head = o.children.find(c => c.isBone)
+        if (head) bones.push([o, head])
+      }
+    })
+    necks.set(group, bones)
+  }
+  for (const [neck, head] of bones) {
+    want.set(-Math.sin(group.rotation.y) * .75, .66, -Math.cos(group.rotation.y) * .75)
+    point(neck, head, 1)
+  }
+}
+
 function finish() {
   const m = run.morning
   if (!m) return
@@ -349,8 +396,9 @@ export const story = {
     if (mapId !== 'storm' || save.morning || run.morning || !run.staged) return done()
     const week = storage()
     storeSave(week, { ...loadSave(week), morning: true })
-    const won = verdict(save) !== 'lost'
-    run.morning = { t: 0, won, settled: verdict(save) === 'settled', done, mask: save.maskByMap?.storm || 0, lines: ending(save), players: [], typed: 0, shot: 0 }
+    const judged = verdict(save), won = judged !== 'lost'
+    run.morning = { t: 0, verdict: judged, won, settled: judged === 'settled', done, mask: (save.maskByMap?.storm || 0) & ~8,   // the avenue's fuses (bit 8) are back in by morning
+      lines: ending(save), players: [], typed: 0, shot: 0 }
     setNight('Morning')
     dress()
     words([], 'story-letter')
@@ -371,13 +419,14 @@ export const story = {
     const game = {
       map: 'storm', phase: 'buy', mode: 'solo', round: 1, time: m.t, remaining: 10, players: people(m), events: [], feed: [], ledger: [],
       device: null, reason: '', winner: null, score: { a: 0, b: 0 }, city: { mask: m.mask, pending: 0 },
-      tram: { shift: 0, moving: false, activatedBy: null }, morning: { t: m.t, won: m.won, tram: m.won ? tramAt(m.t) : null }
+      tram: { shift: 0, moving: false, activatedBy: null }, morning: null
     }
     const pose = morningPose(m)
+    game.morning = { t: m.t, won: m.won, tram: m.won ? tramAt(m.t) : null, sun: pose.sun }
     m.shot = pose.shot
     typed(m)
     // A short rise from black into the first picture, and into each cut after it.
-    const shots = MORNING[m.won ? 'won' : 'lost']
+    const shots = MORNING[m.verdict]
     if (dip) dip.style.opacity = String(clamp(1 - (m.t - shots[pose.shot].t) / (pose.shot ? .35 : 1.4), 0, 1))
     const view = {
       id: -1, team: 'a', alive: false, fall: null, x: pose.position.x, y: 0, z: pose.position.z, yaw: pose.yaw, pitch: pose.pitch,
@@ -425,7 +474,7 @@ export const story = {
   after(avatars) {
     const m = run.morning
     if (!m) return
-    for (const [i, c] of CAST[m.won ? 'won' : 'lost'].entries()) {
+    for (const [i, c] of CAST[m.verdict].entries()) {
       const group = avatars[i]?.group
       if (!group?.visible) continue
       const gun = group.getObjectByName('period/' + m.players[i].gun)
@@ -433,6 +482,7 @@ export const story = {
         gun.visible = false
         hidden.add(gun)
       }
+      if (c.home && !c.walk) bow(group)
       const k = c.wave == null ? -1 : m.t - c.wave
       if (k > 0 && k < 3.4) raise(group, smooth(clamp(Math.min(k / .5, (3.4 - k) / .7), 0, 1)), .28 * Math.sin(k * 6))
     }

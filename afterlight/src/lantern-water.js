@@ -46,7 +46,7 @@ const water = {
     }`,
 };
 
-export function mountLanternWater(screen, {quality = 'high', motion = true, held = () => 0} = {}) {
+export function mountLanternWater(screen, /** @type {{quality?:string, motion?:any, held?:() => number}} */ {quality = 'high', motion = true, held = () => 0} = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'lantern-water';
   canvas.setAttribute('aria-hidden', 'true');

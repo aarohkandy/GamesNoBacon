@@ -153,13 +153,13 @@ export function createStage(kit, group) {
       return object;
     },
     /** A merged prop built with a batch, in its own group so it can come and go. */
-    prop(build, { p, r, ids, shadows = true, turn = false } = {}) {
+    prop(build, /** @type {{p?:number[], r?:number[], ids?:any, shadows?:boolean, turn?:boolean}} */ { p, r, ids, shadows = true, turn = false } = {}) {
       const batch = L.createBatch(kit), own = new T.Group();
       own.name = 'prop';
       build(batch);
       batch.build(own, { shadows });
-      if (p) own.position.set(...p);
-      if (r) own.rotation.set(...r);
+      if (p) own.position.set(.../** @type {[number, number, number]} */ (p));
+      if (r) own.rotation.set(.../** @type {[number, number, number]} */ (r));
       group.add(own);
       if (ids) stage.show(own, ids);
       if (turn) turning.push(own);
@@ -185,7 +185,7 @@ export function createStage(kit, group) {
         ...(glow ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: glow } : {}),
       }));
       const mesh = new T.Mesh(kit.own(geometry ?? new T.PlaneGeometry(w, h)), material);
-      mesh.position.set(...p);
+      mesh.position.set(.../** @type {[number, number, number]} */ (p));
       mesh.rotation.set(r[0], r[1], r[2], 'YXZ');
       mesh.receiveShadow = true;
       mesh.raycast = () => {};
@@ -225,7 +225,7 @@ export function createStage(kit, group) {
       return mesh;
     },
     /** A walk-on of the shared cast. Head height becomes the anchor `name`. */
-    async person(name, who, { p, yaw = 0, clip = 'idle_2', ids = null, size = 1, at = .3, holding = null, grip = undefined, hand = 'right', anchor = true } = {}) {
+    async person(name, who, /** @type {{p?:number[], yaw?:number, clip?:string, ids?:any, size?:number, at?:number, holding?:any, grip?:any, hand?:string, anchor?:boolean}} */ { p, yaw = 0, clip = 'idle_2', ids = null, size = 1, at = .3, holding = null, grip = undefined, hand = 'right', anchor = true } = {}) {
       const actor = await createActor(who, { lite: true }).catch(error => (console.warn('Afterlight walk-on missing', who, error), null));
       const height = (clip.startsWith('sit') ? 1.2 : clip.startsWith('crouch') ? 1 : 1.6) * size;
       if (anchor) stage.at(name, [p[0], p[1] + height, p[2]], yaw, undefined, undefined);

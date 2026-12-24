@@ -56,7 +56,7 @@ export function makeClockFace(kit, radius) {
 
 export function addClockTower(kit, group, { at, turn = 0, height = 10 }) {
   const tower = new T.Group();
-  tower.position.set(...at);
+  tower.position.set(.../** @type {[number, number, number]} */ (at));
   tower.rotation.y = turn;
   const batch = L.createBatch(kit);
   const { box, cyl } = L;

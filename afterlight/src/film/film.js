@@ -1350,7 +1350,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      jumpQueue(['lane'], stage('lane', ['mara'])).then(set => {
+      jumpQueue(['lane'], within([['lane', ['mara']]], stage('lane', ['mara']))).then(set => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara'], '');

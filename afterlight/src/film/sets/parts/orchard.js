@@ -36,7 +36,7 @@ export function orchardAfloat(kit, parent, models, r) {
     const add = (g, m, y, s) => {
       const mesh = new T.Mesh(g, m);
       mesh.position.y = y;
-      if (s) mesh.scale.set(...s);
+      if (s) mesh.scale.set(.../** @type {[number, number, number]} */ (s));
       mesh.raycast = () => {};
       jar.add(mesh);
     };

@@ -88,7 +88,7 @@ async function first() {
   await page.goto(base + '?arena=storm&ready=1')
   await page.locator('#first-start').waitFor({ timeout: 30000 })
   const texts = []
-  for (const at of [4, 30]) {
+  for (const at of [4, 30, 48]) {
     await page.waitForTimeout(at * 1000 - (Date.now() - t0))
     if (!await page.locator('#first-start').count()) break
     texts.push(await page.evaluate(() => document.querySelector('#first-start .fs-count')?.textContent))

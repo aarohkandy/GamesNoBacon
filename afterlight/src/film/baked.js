@@ -8,6 +8,12 @@ import * as T from 'three';
 import { precompile, prefilter } from './sets/lib.js';
 import { steady } from './stand-ins.js';
 
+// Which places wear their bake. false switches one off; {lamp, sky, people} are its strengths over the baked ones.
+export const BAKED = {
+  quay: true, lane: true, kitchen: true, stairs: true, deck: true, wheelhouse: true, memory: true,
+  sump: true, office: true, vault: true, ward: true, heights: true, tower: true, market: true,
+};
+
 const MARK = 2.001; // light.decay that tells the shader "my diffuse is already in the lightmap"
 
 // three's own light loop, except baked lamps add specular only to lightmapped surfaces. The point lamps come either
@@ -140,8 +146,10 @@ export async function loadBake(url) {
   }
 }
 
-export async function applyBake(set, url, renderer, files = loadBake(url)) {
-  const loaded = await files;
+export async function applyBake(set, url, renderer, files) {
+  const place = BAKED[url.split('/').filter(Boolean).pop()];
+  if (!place || set.bake) return set.bake ?? null; // switched off, or createSet has dressed it already
+  const loaded = await (files ?? loadBake(url));
   if (!loaded) return null; // the set keeps its live lighting
   const { bake, packed, ao, lamp, sky } = loaded;
   const maps = [ao, lamp, sky].filter(Boolean);
@@ -250,7 +258,7 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   const { min, max, res, sh } = bake.probes ?? { min: [0, 0, 0], max: [1, 1, 1], res: [2, 2, 2], sh: '' };
   const grid = new Float32Array(Uint8Array.from(atob(sh), c => c.charCodeAt(0)).buffer);
   // strength of each part, per set (sets.json "lamp"/"sky"/"people") and adjustable live: set.bake.gain.sky = 2
-  const gain = { lamp: bake.config.lamp ?? 1, sky: bake.config.sky ?? 1, people: bake.config.people ?? 1 };
+  const gain = { lamp: bake.config.lamp ?? 1, sky: bake.config.sky ?? 1, people: bake.config.people ?? 1, ...(typeof place === 'object' ? place : null) };
   const ahead = new T.Vector3();
   const cell = [0, 0, 0], frac = [0, 0, 0];
   function fill(point, lamp, skyLevel) {

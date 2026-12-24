@@ -97,8 +97,8 @@ function createMark({id, y, label}, seed, own) {
     g.lineWidth = bit.width;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(...bit.a);
-    g.lineTo(...bit.b);
+    g.moveTo(.../** @type {[number, number]} */ (bit.a));
+    g.lineTo(.../** @type {[number, number]} */ (bit.b));
     g.stroke();
     // the grain of the paint shows through the lead
     g.globalCompositeOperation = 'destination-out';

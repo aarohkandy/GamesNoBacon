@@ -240,9 +240,9 @@ function createTags(root) {
         .multiplyScalar(wisp ? .55 : 1.1 + Math.random() * 1.6)
       velocity.y += wisp ? .2 : .6
       particles.push({
-        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .82 : .9, age: 0,
+        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .55 : .9, age: 0,
         life: wisp ? .5 + Math.random() * .3 : .2 + Math.random() * .18,
-        size: wisp ? .31 : .024
+        size: wisp ? .24 : .024
       })
     }
   }

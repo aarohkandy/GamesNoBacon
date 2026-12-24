@@ -112,7 +112,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   desk.add('timber', slab(.76, .58, .2, .025), { p: [0, 1.22, -.11], tint: 0x9a8570 });
   desk.add('bakelite', slab(.68, .5, .02, .008), { p: [0, 1.22, -.006] });
   for (const x of [-.3, .3]) desk.add('timber', slab(.06, .95, .14, .012), { p: [x, .475, -.11] });
-  const jacks = [['pumps', -.21], ['tower', 0], ['ferries', .21]];
+  const jacks = /** @type {[string, number][]} */ ([['pumps', -.21], ['tower', 0], ['ferries', .21]]);
   for (const [, x] of jacks) {
     desk.add('brass', new T.TorusGeometry(.036, .011, 10, 24), { p: [x, 1.19, .012] });
     desk.add('iron', new T.CircleGeometry(.028, 20), { p: [x, 1.19, .008] });
@@ -150,7 +150,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   group.add(N);
   const bank = L.createBatch(kit);
   bank.add('girder', cyl(.07, .07, .92, 16), { p: [0, .42, -.06], r: [0, 0, PI / 2], tint: 0xc8c0b4 });
-  const valves = [['VAULT', -.31, 'plate'], ['GARDEN', 0, 'greenPaint'], ['', .31, 'plate']];
+  const valves = /** @type {[string, number, string][]} */ ([['VAULT', -.31, 'plate'], ['GARDEN', 0, 'greenPaint'], ['', .31, 'plate']]);
   for (const [, x, paint] of valves) {
     bank.add('girder', cyl(.035, .035, .86, 12), { p: [x, .83, -.06] });
     bank.add(paint, new T.TorusGeometry(.095, .016, 10, 30), { p: [x, .86, .02] });
@@ -226,6 +226,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
 
   // ---------- the bench: what each scene lays on it ----------
   const top = B.y + .001;
+  /** @returns {[number, number, number]} */
   const on = (dx, dz, dy = 0) => [B.x + dx, top + dy, B.z + dz];
   // Mum's lantern and the child's light
   prop(b => handLantern(b, on(.12, .06), 1.05), ['pump-pilot', 'pump-ninety', 'little', 'pump-pit', 'spire-reserve']);
@@ -235,7 +236,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   stage.at('lantern', on(.41, -.02, .1), 0, undefined, ['pump-almanac']);
   // turned over, so the foot shows its scratches
   const foot = new T.Group();
-  foot.position.set(...on(.14, .08, .1));
+  foot.position.set(.../** @type {[number, number, number]} */ (on(.14, .08, .1)));
   foot.rotation.set(-PI / 2 - .5, -.34, 0, 'YXZ');
   group.add(foot);
   const laid = L.createBatch(kit);
@@ -245,7 +246,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   card({ match: /^BRASS FOOT/, w: .15, h: .15, px: 2600, p: [0, -.103, 0], r: [PI / 2, 0, 0], parent: foot, geometry: new T.CircleGeometry(.074, 32), style: 'brass', draw: (g, w, h) => {
     g.strokeStyle = 'rgba(60,42,16,.55)'; g.lineWidth = 3;
     for (const k of [.46, .3]) { g.beginPath(); g.arc(w / 2, h / 2, w * k, 0, 7); g.stroke(); }
-    const scratch = pts => { for (const [dx, color, width] of [[3, '#f4e2ac', 5], [0, '#241604', 8]]) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * w + dx, y * h + dx)); g.stroke(); } };
+    const scratch = pts => { for (const [dx, color, width] of /** @type {[number, string, number][]} */ ([[3, '#f4e2ac', 5], [0, '#241604', 8]])) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * w + dx, y * h + dx)); g.stroke(); } };
     scratch([[.2, .68], [.23, .34], [.33, .53], [.42, .31], [.45, .66]]);   // M, crooked
     scratch([[.53, .36], [.79, .31]]); scratch([[.665, .34], [.645, .68]]); // T
   } });

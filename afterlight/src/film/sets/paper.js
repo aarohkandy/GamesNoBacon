@@ -144,7 +144,7 @@ export const DESIGNS = {
     print(g, face, 130, 424, 360, 400);
     // someone has scratched her eyes out, with a nail: thin torn lines, the paper's pale fibre showing
     g.lineCap = 'round';
-    for (const [color, width, dy] of [['rgba(55,35,20,.8)', 3.2, 2], ['rgba(222,208,176,.9)', 1.5, 0]]) {
+    for (const [color, width, dy] of /** @type {[string, number, number][]} */ ([['rgba(55,35,20,.8)', 3.2, 2], ['rgba(222,208,176,.9)', 1.5, 0]])) {
       g.strokeStyle = color; g.lineWidth = width;
       for (const x of [279, 341]) for (let i = 0; i < 6; i++) {
         g.beginPath(); g.moveTo(x - 24, 566 + i * 4 + dy + (i % 2) * 7); g.lineTo(x + 24, 582 - i * 4 + dy - (i % 3) * 5); g.stroke();

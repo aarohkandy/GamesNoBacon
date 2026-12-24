@@ -200,9 +200,9 @@ export function stormLamp(kit, batch, p, { unit = .105, kind, lit = true, hung =
       batch.build = build;
     };
   }
-  const seed = hash(...p);
+  const seed = hash(.../** @type {[number, number, number]} */ (p));
   const bins = lantern({ kind: kind ?? MIX[seed % MIX.length], seed, lit, hung, lean, foot: foot && foot / unit });
-  place(kit, bins, p, unit, (seed % 628) / 100, batch.base);
+  place(kit, bins, /** @type {[number, number, number]} */ (p), unit, (seed % 628) / 100, batch.base);
   for (const name of Object.keys(held)) held[name].push(...bins[name]);
 }
 

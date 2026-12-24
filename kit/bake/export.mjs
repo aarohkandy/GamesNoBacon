@@ -17,26 +17,48 @@ const loaders = {
     import { createSet } from '/src/film/sets/index.js';
     window.build = async name => {
       const renderer = new T.WebGLRenderer();
-      return createSet(name, { renderer, quality: 'medium' });
+      return createSet(name, { renderer, quality: 'medium', bake: false }); // never dump a set that already wears a bake
     };`,
-  // Parallax: a set is a map (ridge = the city, cape = the ship). The night rig and the scenery, as render.js builds
-  // them. The unshadowed rim light is fill and stays out.
+  // Parallax: a set is a campaign place (places.js). The scenery as render.js builds it with that place's lamps up.
+  // Lamps light the bake by their bounce only (direct stays live); the sky is plain white, so sky.webp is how much
+  // of it each surface sees. Only the scenery root is baked: baked.js walks the same tree.
   parallax: `
     import * as T from 'three';
-    import { setNight } from '/tactical/client/night.js';
+    import { setNight, emergency } from '/tactical/client/night.js';
     import { createScenery } from '/tactical/client/scenery.js';
-    import { activateMap, bounds } from '/tactical/shared/arena.js';
+    import { setLampMask, lamps } from '/tactical/client/blackout-light.js';
+    import { MOODS } from '/tactical/client/blackout-moods.js';
+    import { PLACES } from '/tactical/client/places.js';
+    import { activateMap } from '/tactical/shared/arena.js';
+    import { unbakeable } from '/tactical/client/baked.js';
     window.build = async name => {
-      activateMap(name);
+      const place = PLACES.find(p => p.id === name), city = place.map === 'ridge';
+      activateMap(place.map);
       const renderer = new T.WebGLRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera();
-      setNight(scene, renderer, name === 'ridge');
-      const scenery = createScenery(scene, name, 'medium');
-      scenery.update?.(0, camera, false);
-      await new Promise(done => setTimeout(done, 8000)); // canvas and image textures arrive
+      camera.position.set(place.spawn.x, 1.55, place.spawn.z);
+      setNight(scene, renderer, city);
+      const scenery = createScenery(scene, place.map, 'medium');
+      scenery.update(0, camera, false);
+      setLampMask(place);
+      scene.userData.deck?.show(place.id, false);
+      for (let i = 1; i < 4; i++) scenery.update(i / 30, camera, false);
+      await new Promise(done => setTimeout(done, 8000)); // canvas and image textures, props
+      scenery.update(1, camera, false);
       scene.updateMatrixWorld(true);
-      for (const l of scene.children.filter(o => o.isDirectionalLight && !o.castShadow)) scene.remove(l);
-      const { minX, maxX, minZ, maxZ } = bounds;
-      return { group: scene, practicals: [], walk: { floorY: 0, polygon: [[minX, minZ], [maxX, maxZ]] }, anchors: {} };
+      const group = scene.getObjectByName('Arena scenery');
+      group.traverse(o => { if (o.isMesh && unbakeable(o)) o.visible = false; });
+      const mood = MOODS[place.id], linear = c => new T.Color(c).toArray();
+      const point = (p, color, intensity) => ({ type: 'PointLight', color, intensity, distance: 0, p, to: null, shadow: true, group: 'lamp' });
+      const lights = lamps.filter(l => l.lit).map(l => point([l.x, l.y - .1, l.z], l.color.toArray(), 200 * l.power));
+      if (!city) lights.push(...emergency.map(([x, y, z, warm]) => point([x, y - .3, z], linear(warm ? 0xffd3a0 : 0xffc084), 100 * (mood.dim ?? 1))));
+      if (mood.key) lights.push(point([mood.key.at[0], mood.key.at[1] - .3, mood.key.at[2]], linear(mood.key.colour), mood.key.power));
+      if (mood.spot) lights.push({ type: 'SpotLight', color: linear(mood.spot.colour), intensity: mood.spot.intensity, distance: 0,
+        p: mood.spot.at, to: mood.spot.to, angle: mood.spot.angle ?? 1.1, penumbra: mood.spot.penumbra ?? .6, shadow: true, group: 'lamp' });
+      lights.push({ type: 'HemisphereLight', color: [1, 1, 1], ground: [.25, .25, .25], intensity: Math.PI, p: [0, 10, 0], to: null });
+      const at = [place.spawn, ...place.stops.flatMap(s => [s.at, s.look, ...s.waves.map(w => ({ x: w[1], z: w[2] }))])];
+      const xs = at.map(p => p.x), zs = at.map(p => p.z), m = 3;
+      return { group, lights, practicals: [], anchors: {}, walk: { floorY: 0, polygon:
+        [[Math.min(...xs) - m, Math.min(...zs) - m], [Math.max(...xs) + m, Math.max(...zs) + m]] } };
     };`,
   // Blackwater as storm-scene.js stages it, minus fires, weather and anything that moves or changes.
   // Avenue lamps are the switchable map ("lamp"); everything else is "sky". Keep pendants in step with storm-scene.js.
@@ -51,9 +73,24 @@ const loaders = {
     import { buildRailControls } from '/client/rail-controls.js';
     import { buildLamps } from '/client/lamps.js';
     import { bounds } from '/shared/storm.js';
-    window.build = async () => {
+    window.build = async name => {
       setScanQuality('medium');
       const scene = new T.Scene();
+      if (name !== 'blackwater') { // Cape Solis and Frostline: occlusion only, so just what stands still, as render.js builds it
+        const { activateMap, bounds } = await import('/shared/arena.js');
+        activateMap(name);
+        if (name === 'cape') {
+          (await import('/client/arena.js')).buildArena(scene, 'medium');
+          (await import('/client/scenery.js')).buildScenery(scene, 'medium');
+        } else {
+          (await import('/client/ridge.js')).buildRidge(scene, 'medium');
+          (await import('/client/alpine.js')).buildAlpine(scene, 'medium');
+        }
+        await materialsReady();
+        const { minX, maxX, minZ, maxZ } = bounds;
+        return { group: scene, lights: [], practicals: [], exclude: 'gondola|Cableway|^Change /',
+          walk: { floorY: 0, polygon: [[minX, minZ], [maxX, maxZ]] }, anchors: {} };
+      }
       for (const make of [buildRainStreet, buildSkyline, buildCity, buildStreetProps, buildWrecks, buildRailControls]) make(scene, 'medium');
       const lamps = buildLamps(scene, 'medium');
       await materialsReady();

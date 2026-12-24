@@ -206,7 +206,10 @@ export function createCampaign({ start, leave }) {
     // Monday morning is shown before the last page is read.
     if (save.match >= MATCHES.length) {
       close()
-      return story.morning(save, () => finale(save))
+      // Once: the morning, then its newspaper, then the last page. After that the last page alone.
+      if (save.morning) return finale(save)
+      press.preload(verdict(save) === 'lost' ? 'last-lost' : 'last-won')
+      return story.morning(save, () => press.last(save).then(() => finale(save)))
     }
     const match = MATCHES[save.match]
     const days = element('ol', 'week')
@@ -267,7 +270,7 @@ export function createCampaign({ start, leave }) {
       telegram(ending(save)),
       damage('Every mark you lived through', rows),
       nights
-    ], [['Close', close], ['Begin again', burn, true]])
+    ], [['Close', close], ['Monday\u2019s paper', () => { close(); press.last(save).then(() => finale(save)) }, true], ['Begin again', burn, true]])
   }
 
   function debrief(state, { index, team, options, replay }, stale) {

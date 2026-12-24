@@ -1,0 +1,86 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame, joinGame, step, inView, NIGHT } from '../shared/game.js'
+import { matchOptions, newSave } from '../shared/campaign.js'
+
+// Tuesday, live, with the man in the seat at his start.
+function night(options = matchOptions({ ...newSave(), match: 1 })) {
+  const g = createGame({ ...options, seed: 3 })
+  const man = joinGame(g, { team: 'b', name: 'Seat' })
+  while (g.phase !== 'live') step(g, new Map(), 1 / 30)
+  return { g, man }
+}
+// Everyone else is out of it but one guard, set `d` metres in front of him.
+function duel(g, man, d = 8) {
+  const guard = g.players.find(p => p.team !== man.team)
+  for (const p of g.players) if (p !== man && p !== guard) p.alive = false, p.hp = 0
+  Object.assign(man, { x: 0, z: 14, yaw: 0, pitch: 0 })
+  Object.assign(guard, { x: 0, z: 14 - d, yaw: Math.PI, pitch: 0, bot: false, id: 99 })
+  return guard
+}
+let seq = 0
+const pull = (g, man, guard, seconds) => {
+  const shots = []
+  for (let t = 0; t < seconds && man.alive; t += 1 / 60) {
+    const before = g.eventId
+    step(g, new Map([[guard.id, { yaw: guard.yaw, pitch: guard.pitch, forward: 0, strafe: 0, fire: true, firePressed: true, seq: ++seq }]]), 1 / 60)
+    shots.push(...g.events.filter(e => e.n > before && e.type === 'shot'))
+  }
+  return shots
+}
+
+test('a guard he has not seen puts the first shot past him', () => {
+  const { g, man } = night()
+  const guard = duel(g, man)
+  man.yaw = Math.PI   // his back to it
+  const [first] = pull(g, man, guard, .1)
+  assert.equal(first.hit, null)
+  assert.equal(man.hp, 100)
+  assert.ok(Math.abs(first.tx - man.x) > .8, 'wide of him')
+})
+
+test('a body shot never kills from full health, and death waits for the grace time', () => {
+  const { g, man } = night()
+  const guard = duel(g, man, 4)
+  g.fair.seen[guard.id] = true
+  Object.assign(guard, { gun: 'prism', ammo: 8, inventory: { prism: { ammo: 8, reserve: 8, bloom: 0 } }, primary: 'prism' })
+  guard.pitch = -.15
+  man.hp = 100
+  man.armor = 0
+  let first = null
+  for (let i = 0; i < 600 && man.alive; i++) {
+    pull(g, man, guard, 1 / 60)
+    if (first == null && man.hp < 100) first = g.time
+    guard.ammo = 8
+  }
+  assert.ok(first != null && !man.alive)
+  assert.ok(g.time - first >= NIGHT.grace - 1 / 60, 'lasted ' + (g.time - first))
+})
+
+test('a long quiet brings an order that says where and why, and two guards with it', () => {
+  const { g, man } = night()
+  man.yaw = Math.PI   // nothing in front of him but the wall of his own start
+  for (const p of g.players) if (p !== man) p.level = null
+  const start = g.time
+  while (!g.order && g.time - start < 30) {
+    for (const p of g.players) if (p.team !== man.team) p.x = 0, p.z = -30
+    man.yaw = Math.PI
+    step(g, new Map([[man.id, { yaw: Math.PI, pitch: 0, forward: 0, strafe: 0 }]]), 1 / 30)
+  }
+  assert.ok(g.order, 'an order came')
+  assert.ok(g.time - start >= NIGHT.dull - .1)
+  assert.match(g.order.text, /coming .+ from .+: .+Site [AB]/)
+  assert.equal(g.hunt.ids.length, 2)
+  assert.ok(g.events.some(e => e.type === 'say' && e.line === 'party'))
+})
+
+test('a quick match has none of it', () => {
+  const g = createGame({ seed: 3 })
+  const man = joinGame(g, { team: 'b', name: 'Seat' })
+  while (g.phase !== 'live') step(g, new Map(), 1 / 30)
+  for (let i = 0; i < 1200 && g.phase === 'live'; i++) step(g, new Map(), 1 / 30)
+  assert.equal(g.order, null)
+  assert.equal(g.hunt, null)
+  const guard = duel(g, man, 4)
+  assert.ok(guard && inView(man, guard))
+})

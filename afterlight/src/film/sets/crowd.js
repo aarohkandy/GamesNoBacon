@@ -536,7 +536,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
 
 // ---------- a line of climbers far off (sets/stairs.js) ----------
 const CLIMB = ['townsfolk_5', 'townsfolk_6', 'striker_1', 'striker_2', 'striker_3', 'striker_4', 'crew_1', 'crew_2', 'crew_3', 'crew_4', 'townsfolk_2', 'townsfolk_3'];
-export async function createCrowd(kit, group, {count, path}) {
+export async function createCrowd(kit, group, /** @type {{count:number, path:any, models?:any}} */ {count, path}) {
   const people = await api();
   await people.preload(CLIMB, {lod:'far'});
   const line = [];

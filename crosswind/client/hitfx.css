@@ -1,11 +1,11 @@
 #hitmark { display: none }
-.fx-mark { position: absolute; top: 50%; left: 50%; width: 0; height: 0; opacity: 0; color: #ece4d0; pointer-events: none; filter: drop-shadow(0 0 1px #0b0806) }
-.fx-mark i { position: absolute; left: -1.25px; top: -24px; width: 2.5px; height: 9px; background: currentColor; transform-origin: 1.25px 24px }
+.fx-mark { position: absolute; top: 50%; left: 50%; width: 0; height: 0; opacity: 0; color: #fffaf0; pointer-events: none; filter: drop-shadow(0 0 1px #0b0806) drop-shadow(0 0 2px #0b0806) }
+.fx-mark i { position: absolute; left: -2px; top: -28px; width: 4px; height: 15px; background: currentColor; transform-origin: 2px 28px }
 .fx-mark i:nth-child(2) { transform: rotate(90deg) }
 .fx-mark i:nth-child(3) { transform: rotate(180deg) }
 .fx-mark i:nth-child(4) { transform: rotate(270deg) }
 .fx-mark.kill { color: #cf4a33 }
-.fx-mark.kill i, .fx-mark.head i { left: -1.75px; width: 3.5px; height: 12px; top: -30px; transform-origin: 1.75px 30px }
+.fx-mark.kill i, .fx-mark.head i { left: -2.5px; width: 5px; height: 18px; top: -34px; transform-origin: 2.5px 34px }
 .fx-mark.head { color: #f0b73f; filter: drop-shadow(0 0 1px #1c1002) drop-shadow(0 0 3px #00000080) }
 
 /* Being hit: a red arc about the sight pointing at the shooter, a stain on that edge of the glass and a

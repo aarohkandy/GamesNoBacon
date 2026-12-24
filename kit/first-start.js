@@ -22,7 +22,10 @@ async function version() {
 const nextFrame = () => new Promise(resolve => { setTimeout(resolve, 100); requestAnimationFrame(() => resolve(undefined)) })
 
 /**
- * @param {{ name: string, build: string, title: string, kicker: string, line: string, picture: string,
+ * Behind the words is either `picture`, one still, or `card`: an element per place (a poster, a front
+ * page), shown one after another as the work goes on, the words and the bar below it.
+ * @param {{ name: string, build: string, title: string, kicker: string, line: string, picture?: string,
+ *   card?: (place: any) => { element: HTMLElement, progress?: (share: number) => void },
  *   loads: { url: string, seconds: number, places: { id: string, name: string, sub: string }[] }[],
  *   extraStyle?: string, tick?: () => void }} game
  */
@@ -112,6 +115,14 @@ const STYLE = `
 #first-start button { font: inherit; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: inherit; background: #0006; border: 1px solid #ede1c470; padding: .65em 1.4em; cursor: pointer }
 #first-start button:hover, #first-start button:focus-visible { border-color: var(--fs-accent, #d5ac62); color: var(--fs-accent, #d5ac62) }
 #first-start .fs-sound { opacity: .65 }
+#first-start.fs-cards { --fs-card-w: min(94vw, 110vh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; background: radial-gradient(ellipse at 50% 35%, #241a12, #080605 75%) }
+#first-start.fs-cards .fs-card { width: var(--fs-card-w); display: flex; justify-content: center; animation: fs-card .7s ease-out }
+#first-start.fs-cards .fs-words { position: static; width: var(--fs-card-w) }
+#first-start.fs-cards h1 { display: none }
+#first-start.fs-cards .fs-line { margin: 4px 0 10px; font-size: 14px }
+#first-start.fs-cards ol { grid-template-columns: repeat(5, 1fr); grid-auto-flow: row; margin: 8px 0 12px; font-size: 12px }
+#first-start.fs-cards li small { display: none }
+@keyframes fs-card { from { opacity: 0; transform: translateY(14px) } }
 @keyframes fs-drift { from { transform: scale(1) } to { transform: scale(1.05) translate(-1%, -1%) } }
 @media (prefers-reduced-motion: reduce) { #first-start .fs-picture { animation: none } }
 @media (max-height: 620px) { #first-start ol { display: none } }
@@ -124,8 +135,7 @@ async function show(game, measured) {
   root.id = 'first-start'
   root.setAttribute('role', 'dialog')
   root.setAttribute('aria-label', 'Getting ready')
-  const picture = el('div', 'fs-picture'), words = el('div', 'fs-words'), bar = el('div', 'fs-bar'), fill = el('i', '')
-  picture.style.backgroundImage = `url("${game.picture}")`
+  const words = el('div', 'fs-words'), bar = el('div', 'fs-bar'), fill = el('i', '')
   bar.setAttribute('role', 'progressbar')
   bar.append(fill)
   const count = el('div', 'fs-count'), percent = el('span', '', '0 %'), left = el('span', '', '')
@@ -138,14 +148,37 @@ async function show(game, measured) {
     rows.set(place.id + '@' + load.url, row)
     list.append(row)
   }
-  list.style.gridTemplateRows = `repeat(${Math.ceil(rows.size / 2)}, auto)`
+  if (!game.card) list.style.gridTemplateRows = `repeat(${Math.ceil(rows.size / 2)}, auto)`
   const foot = el('div', 'fs-foot'), skip = el('button', '', 'Skip'), sound = el('span', 'fs-sound', 'Click anywhere for sound')
   skip.type = 'button'
   foot.append(skip, sound)
   words.append(el('div', 'fs-kicker', game.kicker), el('h1', '', game.title), el('p', 'fs-line', game.line), bar, count, doing, list, foot)
-  root.append(picture, el('div', 'fs-shade'), words)
+  const places = game.loads.flatMap(load => load.places)
+  let holder = null, card = null, page = -1, turned = 0
+  // Pages follow the work one at a time, and none is snatched away before it has been seen.
+  const turn = (share, now) => {
+    if (!holder || page >= places.length - 1 || page >= Math.floor(share * places.length) || page >= 0 && now - turned < 3000) return
+    turned = now
+    try {
+      card = game.card(places[++page])
+      const next = el('div', 'fs-card')
+      next.append(card.element)
+      holder.replaceWith(next)
+      holder = next
+    } catch (err) { console.warn('No card for this place.', err) }
+  }
+  if (game.card) {
+    root.className = 'fs-cards'
+    holder = el('div', 'fs-card')
+    root.append(holder, words)
+  } else {
+    const picture = el('div', 'fs-picture')
+    picture.style.backgroundImage = `url("${game.picture}")`
+    root.append(picture, el('div', 'fs-shade'), words)
+  }
   document.head.append(style)
   document.body.append(root)
+  turn(0, performance.now())
   const heard = () => { sound.textContent = 'Sound on' }
   addEventListener('pointerdown', heard, { capture: true, once: true })
 
@@ -167,6 +200,8 @@ async function show(game, measured) {
     const rate = (visible / 1000 + 10) / (work + 10)
     const guess = (total - work) * rate
     eta = eta ? eta + (guess - eta) * .2 : guess
+    turn(shown, now)
+    card?.progress?.(shown)
     left.textContent = eta < 8 ? 'a few seconds left' : eta < 100 ? `about ${Math.ceil(eta / 5) * 5} seconds left` : `about ${Math.round(eta / 60)} minutes left`
     game.tick?.()
   }, 200)

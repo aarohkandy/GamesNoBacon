@@ -54,9 +54,11 @@ export async function cueRadio(line, {context, level, delay, onStart, onEnd}) {
   high.frequency.value = 420
   low.type = 'lowpass'
   low.frequency.value = 2600
-  gain.gain.value = level
   source.connect(high).connect(low).connect(gain).connect(context.destination)
   const at = context.currentTime + Math.max(0, delay)
+  // in from silence over 20 ms, so the set never starts at full level
+  gain.gain.setValueAtTime(0, at)
+  gain.gain.linearRampToValueAtTime(level, at + .02)
   let finish, timers = []
   playing = new Promise(done => { finish = done })
   const end = () => {

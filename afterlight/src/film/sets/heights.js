@@ -212,7 +212,8 @@ export default async function heights(kit) {
   stack(2.85, 1.15, .62, 1.2, 2);
   batch.add('rope', new T.TorusGeometry(.5, .018, 6, 4), { p: [-2.75, .62, -1.05], r: [PI / 2, 0, PI / 4], s: [1.3, .92, 1] });
   batch.add('iron', tube([[-2.27, 1.62, -.82], [-2.05, 1.72, -.72], [-1.93, 1.6, -.66]], .014, 12));
-  const lamps = [L.lantern(kit, batch, group, [-1.93, 1.4, -.66], { power: 3.5, distance: 8, size: .8 })];
+  /** @type {any[]} */
+  const lamps = [L.lantern(kit, batch, group, [-1.93, 1.4, -.66],{ power: 3.5, distance: 8, size: .8 })];
   // A ladder laid up the far pitch.
   for (const s of [-.2, .2]) rod(batch, 'timber', [1.3 + s, .1, -1.6], [1.3 + s, -1.95, -4.55], .03, { tint: 0x807060 });
   for (let i = 0; i < 11; i++) rod(batch, 'timber', [1.1, -.1 - i * .17, -1.9 - i * .245], [1.5, -.1 - i * .17, -1.9 - i * .245], .018, { tint: 0x807060 });

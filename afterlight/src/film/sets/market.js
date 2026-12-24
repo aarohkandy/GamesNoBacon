@@ -221,7 +221,7 @@ export default async function market(kit) {
   const HEAD = [.25, 4.05, -10.25];
   const lamps = [[-1.7, 3.1, 1.35], stallLamps[2], [1.25, 2.85, -2.75], HEAD, stallLamps[0], stallLamps[1], stallLamps[3], [EDGE - .5, 3.05, -2.75]];
   lamps.forEach((at, i) => { if (i === 0 || i === 2 || i === 7) lantern(batch, at, i < 4 ? .45 : .3, i === 0 ? .2 : .46); });
-  for (const [from, to] of STRINGS) for (const [x, y, z] of [from, to]) batch.add('timber', cyl(.022, .03, y, 6), { p: [x, y / 2, z] });
+  for (const [from, to] of STRINGS) for (const [x, y, z] of /** @type {number[][]} */ ([from, to])) batch.add('timber', cyl(.022, .03, y, 6), { p: [x, y / 2, z] });
   rod(batch, 'iron', [1.25, 0, -2.75 - 1], [1.25, 3.2, -3.75], .03);
   rod(batch, 'iron', [1.25, 3.2, -3.75], [1.25, 3.2, -2.75], .022);
   rod(batch, 'rope', [-2.05, 3.7, -3.95], [-1.65, 3.66, 2.6], .012);

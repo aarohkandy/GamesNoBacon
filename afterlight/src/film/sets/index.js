@@ -5,6 +5,7 @@
 // scene.environmentIntensity), sets renderer.toneMappingExposure, enables renderer.shadowMap,
 // and calls update() after moving the camera and before rendering (it draws the reflections).
 import { createKit, bakeEnvironment } from './lib.js';
+import { applyBake } from '../baked.js';
 
 const sets = {
   quay: () => import('./quay.js'),
@@ -23,7 +24,7 @@ const sets = {
   market: () => import('./market.js'),
 };
 
-export async function createSet(name, { renderer, quality = 'medium' }) {
+export async function createSet(name, { renderer, quality = 'medium', bake = true }) {
   const kit = createKit(renderer, quality);
   const { default: build } = await sets[name]();
   const set = await build(kit, name);
@@ -71,6 +72,8 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
     set.group.traverse(o => o.shadow?.dispose());
     kit.dispose();
   };
+  // path-traced light, place by place (the table is in baked.js); kit/bake's export asks for the bare set
+  if (bake) await applyBake(set, new URL('../../../assets/bake/' + name + '/', import.meta.url).href, renderer);
   return set;
 }
 

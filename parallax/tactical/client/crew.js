@@ -403,6 +403,8 @@ export function createCrew(scene, _flash) {
     pose.prop = m.act ? want.prop || null : null
     if (m.going) pose.legs = null
     pose.speed = m.speed
+    // Coming at you, they come like people in a hurry (crew-body's arms and lean).
+    pose.hurry = m.state === 'walk' && m.speed > .15 && !(m.jolt > 0)
     pose.drop += bounce
     express(m)
     m.body.apply(pose, dt)

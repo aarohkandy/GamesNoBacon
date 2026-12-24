@@ -77,11 +77,13 @@ function shadeOnly(source, uniforms) {
 // materials already use aoMap for their grain. A mesh that shares a patched material but was never baked has no bakeUv
 // and reads the white corner of the map. set.inPlace (a scene that is the only user of its materials) patches the
 // material itself, so no extra shader program is compiled; otherwise a copy is patched.
+// shade: how much of the occlusion the indirect light takes, direct: how much the lamps' and key's own diffuse takes
+// (a little of it is what sits things on the ground where nearly all light is direct). Both shared by all materials.
 const patched = new WeakMap(); // material -> its uniforms, so a rebuilt scene that reuses it is not patched twice
 function occlude(material, ao, strength) {
   const known = patched.get(material);
-  if (known) { known.bakeAO.value = ao; known.bakeShade.value = strength; return; }
-  const uniforms = { bakeAO: { value: ao }, bakeShade: { value: strength } };
+  if (known) { known.bakeAO.value = ao; return; }
+  const uniforms = { bakeAO: { value: ao }, bakeShade: strength.shade, bakeDirect: strength.direct };
   patched.set(material, uniforms);
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
@@ -89,10 +91,11 @@ function occlude(material, ao, strength) {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = 'attribute vec2 bakeUv;\nvarying vec2 vBakeUv;\n' + shader.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvBakeUv = bakeUv;');
-    shader.fragmentShader = 'uniform sampler2D bakeAO;\nuniform float bakeShade;\nvarying vec2 vBakeUv;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform sampler2D bakeAO;\nuniform float bakeShade, bakeDirect;\nvarying vec2 vBakeUv;\n' + shader.fragmentShader
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         float bakeOpen = mix( 1., texture2D( bakeAO, vBakeUv ).r, bakeShade );
         reflectedLight.indirectDiffuse *= bakeOpen;
+        reflectedLight.directDiffuse *= mix( 1., texture2D( bakeAO, vBakeUv ).r, bakeDirect );
         #if defined( USE_ENVMAP ) && defined( STANDARD )
           reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), bakeOpen, material.roughness );
         #endif`);
@@ -141,10 +144,11 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   const uniforms = bake.config.aoOnly ? null : { bakeSky: { value: sky }, bakeLamp: { value: new T.Vector3() }, bakeSkyScale: { value: bake.scale.sky },
     bakeAO: { value: ao }, bakeShade: { value: bake.config.shade ?? .5 }, bakeAmbient: { value: new T.Color(0) }, bakeFill: { value: new T.Vector3(...(bake.config.fill ?? [0, 0, 0])) }, bakeOn: { value: 1 } };
 
+  const strength = { shade: { value: bake.config.shade ?? .9 }, direct: { value: bake.config.direct ?? 0 } };
   const wanted = new Map();
   let at = 0;
   for (const m of bake.meshes) {
-    wanted.set(m.id, { count: m.count, h: m.h, at });
+    wanted.set(m.id, { id: m.id, count: m.count, h: m.h, at });
     at += m.count * 2;
   }
   const seen = {}, materials = new Map(), made = [], swapped = [], used = new Set();
@@ -164,7 +168,12 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   // A set half from old maps and half live looks wrong, so a changed set stays wholly live until it is re-baked.
   // Occlusion alone (aoOnly) adds no light, so there a partial match is safe.
   if (stale.length || matched.length !== bake.meshes.length) {
-    console.warn(`baked light is stale for ${bake.set}: ${matched.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
+    const found = new Set([...stale, ...matched.map(([, , e]) => e.id)]);
+    const gone = bake.meshes.map(m => m.id).filter(id => !found.has(id));
+    set.bakeStale = { changed: stale, gone, matched: matched.length, of: bake.meshes.length };
+    console.error(`STALE BAKE ${bake.game}/${bake.set}: ${matched.length}/${bake.meshes.length} meshes match, `
+      + `${bake.config.aoOnly ? 'the rest keep live light' : 'THE WHOLE SET IS UNBAKED'}. Re-run kit/bake/bake.py. `
+      + `changed: ${stale.join(', ') || 'none'}; gone: ${gone.join(', ') || 'none'}`);
     if (!bake.config.aoOnly) return null;
   }
   for (let [o, geometry, entry] of matched) {
@@ -185,7 +194,7 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
         material.userData = o.material.userData;
         made.push(material);
       }
-      occlude(material, ao, bake.config.shade ?? .9);
+      occlude(material, ao, strength);
       materials.set(o.material, material);
     } else if (!material) {
       const ground = shade && (shade.test(o.material.name) || shade.test(o.name));
@@ -200,10 +209,10 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
 
   if (bake.config.aoOnly) {
     // The scene's other lit materials take the same patch and read white: materials that shared a shader program still do.
-    if (set.inPlace) set.group.traverse(o => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) occlude(m, ao, bake.config.shade ?? .9); });
+    if (set.inPlace) set.group.traverse(o => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) occlude(m, ao, strength); });
     const release = set.dispose;
     set.dispose = () => { [ao, ...made].forEach(x => x.dispose()); release?.(); };
-    return (set.bake = { meshes: swapped.length });
+    return (set.bake = { meshes: swapped.length, strength });
   }
 
   // Which live lights the map already holds, and what the lamps were worth when it was baked.

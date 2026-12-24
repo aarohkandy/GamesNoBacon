@@ -105,7 +105,7 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   // ---------- the ration office door, its green glass eye at a child's height ----------
   const DOOR = [2.66, 0, 1.12], facing = -PI / 2 + .35;
   const door = new T.Group();
-  door.position.set(...DOOR);
+  door.position.set(.../** @type {[number, number, number]} */ (DOOR));
   door.rotation.y = facing;
   group.add(door);
   const office = (node, entries) => entries.some(e => e.startsWith('SIGN: RATION OFFICE')) || node.id === 'pump-scales';
@@ -241,7 +241,7 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     // the same canvas redraws for what the scene looks at
     const want = node.id === 'pump-arcade' ? 'fish' : node.id === 'pump-terraces' ? 'grave' : node.id === 'pump-ice' ? 'aprons' : 'market';
     const texture = glass.material.map, canvas = texture.image;
-    screen(canvas.getContext('2d'), canvas.width, canvas.height, want, entries);
+    /** @type {(...args:any[]) => void} */ (screen)(canvas.getContext('2d'), canvas.width, canvas.height, want, entries);
     texture.needsUpdate = true;
   });
   const SCREENS = ['pump-arcade', 'pump-terraces', 'pump-ice'];

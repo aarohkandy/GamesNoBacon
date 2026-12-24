@@ -7,7 +7,9 @@ import { scannedMaterial } from '../materials.js'
 import { WALL } from './Tuesday.js'
 
 export const row = {
-  fog: [0xb9a58e, 30, 230], sky: [0x6488bc, 0xf2c08a], key: [0xffc182, 2.6, [13, 12, 40]], lampLevel: .04, rain: 0, exposure: .85,
+  fog: [0xcbb59c, 40, 260], sky: [0x7fa2d6, 0xffd9a6], key: [0xffd2a0, 3.6, [14, 30, 34]], lampLevel: .04, rain: 0,
+  // Full morning: the sky fills the shade, so that nobody in the street is a black shape.
+  exposure: .95, probe: [2.2, 0xfff0e0],
   fires: ['off', 'off', 'off']
 }
 
@@ -169,10 +171,11 @@ export function build(ctx) {
   hall(shut, ctx)
   group.add(shut)
 
-  let tram = null, face = null
+  let tram = null, face = null, prompts = null   // the switch's HOLD sign is for a match
   const find = () => {
     tram ??= ctx.b.find('Blackwater tram') ?? null
     face ??= ctx.b.find('Blackwater / clock face') ?? null
+    prompts ??= ctx.b.find('Route displays') ?? null
   }
   const stand = (z, sway) => {
     if (!tram) return
@@ -191,12 +194,16 @@ export function build(ctx) {
     shown(on) {
       find()
       if (face && on) face.visible = false
+      if (prompts) prompts.visible = !on
       if (!on) home()
     },
     update(time, game) {
       find()
       const m = game?.morning
       if (face) face.visible = false
+      if (prompts) prompts.visible = false
+      // The sun walks round between the pictures; the light itself is the street's own.
+      if (m?.sun) row.key[2] = m.sun
       shut.visible = !!m && !m.won
       car.visible = !!m && m.won
       if (!m) return home()

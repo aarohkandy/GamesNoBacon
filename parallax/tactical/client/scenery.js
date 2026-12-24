@@ -5,6 +5,7 @@ import { buildCitySky } from './citysky.js'
 import { buildExtensions } from './extensions.js'
 import { buildSkyway } from './skyway.js'
 import { blackoutShip } from './night.js'
+import { createPlaceBake } from './baked.js'
 
 function buildStructures(group, quality, mapId) {
   const city = mapId === 'ridge'
@@ -58,6 +59,7 @@ export function createScenery(scene, mapId, quality, build = builders[mapId]) {
   root.name = 'Arena scenery'
   const layers = new Map()
   let disposed = false, powered = mapId === 'cape'
+  const baked = createPlaceBake(root)
 
   function setQuality(next) {
     if (disposed) throw new Error('Cannot change disposed scenery')
@@ -87,6 +89,7 @@ export function createScenery(scene, mapId, quality, build = builders[mapId]) {
       root.add(layer.group)
       layers.set(name, layer)
     }
+    if (changes.size) baked.reset()
     powered = mapId === 'cape'
   }
 
@@ -94,10 +97,12 @@ export function createScenery(scene, mapId, quality, build = builders[mapId]) {
     // First frame after a build: the renderer has added everything by now.
     if (powered) { blackoutShip(scene); powered = false }
     for (const layer of layers.values()) layer.update(time, camera, reduced)
+    baked.frame()
   }
   function dispose() {
     if (disposed) return
     disposed = true
+    baked.dispose()
     release(root)
     layers.clear()
   }

@@ -85,10 +85,11 @@ export function createHitFX(root = document.getElementById('hud')) {
     mark.getAnimations().forEach(a => a.cancel())
     const size = head ? 1.15 : 1
     mark.animate([
-      { opacity: 1, transform: `rotate(45deg) scale(${size * 1.35})` },
+      { opacity: 1, transform: `rotate(45deg) scale(${size * 1.45})` },
       { opacity: 1, transform: `rotate(45deg) scale(${size})`, offset: .25 },
+      { opacity: 1, transform: `rotate(45deg) scale(${size})`, offset: .6 },
       { opacity: 0, transform: `rotate(45deg) scale(${size * .92})` }
-    ], { duration: head || kill ? 420 : 230, easing: 'ease-out' })
+    ], { duration: head || kill ? 460 : 340, easing: 'ease-out' })
   }
 
   function kill(name, notes = []) {

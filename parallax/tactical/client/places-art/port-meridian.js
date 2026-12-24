@@ -13,7 +13,7 @@ export const mood = {
   word: 'nearly', map: 'cape',
   lamps: [[25.4, 3.3, -5.2, 2, 10, PALE]],
   key: { at: [24.8, 1.25, -1.5], colour: 0xff2a1a, power: 34, woken: 0xff6a34 },
-  dim: .3, litDim: .55,
+  dim: .6, litDim: .7,
   sky: { zenith: 0x0a0e15, horizon: 0x222e3c, glow: 0x55687e, glowDir: [.64, .22, -.74], stars: 0, cloud: .93, scroll: 7, land: 0 },
   litSky: { zenith: 0x10121a, horizon: 0x3a3438, glow: 0xa08878, glowDir: [.64, .22, -.74], stars: 0, cloud: .88, scroll: 5, land: 0 },
   ring: null,
@@ -70,7 +70,7 @@ void main(){
   if (v > .956 && torn + pNoise(vec2(u*7., v*400.))*.4 < .66 + (v - .956)*19.) discard;
   float line = smoothstep(.04, .012, abs(v - .962 - (fbm(vec2(u*.3, uTime*.5)) - .5)*.05));
   float spume = smoothstep(.3, .75, fbm(vec2(u*1.1, v*60. + uTime*2.)));
-  vec3 dark = vec3(.0007,.0022,.0032) + vec3(.0009,.0034,.0045)*body + vec3(.006,.015,.018)*(thread*web + curtain) + vec3(.0,.003,.0035)*lip;
+  vec3 dark = vec3(.016,.03,.035) + vec3(.02,.05,.056)*body + vec3(.03,.06,.066)*(thread*web + curtain) + vec3(.0,.03,.034)*lip;
   vec3 lit = vec3(.003,.016,.023) + vec3(.008,.055,.058)*body*(.25 + 1.3*chop)*(.6 + .6*swell)
            + vec3(.02,.21,.17)*smoothstep(.82, .95, v)*(.3 + heave)
            + vec3(.14,.25,.27)*(web*.45 + thread*.45)*(.25 + .75*v)*(.3 + ripple)

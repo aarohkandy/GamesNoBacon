@@ -155,6 +155,7 @@ const CAP = new THREE.Color(0x36565a) // faded harbour blue-green wool
 const LIP = [[3, .2, .25], [.4, 1.6, .35], [0, 4.5, .55], [1, 7.2, .8], [3.5, 9, .95], [8, 10, 1], [15, 10.4, 1], [24, 10.1, 1],
   [33, 10.4, 1], [41, 10, 1], [46.5, 9.2, 1], [49.5, 7.8, .95], [50.6, 5.6, .5], [52, 4.3, .42], [55, 4.8, .6], [59, 5.6, .85], [65, 6, 1]]
 
+/** @param {any} S @param {{ribs:number, per:number, body:number, flat?:boolean}} grid */
 function capSurface(S, { ribs, per, body, flat }) {
   const pole = S.dir(Math.PI, 55 * D2R)
   const slouch = S.dir(Math.PI - .12, 36 * D2R)
@@ -583,7 +584,12 @@ function fitHead(S, meshes, M) {
 }
 
 /** The painted hair under it all: darker when wet, and it shines. */
+// her head's material is one for every copy of her: patched twice it does not compile, and one copy going away must
+// not take it from the others. So once, and it stays.
+const scalped = new WeakSet()
 function wetScalp(material, data, wet) {
+  if (scalped.has(material)) return
+  scalped.add(material)
   const before = material.onBeforeCompile, keyBefore = material.customProgramCacheKey
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
@@ -613,7 +619,6 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.010, .0068, .0052), hairHere * (.
   }
   material.customProgramCacheKey = () => keyBefore.call(material) + '-capwet'
   material.needsUpdate = true
-  return () => { material.onBeforeCompile = before; material.customProgramCacheKey = keyBefore; material.needsUpdate = true }
 }
 
 const cellKey = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512
@@ -685,7 +690,7 @@ export function attachHeadwear(person, data, { lod = 'hero', wet = 1 } = {}) {
 
   const hero = lod === 'hero', far = lod === 'far'
   if (head.material.name === 'head') undo.push(...fitHead(S, meshes, M))
-  if (head.material.name === 'head') undo.push(wetScalp(head.material, data, wetness))
+  if (head.material.name === 'head') wetScalp(head.material, data, wetness)
 
   const made = [], textures = []
   const add = (geometry, material, { cast = true } = {}) => {

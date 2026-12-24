@@ -16,7 +16,7 @@ export const FONT = {
 };
 
 /** Centred (or `align`) text that shrinks to fit `max` pixels. */
-export function text(g, words, x, y, size, { font = FONT.serif, weight = '', max = 1e4, color, align = 'center' } = {}) {
+export function text(g, words, x, y, size, /** @type {{font?:string, weight?:string, max?:number, color?:any, align?:any}} */ { font = FONT.serif, weight = '', max = 1e4, color, align = 'center' } = {}) {
   let px = size;
   for (; ; px -= 2) {
     g.font = `${weight} ${px}px ${font}`;
@@ -67,8 +67,8 @@ function plane(kit, w, h, material, { curl = 0, wave = 0, seed = 1 } = {}) {
 
 export function mesh(kit, geometry, material, p = [0, 0, 0], r = [0, 0, 0]) {
   const m = new T.Mesh(kit.own(geometry), material);
-  m.position.set(...p);
-  m.rotation.set(...r);
+  m.position.set(.../** @type {[number, number, number]} */ (p));
+  m.rotation.set(.../** @type {[number, number, number]} */ (r));
   m.castShadow = m.receiveShadow = true;
   m.raycast = () => {};
   return m;
@@ -284,6 +284,7 @@ export function worn(mesh, who, { front = 1, across = 0, up = 0 } = {}) {
     mesh.visible = true;
     const root = scene.getObjectByName(who);
     if (!root || root === on) return;
+    /** @type {any} */
     let bone = null;
     const skins = [];
     root.traverse(o => {

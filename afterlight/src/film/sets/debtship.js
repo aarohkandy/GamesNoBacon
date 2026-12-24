@@ -95,7 +95,7 @@ export async function dockNine(kit, set, shore, ashore) {
   const dome = kit.own(new T.SphereGeometry(.04, 7, 3, 0, PI * 2, 0, PI / 2).rotateX(PI / 2));
   const rivets = new T.InstancedMesh(dome, stud, studs.length);
   const m = new T.Matrix4();
-  studs.forEach((p, i) => rivets.setMatrixAt(i, m.makeTranslation(...p)));
+  studs.forEach((p, i) => rivets.setMatrixAt(i, m.makeTranslation(.../** @type {[number, number, number]} */ (p))));
   rivets.castShadow = rivets.receiveShadow = true;
   rivets.raycast = () => {};
   ship.add(rivets);

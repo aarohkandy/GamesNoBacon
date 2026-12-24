@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createFlash } from './taggers.js';
 import { dressWorker, rain } from './worker-kit.js';
 import { nearLamps } from './lamp-grid.js';
+import { clearPath } from '../shared/physics.js';
 
 // Players are the shared cast (kit/people): strikers against company men. The kit acts
 // (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
@@ -399,6 +400,51 @@ function holdFeet(body, locks, ground, moving, step, facing) {
   }
 }
 
+// A round that lands knocks him: the hips go back and down, one shoulder is thrown round, the head
+// snaps and the fore hand comes off the gun. Laid over whatever the kit does, then gone.
+const FLINCH = 0.45;
+const flinchAt = t => t < 0.05 ? t / 0.05 : Math.max(0, 1 - (t - 0.05) / (FLINCH - 0.05)) ** 1.6;
+const rock = new THREE.Vector3(), turn = new THREE.Quaternion(), handAt = new THREE.Vector3(), handTurn = new THREE.Quaternion();
+const gunAt = new THREE.Vector3(), gunTurn = new THREE.Quaternion();
+/** `push` is the world way the round drives; `way` which shoulder goes; `gun` rides the right hand. */
+function knock(near, push, way, a, gun) {
+  const { bones, root } = near;
+  root.updateWorldMatrix(true, true);
+  const hand = bones['Bip01 R Hand'];
+  if (gun) hand.getWorldPosition(handAt), hand.getWorldQuaternion(handTurn).invert();
+  rock.crossVectors(up, push).normalize();
+  const bend = (bone, axis, angle) => turnBone(bones[bone], turn.setFromAxisAngle(axis, angle * a));
+  bend('Bip01 Spine', rock, 0.3);
+  bend('Bip01 Spine', push, 0.24 * way);
+  bend('Bip01 Spine1', up, 0.7 * way);
+  bend('Bip01 Head', rock, 0.55);
+  bend('Bip01 Head', push, 0.3 * way);
+  bend('Bip01 L UpperArm', push, -1.1);
+  bend('Bip01 R UpperArm', push, 0.3);
+  if (!gun) return;
+  // The gun goes where the hand that holds it went.
+  gun.parent.updateWorldMatrix(true, false);
+  hand.getWorldQuaternion(turn).multiply(handTurn);
+  gun.getWorldPosition(gunAt).sub(handAt).applyQuaternion(turn).add(hand.getWorldPosition(rock));
+  gun.getWorldQuaternion(gunTurn).premultiply(turn);
+  gun.position.copy(gun.parent.worldToLocal(gunAt));
+  gun.quaternion.copy(gun.parent.getWorldQuaternion(turn).invert().multiply(gunTurn));
+}
+/** Alive only: the hips are driven back and sink while the feet stay where they stand. */
+function buckle(body, push, a, facing) {
+  const { bones, root } = body.near;
+  root.updateWorldMatrix(true, true);
+  _forward.set(-Math.sin(facing), 0, -Math.cos(facing));
+  const legs = ['L', 'R'].map(s => [bones[`Bip01 ${s} Thigh`], bones[`Bip01 ${s} Calf`], bones[`Bip01 ${s} Foot`]]);
+  for (const [i, [, , foot]] of legs.entries()) foot.getWorldPosition(footWas[i]), foot.getWorldQuaternion(footTurn[i]);
+  const pelvis = bones['Bip01 Pelvis'];
+  pelvis.getWorldPosition(_p).addScaledVector(push, 0.17 * a);
+  _p.y -= 0.13 * a;
+  pelvis.position.copy(pelvis.parent.worldToLocal(_p));
+  pelvis.updateWorldMatrix(false, true);
+  for (const [i, leg] of legs.entries()) stand(leg, footWas[i], footTurn[i]);
+}
+
 export const poses = ['parapet', 'beam', 'smoke', 'lean'];
 /**
  * A full-quality figure with no game logic and no gun, for a place to use: `side` is 'company' or
@@ -508,8 +554,40 @@ export function createAthlete(team, createTagger, side) {
   // Before the round: whether he was waiting last frame, and the round of his habit already begun.
   let waited = false, checked = -1;
   const locks = [0, 1].map(() => ({ at: new THREE.Vector3(), off: new THREE.Vector3(), held: false }));
-  const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
-  const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
+  const flat = new THREE.Quaternion(), tumble = new THREE.Quaternion();
+  // The last round that landed (which way it drove, how long ago), where the killing one threw him,
+  // and the gun on its own way to the road. All in world directions but `slide` and `loose`.
+  const push = new THREE.Vector3(), slide = new THREE.Vector3(), loose = new THREE.Vector3(), over = new THREE.Vector3();
+  let flinch = FLINCH, way = -1, far = 0, dead = 0, stood = 0, whirl = 0;
+
+  // He is thrown off the shot and a little to one side, and his gun flies to the other.
+  function thrown(blow, yaw) {
+    push.set(blow?.dx ?? Math.sin(yaw), 0, blow?.dz ?? Math.cos(yaw)).normalize();
+    const at = group.position, clear = (dir, d) => clearPath(at.x, at.z, at.x + dir.x * d, at.z + dir.z * d, 0.35);
+    slide.copy(push).applyAxisAngle(up, 0.55 * way);
+    far = [1.15, 0.8, 0.45].find(d => clear(slide, d + 0.5)) ?? 0;
+    loose.crossVectors(up, push).multiplyScalar(-way * 1.9);
+    if (!clear(over.copy(loose).normalize(), 1.6)) loose.multiplyScalar(0.25);
+    loose.addScaledVector(push, 0.35);
+    // From here on in the group's own space, which no longer turns.
+    loose.applyAxisAngle(up, -group.rotation.y).y = 2.9;
+    over.set(loose.z, 0, -loose.x).normalize();
+    whirl = 8;
+    dead = flinch = 0;
+    flat.setFromEuler(new THREE.Euler(0, Math.atan2(loose.x, loose.z) + 1.3, Math.PI / 2));
+    return slide.clone();
+  }
+  function fly(step) {
+    if (!whirl) return void socket.quaternion.slerp(flat, 1 - Math.exp(-18 * step));
+    loose.y -= 9.8 * step;
+    socket.position.addScaledVector(loose, step);
+    socket.quaternion.premultiply(tumble.setFromAxisAngle(over, whirl * step));
+    if (socket.position.y > 0.06) return;
+    socket.position.y = 0.06;
+    // One hard bounce, then it lies.
+    if (loose.y < -1.6) loose.set(loose.x * 0.45, loose.y * -0.3, loose.z * 0.45), whirl *= 0.4;
+    else whirl = 0;
+  }
   let body, gun, current, held, range = 0, elapsed = 0, crouch = 0, deploy = 0, fall = 0;
   let worn = sideOf(team, side);
   // His body on either side, both made at once so that a change of side builds nothing.
@@ -674,6 +752,7 @@ export function createAthlete(team, createTagger, side) {
       planting = false;
       crouch = state.crouch ? 1 : 0;
       deploy = fall = staggered = 0;
+      flinch = FLINCH;
       health = null;
       reloading = false;
       lastFire = 10;
@@ -766,6 +845,9 @@ export function createAthlete(team, createTagger, side) {
       if (health != null && state.hp < health && alive) {
         const blow = state.blow, heavy = health - state.hp >= 45;
         _a.set(blow?.dx ?? Math.sin(yaw), 0, blow?.dz ?? Math.cos(yaw));
+        push.copy(_a).normalize();
+        flinch = 0;
+        way = -way;
         const stumble = heavy && speed < 0.25;
         near.hit(_a, stumble ? 1.1 : clamp((health - state.hp) / 50, 0.4, 0.9));
         if (stumble) {
@@ -785,13 +867,12 @@ export function createAthlete(team, createTagger, side) {
       reloading = false;
     }
     if (died) {
-      const blow = state.blow;
+      way = -way;
+      stood = near.root.rotation.y;
       // Without a direction he goes over backwards, away from where he faced.
-      near.fall(_a.set(blow?.dx ?? Math.sin(yaw), 0, blow?.dz ?? Math.cos(yaw)).clone());
+      near.fall(thrown(state.blow, yaw));
       near.hold(null, 'right');
       held = null;
-      dropped.at.copy(socket.position);
-      dropped.turn.copy(socket.quaternion);
     }
     // A man keeps his cap when he falls, unless it was shot off him and lies on the street.
     for (const mesh of body.caps) mesh.visible = !state.bared && (mesh === body.cap || range <= farRange || body.far.meshes.includes(mesh));
@@ -840,6 +921,15 @@ export function createAthlete(team, createTagger, side) {
         planting = working;
       }
     }
+    // Off his feet and along the road, turning as he goes.
+    if (!alive) {
+      dead += step;
+      const gone = 1 - (1 - Math.min(1, dead / 0.5)) ** 2;
+      _a.copy(slide).applyAxisAngle(up, -group.rotation.y).multiplyScalar(far * gone);
+      near.root.position.x = _a.x;
+      near.root.position.z = _a.z;
+      near.root.rotation.y = stood + 0.85 * way * THREE.MathUtils.smoothstep(dead, 0, 0.55);
+    }
     near.update(step);
     if (held && alive) tuck(near);
     if (kneeling) {
@@ -849,8 +939,8 @@ export function createAthlete(team, createTagger, side) {
       turnBone(near.bones['Bip01 Spine1'], bow);
     }
     if (leaving && current) hang();
-    // The kit keeps the trunk on the floor but not the toes.
-    if (!alive) near.root.position.y = 0.05 * fall;
+    // The kit keeps the trunk on the floor but not the toes. A short lift: the round takes him off his feet.
+    if (!alive) near.root.position.y = 0.05 * fall + 0.2 * Math.sin(Math.PI * Math.min(1, dead / 0.42));
     if (alive && !kneeling) {
       // A docker carries his back a little forward; the watch stand straight.
       const set = body === bodies.strikers ? 1 - crouch : 0;
@@ -868,11 +958,15 @@ export function createAthlete(team, createTagger, side) {
     } else if (kneeling) {
       socket.visible = false;
     } else {
-      // The gun leaves the hands and settles flat beside the body.
-      const k = fall * fall;
-      socket.position.copy(dropped.at).lerp(rest, k);
-      socket.quaternion.copy(dropped.turn).slerp(flat, k);
+      // The gun leaves his hands, turns over in the air and clatters down clear of him.
+      fly(step);
       socket.visible = true;
+    }
+    flinch += step;
+    if (flinch < FLINCH) {
+      const a = flinchAt(flinch);
+      if (alive && !kneeling) buckle(body, push, a, facing);
+      knock(near, push, way, alive ? a : 1.4 * a, alive && held ? socket : null);
     }
     body.range(range);
     body.mirror();
@@ -887,7 +981,7 @@ export function createAthlete(team, createTagger, side) {
           .17 + .34 * height, .28 + .22 * height, turn, .96 * Math.exp(-9 * height) * (1 - drop));
       }
       shadow.position.y = state.mapId === 'storm' ? .013 : .023;
-      projectShadow(shadow.geometry, 0, 0, 0, .52 + .72 * drop, .46 + .14 * Math.min(1, speed / 4.8) + .2 * drop,
+      projectShadow(shadow.geometry, 0, alive ? 0 : near.root.position.x, alive ? 0 : near.root.position.z, .52 + .72 * drop, .46 + .14 * Math.min(1, speed / 4.8) + .2 * drop,
         (near.root.rotation.y - Math.PI) * (1 - drop), .72 + .1 * crouch + .16 * drop);
       shadow.geometry.attributes.position.needsUpdate = true;
       shadow.geometry.attributes.color.needsUpdate = true;

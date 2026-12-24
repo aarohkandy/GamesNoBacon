@@ -361,7 +361,7 @@ export default async function sump(kit) {
   // The reflection is redrawn every third frame. It only needs the walls, pipes, wheel and staff;
   // the floor things and the people join once the water has come over the plates.
   const tall = ['brick', 'plate', 'girder', 'iron', 'staff', 'bulb', 'lampMetal', 'lampGlow', 'stormGlass'];
-  const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water);
+  const floorThings = group.children.filter((/** @type {any} */ o) => o.isMesh && o.material.visible&& !tall.includes(o.name) && o !== water);
   let flooded = false;
   const reflection = {
     render(scene, camera, hidden) {
@@ -461,7 +461,7 @@ export default async function sump(kit) {
     lampSet.lampCol.value[practicals.length].setFromColor(new T.Color(GREEN)).multiplyScalar(on ? 1.6 : 0);
     // the two warm lamps on the right are low in every scene: the brick behind people must not out-shine them
     if (night) { hemi.intensity = on ? .1 : .16; lampTo(practicals[0], .28); lampTo(practicals[2], .45); lampTo(near, on ? .6 : 1); }
-    if (group.parent) group.parent.environmentIntensity = on ? .2 : .6;
+    if (group.parent) /** @type {any} */ (group.parent).environmentIntensity =on ? .2 : .6;
     set.rig = on ? { key: .45, rim: .8 } : undefined;
   };
 
@@ -478,7 +478,7 @@ export default async function sump(kit) {
       lampTo(near, .6);
       set.rig = { key: .45, rim: .8 };
       if (!want?.ear) return;
-      near.light.position.set(...want.ear);
+      near.light.position.set(.../** @type {[number, number, number]} */ (want.ear));
       lampTo(near, .16);
       set.rig = { key: .12, rim: .3 };
     },

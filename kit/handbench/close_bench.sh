@@ -10,7 +10,8 @@ for f in clips/*.mp4; do n=$(basename $f .mp4); names="$names $n"; cp clips/$n.j
   [ -s $V/$n.y4m ] || echo $f; done | xargs -P 8 -I{} sh -c 'ffmpeg -y -loglevel error -r 6 -i {} -pix_fmt yuv420p '$V'/$(basename {} .mp4).y4m'
 names=$(for f in clips/*.mp4; do basename $f .mp4; done)
 if [ ! -s $D/apps/before/hands.html ]; then echo "no snapshot of the app before"; exit 1; fi
-for L in before now; do
+for L in ${APPS:-before now}; do
   JOBS=${JOBS:-6} sh far_bench.sh $L $V $D/close-$L $names | grep -E "FAILED|ERRORS" || true
-  echo "== $L"; $PY score.py --videos $V --traces $D/close-$L > $D/close-$L/report.txt; tail -14 $D/close-$L/report.txt
+  echo "== $L"; # the table comes first; score.py then wants video frames for pictures of failures, which these clips do not have
+  $PY score.py --videos $V --traces $D/close-$L > $D/close-$L/report.txt 2>&1 || true; sed "/^worst failures/,\$d" $D/close-$L/report.txt
 done

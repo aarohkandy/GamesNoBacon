@@ -130,7 +130,7 @@ const dial = () => canvas(256, 256, (g, S) => {
   g.fillStyle = '#d3caae'; g.fillRect(0, 0, S, S);
   g.translate(S / 2, S / 2);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  [['1', -1.15], ['2', -.38], ['3', .38], ['4', 1.15]].forEach(([n, a], i) => {
+  /** @type {[string, number][]} */ ([['1', -1.15], ['2', -.38], ['3', .38], ['4', 1.15]]).forEach(([n, a], i) => {
     g.fillStyle = i === 3 ? '#9a2015' : '#1c1a16';
     g.font = `bold ${i === 3 ? 54 : 34}px Georgia`;
     g.fillText(n, Math.sin(a) * 84, -Math.cos(a) * 84);
@@ -146,8 +146,8 @@ function dress(ctx, set, played) {
   const tex = t => own(t);
   const mesh = (geometry, material, parent, p, r) => {
     const m = new T.Mesh(own(geometry), material);
-    if (p) m.position.set(...p);
-    if (r) m.rotation.set(...r);
+    if (p) m.position.set(.../** @type {[number, number, number]} */ (p));
+    if (r) m.rotation.set(.../** @type {[number, number, number]} */ (r));
     m.receiveShadow = true;
     parent.add(m);
     return m;
@@ -279,6 +279,7 @@ function dress(ctx, set, played) {
 
   // the set's own red wheel is one merged mesh: put it away and hang one that can turn and slip
   const was = [];
+  /** @type {any} */
   let spokes = null;
   set.data.group.updateMatrixWorld(true);
   set.data.group.traverse(o => {

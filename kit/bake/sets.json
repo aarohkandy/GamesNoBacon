@@ -1,23 +1,19 @@
 {
   "parallax": {
-    "default": { "size": 4096, "samples": 256, "probes": false, "aoSize": 2048 }
+    "default": { "size": 2048, "samples": 256, "probes": false, "aoDistance": 1.6 }
   },
   "crosswind": {
     "default": {},
-    "blackwater": { "size": 4096, "samples": 512, "probes": false, "aoDistance": 2.0, "aoSize": 2048, "aoOnly": true, "shade": 0.7 }
+    "blackwater": { "size": 4096, "samples": 512, "probes": false, "aoDistance": 2.5, "aoSize": 2048, "aoOnly": true, "shade": 0.8 },
+    "cape": { "size": 4096, "probes": false, "aoDistance": 2.5, "aoSize": 2048, "aoOnly": true, "shade": 0.8 },
+    "ridge": { "size": 4096, "probes": false, "aoDistance": 2.5, "aoSize": 2048, "aoOnly": true, "shade": 0.8 }
   },
   "afterlight": {
     "quay": { "shadeOnly": "^(cobble|coping)$", "shade": 0.45, "keepEnv": true },
     "deck": {"shadeOnly": "^(deck|planks)$", "shade": 0.45, "keepEnv": true},
     "default": { "samples": 512, "probeSamples": 64, "skyGain": 1.5, "moonGain": 1, "lampGain": 1, "sky": 1.3, "lamp": 1.4, "people": 1.2, "fill": [0.7, 0.85, 1.25] },
-    "vault": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 0.8, "size": 4096, "aoSize": 2048},
-    "office": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 0.8, "size": 4096, "aoSize": 2048},
-    "ward": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 0.8, "size": 4096, "aoSize": 2048},
-    "memory": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 0.8, "size": 4096, "aoSize": 2048},
-    "sump": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 0.8, "size": 4096, "aoSize": 2048},
-    "heights": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 1.2, "size": 4096, "aoSize": 2048},
-    "tower": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 1.2, "size": 4096, "aoSize": 2048},
-    "market": {"aoOnly": true, "probes": false, "shade": 0.6, "aoDistance": 1.2, "size": 4096, "aoSize": 2048},
+    "lane": {"shadeOnly": "^(cobble|coping)$", "shade": 0.45, "keepEnv": true},
+    "market": {"shadeOnly": "^(cobble|coping)$", "shade": 0.45, "keepEnv": true},
     "wheelhouse": {"skyGain": 2.2, "probeStep": 0.8, "sky": 1.2, "lamp": 1.8, "people": 1.2, "fill": [0.22, 0.19, 0.2]}
   }
 }

@@ -70,6 +70,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
     add(new T.CylinderGeometry(radius, radius, way.length(), 5), far, a.clone().addScaledVector(way, .5), 0,
       new T.Quaternion().setFromUnitVectors(UP, way.normalize()));
   };
+  /** @type {any} */
   let chimney = null;
 
   arcs.forEach(([cx, cz, length, angle, rows = 2], arc) => {

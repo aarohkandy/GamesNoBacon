@@ -14,7 +14,7 @@ export async function addFronts(kit, batch, places) {
   kit.materials.paneLit ??= kit.basic('paneLit', { map: kit.own(pane()), color: new T.Color(1.5, 1.2, .9) });
   kit.materials.paneLit.userData.tile = 1.15;
   for (const [name, p, turn] of places) {
-    const place = new T.Matrix4().makeRotationY(turn).setPosition(...p);
+    const place = new T.Matrix4().makeRotationY(turn).setPosition(.../** @type {[number, number, number]} */ (p));
     scene.getObjectByName(name).traverse((/** @type {any} */ o) => {
       if (!o.isMesh) return;
       const matrix = place.clone().multiply(o.matrixWorld), m = o.material;

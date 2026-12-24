@@ -17,7 +17,7 @@ import { night } from './nights.js'
 import { bulbTint, paneGlow, prepareWindows } from './city-glass.js'
 import { visible } from '../shared/physics.js'
 import { crateLanterns } from './debris.js'
-import { applyBake, loadBake } from './baked.js'
+import { fetchPlace, shadePlace } from './baked-places.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
@@ -38,8 +38,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   key.position.fromArray(MAPS.storm.keys[0])
   key.color.set(0x9fb4d8)
   setScanQuality(quality)
-  // Baked contact shadow (kit/bake/README.md), fetched while the street is built. Off unless ?bake: p95 frame time on the Mac was worse with it.
-  const bakeFiles = new URLSearchParams(location.search).has('bake') && loadBake('/light/blackwater/')
+  // Baked contact shade (baked-places.js), fetched while the street is built.
+  const bakeFiles = fetchPlace('storm')
   const street = buildRainStreet(scene, quality)
   const skyline = buildSkyline(scene, quality)
   const city = buildCity(scene, quality)
@@ -294,7 +294,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   await breathe()
   // Path-traced contact shadow on what never moves or burns: it only occludes indirect light. Applied before the
   // first render, so those materials compile once.
-  if (bakeFiles) await applyBake({ group: scene, inPlace: true }, '/light/blackwater/', renderer, bakeFiles).catch(e => console.warn('no baked light', e))
+  await shadePlace(scene, 'storm', renderer, bakeFiles)
   await skyReady
   update(0, camera)
   progress(.08, 'mixing the paint')
