@@ -529,7 +529,7 @@ export const opening = [
     stage: [
       '0 | insert:tag | mara: print-name-on-tag-off-the-wall, neutral, >tag ; voss: hands-behind, worry, >mara',
       '1 | two:voss:mara | voss: offer-hand, worry, >mara ; mara: hold-key, worry, >voss',
-      '2 | two:voss:mara | mara: loop-key-over-head, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
+      '2 | two:voss:mara | mara: bring-key-to-coat, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
     ],
   }),
 

@@ -79,7 +79,8 @@ export function bindHold(button, choice, {
     button.setAttribute('aria-description',
       mode === 'taps' ? `Press ${taps} times` : mode === 'let' ? 'Hold, then release' : 'Press and hold');
   }
-  return {dispose() { cancel(); done = true; abort.abort(); }};
+  // start, drop and stop: a hand that comes from somewhere else than the button (patch.js, the plug dragged onto it)
+  return {start:() => press('drag'), drop:() => release('drag'), stop:cancel, dispose() { cancel(); done = true; abort.abort(); }};
 }
 
 // Playing inside the picture (moments.js says where and on what). The prompt always stands at the bottom

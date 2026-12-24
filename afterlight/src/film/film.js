@@ -8,7 +8,7 @@ import { createActor, direct, rainOn, useRenderer } from './cast.js';
 import { partnerOf, turnToward, halfTurn } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
-import { stageAt, daylight, tide, planShots, speakerId, footing } from './shots.js';
+import { stageAt, daylight, tide, planShots, peekShot, speakerId, footing } from './shots.js';
 import { solidFrom } from './framing.js';
 import { standCard } from '../clock-card.js';
 import { paced, ready, nextFrame } from './ready.js';
@@ -825,7 +825,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const {set, cast, row} = stageAt(node, spec.line, art, spec);
       let last = row && spec.line >= node.lines.length - 1;
       this.place = set;
-      const script = () => spec.title || spec.pov || spec.insert ? [] : planShots(node, spec.line, {set, cast, choosing:spec.choosing});
+      const script = () => spec.title || spec.pov || spec.insert ? [] : spec.peek ? peekShot(node, spec.peek) : planShots(node, spec.line, {set, cast, choosing:spec.choosing});
       // an ending's last line keeps its own shot if the script has one; its object closes under the title
       if (last && spec.line < node.lines.length && script().length) last = false;
       const plan = last ? [] : script();
@@ -838,7 +838,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       line.i = spec.line ?? 0;
       // the closing move keeps running under the ending's title
       const same = JSON.stringify([set, cast, spec.title, node.id, last ? 'last' : [art, spec.line],
-        spec.choosing, spec.insert, spec.pov && spec.face, kept]);
+        spec.choosing, spec.insert, spec.peek, spec.pov && spec.face, kept]);
       if (same === lastSpec && current) { canvas.style.visibility = 'visible'; run(); return true; }
       lastSpec = same;
       face = null;

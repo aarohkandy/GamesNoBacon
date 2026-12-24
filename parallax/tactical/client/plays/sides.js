@@ -16,8 +16,8 @@ const MEN = [[21.9, -1.5], [25.4, 2]]
 // A palm held until a lamp lands must still leave time for the throw: no crowbar from WALKERS[0] (the short way,
 // about 2 s) arrives within a second of a lamp landing.
 const PLAN = /** @type {[number, string, number][]} */ ([
-  [1, 'bar', 0], [7, 'lamp', 1], [13, 'bar', 1], [14.2, 'lamp', 1], [20, 'lamp', 1], [21.2, 'bar', 0],
-  [25, 'second', 0], [29, 'both', 1], [32, 'open', 0], [35, 'bar', 0], [35.4, 'bar', 1], [37, 'lamp', 0], [42, 'both', 1], [44, 'bar', 0]])
+  [1, 'bar', 0], [7, 'lamp', 1], [13, 'bar', 1], [14.2, 'lamp', 1], [20, 'lamp', 1], [21.6, 'bar', 0],
+  [25, 'second', 0], [29, 'both', 1], [32, 'open', 0], [35, 'bar', 0], [35.4, 'bar', 1], [37, 'lamp', 0], [42, 'both', 1], [44.8, 'bar', 0]])
 // LATER: the second lamp of a pair is slower by this, so one palm can be taken from the first man to the second.
 const HARD = 70, FLIGHT = 1.4, LATER = 1
 
@@ -168,7 +168,7 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      if (flying.length > 1) return 'Palm him, then the other.'
+      if (flying.length > 1) return camera ? 'Palm him, then the other.' : 'Right button: him, then other.'
       if (flying.length || swing) return camera ? 'Palm toward that man.' : 'Right button on him.'
       if (api.walkers.length) return camera ? 'Throw at the crowbar.' : 'Click on the crowbar.'
       if (api.men.length) return 'Now sit a thrower down.'

@@ -19,6 +19,7 @@ import { endings as stagings } from './film/endings.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
+import { mountPatch, patchBoard } from './patch.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
 import { clockCard } from './clock-card.js';
@@ -290,7 +291,7 @@ function feedback(text, glyph = 'lantern') {
 const deciding = () => view === 'choices' || view === 'lantern';
 function weigh(id) {
   clearTimeout(weighTimer);
-  if (!deciding() || committing || suspended()) return;
+  if (!deciding() || committing || suspended() || game.node.patch) return; // the plug shows who (patch.js)
   const choice = game.choices.find(c => c.id === id);
   // the camera turns to what this one costs; the words stay where they are (ui.js)
   if (!choice) return;
@@ -454,7 +455,7 @@ function take(choiceId) {
     voice.stop();
     cancelAnimationFrame(frame);
     clock = null;
-    film.consider(costOf(game.node,choice,game.state));
+    if (!game.node.patch) film.consider(costOf(game.node,choice,game.state)); // the caller stays on screen
     screen.querySelector('.dilemma')?.classList.add('decided');
     screen.querySelector(`[data-choice="${choice.id}"]`)?.classList.add('chosen');
     committing = window.setTimeout(commit,1200);
@@ -549,12 +550,29 @@ function decision(art) {
   const last = node.lines.at(-1);
   const who = node.prompt ? '' : last[0];
   screen.dataset.art = art;
-  screen.innerHTML = `<section class="dilemma" aria-label="Decide">
+  screen.innerHTML = `<section class="dilemma${node.patch ? ' patch' : ''}" aria-label="Decide">
     <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
-    <p class="choice-how">${howToChoose(choices)}</p>
-    <div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
+    <p class="choice-how">${node.patch ? `One line. Who gets it? Drag the plug to them and hold, or hold ${choices.map((c,i) => i+1).join(' or ')}` : howToChoose(choices)}</p>
+    ${node.patch ? patchBoard(choices, c => hintFor(node,c)) : `<div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
       <span class="number">${i+1}</span>
-      <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div></section>`;
+      <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div>`}</section>`;
+  if (node.patch) {
+    holds.push(mountPatch(screen.querySelector('.dilemma'), choices, {
+      reducedMotion:reduced(), onCommit:take,
+      // whoever the plug is in is the one we see, where they are
+      onPlug(c) {
+        const [on, line] = c.caller.see;
+        sound.cue('select');
+        changeScene(node.mood, {art:artFor(node.lines[line]), line, speaker:'', text:'', peek:[on, line]});
+      },
+      onProgress(p, down) {
+        held = down;
+        film.pressure(p ? {push:.2 * p, flame:1} : null);
+        sound.voyage(down ? p : null);
+      },
+    }));
+    return;
+  }
   // Some choices are held, let go or tapped (hold.js). The clock waits while a hand is on one.
   for (const c of choices.filter(c => c.hold)) {
     holds.push(bindHold(screen.querySelector(`[data-choice="${c.id}"]`), c, {

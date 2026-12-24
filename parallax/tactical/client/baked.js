@@ -107,6 +107,7 @@ export function createPlaceBake(root) {
     for (const [id, o] of seenBy()) {
       const entry = wanted.get(id)
       if (!entry || unbakeable(o)) continue
+      const why = o.geometry.index ? 'indexed' : ''; if (o.geometry.attributes.position.count !== entry.count || (!o.geometry.index && shapeHash(o.geometry.attributes.position) !== entry.h)) console.warn('BAKEDBG', bake.set, id, why, o.geometry.attributes.position.count, entry.count, shapeHash(o.geometry.attributes.position), entry.h) // TEMPDBG
       let geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry
       if (geometry.attributes.position.count !== entry.count || shapeHash(geometry.attributes.position) !== entry.h) continue
       if (used.has(geometry)) geometry = geometry.clone()
@@ -122,6 +123,7 @@ export function createPlaceBake(root) {
     }
     if (matched < bake.meshes.length * .9) console.error(`STALE BAKE parallax/${bake.set}: ${matched}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py.`)
     loaded = data
+    console.warn('BAKEDBG', bake.set, matched, bake.meshes.length, [...wanted.keys()].filter(k => !seenBy().some(([id]) => id === k)).join(';')) // TEMPDBG
     ;[uniforms.pbBounce.value, uniforms.pbSky.value, uniforms.pbAO.value] = maps
     uniforms.pbGain.value.set(bake.scale.lamp * STRENGTH.bounce, bake.scale.sky / Math.PI * STRENGTH.sky, STRENGTH.floor, STRENGTH.contact)
     uniforms.pbOn.value = 1

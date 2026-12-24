@@ -324,17 +324,18 @@ function street(material) {
       .replace('#include <opaque_fragment>', `
       {
         float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * crewFilm;
-        if (${eye} < .5 && crewNight > .5) {
+        if (crewNight > .5) { // eyes too: left out, their whites shone like lamps
+          float soft = max(${skin}, ${eye});
           float lit = peak / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .08);
-          float knee = mix(.5, .4, ${skin}), top = mix(1.3, 1., ${skin});
+          float knee = mix(.5, .4, soft), top = mix(1.3, 1., soft);
           if (lit > knee) {
             float kept = (knee + (lit - knee) / (1. + (lit - knee) / (top - knee))) / lit;
             outgoingLight *= kept;
             peak *= kept;
           }
           // and pale things are never chalk
-          knee = mix(.3, .2, ${skin});
-          top = mix(.55, .38, ${skin});
+          knee = mix(.3, .2, soft);
+          top = mix(.55, .38, soft);
           if (peak > knee) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
         }
         #ifdef USE_FOG

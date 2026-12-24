@@ -5,9 +5,9 @@ import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon, gearName, gearNote } from './ui-gear.js'
 import { arenaHref, launcherMode, storage } from './launcher-mode.js'
-import { openCampaign } from './campaign-ui.js'
+import { openCampaign, nightSoFar, deedLines } from './campaign-ui.js'
 import { BINDINGS, bindable, crouchNote, keyName, setKeys } from './input.js'
-import { MATCHES, ledgerLine } from '../shared/campaign.js'
+import { MATCHES, ledgerLine, didNothing } from '../shared/campaign.js'
 import { setNight } from './nights.js'
 import { press } from './front-page.js'
 
@@ -1168,10 +1168,15 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       const won = me.team === game.winner
       const reason = (REASONS[game.reason] || game.reason).replace(/Ember|Tide/, w => sideName(w === 'Ember' ? 'a' : 'b', me.team))
       setText('outcome', sideName(game.winner, me.team) + '  ·  ' + reason)
-      setText('result', (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
-      if (personal) {
-        setText('personal-context', match ? 'Your match' : 'You')
-        setText('personal-stats', match ? me.kills + ' down  ·  ' + me.assists + ' assisted  ·  ' + me.deaths + ' fallen' : personal)
+      // At the end of a campaign night, only what he did himself is called his.
+      const deeds = match ? nightSoFar() : null
+      const idle = didNothing(deeds)
+      setText('result', idle ? (won ? 'They held it without you' : 'Lost without you') : (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
+      byId('banner').classList.toggle('alone', idle)
+      if (idle) show('personal-result', false)
+      if (personal && !idle) {
+        setText('personal-context', deeds ? '' : match ? 'Your match' : 'You')
+        setText('personal-stats', deeds ? deedLines(deeds).join(' ') : match ? me.kills + ' down  ·  ' + me.assists + ' assisted  ·  ' + me.deaths + ' fallen' : personal)
       }
       // A solo match waits for the player; a shared one cannot.
       const waits = match && game.mode === 'solo'

@@ -48,9 +48,9 @@ export const RULES = [
   [/^touch-each-jack/, 'jackTour'],
   [/^write-and-stop/, 'writeStop'],
   [/^brace-shutter-with-back/, 'braceBack'],
-  [/^heave-shutter/, 'heave'],
+  [/^hand-up-for-the-word/, 'moment', {keys:[[-1, 'side'], [.6, 'glass']]}],
   [/^listen-at-shutter/, 'listenDoor'],
-  [/^loop-key-over-head/, 'loopKey'],
+  [/^bring-key-to-coat/, 'keyToCoat'],
   // ---- the few that would be caught by a wider word below
   [/^wring-sleeve/, 'wring'],
   [/^coil-rope/, 'job', {name:'coil', seed:1}],

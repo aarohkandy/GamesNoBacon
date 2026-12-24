@@ -2,6 +2,8 @@
 // tipped barrow under CLUB; your light runs down it and each fruit lights and stays lit. Stop 2: the Relay Club forecourt, where
 // a dead mirror ball turns the player's own light into a hundred moving spots over smoke, walls, ground
 // and people. Imports nothing from the game: everything comes through kit (ART-KIT.md).
+import { since } from './finale.js'
+
 const COBALT = 0x7c9cff, GOLD = 0xffc65a, CLUB_WHITE = 0xffe2b0
 
 const market = {
@@ -57,6 +59,8 @@ const club = {
 }
 
 export const moods = [market, market, club]
+// rose, electric blue, gold, sea green: the ball's ending
+const PARTY = [[1.5, .16, .55], [.14, .5, 1.6], [1.5, .9, .16], [.14, 1.3, .7]]
 
 export function build({ T, add, box, rod, glow, letters, rand, dress, group, root, sheet, card, load }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
@@ -831,10 +835,12 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     const near = Math.max(0, Math.min(1, (16 - state.burst.at.distanceTo(centre))/6))
     const struck = state.burst.k*near
     // Any light near enough fills it; it lets go slowly. flash is the white moment itself.
-    energy = Math.max(struck > .12 ? 1 : struck, energy*Math.exp(-dt/4), state.woken ? .34 : 0)
-    flash = Math.max(Math.min(1, struck*2), flash*Math.exp(-dt/.7))
+    // The ending (finale.js): the ball takes everything, spins up and fills the yard with four colours.
+    const end = since('relay-club', dt), up = Math.min(1, end/2.6)
+    energy = Math.max(struck > .12 ? 1 : struck, energy*Math.exp(-dt/4), state.woken ? .34 : 0, up)
+    flash = Math.max(Math.min(1, struck*2), flash*Math.exp(-dt/.7), end ? .6*Math.max(0, Math.sin(end*13))**8*up : 0)
     // Still until somebody gives it light, then it turns, and keeps turning a while.
-    turn += dt*(.035 + .3*energy)
+    turn += dt*(.035 + .3*energy + .5*up)
     findPeople(time)
     const eye = state.eye
     const bright = Math.min(1, energy*1.35)
@@ -855,7 +861,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       up.set(Math.abs(n.y) > .9 ? 1 : 0, Math.abs(n.y) > .9 ? 0 : 1, 0)
       b.crossVectors(up, n).normalize()
       up.crossVectors(n, b)
-      const size = (.03 + .01*Math.min(10, hit.t))*r.size*(1 + .3*flash)
+      const size = (.03 + .01*Math.min(10, hit.t))*r.size*(1 + .3*flash + 1.1*up)
       // Grazing light draws a spot out long.
       const graze = 1/Math.max(.35, Math.abs(n.x*dx + n.y*dy + n.z*dz))
       view.set(dx, dy, dz).addScaledVector(n, -(n.x*dx + n.y*dy + n.z*dz)).normalize()
@@ -863,7 +869,10 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       quad(i, a, b.x*size*graze, b.y*size*graze, b.z*size*graze, up.x*size, up.y*size, up.z*size)
       const gain = k*(1.7 - Math.min(.9, hit.t*.07))
       // White-gold, a few turned amber or rose by their own mirror.
-      tint(i, gain*1.15, gain*(r.heat > .85 ? .45 : .72), gain*(r.heat > .93 ? .65 : .27))
+      if (up > 0 && (i*7 + Math.floor(end*3)) % 8 < up*8) {
+        const [cr, cg, cb] = PARTY[i % 4], loud = gain*(1 + 1.6*up)
+        tint(i, loud*cr, loud*cg, loud*cb)
+      } else tint(i, gain*1.15, gain*(r.heat > .85 ? .45 : .72), gain*(r.heat > .93 ? .65 : .27))
       if (shaft >= 0 && shaft < SHAFTS) {
         // A shaft in the smoke from the ball to the spot, turned to face the eye.
         b.set(centre.x + dx*(R + .03), centre.y + dy*(R + .03), centre.z + dz*(R + .03))
@@ -877,8 +886,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
           e.x + up.x*w1, e.y + up.y*w1, e.z + up.z*w1, b.x + up.x*w0, b.y + up.y*w0, b.z + up.z*w0], (DOTS + shaft)*12)
         // Never a bar across the eye: a shaft that passes close fades out.
         const close = eye ? Math.max(0, Math.min(1, (e.distanceTo(eye) - 3)/3)) : 1
-        const s = (bright*.13 + flash*.1)*close
-        tint(DOTS + shaft, s, s*.74, s*.45)
+        const s = (bright*.13 + flash*.1)*close*(1 + 2.2*up), [cr, cg, cb] = up > .3 ? PARTY[shaft % 4] : [1, .74, .45]
+        tint(DOTS + shaft, s*cr, s*cg, s*cb)
       }
     }
     spots.geometry.attributes.position.needsUpdate = true

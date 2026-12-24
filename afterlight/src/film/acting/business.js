@@ -1101,14 +1101,6 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
       lookAt(out => at('Head', .5, -.45, .7, out));
     },
     /** both hands under the shutter's edge, and heave */
-    heave() {
-      const found = anchorFor('shutter door', 3);
-      if (found) toward(found.p, .5, .6);
-      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side,
-        out => at('Spine1', s * .19, -.08 + .44 * since(1, 1.3) + .012 * Math.sin(t * 9) * since(2.3, .3), .36, out),
-        {along:() => dir(-s * .1, .15, 1, d), palm:() => d.set(0, 1, 0), curl:.6});
-      lookAt(out => at('Head', 0, -.25, .8, out));
-    },
     /** side on to the shutter, a hand flat on it, listening through it */
     listenDoor() {
       const found = anchorFor('shutter door', 3);
@@ -1119,19 +1111,18 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
       track('left', [[-1, 'side'], [1.4, 'coat']]);
       lookAt(out => at('Head', -.3, -.6, .5, out));
     },
-    /** the key's cord goes over her head in both hands, and one stays on the key */
-    loopKey() {
-      const thing = prop('key'), p = v(), hi = v(), lo = v(), s0 = v(), side = v();
+    /** she brings the key in to her coat with both hands, and one stays on it */
+    keyToCoat() {
+      const thing = prop('key'), p = v(), lo = v(), s0 = v(), side = v();
       const where = () => {
         at('Spine2', 0, -.04, .34, p);
-        p.lerp(at('Head', 0, .26, .03, hi), since(.3, .9)); // over the crown, not held up to the eyes
-        return p.lerp(at('Spine2', 0, -.03, .17, lo), since(1.5, .9));
+        return p.lerp(at('Spine2', 0, -.03, .17, lo), since(.6, 1.2));
       };
       ticks.push(() => lay(thing.object, where(), upright(root.rotation.y, -Math.PI / 2, Math.PI / 2)));
       for (const [name, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(name, target => {
         where();
-        const off = s > 0 ? 0 : since(2.8, .9);
-        side.copy(p).addScaledVector(r, s * (.05 + .13 * since(.3, .9) * (1 - since(1.5, .9)))).addScaledVector(UP, .03);
+        const off = s > 0 ? 0 : since(2.2, .9);
+        side.copy(p).addScaledVector(r, s * .05).addScaledVector(UP, .03);
         side.lerp(at('Pelvis', s * .21, -.02, .07, s0), off);
         aim(target, side, dir(-s * .7, .1 - off, .4, d), dir(-s, 0, -.2, a), .7 - .35 * off);
       });

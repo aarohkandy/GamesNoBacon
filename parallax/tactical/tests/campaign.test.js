@@ -137,7 +137,7 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide', skill = 
           } else if (d.verb === 'far') shoot(aim, d.short || rand() < skill.tier ? 1.2 : .3)
           else shoot(aim, d.verb === 'hold' ? 3 : .3)
         } else if (state.phase === 'choice') {
-          if (osei === 'give') shoot(() => screen(pose, state.choosing, 1.2), .3, { give: true })
+          if (state.answers[osei]) shoot(() => screen(pose, state.answers[osei], 1.1), .25)
         } else {
           const up = crew.members().filter(m => m.state !== 'stopped' && m.state !== 'hidden' && m.state !== 'lit')
           const foes = up.filter(m => m.kind !== 'frightened' && Math.hypot(m.x - pose.x, m.z - pose.z) < 24)
@@ -313,6 +313,58 @@ test('walking past Osei, hands together: the other ending', () => {
   assert.ok(result.lines.some(l => /waited for dawn/.test(l.text)))
 })
 
+// Stand at the Relay Club choice with nothing to fight, and hand the hands to the test.
+function atChoice() {
+  routeLegs(PLACES[5])
+  const storage = store()
+  writeSave(storage, { ...freshSave(), place: 5, seenIntro: true })
+  let events = [], aim = { yaw: 0, pitch: 0 }, now = 0
+  const crew = { spawn() {}, burst() {}, reset() {}, alive: () => 0, update: () => [], members: () => [], tune() {}, lure() {}, ember() {}, give() {}, shield() {} }
+  const source = { update: () => ({ events, light: { left: idleHand(), right: { ...idleHand(), present: true, aim }, lean: 0, lostMs: 0 } }) }
+  const campaign = createCampaign({ places: PLACES, storage, crew, flash: {}, scene: new THREE.Scene(), source, say: () => {} })
+  const step = (next = [], at = { yaw: 0, pitch: 0 }) => { events = next; aim = at; campaign.update(.05, now += 50) }
+  for (let i = 0; i < 6000 && campaign.state.phase !== 'choice'; i++) step()
+  assert.equal(campaign.state.phase, 'choice')
+  for (let i = 0; i < 100; i++) step()
+  const aimAt = side => {
+    const p = campaign.state.answers[side], eye = campaign.state.pose
+    const yaw = eye.yaw - Math.atan2(eye.x - p.x, eye.z - p.z)
+    return { yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch: 0 }
+  }
+  return { campaign, step, aimAt, save: () => loadSave(storage), storage }
+}
+
+test('Osei is never answered by idling: not by waiting, a resting pointer or a resting hand', () => {
+  routeLegs(PLACES[5])
+  const storage = store()
+  writeSave(storage, { ...freshSave(), place: 5, seenIntro: true })
+  // Plays up to the choice, then does nothing for longer than the stall limit.
+  const result = play(storage, { osei: 'idle' })
+  assert.equal(result.stalls.length, 1)
+  assert.match(result.stalls[0], /^relay-club stop 3 choice/)
+  assert.deepEqual([loadSave(storage).place, loadSave(storage).osei], [5, null])
+  assert.ok(result.lines.some(l => /Which lamp/.test(l.text)), 'he asks again')
+
+  // The same moment by hand: a pointer lying on his lamp, then a resting hand's own shot at it. Then one throw.
+  for (const side of ['give', 'pass']) {
+    const { campaign, step, aimAt, save } = atChoice()
+    for (let i = 0; i < 600; i++) step([], aimAt(side))
+    assert.ok(campaign.receiver(aimAt(side)), 'a resting hand never fires here')
+    for (let i = 0; i < 100; i++) step([{ type: 'burst', hand: 'right', tier: 'lance', by: 'lock', aim: aimAt(side) }], aimAt(side))
+    assert.equal(campaign.state.phase, 'choice')
+    // The choice is written down as he is left, with the place.
+    assert.deepEqual([save().place, save().osei], [5, null])
+    // A throw between the two lamps answers nothing.
+    step([{ type: 'close', hand: 'right', aim: { yaw: 0, pitch: 0 } }])
+    step([{ type: 'burst', hand: 'right', tier: 'spark', aim: { yaw: 0, pitch: 0 } }])
+    assert.equal(campaign.state.phase, 'choice')
+    step([{ type: 'close', hand: 'right', aim: aimAt(side) }])
+    step([{ type: 'burst', hand: 'right', tier: 'spark', aim: aimAt(side) }])
+    for (let i = 0; i < 600 && save().place === 5; i++) step()
+    assert.deepEqual([save().place, save().osei, save().kept.osei], [6, side, side === 'give'])
+  }
+})
+
 test('reload keeps the place', () => {
   routeLegs(PLACES[0])
   const storage = store()
@@ -330,7 +382,7 @@ test('reload keeps the place', () => {
   assert.equal(loadSave(storage).place, 4)
 })
 
-test('nothing finishes in silence: an ignored deed goes dark and says so, and Osei says what no answer means', () => {
+test('nothing finishes in silence: an ignored deed goes dark and says so', () => {
   routeLegs(PLACES[0])
   const idle = () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } })
   const crew = { spawn() {}, burst() {}, reset() {}, alive: () => 0, update: () => [], members: () => [], tune() {}, lure() {}, ember() {}, give() {}, shield() {} }

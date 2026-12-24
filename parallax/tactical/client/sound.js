@@ -576,6 +576,68 @@ export function createSound({ context, base } = {}) {
     return seconds
   }
 
+  // A place's ending (places-art/finale.js): three to five seconds of its own, a few voices made here and the
+  // recordings above. `voice`: one swelling note, from `hz` to `to`, `at` seconds from now.
+  function voice(hz, at, long, level, { type = 'sine', to = hz, attack = .02, cut = 0, pan = 0 } = {}) {
+    const from = ctx.currentTime + at, end = from + long
+    let into = panner(pan, buses.effects)
+    if (cut) into = filter('lowpass', cut, .7, into)
+    const g = gain(0, into), osc = node('createOscillator', { type, frequency: hz }, g)
+    g.gain.setValueAtTime(0, from)
+    g.gain.linearRampToValueAtTime(level, from + attack)
+    g.gain.exponentialRampToValueAtTime(.001, end)
+    if (to !== hz) {
+      osc.frequency.setValueAtTime(hz, from)
+      osc.frequency.exponentialRampToValueAtTime(to, end)
+    }
+    osc.start(from)
+    osc.stop(end + .05)
+  }
+  const horn = (hz, at, long, level, pan = 0) => [1, 1.26].forEach(k => voice(hz * k, at, long, level, { type: 'sawtooth', attack: .25, cut: hz * 6, pan }))
+  const struck = (hz, at, level, pan = 0) => [[1, 1], [2.76, .45], [5.4, .2]].forEach(([k, l]) => voice(hz * k, at, 2.4 / k + .5, level * l, { attack: .005, pan }))
+  const FINALES = {
+    // the ferry answers
+    'south-quay': () => { horn(92, 1.3, 2.8, .09); [0, 1, 2, 3, 4, 5].forEach(i => struck(523 * 2 ** (i / 6), .3 + i * .35, .035, -.5 + i * .2)) },
+    'orchid-row': () => [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24].forEach((n, i) => struck(392 * 2 ** (n / 12), .2 + i * .29, .05, Math.sin(i * 2.1) * .7)),
+    // the furnace takes
+    'needle-lane': () => {
+      play('boom', { level: .7, rate: .8, to: buses.effects })
+      play('ignite', { delay: .2, level: .8, rate: .6, to: buses.effects })
+      voice(55, .1, 4.5, .16, { type: 'sawtooth', to: 110, attack: 2, cut: 420 })
+      ;[1.4, 2.2, 3].forEach((at, i) => play('iron' + (i + 1), { delay: at, level: .2, rate: .6, to: buses.effects }))
+    },
+    // one boat after another
+    'north-quay': () => [[147, -.7], [110, .6], [196, .1], [131, -.3], [165, .8]].forEach(([hz, pan], i) => horn(hz, .2 + i * .75, 1.5, .05, pan)),
+    // the clock strikes for the first time since nine
+    concourse: () => [330, 262, 294, 196, 196, 196].forEach((hz, i) => struck(hz, .2 + i * .7, .11)),
+    'relay-club': () => {
+      for (let i = 0; i < 9; i++) voice(130, .2 + i * .48, .35, .3, { to: 42 })
+      ;[523, 659, 784, 988, 1175, 1568].forEach((hz, i) => struck(hz, .5 + i * .5, .025, i % 2 ? .6 : -.6))
+    },
+    // her own whine, climbing
+    turbine: () => {
+      voice(34, 0, 6, .2, { type: 'sawtooth', to: 170, attack: 3, cut: 700 })
+      voice(68.5, 0, 6, .08, { type: 'sawtooth', to: 341, attack: 3.5, cut: 1100 })
+      play('airbig', { delay: 2.2, level: .5, rate: .6, to: buses.effects })
+      play('boom', { level: .5, rate: .7, to: buses.effects })
+    },
+    'flight-deck': () => {
+      ;[196, 294, 392, 494].forEach((hz, i) => voice(hz, .2 + i * .5, 4.5 - i * .5, .045, { attack: 1.2 }))
+      for (let i = 0; i < 9; i++) struck(784 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12), .6 + i * .33, .018, -.8 + i * .2)
+    },
+    // flares away, and the harbour answers
+    'port-meridian': () => {
+      for (let i = 0; i < 6; i++) {
+        const at = .1 + i * .55, pan = Math.sin(i * 2.4) * .7
+        voice(420, at, .9, .05, { type: 'triangle', to: 1500, attack: .5, pan })
+        play('boom', { delay: at + .95, level: .45, rate: 1.1 + .1 * (i % 3), to: buses.effects })
+        play('spray', { delay: at + 1, level: .12, to: buses.effects })
+      }
+      horn(73, 2.4, 3.4, .1)
+    }
+  }
+  function finale(id) { if (ctx) FINALES[id]?.() }
+
   function dispose() {
     closed = true
     globalThis.document?.removeEventListener('visibilitychange', applyVolume)
@@ -587,7 +649,7 @@ export function createSound({ context, base } = {}) {
 
   return {
     prepare, unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
-    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake, room,
+    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake, finale, room,
     get ready() { return loading ?? Promise.resolve() }
   }
 }

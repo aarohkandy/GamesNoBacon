@@ -3,6 +3,7 @@
 import { LINES } from '../places.js'
 import { clearPath } from '../../shared/physics.js'
 import { deck } from '../places-art/flight-deck.js'
+import { startFinale } from '../places-art/finale.js'
 
 export const at = { place: 'flight-deck', stop: 2, deed: false }
 
@@ -32,6 +33,7 @@ export function create(ctx) {
 
   function go(said) {
     went = said
+    startFinale('flight-deck', ctx.sound)
     lamp.glass.emissiveIntensity = 2.4
     ctx.sound.ting?.(.5)
     ctx.say(LINES.f8)
@@ -74,6 +76,7 @@ export function create(ctx) {
         if (still >= STILL) {
           stayed = t
           ctx.keep('lio')
+          startFinale('flight-deck', ctx.sound)
           ctx.earn('Window earned. You stayed with him.')
         } else if (t > asked + 2 + GOING) go(t)
       }

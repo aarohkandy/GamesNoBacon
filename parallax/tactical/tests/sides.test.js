@@ -14,7 +14,7 @@ const LATE = .5, DT = 1 / 30, HALF = Math.tan(36 * Math.PI / 180)
 function night(camera, playingAtAll) {
   const items = new Map(), storage = { getItem: k => items.get(k) ?? null, setItem: (k, v) => items.set(k, String(v)) }
   writeSave(storage, { ...freshSave(), place: PLACES.findIndex(p => p.id === 'port-meridian'), seenIntro: true })
-  routeLegs(PLACES[0])
+  routeLegs(PLACES.at(-1)) // Port Meridian is on the second map
   const scene = new THREE.Scene(), crew = createCrew(scene), target = new EventTarget()
   let now = 0
   const mouse = createMouseSource({ target, size: () => ({ w: 1600, h: 900 }), now: () => now })
@@ -41,13 +41,13 @@ function night(camera, playingAtAll) {
     },
     fill: h => mouse.fill(h), join: on => mouse.join(on)
   }
-  campaign = createCampaign({ places: PLACES, mapId: PLACES[8].map, storage, source, crew, scene, camera, flash: { burst: () => true }, say() {}, note() {}, onReload: place => routeLegs(place), onDone() {} })
+  campaign = createCampaign({ places: PLACES, storage, source, crew, scene, camera, flash: { burst: () => true }, say() {}, note() {}, onReload: place => routeLegs(place), onDone() {} })
   for (let i = 0; i < 200 / DT; i++) {
     campaign.update(DT, i * DT * 1000)
     if (campaign.state.phase === 'play') playing = campaign.state.playing
     else if (playing) break
   }
-  assert.ok(playing, 'the situation was never reached: ' + JSON.stringify([campaign.state.id, campaign.state.phase, campaign.state.stop, campaign.state.done]))
+  assert.ok(playing, 'the situation was never reached')
   return playing.lanterns.filter(l => !l.out).length
 }
 

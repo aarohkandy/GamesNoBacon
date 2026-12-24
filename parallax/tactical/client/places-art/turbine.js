@@ -1,6 +1,8 @@
 // Turbine: the dark is what is moving (PLACES.md 8). A rotor 26 m across fills the sky north with her
 // furnace behind the blades; every throw kicks her round one blade and at the end she runs by herself.
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
+import { since, string } from './finale.js'
+
 const FROST = 0xc4d6ff
 const CENTRE = [-30.2, 21.4, -34]
 // The place lamp stands behind her, so the only things between it and the deck are her blades.
@@ -349,6 +351,15 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   // The wet deck mirrors her fire and blades; the rest is not worth drawing twice.
   for (const m of [stator, shafts, bars]) m.userData.skipDeckReflection = true
   group.add(fire, stator, rotor, shafts, bars)
+  // Her ending: the running lights round the shroud come on one after another, once round and then again inside,
+  // while she climbs to speed and the furnace flares (finale.js).
+  const bulbs = []
+  for (const [r, n, from, scale] of [[14.2, 56, .5, 1], [11.9, 28, 2.6, .8]]) for (let i = 0; i < n; i++) {
+    const a = i/n*Math.PI*2
+    bulbs.push({ at: [CENTRE[0] + Math.sin(a)*r, CENTRE[1] + Math.cos(a)*r, CENTRE[2] + 1.9], delay: from + i*(2.2/n), colour: [6, 3.4, 1.3], scale })
+  }
+  const running_lights = string(T, 'turbine', bulbs, { shape: new T.SphereGeometry(.24, 10, 8), glow: 3.4, halo: .34 })
+  group.add(running_lights.group)
 
   // Battery lamps on her casing, amber: every light has a reason.
   const lampDots = [[1.2, 17.0], [2.65, 15.9]]
@@ -555,6 +566,179 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     }
   }
 
+  // ---- the deck's chip stall, shut since she stopped ----
+  // Meshes of its own on the white face east of the last stop: the ship's shared batches are left alone.
+  {
+    let seed = 929
+    const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0)/4294967296
+    const headless = typeof document === 'undefined' || !document.createElementNS
+    const scan = (name, kind) => {
+      const map = headless ? new T.Texture() : new T.TextureLoader().load(`/textures/${name}_${kind}.jpg`)
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.anisotropy = 8
+      if (kind === 'd') map.colorSpace = T.SRGBColorSpace
+      return map
+    }
+    const picture = (w, h, draw) => {
+      if (headless) return new T.Texture()
+      const c = document.createElement('canvas')
+      c.width = w
+      c.height = h
+      const g = c.getContext('2d')
+      if (!g) return new T.Texture()
+      draw(g, w, h)
+      // years of weather: speckle, runs from the top, grime at the foot
+      for (let i = 0; i < w*h/60; i++) { g.fillStyle = r() < .4 ? `rgba(255,240,215,${r()*.12})` : `rgba(30,16,6,${r()*.24})`; g.fillRect(r()*w, r()*h, 1 + r()*4, 1 + r()*4) }
+      for (let i = 0; i < 26; i++) {
+        const x = r()*w, y = r()*h*.4, long = 30 + r()*h*.6, run = g.createLinearGradient(0, y, 0, y + long)
+        run.addColorStop(0, `rgba(70,34,10,${.12 + r()*.3})`); run.addColorStop(1, 'rgba(70,34,10,0)')
+        g.fillStyle = run; g.fillRect(x, y, 2 + r()*7, long)
+      }
+      const map = new T.CanvasTexture(c)
+      map.colorSpace = T.SRGBColorSpace
+      map.anisotropy = 8
+      return map
+    }
+    // The same kind of material as the ship's cloth (colour map, normal map, vertex tint): no new shader.
+    const grain = scan('planks', 'n'), weave = scan('hessian', 'n')
+    const stuff = (map, normalMap, roughness) => new T.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughness, side: T.DoubleSide })
+    const kinds = new Map()
+    const set = (name, material, geometry, tint = 0xffffff) => {
+      const g = geometry.index ? geometry.toNonIndexed() : geometry
+      if (!kinds.has(name)) kinds.set(name, { material, list: [] })
+      kinds.get(name).list.push([g, new T.Color(tint).toArray()])
+    }
+    const wood = stuff(scan('planks', 'd'), grain, .78)
+    const plank = (x, y, z, w, h, d, tint) => {
+      // one metre of the scan is one metre of board
+      const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, spans = [[d, h], [d, h], [w, d], [w, d], [w, h], [d, h]]
+      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f*4 + k, uv.getX(f*4 + k)*spans[f][0] + x*.37, uv.getY(f*4 + k)*spans[f][1] + z*.61)
+      set('wood', wood, g.translate(x, y, z), tint)
+    }
+    // A painted face that looks west, at the deck.
+    const panel = (name, material, x, y, z, w, h) => set(name, material, new T.PlaneGeometry(w, h).rotateY(-Math.PI/2).translate(x, y, z))
+    const Z = -11.75, WIDE = 2.5
+
+    // The counter: boards, a scrubbed top, a kick rail; its painted front.
+    plank(-18.55, .5, Z, .62, 1.0, WIDE, 0x8a7460)
+    plank(-18.64, 1.045, Z, .9, .07, WIDE + .2, 0xc8ac88)
+    plank(-18.9, .06, Z, .08, .12, WIDE + .06, 0x4a3a2c)
+    const front = picture(1024, 384, (g, W, H) => {
+      for (let i = 0; i < 12; i++) {
+        g.fillStyle = i%2 ? '#c9bd9c' : '#2f6e66'
+        g.fillRect(i*W/12, 0, W/12, H)
+        g.fillStyle = 'rgba(20,10,4,.55)'
+        g.fillRect(i*W/12, 0, 4, H)
+      }
+      // paint gone to the wood in patches
+      for (let i = 0; i < 170; i++) { g.fillStyle = ['#5a4432', '#3a2a1e', '#6e5640'][i%3]; g.beginPath(); g.ellipse(r()*W, H - r()*r()*H, 2 + r()*r()*26, 2 + r()*9, r(), 0, 7); g.fill() }
+      g.fillStyle = '#7a2a1e'; g.fillRect(232, 96, 560, 170)
+      g.strokeStyle = '#e8d8a8'; g.lineWidth = 7; g.strokeRect(246, 110, 532, 142)
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f2e2b4'
+      g.font = 'bold 66px Georgia, serif'; g.fillText('THE HULL FRYER', W/2, 158)
+      g.font = 'italic 40px Georgia, serif'; g.fillText('hot till the last shift', W/2, 222)
+    })
+    panel('front', stuff(front, grain, .6), -18.866, .565, Z, WIDE - .06, .88)
+
+    // Two posts, a back board with what it cost, and the shelf under it.
+    for (const z of [Z - WIDE/2 - .02, Z + WIDE/2 + .02]) { plank(-18.28, 1.35, z, .11, 2.7, .11, 0x6a5848); plank(-18.95, 1.62, z, .06, 1.12, .06, 0x6a5848) }
+    plank(-18.2, 1.72, Z, .06, 1.02, WIDE, 0x4a4038)
+    const menu = picture(768, 320, (g, W, H) => {
+      g.fillStyle = '#1b2421'; g.fillRect(0, 0, W, H)
+      g.strokeStyle = '#8a6a40'; g.lineWidth = 16; g.strokeRect(8, 8, W - 16, H - 16)
+      g.textBaseline = 'middle'
+      g.font = 'bold 50px "Chalkboard SE", "Trebuchet MS", sans-serif'
+      for (const [i, [what, cost]] of [['CHIPS', '2'], ['CHIPS, BIG', '3'], ['SCRAPS', 'free'], ['TEA', '1']].entries()) {
+        g.fillStyle = '#e4dfc8'; g.textAlign = 'left'; g.fillText(what, 56, 66 + i*62)
+        g.textAlign = 'right'; g.fillText(cost, W - 60, 66 + i*62)
+        g.fillStyle = 'rgba(228,223,200,.4)'; for (let x = 380; x < W - 170; x += 26) g.fillRect(x, 76 + i*62, 6, 6)
+      }
+    })
+    panel('menu', stuff(menu, grain, .55), -18.236, 1.82, Z, 1.9, .79)
+    plank(-18.36, 1.34, Z, .3, .05, WIDE - .1, 0xa88c6c)
+
+    // The striped awning, sagging between its arms, its edge cut in scallops.
+    const stripes = picture(1024, 256, (g, W, H) => {
+      for (let i = 0; i < 16; i++) { g.fillStyle = i%2 ? '#d8ccaa' : '#96301f'; g.fillRect(i*W/16, 0, W/16 + 1, H) }
+    })
+    const awning = stuff(stripes, weave, .95)
+    const sheet = (nu, nv, at) => {
+      const g = new T.PlaneGeometry(1, 1, nu, nv), p = g.attributes.position, uv = g.attributes.uv
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, ...at(uv.getX(i), 1 - uv.getY(i)))
+      g.computeVertexNormals()
+      return g
+    }
+    const span = WIDE + .34, edge = u => [-19.25, 2.14 - .07*Math.sin(u*Math.PI) - .012*Math.sin(u*37), Z - span/2 + u*span]
+    set('awning', awning, sheet(48, 10, (u, v) => [-18.3 - v*.95, 2.58 - v*.44 - Math.sin(v*Math.PI)*.04 - Math.sin(u*Math.PI)*.07*v - .02*Math.sin(u*25)*v, Z - span/2 + u*span]))
+    set('awning', awning, sheet(128, 3, (u, v) => { const [x, y, z] = edge(u); return [x - .02*v*Math.sin(u*44), y - v*(.13 + .09*Math.abs(Math.sin(u*Math.PI*16))), z] }))
+
+    // The name over it, big enough to read from where you stop, propped on the awning's back rail.
+    const sign = picture(1024, 320, (g, W, H) => {
+      g.fillStyle = '#173f46'; g.fillRect(0, 0, W, H)
+      g.strokeStyle = '#d8b45a'; g.lineWidth = 14; g.strokeRect(22, 22, W - 44, H - 44)
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.font = 'bold 218px Georgia, serif'
+      g.fillStyle = '#0a1a1e'; g.fillText('CHIPS', W/2 + 9, H/2 + 17)
+      g.fillStyle = '#f6d67a'; g.fillText('CHIPS', W/2, H/2 + 8)
+      for (const x of [78, W - 78]) { g.fillStyle = '#c8462a'; g.beginPath(); g.arc(x, H/2, 24, 0, 7); g.fill() }
+    })
+    plank(-18.33, 2.98, Z, .07, .74, 2.14, 0x5a4636)
+    panel('sign', stuff(sign, grain, .45), -18.368, 2.98, Z, 2.06, .66)
+
+    // The card they hung out, askew.
+    const shut = picture(384, 224, (g, W, H) => {
+      g.fillStyle = '#d8cca8'; g.fillRect(0, 0, W, H)
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#20160e'
+      g.font = 'bold 56px "Chalkboard SE", "Trebuchet MS", sans-serif'
+      g.fillText('BACK WHEN', W/2, 74); g.fillText('SHE TURNS', W/2, 150)
+    })
+    set('card', stuff(shut, weave, .8), new T.PlaneGeometry(.56, .33).rotateZ(-.09).rotateY(-Math.PI/2).translate(-18.9, .99, Z - .78))
+
+    // On the counter and the shelf: the pan with its lid, the kettle, vinegar, salt, a stack of old paper.
+    const metal = materials.steel, paint = materials.paint
+    set('tins', metal, new T.CylinderGeometry(.24, .2, .26, 20).translate(-18.62, 1.21, Z + .72), 0x8a867c)
+    set('tins', metal, new T.SphereGeometry(.245, 20, 6, 0, Math.PI*2, 0, Math.PI/2).scale(1, .34, 1).translate(-18.62, 1.34, Z + .72), 0xa8a296)
+    set('tins', metal, new T.TorusGeometry(.045, .012, 6, 10, Math.PI).rotateY(Math.PI/2).translate(-18.62, 1.425, Z + .72), 0x2a2620)
+    set('tins', metal, new T.LatheGeometry([[0, 0], [.13, 0], [.15, .08], [.11, .2], [.04, .23], [0, .23]].map(([a, b]) => new T.Vector2(a, b)), 18).translate(-18.6, 1.08, Z + .24), 0xb8a878)
+    set('tins', metal, new T.CylinderGeometry(.012, .026, .2, 8).rotateX(-.9).translate(-18.6, 1.23, Z + .07), 0xb8a878)
+    for (const [z, h, tint] of [[-.15, .24, 0x5a2a10], [-.27, .2, 0x8a1c14], [-.4, .15, 0xc8c2b0]]) {
+      set('bottles', paint, new T.CylinderGeometry(.038, .042, h, 12).translate(-18.82, 1.08 + h/2, Z + z), tint)
+      set('bottles', paint, new T.CylinderGeometry(.014, .022, .06, 8).translate(-18.82, 1.11 + h, Z + z), 0xb8b4a4)
+    }
+    for (let i = 0; i < 9; i++) set('bottles', paint, new T.BoxGeometry(.3, .012, .42).rotateY((r() - .5)*.3).translate(-18.66, 1.086 + i*.012, Z - .25 - .2), i%3 ? 0xc0b79c : 0x9a9484)
+    for (let i = 0; i < 8; i++) set('bottles', paint, new T.CylinderGeometry(.055, .048, .11 + (i%3)*.02, 12).translate(-18.33, 1.43 + (i%3)*.01, Z - 1.02 + i*.27 + r()*.05), [0x2f6a5c, 0x8a2a1c, 0xc8bca0][i%3])
+    // Potatoes, a crate of them and some that rolled.
+    const skin = stuff(scan('hessian', 'd'), weave, .9)
+    const spud = (x, y, z) => set('spuds', skin, new T.IcosahedronGeometry(.052 + r()*.018, 1).scale(1.3, .8, 1).rotateY(r()*6).rotateZ(r() - .5).translate(x, y, z), [0xc89a58, 0xb08048, 0xd8ac6c][Math.floor(r()*3)])
+    for (const [dx, dz] of [[-.27, 0], [.27, 0]]) plank(-19.3 + dx, .2, Z + .92 + dz, .03, .4, .66, 0x8a7056)
+    for (const dz of [-.33, .33]) plank(-19.3, .2, Z + .92 + dz, .54, .4, .03, 0x8a7056)
+    for (let i = 0; i < 46; i++) spud(-19.3 + (r() - .5)*.44, .34 + r()*.1, Z + .92 + (r() - .5)*.54)
+    for (let i = 0; i < 7; i++) spud(-19.3 - r()*.7, .045, Z + .4 - r()*1.3)
+
+    for (const [name, { material, list }] of kinds) {
+      const size = list.reduce((sum, [g]) => sum + g.attributes.position.count, 0)
+      const position = new Float32Array(size*3), normal = new Float32Array(size*3), uv = new Float32Array(size*2), tints = new Float32Array(size*3)
+      let at = 0
+      for (const [g, c] of list) {
+        position.set(g.attributes.position.array, at*3)
+        normal.set(g.attributes.normal.array, at*3)
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, at*2)
+        for (let i = 0; i < g.attributes.position.count; i++) tints.set(c, (at + i)*3)
+        at += g.attributes.position.count
+        g.dispose()
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(position, 3))
+      g.setAttribute('normal', new T.BufferAttribute(normal, 3))
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+      g.setAttribute('color', new T.BufferAttribute(tints, 3))
+      const mesh = new T.Mesh(g, material)
+      mesh.name = 'turbine chips ' + name
+      mesh.receiveShadow = true
+      group.add(mesh)
+    }
+  }
+
   // ---- how she moves ----
   // turn(n): the n-th beat of the player (ten wind her up), from plays/wind.js through group.userData.turn.
   let beats = 0, running = false, angle = 0, speed = 0, thrown = false, kick = 0, heat = .5
@@ -578,9 +762,11 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       if (k > .3 && !thrown) { kick = 1; if (!running) speed += .22 }
       thrown = k > .1
       const wound = running || beats >= 10
+      const end = since('turbine', dt), up = Math.min(1, end/4.5)
+      running_lights.update(end)
       // A blade's width per beat, over-running and settling; by herself at the end.
       if (wound) {
-        speed += (.5 - speed)*Math.min(1, dt*.7)
+        speed += (.5 + 1.9*up*up - speed)*Math.min(1, dt*(end ? 2 : .7))
         angle += speed*dt
       } else {
         speed += ((beats*BEAT - angle)*26 - speed*4.6)*dt
@@ -589,7 +775,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       kick = Math.max(0, kick - dt*1.6)
       const creak = wound ? 0 : Math.sin(time*.43)*.035 + Math.sin(time*1.9)*.006
       rot.value = rotor.rotation.z = -(angle + creak)
-      const goal = wound ? 1.55 : .5 + beats*.09
+      const goal = (wound ? 1.55 : .5 + beats*.09) + 1.1*up
       const flicker = 1 + .06*Math.sin(time*7.3) + .04*Math.sin(time*17.9) + kick*.45
       heat += (goal - heat)*Math.min(1, dt*3 || 1)
       level.value = heat*(1 + (flicker - 1)*.6)

@@ -27,6 +27,7 @@ import { setLampMask, lamps } from './blackout-light.js'
 import { titleWindows, lightWindows, earnedWindows } from './lamp-set.js'
 import { loadBodies } from './crew-body.js'
 import { retryByReload, loadedFine } from './boot-guard.js'
+import { getReady, lookRound } from './prepare.js'
 import * as THREE from 'three'
 
 // Built by other hands; the glob keeps the build whole until a file lands.
@@ -793,6 +794,7 @@ function publishDiagnostics(){
 // Said on the loading line, and on screen before the long step that follows holds the page.
 function loading(text) {
   document.getElementById('load-text').textContent = text
+  told?.(share, text)
   return wait(50)
 }
 const loadTimes = {}
@@ -807,20 +809,30 @@ function lap(part) {
 }
 // Reloading into the next place: its card stays up and its bar is the real loading.
 let coming = null
-const loadedTo = part => coming && ui.placeCard(coming, part)
+// What a preparation frame tells the getting-ready page (prepare.js).
+let told = null, share = 0
+const loadedTo = part => {
+  share = part
+  told?.(part)
+  if (coming) ui.placeCard(coming, part)
+}
 async function boot() {
   lap('page')
   settings(ui.settings)
   serverInfo()
   setInterval(serverInfo, 3500)
   if (mapId !== 'ridge') dropStill()
-  let retrying = false
+  let retrying = false, ready = null
+  const arriving = new URL(location.href).searchParams
   try {
-    const arriving = new URL(location.href).searchParams
     if (arriving.has('carry')) {
       const next = arriving.has('place') ? Number(arriving.get('place')) : loadSave(localStorage).place
       coming = PLACES[next] || { id: 'great-lamp', name: 'The great lamp' }
       loadedTo(.05)
+    } else {
+      ready = await getReady()   // the first start of a build: every place once; never in the middle of a night
+      lap('gettingReady')
+      told = ready.progress()
     }
     await loading('Building the street…')
     renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
@@ -843,6 +855,8 @@ async function boot() {
     await loading('Lighting the street. This is the longest part.')
     await warmUp(TITLE)
     lap('secondDraw')
+    // A preparation frame goes round its places and no further.
+    if (await ready?.done(lookRound({ renderer, crew, keepLampCount, titleFrame, titleLight }))) return
     loadedTo(1)
     // Opening the sound takes a tenth of a second: not in the moment somebody presses start.
     sound ??= soundscape.wrap(createSound())
@@ -869,7 +883,8 @@ async function boot() {
     }
   } catch (err) {
     console.error('Parallax did not load.', err)
-    retrying = retryByReload(window)
+    ready?.fail(err)
+    retrying = !arriving.has('prepare') && retryByReload(window)
     if (!retrying) {
       ui.veil('')
       ui.loadFailed(renderer

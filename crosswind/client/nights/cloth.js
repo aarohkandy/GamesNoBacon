@@ -2,7 +2,7 @@
 // seen: an old sail hung to dry, a tarpaulin roped over a stack, lime wash on a wall, snow driven on to
 // planking. Decoration only: the face behind keeps its collision. Nothing here gives light of its own.
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const clamp = THREE.MathUtils.clamp
 // 0 at a, 1 at b, whichever of the two is larger (MathUtils.smoothstep only rises).

@@ -398,6 +398,31 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   lockHint.id = 'lock-hint'
   lockHint.hidden = true
   byId('captions').append(lockHint)
+  // The choice (campaign.js `choice`): the question, and a card over each thing that answers it.
+  const choiceBox = element('div', ''), choiceAsk = element('p', ''), choiceHow = element('p', '')
+  const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', ''), element('span', '')); return card })
+  const choiceHead = element('header', '')
+  choiceBox.id = 'choice'
+  choiceBox.hidden = true
+  choiceHead.append(choiceAsk, choiceHow)
+  choiceBox.append(choiceHead, ...choiceSigns)
+  byId('story').insertBefore(choiceBox, byId('story-pause'))
+  function paintChoice(choice) {
+    choiceBox.hidden = !choice
+    if (!choice) return
+    choiceAsk.textContent = choice.question
+    choiceHow.textContent = choice.how
+    // The same lens as the pointer (mouse-light.js): 72 degrees tall.
+    const half = Math.tan(36 * Math.PI / 180), wide = half * innerWidth / innerHeight
+    choice.signs.forEach((sign, i) => {
+      const card = choiceSigns[i]
+      card.firstElementChild.textContent = sign.title
+      card.lastElementChild.textContent = sign.text
+      card.className = sign.on ? 'on' : sign.off ? 'off' : ''
+      card.style.left = 50 + 50 * Math.tan(sign.yaw) / wide + '%'
+      card.style.top = 50 - 50 * Math.tan(sign.pitch) / Math.cos(sign.yaw) / half + '%'
+    })
+  }
   let noteTimer, shownGesture = '', waitingNote = ''
   // It never talks over anybody: it comes up at the edge once the speaker has finished.
   function note(text) {
@@ -428,6 +453,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('subtitle', false)
     show('mouse-hint', false)
     show('lock-hint', false)
+    paintChoice(null)
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
   function say(line) { if (line?.text) lines.push(line) }
@@ -437,7 +463,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (at >= 0) lines.splice(at, 1)
     if (line && subtitle === line) subtitleLeft = 0
   }
-  function paintStory(dt, { dim = 0, card = '', waiting = false, teach = '' } = {}) {
+  function paintStory(dt, { dim = 0, card = '', waiting = false, teach = '', choice = null } = {}) {
     let spoken = null
     subtitleLeft -= dt
     if (subtitle && subtitleLeft <= 0) { subtitle = null; show('subtitle', false) }
@@ -456,6 +482,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('hands-lost', waiting)
     setText('lock-hint', teach)
     show('lock-hint', !!teach)
+    paintChoice(choice)
     return spoken
   }
   function storyPause(paused, { camera = false, note = '' } = {}) {

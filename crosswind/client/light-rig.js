@@ -19,6 +19,14 @@ function reflectionsOnly() {
     ` + chunk
 }
 
+// Three runs the whole specular sum for every lamp on every pixel, lit or not, and a night's spare lamps
+// and the spots are black almost everywhere. Black adds nothing to the picture, so leave before the sum.
+function skipBlackLamps() {
+  const chunk = THREE.ShaderChunk.lights_physical_pars_fragment
+  THREE.ShaderChunk.lights_physical_pars_fragment = chunk.replace(/void RE_Direct_Physical\([^)]*\) \{/,
+    '$&\n\tif ( directLight.color == vec3( 0.0 ) ) return;')
+}
+
 // The valley as steel and glass see it: sky, a low sun, the dark ring of trees with its lit windows,
 // snow underfoot. A stored picture for reflections, not a drawing of the scene: drawing it at load
 // made every material link a second time, five seconds of the loading screen.
@@ -77,6 +85,7 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
   // hands: every map's light comes from where it comes from on the wall beside them.
   if (alpine) scene.add(hemi)
   reflectionsOnly()
+  skipBlackLamps()
   let district, perMap = null, shadowAt = -1, openSky = 1
 
   return {

@@ -25,6 +25,10 @@ function end(id, title, place, time, art, mood, lines, opts = {}) {
   return { id: 'spire-' + id, chapter: 7, title, place, time, art, mood, lines, ending: true, choices: [], ...opts };
 }
 
+// The tower's line goes to one caller (patch.js): `caller` is who the socket says, and whose picture plugging
+// it in shows ([cast id, the line of theirs it is taken from]). Held, like any line you have to keep open.
+const caller = (name, who, line) => ({caller:{name, see:[who, line]}, hold:{mode:'keep', seconds:2.2}});
+
 const onRecord = s => s.flags.spireRecord;
 const wasSigned = s => s.flags.spireSigned;
 const nurseAboard = s => s.flags.spirePassenger === 'nurse';
@@ -78,10 +82,10 @@ export const spire = [
     ['Nurse', 'Thirty on the fever ward. Every bed’s on wheels. I know the way.', 'spire-stairs'],
     ['Sil', 'You can see the whole bay from there. You pick.', 'sil'],
   ], [
-    wire('pilot', 'Put the young pilot aboard', 'calls', { set: { spirePassenger: 'pilot' }, bond: { sil: 1 }, hint: 'A guide through the shallows for Sil.' }),
-    wire('nurse', 'Put the nurse aboard', 'calls', { set: { spirePassenger: 'nurse' }, bond: { sil: -1 }, hint: 'Reach the ward before the water.' }),
+    wire('pilot', 'Put the young pilot aboard', 'calls', { ...caller('The young pilot', 'sil', 0), set: { spirePassenger: 'pilot' }, bond: { sil: 1 }, hint: 'A guide through the shallows for Sil.' }),
+    wire('nurse', 'Put the nurse aboard', 'calls', { ...caller('The nurse', 'nurse', 2), set: { spirePassenger: 'nurse' }, bond: { sil: -1 }, hint: 'Reach the ward before the water.' }),
     wire('crossed', 'The city cuts across your line', 'case', { timeout: true, set: { spirePatch: 'exchange', spireRecord: false } }),
-  ], { seconds: 13,
+  ], { seconds: 13, patch: true,
     writing: ['FEVER WARD lamp across the bay'],
     stage: [
       'open | insert:jack | mara: push-plug-home, neutral, >lamp | water slaps the other end of the line',
@@ -137,10 +141,10 @@ export const spire = [
     ['Market porter', 'Tide’s backing up behind the market shutters.', 'market'],
     ['Sil', 'Mara. There’s people on the hospital stairs. More every time I look.', 'spire-stairs'],
   ], [
-    wire('channel', 'Mark a way across the bay', 'bells', { hint: 'Boats need a way across in the dark.' }),
-    wire('market', 'Get the water out of the streets', 'shutters', { hint: 'Open the market shutters to the tide.' }),
-    wire('stairs', 'Bring the patients down', 'bridge', { hint: 'Get the ward off the hospital stairs.' }),
-  ], { stage: [
+    wire('channel', 'Mark a way across the bay', 'bells', { ...caller('Sil, on the bay', 'sil', 0), hint: 'Boats need a way across in the dark.' }),
+    wire('market', 'Get the water out of the streets', 'shutters', { ...caller('The market porter', 'porter', 2), hint: 'Open the market shutters to the tide.' }),
+    wire('stairs', 'Bring the patients down', 'bridge', { ...caller('The hospital stairs', 'sil', 3), hint: 'Get the ward off the hospital stairs.' }),
+  ], { patch: true, stage: [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
     '0 | medium:sil',
     '1 | medium:mara | mara: write-and-stop, worry, >window',
@@ -251,7 +255,7 @@ export const spire = [
   ], {
     writing: ['EVACUATION BOARD: a market square, ticked or blank'],
     stage: [
-      '0 | insert:shutter | porter: heave-shutter, worry, >phone',
+      '0 | insert:shutter | porter: hand-up-for-the-word, worry, >phone',
       '0 | medium:porter',
       '1 | medium:mara | mara: phone-and-open-hand, worry, >board',
       '2 | medium:porter | porter: listen-at-shutter, worry, >phone',

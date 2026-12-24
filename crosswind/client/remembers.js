@@ -5,7 +5,7 @@
 // only shows one. No lights, no shadows.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { MATCHES, loadSave, letGo, verdict } from '../shared/campaign.js'
+import { MATCHES, loadSave, letGo, verdict, didNothing } from '../shared/campaign.js'
 import { alsoWait } from './materials.js'
 import { streetModel } from './wrecks-models.js'
 import { storage } from './launcher-mode.js'
@@ -588,5 +588,8 @@ export function remark(game, player, day, quiet, now, save) {
   const mate = game.players.find(p => p.mate && p.team === player.team)
   // Nan is only here because Davy was hurt last night: that comes first.
   const line = mate?.name === 'Nan Rue' ? 'nan' : id
+  // These lines thank him. Say none after a night he did nothing in, nor hear a wire he never set.
+  const did = week.deeds?.[DAYS.indexOf(day) - 1]
+  if (line !== 'nan' && (didNothing(did) || (line === 'tue_won' && did && !did.set.length))) return null
   return { name: mate?.name ?? 'Davy Rue', text: SAID[line], file: 'remember_' + line }
 }

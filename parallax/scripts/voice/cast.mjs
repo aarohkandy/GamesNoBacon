@@ -94,7 +94,8 @@ export const DIRECTION = [
   ['Under the clock. All of it at once. Both hands.', 'u', 'Rallying you.'],
   ['She wants winding. Little ones, one after another.', 'n', 'Wry, fond of the old machine.'],
   ['Leave one burning for when they wake. Gently.', 'q', 'Very soft.'],
-  ['Give him yours, slowly. Or walk on.', 'q', 'Not pushing you either way; serious.'],
+  ["He wants your light. His lamp, or the boat's. You choose.", 'q', 'Not pushing you either way; serious, clear.'],
+  ['Take your time. Which lamp?', 'q', 'A very tired man waiting for your answer; gentle, not pressing.'],
   ['My mum is on that boat.', 'q', 'The thing she has not said all night. Bare, almost breaking.'],
   ['Both hands. Hold it. Then open them slowly, for her.', 'q', 'Steadying herself and you; pleading softly.'],
   ['Look. Every window. The whole town is waking up.', 'n', 'Overwhelmed, a tearful laugh in it.'],
@@ -282,5 +283,4 @@ export const DIRECTION = [
   ['One window back there stayed dark.', 'q', 'Counting the night out loud, quiet and exact.'],
   ['Some windows back there stayed dark.', 'q', 'Counting the night out loud, quiet and exact; a little heavier than one.'],
   ["We've left somebody back there in the dark.", 'q', 'Uneasy, looking back.'],
-  ["Nothing, then. That's an answer too.", 'q', 'A tired man who asked you for light and got none. Flat, accepting.'],
 ]

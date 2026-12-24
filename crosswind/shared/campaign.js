@@ -108,7 +108,11 @@ export const changesIn = (map, mask) => [
   ...(mask & TRAM_BIT ? ['tram'] : []), ...CHANGES[map].filter((c, i) => mask & (1 << i)).map(c => c.id)
 ]
 
-export const newSave = () => ({ match: 0, maskByMap: {}, won: [], changes: [], nights: [], tutorial: 0 })
+export const newSave = () => ({ match: 0, maskByMap: {}, won: [], changes: [], nights: [], deeds: [], tutorial: 0 })
+
+// What the man in the seat did himself on a night, as kept in save.deeds. A night with no entry
+// (an old save) is unknown, which is not the same as nothing.
+export const didNothing = d => !!d && !(d.kills || d.assists || d.hit?.length || d.set?.length || d.cut?.length || d.marks?.length)
 
 export function loadSave(storage) {
   try {
@@ -117,7 +121,7 @@ export function loadSave(storage) {
     return {
       ...newSave(), ...s,
       maskByMap: { ...s.maskByMap }, won: Array.isArray(s.won) ? s.won : [], changes: Array.isArray(s.changes) ? s.changes : [],
-      nights: Array.isArray(s.nights) ? s.nights : []
+      nights: Array.isArray(s.nights) ? s.nights : [], deeds: Array.isArray(s.deeds) ? s.deeds : []
     }
   } catch {
     return newSave()
@@ -320,8 +324,8 @@ export function replayOptions(save, index) {
   return { ...options, mask, tram: !!(mask & TRAM_BIT) }
 }
 
-// state: the finished match as the server snapshot reports it.
-export function finishMatch(save, state) {
+// state: the finished match as the server snapshot reports it. deeds: the player's own, if they were counted.
+export function finishMatch(save, state, deeds) {
   // A replay after Sunday leaves the week as it was.
   if (save.match >= MATCHES.length) return save
   const m = MATCHES[save.match]
@@ -330,6 +334,8 @@ export function finishMatch(save, state) {
   const next = { ...save, maskByMap: { ...save.maskByMap }, won: [...save.won], changes: [...save.changes], nights: [...(save.nights ?? [])] }
   next.won[save.match] = night.won
   next.nights[save.match] = night
+  next.deeds = [...(save.deeds ?? [])]
+  next.deeds[save.match] = deeds ?? null
   // A night he sat out says nothing about him and earns him no mercy.
   const tried = state.night?.tried !== false
   const skill = tried ? judged(save, state, start) : null

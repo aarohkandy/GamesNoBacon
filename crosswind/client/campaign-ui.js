@@ -3,11 +3,12 @@
 import { mapId } from '../shared/arena.js'
 import {
   MATCHES, SAVE_KEY, VERDICTS, newSave, loadSave, storeSave, matchOptions, replayOptions, finishMatch, nightRecord,
-  letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo
+  letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo, didNothing
 } from '../shared/campaign.js'
 import { RULES } from '../shared/game.js'
 import { LANDMARKS } from '../shared/landmarks.js'
 import { keyName } from './input.js'
+import { gearName } from './ui-gear.js'
 import { arenaHref, storage } from './launcher-mode.js'
 import { setNight } from './nights.js'
 import { paintPlan } from './radar.js'
@@ -32,6 +33,79 @@ const week = storage()
 const visit = storage('sessionStorage')
 let api
 
+// What the player did himself tonight, gathered from what the server tells the page. Nothing a
+// team mate did goes in.
+export const newDeeds = () => ({ kills: 0, assists: 0, dropped: {}, hit: [], set: [], cut: [], covered: [], gun: {}, marks: [], shot: false })
+const COVER = 5   // seconds: the man dropped had just been shooting a mate
+
+/** Adds one snapshot to `deeds`. `seen` carries what has to be remembered between snapshots. */
+export function tally(deeds, seen, state, me) {
+  if (!me) return deeds
+  deeds.kills = me.kills || 0
+  deeds.assists = me.assists || 0
+  const man = id => state.players?.find(p => p.id === id)
+  const once = (list, value) => { if (value && !list.includes(value)) list.push(value) }
+  for (const e of state.events ?? []) {
+    if (e.n <= (seen.n ?? 0)) continue
+    seen.n = e.n
+    const target = man(e.id)
+    if (e.type === 'hit') {
+      if (e.by === me.id && target && target.team !== me.team) once(deeds.hit, target.name)
+      else if (e.id !== me.id && target?.team === me.team) (seen.hurt ??= {})[e.by] = { id: e.id, time: e.time }
+    } else if (e.type === 'death' && e.by === me.id && target && target.team !== me.team) {
+      deeds.dropped[target.name] = (deeds.dropped[target.name] || 0) + 1
+      const gun = state.feed?.findLast(f => f.killer === me.name && f.victim === target.name)?.gun
+      if (gun && gun !== 'pulse') deeds.gun[gun] = (deeds.gun[gun] || 0) + 1
+      const hurt = seen.hurt?.[e.id], mate = hurt && e.time - hurt.time < COVER && man(hurt.id)
+      if (mate?.alive) once(deeds.covered, mate.name)
+      if (seen.leaving === e.id) deeds.shot = true
+    } else if (e.type === 'say' && e.line === 'leaving') seen.leaving = e.id
+    else if (e.type === 'link' && e.id === me.id) once(deeds.set, e.site)
+    else if (e.type === 'unlink' && e.id === me.id) once(deeds.cut, e.site)
+  }
+  for (const entry of state.ledger ?? []) if (entry.name === me.name) once(deeds.marks, entry.change)
+  return deeds
+}
+
+const list = items => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1)
+const fallen = ({ kills, dropped }) => {
+  const names = Object.entries(dropped).sort((a, b) => b[1] - a[1])
+  if (!names.length) return String(kills)
+  const shown = names.slice(0, 3).map(([name, n]) => name + (n > 1 ? ' \u00d7' + n : ''))
+  const rest = kills - names.slice(0, 3).reduce((sum, [, n]) => sum + n, 0)
+  if (rest > 0) shown.push(rest + ' more')
+  return (kills > 1 ? kills + ': ' : '') + list(shown)
+}
+
+/** The deeds as short sentences, none of them if there were none. `changes` adds the marks left on the city. */
+export function deedLines(d, changes = true) {
+  if (!d || didNothing(d)) return []
+  return [
+    d.kills && 'You dropped ' + fallen(d) + '.',
+    d.assists && 'You helped drop ' + d.assists + (d.kills ? ' more.' : '.'),
+    !d.kills && !d.assists && d.hit.length && 'You wounded ' + list(d.hit.slice(0, 3)) + ', and dropped nobody.',
+    d.set.length && 'You set the wire at ' + list(d.set) + '.',
+    d.cut.length && 'You cut their wire at ' + list(d.cut) + '.',
+    d.covered.length && 'You covered ' + list(d.covered) + '.',
+    ...Object.entries(d.gun).map(([gun, n]) => 'Your ' + gearName(gun) + ' dropped ' + n + '.'),
+    d.shot && 'You shot a man who had asked to go.',
+    ...(changes ? d.marks.map(id => 'Your doing: ' + changeText(id)) : [])
+  ].filter(Boolean)
+}
+
+/** The last page: a line a night, from what was written down. */
+export const weekDeeds = save => MATCHES.map((m, i) => {
+  const d = save.deeds?.[i], won = save.won[i]
+  if (typeof won !== 'boolean') return m.day + '. Not fought.'
+  if (didNothing(d)) return m.day + '. ' + (won ? 'Held' : 'Lost') + ' without you.'
+  // No entry (an old save): who held it, and no claim either way.
+  return m.day + (won ? ', held.' : ', lost.') + (d ? ' ' + deedLines(d).join(' ') : '')
+})
+
+let tonight = null
+/** The player's deeds on the night being fought, or null outside Strike Night. */
+export const nightSoFar = () => tonight
+
 /** Entry point for the menu's "Strike Night" button. */
 export function openCampaign() { api?.open() }
 
@@ -50,11 +124,11 @@ function telegram(lines) {
   return paper
 }
 
-function damage(heading, rows, none = 'Nothing. Not one window.') {
+function damage(heading, rows) {
   const plate = element('div', 'damage-list')
   plate.append(element('h3', '', heading))
   const list = element('ul')
-  for (const row of rows.length ? rows : [none]) list.append(element('li', '', row))
+  for (const row of rows) list.append(element('li', '', row))
   plate.append(list)
   return plate
 }
@@ -103,7 +177,7 @@ function streetPlan(side, only) {
 /** start(options) joins a solo match; leave() drops it and returns to the menu. */
 export function createCampaign({ start, leave }) {
   let dialog, sign, lesson, signTimer, debriefTimer, tutorial
-  let active = null, round = 0, seenLedger = 0, ended = false, plate = null
+  let active = null, round = 0, seenLedger = 0, ended = false, plate = null, seen = {}
 
   function build() {
     if (dialog) return
@@ -179,7 +253,7 @@ export function createCampaign({ start, leave }) {
     const left = changesIn(match.map, options.mask).map(changeText)
     const words = element('div', 'briefing-words')
     words.append(telegram(lines), wireCard(match))
-    if (left.length) words.append(damage('As you left it', left))
+    if (left.length) words.append(damage('As it was left', left))
     const columns = element('div', 'briefing')
     columns.append(words)
     // Only the street that is loaded can be drawn; the others are a tram ride away.
@@ -252,13 +326,14 @@ export function createCampaign({ start, leave }) {
     }
     setNight(MATCHES[index].day)
     active = { index, map, team, options, replay }
+    tonight = newDeeds()
+    seen = {}
     tutorial = index === 0 && !replay ? createTutorial() : null
     document.body.dataset.campaign = String(index + 1)
   }
 
   function finale(save) {
     nameButton()   // the week is over: the title no longer offers to continue it
-    const rows = save.changes.map(c => MATCHES[c.match].day + '. ' + ledgerLine({ ...c, change: c.id }))
     const nights = element('div', 'replays')
     nights.append(element('h3', '', 'Walk a night again'))
     MATCHES.forEach((m, i) => {
@@ -270,41 +345,49 @@ export function createCampaign({ start, leave }) {
     screen([
       heading('Strike Night  ·  Monday again', VERDICTS[verdict(save)].title, 'What the night did to Blackwater'),
       telegram(ending(save)),
-      damage('Every mark you lived through', rows),
+      damage('Your week', weekDeeds(save)),
       nights
     ], [['Close', close], ['Monday\u2019s paper', () => { close(); press.last(save).then(() => finale(save)) }, true], ['Begin again', burn, true]])
   }
 
-  function debrief(state, { index, team, options, replay }, stale) {
+  function debrief(state, { index, team, options, replay }, stale, deeds) {
     const save = loadSave(week)
     const match = MATCHES[index]
     // What happened, as it was written down, or as it would have been.
     const night = replay || stale ? nightRecord(options, state) : save.nights[index]
     const won = night.won
     const us = state.score[team], them = state.score[team === 'a' ? 'b' : 'a']
-    const parts = [
-      heading(match.day + '  ·  ' + match.title, won ? 'You held the night' : 'The night went to them', us + ' : ' + them),
-      telegram(letter(index, night))
-    ]
+    // A night he did nothing in is not called his.
+    const idle = didNothing(deeds)
+    const title = idle ? (won ? 'They held it without you' : 'Lost without you') : (won ? 'You held the night' : 'The night went to them')
+    // The photograph and his own part on the left, the telegram and the city on the right.
+    const mine = element('div', 'debrief-side'), city = element('div', 'debrief-side')
+    const columns = element('div', 'debrief')
+    columns.append(mine, city)
+    const parts = [heading(match.day + '  ·  ' + match.title, title, us + ' : ' + them), columns]
+    city.append(telegram(letter(index, night)))
     // Any marks the night left. A plate with nothing on it is not shown: the city never answers 'nothing'.
     const ledger = state.ledger || []
     if (won || replay || stale) {
-      if (ledger.length) parts.push(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
+      if (ledger.length) city.append(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
     } else {
       // A lost night is put right by morning, all but its last mark.
       const mark = save.changes.at(-1)
-      if (mark?.match === index) parts.push(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
+      if (mark?.match === index) city.append(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
         [ledgerLine({ ...mark, change: mark.id })]))
     }
     const leaves = won && !replay && !stale && named(LANDMARKS.filter(l => l.from === index).map(l => l.id))
-    if (leaves) parts.push(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
-    if (replay) parts.push(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
-    if (stale) parts.push(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
-    const cutting = press.clipping(match.day)
-    if (cutting) parts.splice(1, 0, cutting)
-    // Right under the result: what this night has put in front of him next (remembers.js).
+    if (leaves) city.append(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
+    if (replay) city.append(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
+    if (stale) city.append(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
+    // The city's marks are already listed on the right.
+    const did = deedLines(deeds, false)
+    if (did.length) mine.append(damage('What you did', did))
+    // What this night has put in front of him next (remembers.js).
     const next = !replay && !stale && foretold(save, index)
-    if (next) parts.splice(1, 0, damage(next[0], [next[1]]))
+    if (next) mine.append(damage(next[0], [next[1]]))
+    const cutting = press.clipping(match.day)
+    if (cutting) mine.append(cutting)
     screen(parts, [
       [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
       ...(won || stale || replay ? [] : [giveUp(save)]),
@@ -323,18 +406,19 @@ export function createCampaign({ start, leave }) {
   function update(state, me) {
     build()
     const ledger = state.ledger || []
+    if (active && tonight) tally(tonight, seen, state, me)
     if (state.phase === 'finished') {
       if (ended) return
       ended = true
       // The result is on the glass, with the city under it; nothing is laid over them.
       lesson.hidden = sign.hidden = true
       if (!active) return
-      const night = active
+      const night = active, deeds = tonight
       const before = loadSave(week)
       const stale = !night.replay && before.match !== night.index
-      if (!night.replay && !stale) storeSave(week, finishMatch(before, state))
+      if (!night.replay && !stale) storeSave(week, finishMatch(before, state, deeds))
       // Leave before the server's automatic rematch wipes the city.
-      debriefTimer = setTimeout(() => { leave(); debrief(state, night, stale) }, 5000)
+      debriefTimer = setTimeout(() => { leave(); debrief(state, night, stale, deeds) }, 5000)
       return
     }
     ended = false
@@ -349,7 +433,7 @@ export function createCampaign({ start, leave }) {
       else if (round === 1 && carried.length) {
         // Newest first: tonight's own twist, else the last mark the week left.
         const newest = active && (MATCHES[active.index].broken || loadSave(week).changes.at(-1)?.id)
-        showSign('As you left it', [changeText(carried.includes(newest) ? newest : carried.at(-1))], 4)
+        showSign('As it was left', [changeText(carried.includes(newest) ? newest : carried.at(-1))], 4)
       }
       seenLedger = ledger.length
     }
@@ -370,7 +454,7 @@ export function createCampaign({ start, leave }) {
   function stop() {
     clearTimeout(debriefTimer)
     clearTimeout(signTimer)
-    active = tutorial = plate = null
+    active = tutorial = plate = tonight = null
     round = seenLedger = 0
     ended = false
     if (sign) sign.hidden = lesson.hidden = true

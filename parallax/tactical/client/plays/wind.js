@@ -3,6 +3,7 @@
 // whoever reaches one puts it out for good. Sixteen beats and your hands go down and she runs by herself.
 import { LINES } from '../places.js'
 import { TIERS } from '../light-events.js'
+import { startFinale } from '../places-art/finale.js'
 
 export const at = { place: 'turbine', stop: 2, deed: false }
 
@@ -59,6 +60,7 @@ export function create(ctx) {
       // Paid at once: she runs, the deck wakes, a window for every lantern still alight.
       for (const { m } of coming()) ctx.crew.ember?.(m.id)
       ctx.setLampMask()
+      startFinale('turbine', ctx.sound)
       ctx.windows(7 - out * 2)
       ctx.sound?.wake?.()
       ctx.earn(out ? 'Window earned. You wound her.' : 'Window earned. Every lantern lit.')

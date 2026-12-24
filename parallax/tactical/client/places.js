@@ -153,9 +153,10 @@ for (const [n, place] of PLACES.entries()) {
   place.stops.forEach((s, i) => { s.after = AFTER[place.id][i] })
 }
 
-// Relay Club: Osei takes his helmet off. Give him light (GIVE) or walk past.
+// Relay Club: Osei takes his helmet off. Light his lamp (give) or the boat's (pass).
 export const OSEI = Object.freeze({
-  ask: iri('Give him yours, slowly. Or walk on.'),
+  ask: iri("He wants your light. His lamp, or the boat's. You choose."),
+  wait: say('Osei', 'Take your time. Which lamp?'),
   give: say('Osei', "I'll carry it up myself. I won't drop it."),
   pass: say('Osei', 'Right. Go on, then. Get your boat in.'),
   epilogue: {

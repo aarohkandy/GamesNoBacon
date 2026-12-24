@@ -345,6 +345,194 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     mesh.name = 'candles'
   }
 
+  // ---- The names quilt: what the night readers sew while they read. Under the shelter, behind the crates. ----
+  // Meshes of its own with names of their own (baked light untouched), and its own run of numbers.
+  {
+    let seed = 71
+    const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0)/4294967296
+    const picture = (w, h, draw) => {
+      if (typeof document === 'undefined' || !document.createElementNS) return new T.Texture()
+      const c = document.createElement('canvas')
+      c.width = w
+      c.height = h
+      const g = c.getContext('2d')
+      if (!g) return new T.Texture()
+      draw(g, w, h)
+      // the weave, over everything that was sewn or painted on it
+      for (let i = 0; i < w*h/28; i++) {
+        g.fillStyle = r() < .5 ? `rgba(255,240,215,${r()*.13})` : `rgba(20,10,5,${r()*.2})`
+        g.fillRect(r()*w, r()*h, r() < .5 ? 5 : 1.5, r() < .5 ? 1.5 : 4)
+      }
+      const map = new T.CanvasTexture(c)
+      map.colorSpace = T.SRGBColorSpace
+      map.anisotropy = 8
+      return map
+    }
+    const scan = name => {
+      const map = typeof document === 'undefined' || !document.createElementNS ? new T.Texture() : new T.TextureLoader().load(`/textures/${name}_n.jpg`)
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.repeat.set(3, 3)
+      return map
+    }
+    const made = (name, geometry, map, normal = 'hessian') => {
+      const mesh = card({ at: [0, 0, 0], colour: 0xffffff, map, lit: true })
+      Object.assign(/** @type {any} */ (mesh.material), { transparent: false, depthWrite: true, side: T.DoubleSide, roughness: .92, normalMap: scan(normal) })
+      mesh.geometry.dispose()
+      mesh.geometry = geometry
+      mesh.name = 'concourse ' + name
+      mesh.receiveShadow = true
+      return mesh
+    }
+    const stitches = (g, x, y, w, h) => {
+      g.strokeStyle = 'rgba(240,230,200,.85)'
+      g.lineWidth = 4
+      g.setLineDash([11, 9])
+      g.strokeRect(x, y, w, h)
+      g.setLineDash([])
+    }
+    const quilt = picture(1024, 800, (g, W, H) => {
+      g.fillStyle = '#3a2c34'
+      g.fillRect(0, 0, W, H)
+      // The band along the top, letters cut from a yellow oilskin.
+      g.fillStyle = '#22386a'
+      g.fillRect(14, 14, W - 28, 190)
+      stitches(g, 28, 28, W - 56, 162)
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.font = 'bold 134px "Trebuchet MS", sans-serif'
+      let x = W/2 - g.measureText('COME HOME').width/2
+      for (const letter of 'COME HOME') {
+        const wide = g.measureText(letter).width
+        g.save()
+        g.translate(x + wide/2, 112 + (r() - .5)*12)
+        g.rotate((r() - .5)*.1)
+        g.fillStyle = '#12101c'
+        g.fillText(letter, 5, 6)
+        g.fillStyle = '#f2c04a'
+        g.fillText(letter, 0, 0)
+        g.restore()
+        x += wide
+      }
+      const cloth = ['#9a3a30', '#d8c8a4', '#3c6a62', '#b9772e', '#5a3a6a', '#c9b7b0', '#56713a', '#2f4a78', '#a45a66', '#e0d6c0']
+      const w = (W - 28)/5, h = (H - 232)/3
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) {
+        const n = j*5 + i, px = 14 + i*w, py = 218 + j*h
+        const ground = cloth[(n*3 + j)%cloth.length], pale = ['#d8c8a4', '#c9b7b0', '#e0d6c0', '#b9772e'].includes(ground)
+        const ink = pale ? '#241820' : '#f4ead0'
+        g.fillStyle = ground
+        g.fillRect(px + 5, py + 5, w - 10, h - 10)
+        // a print on some of the cloth
+        g.fillStyle = 'rgba(0,0,0,.13)'
+        if (n%3 === 1) for (let k = 14; k < w - 14; k += 26) g.fillRect(px + k, py + 5, 9, h - 10)
+        if (n%4 === 2) for (let a = 20; a < w - 10; a += 30) for (let b = 20; b < h - 10; b += 30) { g.beginPath(); g.arc(px + a, py + b, 6, 0, 7); g.fill() }
+        stitches(g, px + 12, py + 12, w - 24, h - 24)
+        // one is still empty, the needle left in it
+        if (n === 13) {
+          g.strokeStyle = '#d8d8d0'
+          g.lineWidth = 5
+          g.beginPath(); g.moveTo(px + 60, py + 60); g.lineTo(px + 112, py + 104); g.stroke()
+          g.strokeStyle = '#9a1c20'
+          g.lineWidth = 3
+          g.beginPath(); g.moveTo(px + 60, py + 60); g.bezierCurveTo(px + 20, py + 120, px + 150, py + 130, px + 100, py + h + 20); g.stroke()
+          continue
+        }
+        const cx = px + w/2, cy = py + h*.4
+        g.fillStyle = g.strokeStyle = ink
+        g.lineWidth = 7
+        g.lineJoin = g.lineCap = 'round'
+        g.beginPath()
+        if (n%5 === 0) { // a house
+          g.strokeRect(cx - 36, cy - 8, 72, 52)
+          g.moveTo(cx - 48, cy - 4); g.lineTo(cx, cy - 46); g.lineTo(cx + 48, cy - 4); g.stroke()
+          g.fillStyle = '#f2c04a'; g.fillRect(cx + 8, cy + 6, 18, 18)
+        } else if (n%5 === 1) { // a hand, pressed in paint
+          g.ellipse(cx, cy + 14, 26, 30, 0, 0, 7); g.fill()
+          for (let k = 0; k < 5; k++) { const a = -2.5 + k*.46; g.lineWidth = 13; g.beginPath(); g.moveTo(cx + Math.cos(a)*18, cy + 10 + Math.sin(a)*18); g.lineTo(cx + Math.cos(a)*(k ? 52 : 40), cy + 10 + Math.sin(a)*(k ? 52 : 40)); g.stroke() }
+        } else if (n%5 === 2) { // a boat
+          g.moveTo(cx - 52, cy + 14); g.lineTo(cx + 52, cy + 14); g.lineTo(cx + 30, cy + 38); g.lineTo(cx - 32, cy + 38); g.closePath(); g.fill()
+          g.beginPath(); g.moveTo(cx, cy + 10); g.lineTo(cx, cy - 46); g.lineTo(cx + 40, cy + 2); g.closePath(); g.stroke()
+        } else if (n%5 === 3) { // a heart
+          g.moveTo(cx, cy + 40); g.bezierCurveTo(cx - 74, cy - 10, cx - 26, cy - 56, cx, cy - 16); g.bezierCurveTo(cx + 26, cy - 56, cx + 74, cy - 10, cx, cy + 40)
+          g.fillStyle = ground === '#9a3a30' ? '#f4ead0' : '#a81c28'; g.fill()
+        } else { // a face, as a child draws one
+          g.arc(cx, cy, 40, 0, 7); g.stroke()
+          for (const e of [-13, 13]) { g.beginPath(); g.arc(cx + e, cy - 9, 5, 0, 7); g.fill() }
+          g.beginPath(); g.arc(cx, cy + 4, 20, .5, 2.65); g.stroke()
+          for (let k = 0; k < 9; k++) { g.beginPath(); g.moveTo(cx - 34 + k*8.5, cy - 30 - Math.sin(k/8*3.14)*12); g.lineTo(cx - 40 + k*10, cy - 52 - Math.sin(k/8*3.14)*12); g.stroke() }
+        }
+        g.fillStyle = ink
+        g.font = 'italic bold 34px serif'
+        g.fillText(NAMES[(n*5 + 2) % NAMES.length], cx, py + h - 40, w - 30)
+      }
+    })
+    // Cloth hung or laid: at(u, v) gives the point, the picture lies on it once (or the window uv asks for).
+    const cloth = (nu, nv, at, uv = (u, v) => [u, 1 - v]) => {
+      const g = new T.PlaneGeometry(1, 1, nu, nv), p = g.attributes.position, t = g.attributes.uv
+      for (let i = 0; i < p.count; i++) {
+        const u = t.getX(i), v = 1 - t.getY(i)
+        p.setXYZ(i, ...at(u, v))
+        t.setXY(i, ...uv(u, v))
+      }
+      g.computeVertexNormals()
+      return g
+    }
+    // The quilt on its pole, pinched up at five ties, the foot heavy and uneven. u runs toward -x: it reads from the clock side.
+    made('quilt', cloth(48, 36, (u, v) => {
+      const sag = .09*Math.abs(Math.sin(u*Math.PI*4))*(1 - v*.7)
+      const fold = (.025 + .085*v)*Math.sin(u*27 + Math.sin(v*4 + u*5)*1.3) + .03*v*Math.sin(u*61)
+      return [18.55 - u*3.5 + .03*Math.sin(v*9)*(u - .5), 3.62 - v*2.55 - sag + v*v*v*.07*Math.sin(u*13), -4.05 + fold]
+    }), quilt)
+    // What it hangs from: a ship's spar on two ropes, and the tied tassels.
+    const bits = [new T.CylinderGeometry(.05, .06, 3.9, 9).rotateZ(Math.PI/2).translate(16.8, 3.66, -4.02)]
+    for (const x of [15.15, 18.45]) bits.push(new T.CylinderGeometry(.014, .014, 1.1, 5).translate(x, 4.2, -4.02))
+    for (let k = 0; k <= 4; k++) bits.push(new T.TorusGeometry(.075, .016, 5, 10).rotateY(Math.PI/2).translate(18.55 - k*.875, 3.64, -4.02))
+    const spar = mergeParts(bits)
+    const painted = (mesh, hex) => /** @type {any} */ (mesh.material).color.setHex(hex)
+    painted(made('spar', spar, null, 'planks'), 0x4a3424)
+
+    // The two crates are where they sew: a plaid blanket over one, down to the stones, and another quilt half done.
+    const plaid = picture(512, 512, (g, W) => {
+      g.fillStyle = '#7a2a2e'
+      g.fillRect(0, 0, W, W)
+      for (const [from, wide, ink] of /** @type {[number, number, string][]} */ ([[0, 70, 'rgba(20,40,70,.55)'], [96, 14, 'rgba(230,214,170,.7)'], [140, 34, 'rgba(16,48,40,.55)']]))
+        for (let a = from; a < W; a += 192) { g.fillStyle = ink; g.fillRect(a, 0, wide, W); g.fillRect(0, a, W, wide) }
+    })
+    // over the back edge, across the top, down the face that looks at the clock
+    const over = (x0, wide, drop, seedling) => (u, v) => {
+      const x = x0 - u*wide, ripple = Math.sin(u*17 + seedling) + .5*Math.sin(u*39 + seedling*2)
+      if (v < .42) { const k = v/.42; return [x, 1.53 + .012*ripple*k + .03*Math.sin(k*9 + u*4)**2, -6.0 - k*1.76] }
+      const k = (v - .42)/.58
+      return [x + .05*k*Math.sin(u*7 + seedling), 1.53 - k*(drop + .09*Math.sin(u*5 + seedling*3)), -7.775 - Math.min(1, k*7)*.025 - k*(.07 + .06*ripple)]
+    }
+    made('blanket', cloth(36, 30, over(17.78, 1.22, 1.45, 1.7)), plaid)
+    made('patchwork', cloth(30, 26, over(18.84, .92, .78, 4.1), (u, v) => [.02 + u*.4, .72 - v*.7]), quilt)
+
+    // Candles and a tin of thread where the hands rest.
+    const wax = []
+    for (const [x, y, z, h] of [[16.42, 1.52, -7.55, .22], [16.62, 1.52, -7.35, .13], [16.36, 1.52, -7.2, .3], [17.45, 1.56, -7.5, .1], [16.55, 0, -8.05, .26], [16.3, 0, -7.98, .14], [16.8, 0, -8.12, .1]]) {
+      wax.push(new T.CylinderGeometry(.034, .04, h, 9).translate(x, y + h/2, z), new T.CylinderGeometry(.075, .09, .012, 10).translate(x, y + .006, z))
+      flames.push({ x, y: y + h + .045, z, size: 1, seed: r(), flat: 0, order: Math.hypot(x - face, z - mid) })
+    }
+    painted(made('wax', mergeParts(wax), null, 'plaster'), 0xd8cbb0)
+
+    for (const [path, x, y, z, yaw, s] of /** @type {[string, number, number, number, number, number][]} */ ([['/props/vintage_suitcase.glb', 16.75, 1.56, -6.75, .35, 1.25], ['/props/vintage_suitcase.glb', 18.45, 0, -8.15, -.4, 1.5],
+      ['/props/vintage_suitcase.glb', 18.42, .5, -8.12, .12, 1.15], ['/props/wooden_bucket_01.glb', 17.95, 0, -8.25, .4, 1]]))
+      load(path).then(o => { o.position.set(x, y, z); o.rotation.y = yaw; o.scale.multiplyScalar(s); group.add(o) })
+  }
+
+  // Several pieces as one, no index.
+  function mergeParts(list) {
+    const flat = list.map(g => g.index ? g.toNonIndexed() : g), out = new T.BufferGeometry()
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+      const data = new Float32Array(flat.reduce((n, g) => n + g.attributes[name].array.length, 0))
+      let from = 0
+      for (const g of flat) { data.set(g.attributes[name].array, from); from += g.attributes[name].array.length }
+      out.setAttribute(name, new T.BufferAttribute(data, size))
+    }
+    for (const g of new Set([...list, ...flat])) g.dispose()
+    return out
+  }
+
   // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----
   const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 }, seen: { value: 0 } }
   {

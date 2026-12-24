@@ -181,6 +181,14 @@ export function planShots(node, line, {set, cast, choosing = false}) {
   return choosing || about[node.id]?.[line]?.hold ? shots : withSpeaker(shots, caller, {away, set, cast, line});
 }
 
+/** A caller looked at while the line is theirs for the taking (patch.js): [who, the line of theirs], in their own
+    place, doing what that line has them do. */
+export function peekShot(node, [who, line]) {
+  const i = beatList(node).filter(b => b.when === 'open' || (typeof b.when === 'number' && b.when <= line)).at(-1)?.i ?? -1;
+  const set = VOICES[node.id][who].set;
+  return [{i, when:line, kind:'medium', on:who, second:undefined, people:[], note:'', secs:0, set, cast:[who]}];
+}
+
 // ---- the speaker is in the picture ----
 // A picture of a thing on a spoken line is a short one (`brief`: two seconds at most, film.js) and the picture
 // after it is the speaker's (`auto`); over a telephone or a radio, the listener's with the set the voice comes out of.
