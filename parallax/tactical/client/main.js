@@ -175,6 +175,8 @@ async function startStory(opts) {
       places: PLACES, storage: replaying ? replay(opts.place) : localStorage, crew, flash, sound,
       source: {
         update: (dt, now) => live.update(dt, now), fill: hand => live.fill?.(hand), join: on => live.join?.(on),
+        // for the screen lamp and the corner picture (camera-view.js): are hands being asked for, and where
+        set asking(on) { live.asking = on }, set place(id) { live.place = id },
         get calibration() { return live.calibration }
       },
       camera: opts.camera, say: ui.say, hush: ui.hush, note: ui.note, talking: ui.talking,

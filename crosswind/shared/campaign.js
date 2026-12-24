@@ -12,7 +12,7 @@ export const FAIR_UP_TO = 6
 // `shut` starts it undone. The rest of a night's rules are options of the match (game.js).
 export const MATCHES = [
   {
-    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 4.7, wins: 3, gear: ['pulse', 'gust', 'coach'], botWait: 3,
+    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 4.3, wins: 3, gear: ['pulse', 'gust', 'coach'], botWait: 3,
     // Nights 1 and 2 open no stores: he is handed a good gun (`issue`) and offered one thing on one key.
     // Monday's own thing is one man who comes for him alone.
     issue: 'gust', lone: true,
@@ -46,7 +46,7 @@ export const MATCHES = [
     lost: ['THEY ARE ASHORE', 'SOME OF THEM WERE AT SCHOOL WITH OUR BOYS', 'THEY LOOKED AT THE GROUND AS THEY PASSED']
   },
   {
-    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 5, wins: 3, money: 2400,
+    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 4.6, wins: 3, money: 2400,
     big: 'A CRANE IS LOWERING GUNS. GET TO THEM FIRST',
     fund: 1500, shut: 'bond', rule: 'crate',
     before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'SHOOT THE TAG ON THE STORE DOOR TO BURN IT OPEN. THEN EVERY MAN CAN BUY AGAIN'],

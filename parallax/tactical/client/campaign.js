@@ -1606,8 +1606,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // Are hands being asked for this moment? The screen lamp (camera-light.js) comes up in full only then: never for
     // speech alone, a walk, an ending or a task already done. (source.place: its "It's dark" is said once a place.)
     source.place = place?.id
-    source.asking = !path.length && !['walk', 'payoff', 'end'].includes(phase) && !!(waiting || line || phase === 'choice' && choosing.told && !choosing.chosen)
-    screen.show(lamped && source.asking && time - seenAt >= 3)
+    const wants = !path.length && !['walk', 'payoff', 'end'].includes(phase) && !!(waiting || line || phase === 'choice' && choosing.told && !choosing.chosen)
+    source.asking = wants
+    screen.show(lamped && wants && time - seenAt >= 3)
     return { teach, pose: seen, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting: waiting && !helpOn, speed, ghost: want && !learned.has(want) && !(teach && want === 'open') ? want : null, ask: taught?.ask || null, still: !!held, goal: line, mark, choice: phase === 'choice' ? choiceView() : null }
   }
 
@@ -1706,8 +1707,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const s = ending.update(dt, { events, light })
     const { help } = helping(camera && time - mouseAt < 10)
     source.place = 'great-lamp'
-    source.asking = ending.phase === 'join' || ending.phase === 'open'
-    screen.show(lamped && source.asking && time - seenAt >= 3)
+    const wants = ending.phase === 'join' || ending.phase === 'open'
+    source.asking = wants
+    screen.show(lamped && wants && time - seenAt >= 3)
     // (and where the ending asks for no hands, nothing about hands is written over it)
     screen.line(!!help || ending.phase !== 'join' && ending.phase !== 'open')
     // Out on the water the night is counted: what stayed dark is said, not hidden.
