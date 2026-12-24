@@ -138,6 +138,8 @@ function createBody(team, variant) {
     away = next;
     for (const mesh of near.meshes) mesh.visible = !away;
     band.visible = !away;
+    // Close up his cap and bag are for the camera alone: two draws fewer in shadow and puddle.
+    for (const mesh of worn ? [worn.cap, worn.kit] : []) mesh.layers.set(away ? 0 : layers.near);
     for (const mesh of near.meshes) mesh.layers.set(layers.near);
     for (const mesh of far.meshes) {
       if (away) mesh.layers.set(0);

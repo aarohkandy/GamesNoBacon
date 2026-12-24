@@ -5,6 +5,7 @@ import * as L from './lib.js';
 import { createCity } from './city.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { sack, mug, mist } from './quay.js';
+import { aboard } from './aboard.js';
 
 const { box, cyl, tube, rod, rng } = L;
 const PI = Math.PI;
@@ -73,6 +74,7 @@ export default async function deck(kit) {
   group.add(weather(kit, r));
   L.blockers(kit, group, [[3.7, 2.4, 9.6, 0, 1.2, 7.3], [2.7, 1.9, 2.5, 0, 3.4, 4.2]]);
   shoreBatch.build(shore);
+  const things = await aboard(kit, group, shore, { water: WATER, batched: (name, fn) => group.children.filter(o => o.name === name).forEach(fn) });
   createCity(kit, shore, {
     waterY: WATER, seed: 9, fog, time, smoke: [3, -.27], ferries: [[3, -.3], [2, .1]],
     arcs: [[-58, -20, 120, PI / 2, 3], [-8, -82, 110, 0, 3], [44, -24, 80, -PI / 2, 2], [-6, 70, 110, PI, 2],
@@ -102,10 +104,13 @@ export default async function deck(kit) {
     group, fog, time, practicals,
     background: new T.Color(0x111c28),
     exposure: 1.15,
-    envIntensity: .9,
+    envIntensity: .5, // the captured sky is a fill from everywhere: keep it to a shine on wet things
     envAt: [-.5, 1.6, -1],
     mirrors: [deckMirror, seaMirror],
     water(m) { shore.position.y = -m; },
+    clock: things.clock,
+    write: things.write,
+    tick() { things.update(group.parent); },
     hide: [water, rain, splashes, haze, ...group.children.filter(o => o.name === 'deck')],
     anchors: {
       mara: { p: [-.62, 0, -.35], yaw: PI / 2 },
@@ -114,11 +119,12 @@ export default async function deck(kit) {
       rail_mara: { p: [-2.28, 0, -.25], yaw: -PI / 2 },
       rail_sil: { p: [-1.98, 0, -1.3], yaw: -PI / 2 },
       bow: { p: [0, 0, -2.9], yaw: PI },
+      ...things.anchors,
     },
     walk: {
       floorY: 0,
       polygon: [[-2.3, 2.3], [2.3, 2.3], [2.3, -.8], [1.3, -2.8], [0, -3.4], [-1.3, -2.8], [-2.3, -.8]],
-      blocks: [{ x: -1.9, z: .6, r: .35 }, { x: -1.9, z: 1.2, r: .35 }, { x: -1.9, z: 1.8, r: .35 }, { x: -1.8, z: 2.4, r: .4 }, { x: 1.75, z: 2.4, r: .4 }, { x: 2.0, z: 1.75, r: .35 }],
+      blocks: [{ x: .95, z: -1.85, r: .45 }, { x: 1.22, z: -1.05, r: .2 }, { x: -1.9, z: .6, r: .35 }, { x: -1.9, z: 1.2, r: .35 }, { x: -1.9, z: 1.8, r: .35 }, { x: -1.8, z: 2.4, r: .4 }, { x: 1.75, z: 2.4, r: .4 }, { x: 2.0, z: 1.75, r: .35 }],
     },
   };
 }

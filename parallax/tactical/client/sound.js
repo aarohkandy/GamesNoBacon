@@ -81,6 +81,8 @@ export function createSound({ context, base } = {}) {
     { type, frequency: Math.min(hz, ctx.sampleRate * .45), Q: q }, to)
 
   // One recording (or one take of a sprite) at `delay` seconds from now. Silent until it has loaded.
+  /** @param {string} name
+   *  @param {{ delay?: number, level?: number, to?: AudioNode, rate?: number, take?: number, dur?: number, attack?: number, release?: number, reverse?: boolean }} [how] */
   function play(name, { delay = 0, level = 1, to = world, rate = 1, take, dur, attack = 0, release = .03, reverse = false } = {}) {
     let buffer = clips.get(name)
     if (!buffer) return

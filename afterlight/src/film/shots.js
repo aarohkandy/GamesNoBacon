@@ -100,15 +100,24 @@ const PERSON = new Set([...STAGE_PEOPLE.filter(who => !CROWD.has(who)).map(castI
 export const isPerson = id => PERSON.has(id);
 
 /** One entry per stage note: {i, when, kind, on, second, people, note, secs}. `on` and `second` are cast ids. */
-export const beatList = node => stageFor(node).map((beat, i) => {
-  const parts = node.stage[i].split(' | ')[1].split(':');
-  const id = word => word && castId(word);
-  return {...beat, i, on:id(beat.on) ?? '', second:id(parts[2]),
-    secs:+(/(\d+) ?s\b/.exec(beat.note)?.[1] ?? 0)};
-});
+const lists = new WeakMap();
+export function beatList(node) {
+  let list = lists.get(node.stage ?? node);
+  if (!list) lists.set(node.stage ?? node, list = stageFor(node).map((beat, i) => {
+    const parts = node.stage[i].split(' | ')[1].split(':');
+    const id = word => word && castId(word);
+    return {...beat, i, on:id(beat.on) ?? '', second:id(parts[2]), secs:+(/(\d+) ?s\b/.exec(beat.note)?.[1] ?? 0)};
+  }));
+  return list;
+}
 
 /** A call: the two ends are in two places, so a face never has the other one beside it. */
-const isCall = node => node.lines.some(line => /-phone$/.test(line[2] || node.art));
+const calls = new WeakMap();
+const isCall = node => {
+  let call = calls.get(node);
+  if (call === undefined) calls.set(node, call = node.lines.some(line => /-phone$/.test(line[2] || node.art)));
+  return call;
+};
 // before the night splits into its three routes Teo is at the sea gate, whoever hears him
 const teoAway = (node, set) => !/^(sump|kitchen)$/.test(set) && (/^(tower|wheelhouse)$/.test(set) || node.chapter <= 4);
 

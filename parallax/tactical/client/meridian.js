@@ -443,8 +443,9 @@ function town(beam) {
     dummy.updateMatrix()
     windows.setMatrixAt(i, dummy.matrix)
   })
-  // Nearest the pier wakes first, so a rising count is a wave running out from the quay.
-  const order = spots.map(([x, , z], i) => ({ i, k: Math.hypot(x - LAMP.x, z - LAMP.z) + random() * 7 })).sort((a, b) => a.k - b.k)
+  // Roughly nearest the pier first, so a rising count runs out from the quay, and loosely enough that the
+  // first few are spread all round the harbour: whichever way you turn, someone is home.
+  const order = spots.map(([x, , z], i) => ({ i, k: Math.hypot(x - LAMP.x, z - LAMP.z) + random() * 30 })).sort((a, b) => a.k - b.k)
   const rank = new Int32Array(spots.length)
   order.forEach((o, r) => { rank[o.i] = r })
   const seeds = spots.map(() => [random(), random()])
@@ -523,6 +524,10 @@ export function createHarbour(set) {
   morrow.group.rotation.y = .5
   group.add(dome, water, dock, great.group, across.group, morrow.group, life.group)
   set.add(group)
+  // The great lamp's beam on her hull: it finds the Morrow only while it is pointing at her.
+  const found = new THREE.SpotLight(0xffd9a0, 0, 70, .2, .7, 1.4)
+  found.position.set(LAMP.x, LENS_Y, LAMP.z)
+  group.add(found, found.target)
   group.traverse(o => { if (/^(Great lamp \/ (rain|mist|shaft)|Meridian \/ (smoke|gulls|rope|boxes))$/.test(o.name)) water.userData.mirror.skip.push(o) })
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
   Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
@@ -532,6 +537,10 @@ export function createHarbour(set) {
     group, houses: across, ship: morrow.group, shipLit: morrow.setWindows,
     lamp(level, spread = 0, yaw = Math.atan2(LAMP.x - morrow.group.position.x, LAMP.z - morrow.group.position.z)) {
       great.set(level, spread, yaw)
+      const ship = morrow.group.position, dx = ship.x - LAMP.x, dz = ship.z - LAMP.z
+      const on = Math.max(0, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)) ** 40
+      found.target.position.set(ship.x, SEA + 3, ship.z)
+      found.intensity = level * on * (1 - shared.dawn.value) * 420
     },
     fill: great.fill,
     sunrise(k) {

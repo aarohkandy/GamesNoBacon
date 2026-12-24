@@ -55,13 +55,13 @@ test('Blackwater street furniture stays batched and uses the shared lamp anchors
   assert.ok(costs[1]<50000)
 })
 
-test('nearby lights follow the viewpoint and the broken line sparks intermittently', () => {
+test('the broken line sparks intermittently and the lamps cast no light of their own', () => {
   const { update,camera,lights,effects,arcs } = build('medium')
-  assert.equal(lights.length,2)
+  // Their light is in the lamp grid (lamp-grid.js).
+  assert.equal(lights.length,0)
   camera.position.set(0,1.55,29)
   update(3.025,camera)
   assert.equal(effects.material.uniforms.seconds.value,3.025)
-  assert.ok(lights.every(light => light.position.z>20 && light.intensity>0))
   assert.ok(arcs.visible)
   const first = arcs.geometry.getAttribute('position').array.slice()
   update(3.056,camera)
@@ -69,8 +69,6 @@ test('nearby lights follow the viewpoint and the broken line sparks intermittent
   const current = arcs.geometry.getAttribute('position').array
   assert.ok(current.every(Number.isFinite))
   assert.notDeepEqual(first,current)
-  camera.position.set(0,1.55,-29)
   update(5,camera)
-  assert.ok(lights.every(light => light.position.z< -23 && light.intensity>0))
   assert.equal(arcs.visible,false)
 })

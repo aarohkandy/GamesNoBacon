@@ -8,11 +8,20 @@ import { makeLantern } from './lamps.js'
 import { lampLit } from './blackout-light.js'
 import { mapId } from '../shared/arena.js'
 
-const steel = new THREE.MeshStandardMaterial({ color: 0x4a4e52, roughness: .36, metalness: .85 })
-const rust = new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: .75, metalness: .4 })
+// Dark worn iron. The thin cold edge is the sky on it: what keeps a black bar readable against a black street.
+function rimmed(material) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(.035, .048, .07) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.);`)
+  }
+  material.customProgramCacheKey = () => 'iron'
+  return material
+}
+const steel = rimmed(new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: .52, metalness: .75 }))
+const rust = rimmed(new THREE.MeshStandardMaterial({ color: 0x24140d, roughness: .72, metalness: .45 }))
 const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
-const maskShell = new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: .42, metalness: .55, side: THREE.DoubleSide })
+const maskShell = new THREE.MeshStandardMaterial({ color: 0x1d1a17, roughness: .55, metalness: .4, side: THREE.DoubleSide })
 const helmetShell = new THREE.MeshStandardMaterial({ color: 0x2b3236, roughness: .5, metalness: .6, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
 const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x4a4330, roughness: .7, side: THREE.DoubleSide, normalMap: foldMap(), normalScale: new THREE.Vector2(.28, .28) })
@@ -70,16 +79,20 @@ const tools = {
     mesh(new THREE.TorusGeometry(.08, .012, 6, 16, Math.PI), hide, 0, -.07, 0))
 }
 
-// Welding mask: a hinged curved shield with a dark window. Built around the head's centre.
+// Welding mask: one curved shield over the whole face with a dark window, hinged at the temples so the
+// light can knock it up. Built around the head's centre; `hinge` turns about the temple line.
 function weldingMask() {
-  const shell = new THREE.CylinderGeometry(.132, .108, .23, 24, 1, true, -1.3, 2.6)
-  return group(
-    mesh(shell, maskShell),
-    mesh(new THREE.TorusGeometry(.13, .009, 6, 32, 2.6).rotateX(Math.PI / 2).rotateY(-.27), steel, 0, .112, 0),
-    mesh(new THREE.SphereGeometry(.128, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .7, 1), maskShell, 0, .07, -.02),
-    mesh(new THREE.BoxGeometry(.125, .07, .02), maskShell, 0, .03, .132),
-    mesh(new THREE.BoxGeometry(.1, .048, .012), visorGlass, 0, .03, .142),
-    ...[-1, 1].map(s => mesh(new THREE.CylinderGeometry(.022, .022, .018, 10).rotateZ(Math.PI / 2), steel, s * .132, .02, .02)))
+  const plate = mesh(new THREE.CylinderGeometry(.125, .105, .27, 20, 1, true, -1.15, 2.3), maskShell, 0, -.02, .02)
+  const frame = mesh(new THREE.BoxGeometry(.13, .07, .016), steel, 0, .01, .142)
+  const glass = mesh(new THREE.BoxGeometry(.105, .046, .006), visorGlass, 0, .01, .152)
+  const hinge = group(plate, frame, glass)
+  // No shadow from a thin shell onto itself: it stripes.
+  for (const part of [plate, frame, glass]) part.castShadow = false
+  const whole = group(hinge,
+    mesh(new THREE.TorusGeometry(.105, .009, 6, 32).rotateX(Math.PI / 2), hide, 0, .075, -.01),
+    ...[-1, 1].map(s => mesh(new THREE.CylinderGeometry(.022, .022, .022, 10).rotateZ(Math.PI / 2), steel, s * .12, .045, .02)))
+  hinge.name = 'visor'
+  return whole
 }
 // The one Osei takes off: a plain steel helmet with a rolled brim, over his wool cap.
 function helmet(width) {
@@ -170,7 +183,9 @@ function dressWorn() {
   if (dressed || mapId !== 'ridge') return
   dressed = true
   for (const soft of [canvasCloth, oilcloth, hide, maskShell, helmetShell, hemp, ...blankets, ...Object.values(teams)]) lampLit(soft, { grime: false })
-  for (const hard of [steel, rust, wood, tin, walnut, dial, band]) lampLit(hard, { grime: false })
+  for (const hard of [wood, tin, walnut, dial, band]) lampLit(hard, { grime: false })
+  // The baked lamps' highlight turns a thin bar into a white tube: iron takes a fraction of it.
+  for (const iron of [steel, rust, maskShell]) lampLit(iron, { grime: false, gain: 4 })
 }
 
 // ---- the cast ----
@@ -178,11 +193,12 @@ const sizes = [1, 1.04, .95, 1.02, .975]
 // `who` is a kit/people cast name. `crew: true` takes the night crew in turn instead.
 /** @type {Record<string, any>} */
 const looks = {
-  prybar: { who: 'striker_1', tool: 'prybar', crew: true },
-  visor: { who: 'striker_2', crew: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: 1.05 },
-  thrower: { who: 'striker_3', crew: true, tool: 'lantern' },
-  stripped: { who: 'townsfolk_3', crew: true, tool: 'pipe', bare: true },
-  snuffer: { who: 'crew_4', crew: true, tool: 'snuffer', scale: 1.05 },
+  // `pool`: who can be that kind at night. Each kind has its own people, so no two kinds read as one man.
+  prybar: { who: 'striker_1', pool: ['striker_1', 'crew_2', 'townsfolk_4'], tool: 'prybar', crew: true, load: null },
+  visor: { who: 'striker_2', pool: ['striker_2'], crew: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: 1.08, load: null },
+  thrower: { who: 'striker_3', pool: ['striker_3', 'townsfolk_1', 'striker_4'], crew: true, tool: 'lantern', load: 'blanket' },
+  stripped: { who: 'townsfolk_3', pool: ['townsfolk_3'], crew: true, tool: 'pipe', bare: true, load: null },
+  snuffer: { who: 'crew_4', pool: ['crew_4', 'crew_3'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
   line: { who: 'striker_1', crew: true },
   tarpline: { who: 'crew_2' },
   torch: { who: 'townsfolk_1', crew: true, tool: 'lantern' },
@@ -191,11 +207,15 @@ const looks = {
   oldman: { who: 'old_man', scale: .97, held: clock },
   nurse: { who: 'townsfolk_2', tool: 'bag' }
 }
-// The night crew, dealt in turn. crew_1's printed balaclava reads as a modern skull mask, so a yard hand stands in.
+// The night crew (anyone without a pool of their own), dealt in turn. crew_1's printed balaclava reads as a modern skull mask, so a yard hand stands in.
 const NIGHT = ['crew_2', 'crew_3', 'crew_4', 'striker_1']
 // The knitted scarves over the mouth read as tubes: faces stay open under hood and cap.
 const HIDDEN = /scarf/i
-const CAST = [...new Set([...NIGHT, ...Object.values(looks).map(l => l.who)])]
+const CAST = [...new Set([...NIGHT, ...Object.values(looks).flatMap(l => [l.who, ...l.pool || []])])]
+
+// What the coals in people's hands light: their own face, chest and fingers from below, and a neighbour
+// close by. xyz world, w power. Only people's shaders carry it, so six coals cost the street nothing.
+export const coals = Array.from({ length: 6 }, () => new THREE.Vector4())
 
 // Cloth and skin take the flash the way dark wool does, so a burst shows folds and faces instead of white paper.
 function street(material) {
@@ -205,6 +225,17 @@ function street(material) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     retroShader(shader, '0.0')
+    shader.uniforms.coalAt = { value: coals }
+    shader.fragmentShader = 'uniform vec4 coalAt[6];\n' + shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      {
+        vec3 coalN = inverseTransformDirection(normal, viewMatrix);
+        for (int i = 0; i < 6; i++) {
+          vec3 to = coalAt[i].xyz - vRetroPos;
+          float d2 = dot(to, to);
+          float facing = clamp(dot(coalN, to * inversesqrt(d2 + 1e-4)) * .85 + .15, 0., 1.);
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .4, .1) * (coalAt[i].w * facing / (d2 + .05)) * smoothstep(1.3, .6, d2);
+        }
+      }`)
   }
   material.customProgramCacheKey = () => key + '|crew'
   // The street's lamps are baked, not lights: without this a person is a black hole beside a lit wall.
@@ -265,7 +296,7 @@ const v = () => new THREE.Vector3()
 const from = v(), to = v(), want = v(), local = v()
 const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
 const UP = v().set(0, 1, 0)
-let dealt = 0
+const dealt = {}
 
 // Outside code finds joints by these names.
 const ALIAS = { hand_l: 'L Hand', hand_r: 'R Hand', spine_01: 'Spine1', spine_02: 'Spine2', neck_01: 'Neck' }
@@ -279,11 +310,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const story = !roam
   // 'tarpline' is the crew's three under one sheet; 'line' alone is one of them (the story's Marek).
   if (kind === 'tarpline' && loaded) return tarpLine()
-  const deal = look.crew ? (look.deal ?? (roam ? dealt++ : DEALS[kind] ?? 4)) : -1
+  const deal = look.crew ? (look.deal ?? (roam ? (dealt[kind] = (dealt[kind] ?? -1) + 1) : DEALS[kind] ?? 4)) : -1
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
   if (!loaded) return standIn(kind, tool)
   dressWorn()
-  const who = roam && deal >= 0 ? NIGHT[deal % 4] : look.who
+  const pool = look.pool || NIGHT
+  const who = roam && deal >= 0 && look.deal === undefined ? pool[deal % pool.length] : look.who
   const person = kit.createPerson(who)
   const root = person.root, model = person.model
   root.name = 'crew ' + kind
@@ -319,13 +351,13 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     object.updateMatrixWorld(true)
     onto.attach(object)
   }
-  // The mask is pushed up: the face under it is what you are fighting for.
+  // Down while they are coming at you; the light knocks it up and there is a face under it.
+  let visor = null
   if (look.mask && roam) {
     const mask = weldingMask()
-    mask.rotation.x = -1.15
-    mask.scale.setScalar(.9)
     mask.userData.mask = true
-    wear(mask, bone('Head'), 0, .12, .015)
+    visor = mask.getObjectByName('visor')
+    wear(mask, bone('Head'), 0, .085, .012)
   }
   // The one Osei takes off.
   if (look.mask && story) {
@@ -457,7 +489,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
 
   // Eyes, lids and mouth. A caller can set body.expression = { look (world point), blink 0..1, brow -1..1, mouth 0..1 }.
   const expression = {}
-  let felt = '', gait = '', reeling = false
+  let felt = '', gait = '', reeling = false, stagger = 0
   function mood(name) { if (name !== felt) person.feel(felt = name, 1, .25) }
   function morph(part, value) {
     for (const m of morphs) for (const [name, i] of Object.entries(m.morphTargetDictionary)) {
@@ -474,13 +506,19 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     const drop = pose.drop || 0, speed = pose.speed || 0
     // Walking and running are captured; the clip keeps step with how fast the game moves them.
     const next = drop > .3 ? 'idle' : speed > 1.4 ? 'run' : speed > .15 ? (look.slow || speed < .95 ? 'walk_slow' : 'walk') : 'idle'
-    if (next !== gait) person.play(gait = next, { fade: .25 })
+    stagger -= dt
+    if (next !== gait && stagger <= 0) person.play(gait = next, { fade: .25 })
 
     // The head turned hard aside is the arm going over the eyes (the arm itself is in the pose); then a stagger.
     const shielding = !!(pose.head && pose.head[0] < -.5 && drop < .3)
-    const jolted = !!(pose.spine && pose.spine[2] < -.14)
-    if (jolted && !reeling) person.hit(want.set(0, 0, -1).applyQuaternion(root.quaternion), .7)
+    // A hit the light did not finish is a flinch; one that did is real steps backwards (the kit's stagger).
+    const jolted = !!(pose.recoil || pose.jolt)
+    if (jolted && !reeling) {
+      person.hit(want.set(0, 0, -1).applyQuaternion(root.quaternion), pose.recoil ? 1.3 : .7)
+      if (pose.recoil) { stagger = .8; gait = '' }
+    }
     reeling = jolted
+    if (visor) visor.rotation.x = -1.95 * (pose.up || 0)
 
     const e = expression
     mood(shielding ? 'fear' : (e.brow || 0) < -.3 ? 'anger' : (e.brow || 0) > .35 ? 'fear' : drop > .6 ? 'grief' : story ? 'warm' : 'neutral')
@@ -510,7 +548,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     const knelt = story && drop < .6 ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
     // Legs follow the pose unless the captured walk is carrying them.
     if (pose.legs && !(speed > .5 && drop < .3)) for (const [side, x] of /** @type {[string, number][]} */ ([['L', 1], ['R', -1]])) {
-      const [thigh, calf] = /** @type {number[][]} */ (pose.legs)
+      // Two bones for both legs, or four: left then right, for a stance with one foot back.
+      const legs = /** @type {number[][]} */ (pose.legs), at0 = side === 'R' && legs.length > 2 ? 2 : 0
+      const thigh = legs[at0], calf = legs[at0 + 1]
       const down = KNEEL[side]
       point(bone(side + ' Thigh'), bone(side + ' Calf'), [thigh[0] * x, thigh[1], thigh[2]].map((n, i) => n + (down[0][i] - n) * knelt), weight)
       point(bone(side + ' Calf'), bone(side + ' Foot'), [calf[0] * x, calf[1], calf[2]].map((n, i) => n + (down[1][i] - n) * knelt), weight)
@@ -528,8 +568,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     // Down on one knee they bow over what they hold.
     const holding = !!pose.hands && drop > .6
     if (holding) {
-      spin(bone('Neck'), want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .2)
-      spin(bone('Head'), want.set(1, 0, 0).applyQuaternion(world), .14)
+      spin(bone('Neck'), want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .1)
+      spin(bone('Head'), want.set(1, 0, 0).applyQuaternion(world), .06)
     }
     for (const [side, arm, w] of /** @type {[string, any, number][]} */ ([['R', pose.armR, pose.wR], ['L', pose.armL, pose.wL]])) {
       if (!arm) continue
@@ -538,8 +578,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     }
     // The forearm up across the face, the flat of the hand out against the light.
     if (shielding && pose.armL) {
-      reach('L', bone('Head'), -.05, .065, .2, pose.wL ?? 1, .55, -.45, .7)
-      point(bone('L Hand'), hands.L[2][0], [-1, .18, -.12], pose.wL ?? 1)
+      // The wrist past the far temple and the elbow up in front: the forearm itself is what covers the eyes.
+      reach('L', bone('Head'), -.13, .1, .15, pose.wL ?? 1, .7, -.12, .75)
+      point(bone('L Hand'), hands.L[2][0], [-.9, .1, -.4], pose.wL ?? 1)
     }
     if (pose.hands) {
       // Cupped, palms up, the fingers toward each other, so the two make one bowl.
@@ -618,7 +659,7 @@ function tarpLine() {
   const corners = [new THREE.Vector3(), new THREE.Vector3()]
   let clock = 0, fallen = 0
   return {
-    group: root, tool: null, lamp: three[1].tool, fallback: false,
+    group: root, tool: null, lamp: three[1].tool, fallback: false, cup: three[1].cup,
     hand: out => root.localToWorld(out.set(0, 1.9, .5)),
     head: out => root.localToWorld(out.set(0, 1.62, .1)),
     expression: {},

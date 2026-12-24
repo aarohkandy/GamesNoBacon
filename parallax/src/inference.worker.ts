@@ -155,7 +155,9 @@ async function initialize() {
       try {
         const poses = body?.landmarks ?? []
         const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(image, time) : undefined
+        const before = performance.now()
         const seen = found && campaign ? glimpse(image) : undefined
+        if (found) found.ms += performance.now() - before // the page's tracking time is both pairs of eyes
         send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: found?.landmarks ?? [],
           world: found?.worldLandmarks, seen, tracker: found?.tracker, ms: found?.ms, looked: found?.looked } })
       } finally {

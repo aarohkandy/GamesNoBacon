@@ -14,7 +14,7 @@
 // Flashes (and their 3-per-second gate) belong to the caller; nothing here strobes.
 import * as THREE from 'three'
 import { clearPath, visible } from '../shared/physics.js'
-import { createBody, holdTool, loadBodies } from './crew-body.js'
+import { coals, createBody, holdTool, loadBodies } from './crew-body.js'
 import { createLamps, makeLantern } from './lamps.js'
 import { FRONT_SPEED } from './light-events.js'
 
@@ -37,25 +37,37 @@ const FRIGHTENED = ['child', 'oldman', 'nurse']
 
 // Poses, body space: +x left, +z forward; the right arm is on -x.
 const POSES = {
+  // Wind-ups put the weight on the back foot with the tool high behind: the shape says it before the glint does.
   prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], tool: [-.1, -.6, .8] },
-    windup: { armR: [[-.3, .85, -.1], [.2, .55, -.8]], armL: [[.3, .85, .15], [-.55, .75, -.3]], tool: [0, .15, -1], spine: [0, 1, -.22] },
-    strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6] } },
-  visor: { carry: { armR: [[-.4, -1, 0], [-.1, -.85, .45]], tool: [-.1, -1, .25] },
-    windup: { armR: [[-1, .3, -.15], [-.15, 1, -.25]], armL: [[.55, -.5, .65], [-.2, .1, 1]], tool: [-.45, .85, -.3], spine: [.15, 1, -.05] },
-    strike: { armR: [[-.2, 0, 1], [.4, -.35, .85]], tool: [.45, -.3, .85], spine: [-.1, .85, .5] } },
+    windup: { armR: [[-.3, .85, -.3], [.2, .45, -.9]], armL: [[.3, .85, -.05], [-.55, .7, -.45]], tool: [0, -.15, -1], spine: [0, .91, -.42], head: [0, .97, .2], drop: .1,
+      legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
+    strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6], drop: .14,
+      legs: [[.14, -.6, .8], [.03, -.95, -.3], [.1, -.85, -.5], [.04, -.8, -.6]] } },
+  // The sledge across the body in both hands, head up by the shoulder.
+  visor: { carry: { armR: [[-.45, -.85, .25], [.5, -.2, .85]], armL: [[.4, -.7, .6], [-.7, .35, .6]], tool: [.7, .7, .15] },
+    windup: { armR: [[-1, .35, -.3], [-.15, 1, -.35]], armL: [[.3, .2, .9], [-.8, .5, .2]], tool: [-.5, .7, -.55], spine: [.18, .93, -.32], head: [0, 1, .15], drop: .12,
+      legs: [[.22, -.82, .52], [.04, -1, -.05], [.18, -.92, -.35], [.08, -.9, -.43]] },
+    strike: { armR: [[-.2, 0, 1], [.4, -.35, .85]], armL: [[.3, -.2, .9], [-.6, -.3, .75]], tool: [.45, -.3, .85], spine: [-.1, .85, .5], drop: .14,
+      legs: [[.2, -.6, .8], [.03, -.95, -.3], [.12, -.85, -.5], [.05, -.8, -.6]] } },
+  // A pole taller than he is, held upright in two hands with the cup over his head.
+  snuffer: { carry: { armR: [[-.3, -.85, .45], [.35, .15, .9]], armL: [[.3, -.6, .75], [-.75, .45, .5]], tool: [.03, 1, .04] },
+    windup: { armR: [[-.45, .55, -.5], [.1, 1, -.1]], armL: [[.25, .75, .4], [-.55, .8, -.1]], tool: [-.1, .75, -.65], spine: [0, .93, -.36], head: [0, .97, .2], drop: .1,
+      legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
+    strike: { armR: [[-.2, -.1, 1], [.2, -.3, .9]], armL: [[.25, -.1, 1], [-.45, -.3, .8]], tool: [0, .2, 1], spine: [0, .82, .57], drop: .14,
+      legs: [[.14, -.6, .8], [.03, -.95, -.3], [.1, -.85, -.5], [.04, -.8, -.6]] } },
   thrower: { carry: { armR: [[-.3, -1, .15], [-.15, -.35, .95]], tool: [0, 1, 0] },
     windup: { armR: [[-.45, .85, -.3], [.05, 1, .05]], armL: [[.2, .05, 1], [.05, .2, 1]], tool: [.25, .95, .2], spine: [-.1, 1, -.2], legs: null },
     strike: { armR: [[-.2, .1, 1], [0, -.3, 1]], armL: [[.6, -.8, 0], [.3, -.9, .2]], tool: [0, .6, .8], spine: [0, .85, .5] } },
   stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.35, .1, .95], spine: [0, .72, .7], head: [0, .85, .5], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
     windup: { armR: [[-.9, .15, -.45], [-.45, .85, .25]], armL: [[.9, -.1, .4], [.2, .2, 1]], tool: [-.3, .9, -.3], spine: [0, .78, .62], head: [0, .9, .4], drop: .34, legs: [[.16, -.68, .72], [.02, -.86, -.5]] },
     strike: { armR: [[-.1, -.1, 1], [.3, -.2, .95]], tool: [.4, 0, .9], spine: [0, .6, .8], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] } },
-  // Stopping, in order: face turned away behind one forearm, knees going, down on the ground, and then
+  // Stopping, in order: thrown back off their heels with the arms flung, the face turned away behind one forearm, knees going, down on the ground, and then
   // bent over the ember in their own hands.
-  flinch: { armL: [[.3, -.15, .94], [-.82, .55, .15]], armR: [[-.3, -.93, -.18], [-.2, -.95, .22]], spine: [.04, .97, -.22], head: [-.8, .58, -.14], drop: .03, legs: null },
-  cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.25, -.96, -.08], [-.1, -.9, .4]], spine: [0, .99, -.08], head: [-.72, .69, .05], drop: .08, legs: null },
-  buckle: { armL: [[.25, -.6, .76], [-.6, .4, .7]], armR: [[-.3, -.9, .3], [.1, -.7, .7]], spine: [0, .86, .5], head: [-.4, .72, .55], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
+  recoil: { armR: [[-.85, .15, -.45], [-.6, .65, .25]], armL: [[.75, .5, .15], [-.35, .9, .2]], spine: [.06, .8, -.6], head: [-.3, .75, -.6], drop: .12 },
+  cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.75, -.55, -.35], [-.55, -.7, .35]], spine: [0, .92, -.38], head: [-.72, .69, -.05], drop: .12 },
+  buckle: { armL: [[.3, -.9, .3], [-.1, -.85, .5]], armR: [[-.3, -.9, .3], [.1, -.85, .5]], spine: [0, .84, .54], head: [-.2, .75, .63], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
   sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
-  spent: { hands: [.62, .2, .76], armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .92, .39], head: [0, .93, .37], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  spent: { hands: [.62, .2, .76], armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .95, .3], head: [0, .97, .25], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
@@ -78,8 +90,8 @@ function coalFlame() {
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xff8a32, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }))
-  glow.scale.setScalar(.2)
-  const outer = drop(.017, .075, 0xff7a1e, 1.5), core = drop(.009, .045, 0xffc084, 2.4)
+  glow.scale.setScalar(.3)
+  const outer = drop(.024, .095, 0xff7a1e, 1.6), core = drop(.012, .055, 0xffc084, 2.6)
   core.position.z = .012
   const group = new THREE.Group()
   group.add(outer, core, glow)
@@ -94,13 +106,15 @@ export function createCrew(scene, _flash) {
   let members = [], queue = [], events = [], falling = []
   let nextId = 1, clock = 0, lastWindup = -GAP, frightened = 0, guard = null, favourite = 0
   const flame = new THREE.Vector3()
-  // One light for one face at a time, in the scene from the start so nothing recompiles.
-  // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
-  const faceLight = new THREE.PointLight(0xffc084, 0, 3.2, 1)
+  // The ember is what the light leaves behind: it stays in their cupped hands and lights them from below
+  // (crew-body's `coals`). One faint real light under the nearest, for the wet stones at their knees; it is
+  // in the scene from the start so nothing recompiles.
+  const spill = new THREE.PointLight(0xff8a34, 0, 2.2, 2)
   const ember = coalFlame()
-  ember.visible = false
-  root.add(faceLight, ember)
+  ember.visible = false // kept in the scene so its shaders are warm; each person holds a clone
+  root.add(spill, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
+  const gazeAt = new THREE.Vector3()
 
   // Cue names match sound.crew(): windup, step, throw, break (plus ring, glance, drop, cry).
   const sound = (name, m, more) => events.push({ type: 'sound', name, kind: m.look, id: m.id, x: m.x, z: m.z, ...more })
@@ -185,6 +199,8 @@ export function createCrew(scene, _flash) {
       e.blink = t < 2.5 ? 1 : Math.max(t > 2.75 && t < 2.9 ? 1 : 0, 0)
       e.brow = t < 2.5 ? -.8 : .45
       e.mouth = t < .5 ? .5 * (1 - t * 2) : .06
+      // Down into what they are holding first; later up at you.
+      if (t > 2.5 && m.coal) e.look = t < 4.5 ? m.coal.position : gazeAt.set(eye.x, eye.y, eye.z)
     } else if (m.state === 'lit') {
       // Their eyes go to the light in your hand first, then to you. One blink between.
       const toPlayer = Math.atan2(eye.x - m.x, eye.z - m.z)
@@ -196,38 +212,39 @@ export function createCrew(scene, _flash) {
     else if (m.state === 'windup' || m.state === 'recover') { e.brow = -.7; e.mouth = m.state === 'recover' ? .35 : .08 }
   }
 
-  // Light the nearest face within 8 m that the story wants seen.
-  function showFace(dt) {
-    let who = null, best = 8, power = 0
-    ember.visible = false
+  // A coal in the hands of everyone who is down, each lighting its own holder.
+  function glow(dt) {
+    let lit = 0, nearest = null, best = 9
     for (const m of members) {
-      const far = Math.hypot(m.x - eye.x, m.z - eye.z)
-      // Only a coal in their own hands lights a face; nobody else gets a lamp of their own.
-      const want = m.state === 'lit' ? .5 : m.state === 'stopped' && m.t > 2.2 ? (m.id === favourite ? 1.3 : 1) : 0
-      const rank = m.id === favourite ? -9 : far - want * 3
-      if (want && far < 8 && rank < best) { best = rank; who = m; power = want }
+      if (!(m.state === 'lit' || m.state === 'stopped' && m.t > 2.1)) continue
+      if (!m.coal) { m.coal = ember.clone(); m.coal.visible = true; m.glow = 0; root.add(m.coal) }
+      ;(m.body.cup || m.body.hand)(m.coal.position)
+      m.coal.position.y += .035
+      // It catches: nothing, then a flare over the steady flame, then breathing.
+      m.glow = Math.min(1, m.glow + dt * 1.6)
+      const flicker = 1 + .12 * Math.sin(clock * 11 + m.id) * Math.sin(clock * 7 + m.id * 3)
+      const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
+      m.coal.scale.set(m.glow, m.glow * flicker * flare, m.glow)
+      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .15 * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
+      // A little toward the front of them, or the chin hides the face from its own light.
+      const yaw = m.body.group.rotation.y
+      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * .09, m.coal.position.y + .06, m.coal.position.z + Math.cos(yaw) * .09, power)
+      if (far < best) { best = far; nearest = m }
     }
-    if (who) {
-      const yaw = who.body.group.rotation.y
-      // Between the two hands, so it sits in them rather than near one.
-      ;(who.body.cup || who.body.hand)(hand)
-      ember.position.set(hand.x, hand.y + .035, hand.z)
-      ember.scale.set(1, 1 + .18 * Math.sin(clock * 11) * Math.sin(clock * 7), 1)
-      ember.visible = true
-      // The light comes from the coal: under the chin, a little in front.
-      faceLight.position.set(ember.position.x + Math.sin(yaw) * .06, ember.position.y + .18, ember.position.z + Math.cos(yaw) * .06)
-    }
-    faceLight.intensity += (power - faceLight.intensity) * Math.min(1, dt * 5)
+    while (lit < coals.length) coals[lit++].w = 0
+    if (nearest) spill.position.copy(nearest.coal.position).y -= .22
+    spill.intensity += ((nearest ? .16 * nearest.glow : 0) - spill.intensity) * Math.min(1, dt * 5)
   }
 
   // Ease every joint toward the pose this state asks for.
   function animate(m, dt) {
+    const pose = m.pose
     const poses = POSES[m.kind] || (m.kind === 'torch' ? POSES.thrower : POSES.prybar)
     let want, rate = 7, bounce = 0
     if (m.state === 'stopped' && m.t < 0) return m.body.apply(m.pose, 0)
     if (m.state === 'stopped') {
-      if (m.t < .18) { want = POSES.flinch; rate = 22 }
-      else if (m.t < .95) { want = POSES.cover; rate = 11 }
+      if (m.t < .24) { want = POSES.recoil; rate = 24 }
+      else if (m.t < .95) { want = POSES.cover; rate = 12 }
       else if (m.t < 1.4) { want = POSES.buckle; rate = 9 }
       else if (m.t < 2.5) {
         want = POSES.sit; rate = 11
@@ -244,8 +261,11 @@ export function createCrew(scene, _flash) {
     else want = poses.carry
     // Light that is not enough still lands: the head snaps back off it.
     if (m.jolt > 0 && m.state !== 'stopped') { want = { ...want, spine: [0, .96, -.28], head: [-.35, .9, -.3] }; rate = 20 }
+    pose.jolt = m.jolt > 0
+    pose.recoil = m.state === 'stopped' && m.t < .24 && m.kind !== 'line'
+    // The visor is knocked up by the light and stays up.
+    pose.up = (pose.up || 0) + ((m.state === 'stopped' || m.state === 'lit' ? 1 : 0) - (pose.up || 0)) * (dt ? 1 - Math.exp(-14 * dt) : 0)
     const k = dt ? 1 - Math.exp(-rate * dt) : 1
-    const pose = m.pose
     const ease = (from, to) => from ? from.map((v, i) => v + (to[i] - v) * k) : [...to]
     for (const [arm, w] of [['armR', 'wR'], ['armL', 'wL']]) {
       if (want[arm]) pose[arm] = pose[arm] ? pose[arm].map((v, i) => ease(v, want[arm][i])) : want[arm].map(v => [...v])
@@ -253,7 +273,10 @@ export function createCrew(scene, _flash) {
     }
     const lower = want.spine || want.legs
     for (const part of ['spine', 'head']) if (want[part]) pose[part] = ease(pose[part], want[part])
-    if (want.legs) pose.legs = pose.legs ? pose.legs.map((v, i) => ease(v, want.legs[i])) : want.legs.map(v => [...v])
+    if (want.legs) {
+      const legs = want.legs.length > 2 ? want.legs : [...want.legs, ...want.legs]
+      pose.legs = pose.legs ? legs.map((v, i) => ease(pose.legs[i], v)) : legs.map(v => [...v])
+    } else if (want === poses.carry || want === POSES.recoil || want === POSES.cover) pose.legs = null
     pose.body = (pose.body || 0) + ((lower ? 1 : 0) - (pose.body || 0)) * k
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
@@ -297,12 +320,14 @@ export function createCrew(scene, _flash) {
       // Twist away from the light; a stopped one turns back to you once the sting passes.
       const away = m.state === 'stopped' && m.t > 2.5 ? .1 : 1
       m.turned += (away - m.turned) * Math.min(1, dt * (away ? 7 : 1.6))
-      // One stagger back, so the burst lands on a body with weight.
+      // Thrown back off their heels, fastest at once, so the burst lands on a body with weight.
       // Not the three: a shove or a turn would drag their planted feet across the cobbles.
-      if (m.kind !== 'line' && m.state === 'stopped' && m.t > .1 && m.t < .75) {
-        const push = .75 * (.75 - m.t) * dt / Math.max(far, .1)
-        const nx = m.x - dx * push * 1.6, nz = m.z - dz * push * 1.6
-        if (clearPath(m.x, m.z, nx, nz, .3)) { m.x = nx; m.z = nz }
+      if (m.kind !== 'line' && m.state === 'stopped' && m.t < .8) {
+        const push = (m.big ? 4.2 : 3.2) * (m.kind === 'visor' ? .7 : 1) * Math.exp(-m.t / .2) * dt / Math.max(far, .1)
+        const nx = m.x - dx * push, nz = m.z - dz * push
+        // Never into somebody else.
+        const free = members.every(o => o === m || Math.hypot(nx - o.x, nz - o.z) > Math.min(.7, Math.hypot(m.x - o.x, m.z - o.z)))
+        if (free && clearPath(m.x, m.z, nx, nz, .3)) { m.x = nx; m.z = nz }
       }
       return
     }
@@ -376,7 +401,7 @@ export function createCrew(scene, _flash) {
       while (queue.length && members.filter(hostile).length < MAX) enter(queue.shift())
       for (const m of members) {
         think(m, dt, k)
-        const away = m.kind === 'line' ? 0 : m.turned * (m.kind === 'frightened' ? 2.4 : .9)
+        const away = m.kind === 'line' ? 0 : m.turned * (m.kind === 'frightened' ? 2.4 : .35)
         // The blow: a long step in and back out, so a swing from three metres still reaches for you.
         const lunge = m.state === 'recover' && !CREW[m.kind].every && m.t < .5 ? Math.sin(Math.PI * m.t / .5) * 1.1 : 0
         const far = Math.hypot(eye.x - m.x, eye.z - m.z) || 1
@@ -392,7 +417,7 @@ export function createCrew(scene, _flash) {
         lamp.getWorldPosition(flame).y -= .2
         lamps.hold(flame, m.state === 'windup' ? 2.6 + m.t * 2 : 1.4)
       }
-      showFace(dt)
+      glow(dt)
       for (const lamp of lamps.update(dt * lampScale / k)) {
         const source = lamp.from.sub(eye)
         if (guard && source.angleTo(guard) < 40 * Math.PI / 180) {
@@ -420,13 +445,6 @@ export function createCrew(scene, _flash) {
       // People stay, sitting with their coal. Only the oldest beyond six, and the hidden, leave. Nobody
       // fades: turning a material transparent builds a new shader and stalls the game.
       const sitting = members.filter(m => m.state === 'stopped' && m.t > SIT)
-      for (const m of sitting) if (!m.coal) {
-        m.coal = ember.clone()
-        ;(m.body.cup || m.body.hand)(m.coal.position)
-        m.coal.position.y += .035
-        m.coal.visible = true
-        root.add(m.coal)
-      }
       const gone = members.filter(m => m.state === 'hidden' && m.t > SIT + FADE)
       for (const m of [...gone, ...sitting.sort((a, b) => b.t - a.t).slice(0, Math.max(0, sitting.length - STAY))]) {
         remove(m)
@@ -486,8 +504,8 @@ export function createCrew(scene, _flash) {
       for (const f of falling) root.remove(f.tool)
       members = []; queue = []; events = []; falling = []
       guard = null; favourite = 0; frightened = 0; lastWindup = -GAP; clock = 0
-      faceLight.intensity = 0
-      ember.visible = false
+      spill.intensity = 0
+      for (const coal of coals) coal.w = 0
       lamps.reset()
     }
   }

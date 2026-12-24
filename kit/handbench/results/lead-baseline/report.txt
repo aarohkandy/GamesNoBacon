@@ -1,0 +1,139 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+cross-bright-light               2/3     1   0     0     33      -   99%    1.2   6.6   0.05   20
+cross-screen-light               0/3     3   0     0      -      -   84%    0.5  13.6   0.10   65
+dirs-bright-light                9/12    3   0     0     67      -   99%    1.1   3.0   0.69   30
+dirs-dim-light                   0/12   12   0     0      -      -   56%    0.8   2.6   0.63   40
+dirs-lamp-dark                   4/12    8   0     0     80      -   96%    1.2   2.9   0.59   35
+dirs-screen-far                 12/12    0   0     0     30      -   98%    0.6   1.9   0.41   25
+dirs2-bright-near                0/12   12   0     0      -      -   95%      -   2.3      -   50
+dirs2-dim-dark                   0/12   12   0     0      -      -    6%    1.3  15.7   2.37    -
+dirs2-window-dark                4/12    8   0     0     60      -   99%    1.2   3.3   0.94   30
+face-screen-dark                 0/0     0   0     0      -      -   29%    0.7   2.9   0.45   50
+fast-bright-light                4/4     0   0     0     58      -  100%    1.0   3.2   0.51   50
+fast-screen-light                4/4     0   0     0     24      -   99%    1.0   3.0   0.48   75
+fists-dim-dark                   0/0     0   0     0      -      -    0%      -     -      -    -
+fists-lamp-light                 0/0     0   0     0      -      -   86%    3.1   6.2   0.41   45
+leave-lamp-dark                  0/0     0   0     0      -      -   96%    1.3   2.7   0.38   55
+loose-window-dark                3/3     0   0     0     31      -  100%    3.7   3.5   0.49   35
+one-bright-light                 6/9     3   0     0     44      -   78%    1.5   2.3   0.61   45
+one-lamp-far                     3/9     6   0     0     51      -   97%    2.5   2.4   0.69   40
+one-screen-dark                  8/9     1   0     0     37      -   97%    2.6   2.7   0.94   35
+relaxed-bright-light             0/0     0   0     0      -      -   79%    2.0   2.7   0.43   20
+shieldbig-bright-dark            1/2     0   1     1     11    1/1   79%    1.1   2.0   0.37   25
+sideup-screen-light              0/4     4   0     0      -      -   82%    0.4   1.8   0.14   25
+slow-bright-light                3/3     0   0     0     73      -  100%    2.9   1.9   0.37    -
+slow-window-light                3/3     0   0     0     72      -  100%    3.0   1.6   0.38    -
+stillmove-bright-light           0/0     0   0     0      -      -   98%    0.9   2.3   0.03   30
+stillmove-screen-dark            0/0     0   0     0      -      -    0%      -     -      -    -
+talk-bright-light                0/0     0   0     2      -      -   95%    2.6   2.0   0.05   30
+toward-lamp-light                3/3     0   0     0     55      -   99%    1.3   3.5   0.15   65
+
+  clips                  28
+  shots                  143
+  found                  69
+  missed                 73
+  mixup                  1
+  false_shots            3
+  shields                1/1
+  false_shields          0
+  delay_ms_median        47
+  delay_ms_p90           83.0
+  tracker_sees_pct       83.6
+  tracker_err_pct        1.1
+  drawn_present_pct      88.0
+  drawn_ghost_pct        17.9
+  still_err_pct          1.1
+  still_err_p90          3.1
+  move_err_pct           2.5
+  move_err_p90           11.3
+  shake_pct              0.56
+  drawn_lag_ms           35
+  side_swapped_samples   474
+
+worst failures:
+  1. shieldbig-bright-dark: false shot - both big at 9.53s  (results/lead-baseline/worst-1.jpg)
+  2. talk-bright-light: false shot - left spark at 14.73s  (results/lead-baseline/worst-2.jpg)
+  3. dirs-dim-light: missed shot - burst forward left 100ms  (results/lead-baseline/worst-3.jpg)
+
+all failures:
+  cross-bright-light: missed shot - burst forward right 120ms
+  cross-bright-light: hand drawn far off - 69 still samples over 10% off
+  cross-screen-light: missed shot - burst forward right 120ms
+  cross-screen-light: missed shot - burst forward left 100ms
+  cross-screen-light: missed shot - burst forward right 100ms
+  cross-screen-light: hand drawn far off - 69 still samples over 10% off
+  dirs-bright-light: missed shot - burst out right 120ms
+  dirs-bright-light: missed shot - burst out left 120ms
+  dirs-bright-light: missed shot - burst upout right 100ms
+  dirs-dim-light: missed shot - burst forward left 100ms
+  dirs-dim-light: missed shot - burst forward right 100ms
+  dirs-dim-light: missed shot - burst out right 120ms
+  dirs-dim-light: missed shot - burst out left 120ms
+  dirs-dim-light: missed shot - burst up left 110ms
+  dirs-dim-light: missed shot - burst up right 110ms
+  dirs-dim-light: missed shot - burst down right 120ms
+  dirs-dim-light: missed shot - burst down left 120ms
+  dirs-dim-light: missed shot - burst in left 130ms
+  dirs-dim-light: missed shot - burst in right 130ms
+  dirs-dim-light: missed shot - burst upout right 100ms
+  dirs-dim-light: missed shot - burst upout left 100ms
+  dirs-lamp-dark: missed shot - burst forward right 100ms
+  dirs-lamp-dark: missed shot - burst out right 120ms
+  dirs-lamp-dark: missed shot - burst out left 120ms
+  dirs-lamp-dark: missed shot - burst up left 110ms
+  dirs-lamp-dark: missed shot - burst up right 110ms
+  dirs-lamp-dark: missed shot - burst down right 120ms
+  dirs-lamp-dark: missed shot - burst in right 130ms
+  dirs-lamp-dark: missed shot - burst upout right 100ms
+  dirs2-bright-near: missed shot - burst out left 80ms
+  dirs2-bright-near: missed shot - burst out right 80ms
+  dirs2-bright-near: missed shot - burst down right 90ms
+  dirs2-bright-near: missed shot - burst down left 90ms
+  dirs2-bright-near: missed shot - burst upout left 160ms
+  dirs2-bright-near: missed shot - burst upout right 160ms
+  dirs2-bright-near: missed shot - burst in right 90ms
+  dirs2-bright-near: missed shot - burst in left 90ms
+  dirs2-bright-near: missed shot - burst up left 80ms
+  dirs2-bright-near: missed shot - burst up right 80ms
+  dirs2-bright-near: missed shot - burst forward right 200ms
+  dirs2-bright-near: missed shot - burst forward left 200ms
+  dirs2-dim-dark: missed shot - burst out left 80ms
+  dirs2-dim-dark: missed shot - burst out right 80ms
+  dirs2-dim-dark: missed shot - burst down right 90ms
+  dirs2-dim-dark: missed shot - burst down left 90ms
+  dirs2-dim-dark: missed shot - burst upout left 160ms
+  dirs2-dim-dark: missed shot - burst upout right 160ms
+  dirs2-dim-dark: missed shot - burst in right 90ms
+  dirs2-dim-dark: missed shot - burst in left 90ms
+  dirs2-dim-dark: missed shot - burst up left 80ms
+  dirs2-dim-dark: missed shot - burst up right 80ms
+  dirs2-dim-dark: missed shot - burst forward right 200ms
+  dirs2-dim-dark: missed shot - burst forward left 200ms
+  dirs2-window-dark: missed shot - burst out left 80ms
+  dirs2-window-dark: missed shot - burst out right 80ms
+  dirs2-window-dark: missed shot - burst down left 90ms
+  dirs2-window-dark: missed shot - burst upout left 160ms
+  dirs2-window-dark: missed shot - burst in left 90ms
+  dirs2-window-dark: missed shot - burst up left 80ms
+  dirs2-window-dark: missed shot - burst forward right 200ms
+  dirs2-window-dark: missed shot - burst forward left 200ms
+  one-bright-light: missed shot - burst out right 100ms
+  one-bright-light: missed shot - burst still right 120ms
+  one-bright-light: missed shot - burst forward right 100ms
+  one-lamp-far: missed shot - burst forward right 100ms
+  one-lamp-far: missed shot - burst up right 120ms
+  one-lamp-far: missed shot - burst down right 100ms
+  one-lamp-far: missed shot - burst in right 110ms
+  one-lamp-far: missed shot - burst still right 120ms
+  one-lamp-far: missed shot - burst forward right 100ms
+  one-screen-dark: missed shot - burst out right 100ms
+  shieldbig-bright-dark: wrong hand - big both fists both 160ms: fired right
+  shieldbig-bright-dark: false shot - both big at 9.53s
+  shieldbig-bright-dark: hand drawn far off - 14 still samples over 10% off
+  sideup-screen-light: missed shot - burst side right 120ms
+  sideup-screen-light: missed shot - burst up left 150ms
+  sideup-screen-light: missed shot - burst up right 110ms
+  sideup-screen-light: missed shot - burst side left 100ms
+  talk-bright-light: false shot - left spark at 14.73s
+  talk-bright-light: false shot - left lance at 23.53s

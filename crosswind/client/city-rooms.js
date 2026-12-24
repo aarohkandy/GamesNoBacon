@@ -57,6 +57,11 @@ function frameColour(image) {
 // Choose exhibits by the facing and span of the actual partition. Empty
 // wall remains around each feature so players can read the route in motion.
 function exhibits(f,w,room,art,random,high) {
+  // Regulars and the port's crews, hung high on the bar's shorter walls.
+  if (room.id==='bar' && w>1.1 && w<=4) {
+    const seed=Math.abs(Math.round(f.x*5+f.z*3))
+    for (let i=0,n=Math.min(3,Math.floor(w/1.05));i<n;i++) photograph(f,art,(i-(n-1)/2)*.98,2.93+((seed+i)%2)*.12,seed+i*3,.46)
+  }
   if (w<1.8) return
   if (room.id==='gallery') {
     if (f.nz===1 && w>7) hanging(f,art,0,3.67,24)

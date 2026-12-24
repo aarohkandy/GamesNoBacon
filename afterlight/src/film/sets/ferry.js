@@ -208,29 +208,32 @@ function lettering(kit, batch, text, p, w, h, turn = 0) {
 
 // Small fruit trees in clay pots, wet leaves catching the lamps.
 function orchard(batch, models, r) {
+  const trees = [[3.05, 1.75, 1], [3.75, 2.02, .8], [3.1, -1.15, .9], [-7.6, 1.45, 1.1], [-8.2, -.1, .75]];
+  for (const [x, z, s] of trees) quince(batch, models, r, x, z, s);
+}
+
+/** One tree, its foot at (x, 0, z), s its size. */
+export function quince(batch, models, r, x, z, s, { fruit = 9, pot = true } = {}) {
   const leaf = new T.BufferGeometry();
   leaf.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .035, .008, .03, 0, 0, .09, 0, 0, 0, 0, 0, .09, -.035, .008, .03], 3));
   leaf.computeVertexNormals();
-  const trees = [[3.05, 1.75, 1], [3.75, 2.02, .8], [3.1, -1.15, .9], [-7.6, 1.45, 1.1], [-8.2, -.1, .75]];
-  for (const [x, z, s] of trees) {
-    batch.model(models.planter_pot_clay, { p: [x, 0, z], s: 1.7 * s, r: [0, r() * 6, 0] });
-    const base = .34 * s, crown = V(x, base + .62 * s, z);
-    batch.add('timber', tube([[x, base, z], [x + .03, base + .25 * s, z - .02], [x - .02, base + .5 * s, z + .02]], .022 * s, 8, 5));
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.047 + r();
-      batch.add('timber', tube([[x - .01, base + (.3 + r() * .2) * s, z], [x + Math.cos(a) * .2 * s, crown.y + (r() - .3) * .3 * s, z + Math.sin(a) * .2 * s]], .008 * s, 4, 4));
-    }
-    for (let i = 0; i < 240 * s; i++) {
-      const u = r() * Math.PI * 2, v = Math.acos(2 * r() - 1), d = (.18 + .18 * Math.sqrt(r())) * s;
-      batch.add('leaf', leaf, {
-        p: [crown.x + d * Math.sin(v) * Math.cos(u), crown.y + d * Math.cos(v) * .85, crown.z + d * Math.sin(v) * Math.sin(u)],
-        r: [r() * 1.6 - .8, r() * 6.3, r() * 1.6 - .8], tint: r() < .3 ? 0x8a9a60 : 0xffffff,
-      });
-    }
-    for (let i = 0; i < 9; i++) {
-      const u = r() * Math.PI * 2, d = .3 * s;
-      batch.add('fruit', new T.SphereGeometry(.028, 8, 6), { p: [crown.x + Math.cos(u) * d, crown.y + (r() - .55) * .4 * s, crown.z + Math.sin(u) * d] });
-    }
+  if (pot) batch.model(models.planter_pot_clay, { p: [x, 0, z], s: 1.7 * s, r: [0, r() * 6, 0] });
+  const base = .34 * s, crown = V(x, base + .62 * s, z);
+  batch.add('timber', tube([[x, base, z], [x + .03, base + .25 * s, z - .02], [x - .02, base + .5 * s, z + .02]], .022 * s, 8, 5));
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.047 + r();
+    batch.add('timber', tube([[x - .01, base + (.3 + r() * .2) * s, z], [x + Math.cos(a) * .2 * s, crown.y + (r() - .3) * .3 * s, z + Math.sin(a) * .2 * s]], .008 * s, 4, 4));
+  }
+  for (let i = 0; i < 240 * s; i++) {
+    const u = r() * Math.PI * 2, v = Math.acos(2 * r() - 1), d = (.18 + .18 * Math.sqrt(r())) * s;
+    batch.add('leaf', leaf, {
+      p: [crown.x + d * Math.sin(v) * Math.cos(u), crown.y + d * Math.cos(v) * .85, crown.z + d * Math.sin(v) * Math.sin(u)],
+      r: [r() * 1.6 - .8, r() * 6.3, r() * 1.6 - .8], tint: r() < .3 ? 0x8a9a60 : 0xffffff,
+    });
+  }
+  for (let i = 0; i < fruit; i++) {
+    const u = r() * Math.PI * 2, d = .3 * s;
+    batch.add('fruit', new T.SphereGeometry(.028, 8, 6), { p: [crown.x + Math.cos(u) * d, crown.y + (r() - .55) * .4 * s, crown.z + Math.sin(u) * d] });
   }
 }
 

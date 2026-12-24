@@ -185,7 +185,7 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
     for (const p of people) p.update(dt)
     // Foreheads nearly touching over their hands.
     const close = ease(t, 12.6, 15.2)
-    const bow = ease(t, 7.4, 9) * (1 - ease(t, 10.4, 11.2)) * .22
+    const bow = ease(t, 7.4, 9) * (1 - ease(t, 10.4, 11.2)) * .13
     for (const [p, axis, down] of /** @type {[any, THREE.Vector3, number][]} */ ([[mum, toIri, bow], [iri, toMum, 0]])) {
       if (close > 0 || down > 0) {
         lean(p, 'Spine1', axis, close * .09 + down * .5)

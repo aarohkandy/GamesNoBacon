@@ -13,7 +13,7 @@ import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 export const TUNE = {
   // Sharp squads are hard to break on Blackwater: the whole attack goes in one way and its
   // defenders hold farther out.
-  storm: { post: 8, push: [.5, .5, 1.4, 1.5], lurk: [16, 8, 0, 0], deep: [.85, 1.3, 1.6, 1] },
+  storm: { post: 8, push: [0, .5, 1.4, 1.5], lurk: [16, 8, 0, 0], deep: [.85, 1.3, 1.6, 1] },
   cape: { post: 6, push: .3, lurk: [16, 16, 8, 4] },
   // Cliff Walk's east site falls too easily: its defenders sit deeper and both halves run to help.
   ridge: { post: 13, push: 1.5, rally: .7, hold: [2, 1, 2, 0], holdB: [[-4, -5], [3, -7], [-9, -2], [4, -1], [-2, -8]] }
@@ -568,7 +568,7 @@ function defence(game, radio) {
   const late = device.remaining < RULES.unlink + Math.max(0, near - 2.3) / 5.8
   const odds = them - us.length
   // Two men down and alone, he usually keeps the gun; three down, always. Together they mostly go.
-  const chance = us.length === 1 ? (odds >= 3 ? 100 : 55) : tuned(game, 'save', 6)
+  const chance = us.length === 1 ? (odds >= 3 ? 100 : 55) : 6
   const save = !human && !cutter && them > 0 &&
     (late || (odds >= 2 && (radio.switchRoll * 37 + radio.changeRoll) % 100 < chance) || (r.save && odds >= 2))
   if (save && !r.save) say(game, us.find(q => q.bot), 'save')
@@ -577,7 +577,7 @@ function defence(game, radio) {
   const bots = us.filter(q => q.bot)
   if (!bots.length) return r
   r.rally ??= rallyPoint(device, bots)
-  r.go = human || !them || near < 7 || device.remaining < RULES.unlink + RALLY / 5 + tuned(game, 'margin', 4) ||
+  r.go = human || !them || near < 7 || device.remaining < RULES.unlink + RALLY / 5 + 4 ||
     bots.every(q => dist(q, r.rally) < 5 || dist(q, device) < RALLY - 2)
   if (r.go && bots.length > 1) say(game, bots[0], 'together')
   return r
@@ -1049,7 +1049,7 @@ export function botInput(game, p, dt) {
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
   // Run out of the start, then creep once into contested ground. A radio call is urgent.
-  if (!urgent && !b.focus && !b.called && !game.device && elapsed < skill.creep * (p.team === 'a' ? tuned(game, 'creep', 1) : 1) && advanced(p) > CONTESTED) u.walk = true
+  if (!urgent && !b.focus && !b.called && !game.device && elapsed < skill.creep && advanced(p) > CONTESTED) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2

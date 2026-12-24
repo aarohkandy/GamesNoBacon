@@ -37,6 +37,10 @@ from the IPN Hand dataset by Benitez-Garcia, Olivares-Mercado, Sanchez-Perez and
 our own rendered hands. None of the videos is shipped.
 https://gibranbenitez.github.io/IPN_Hand/ · https://creativecommons.org/licenses/by/4.0/
 
+`src/light-net-weights.js` (the second pair of eyes: finds a fist or an open hand in the camera picture):
+trained on the same IPN Hand videos (01 to 04; CC BY 4.0, hands labelled by MediaPipe) and on our own rendered
+hands on MPFB bodies (CC0). The videos are not shipped. The net and its code are ours.
+
 ## Effects (the throw, the gather, the arrival, what falls, lamps, the hand radio)
 `public/audio/fx/` (played by `tactical/client/sound.js`): cut from recordings of the USC Cinema / Sunset
 Editorial effects library, CC0 1.0, via archive.org (collection `usc-sound-effect-archive`): flashbulb,

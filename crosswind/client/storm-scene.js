@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fires, rooms } from '../shared/storm.js'
+import { fires, rooms, vehicles } from '../shared/storm.js'
 import { buildCity } from './city.js'
 import { buildFires, syncFireLight } from './fires.js'
 import { buildWrecks } from './wrecks.js'
@@ -9,7 +9,10 @@ import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit } from './lamps.js'
 import { bakeGI } from './gi.js'
-import { crateFill, crateLanterns } from './debris.js'
+import { lampGrid } from './lamp-grid.js'
+import { bulbTint, paneGlow, prepareWindows } from './city-glass.js'
+import { visible } from '../shared/physics.js'
+import { crateLanterns } from './debris.js'
 import { applyBake, loadBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
@@ -17,22 +20,18 @@ import { createOptics } from './optics.js'
 import { breathe, compileAll, drawInParts } from './loading.js'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 
-export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality, progress = (_done, _doing) => {}) {
+export async function stageStorm(renderer, scene, camera, overlay, key, _hemisphere, _fill, quality, progress = (_done, _doing) => {}) {
   renderer.toneMapping = THREE.AgXToneMapping
-  renderer.toneMappingExposure = 1.2
+  renderer.toneMappingExposure = 1.45
   scene.background = new THREE.Color(0x141b28)
   scene.fog = new THREE.Fog(scene.background, 13, 110)
   camera.position.set(0, 1.55, 29)
   camera.updateMatrixWorld()
   key.position.set(-20, 50, -38)
   key.color.set(0xc8dbff)
-  // Moonlight only separates rooflines. The baked probes carry the fill, so the
-  // hemisphere is a floor that keeps enemies from going to pure black.
-  key.intensity = 1.15
-  hemisphere.color.set(0x9db8e6)
-  hemisphere.groundColor.set(0x4a4038)
-  hemisphere.intensity = .36
-  fill.color.set(0xc2d9ff)
+  // No fill: every bright thing has a lamp, a window, a fire or the sky to thank for it. This is the
+  // storm sky's own faint light, which only parts one roofline from the next.
+  key.color.set(0x9fb4d8)
   setScanQuality(quality)
   // Baked contact shadow (kit/bake/README.md), fetched while the street is built. Off unless ?bake: p95 frame time on the Mac was worse with it.
   const bakeFiles = new URLSearchParams(location.search).has('bake') && loadBake('/light/blackwater/')
@@ -46,6 +45,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   const fire = buildFires(scene, quality)
   const weather = buildWeather(scene, quality)
   const light = new THREE.PointLight(0xffa65c, 0, 15, 2)
+  light.name = 'Fire on the hands'
   overlay.add(light)
   const optics = createOptics(renderer)
   const audio = { flash: 0, weatherTime: 0, fireDist: 100, firePan: 0, sheltered: false }
@@ -59,13 +59,14 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     controls(t, eye, tram)
     lamps(t, eye)
     fire(t, eye)
+    // Lamp posts, windows and room lamps stand in the grid; a second light here would double them.
+    interior.intensity = 0
     const flash = stormFlash(t)
     weather.update(t, flash)
-    // Fusebox blackout: the amber goes and cold moonlight takes the avenue, so it
-    // reads as a different night while bodies still cut against road and windows.
+    // Fusebox blackout: the avenue's lamps and windows die, and what is left is the sky between the
+    // roofs, the fires, candles and the hurricane lamps people hang out.
     const lit = avenueLit()
-    key.intensity = (lit ? 1. : 2.2) + flash * 3.4
-    hemisphere.intensity = (lit ? .28 : .56) + flash * .8
+    key.intensity = (lit ? .28 : 1.1) + flash * 3.4
     snuffLevel.value = lit ? 0 : 1
     snuffTime.value = t
     gi?.set(lit ? 'lit' : 'dark')
@@ -73,22 +74,30 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     const since = darkAt === null ? 0 : t - darkAt
     snuffSince.value = since
     for (const [material, on, off] of boards) material?.color.setScalar(lit ? on : off)
+    scene.environmentIntensity = overlay.environmentIntensity = lit ? .35 : .15
+    for (const i of switched) lamps_.level(i, lit ? 1 : 0)
     lanterns.forEach((lantern, i) => {
       const burn = since > lantern.userData.after ? .85 + .15 * Math.sin(t * 9 + i * 2) * Math.sin(t * 5.3 + i) : 0
       lantern.visible = burn > 0
-      poolLamps.value[standards.length + i]?.set(lantern.position.x, lantern.position.y, lantern.position.z, 16 * burn)
+      lamps_.level(hung[i], burn)
     })
-    scene.environmentIntensity = lit ? .18 : .14
-    rimLevel.value = lit ? .25 : .9
-    standards.forEach((b, i) => poolLamps.value[i]?.set(b.at.x, b.at.y - .16, b.at.z, lit ? 190 * b.strength * b.scale : 0))
-    // The hurricane lamps on the two strike walls burn whatever the fusebox does.
-    crateLanterns.forEach(([x, y, z], i) => poolLamps.value[standards.length + lanterns.length + i]?.set(x, y, z, 70))
-    crateFill.forEach(([x, y, z, strength], i) => poolLamps.value[standards.length + lanterns.length + crateLanterns.length + i]?.set(x, y, z, strength))
-    // The pools already carry the avenue lamps; a runtime light there would double them.
-    for (const l of lamps.lights) if (standards.some(b => b.at.x === l.position.x && b.at.z === l.position.z)) l.intensity = 0
-    // Indoors the one real lamp has to pool over the baked fill.
-    if (pool) pool.intensity *= 1.6
+    const shift = tram?.shift || 0
+    for (const [i, x, y, z] of carried) {
+      lamps_.move(i, x + shift, y, z)
+      lamps_.level(i, lit ? 1 : 0)
+    }
     syncFireLight(light, eye, fire.lights)
+    // The hands are drawn in the street's own space (light-rig.js), not the eye's.
+    light.position.applyMatrix4(eye.matrixWorld)
+    // Things the match builds later (boards, crates, what the city remembers) take the same lamps.
+    if (t === 0 || (swept++ & 63) === 0) {
+      // The hands had three little studio lamps of their own that followed them everywhere.
+      const studio = []
+      overlay.traverse((/** @type {any} */ o) => { if (o.isPointLight && !o.name && o.intensity > 0) studio.push(o) })
+      for (const o of studio) o.removeFromParent()
+      pools(scene)
+      pools(overlay)
+    }
     audio.weatherTime = t
     audio.flash = flash
     audio.sheltered = sheltered(eye.position)
@@ -103,7 +112,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     }
     return flash
   }
-  let gi, darkAt = null
+  let gi, darkAt = null, swept = 1
   // The tram's tubes and destination board die with the fusebox.
   const boards = ['fluorescent', 'sign'].map((name, i) => {
     const material = /** @type {any} */ (scene.getObjectByName('Weathered transit / ' + name))?.material
@@ -123,10 +132,22 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     scene.add(lantern)
     return lantern
   })
-  const standards = lamps.bulbs.filter(b => b.avenue)
   soak(/** @type {any} */ (scene.getObjectByName('Weathered transit / canvas'))?.material)
   for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
-  const pool = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
+  // Shop boards are lit by the goosenecks over them (painted in, city-paint.js). Pictures and posters
+  // do not shine at all.
+  for (const [name, glow] of /** @type {const} */ ([['sign', .42], ['print', 0], ['bill', 0]])) {
+    const material = /** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material
+    if (material) material.emissiveIntensity = glow
+  }
+  const interior = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
+  interior.removeFromParent()
+  const windows = prepareWindows(/** @type {THREE.Mesh} */ (city.getObjectByName('Blackwater / pane')).geometry)
+  const { list, switched, hung, carried } = sources(lamps.bulbs, windows, lanterns)
+  const lamps_ = lampGrid(list, rooms, visible)
+  street_.lampData = lamps_.uniforms.lampData
+  grid = lamps_
+  for (const i of hung) lamps_.level(i, 0)
   progress(.05, 'laying the streets')
   await materialsReady()
   await breathe()
@@ -136,24 +157,21 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   update(0, camera)
   progress(.08, 'mixing the paint')
   await breathe()
-  // Bake the actual avenue once, from beside the tram line, so glass and wet
-  // fabric catch the same windows, flames and cold sky as the visible scene.
-  // The probe has to see the city without the environment, lamp pools and bounce light that come
-  // after it, yet each of the three changes the shader. So all three are there from the start, giving
-  // nothing, and the city is compiled once for the probe and the match alike. The same goes for the
-  // lamps built after the arena (gunfire, two for the city's changes): their number is in the shader.
+  // The city's own reflection, once, from beside the tram line: glass, wet stone and steel catch the
+  // lit windows and flames. It gives no diffuse light (light-rig.js): that is the probes' work.
   const pmrem = new THREE.PMREMGenerator(renderer)
   const blank = pmrem.fromScene(new THREE.Scene(), 0, .12, 220, { size: 256 })
   scene.environment = overlay.environment = blank.texture
   scene.environmentIntensity = overlay.environmentIntensity = 0
-  const lampPower = poolLamps.value.map(lamp => lamp.w)
-  for (const lamp of poolLamps.value) lamp.w = 0
   pools(scene)
+  // The probe has to see the city before the bounce light comes, yet the bounce light changes the
+  // shader. So stand-in grids are there from the start, giving nothing, and the city is compiled once
+  // for the probe and the match alike. The same goes for the lamps built after the arena.
   const stand = Array.from({ length: rooms.length + 1 }, () => {
-    const grid = new LightProbeGridWebGL(1, 1, 1, 2, 2, 2)
-    ;/** @type {any} */ (grid)._ensureTextures()
-    scene.add(grid)
-    return grid
+    const probes = new LightProbeGridWebGL(1, 1, 1, 2, 2, 2)
+    ;/** @type {any} */ (probes)._ensureTextures()
+    scene.add(probes)
+    return probes
   })
   const unlit = Array.from({ length: 3 }, () => new THREE.PointLight(0, 0))
   scene.add(...unlit)
@@ -168,24 +186,23 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   half.dispose()
   const probe = pmrem.fromScene(scene, 0, .12, 220, { size: 256, position: new THREE.Vector3(0, 2.25, 22) })
   pmrem.dispose()
-  for (const grid of stand) {
-    scene.remove(grid)
-    grid.dispose()
+  for (const probes of stand) {
+    scene.remove(probes)
+    probes.dispose()
   }
   scene.remove(...unlit)
   scene.environment = overlay.environment = probe.texture
   blank.dispose()
-  scene.environmentIntensity = .24
-  overlay.environmentIntensity = .6
   progress(.28, 'bouncing the lamplight')
   await breathe()
+  paneGlow.value = 0
   gi = await bakeBlackwater(renderer, scene, lamps)
+  paneGlow.value = 1
   // The blackout's probe textures go up now, not on the frame the fusebox dies.
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
-  console.info('Blackwater bounce light', gi.stats)
-  // Only now: the bake already counts these lamps as emitters.
-  lampPower.forEach((power, i) => { poolLamps.value[i].w = power })
-  pools(scene)
+  console.info('Blackwater bounce light', gi.stats, lamps_.count, 'lamps,', lamps_.dropped, 'crowded out')
+  // Hands and gun stand in the same bounce light as the street.
+  gi.mirror(overlay)
   return {
     audio, update, streetHeight, rim,
     resize(preset) {
@@ -226,48 +243,21 @@ const standard = (root, done, apply) => root.traverse(node => {
 // World position of the pixel, from what every lit material already carries.
 const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;\n'
 
-// The avenue standards as real light: a pool on the wet road and the wall behind,
-// dark between them, all gone when the fusebox dies. Only two runtime lights
-// exist, so these run through the same BRDF from a short uniform list.
-const poolLamps = { value: Array.from({ length: 20 }, () => new THREE.Vector4()) }, pooled = new WeakSet()
+// Every lamp, window and lantern as real light, from the grid (lamp-grid.js), through the same BRDF as
+// the engine's own lights.
+const street_ = { lampData: { value: /** @type {any} */ (null) } }
+let grid
+const pooled = new WeakSet()
 function pools(root) {
-  standard(root, pooled, material => patch(material, 'pool', { poolLamps, moon: snuffLevel }, 'uniform vec4 poolLamps[20];\nuniform float moon;\n',
-    '#include <lights_fragment_maps>', `{
+  standard(root, pooled, material => {
+    patch(material, 'pool', street_, grid.header, '#include <lights_fragment_maps>', `{
       ${spot}
-      if (abs(spot.x) < 10.8) for (int i = 0; i < 20; i++) {
-        vec3 to = poolLamps[i].xyz - spot;
-        float d2 = dot(to, to);
-        if (poolLamps[i].w <= 0. || d2 > 56.) continue;
-        float window = 1. - d2 * d2 / 3136.;
-        // A shaded lantern throws a cone down: a bright disc with dark road between
-        // lamps. Wet asphalt is nearly black, so upward faces get extra to show it.
-        float cone = mix(.1, 1., smoothstep(.55, .93, to.y * inversesqrt(d2)));
-        float up = max(0., dot(geometryNormal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
-        IncidentLight lamp;
-        lamp.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
-        lamp.color = vec3(1., .53, .23) * poolLamps[i].w * window * window / (d2 + 1.5) * cone * (1. + 1.8 * up);
-        lamp.visible = true;
-        RE_Direct(lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-      }
-      // Blackout: moonlight catches the tops of cover and the kerb line.
-      float above = max(0., dot(geometryNormal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
-      if (abs(spot.x) < 10.8) reflectedLight.indirectDiffuse += (diffuseColor.rgb * vec3(.2, .34, .62) + vec3(.004, .007, .015))
-        * moon * above * above * smoothstep(.05, .08, spot.y);
+      ${grid.code}
     }
-    `))
+    `)
+  })
 }
-
-// Backlight on people: a cold sky edge from a few metres out, so a dark coat still
-// parts from a dark wall at 20 m. The lamps light them too.
-const rimLevel = { value: .25 }, rimmed = new WeakSet()
-function rim(body) {
-  pools(body)
-  standard(body, rimmed, material => patch(material, 'rim', { rimLevel }, 'uniform float rimLevel;\n',
-    '#include <opaque_fragment>', `
-    float away = 1. - saturate(dot(normal, normalize(vViewPosition)));
-    outgoingLight += vec3(.22, .34, .62) * rimLevel * away * away * away * smoothstep(4., 14., length(vViewPosition));
-    `))
-}
+const rim = pools
 
 // The fusebox takes the avenue's windows and signs with it: most go black and a
 // few keep a candle. Smooth in space, so no window is cut in half by a hard edge.
@@ -298,36 +288,81 @@ function soak(material) {
     `)
 }
 
-// Practical lamps the runtime cannot all afford as real lights.
+// Pendants under the room ceilings (city-rooms.js): [x, z] and the colour of the bulb.
 const pendants = [
-  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, y: 2.72, z, color: 0xffc98e, power: 18 }))),
-  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, y: 2.72, z, color: 0xffdfb0, power: 18 }))),
-  ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => ({ x, y: 2.86, z, color: 0xc4d4c0, power: 11 })))
+  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, z, color: [1, .6, .3], power: 26 }))),
+  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, z, color: [1, .75, .5], power: 30 }))),
+  ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => ({ x, z, color: [.75, .85, .68], power: 18 })))
 ]
+// Light spilling out of the doors of the lit rooms onto the pavement: [x, z, outward x, outward z].
+const doors = [[-16, 10.9, 0, -1], [-8.4, 15.95, 1, 0], [-12.35, 24.1, 0, 1], [13.7, 4.9, 0, -1], [8.4, 11, -1, 0], [21.1, 10, 1, 0], [16.7, 17.1, 0, 1]]
+
+// Everything that gives light and does not flicker like a fire, and what it stands for.
+function sources(bulbs, windows, lanterns) {
+  const list = [], switched = [], carried = []
+  const add = lamp => list.push(lamp) - 1
+  const amber = [1, .53, .23], times = (c, k) => c.map(v => v * k)
+  // Street standards and wall sconces: enamel shades, so the light goes down and the wall above is dark.
+  for (const b of bulbs) {
+    const i = add({ x: b.at.x, y: b.at.y - .06, z: b.at.z, color: times(amber, 330 * b.strength * b.scale * b.scale),
+      inner: .62, outer: .12, radius: 9.5, soft: 1.5 })
+    if (b.avenue) switched.push(i)
+  }
+  // Lit windows. Neighbours on one wall count as one, so a shop front is not five lamps.
+  const panels = []
+  for (const w of windows) {
+    if (w.y > 6.5) continue
+    const power = 11 * w.strength * Math.min(4, w.w * w.h)
+    const near = panels.find(p => p.nx === w.nx && p.nz === w.nz && Math.abs(p.y - w.y) < .7 && Math.hypot(p.x - w.x, p.z - w.z) < 2.6)
+    if (!near) {
+      panels.push({ ...w, power, tint: times(bulbTint(w.seed), power) })
+      continue
+    }
+    const share = power / (near.power + power)
+    near.x += (w.x - near.x) * share
+    near.z += (w.z - near.z) * share
+    near.tint = near.tint.map((v, k) => v + bulbTint(w.seed)[k] * power)
+    near.power += power
+  }
+  for (const p of panels) {
+    const i = add({ x: p.x + p.nx * .3, y: p.y, z: p.z + p.nz * .3, color: p.tint, dir: [p.nx, -.45, p.nz], inner: 1, outer: -.12, radius: 7, soft: 1.6 })
+    if (Math.abs(p.x) < 12.5 && p.z > -28 && p.z < 26) switched.push(i)
+  }
+  for (const [x, z, nx, nz] of doors) add({ x, y: 2.5, z, color: [34, 21, 11], dir: [nx, -.6, nz], inner: .9, outer: -.1, radius: 7, soft: 1.2 })
+  for (const p of pendants) add({ x: p.x, y: 2.98, z: p.z, color: times(p.color, p.power), inner: .5, outer: -.25, radius: 8, soft: .5 })
+  // The hurricane lamps: two on the strike walls, four hung out along the avenue when the fusebox dies.
+  for (const [x, y, z] of crateLanterns) add({ x, y: y + .12, z, color: [34, 17, 6], radius: 7, soft: .4 })
+  const hung = lanterns.map(l => add({ x: l.position.x, y: l.position.y, z: l.position.z, color: [30, 15, 6], radius: 7, soft: .4 }))
+  // The stalled tram's own windows, which go with it when it is switched.
+  const tram = vehicles.find(v => v.kind === 'tram')
+  for (const side of [-1, 1]) for (const dx of [-2, 2]) {
+    const at = [tram.x + dx, 2, tram.z + side * (tram.d / 2 + .3)]
+    carried.push([add({ x: at[0], y: at[1], z: at[2], color: [16, 12, 7], dir: [0, -.5, side], inner: 1, outer: -.1, radius: 6, soft: 1, sweep: 12 }), ...at])
+  }
+  return { list, switched, hung, carried }
+}
 
 function bakeBlackwater(renderer, scene, lamps) {
-  const hide = [...lamps.lights]
-  // Dense or tiny dressing costs most of each probe render and barely changes the bounce.
-  const skip = /cover \/|forged iron|Weathered transit|Vesper|terminus|rails|flanges|kerbs|rust|fittings|opaline/
+  // Dense or tiny dressing costs most of each probe render and barely changes the bounce. The small
+  // glowing fittings stay out too: their light is in the lamp grid already.
+  const skip = /cover \/|forged iron|Weathered transit|Vesper|terminus|rails|flanges|kerbs|rust|fittings|opaline|fixture/
+  const hide = []
   scene.traverse(o => {
-    if (o.isMesh && skip.test(o.name) || o.isPoints || o.geometry?.isInstancedBufferGeometry && !o.name.startsWith('Fire /') ||
-        o.name === 'Blackwater / pooled interior light') hide.push(o)
+    if (o.isMesh && skip.test(o.name) || o.isPoints || o.geometry?.isInstancedBufferGeometry && !o.name.startsWith('Fire /')) hide.push(o)
   })
   // One box for the street and an inset box per room, so lamplight stays on its side of the wall.
   const inside = rooms.map(r => ({
     min: [r.x - r.w / 2 + .4, -.1, r.z - r.d / 2 + .4], max: [r.x + r.w / 2 - .4, 4.2, r.z + r.d / 2 - .4],
-    spacing: [3, 2.1, 3]
+    spacing: [2.4, 2.1, 2.4]
   }))
+  // The surfaces are lit by the lamps themselves while this runs, so the probes hold only what comes
+  // back off them: the lamps light the game directly, and nothing is counted twice.
   return bakeGI(renderer, scene, {
     file: '/light/storm.json',
     bounces: 2,
-    volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [5.6, 2.7, 5.6] }, ...inside],
+    volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [4, 2.7, 4] }, ...inside],
     // Fusebox blackout: the same bake with the avenue's probes turned right down.
-    states: { dark: { box: [-9, -27, 9, 24], scale: .14 } },
-    emitters: [...pendants, ...lamps.bulbs.map(b => ({
-      x: b.at.x, y: b.at.y - .34, z: b.at.z, color: 0xffc486,
-      power: 105 * b.strength * b.scale
-    }))],
+    states: { dark: { box: [-9, -27, 9, 24], scale: .12 } },
     hide
   })
 }

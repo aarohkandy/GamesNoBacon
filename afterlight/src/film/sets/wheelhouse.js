@@ -5,6 +5,8 @@ import * as L from './lib.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { createCity } from './city.js';
 import { oilskinGeometry } from './oilskin.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { FONT, text, at, paper, enamel, marks, createWriting } from './signs.js';
 
 const { box, cyl, tube, rod, V } = L;
 const PI = Math.PI;
@@ -135,9 +137,9 @@ export default async function wheelhouse(kit) {
   // Caged lamp under the deckhead, off to starboard so it rakes across faces.
   batch.add('iron', cyl(.1, .12, .04, 16), { p: [.95, HEIGHT - .11, -.95] });
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
-  const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: 2.6, distance: 6, size: .9 });
+  const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: 6.5, distance: 6, size: .9 });
   // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
-  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 2.2, distance: 4, size: .45 });
+  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 3.5, distance: 4, size: .45 });
   batch.add('brass', cyl(.035, .15, .09, 18, true), { p: [-1.22, 1.6, .5] });
   rod(batch, 'brass', [-HW + .05, 1.78, .5], [-1.22, 1.66, .5], .011);
   // The telegraph dial and the shortwave dial are lit from inside.
@@ -223,10 +225,7 @@ export default async function wheelhouse(kit) {
   const moon = new T.DirectionalLight(0x8aa4c4, .9);
   moon.position.set(-3, 3, -6);
   group.add(moon);
-  const cool = new T.PointLight(0x7590b0, .8, 5, 2); // a breath by the front glass; the window is the cold thing, not the room
-  cool.position.set(-1.1, 1.7, -1.3);
-  group.add(cool);
-  const key = L.createSpotKey({ intensity: 13, distance: 7, angle: 1.2 });
+  const key = L.createSpotKey({ intensity: 7, distance: 7, angle: 1.2 });
   key.position.set(.95, 2.2, .35);
   key.target.position.set(-.2, .7, -.55);
   group.add(key, key.target);
@@ -273,8 +272,12 @@ export default async function wheelhouse(kit) {
     }
   };
 
+  const writing = written(kit, group);
+
   return {
     group, fog, time, practicals,
+    rig: { key: .25, rim: 0, look: .6 },
+    write: list => writing.write(list),
     tick: (_time, _dt, camera) => fold(camera),
     // not a practical (the baked lamp tint follows those), so film.js eases it on faces by name
     closeKey: { light: key, base: key.intensity },
@@ -292,6 +295,17 @@ export default async function wheelhouse(kit) {
       table: { p: [-HW + .34, .869, .45], yaw: -PI / 2 },
       radio: { p: [HW - .42, 1.08, .1], yaw: -PI / 2 },
       window: { p: [0, 1.48, -HD], yaw: 0 },
+      engine: { p: [.5, .9, -.85], yaw: 0 },
+      wheel: { p: wheel.toArray(), yaw: 0 },
+      glass: { p: [0, 1.5, -HD - .06], yaw: 0 },
+      photo: { p: [HW - .52, 1.14, .3], yaw: -PI / 2 },
+      order: { p: [-HW + .38, .877, .29], yaw: PI / 2 },
+      slip: { p: [-HW + .43, .878, .66], yaw: PI / 2 },
+      lantern: { p: [-HW + .34, 1.02, .45], yaw: PI / 2 },
+      coat: { p: [.55, 1.2, 1.2], yaw: PI },
+      door: { p: [.24, 1.2, HD], yaw: PI },
+      water: { p: [-2, -3.9, -9], yaw: 0 },
+      bridge: { p: [0, 1.4, -22], yaw: 0 },
     },
     walk: {
       floorY: 0,
@@ -299,4 +313,89 @@ export default async function wheelhouse(kit) {
       blocks: [],
     },
   };
+}
+
+// The starter the lantern goes into, and everything the story writes in this room.
+function written(kit, group) {
+  const writing = createWriting(group);
+  const column = new T.Group(), metal = L.createBatch(kit);
+  metal.add('iron', cyl(.055, .085, .72, 16), { p: [.5, .36, -.85] });
+  metal.add('iron', cyl(.12, .11, .04, 24), { p: [.5, .72, -.85] });
+  metal.add('brass', new T.TorusGeometry(.085, .013, 10, 32), { p: [.5, .745, -.85], r: [PI / 2, 0, 0] });
+  metal.add('tar', tube([[.5, .5, -.9], [.62, .2, -1.1], [.5, .05, -1.3]], .016, 16));
+  metal.build(column);
+  column.add(at(enamel(kit, .13, .05, (g, W, H) => text(g, 'ENGINE START', W / 2, H / 2 + 1, H * .34, { font: FONT.plate, weight: '800', max: W * .84 })), [.5, .6, -.78]));
+  group.add(column);
+
+  const flat = (object, p, turn) => {
+    object.rotation.order = 'YXZ';
+    return at(object, p, [-PI / 2, turn, 0]);
+  };
+  // Teo's switch: a label he made for it, years ago, in crayon
+  const lever = new T.Group(), parts = L.createBatch(kit);
+  parts.add('walnut', new RoundedBoxGeometry(.05, .12, .17, 2, .012), { p: [HW - .405, .985, -.2] });
+  parts.add('brass', cyl(.006, .009, .045, 10), { p: [HW - .445, 1.01, -.14], r: [0, 0, PI / 2 - .5] });
+  parts.add('brass', new T.SphereGeometry(.012, 12, 10), { p: [HW - .466, 1.02, -.14] });
+  parts.build(lever);
+  writing.add(/^SWITCH: TEO/, lever, at(paper(kit, .105, .085, (g, W, H, r) => {
+    g.lineCap = g.lineJoin = 'round';
+    const scrawl = (color, width, path) => {
+      g.strokeStyle = color;
+      for (let k = 0; k < 3; k++) {
+        g.lineWidth = width * (.5 + r() * .4); g.globalAlpha = .7;
+        g.save(); g.translate(r() * 3 - 1.5, r() * 3 - 1.5); g.beginPath(); path(); g.stroke(); g.restore();
+      }
+      g.globalAlpha = 1;
+    };
+    scrawl('#b8261c', 8, () => {
+      const x = W * .5, y = H * .32, R = H * .2;
+      g.arc(x, y, R, 0, 6.4);
+      for (let i = 0; i < 6; i++) { g.moveTo(x, y); g.lineTo(x + Math.cos(i * 1.05) * R * 1.3, y + Math.sin(i * 1.05) * R * 1.3); }
+    });
+    g.fillStyle = '#23458a';
+    for (let k = 0; k < 3; k++) { g.globalAlpha = .6; text(g, 'TEO', W / 2 + r() * 3 - 1.5, H * .78 + r() * 3 - 1.5, H * .3, { font: FONT.child, weight: '700' }); }
+  }, { tint: '#e4dcc2', torn: false, ppm: 4000, curl: 0 }), [HW - .432, .985, -.225], [0, -PI / 2, .04]));
+  writing.add(/^DIAL:/, at(marks(kit, .11, .035, (g, W, H) => text(g, '6420', W / 2, H / 2, H * .9, { font: FONT.hand, max: W * .94 }), { color: '#ffd9a0', ppm: 3200, grain: .25, glow: .4 }), [HW - .352, 1.12, .1], [0, -PI / 2, -.03]));
+  writing.add(/^SLIP:/, flat(paper(kit, .2, .11, (g, W, H) => {
+    g.fillStyle = '#2a241a';
+    text(g, 'CITY REQUISITION', W / 2, H * .2, H * .15, { font: FONT.type, weight: '700', max: W * .9 });
+    g.fillRect(W * .06, H * .33, W * .88, 3);
+    text(g, 'VESSEL: QUINCE', W * .08, H * .48, H * .11, { font: FONT.type, align: 'left' });
+    text(g, 'SIGNED BY', W * .08, H * .66, H * .11, { font: FONT.type, align: 'left' });
+    text(g, 'M. VENN', W * .5, H * .76, H * .22, { font: FONT.script, color: '#1b2750' });
+  }, { tint: '#d9b9a4' }), [-HW + .43, .879, .66], PI / 2));
+  writing.add(/^GREASE-PENCIL LINE/, at(marks(kit, .9, .07, (g, W, H) => {
+    g.lineWidth = H * .16;
+    g.beginPath(); g.moveTo(8, H * .55); g.quadraticCurveTo(W * .35, H * .42, W * .62, H * .52); g.quadraticCurveTo(W * .82, H * .58, W - 8, H * .47); g.stroke();
+    g.lineWidth = H * .1;
+    g.beginPath(); g.moveTo(W * .5, H * .12); g.lineTo(W * .5, H * .9); g.stroke();
+  }, { color: '#fff3cf', grain: .35, glow: .5 }), [0, 1.5, -HD - .05]));
+
+  // the recording they are copying at every port: one reel labelled, the copies stacked behind it
+  const reels = new T.Group(), tape = L.createBatch(kit);
+  const reel = (x, y, z) => {
+    for (const dy of [0, .022]) {
+      tape.add('enamel', new T.TorusGeometry(.062, .006, 6, 36), { p: [x, y + dy, z], r: [PI / 2, 0, 0], tint: 0x9a9a92 });
+      for (let k = 0; k < 3; k++) tape.add('enamel', box(.12, .004, .012), { p: [x, y + dy, z], r: [0, k * PI / 3, 0], tint: 0x9a9a92 });
+    }
+    tape.add('tar', cyl(.048, .048, .018, 28), { p: [x, y + .011, z] });
+  };
+  reel(-HW + .27, .868, .8);
+  for (let i = 0; i < 3; i++) reel(-HW + .14, .868 + i * .032, .62 + i * .006);
+  tape.build(reels);
+  writing.add(/^RECORDING TAPE/, reels, flat(paper(kit, .085, .036, (g, W, H) => {
+    g.fillStyle = '#1b160e';
+    text(g, 'RELEASE', W / 2, H * .56, H * .66, { font: FONT.hand, max: W * .9 });
+  }, { tint: '#e6dcbc', torn: false, ppm: 4000, curl: 0 }), [-HW + .27, .902, .8], PI / 2));
+
+  writing.add(/^WANTED:/, at(paper(kit, .3, .4, (g, W, H) => {
+    g.fillStyle = '#17120c';
+    text(g, 'WANTED', W / 2, H * .15, H * .15, { font: FONT.serif, weight: '900', max: W * .9 });
+    g.fillRect(W * .08, H * .25, W * .84, 5);
+    text(g, 'M. VENN', W / 2, H * .43, H * .16, { font: FONT.plate, weight: '900', max: W * .9 });
+    text(g, 'IMPERSONATION', W / 2, H * .6, H * .09, { font: FONT.plate, weight: '800', max: W * .9, color: '#8a1a14' });
+    text(g, 'of an officer of the Port', W / 2, H * .72, H * .045, { max: W * .9 });
+    text(g, 'Report to any harbour office', W / 2, H * .82, H * .04, { max: W * .9 });
+  }, { tint: '#d6c9a2' }), [-.28, 1.38, HD + .055], [0, PI, .025]));
+  return writing;
 }

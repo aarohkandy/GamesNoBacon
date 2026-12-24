@@ -7,6 +7,7 @@
 // emitters: [{x,y,z,color,power,radius}] stand in for lamps during the bake only (power ~ PointLight intensity).
 // hide: skipped while baking (rain, props, dense meshes: cheaper probes). Lights listed there are zeroed.
 // Afterwards delete flat hemisphere/ambient light and drop scene.environmentIntensity, or you light twice.
+// gi.mirror(scene2) lights a second scene from the same probes.
 // gi.stats = { probes, ms }. Bake is sliced (sliceMs) so the loading screen keeps painting.
 // SAVED BAKES (needed without a GPU): pass file:'/light/<map>.json' (served from public/light/). The file is
 // loaded in milliseconds; live bake only if missing. An out-of-date file is used anyway and logged.
@@ -33,9 +34,7 @@ export async function bakeGI(renderer, scene, {
   }
   const grids = volumes.map((v, i) => {
     const size = [0, 1, 2].map(k => v.max[k] - v.min[k])
-    const step = [].concat(v.spacing ?? 4)
-    const res = size.map((s, k) => Math.max(2, Math.round(s / (step[k] ?? step[0]))))
-    const grid = new LightProbeGridWebGL(size[0], size[1], size[2], ...res)
+    const grid = new LightProbeGridWebGL(size[0], size[1], size[2], ...resolution(v))
     grid.position.fromArray(v.min).add(new THREE.Vector3().fromArray(v.max)).multiplyScalar(.5)
     grid.priority = i
     grid.updateBoundingBox()
@@ -102,8 +101,47 @@ export async function bakeGI(renderer, scene, {
   return gi
 }
 
+// Saved probes for a map that cannot wait to be told: the grids stand at once (their number is compiled
+// into every material) and give nothing until the file has arrived.
+export function probeBounce(scene, overlay, volumes, file) {
+  const stand = (other) => volumes.map((v, i) => {
+    const size = [0, 1, 2].map(k => v.max[k] - v.min[k])
+    const grid = new LightProbeGridWebGL(size[0], size[1], size[2], ...resolution(v))
+    grid.position.fromArray(v.min).add(new THREE.Vector3().fromArray(v.max)).multiplyScalar(.5)
+    grid.priority = i
+    grid.updateBoundingBox()
+    ;/** @type {any} */ (grid)._ensureTextures()
+    other.add(grid)
+    return grid
+  })
+  const here = [stand(scene), stand(overlay)]
+  return fetch(file).then(r => r.ok ? r.json() : null).then(saved => {
+    if (saved?.v !== 1) return console.warn(`gi: no saved bake at ${file}`)
+    saved.states.lit.forEach((b64, i) => {
+      const texture = decode(b64, saved.volumes[i].res)
+      for (const grids of here) grids[i].texture = texture
+    })
+  }).catch(e => console.warn('gi:', e.message))
+}
+
+function resolution(v) {
+  const step = [].concat(v.spacing ?? 4)
+  return [0, 1, 2].map(k => Math.max(2, Math.round((v.max[k] - v.min[k]) / (step[k] ?? step[0]))))
+}
+
+function decode(b64, [x, y, z]) {
+  const data = new Uint16Array(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer)
+  const texture = new THREE.Data3DTexture(data, x, y, 7 * (z + 2))
+  texture.type = THREE.HalfFloatType
+  texture.minFilter = texture.magFilter = THREE.LinearFilter
+  texture.unpackAlignment = 1
+  texture.needsUpdate = true
+  return texture
+}
+
 function handle(scene, grids, textures, extra, stats) {
   let state = 'lit'
+  const copies = []
   return {
     grids,
     stats,
@@ -113,6 +151,19 @@ function handle(scene, grids, textures, extra, stats) {
       if (name === state || !textures[name]) return
       state = name
       grids.forEach((g, i) => { g.texture = textures[name][i] })
+      for (const [copy, i] of copies) copy.texture = textures[name][i]
+    },
+    // The same probes in a second scene (the first-person hands, drawn in the street's own space).
+    mirror(other) {
+      grids.forEach((g, i) => {
+        const copy = new LightProbeGridWebGL(g.width, g.height, g.depth, g.resolution.x, g.resolution.y, g.resolution.z)
+        copy.position.copy(g.position)
+        copy.priority = g.priority
+        copy.updateBoundingBox()
+        copy.texture = textures[state][i]
+        other.add(copy)
+        copies.push([copy, i])
+      })
     },
     dispose() {
       for (const g of grids) { scene.remove(g); g.dispose() }
@@ -158,16 +209,8 @@ function load(scene, saved, began) {
     grid.updateBoundingBox()
     return grid
   })
-  const textures = Object.fromEntries(Object.entries(saved.states).map(([name, list]) => [name, list.map((b64, i) => {
-    const [x, y, z] = saved.volumes[i].res
-    const data = new Uint16Array(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer)
-    const texture = new THREE.Data3DTexture(data, x, y, 7 * (z + 2))
-    texture.type = THREE.HalfFloatType
-    texture.minFilter = texture.magFilter = THREE.LinearFilter
-    texture.unpackAlignment = 1
-    texture.needsUpdate = true
-    return texture
-  })]))
+  const textures = Object.fromEntries(Object.entries(saved.states).map(([name, list]) =>
+    [name, list.map((b64, i) => decode(b64, saved.volumes[i].res))]))
   grids.forEach((g, i) => { g.texture = textures.lit[i]; scene.add(g) })
   return handle(scene, grids, textures, Object.values(textures).flat(),
     { probes: 0, ms: Math.round(performance.now() - began), made: saved.made })

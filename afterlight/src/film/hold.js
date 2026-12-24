@@ -84,22 +84,11 @@ export function bindHold(button, choice, {
 
 // Playing inside the picture. Four actions, taught once each: LOOK (press), WALK (walk.js),
 // HOLD (press and hold), TURN (draw a circle, or hold the arrows). One verb stands beside the thing.
-// scene:line -> the things done there. target is what film.js points the hand at; world what it moves;
-// paper a sheet taken into the hand.
-export const MOMENTS = {
-  'returns:1':[{kind:'hold', verb:'Open', target:'lantern', world:'shutter'}],
-  'notebook:0':[{kind:'look', verb:'Look', paper:'order'}],
-  'notebook:1':[{kind:'hold', verb:'Peel', target:'poster', world:'peel'}],
-  'postage:0':[{kind:'look', verb:'Look', paper:'tag'}],
-  'postage:1':[{kind:'hold', verb:'Peel', target:'poster', world:'peel'}],
-  'wick:1':[{kind:'hold', verb:'Catch', target:'line', world:'line'}],
-  'wick:2':[{kind:'turn', verb:'Plug in', target:'engine', world:'plug'}],
-  'wick:5':[{kind:'look', verb:'Look', paper:'photo'}],
-  'wick:6':[{kind:'look', verb:'Look', paper:'order'}],
-  'recording:1':[{kind:'let', verb:'Hold on', target:'wheel', world:'release'}],
-  'recording:3':[{kind:'hold', verb:'Pull', target:'rope', world:'bell'}, {kind:'turn', verb:'Turn', target:'wheel', world:'together'}],
-};
+// Where they come, and on what, is moments.js.
+export { MOMENTS } from './moments.js';
 const HOW = {look:'Press E or click', hold:'Hold the mouse or Space', let:'Hold, then let go', turn:'Drag in a circle, or hold an arrow'};
+const TOUCH = {look:'Tap', hold:'Press and hold', let:'Hold, then let go', turn:'Draw a circle'};
+const touching = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const taught = kind => { try { return localStorage.getItem('afterlight.taught.' + kind) === '1'; } catch { return false; } };
 const learn = kind => { try { localStorage.setItem('afterlight.taught.' + kind, '1'); } catch { /* private window */ } };
 
@@ -112,7 +101,7 @@ export function mountAct(screen, {kind, verb, at = () => null, offer = false, re
   root.className = 'act';
   root.dataset.kind = kind;
   root.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg>
-    <span class="verb">${verb}</span>${taught(kind) ? '' : `<small>${HOW[kind]}</small>`}`;
+    <span class="verb">${verb}</span>${taught(kind) ? '' : `<small>${(touching() ? TOUCH : HOW)[kind]}</small>`}`;
   screen.append(root);
   const word = root.querySelector('.verb'), abort = new AbortController();
   const signal = abort.signal;
@@ -153,7 +142,7 @@ export function mountAct(screen, {kind, verb, at = () => null, offer = false, re
       else if (kind === 'turn') p += keys ? dt * .55 : 0;
       else if (!ready) p = Math.max(0, p + (down ? dt / seconds : -dt / .6));
       p = Math.min(1, p);
-      if (kind === 'let' && p === 1 && !ready) { ready = true; word.textContent = 'Let go'; }
+      if (kind === 'let' && p === 1 && !ready) { ready = true; word.textContent = 'Release'; }
       if (ready && idle > 14) finish();
       onProgress(p, false);
       root.style.setProperty('--p', String(p));
@@ -165,6 +154,16 @@ export function mountAct(screen, {kind, verb, at = () => null, offer = false, re
   // the whole picture is the button, so nobody has to aim; menus and other buttons keep working
   const mine = target => offer ? root.contains(target) : root.contains(target) || Boolean(target.closest?.('#screen .dialogue'));
   const on = (type, fn) => window.addEventListener(type, fn, {capture:true, signal});
+  // a long press on a touch screen holds the thing, not the words under the finger
+  on('contextmenu', e => { if (mine(e.target)) e.preventDefault(); });
+  on('selectstart', e => { if (down) e.preventDefault(); });
+  if (!offer) {
+    const words = screen.querySelector?.('.dialogue');
+    if (words) {
+      words.style.touchAction = 'none';
+      signal.addEventListener('abort', () => { words.style.touchAction = ''; });
+    }
+  }
   on('pointerdown', e => {
     if (paused || e.button !== 0 || !mine(e.target)) return;
     e.preventDefault();

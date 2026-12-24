@@ -7,7 +7,6 @@ import { createLens } from './kit/lens.js';
 import { createActor, direct } from './cast.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { setFor, castFor, daylight, tide, peopleIn, planShots, speakerId } from './shots.js';
-import { castId } from '../story/stage.js';
 import { solidFrom } from './framing.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
@@ -807,6 +806,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** The script's shots for the line on screen, and a way to jump between them: for the tests and picture scripts. */
     shots:() => reel ? {at:reel.at, count:reel.count} : {at:0, count:1},
     skip(k) { if (reel && k < reel.count) reel.shoot(k); },
+    /** what the camera made of the picture that is up: kind, subject, and what still stands in the way (0: nothing) */
+    probe:() => ({shot:rig.shot?.kind, on:rig.shot?.on, bad:rig.shot?.bad ?? 0, full:rig.shot?.full ?? 0, set:current?.name}),
     /** Who is in the picture, for the choices: head centre, head radius and shoulder half width, CSS px from the top left. */
     faces() {
       if (dead || !current || canvas.style.visibility === 'hidden') return [];

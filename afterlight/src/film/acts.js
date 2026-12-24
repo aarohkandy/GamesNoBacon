@@ -3,12 +3,19 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLantern } from '../lantern-model.js';
-import { createHand } from './sets/hand.js';
+import { createHand } from './hand.js';
 import { makePaper } from './sets/paper.js';
+import { createThings } from './things.js';
 
-// What is held up to be looked at in each place (hold.js MOMENTS).
+// What is held up to be looked at in each place (moments.js).
 export const PAPERS = {lane:['order', 'tag'], wheelhouse:['photo', 'order']};
-export const HANDS = ['lane', 'quay', 'wheelhouse', 'memory'];
+// Whose hand it is in a place where you are not Mara.
+const HANDS = {memory:'oda'};
+// The people whose hand may meet yours (moments.js 'clasp'), made once and carried to where they are needed.
+const OTHERS = ['sil', 'teo', 'ines'];
+const others = new Map();
+// How far from the eye a thing of your own is worked on.
+const NEAR = .55;
 // Where the camera goes to work on a thing, from the thing.
 /** @type {Record<string, [number, number, number]>} */
 export const VIEWS = {lantern:[.55, .42, .8], poster:[.55, -.05, 1.35], engine:[.3, .42, .85], wheel:[.55, .3, 1.55], rope:[.75, .2, 1.25]};
@@ -33,9 +40,21 @@ export async function equip(set, {renderer, quality}) {
     photo.visible = order.visible = true;
     scene.add(photo, order);
   }
-  if (HANDS.includes(name)) {
-    set.hand = await createHand(renderer).catch(error => (console.warn('Afterlight hand missing', error), null));
-    if (set.hand) scene.add(set.hand.root);
+  const failed = error => (console.warn('Afterlight hand missing', error), null);
+  set.hand = await createHand(renderer, HANDS[name]).catch(failed);
+  if (set.hand) scene.add(set.hand.root);
+  set.things = await createThings({renderer, quality, scene}).catch(failed);
+  for (const who of OTHERS) {
+    if (!others.has(who)) others.set(who, createHand(renderer, who).catch(failed));
+    const hand = await others.get(who);
+    hand?.root.traverse(mesh => { // their shaders, built in this place's light before anyone reaches out
+      if (!mesh.isSkinnedMesh || !set.things) return;
+      const copy = new T.SkinnedMesh(mesh.geometry, mesh.material);
+      copy.bind(mesh.skeleton, mesh.bindMatrix);
+      copy.receiveShadow = mesh.receiveShadow;
+      set.things.swatch.add(copy);
+    });
+    if (hand) (set.others ??= {})[who] = hand;
   }
   if (name === 'quay' || name === 'wheelhouse') {
     const stuff = set.tackle = new T.Group();
@@ -66,7 +85,88 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
   let time = 0;
   let act = null;
   const spot = new T.Vector3(), from = new T.Vector3(), aimed = new T.Vector3();
+  const right = new T.Vector3(), up = new T.Vector3(), out = new T.Vector3(), mine = new T.Vector3(), theirs = new T.Vector3();
+  const tilt = new T.Quaternion(), lean = new T.Euler();
   const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
+  // The shot's own depth of field, to give back when a thing of yours is put down.
+  let shotDof = null, ours = false;
+  const lensSet = lens.set.bind(lens);
+  lens.set = next => { if (next.dof !== undefined && !ours) shotDof = next.dof; return lensSet(next); };
+  const focus = dof => { ours = true; lensSet({dof}); ours = false; };
+  const axes = () => {
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+    up.setFromMatrixColumn(camera.matrixWorld, 1);
+    out.setFromMatrixColumn(camera.matrixWorld, 2); // toward the eye
+  };
+  /** A point of the picture (-1 to 1 each way) at `depth` from the eye. */
+  const inView = (x, y, depth, into) => {
+    const tan = Math.tan(camera.fov * Math.PI / 360);
+    return into.set(x * tan * camera.aspect * depth, y * tan * depth, -depth).applyMatrix4(camera.matrixWorld);
+  };
+
+  /** A thing of your own, held up and worked on; or another hand, taken. */
+  function holding(set, k, come) {
+    const held = act.held, hand = set.hand;
+    camera.updateMatrixWorld();
+    axes();
+    const tan = Math.tan(camera.fov * Math.PI / 360);
+    // things are built life size for about a metre away; nearer the eye they are made smaller to match
+    const size = NEAR / 1.1 * tan / Math.tan(Math.PI / 12);
+    const since = act.done ? act.age - act.done : 0;
+    const away = smooth((since - (act.kind === 'let' ? 1.1 : 1.8)) / .5);
+    const let_ = act.kind === 'let' && act.done > 0;
+    const me = set.actors[HANDS[set.name] ?? 'mara'];
+    if (me && !act.offer) {
+      if (act.was === null) act.was = me.root.visible;
+      me.root.visible = away < 1 ? false : act.was;
+    }
+    focus(away < 1 ? {focus:NEAR, aperture:.09} : shotDof);
+    let curl = smooth((act.age - .2) / .35);
+    if (held.clasp) {
+      inView(.14, .02 - (1 - come) * .5 - away * 1.3, NEAR, spot);
+      const close = smooth(k * 1.5);
+      mine.copy(spot).addScaledVector(right, (.022 + .2 * (1 - close)) * size).addScaledVector(up, (-.008 - .14 * (1 - close)) * size);
+      theirs.copy(spot).addScaledVector(right, -.022 * size).addScaledVector(up, .012 * size);
+      const other = set.others?.[held.who];
+      if (other) {
+        other.root.visible = away < 1;
+        other.pose(camera, theirs, {grip:'cup', curl:.3 + .7 * close, size, twist:-.5, from:held.from});
+      }
+      curl = .25 + .75 * close;
+    } else {
+      const root = held.root;
+      root.visible = away < 1;
+      inView(held.at[0], held.at[1] + .08 - (1 - come) * 1.1 - away * 1.5, NEAR, root.position);
+      root.quaternion.copy(camera.quaternion);
+      if (held.tilt) root.quaternion.multiply(tilt.setFromEuler(lean.set(...held.tilt)));
+      root.scale.setScalar(size);
+      // let go: it falls out of the hand
+      if (let_ && !held.loose) root.position.addScaledVector(up, -since * since * .7);
+      held.set(held.loose ? let_ ? .15 + .85 * Math.min(1, since) : k * .15 : k, time);
+      root.updateMatrixWorld(true);
+      if (let_) spot.copy(act.rest).applyMatrix4(camera.matrixWorld).addScaledVector(up, -away * .3);
+      else {
+        held.handle.getWorldPosition(spot);
+        act.rest.copy(spot).applyMatrix4(camera.matrixWorldInverse);
+      }
+      mine.copy(spot);
+      if (held.light) { // the lantern is the light on your own hands
+        const level = T.MathUtils.lerp(held.light.from, held.light.to, smooth(k));
+        held.light.at.getWorldPosition(set.flame.position).addScaledVector(out, .16).addScaledVector(up, .07);
+        set.flame.intensity = .012 + .09 * level;
+        set.flame.visible = true;
+      }
+    }
+    if (let_) curl *= 1 - smooth(since * 4);
+    if (hand) {
+      hand.root.visible = !act.offer && away < 1;
+      if (hand.root.visible) {
+        const twist = act.opts?.move === 'turn' && act.prop === 'key' ? -1.5 * smooth(k) : act.prop === 'lantern' && act.opts?.move === 'turn' ? .9 * smooth(k) : 0;
+        hand.pose(camera, mine, {grip:held.grip, curl, size, twist, from:held.clasp ? [1.3, -2] : held.from});
+      }
+    }
+    act.at.copy(spot);
+  }
 
   function thing(set, target, out) {
     if (target === 'engine') return out.copy(set.anchor('sil_helm').p).add(tmp.set(.5, .9, -.3));
@@ -81,15 +181,22 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     time = now;
     if (!act) return;
     if (act.set !== set) { act.set = set; act.fov = camera.fov; }
-    // your own hand on your own thing: nobody stands between
-    if (!act.offer && VIEWS[act.target] && act.world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
     const {target, world, paper, kind} = act;
+    const view = act.view ?? VIEWS[target];
+    // your own hand on your own thing: nobody stands between
+    if (!act.held && !act.offer && view && world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
     act.age += dt;
     act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
-    const k = act.shown, come = motion() ? smooth(act.age / .9) : 1;
-    if (!act.offer && VIEWS[target]) {
+    const k = act.shown, come = motion() ? smooth(act.age / (act.held ? .45 : .9)) : 1;
+    if (act.held) return holding(set, k, come);
+    if (world === 'walk') { // a few hurried steps toward it
+      act.base ??= camera.position.clone();
+      camera.getWorldDirection(aimed).setY(0).normalize();
+      camera.position.copy(act.base).addScaledVector(aimed, 1.5 * smooth(k));
+      if (motion()) camera.position.y += Math.abs(Math.sin(k * Math.PI * 5)) * .035;
+    } else if (!act.offer && view) {
       thing(set, target, spot);
-      from.copy(spot).add(tmp.fromArray(world === 'together' ? [0, .35, 2.7] : VIEWS[target]));
+      from.copy(spot).add(tmp.fromArray(world === 'together' ? [0, .35, 2.7] : view));
       camera.position.lerp(from, come);
       aimed.copy(lookAt.copy(spot)).sub(camera.position).normalize();
       camera.getWorldDirection(tmp);
@@ -163,7 +270,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     act.at.copy(spot);
     // the hand stands a fixed size in the picture, on the line from the eye to the thing
     if (set.hand) {
-      set.hand.root.visible = !act.offer && world !== 'together' && !(act.done && act.age > act.done + .5);
+      set.hand.root.visible = !act.offer && world !== 'together' && world !== 'walk' && !(act.done && act.age > act.done + .5);
       if (set.hand.root.visible) {
         const distance = camera.position.distanceTo(spot);
         const near = held || world === 'line' || world === 'plug' ? distance : Math.min(distance, .3 / (.62 * tan));
@@ -171,7 +278,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
         // coming in from below, and drawn after it arrives
         tmp2.addScaledVector(tmp.setFromMatrixColumn(camera.matrixWorld, 1), -(1 - smooth(act.age / .5)) * near * tan);
         const twist = kind === 'turn' ? k * 2.6 : 0;
-        set.hand.pose(camera, tmp2, held ? .5 : smooth(k * 2), twist);
+        set.hand.pose(camera, tmp2, held ? {grip:'pinch', curl:1} : {grip:'grip', curl:smooth(k * 2), twist});
       }
     }
   }
@@ -180,6 +287,14 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     if (!act) return;
     const {set, fov} = act;
     if (act.world === 'together') for (const actor of Object.values(set.actors)) for (const limb of ['left', 'right']) actor.person?.reach(limb, null);
+    if (act.held) {
+      act.held.root?.removeFromParent();
+      const other = act.held.clasp && set.others?.[act.held.who];
+      if (other) other.root.removeFromParent();
+      const me = set.actors[HANDS[set.name] ?? 'mara'];
+      if (me && act.was !== null) me.root.visible = act.was;
+      focus(shotDof);
+    }
     for (const sheet of Object.values(set.papers ?? {})) sheet.visible = false;
     if (set.hand) set.hand.root.visible = false;
     if (set.tackle) set.tackle.visible = false;
@@ -191,16 +306,29 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
   /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
   function start(current, want) {
     clearAct();
-    const mine = act = {...want, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3()};
-    thing(current, want.target, mine.at);
+    let held = null;
+    if (want.prop === 'clasp') {
+      const {who = 'sil', from = [-1.7, .6]} = want.opts ?? {};
+      held = {clasp:true, who, from, grip:'cup', at:[.14, .02]};
+      const other = current.others?.[who];
+      if (other) current.scene.add(other.root);
+    } else if (want.prop) {
+      held = current.things?.thing(want.prop, want.opts);
+      if (!held) return null;
+      held.set(0, time);
+      current.scene.add(held.root);
+    }
+    const now = act = {...want, held, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, was:null, at:new T.Vector3(), rest:new T.Vector3()};
+    if (!held) thing(current, want.target, now.at);
     return {
       at() {
-        const point = mine.at.clone().project(camera);
-        const x = T.MathUtils.clamp((point.x + 1) / 2, .12, .88), y = T.MathUtils.clamp((1 - point.y) / 2 - .05, .16, .64);
+        // beside a thing of your own, never on it
+        const point = held ? tmp2.set(held.at[0] - (held.clasp ? .4 : .42), held.at[1] + .08, 0) : now.at.clone().project(camera);
+        const x = T.MathUtils.clamp((point.x + 1) / 2, .12, .88), y = T.MathUtils.clamp((1 - point.y) / 2 - (held ? 0 : .05), .16, .64);
         return {x:canvas.offsetLeft + x * canvas.clientWidth, y:canvas.offsetTop + y * canvas.clientHeight};
       },
-      progress(p, done) { mine.p = p; if (done && !mine.done) mine.done = mine.age || .001; },
-      end() { if (act === mine) clearAct(); },
+      progress(p, done) { now.p = p; if (done && !now.done) now.done = now.age || .001; },
+      end() { if (act === now) clearAct(); },
     };
   }
 

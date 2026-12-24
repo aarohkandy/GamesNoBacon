@@ -3,7 +3,6 @@
 // story here (camera.js owns those), so it runs headless.
 import * as T from 'three';
 import { castId } from '../story/stage.js';
-import { heldKind } from './acting/held.js';
 import { isPerson } from './shots.js';
 
 const UP = new T.Vector3(0, 1, 0);
@@ -149,7 +148,7 @@ function judge(ctx, cam, {points, margin = .24, own = [], limit = .62}) {
 }
 
 /** The first camera with nothing wrong, else the least wrong one. `all` looks at every one and takes the best. */
-function best(ctx, candidates, what, {all = false, bonus} = {}) {
+function best(ctx, candidates, what, {all = false, bonus = /** @type {null | ((cam:any) => number)} */ (null)} = {}) {
   let chosen = null, index = 0;
   for (const cam of candidates) {
     const result = judge(ctx, cam, what);
@@ -177,9 +176,15 @@ const ALSO = {newspaper:'news', wall:'news', 'office-window':'window', 'vault-fr
 const HELD = {lantern:'lantern', tag:'paper', photo:'paper', order:'paper', slip:'paper', bill:'paper', receipt:'paper', sheet:'paper', paper:'paper',
   envelope:'paper', notebook:'paper', print:'paper', phone:'phone', handset:'phone', mug:'mug', cup:'mug'};
 
+// what the note's words put in a hand
+/** @type {[string, RegExp][]} */
+const HOLDABLE = [['lantern', /lantern/], ['paper', /paper|order|photo|letter|tag|notebook|page|ledger|chit|form|poster|list|bill|receipt|slip|sheet/],
+  ['phone', /phone|handset|receiver/], ['mug', /mug|cup|tea/]];
+const holding = words => !/^(hold|carry|lift|take|offer|read|unfold|show|give|hand|clutch|keep|turn)/.test(words) ? null
+  : HOLDABLE.find(([, re]) => re.test(words))?.[0] ?? null;
 function held(set, name, people) {
   for (const p of people) {
-    const actor = set.actors[castId(p.who)], kind = actor?.root.visible && heldKind(p.do);
+    const actor = set.actors[castId(p.who)], kind = actor?.root.visible && holding(p.do);
     if (!kind || !(HELD[name] === kind || p.do.includes(name))) continue;
     const at = () => { const hand = actor.hand(new T.Vector3()); if (kind === 'lantern') hand.y -= .17; return hand; };
     return {at:at(), track:at, holder:actor, yaw:actor.root.rotation.y};
@@ -303,7 +308,7 @@ function group(ctx, people, extra = [], {high:least = 1.15, lens = 26} = {}) {
 }
 
 /** The place itself, with whoever is in it: the angle that sees furthest and has the lamps in it. */
-function wide(ctx, centre, people, {high = 2.8, lens = 38, rise = 1.7, signature} = {}) {
+function wide(ctx, centre, people, {high = 2.8, lens = 38, rise = 1.7, signature = /** @type {any} */ (null)} = {}) {
   const floor = ctx.solid.floor;
   const heads = people.map(actor => actor.head(new T.Vector3()));
   const middle = centre.clone();
@@ -337,7 +342,7 @@ function wide(ctx, centre, people, {high = 2.8, lens = 38, rise = 1.7, signature
 }
 
 /** A thing, filling the frame. */
-function insert(ctx, thing, size, {high = T.MathUtils.clamp(size * 1.9, .24, 3.4), lens = 22, heights, holders = [], low = false} = {}) {
+function insert(ctx, thing, size, {high = T.MathUtils.clamp(size * 1.9, .24, 3.4), lens = 22, heights = /** @type {number[]|null} */ (null), holders = /** @type {any[]} */ ([]), low = false} = {}) {
   const at = thing.at;
   const owner = thing.holder ?? holders[0];
   let front = thing.yaw === undefined ? ctx.side.clone() : forward(thing.yaw);

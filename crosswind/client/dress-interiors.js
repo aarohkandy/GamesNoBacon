@@ -439,6 +439,17 @@ export function furnish(world, art, scene) {
   // Chalked notice beside the north door.
   at(-9.9, 23.43, Math.PI).plane(0, 1.95, .02, .78, 1.17, 0xd9d2c4, 'bill', art.dress.tiles[4])
   billWall(at(-16.9, 11.57), art, 2.4)
+  // A night's custom and one broken window: sawdust along the counters, glass underfoot.
+  const sawdust = seeded(41)
+  for (const [x0, z0, x1, z1] of [[-15.35, 19.5, -14.2, 22.2], [-18.4, 17.2, -15.6, 18.2], [-12.4, 13.6, -10.7, 14.5]]) {
+    for (let i = 0; i < 260; i++) {
+      const x = x0 + sawdust() * (x1 - x0), z = z0 + sawdust() * (z1 - z0), r = .008 + sawdust() * sawdust() * .03
+      world.child(x, z, sawdust() * 3.2).horizontal(0, .0875 + i * .000004, 0, r * 2.4, r, [0xc9a86a, 0xb08d55, 0xd8bd86][i % 3], 'tile')
+    }
+  }
+  smashed(world, -13.4, 17.6, 1.2, 65, sawdust)
+  smashed(world, -17.6, 13.4, .9, 45, sawdust)
+  smashed(world, -10.2, 16.4, .6, 30, sawdust)
   placeProps(scene, 'bar', [
     ['wooden_table_02', -9.46, .085, 19.25, Math.PI / 2],
     ['wooden_table_02', -9.46, .085, 21.75, Math.PI / 2],
@@ -457,6 +468,7 @@ export function furnish(world, art, scene) {
     ['wine_barrel_01', -19.95, .085, 22.05, 2.1],
     ['wine_barrel_01', -20.0, .085, 12.05, 1.2],
     ['painted_wooden_bench', -14.75, .085, 23.12, Math.PI],
+    ['bar_chair_round_01', -20.1, .3, 18.2, .7, 1, Math.PI / 2],
     ['wooden_bucket_01', -12.7, .085, 11.9, 1]
   ])
 

@@ -203,7 +203,7 @@ def strip(c, fail, path):
         near = min(raws, key=lambda x: abs(x[0] - k / FPS), default=None)
         hands = near[1] if near and abs(near[0] - k / FPS) < .1 else []
         for h in hands:
-            p = [(x * c.W, y * c.H) for x, y in h]
+            p = [(x * c.W, y * c.H) for x, y, *_ in h]
             for f in range(5):
                 d.line([p[0]] + p[f * 4 + 1:f * 4 + 5], fill=(60, 255, 90), width=int(2 * u))
         for side in SIDES:

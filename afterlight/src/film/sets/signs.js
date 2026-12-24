@@ -379,7 +379,7 @@ export function redPencil(own = x => x) {
 }
 
 /** Put `object` in somebody's right hand, between thumb and forefinger; call each frame with the scene. */
-export function inHand(object, who) {
+export function inHand(object, who, how = grip) {
   let on = null;
   return scene => {
     const root = scene?.getObjectByName(who);
@@ -388,7 +388,7 @@ export function inHand(object, who) {
     root.traverse(o => { if (o.isBone) bones[nameOf(o).replace('Bip01 R ', '')] = o; });
     if (!bones.Hand || !bones.Finger1 || !bones.Finger4) return;
     on = root;
-    grip(object, bones);
+    how(object, bones);
   };
 }
 

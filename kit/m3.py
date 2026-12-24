@@ -2,8 +2,9 @@
 """m3.py: run a browser test on the owner's M3 Pro MacBook. Real graphics card, near real speed.
   m3.py shot <game> [--out DIR] [--timeout S] [--no-build] [--with PATH]... -- node script.mjs ...
   m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
-  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped
-Up to 5 jobs at once. --with sends a file or folder under gamebacon/ along (never downloads/).
+  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped; gathered into one
+                                                            window every 20 minutes, so ask only when it matters
+Up to 10 jobs at once, as memory allows. --with sends a file or folder under gamebacon/ along (never downloads/).
 Blender: "blender -b file.blend -P script.py" renders on the M3 Pro's graphics cores with Cycles and Metal; use it for
 one or two frames at a time and farm.py bake for many. Set the device to METAL in your script.
 <game>: crosswind, parallax or afterlight. Every job gets its own fresh copy of the working tree, builds the game,
@@ -14,12 +15,12 @@ The owner said on Dec 23: use this computer fully, fans on all the time. So keep
 computer: only through this script, nothing installed, nothing personal read, no visible window, no camera.
 Memory is 18 GB: a job over 6 GB goes to farm.py. Default time limit 300 s, at most 3600.
 The M3 Pro is faster than the owner's M5 Air may be: a bad number here is bad, a good number is not yet proof."""
-import fcntl, os, re, shlex, subprocess, sys, time, uuid
+import fcntl, json, os, re, shlex, subprocess, sys, time, uuid
 GB = "/Users/aaroh/gamebacon"
 CONF = f"{GB}/downloads/m3-ssh.conf"
 SSH = ["ssh", "-F", CONF, "m3"]
 STATE = f"{GB}/kit/.m3"
-SLOTS = 5
+SLOTS = 10
 NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=/kit/out", "--exclude=*.tmp", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
          "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
 
@@ -77,33 +78,51 @@ sys.exit(rc)
 """
 
 
+def roomy():
+    """Memory decides how many jobs run together; the reading comes from the owner's always-on screen."""
+    try:
+        r = subprocess.run([*SSH, "curl -s -m 3 http://localhost:4700/now.json"], capture_output=True, text=True, timeout=15)
+        m = json.loads(r.stdout)["mem"]
+        return m["used"] < 14.5e9 and m["pressure"] != "critical"
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return True
+
+
 def take(kind):
-    """One of the places, or all of them at the same moment for a speed measurement. A speed job lets the others go on
-    while it waits; only after eight minutes do new jobs hold back for it."""
+    """A place for a job as long as there is memory. Speed jobs need the machine alone: they run at once when it is
+    empty, otherwise they gather, and every 20 minutes at most new jobs hold back so that all of them run in one go."""
     os.makedirs(STATE, exist_ok=True)
     asked, told, flag = time.time(), False, f"{STATE}/speed-waits"
+    def window():
+        try: return 0 <= time.time() - os.path.getmtime(flag) < 6
+        except OSError: return False
+    # jobs begun before this rule know only five places; stay out of their speed measurements
+    old = lambda: any("m3.py perf" in l and not os.path.exists(f"{STATE}/perf-{l.split()[0]}")
+                      for l in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+                      if "Python" in l)
+    if kind == "perf": open(f"{STATE}/perf-{os.getpid()}", "w").close()
     while True:
         held = []
-        try:
-            hold = kind != "perf" and 0 < time.time() - os.path.getmtime(flag) < 5
-        except OSError:
-            hold = False
-        for i in [] if hold else range(SLOTS):
-            f = open(f"{STATE}/slot-{i}", "w")
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); held.append(f)
-            except OSError:
-                f.close()
-                if kind == "perf": break
-                continue
-            if kind != "perf": return held
         if kind == "perf":
-            if len(held) == SLOTS: return held
-            if time.time() - asked > 480: open(flag, "w").close()
+            for i in range(SLOTS):
+                f = open(f"{STATE}/slot-{i}", "w"); held.append(f)
+                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError: break
+            else:
+                open(flag, "w").close()
+                return held
+            if window() or time.time() - asked > 1200: open(flag, "w").close()
+        elif not window():
+            for i in range(5 if old() else SLOTS):
+                f = open(f"{STATE}/slot-{i}", "w")
+                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError: f.close(); continue
+                if roomy(): return [f]
+                f.close(); break
         for f in held: f.close()
         if not told:
             print("waiting for a place on the M3", flush=True); told = True
-        time.sleep(1)
+        time.sleep(2)
 
 
 def main():

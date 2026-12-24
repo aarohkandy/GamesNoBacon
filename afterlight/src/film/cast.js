@@ -3,6 +3,7 @@
 // Staging notes from the story reach the same people through acting/direct.js.
 import * as T from 'three';
 import { direct } from './acting/direct.js';
+import { dress } from './acting/held.js';
 
 export { direct };
 
@@ -83,6 +84,7 @@ export async function createActor(name, options = {}) {
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dim) : dim(mesh.material);
     }
   }
+  if (!options.silhouette && !options.far) dress(root); // what they may hold, hidden, so it is compiled now
   const bone = key => person.bones['Bip01 ' + key];
   const head = bone('Head'), eyes = [bone('LEye'), bone('REye')].filter(Boolean), hand = bone('R Hand');
   const jaw = person.morphs.map(m => [m, Object.entries(m.morphTargetDictionary).find(([k]) => /(^|_)jawOpen$/i.test(k))?.[1]])

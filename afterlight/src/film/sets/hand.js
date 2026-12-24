@@ -93,3 +93,47 @@ export async function createHand(renderer, who = 'mara') {
     dispose() { root.removeFromParent(); owned.forEach(o => o.dispose()); person.dispose(); },
   };
 }
+
+/**
+ * A gloved right hand as still geometry: wrist at the origin, fingers up +y, palm toward +z, at its
+ * real size. Cut from a person, so it is a hand and not a mitten.
+ */
+export async function gloveGeometry(renderer) {
+  const kit = await people();
+  kit.setRenderer(renderer);
+  await kit.preload(['townsfolk_3'], {lod:'near'});
+  const person = kit.createPerson('townsfolk_3', {lod:'near'});
+  person.root.updateMatrixWorld(true);
+  const bone = name => person.bones['Bip01 R ' + name].getWorldPosition(new T.Vector3());
+  const wrist = bone('Hand'), forward = bone('Finger2').sub(wrist).normalize();
+  const across = bone('Finger1').sub(bone('Finger4'));
+  across.addScaledVector(forward, -across.dot(forward)).normalize();
+  const back = new T.Vector3().crossVectors(forward, across);
+  const palm = back.clone().negate(), right = new T.Vector3().crossVectors(forward, palm);
+  const upright = new T.Matrix4().makeBasis(right, forward, palm).invert();
+  const at = [], v = new T.Vector3();
+  for (const mesh of person.meshes) {
+    const {index, attributes:{position, skinIndex, skinWeight}} = mesh.geometry;
+    if (!index || !skinIndex) continue;
+    const kept = mesh.skeleton.bones.map(b => /^Bip01 R (Hand|Finger)/.test(b.userData.name ?? b.name.replaceAll('_', ' ')));
+    const mine = i => {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) if (kept[skinIndex.getComponent(i, k)]) sum += skinWeight.getComponent(i, k);
+      return sum > .35;
+    };
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (!tri.every(mine)) continue;
+      for (const n of tri) {
+        mesh.applyBoneTransform(n, v.fromBufferAttribute(position, n));
+        v.applyMatrix4(mesh.matrixWorld).sub(wrist).applyMatrix4(upright);
+        at.push(v.x, v.y, v.z);
+      }
+    }
+  }
+  person.dispose();
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(at, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}

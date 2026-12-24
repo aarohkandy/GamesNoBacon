@@ -185,7 +185,7 @@ function createPrompt() {
   const root = typeof document !== 'undefined' && document.getElementById('story')
   if (!root) return null
   const make = (tag, css) => Object.assign(document.createElement(tag), { style: css })
-  const node = make('div', 'position:absolute;left:50%;bottom:calc(6vh + 5.6rem);transform:translateX(-50%);width:max-content;max-width:90vw;display:grid;justify-items:center;gap:.7rem;text-align:center;font-weight:600;font-size:clamp(1.25rem,2.1vw,1.8rem);letter-spacing:.04em;color:#fff3df;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 22px #000')
+  const node = make('div', 'position:absolute;left:50%;top:13vh;transform:translateX(-50%);width:max-content;max-width:90vw;display:grid;justify-items:center;gap:.7rem;text-align:center;font-weight:600;font-size:clamp(1.25rem,2.1vw,1.8rem);letter-spacing:.04em;color:#fff3df;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 22px #000')
   node.setAttribute('role', 'status')
   const text = make('p', 'margin:0')
   const rail = make('div', 'width:16rem;height:5px;border-radius:3px;background:rgb(255 243 223 / .25);box-shadow:0 0 12px #000;overflow:hidden')
@@ -293,6 +293,7 @@ export function createEnding(stage, { save, say }) {
   const crowd = waiting.map(([name, x, z, pose, clip], i) => {
     const person = createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (i % 2 ? .18 : -.22), pose, glow: lanterns[i] })
     person.body.person?.play(clip, { fade: 0 })
+    if (lanterns[i]) lanterns[i].intensity *= .6
     return person
   })
   // What their eyes are on.
@@ -410,7 +411,8 @@ export function createEnding(stage, { save, say }) {
   const OUT = { x: .12, y: 1.95, z: 1.1, yaw: -.24, pitch: -.14 }
   const NEAR = { x: .84, y: 1.56, z: .96, yaw: -.6, pitch: -.15 }
   const CLOSE = { x: 1.02, y: 1.5, z: .64, yaw: -.57, pitch: -.12 }
-  const WIDE = { x: .3, y: 1.86, z: 1.6, yaw: -.55, pitch: -.1 }
+  // Back far enough to take in the neighbours on their crates, the two of them, the lantern and the sun.
+  const WIDE = { x: .9, y: 1.95, z: 2.05, yaw: -.12, pitch: -.13 }
   const mix = (a, b, k) => { for (const key of Object.keys(a)) pose[key] = lerp(a[key], b[key], k) }
   const eye = new THREE.Vector3()
 
@@ -489,7 +491,7 @@ export function createEnding(stage, { save, say }) {
       }
     } else if (phase === 'come') {
       const k = since
-      camZ = lerp(4, 2.4, ease(k / 14))
+      camZ = lerp(4, 1.2, ease(k / 15))
       pitch = .07
       // Narrow: she turns for home at once. Wide: the town first, and she limps in last.
       yaw = choice === 'wide' ? Math.sin(Math.PI * ease(k / 9)) * .42 : 0
@@ -521,9 +523,8 @@ export function createEnding(stage, { save, say }) {
       else mix(CLOSE, WIDE, ease((since - 15.4) / 5.5))
       pose.z += Z
       pose.y += Math.sin(since * 1.1) * .008
-      // Your hands lie on the rail while you look out; they are not in front of her face.
-      const onTheRail = since < 3.2 || since > 17.5
-      shown = onTheRail ? onRail(light) : away(light)
+      // Your hands lie flat and low, barely in the picture: nothing stands between you and her face.
+      shown = onRail(light)
     } else {
       pose.x = 0
       pose.y = 1.55
@@ -540,7 +541,7 @@ export function createEnding(stage, { save, say }) {
       // Wide opens a soft fan over the whole town and comes to rest on her; narrow is one hard lance at the ship.
       const spreadOut = choice === 'wide' ? ease(coming / 3) * (1 - .65 * ease((coming - 9) / 4)) : choice === 'narrow' ? 0 : open * .5
       const travel = choice === 'narrow' ? ease(coming / 13) : choice === 'wide' ? ease((coming - 5) / 12) : 0
-      ship.position.set(lerp(-9, -7.5, travel), -1.5 + Math.sin(t * .7) * .12, lerp(-88, -27, travel))
+      ship.position.set(lerp(-9, -5.5, travel), -1.5 + Math.sin(t * .7) * .12, lerp(-88, -21, travel))
       ship.rotation.set(Math.sin(t * .5) * .008, lerp(.5, .28, travel), Math.sin(t * .62) * (choice === 'wide' ? .03 : .014))
       const at = Math.atan2(LAMP.x - ship.position.x, LAMP.z - ship.position.z)
       harbour.lamp(level, spreadOut, choice === 'narrow' ? at : choice === 'wide' ? at * ease((coming - 9) / 4) : 0)
@@ -565,11 +566,6 @@ export function createEnding(stage, { save, say }) {
   function onRail(light) {
     const rest = hand => ({ ...hand, present: true, lie: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: undefined })
     return { ...light, left: rest(light.left), right: rest(light.right), lean: 0 }
-  }
-  // Out of the picture altogether.
-  function away(light) {
-    const gone = hand => ({ ...hand, present: false, charge: 0, shield: false, joined: false, open: 1 })
-    return { ...light, left: gone(light.left), right: gone(light.right), lean: 0 }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.
   function quiet(light, rest) {

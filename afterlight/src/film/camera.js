@@ -336,9 +336,9 @@ export function createCamera({camera, lens, canvas, fit}) {
         return;
       }
       const rule = shotFor({set:loaded.name, art, speaker, cast, line:spec.line, prev:api.shotKey});
-      want = {kind:rule.kind, on:rule.on};
+      want = {kind:rule.kind, on:rule.on, second:undefined, people:[]};
       // a line that hurts her is held on her
-      if (spec.mood === 'grief' && speaker && speaker !== 'mara' && present('mara')) want = {kind:'cu', on:'mara'};
+      if (spec.mood === 'grief' && speaker && speaker !== 'mara' && present('mara')) want = {kind:'cu', on:'mara', second:undefined, people:[]};
     }
     if (TIGHT && ['ots', 'cu'].includes(want.kind) && STRONG.includes(node.id + ':' + spec.line)) want = {...want, kind:'tight'};
     const next = frame(want);

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { SCAN_METRES, scanMaps } from './materials.js'
+import { bakeGI, probeBounce } from './gi.js'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
 export const capeSun = new THREE.Vector3(-46, 17, 22)
@@ -52,9 +53,13 @@ function harbourLight() {
   return texture
 }
 
-// A warm late sun over the harbour as the one main light, cool blue shade, and
+// Sky and bounce light come from probes, baked in the quay itself (scripts/bake-gi.js cape), so arches
+// and alleys are shaded by their own stone and the open quay takes the whole sky.
+const probes = [{ min: [-38, -.1, -38], max: [38, 9.9, 38], spacing: [2.6, 2.5, 2.6] }]
+
+// A low sun over the harbour as the one main light, cool blue shade, and
 // the far end of each street softened into warm haze. No pasted light pools.
-export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
+export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
   if (renderer) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.12
@@ -63,10 +68,7 @@ export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
   if (pasted) pasted.visible = false
   key.position.copy(capeSun)
   key.color.set(0xffc492)
-  key.intensity = 2.5
-  hemi.color.set(0xa9bdd6)
-  hemi.groundColor.set(0x6e6a64)
-  hemi.intensity = 1.75
+  key.intensity = 3.1
   if (scene.fog?.isFog) {
     // Harbour fog at first light: a street away is soft, the ships are shapes.
     scene.fog.near = 1
@@ -76,10 +78,12 @@ export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
   }
   for (const light of overlay.children) {
     if (light.isDirectionalLight) light.color.set(0xffdcbc)
-    if (light.isHemisphereLight) {
-      light.color.set(0xb4c2d0)
-      light.groundColor.set(0x55504a)
-    }
+  }
+  // Tests stand this map up without a renderer.
+  if (renderer) {
+    if (globalThis.__bakeCape) {
+      globalThis.__bakeCape = () => bakeGI(renderer, scene, { file: '/light/cape.json', bounces: 2, volumes: probes })
+    } else probeBounce(scene, overlay, probes, '/light/cape.json')
   }
   scene.environment = overlay.environment = harbourLight()
   scene.environmentIntensity = .34

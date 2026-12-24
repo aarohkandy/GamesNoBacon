@@ -215,7 +215,7 @@ function paper(kit, {glass = false, wide = false}) {
   map.anisotropy = 8;
   const material = new T.MeshStandardMaterial({map, emissiveMap:map, emissive:0xffffff, emissiveIntensity:glass ? .7 : .14,
     roughness:glass ? .2 : .88, side:T.DoubleSide, transparent:glass, depthWrite:!glass});
-  const size = wide ? [.22, .16] : [.15, .19];
+  const size = wide ? [.3, .218] : [.22, .28];
   const sheet = mesh(new T.PlaneGeometry(size[0], size[1], 8, 10), material);
   const at2 = sheet.geometry.attributes.position;
   for (let i = 0; i < at2.count; i++) {
@@ -264,8 +264,9 @@ const make = {
   // nothing but the hand: a knock, a raised hand, a touch on glass or brick
   hand(m, o) {
     const root = group(), handle = point(root);
-    const pane = o.pane ? mesh(new T.PlaneGeometry(.34, .28), m.clear, 0, 0, -.04) : null;
-    if (pane) root.add(pane);
+    // what it meets: a window, or the boards between two rooms
+    if (o.pane) root.add(mesh(new T.PlaneGeometry(.34, .28), m.clear, 0, 0, -.04));
+    if (o.wall) for (let i = -1; i < 2; i++) root.add(at(box(m.wood, .078, .34, .02), i * .082, -.02, -.075));
     return {root, handle, grip:o.grip ?? 'open', at:[.34, -.14], set(k) {
       if (o.move === 'knock') handle.position.z = -.035 * Math.max(0, Math.sin(k * Math.PI * 6 - .4));
       else if (o.move === 'raise') handle.position.y = -.09 + .15 * smooth(k);
@@ -281,7 +282,7 @@ const make = {
       root.add(scratched.sheet);
       scratched.ink({words:['M · T']}, 0);
     }
-    return {root, handle, grip:'fist', at:[.36, -.2], light:{at:body, from:o.lit ?? .15, to:o.to ?? 1}, set(k, time) {
+    return {root, handle, grip:'fist', at:[.36, -.12], light:{at:body, from:o.lit ?? .15, to:o.move === 'dark' ? 0 : o.to ?? 1}, set(k, time) {
       const move = o.move ?? 'light', s = smooth(k);
       body.userData.lit(move !== 'dark' && (o.to ?? 1) > 0 && (k > .12 || (o.lit ?? .15) > .5), time);
       if (move === 'turn') { root.rotation.set(-s * 1.15, k * 1.4, 0); if (scratched) scratched.sheet.visible = k > .55; }
@@ -302,7 +303,7 @@ const make = {
     if (stamp) { stamp.rotation.x = Math.PI / 2 - .25; root.add(stamp); }
     const handle = point(root, w * .42, -h * .4, .008);
     let second = false;
-    return {root, handle, grip:writing || stamp ? 'pinch' : o.mark === 'thumb' ? 'point' : 'pinch', at:[wide ? .3 : .36, -.1], set(k) {
+    return {root, handle, grip:o.mark === 'thumb' ? 'point' : 'pinch', at:[wide ? .34 : .38, .02], set(k) {
       const s = smooth(k), move = o.move;
       second = move === 'turn' && k > .5;
       const pen = page.ink(second ? {...spec, words:o.back} : spec, k);
@@ -423,8 +424,8 @@ const make = {
     const lit = at(ball(m.ember, .009), .024, .078, .016);
     const root = group(plate, pivot, lit), handle = point(arm, 0, .185, .014);
     return {root, handle, grip:'fist', at:[.36, -.22], tilt:[.1, -.35, 0], set(k) {
-      pivot.rotation.x = -.45 + 1.5 * smooth(k);
-      lit.visible = k > .8;
+      pivot.rotation.x = -.45 + 1.5 * smooth(k) * (o.part ?? 1); // part: taken hold of, not yet thrown
+      lit.visible = !o.part && k > .8;
     }};
   },
   switch(m, o) {

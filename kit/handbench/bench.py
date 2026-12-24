@@ -50,7 +50,7 @@ SSH = ['ssh', '-F', CONF]
 R = opt('--remote', 'gamesnobacon/handbench')
 CODE = ['src', 'tactical/client', 'tactical/shared', 'hands.html', 'package.json']
 BENCH_CONFIG = """import { defineConfig } from 'vite'
-export default defineConfig({ publicDir: false, worker: { format: 'es' }, logLevel: 'warn',
+export default defineConfig({ publicDir: false, worker: { format: 'es' }, logLevel: 'warn', resolve: { dedupe: ['three'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 4000, rollupOptions: { input: { hands: 'hands.html' } } } })
 """
 
@@ -80,7 +80,6 @@ if not speed:
     upload(os.path.dirname(app), ['kit'], f'{R}/under')
     remote(f"""set -e; cd ~; cd {under}; here=$PWD; L=$HOME/gamesnobacon/live/GamesNoBacon/parallax
 ln -s $L/node_modules node_modules; ln -s $L/public public
-ln -sfn $L/node_modules ../kit/node_modules
 cat > bench.vite.config.mjs <<'EOF'
 {BENCH_CONFIG}EOF
 export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH

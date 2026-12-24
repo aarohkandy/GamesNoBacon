@@ -406,14 +406,9 @@ export function buildLamps(scene,quality='medium') {
   const avenueGlass=hardware(group,low,bulbs,faults)
   const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue)))
   const animate=faults.map(ends=>faultArc(group,ends,low))
-  const lights=Array.from({length:2},()=>{
-    const light=new THREE.PointLight(0xffc084,0,11.25,2)
-    light.name='Blackwater / nearby streetlight'
-    group.add(light)
-    return light
-  })
   let shown=true
-  function updateLamps(time,camera) {
+  // The light the lamps give is in the lamp grid (storm-scene.js); this only draws them.
+  function updateLamps(time) {
     for(const halo of halos) halo.material.uniforms.seconds.value=time
     for(const run of animate) run(time)
     if(shown!==avenueOn) {
@@ -421,27 +416,7 @@ export function buildLamps(scene,quality='medium') {
       halos[1].visible=shown
       avenueGlass.color.setScalar(shown?1.6:.025)
     }
-    const eye=camera.position
-    let first,second
-    let d0=Infinity,d1=Infinity,d2=Infinity
-    for(const bulb of bulbs) {
-      if(bulb.avenue && !avenueOn) continue
-      const d=eye.distanceToSquared(bulb.at)
-      if(d<d0) { second=first; first=bulb; d2=d1; d1=d0; d0=d }
-      else if(d<d1) { second=bulb; d2=d1; d1=d }
-      else if(d<d2) d2=d
-    }
-    for(let i=0;i<2;i++) {
-      const b=i?second:first, light=lights[i]
-      const distance=i?d1:d0
-      const fade=Math.min(1,Math.max(0,(d2-distance)/25))
-      const strength=(1-THREE.MathUtils.smoothstep(distance,72,324))*fade
-      light.position.copy(b.at)
-      light.position.y-=.157
-      light.intensity=125*b.strength*b.scale*strength
-    }
   }
   updateLamps.bulbs=bulbs
-  updateLamps.lights=lights
   return updateLamps
 }

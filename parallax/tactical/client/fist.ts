@@ -215,7 +215,7 @@ export function createPredictor(cfg: Pick<FistConfig, 'noise' | 'alpha' | 'camer
 
 function createTrack(side: Side, cfg: FistConfig) {
   return {
-    side, born: -1,
+    side, born: -1, realAt: -Infinity,  // when MediaPipe itself last saw it
     spot: createPredictor(cfg),
     jumped: false, windup: -1, fistAim: null as Aim | null, closing: 0,
     anchor: { x: 0, y: 0, t: -1 }, still: false,
@@ -356,6 +356,7 @@ export function createFistDetector(options: FistOptions = {}) {
     if (track.born < 0) track.born = t
     track.seen = seen
     track.t = t
+    if (!seen.blind) track.realAt = t
     if (fresh > cfg.holdLost) track.glances.length = 0
     track.glances.push({ t, o: seen.o, ratios: seen.ratios, joints: seen.joints, S: seen.S, x: seen.palm.x, y: seen.palm.y, tilt: seen.tilt })
     while (t - track.glances[0].t > 600) track.glances.shift()
@@ -662,7 +663,8 @@ export function createFistDetector(options: FistOptions = {}) {
     for (const [side, s] of lost) if (!matched.has(side)) matched.set(side, s)
     // and a fist MediaPipe never found at all (a dim room, knuckles first)
     for (const g of glimpses) {
-      if (g.used || g.fist < cfg.netBirth || g.fist <= 2 * g.open) continue
+      // only a raised one: resting hands in a lap read half closed, and must not take a side's name
+      if (g.used || g.y >= cfg.raisedY || g.fist < cfg.netBirth || g.fist <= 2 * g.open) continue
       if ([...matched.values()].some(m => Math.hypot(m.palm.x - g.x, m.palm.y - g.y) < 1.5 * Math.max(m.S, g.S))) continue
       const home: Side = 1 - g.x / aspect < .5 ? 'left' : 'right', away: Side = home === 'left' ? 'right' : 'left'
       const side = !tracks[home] ? home : !tracks[away] ? away : null
@@ -732,6 +734,8 @@ export function createFistDetector(options: FistOptions = {}) {
     const hand = (side: Side): Hand => {
       const track = tracks[side]
       if (!track?.seen || track.still || now - track.t > holdFor(track)) return idleHand()
+      // a shape only the net sees is not drawn as a hand until it has made a fist that counts
+      if (track.seen.blind && track.armedAt < 0 && track.t - track.realAt > cfg.holdLost) return idleHand()
       // held through a gap: the hand stays where it last was rather than dropping away
       const at = predict(track, now)
       return {

@@ -248,10 +248,10 @@ function weigh(id) {
   if (!deciding() || committing || suspended()) return;
   const choice = game.choices.find(c => c.id === id);
   // the camera turns to what this one costs; the words stay where they are (ui.js)
-  if (choice) weighTimer = window.setTimeout(() => {
-    screen.querySelector('.dilemma')?.setAttribute('data-weighing', id);
-    film.consider(costOf(game.node,choice,game.state));
-  },220);
+  if (!choice) return;
+  // marked at once, so a pointer still moving over it does not keep putting the look off
+  screen.querySelector('.dilemma')?.setAttribute('data-weighing', id);
+  weighTimer = window.setTimeout(() => film.consider(costOf(game.node,choice,game.state)),220);
 }
 let stamped = {key:'', at:0}, aim = {text:'', at:0}, touched = '';
 function header() {

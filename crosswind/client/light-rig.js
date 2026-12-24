@@ -7,6 +7,18 @@ import { createFlashGate } from './flash.js'
 
 const { damp } = THREE.MathUtils
 
+// Blackwater and Cape Solis take their ambient light from probes baked inside the place (gi.js), which
+// walls and arches shade. The environment map is left to reflections: its diffuse light reaches into
+// every corner alike. Three has no switch for that, so the chunk is told.
+function reflectionsOnly() {
+  const chunk = THREE.ShaderChunk.lights_fragment_end
+  if (!chunk.startsWith('iblOff')) THREE.ShaderChunk.lights_fragment_end =
+    `#if defined( RE_IndirectSpecular ) // iblOff
+      iblIrradiance = vec3(0.);
+    #endif
+    ` + chunk
+}
+
 // In open daylight a thin line of sky on the shoulders keeps a man from melting into the
 // street behind him.
 function backlight(level) {
@@ -43,11 +55,16 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
   const hemi = new THREE.HemisphereLight(alpine ? 0xc4d9ff : 0xe2f2ff, alpine ? 0x9ea9bb : 0xdec1a6, 1.75)
-  scene.add(key, key.target, hemi)
+  scene.add(key, key.target)
   const fill = new THREE.DirectionalLight(0xfff5de, 2)
   fill.position.set(-3, 6, 3)
-  const ambient = new THREE.HemisphereLight(storm ? 0xa8c3ec : 0xe5f4ff, storm ? 0x655751 : 0xe5c5aa, storm ? 1.16 : 1.75)
-  overlay.add(fill, ambient)
+  overlay.add(fill)
+  // Only the Frostline map still has flat sky fill and back light: its light is another hand's.
+  const ambient = new THREE.HemisphereLight(0xe5f4ff, 0xe5c5aa, 1.75)
+  if (alpine) {
+    scene.add(hemi)
+    overlay.add(ambient)
+  } else reflectionsOnly()
   let rim, daylight, district, edged = null, shadowAt = -1, openSky = 1
 
   return {
@@ -72,13 +89,12 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
     // Once the map stands: the hand rig's back light, and what people are lit by.
     complete(staged) {
       district = staged
-      rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
-      if (storm) rim.position.set(2, 5, 3)
-      else rim.position.set(-4, 2.8, -3.6)
+      if (!alpine) return
+      rim = new THREE.DirectionalLight(0xc4e1ff, .68)
+      rim.position.set(-4, 2.8, -3.6)
       overlay.add(rim)
-      daylight = { key: alpine ? fill.intensity : 2.74, ambient: alpine ? 1.43 : 1.38 }
-      // Blackwater brings its own back light.
-      edged = district ? null : backlight(alpine ? .3 : .2)
+      daylight = { key: fill.intensity, ambient: 1.43 }
+      edged = backlight(.3)
     },
     // Blackwater redraws only what moves into the shadow map.
     still(movers) { if (storm) stillShadows(renderer, key, movers) },
@@ -105,15 +121,26 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
     },
     // The first-person rig, as the camera stands now.
     update(camera, dt, flash) {
-      // Move the world-space key into the camera-local first-person rig.
-      fill.position.copy(key.position).transformDirection(camera.matrixWorldInverse)
       const pos = camera.position
       const lit = visible(pos.x, pos.z, pos.x + key.position.x, pos.z + key.position.z, pos.y, pos.y + key.position.y)
-      openSky = damp(openSky, lit ? 1 : .22, 9, dt)
-      fill.intensity = (storm ? 1.7 + flash * 2.8 : daylight.key) * openSky
-      ambient.intensity = storm ? 1.45 + flash * .9 : daylight.ambient * (.78 + openSky * .22)
-      if (!storm) rim.intensity = .36 + .55 * openSky
-      overlay.environmentRotation.setFromRotationMatrix(camera.matrixWorldInverse)
+      openSky = damp(openSky, lit ? 1 : alpine ? .22 : 0, 9, dt)
+      if (alpine) {
+        // Move the world-space key into the camera-local first-person rig.
+        fill.position.copy(key.position).transformDirection(camera.matrixWorldInverse)
+        fill.intensity = daylight.key * openSky
+        ambient.intensity = daylight.ambient * (.78 + openSky * .22)
+        rim.intensity = .36 + .55 * openSky
+        overlay.environmentRotation.setFromRotationMatrix(camera.matrixWorldInverse)
+        return
+      }
+      // Elsewhere the hands stand in the street itself: the same probes, lamps and key as the wall
+      // beside them, dark in the dark and warm under a lamp.
+      const hands = overlay.children.find(o => /** @type {any} */ (o).isCamera)
+      hands.position.copy(camera.position)
+      hands.quaternion.copy(camera.quaternion)
+      fill.position.copy(key.position)
+      fill.color.copy(key.color)
+      fill.intensity = key.intensity * openSky
     }
   }
 }
