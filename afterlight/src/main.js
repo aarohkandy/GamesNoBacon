@@ -124,8 +124,10 @@ film.card = until => {
   const history = game.history;
   if (!history.length) forgetRadio();
   const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;
+  // at the end of the story nothing may hold the player behind a card: 20 s, then the ending's menu comes, picture or not
+  const wait = game.ended ? () => Promise.race([until(), new Promise(done => setTimeout(done, 20000))]) : until;
   return clockCard({time:game.node.time, place:game.node.place, scene:game.node.id, order:nodes.map(node => node.id),
-    until, visited:history.map(step => step.id),
+    until:wait, visited:history.map(step => step.id),
     radio:sound.context && {context:sound.context, level,
       onStart:() => sound.setSpeaking(level > 0), onEnd:() => sound.setSpeaking(voice.speaking)},
     // what she has done, newest first, for a long wait

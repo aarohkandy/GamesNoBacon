@@ -407,7 +407,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let titled = false; // the last line shown was the title's
   // asked again every fifth of a second, so two builds can never end up waiting for each other
   async function stepAside(name) {
-    while (!dead && !urgent?.names.has(name) && (urgent || playing && !paused && !curtain))
+    // behind a card there is only black to protect, and the card may be waiting for this very build: never park then
+    while (!dead && !urgent?.names.has(name) && (urgent || playing && !paused && !curtain && !standing?.open))
       await Promise.race([urgent?.done, new Promise(done => setTimeout(done, 200))].filter(Boolean));
   }
   /** `staged` is what the player is looking at a loading picture for. */

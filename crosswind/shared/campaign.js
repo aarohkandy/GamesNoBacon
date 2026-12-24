@@ -62,7 +62,7 @@ export const MATCHES = [
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 3.4, wins: 3, rule: 'clock',
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 3.1, wins: 3, rule: 'clock',
     big: 'ONLY ONE SITE CAN SEND, AND THE CLOCK MOVES IT',
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT', 'BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],

@@ -12,7 +12,7 @@ export const PLACE_SCALE = { storm: .85, cape: 1, ridge: .85 }
 export const STEPS = [.85, .72, .62, .54]
 
 // Watches the time between frames and says which rung of the ladder to draw on: 0 is the map's own
-// share. The first two seconds of a match are not counted: things are still arriving. Then four late
+// share. The first five seconds are not counted: things are still arriving. Then four late
 // frames in forty (under 50 a second) is a step down, two when half are late. Ten clean seconds is a
 // step back up; a rung that is left again soon after is not tried a second time.
 // A step down is then judged over forty frames. If they are no less late, the processor is short and
@@ -25,7 +25,7 @@ export function createGovernor(rungs) {
     // A stall or a hidden tab says nothing about the size of the picture.
     if (!(gap > 0 && gap < 100)) return rung
     time += gap
-    if (time < 2000) return rung
+    if (time < 5000) return rung
     if (rest) { rest--; return rung }
     seen++
     sum += gap

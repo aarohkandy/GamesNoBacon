@@ -6,7 +6,7 @@ import { makeLantern } from './lamps.js'
 
 // From left to right as you see them, in the order of band-audio.js PARTS. turn: how far round from facing you.
 export const SEATS = [
-  { part: 'trumpet', x: 32.22, z: 3.3, turn: .65, who: 'crew_4', lamp: [-.52, .12] },
+  { part: 'trumpet', x: 32.22, z: 3.3, turn: .5, who: 'crew_4', lamp: [-.52, .12] },
   { part: 'piano', x: 31.48, z: 4.5, turn: -.6, who: 'oda', lamp: [-.68, .2] },
   { part: 'drum', x: 30.52, z: 4.3, turn: .15, who: 'teo', lamp: [.72, .35] },
   { part: 'bass', x: 29.62, z: 3.8, turn: .2, who: 'company_3', lamp: [.42, .42] },
@@ -394,7 +394,7 @@ export function build(T, group, paint) {
         const hand = p.body.person?.bones['Bip01 R Hand']
         if (hand) p.g.worldToLocal(hand.getWorldPosition(grip))
         p.horn.position.set(at.x * q + grip.x * (1 - q), (at.y - .045) * q + (grip.y + .18) * (1 - q), (at.z + .11) * q + (grip.z - .29) * (1 - q))
-        p.horn.rotation.set((.06 - .22 * level + .05 * nod) * q + .5 * (1 - q), 0, 0)
+        p.horn.rotation.set((.02 - .42 * level + .05 * nod) * q + .5 * (1 - q), 0, 0)
       }
     })
     // the people from the lane: out of the doors, then they dance until you leave

@@ -22,9 +22,9 @@ test('a machine that keeps up, or stalls now and then, keeps the whole picture',
   assert.equal(play(govern, 30, (_, i) => i % 200 === 7 ? 90 : i % 300 === 9 ? 900 : 16.7), 0)
 })
 
-test('after two seconds, late frames soon lower the picture, to the bottom if they go on', () => {
+test('after five seconds, late frames soon lower the picture, to the bottom if they go on', () => {
   const govern = createGovernor(5)
-  assert.equal(play(govern, 1.5, heavyGpu), 0)
+  assert.equal(play(govern, 4.5, heavyGpu), 0)
   const rung = play(govern, 2.5, heavyGpu)
   assert.ok(rung >= 2)
   assert.equal(play(govern, 10, heavyGpu, rung), 4)
