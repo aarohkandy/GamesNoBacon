@@ -357,7 +357,8 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (set.name === 'deck' && next.pos) keepSil(set, next);
     if (next.kind === 'choose' && !next.look) next.kind = 'profile';
     // a spoken line: the set's silent people step away from the lens, and the focus is on the face, and stays on it
-    if (next.said && !(next.cover && next.kind === 'insert')) {
+    // (of a line's own pictures only a face clears the lens: the two of them must not lose one)
+    if (next.said && !(next.cover && next.kind !== 'cu')) {
       const who = set.actors[next.speaker]?.root.visible ? set.actors[next.speaker]
         : Object.values(set.actors).find(actor => actor.root.visible && !next.hide?.includes(actor.name));
       const cam = next.move ? ends(next.move)[1] : next;
@@ -594,19 +595,20 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     if (last) { const next = stageEnding(loaded, row, cast); done(next, 'ending'); cut(loaded, next); return; }
     // the talk rooms: this line's own pictures, one after another (closes.js)
-    const list = !spec.choosing && !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && ROOMS.test(loaded.name)
-      && closesFor(node.id + ':' + spec.line);
+    const said = node.id + ':' + (spec.choosing ? 'choice' : spec.line);
+    const list = !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && ROOMS.test(loaded.name)
+      && closesFor(said);
     if (loaded.name !== roomIn) roomIn = '';
     const was = cover;
     cover = null;
     if (list) {
-      const key = node.id + ':' + spec.line;
+      const key = said;
       const state = was?.key === key && was.set === loaded ? was : {key, set:loaded, i:0, t:0, list:[...list]};
       if (state !== was) {
         // never the framing that is already up: begin on the next one
         if (lastFraming && state.list.length > 1 && whose(state.list[0]) === whose(lastFraming)) state.list.unshift(...state.list.splice(1, 1));
         // the two of them once, as the room is first seen
-        if (loaded.name !== 'vault' && roomIn !== loaded.name) state.list.unshift('two');
+        if (!spec.choosing && loaded.name !== 'vault' && roomIn !== loaded.name) state.list.unshift('two');
       }
       state.put = () => {
         const hidden = cast.filter(id => loaded.actors[id] && !loaded.actors[id].root.visible);
@@ -617,6 +619,7 @@ export function createCamera({camera, lens, canvas, fit}) {
         if (!next) { for (const id of hidden) loaded.actors[id].root.visible = false; return false; }
         done(next);
         next.cover = true;
+        if (spec.choosing) { next.kind = 'choose'; asked = next; }
         next.speaker = next.kind === 'cu' ? next.on : next.kind === 'two' ? speaker : '';
         if (hand) cut(loaded, next);
         else show(loaded, next);

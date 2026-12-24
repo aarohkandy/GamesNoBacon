@@ -27,6 +27,10 @@ const LINES = {
   'signature:0':['ines:c', 'hands:mara', 'mara:m'],
   'signature:1':['mara:c', 'ines:c', 'hands:mara'],
   'refusal:0':['mara:t', 'thing:key', 'ines:c'],
+  // while choosing: her, against the lit window (the computed picture was half black wall)
+  'rent:choice':['ines:m'],
+  // a voice on the tower's wire: her face, not the desk and the black floor
+  'spire-shutters:0':['mara:c'],
   // the wheelhouse (a line said from somewhere else keeps the script's cut to them)
   'sealed:1':['mara:c', 'hands:mara'],
   'home:0':['sil:c', 'mara:c', 'hands:sil'],
@@ -40,14 +44,14 @@ const LINES = {
   'ferry-promise:1':['mara:c', 'sil:t'],
   'ferry-promise:2':['sil:m', 'hands:sil', 'mara:t'],
 };
-export const ROOMS = /^(office|wheelhouse|vault)$/;
+export const ROOMS = /^(office|wheelhouse|vault|tower)$/;
 export const closesFor = key => LINES[key] ?? null;
 
 const UP = new T.Vector3(0, 1, 0);
 const flat = v => { v.y = 0; return v.lengthSq() > 1e-8 ? v.normalize() : v.set(0, 0, 1); };
 const tan = fov => Math.tan(fov * Math.PI / 360);
 // the head's share of the picture height
-const SIZES = {m:.3, c:.4, t:.48};
+const SIZES = {m:.4, c:.5, t:.6};
 
 /** One side of the line between Mara and the other, the same for both faces, so the eyelines meet. */
 function sideOf(set, a, b) {
@@ -83,6 +87,9 @@ function face(set, who, other, size) {
   const eye = who.head(new T.Vector3());
   const toward = flat(other ? other.head(new T.Vector3()).sub(eye) : new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y)));
   const side = other ? sideOf(set, who, other) : new T.Vector3().crossVectors(UP, toward);
+  // whoever is turned to their work (the wheel) is seen from nearer their front
+  const facing = new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y));
+  if (facing.dot(toward) < .7) flat(toward.add(facing));
   side.addScaledVector(toward, -side.dot(toward)).normalize();
   const high = .25 / SIZES[size], list = [];
   for (const [fov, wide] of [[17, 0], [24, 1], [34, 3]]) for (const sign of [1, -1]) for (const angle of [.62, .8, .48, 1.05]) {
@@ -113,7 +120,7 @@ function hands(set, who) {
   const facing = new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y)), list = [];
   for (const up of [.42, .7, .15]) for (const angle of [.7, -.7, 1.2, -1.2, 0]) {
     const dir = facing.clone().applyAxisAngle(UP, angle).multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up));
-    const pos = point.clone().addScaledVector(dir, .52 / (2 * tan(22)));
+    const pos = point.clone().addScaledVector(dir, .4 / (2 * tan(22)));
     list.push({pos, target:point.clone().addScaledVector(UP, .02), fov:22, cost:Math.abs(angle) * .5 + up});
   }
   return finish(set, clearest(set, point, list), point, [who.name],

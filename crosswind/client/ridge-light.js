@@ -75,6 +75,15 @@ const spread = { pendant: 0, lantern: 0, skylight: 1, stove: 2, clerestory: 2, w
 // The texture is this many texels wide.
 const WIDE = 128
 
+// Neither the lamps nor the cargo ever move, so their light is worked out once, at load. A volume
+// over the 74 m field holds the light arriving at each point and where it mostly comes from, and
+// walls, ground and men alike read it twice. Depth holds four stacks of LAYERS: the light in the
+// yard and in the rooms, then the direction of each. ?lamps=live runs the lamp loop per pixel.
+const CELL = .25, GRID = 74 / CELL, TALL = .35, LAYERS = 16, LOW = -.05
+// How much of light arriving from all sides a surface takes.
+const AROUND = .22
+const live = /[?&]lamps=live\b/.test(globalThis.location?.search ?? '')
+
 const block = `
 // Length of the way from a point to a lamp that lies inside a box of cargo.
 float frostBlock(vec3 from, vec3 to, vec3 lo, vec3 hi) {
@@ -155,25 +164,15 @@ int frostInt(int base, int i) { return int(frostTexel(base + (i >> 2))[i & 3]); 
     frostFrom = ${ranges[i][0]}; frostTo = ${ranges[i][1]}; frostRoom = true;
   }`).join('\n  ')
   // Cargo shadow only where there is light enough to see one, easing in so that no edge shows.
-  const shade = !cover.length ? '' : `
+  const shade = from_ => !cover.length ? '' : `
     if (lit > .04) {
       for (int j = int(extra.z); j < int(extra.w); j++) {
         int b = frostInt(${at.cover}, j);
-        open_ *= frostBlock(frostAt + frostN * .05, shadeAt, frostTexel(${at.lo} + b).xyz, frostTexel(${at.hi} + b).xyz);
+        open_ *= frostBlock(${from_}, shadeAt, frostTexel(${at.lo} + b).xyz, frostTexel(${at.hi} + b).xyz);
       }
       open_ = mix(1., open_, smoothstep(.04, .1, lit));
     }`
-  // The first-person hands are drawn by a camera at the origin: they are not in a room.
-  const field = `
-#if defined( RE_Direct )
-if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
-  vec3 frostAt = ((vec4(geometryPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
-  vec3 frostN = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix);
-  ivec2 frostGround = ivec2(clamp((frostAt.xz + 37.) / ${n(side)}, 0., ${n(cells - 1)}));
-  int frostAcross = frostGround.y * ${cells} + frostGround.x;
-  int frostFrom = frostInt(${at.cell}, frostAcross), frostTo = frostInt(${at.cell}, frostAcross + 1);
-  bool frostRoom = false;
-  ${where}
+  const rays = (facing, from_) => `
   for (int k_ = frostFrom; k_ < frostTo; k_++) {
     int i = frostInt(${at.list}, k_) * 4;
     vec4 at = frostTexel(i);
@@ -186,8 +185,8 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
       vec3 out_ = vec3(face.x, 0., face.y);
       // A wall lamp does not shine through the wall it is bolted to.
       if (dot(face.xy, face.xy) > 0. && dot(rel + out_ * .47, out_) <= 0.) continue;
-      L = -rel * inversesqrt(d2);
-      if (dot(frostN, L) <= 0.) continue;
+      L = -rel * inversesqrt(max(d2, 1e-4));
+      ${facing}
       float fade = 1. - k * k;
       float cone = colour.w < .5 ? mix(.15, 1.9, smoothstep(.55, .9, L.y)) : colour.w < 1.5 ? smoothstep(-.05, .7, L.y) : 1.;
       power = fade * fade * cone / (1. + d2 * .5);
@@ -197,7 +196,8 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
       vec3 out_ = vec3(face.x, 0., face.y), along = vec3(face.y, 0., -face.x);
       float front = dot(rel, out_);
       L = normalize(vec3(0., .2, 0.) - rel);
-      if (front <= .01 || dot(frostN, L) <= 0.) continue;
+      if (front <= .01) continue;
+      ${facing}
       vec3 back = vec3(0., .75, 0.) - out_ * extra.x, ray = rel - back;
       vec3 pane = back + ray * (extra.x / dot(ray, out_));
       float a = dot(pane, along), b = pane.y;
@@ -212,8 +212,21 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
     // Too faint to see: leave before the shadow and the lighting model.
     float lit = power * max(colour.r, max(colour.g, colour.b));
     if (lit < .02) continue;
-    float open_ = 1.;${shade}
-    directLight.color = colour.rgb * (power * open_);
+    float open_ = 1.;${shade(from_)}
+`
+  // The first-person hands are drawn by a camera at the origin: they are not in a room.
+  const here = `#if defined( RE_Direct )
+if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
+  vec3 frostAt = ((vec4(geometryPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
+  vec3 frostN = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix);`
+  const field = `
+${here}
+  ivec2 frostGround = ivec2(clamp((frostAt.xz + 37.) / ${n(side)}, 0., ${n(cells - 1)}));
+  int frostAcross = frostGround.y * ${cells} + frostGround.x;
+  int frostFrom = frostInt(${at.cell}, frostAcross), frostTo = frostInt(${at.cell}, frostAcross + 1);
+  bool frostRoom = false;
+  ${where}
+${rays('if (dot(frostN, L) <= 0.) continue;', 'frostAt + frostN * .05')}    directLight.color = colour.rgb * (power * open_);
     directLight.direction = normalize((viewMatrix * vec4(L, 0.)).xyz);
     // Out in the yard snow, timber and stone are too rough to show a lamp's glint: diffuse light alone.
     // Indoors the sheen of the lamps on the boards is seen, so a room keeps the whole model.
@@ -228,20 +241,143 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
 }
 #endif
 `
-  return { tables, field, data: new Float32Array(data), lamps: lamps.length, list, starts, at }
+  // The volume, one layer a draw. A point inside a crate is moved out through its nearest face, so
+  // that no surface reads the dark inside it.
+  const out_ = cover.length ? `
+  for (int b = 0; b < ${cargo.length}; b++) {
+    vec3 lo = frostTexel(${at.lo} + b).xyz, hi = frostTexel(${at.hi} + b).xyz;
+    if (all(greaterThan(frostAt, lo)) && all(lessThan(frostAt, hi))) {
+      vec3 a = frostAt - lo, c = hi - frostAt;
+      float m = min(min(a.x, c.x), min(c.y, min(a.z, c.z)));
+      if (m == a.x) frostAt.x = lo.x - .02; else if (m == c.x) frostAt.x = hi.x + .02;
+      else if (m == c.y) frostAt.y = hi.y + .04; else if (m == a.z) frostAt.z = lo.z - .02; else frostAt.z = hi.z + .02;
+    }
+  }` : ''
+  const near = rooms.map((room, i) => `if (all(greaterThan(frostAt, ${vec(room.min.map(v => v - .6))})) && all(lessThan(frostAt, ${vec(room.max.map(v => v + .6))}))) {
+      frostFrom = ${ranges[i][0]}; frostTo = ${ranges[i][1]};
+    }`).join('\n    else ')
+  const bake = `precision highp float;
+precision highp int;
+precision highp sampler2D;
+${tables}
+uniform int frostPass;
+uniform float frostLayer;
+out vec4 frostOut;
+void main() {
+  // The ground has the bottom layer to itself: it is worked out at the ground.
+  vec3 frostAt = vec3(gl_FragCoord.x * ${n(CELL)} - 37., frostLayer < .5 ? .02 : ${n(LOW)} + (frostLayer + .5) * ${n(TALL)}, gl_FragCoord.y * ${n(CELL)} - 37.);
+  ${out_}
+  int frostFrom = 0, frostTo = 0;
+  if ((frostPass & 1) == 0) {
+    ivec2 frostGround = ivec2(clamp((frostAt.xz + 37.) / ${n(side)}, 0., ${n(cells - 1)}));
+    int frostAcross = frostGround.y * ${cells} + frostGround.x;
+    frostFrom = frostInt(${at.cell}, frostAcross); frostTo = frostInt(${at.cell}, frostAcross + 1);
+  } else {
+    ${near}
+  }
+  vec4 sum = vec4(0.);
+  vec3 way = vec3(0.);
+${rays('', 'frostAt')}    vec3 c = colour.rgb * (power * open_);
+    float w = dot(c, vec3(.2126, .7152, .0722));
+    sum += vec4(c, w);
+    way += L * w;
+  }
+  frostOut = frostPass < 2 ? sum : vec4(way, 0.);
+}`
+  const inside = rooms.map(room => `all(greaterThan(frostAt, ${vec(room.min)})) && all(lessThan(frostAt, ${vec(room.max)}))`).join('\n    || ')
+  const baked = `
+${here}
+  bool frostRoom = ${inside};
+  // Half a cell off the surface, so that the far side of a wall or a crate is not read.
+  vec3 frostP = frostAt + frostN * vec3(${n(CELL / 2)}, ${n(TALL / 2)}, ${n(CELL / 2)});
+  vec2 frostUv = (frostP.xz + 37.) / 74.;
+  float frostH = clamp((frostP.y - ${n(LOW)}) / ${n(TALL)}, .5, ${n(LAYERS - .5)});
+  float frostSlab = frostRoom ? 1. : 0.;
+  vec4 frostSum = texture(frostLight, vec3(frostUv, (frostSlab * ${n(LAYERS)} + frostH) / ${n(4 * LAYERS)}));
+  if (frostSum.a > .004) {
+    vec3 way = texture(frostLight, vec3(frostUv, ((frostSlab + 2.) * ${n(LAYERS)} + frostH) / ${n(4 * LAYERS)})).xyz / frostSum.a;
+    float one = min(length(way), 1.);
+    vec3 light = frostSum.rgb * (1. - smoothstep(${n(LOW + LAYERS * TALL - .2)}, ${n(LOW + LAYERS * TALL + 1.2)}, frostP.y));
+    vec3 around = light * (${n(AROUND)} * (1. - one));
+    directLight.color = light * one;
+    directLight.direction = normalize((viewMatrix * vec4(way + vec3(0., 1e-5, 0.), 0.)).xyz);
+    #ifdef STANDARD
+    reflectedLight.directDiffuse += around * BRDF_Lambert(material.diffuseContribution);
+    // Out in the yard, as ever, rough surfaces take diffuse light alone.
+    if (!frostRoom && material.metalness < .1 && material.roughness > .45)
+      reflectedLight.directDiffuse += saturate(dot(geometryNormal, directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseContribution);
+    else {
+      RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    }
+    #else
+    reflectedLight.directDiffuse += around * BRDF_Lambert(material.diffuseColor);
+    RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    #endif
+  }
+}
+#endif
+`
+  return { tables, field, bake, baked, data: new Float32Array(data), lamps: lamps.length, list, starts, at }
 }
 
-let stock
+let stock, volume
 // Must run before the first Frostline material compiles. One map per page load.
 export function lightRooms(low, outside = []) {
   stock ??= { begin: THREE.ShaderChunk.lights_fragment_begin, pars: THREE.ShaderChunk.lights_pars_begin }
-  const { tables, field, data } = lampField(!low, [...outside, ...doorways])
+  const { tables, field, bake, baked, data } = lampField(!low, [...outside, ...doorways])
   const texture = new THREE.DataTexture(data, WIDE, data.length / 4 / WIDE, THREE.RGBAFormat, THREE.FloatType)
   texture.name = 'Frostline / lamps'
   texture.needsUpdate = true
+  let uniform = 'frostData', value = texture
+  if (!live) {
+    const target = new THREE.WebGL3DRenderTarget(GRID, GRID, 4 * LAYERS,
+      { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
+    value = target.texture
+    value.name = 'Frostline / lamp light'
+    // Three would hand each material an empty copy of a drawn texture: hand on this one.
+    value.isRenderTargetTexture = false
+    value.clone = () => target.texture
+    uniform = 'frostLight'
+    const material = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
+      uniforms: { frostData: { value: texture }, frostPass: { value: 0 }, frostLayer: { value: 0 } },
+      vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position, 1.); }',
+      fragmentShader: bake
+    })
+    volume = { target, material }
+  }
   // Three clones these for every built-in material it compiles, walls and men alike.
-  for (const id of ['standard', 'physical', 'lambert', 'phong', 'toon']) THREE.ShaderLib[id].uniforms.frostData = { value: texture }
+  for (const id of ['standard', 'physical', 'lambert', 'phong', 'toon']) THREE.ShaderLib[id].uniforms[uniform] = { value }
   // Three's chunks can end on a directive with no newline; ours must start on a line of its own.
-  THREE.ShaderChunk.lights_pars_begin = stock.pars + '\n' + tables
-  THREE.ShaderChunk.lights_fragment_begin = stock.begin + '\n' + field
+  THREE.ShaderChunk.lights_pars_begin = stock.pars + '\n' + (live ? tables : 'uniform highp sampler3D frostLight;\n')
+  THREE.ShaderChunk.lights_fragment_begin = stock.begin + '\n' + (live ? field : baked)
+}
+
+// Fills the volume, once, behind the loading card, before anything is drawn with it.
+export function bakeLamps(renderer) {
+  if (!volume) return
+  const { target, material } = volume
+  const scene = new THREE.Scene(), camera = new THREE.Camera()
+  const corners = new THREE.BufferGeometry()
+  corners.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+  const sheet = new THREE.Mesh(corners, material)
+  sheet.frustumCulled = false
+  scene.add(sheet)
+  const fill = () => {
+    const was = renderer.getRenderTarget(), clear = renderer.autoClear
+    renderer.autoClear = false
+    for (let pass = 0; pass < 4; pass++) {
+      for (let layer = 0; layer < LAYERS; layer++) {
+        material.uniforms.frostPass.value = pass
+        material.uniforms.frostLayer.value = layer
+        renderer.setRenderTarget(target, pass * LAYERS + layer)
+        renderer.render(scene, camera)
+      }
+    }
+    renderer.setRenderTarget(was)
+    renderer.autoClear = clear
+  }
+  fill()
+  // A lost graphics context comes back with the volume empty.
+  renderer.domElement?.addEventListener('webglcontextrestored', fill)
 }

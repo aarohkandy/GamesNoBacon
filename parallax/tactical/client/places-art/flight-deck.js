@@ -48,7 +48,7 @@ export const BEDS = [
 export const deck = {
   lit: BEDS.map(() => false), stir: BEDS.map(() => 0), glint: -1, last: -1,
   fist: /** @type {any} */ (null), held: /** @type {any} */ (null), face: /** @type {any} */ (null), stop: 0,
-  make: /** @type {any} */ (null), coals: /** @type {any} */ (null),
+  make: /** @type {any} */ (null), coals: /** @type {any} */ (null), lay: /** @type {any} */ (null),
   reset() { this.lit.fill(false); this.stir.fill(0); this.glint = this.last = -1; this.fist = this.held = this.face = null; this.stop = 0 },
 }
 
@@ -647,6 +647,14 @@ export function build({ T, add, rod, rand, group, card }) {
     for (const wash of washes) group.add(wash.mesh)
     return { update(t) { part.update(t); for (const wash of washes) wash.update(t) } }
   })()
+
+  // All of them behind the loading screen (plays/sleepers.js calls this when the cast is in): laid on the place's
+  // first frame they held the page for 0.6 s after Start.
+  deck.lay = () => {
+    group.updateMatrixWorld(true)
+    if (deck.make) for (const one of beds) if (one.b.who && !one.person) lay(one)
+  }
+  deck.lay()
 
   const from = new T.Vector3(), target = new T.Vector3()
   return {

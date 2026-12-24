@@ -6,7 +6,7 @@ import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
 import { dressStation } from './ridge-details.js'
 import { furnishRooms } from './ridge-interior.js'
-import { doorways, indoors, lightRooms } from './ridge-light.js'
+import { bakeLamps, doorways, indoors, lightRooms } from './ridge-light.js'
 import { bounceLight } from './ridge-bounce.js'
 import { lanes, layTracks, snowCaps, treadSnow } from './ridge-snow.js'
 import { finishRidgeMaterial, shadeGround } from './ridge-materials.js'
@@ -82,6 +82,7 @@ function followNight(scene, overlay, key, renderer) {
 }
 
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
+  if (renderer) bakeLamps(renderer)
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.3
   key.position.copy(ridgeSun)

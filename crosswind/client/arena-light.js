@@ -85,8 +85,6 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     id: 'lantern-' + (i + 1), kind: 'lantern', at: Array.isArray(p) ? p : [p.x, p.y, p.z]
   })))
   const grid = sky ? lampGrid(lanterns, [], visible) : null
-  // The lit places (arena-lit.js) come on with the quay's lanterns.
-  const lit = scene.getObjectByName('Cape Solis / lit places')?.userData
   const lantern = () => (night.row?.lampLevel ?? (night.row?.probe ? 1 : 0))
   let extra = 0
   const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])
@@ -118,7 +116,6 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     if (renderer) renderer.toneMappingExposure = table.exposure.out * (day?.exposure ?? 1) * (row.exposure ?? 1)
     scene.environmentIntensity = .34 * scale
     overlay.environmentIntensity = .59 * scale
-    lit?.level(lantern())
     if (!sky) return
     weights.zenith.copy(bright.fromArray(air.zenith)).multiplyScalar(air.gain).multiply(tint)
     weights.horizon.copy(low.fromArray(air.horizon)).multiplyScalar(air.gain).multiply(tint)
@@ -136,7 +133,7 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
       grid.fill([...lanterns, ...night.lamps])
     }
     // The north arch's own lamp burns low at night: it lit the faces of the men under it to the
-    // brightness of the open doors behind them (arena-lit.js).
+    // brightness of what stands behind them.
     for (let i = 0; i < lanterns.length; i++) grid.level(i, Math.abs(lanterns[i].x + .25) < 1 && Math.abs(lanterns[i].z + 13.2) < 1 ? level * .2 : level)
     night.lamps.forEach((l, i) => grid.level(lanterns.length + i,
       l.night && l.night !== night.key ? 0 : night.levels[l.mark] ?? 1))

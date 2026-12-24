@@ -112,7 +112,7 @@
   background: linear-gradient(90deg, transparent, #fff8e6, transparent); animation: fs-run 1.3s linear infinite }
 @keyframes fs-run { from { transform: translateX(-100%) } to { transform: translateX(400%) } }
 /* The opening card can stand for a long build: rain falls past her and the lamp breathes, for as long as it is up. */
-.cc-face::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: -240px; bottom: 0; pointer-events: none; will-change: transform;
+.cc-face::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: -240px; bottom: 0; pointer-events: none; will-change: transform; opacity: .45;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240' stroke='%23cfe0ea' stroke-width='1'><path d='M12 8l-3 34' stroke-opacity='0.25'/><path d='M47 96l-3 26' stroke-opacity='0.37'/><path d='M83 170l-3 40' stroke-opacity='0.49'/><path d='M118 40l-3 22' stroke-opacity='0.25'/><path d='M139 205l-3 30' stroke-opacity='0.37'/><path d='M166 118l-3 36' stroke-opacity='0.49'/><path d='M197 14l-3 24' stroke-opacity='0.25'/><path d='M214 150l-3 28' stroke-opacity='0.37'/><path d='M61 210l-3 20' stroke-opacity='0.49'/><path d='M228 66l-3 32' stroke-opacity='0.25'/></svg>"); animation: cc-rain .5s linear infinite }
 .cc-face::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 62% 55%, #ffb35a33, transparent 42%); will-change: opacity; animation: cc-lamp 2.3s ease-in-out infinite }
 .still .cc-face::before { display: none }

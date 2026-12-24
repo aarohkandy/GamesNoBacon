@@ -6,7 +6,6 @@ import { finishCapeMaterials } from './arena-light.js'
 import { graphicAtlas } from './arena-graphics.js'
 import { layStreets } from './arena-paving.js'
 import { addLandmarks } from './arena-landmarks.js'
-import { litPlaces } from './arena-lit.js'
 import { architecture, clearance as clear, coping } from './arena-facades.js'
 import { glazing } from './arena-glass.js'
 import { stackFreight } from './dress-cover.js'
@@ -291,7 +290,7 @@ export function buildArena(scene, quality = 'high') {
   group.add(glazing(build3.panes))
   // Where the lanterns hang, for whoever lights them.
   group.userData.lamps = build3.lamps
-  scene.add(group, litPlaces())
+  scene.add(group)
   stackFreight(scene, cargo, low)
   buildCapeLife(scene, low)
   return group

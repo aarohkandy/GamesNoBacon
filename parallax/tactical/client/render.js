@@ -289,7 +289,9 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     renderer.setRenderTarget(target)
     const done = renderer.compileAsync(scene, camera)
     renderer.setRenderTarget(null)
-    return done.finally(() => target.dispose())
+    // The hands too, so that warm() draws them: the harbour's title shows none, and their first draw after Start
+    // held the page for 0.6 s.
+    return Promise.all([done, rig.ready.catch(() => {})]).finally(() => target.dispose())
   }
   // A set that comes on in the middle of the night (the great lamp, the ferry's deck), made ready behind a black
   // screen without ever holding the page: the driver builds its shaders side by side, then a few objects a frame

@@ -173,7 +173,7 @@ export default async function tower(kit) {
   add('cordGreen', cyl(.035, .115, .1, 24, true), [lx - .16, y + .35, lz - .02]);
   add('brass', new T.TorusGeometry(.115, .004, 5, 28), [lx - .16, y + .3, lz - .02], [PI / 2, 0, 0]);
   add('bulb', new T.SphereGeometry(.028, 10, 8), [lx - .16, y + .31, lz - .02]);
-  const desk = new T.PointLight(L.WARM, 2.4, 2.8, 2); // shaded: the script, and a little up the wall beside it
+  const desk = new T.PointLight(L.WARM, 3.4, 5.5, 2); // shaded: the script, and a little up the wall beside it
   desk.position.set(x + lx - .16, y + .26, z + lz);
   group.add(desk);
 
@@ -356,7 +356,7 @@ export default async function tower(kit) {
     day(name);
     dark = name !== 'day' && name !== 'first';
     // by night the room is black but for her red lamp: the sky and the moon through the panes only hint
-    if (name !== 'day') { hemi.intensity = name === 'first' ? hemi.intensity * .6 : .22; sun.intensity *= name === 'first' ? .5 : .2; }
+    if (name !== 'day') { hemi.intensity = name === 'first' ? hemi.intensity * .6 : .55; sun.intensity *= name === 'first' ? .5 : .2; }
     sunAt = sun.intensity; hemiAt = hemi.intensity;
     // one shadow lamp: from the cap by day; by night it lies on the floor under the windows, the city's answer from below
     if (dark) { key.position.set(0, .12, -2.3); key.target.position.set(-.2, 1.9, .2); key.color.set(0xffa860); }

@@ -69,7 +69,7 @@ export function skin(material, glow) {
           // (between the fingers, their edges and tips), a warm heart in the palm.
           float all = warmK[i] * grain * exp(-d * d * 90.);
           vec3 blood = mix(vec3(.5, .022, .004), vec3(1., .13, .015), smoothstep(.45, .9, thin));
-          totalEmissiveRadiance += all * (1. - .6 * bone) * blood * (.15 + .38 * thin * thin * thin + .1 * edge * edge);
+          totalEmissiveRadiance += all * (1. - .6 * bone) * blood * (.13 + .38 * thin * thin * thin + .1 * edge * edge);
           totalEmissiveRadiance += warmK[i] * grain * exp(-d * d * 800.) * (1. - .6 * bone) * vec3(.36, .11, .02);
           held = max(held, warmK[i] * exp(-d * d * 60.) * 1.5);
         }

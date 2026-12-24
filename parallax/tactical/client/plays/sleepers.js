@@ -8,7 +8,7 @@ import { createBody, loadBodies, coals } from '../crew-body.js'
 
 // The hammocks are drawn by the place; this is where its people come from.
 let cast = false
-loadBodies().then(() => { cast = true })
+loadBodies().then(() => { cast = true; deck.lay?.() })
 deck.coals = coals
 deck.make = (who, child) => {
   if (!cast) return null

@@ -2,6 +2,8 @@
 // the city every place stood under its card for many seconds. Here that is done once, before Begin, behind a page that
 // says so; later starts of the same build skip it. localStorage 'afterlight.prepared' = 'skip' turns it off (tests).
 
+// OFF (04:36): on the M3 it warned 'useProgram: program not valid' at the title and held Begin past a driver's 20 s click.
+const ON = false
 const KEY = 'afterlight.prepared', MOST = 80000, LAST_START = 65000
 const FACE = new URL('../assets/art/mara-opening.jpg', import.meta.url).href
 
@@ -12,7 +14,7 @@ if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown',
 
 export async function firstStart(into, film, nodes, first) {
   const build = document.querySelector('meta[name=build]')?.content
-  if (!build || !film.ok || film.software || !film.rehearse) return
+  if (!ON || !build || !film.ok || film.software || !film.rehearse) return
   try { if ([build, 'skip'].includes(localStorage.getItem(KEY))) return } catch { return }
   const page = document.createElement('div')
   page.className = 'first-start'

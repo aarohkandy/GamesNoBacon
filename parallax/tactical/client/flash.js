@@ -523,7 +523,7 @@ export function createFlash(scene, overlay) {
     // The gather: a hot core in the fist that only shows between the fingers, its light on sleeve and stones.
     const fist = Math.max(gathered(ember.charge), ember.boost * .9, ember.hang > 0 ? 1 : 0, lockK * .85)
     // The hand that threw: warm from inside at once, full as the light leaves, cold again half a second later.
-    const heat = !own || age > .8 ? 0 : (age < .1 ? .7 + 3 * age : age < .2 ? 1 : Math.max(0, 1 - (age - .2) / .55) ** 1.1) *
+    const heat = !own || age > .8 ? 0 : (age < .2 ? 1 : Math.max(0, 1 - (age - .2) / .55) ** 1.1) *
       (full ? 1 : .5) * (reduced ? .4 : 1) / (1 - .45 * under())
     for (let i = 0; i < 2; i++) {
       const its = !side || (side < 0) === (i === 0)

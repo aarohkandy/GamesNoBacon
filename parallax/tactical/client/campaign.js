@@ -1684,7 +1684,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (auto?.need === 'night:lamp') light = { ...light, left: { ...light.left, present: true, shield: true }, right: { ...light.right, present: true, shield: true } }
     const s = ending.update(dt, { events, light })
     const { help } = helping(camera && time - mouseAt < 10)
-    screen.line(!!help)
+    // (and where the ending asks for no hands, nothing about hands is written over it)
+    screen.line(!!help || ending.phase !== 'join' && ending.phase !== 'open')
     // Out on the water the night is counted: what stayed dark is said, not hidden.
     const dark = save.dark.reduce((n, bits) => n + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
     if (s.phase === 'come' && dark && !saidDark) saidDark = true, say(dark === 1 ? ONE_DARK : SOME_DARK)
