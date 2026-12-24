@@ -4,6 +4,7 @@ import * as cape from './cape.js'
 import * as ridge from './ridge.js'
 import { CHANGES } from './changes.js'
 import { leftBoxes } from './remembered.js'
+import { spawnsFor } from './starts.js'
 
 // Each browser renders one arena. The server updates the current bindings
 // synchronously at the start of each room's independent simulation tick.
@@ -41,19 +42,20 @@ function cityBoxes(id, mask) {
 export let ice = []
 const icings = new Map()
 
-export function activateMap(id, shift = 0, mask = 0, left = null) {
+// `turn`: which of the side's starts this round opens on (starts.js).
+export function activateMap(id, shift = 0, mask = 0, left = null, turn = 0) {
   if (!Object.hasOwn(maps, id)) throw new RangeError('Unknown arena: ' + id)
   tramShift = id === 'storm' ? Math.max(0, Math.min(TRAM_DISTANCE, shift)) : 0
   boxes = nightBoxes(id, mask, left)
   const key = id + ':' + mask
   if (!icings.has(key)) icings.set(key, CHANGES[id].filter((c, i) => mask & (1 << i) && c.kind === 'ice').map(c => c.zone))
   ice = icings.get(key)
+  spawns = spawnsFor(id, turn)
   if (id === mapId) return
   mapId = id
   const map = maps[id]
   bounds = map.bounds
   sites = map.sites
-  spawns = map.spawns
   nav = map.nav
   callouts = map.callouts
 }

@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { advanceRoom, setFastForward } from '../shared/fast-forward.js'
 import { eyeHeight, visible } from '../shared/physics.js'
-import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, takeOver, step, activate } from '../shared/game.js'
+import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, takeOver, step, activate, openingLeft, storesOpen } from '../shared/game.js'
 import { DEEDS, deedView } from '../shared/night-rules.js'
 import { GEAR } from '../shared/gear.js'
 import { loudGround } from '../shared/bots.js'
@@ -251,7 +251,7 @@ export function snapshot(g, since, owner, watched = undefined) {
     // Who did it stays secret from the other side until the night is over.
     ledger: g.mode === 'lan' && g.phase !== 'finished'
       ? g.ledger.map(entry => entry.team === owner.team ? entry : { ...entry, name: null, crushed: undefined }) : g.ledger,
-    call: g.calls?.[owner.team] ?? null, awaitPartner: !!g.awaitPartner, remaining: g.remaining, level: g.level, winner: g.winner, reason: g.reason,
+    call: g.calls?.[owner.team] ?? null, awaitPartner: !!g.awaitPartner, remaining: g.remaining, opening: openingLeft(g), shop: storesOpen(g, owner), level: g.level, winner: g.winner, reason: g.reason,
     device: g.device, tram, feed: g.feed, events,
     summary: !owner.waiting && (g.phase === 'end' || g.phase === 'finished') ? { ...owner.roundStats } : undefined,
     waitingPlayer: owner.waiting ? playerState(owner) : undefined,

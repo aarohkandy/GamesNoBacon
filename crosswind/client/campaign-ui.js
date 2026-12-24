@@ -239,7 +239,7 @@ function hands() {
     [['forward', 'left', 'back', 'right'].map(keyName).join(' '), 'walk'],
     ['Mouse', 'look, left button fires'],
     [keyName('use'), 'hold at A or B to set the wire'],
-    [keyName('quick'), 'take what is offered before a round'],
+    [keyName('quick'), 'take what is offered, as a round begins'],
     ['Esc', 'stop and breathe']
   ]) list.append(element('dt', '', keys), element('dd', '', does))
   return list

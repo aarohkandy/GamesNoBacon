@@ -240,13 +240,18 @@ export function objectiveMarks(game) {
     .map(s => ({ x: s.x, y: 2.4, z: s.z, tag: s.id, label: 'Site ' + s.id, kind: 'site' }))
 }
 
-export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = undefined) {
+// The stores are open through the wait, and for a moment into the round near where he started.
+export const canShop = game => game.phase === 'buy' || !!game.shop
+
+// `left` is given once the round is on: the seconds the stores stay open.
+export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = undefined, left = undefined) {
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   // Nights 1 and 2 open no stores: one short line offers the one thing worth having.
   if (night?.issue) {
     const cost = armorCost(me.armor)
     const offer = !cost ? '<span id="quick-kit">\u2713 Waistcoat on: you last longer</span>'
       : me.money >= cost ? `<span id="quick-kit"><kbd>${keyName('quick')}</kbd> ${me.armor ? 'Mend waistcoat' : 'Waistcoat'}: you last longer, ${pounds(cost)}</span>` : ''
+    if (left != null) return offer.includes('<kbd>') ? `${offer}<i></i><span>${Math.ceil(left)} s more</span>` : ''
     return offer + (offer ? ready : ready.replace('<i></i>', ''))
   }
   const kit = inArena ? recommendedKit(me, gear) : null
@@ -254,6 +259,7 @@ export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = u
   const hint = kit
     ? `<span id="quick-kit"><kbd>${keyName('quick')}</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
     : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
+  if (left != null) return `<kbd>${keyName('stores')}</kbd> Buy gear <i></i> ${kit ? hint : ''}<span>Stores open ${Math.ceil(left)} s more</span>`
   const at = night?.site ? 'Site ' + night.site : null
   const goal = me.team === 'a'
     ? `Set the strike wire at ${at ?? 'Site A or Site B'}: ${night?.escort ? 'it is yours to set' : 'any of you'}, hold <kbd>${keyName('use')}</kbd>`
@@ -300,7 +306,8 @@ function owns(me, id) {
 
 function paintShop(game, me, shop, pending) {
   setText('purse', pounds(me.money))
-  setText('buy-phase', game.awaitPartner ? 'Waiting for player 2' : 'Buy phase  /  ' + clock(game.remaining))
+  setText('buy-phase', game.awaitPartner ? 'Waiting for player 2' : game.phase === 'buy' ? 'Buy phase  /  ' + clock(game.remaining)
+    : 'Round is on  /  stores shut in ' + clock(game.opening))
   for (const { row, item, price, stats, warning } of shop) {
     const owned = owns(me, item.id)
     const cost = item.id === 'armor' ? armorCost(me.armor) : item.price
@@ -475,7 +482,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   // The loading failed: nothing on the menu can work until the page is asked for again.
   let broken = false
   const shop = makeShop(id => {
-    if (pending || screen !== 'buy' || !me.alive || game.phase !== 'buy') return
+    if (pending || screen !== 'buy' || !me.alive || !canShop(game)) return
     pending = { id, round: game.round, acknowledged: false }
     paintShop(game, me, shop, pending)
     onBuy(id)
@@ -599,7 +606,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const night = tonight()
     const rules = {
       wins: game?.wins ?? night?.wins ?? RULES.wins, quick: RULES.wins,
-      link: RULES.link, unlink: RULES.unlink, buy: RULES.buy,
+      link: RULES.link, unlink: RULES.unlink, buy: RULES.buy, rebuy: RULES.rebuy, grace: RULES.grace,
       live: game?.wins && night?.live ? night.live : RULES.live,
       send: RULES.fuse[mapId] ?? RULES.signal
     }
@@ -750,7 +757,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (screen === 'buy') { closeBuy(); onResume(); return }
     if (screen !== 'play' || !game || !me.alive) return
     if (tonight()?.issue) { notify('The stores open on Wednesday.'); return }
-    if (game.phase !== 'buy') { notify('The stores open at the start of the next round.'); return }
+    if (!canShop(game)) {
+      notify(game.opening > 0 ? 'The stores are back where you started.' : 'The stores open at the start of the next round.')
+      return
+    }
     paintShop(game, me, shop, pending)
     changeScreen('buy')
   }
@@ -1030,7 +1040,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   // Money leaving the pocket is shown leaving it.
   function paintSpent() {
-    if (purse && purse.round === game.round && me.money < purse.money && game.phase === 'buy') {
+    if (purse && purse.round === game.round && me.money < purse.money && canShop(game)) {
       spent.textContent = '\u2212' + pounds(purse.money - me.money)
       // Shown and taken away, not faded (see hitfx.js).
       spent.style.opacity = '1'
@@ -1136,9 +1146,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('await-partner', screen === 'play' && game.awaitPartner)
     // The capture hint has had its say once the mouse is taken or the street is live.
     if ((game.phase === 'live' || document.pointerLockElement) && byId('toast').textContent.startsWith('Click the')) show('toast', false)
-    if (pending && (game.phase !== 'buy' || game.round !== pending.round || (pending.acknowledged && owns(me, pending.id)))) pending = null
+    if (pending && (!canShop(game) || game.round !== pending.round || (pending.acknowledged && owns(me, pending.id)))) pending = null
     if (screen === 'buy') {
-      if (game.phase !== 'buy' || !me.alive) { closeBuy(); onResume() }
+      if (!canShop(game) || !me.alive) { closeBuy(); onResume() }
       else paintShop(game, me, shop, pending)
     }
     if (!byId('scores').hidden && game.time - scoreboardTime >= .25) renderScores()
@@ -1164,6 +1174,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
       ? buyPrompt(me, screen === 'play' && !pending, game.mode, game.gear, night)
+      : me.alive && canShop(game) ? buyPrompt(me, screen === 'play' && !pending, game.mode, game.gear, night, game.opening)
       : ''
     if (phaseNote !== lastPhaseNote) {
       byId('phase-note').innerHTML = phaseNote

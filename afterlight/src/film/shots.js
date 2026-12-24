@@ -178,7 +178,8 @@ export function planShots(node, line, {set, cast, choosing = false}) {
     }
     return {...beat, kind, on, second, set:at, cast:who};
   });
-  return choosing || about[node.id]?.[line]?.hold ? shots : told(node.id + ':' + line, withSpeaker(shots, caller, {away, set, cast, line}));
+  return choosing || about[node.id]?.[line]?.hold ? shots
+    : speakerFirst(told(node.id + ':' + line, withSpeaker(shots, caller, {away, set, cast, line})), caller);
 }
 
 /** A caller looked at while the line is theirs for the taking (patch.js): [who, the line of theirs], in their own
@@ -215,6 +216,17 @@ function withSpeaker(shots, who, {away, set, cast, line}) {
   const out = [];
   for (const thing of things) out.push({...thing, brief:true}, others.shift() ?? follow(thing));
   return [...out, ...others];
+}
+
+/** The first picture of a line is its speaker's, where one of the line's own shots has them (at a caller's own place
+    too); whatever came before it follows as the reaction. A voice with no picture is left to camera.js. */
+function speakerFirst(shots, who) {
+  const k = shots.findIndex(shot => shot.on === who || shot.kind === 'two' && shot.second === who);
+  if (k <= 0) return shots;
+  const out = [shots[k], ...shots.slice(0, k), ...shots.slice(k + 1)];
+  // a short look at a thing still gives way to them again
+  if (out.at(-1).brief) out.push({...shots[k], auto:true});
+  return out;
 }
 
 // ---- the whole answer for one line: the place, and who is in it ----

@@ -492,7 +492,6 @@ export const spire = [
   ], {
     writing: ['LIST OF NAMES, two crossed out'],
     stage: [
-      'open | insert:arcade | people climb the stalls; then the shutters are gone',
       '0 | cu:trader | trader: hold-list-in-blue-apron, fear, >mara ; mara: cover-mouth, grief, >trader',
       '1 | medium:trader | trader: offer-the-list, grief, >mara ; mara: take-envelope, grief, >trader',
       '2 | wide:pans | mara: walk-toward-houses, grief, >houses ; trader: sit-down-on-crate, tired, >mara',

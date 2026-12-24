@@ -98,7 +98,7 @@ function fin(angle) {
 // One metre of rope along +z from the origin: every rope is this, stretched.
 const unit = () => new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2)
 
-function stars(seen) {
+function stars(seen, looked) {
   const n = 600, at = new Float32Array(n * 3), colour = new Float32Array(n * 3)
   let seed = 9001
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
@@ -119,7 +119,7 @@ function stars(seen) {
   points.onBeforeRender = (_, __, camera) => {
     points.position.setFromMatrixPosition(camera.matrixWorld); points.updateMatrixWorld()
     // Not the puddles' eye, which is under the road.
-    if (points.position.y > 0) seen.copy(points.position)
+    if (points.position.y > 0) seen.copy(points.position), camera.getWorldDirection(looked)
   }
   return points
 }
@@ -190,17 +190,6 @@ function clouds() {
     for (const { sprite, x, speed } of rags) sprite.position.x = x + 7 * Math.sin(time * speed / 7)
   }
   return here
-}
-
-// The avenue gone black: a shade all round the eye, over the whole street and sky. His lamp's flame is
-// drawn after it (renderOrder 102).
-function blackout() {
-  const material = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false })
-  const shade = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), material)
-  shade.renderOrder = 101
-  shade.frustumCulled = false
-  shade.onBeforeRender = (_, __, camera) => { shade.position.setFromMatrixPosition(camera.matrixWorld); shade.updateMatrixWorld() }
-  return shade
 }
 
 // A rigging band of rope along each flank, scalloped between its toggles.
@@ -445,10 +434,10 @@ export function build(ctx) {
     const taper = x > 0 ? 1 - .34 * (x / 8) ** 2 : 1
     rigging.push({ skin: v(x, -2.62 * taper, z * 1.45 * taper), foot: v(Math.sign(x) * .95, .55, z * .65) })
   }
-  const PIECES = 10
+  const PIECES = 10, WHIP = 28
   // Steel wire, pale enough under the moon to be followed all the way to the roofs.
   const wire = new THREE.MeshStandardMaterial({ color: 0x9a9ea8, roughness: .38, metalness: .5, emissive: 0x14171f, fog: false })
-  const ropes = new THREE.InstancedMesh(unit(), wire, moorings.length * PIECES + rigging.length)
+  const ropes = new THREE.InstancedMesh(unit(), wire, moorings.length * PIECES + rigging.length + WHIP)
   ropes.frustumCulled = false
   group.add(ropes)
   const a = v(0, 0, 0), b = v(0, 0, 0), top = v(0, 0, 0), along = v(0, 0, 1), turn = new THREE.Quaternion(), size = v(1, 1, 1), matrix = new THREE.Matrix4()
@@ -460,7 +449,7 @@ export function build(ctx) {
   const from = v(0, 0, 0), to = v(0, 0, 0)
   // A point a share u of the way up a cable from the roof to the envelope, hanging slack by `sag`.
   const hang = (out, roof, u, sag) => { out.copy(roof).lerp(top, u).y -= 4 * u * (1 - u) * sag }
-  function rig(time, rise) {
+  function rig(time, rise, since) {
     let n = 0
     // Cut loose, the mooring cables are gone and only the basket's rigging goes up with her.
     for (const [k, m] of (rise ? [] : moorings).entries()) {
@@ -478,16 +467,66 @@ export function build(ctx) {
       if (MAN) a.x *= .5, a.z *= .56, a.y = .95
       span(n++, a.applyMatrix4(gondola.matrixWorld), top, .022)
     }
+    if (since != null) for (let i = 0; i < WHIP; i++) span(n++, loose(from, i / WHIP, since), loose(to, (i + 1) / WHIP, since), .024)
     ropes.count = n
     ropes.instanceMatrix.needsUpdate = true
   }
 
-  const eye = v(WINCH_EYE.x, WINCH_EYE.y, WINCH_EYE.z)
-  group.add(stars(eye))
-  const veil = MAN ? blackout() : null, rack = MAN ? clouds() : null
-  if (rack) group.add(rack, veil)
+  const eye = v(WINCH_EYE.x, WINCH_EYE.y, WINCH_EYE.z), looked = v(0, 0, -1)
+  group.add(stars(eye, looked))
+  const rack = MAN ? clouds() : null
+  if (rack) group.add(rack)
+
+  // The cut: the loose cable goes up after her from the winch, lashing and shedding sparks.
+  const { WINCH } = /** @type {any} */ (rules)
+  const foot = v(WINCH.x, ctx.b.ground(WINCH.x, WINCH.z) + .95, WINCH.z), under = v(0, 0, 0), end = v(0, 0, 0)
+  // A point a share u up the loose cable (0 its free end), t seconds after the cut.
+  function loose(out, u, t) {
+    under.set(0, -.58, 0).applyMatrix4(gondola.matrixWorld)
+    end.copy(under).y -= 6.5
+    end.lerp(foot, 1 - smooth(t / 1.8))
+    out.lerpVectors(end, under, u)
+    const lash = 2.4 * Math.exp(-.8 * t) * (1 - u) * smooth(t / .12)
+    out.x += Math.sin(u * 11 - t * 19) * lash
+    out.y += Math.abs(Math.sin(u * 8 - t * 13)) * lash * .6
+    out.z += Math.cos(u * 9 - t * 16) * lash * .6
+    // and it still sways when the lash has gone out of it
+    out.x += Math.sin(u * 5 - t * 2.6) * .8 * (1 - u) * smooth(t / 1.2)
+    return out
+  }
+  // Sparks: a burst off the jaws, then more shed by the free end. The stars' own kind of point, so
+  // that it is one shader with theirs; always drawn, the dead ones black and under the road.
+  const SPARKS = 160, sparkAt = new Float32Array(SPARKS * 3).fill(-9), sparkIs = new Float32Array(SPARKS * 3)
+  const sparkGeometry = new THREE.BufferGeometry()
+  sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkAt, 3).setUsage(THREE.DynamicDrawUsage))
+  sparkGeometry.setAttribute('color', new THREE.BufferAttribute(sparkIs, 3).setUsage(THREE.DynamicDrawUsage))
+  const sparks = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+  sparks.frustumCulled = false
+  group.add(sparks)
+  let fleck = 77, burning = false
+  const chance = () => (fleck = fleck * 16807 % 2147483647) / 2147483647
+  const flecks = Array.from({ length: SPARKS }, (_, i) => ({
+    born: i < 70 ? chance() * .35 : .15 + (i - 70) / (SPARKS - 70) * 2.4, life: .35 + .75 * chance(),
+    vx: (chance() - .5) * 5, vy: chance() * 4.5, vz: (chance() - .5) * 5
+  }))
+  const from_ = v(0, 0, 0)
+  function burn(t) {
+    const on = t != null && t < 3.8
+    if (!on && !burning) return
+    burning = on
+    flecks.forEach((f, i) => {
+      const age = on ? t - f.born : -1, left = age < 0 || age > f.life ? 0 : 1 - age / f.life
+      if (left) {
+        if (i < 70) from_.copy(foot)
+        else loose(from_, .02, f.born)
+        sparkAt.set([from_.x + f.vx * age, from_.y + f.vy * age - 4.9 * age * age, from_.z + f.vz * age], i * 3)
+      } else sparkAt.set([0, -9, 0], i * 3)
+      sparkIs.set([16 * left, 8 * left * left, 2.4 * left * left], i * 3)
+    })
+    sparkGeometry.attributes.position.needsUpdate = sparkGeometry.attributes.color.needsUpdate = true
+  }
   // Where she stands over him as they go up.
-  const moonlit = rack?.userData.moonlit, over = v(.6, 9.5, -2.5)
+  const moonlit = rack?.userData.moonlit, over = v(.6, 9.5, -2.5), ahead = v(0, 0, 0)
 
   // The lamplighter's ladder, flat against the post at (6.65, 4.9): two rails and eleven rungs.
   const rungs = []
@@ -542,7 +581,7 @@ export function build(ctx) {
     const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
     const low = drop * (1 - haul)
     const since = cut == null ? 0 : Math.max(0, now - cut)
-    const rise = cut == null ? 0 : riding ? Math.min(90, .17 * since ** 1.85 + 40 * smooth((since - 6) / 5)) : Math.min(70, 2.2 * since ** 1.6)
+    const rise = cut == null ? 0 : riding ? Math.min(90, .26 * since ** 1.85 + 40 * smooth((since - 6) / 5)) : Math.min(70, 2.2 * since ** 1.6)
     // Away from the man at the winch, so he stays in front of him all the way up.
     const driftX = riding ? -.05 : .18, driftZ = riding ? -.6 : -.3
     const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
@@ -550,11 +589,14 @@ export function build(ctx) {
     gondola.position.x += .35 * swing + driftX * rise
     gondola.position.y += rise
     gondola.position.z += 1.1 * swing + driftZ * rise
+    // Cut loose, she swings like a pendulum, and her lamp with her.
+    const loosed = cut == null ? 0 : Math.sin(since * 2.3) * Math.exp(-.4 * since)
+    gondola.position.x += 1.7 * loosed
     // His front is turned to whoever is looking.
     const facing = Math.atan2(eye.x - gondola.position.x, eye.z - gondola.position.z)
     const turned = Math.atan2(Math.sin(facing - HEADING), Math.cos(facing - HEADING))
     gondola.rotation.y = HEADING + turned * drop + .05 * Math.sin(time * .7) * low
-    gondola.rotation.z = .09 * swing + .018 * Math.sin(time * 1.3) * low
+    gondola.rotation.z = .09 * swing + .018 * Math.sin(time * 1.3) * low + .17 * loosed
     // Going up, the basket heels towards the street, so he is not lost behind its rim from below.
     gondola.rotation.x = riding ? .5 * smooth((rise - 2) / 8) : 0
     gondola.updateMatrixWorld()
@@ -573,12 +615,16 @@ export function build(ctx) {
     if (riding && rise) balloon.position.lerp(at.copy(gondola.position).add(over), smooth(rise / 9))
     balloon.position.y += away
     balloon.rotation.y = HEADING + .05 * yaw + .16 * low
-    balloon.rotation.z = .012 * Math.sin(time * .31) + .05 * low + .05 * swing
+    balloon.position.x += loosed
+    balloon.rotation.z = .012 * Math.sin(time * .31) + .05 * low + .05 * swing + .1 * loosed
     balloon.scale.setScalar(SCALE * (1 + .005 * Math.sin(time * 1.3)))
     balloon.updateMatrixWorld()
     // Going up out of the town's light it sinks into the night, and leaves his lamp.
     silver.color.setHex(0xc6cedb).multiplyScalar(riding ? 1 - .82 * smooth(rise / 45) : 1)
-    rig(time, rise)
+    rig(time, rise, cut == null ? null : since)
+    burn(cut == null ? null : since)
+    // The street's lamps stay on, low, once her cable has taken the current with it.
+    row.avenueLow = cut == null ? 0 : .6
     // Dark stays dark: the belly is warmed only by lamps that are alight, with a swell as they return.
     // Dark stays dark: only lamps that are alight warm the belly, pair by pair as they return.
     const lit = avenueLit()
@@ -645,12 +691,6 @@ export function build(ctx) {
 
     if (rack) {
       rack.userData.tick(time)
-      // The snap, and the street is black for three seconds: only his lamp goes up.
-      const black = riding && cut != null ? Math.min(1, since / .1) * (1 - smooth((since - 3) / 1.4)) : 0
-      veil.visible = black > 0
-      veil.material.opacity = .9 * black
-      // His face keeps the lamp through it.
-      if (black) point.intensity += 1.2 * black
     }
 
     aim.x = 6 * Math.sin(time * .2)
@@ -668,9 +708,16 @@ export function build(ctx) {
     spot.color.set(0xdfe8ff)
     // Close to, the same lamp is turned down: it must show him, not burn the street out.
     const near = riding ? drop : 0, reach = at.distanceTo(aim)
-    Object.assign(spot, { intensity: cut != null ? 0 : THREE.MathUtils.lerp(1500, Math.min(1500, 2.2 * reach * reach), near), distance: 55, decay: 2, angle: THREE.MathUtils.lerp(.12, .2, near), penumbra: .6 })
-    spot.userData.beam = cut != null ? 0 : THREE.MathUtils.lerp(.8, .12, near)
-    glass.color.setScalar(cut != null ? riding ? .002 : .03 : 1 - .85 * near)
+    // Cut, her searchlight swings loose over the house fronts before whoever cut her, then is gone.
+    const flung = cut == null ? 0 : 1 - smooth((since - 2.6) / 1.6)
+    if (flung) {
+      ahead.set(looked.x, 0, looked.z).normalize()
+      const across = 12 * Math.sin(since * 2.5 + .5)
+      spot.target.position.set(eye.x + ahead.x * 17 - ahead.z * across, 6.5 + 3.5 * Math.sin(since * 3.9), eye.z + ahead.z * 17 + ahead.x * across)
+    }
+    Object.assign(spot, { intensity: cut != null ? 1400 * flung : THREE.MathUtils.lerp(1500, Math.min(1500, 2.2 * reach * reach), near), distance: 55, decay: 2, angle: THREE.MathUtils.lerp(.12, .2, near), penumbra: .6 })
+    spot.userData.beam = cut != null ? .8 * flung : THREE.MathUtils.lerp(.8, .12, near)
+    glass.color.setScalar(cut != null ? Math.max(flung, riding ? .002 : .03) : 1 - .85 * near)
   }
   const shown = on => { ctx.night.level('wednesday-doors', on ? 1 : 0); if (!on) skyward.on = false }
   return { group, update, shown }

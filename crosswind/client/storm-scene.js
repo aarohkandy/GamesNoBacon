@@ -78,7 +78,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     // Fusebox blackout: the avenue's lamps and windows die, and what is left is the sky between the
     // roofs, the fires, candles and the hurricane lamps people hang out.
     const lit = avenueLit()
-    snuffLevel.value = lit ? 0 : 1
+    // A night may keep the avenue's lamps and windows on low with the current cut (nights/Wednesday.js).
+    const low = lit ? 0 : night.row?.avenueLow ?? 0
+    snuffLevel.value = lit || low ? 0 : 1
     snuffTime.value = t
     darkAt = lit ? null : darkAt ?? t
     const since = darkAt === null ? 0 : t - darkAt
@@ -86,7 +88,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     // The four pairs of standards come back one after another from the south.
     if (lit && !wasLit) litAt = t
     wasLit = lit
-    for (let r = 0; r < 4; r++) pairs[r] = lit ? THREE.MathUtils.clamp((t - litAt - .25 * r) / .12, 0, 1) : 0
+    for (let r = 0; r < 4; r++) pairs[r] = lit ? THREE.MathUtils.clamp((t - litAt - .25 * r) / .12, 0, 1) : low
 
     // The night's row is the base of every frame: nothing is made, added or hidden.
     const row = night.row ?? {}
@@ -111,9 +113,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     key.color.setHex(row.key?.[0] ?? 0x9fb4d8)
     key.position.fromArray(row.key?.[2] ?? table.keys[0])
     key.intensity = (row.key?.[1] ?? table.moon.intensity) + (lit ? 0 : .55) + flash * 3.4
-    scene.environmentIntensity = overlay.environmentIntensity = lit ? .35 : .15
+    scene.environmentIntensity = overlay.environmentIntensity = lit || low ? .35 : .15
 
-    for (const [material, on, off] of boards) material?.color.setScalar(lit ? on * level : off)
+    for (const [material, on, off] of boards) material?.color.setScalar(lit || low ? on * level : off)
     paneGlow.value = level
     lamps.glow(Math.sqrt(level), pairs.map(v => v * Math.sqrt(level)), tintOf(row.lampTint))
     if (night.lamps.length !== extra) {

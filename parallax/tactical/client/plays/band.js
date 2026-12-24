@@ -88,6 +88,8 @@ export function create(ctx) {
   spot.reset()
   spot.on = true
   if (band) spot.clock = band.beat
+  // The street is dark but for the club's red lamp. All four bring every lamp back.
+  ctx.setLampDark?.({ x: 31.6, z: 7.3 })
   let said = 0, swelled = false, paid = false, ghost = /** @type {'open' | undefined} */ ('open')
   const beacon = { x: 32, z: 0, k: 0 }
   const yaws = () => spots.map(p => angle(ctx.pose.yaw - Math.atan2(ctx.pose.x - p.x, ctx.pose.z - p.z)))
@@ -134,7 +136,7 @@ export function create(ctx) {
       if (spot.call >= 0 && rules.t >= said) said = rules.t + 3, band?.hello(spot.call, .55)
       // All four: a breath, then the whole of it.
       if (rules.all !== null) {
-        if (!swelled) swelled = true, spot.party = true, band?.swell(true), rules.players.forEach((_p, i) => band?.hello(i, .5))
+        if (!swelled) swelled = true, spot.party = true, ctx.setLampMask?.(), band?.swell(true), rules.players.forEach((_p, i) => band?.hello(i, .5))
         if (!paid && rules.t > rules.all + 3 && rules.touched) {
           paid = true
           ctx.earn?.('You conducted the band: a window wakes.')

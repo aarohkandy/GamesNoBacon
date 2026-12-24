@@ -14,7 +14,9 @@ const ease = (t, a = 0, b = 1) => smoothstep(clamp((t - a) / (b - a), 0, 1), 0, 
 // Where their hands meet, and the line from Iri to her mum: nearly across the view, mum a little nearer to us.
 export const MEET = new THREE.Vector3(1.5, 1.1, -.1)
 const ALONG = new THREE.Vector3(.62, 0, .78).normalize()
-const IRI = MEET.clone().addScaledVector(ALONG, -.43).setY(0) // far enough that her forearms clear her coat
+const IRI = MEET.clone().addScaledVector(ALONG, -.34).setY(0)
+// Her turn to Mum carries her this far (acting.js): she starts that much back, or she ends with her hands in her coat.
+const TURN = new THREE.Vector3(.085, 0, .155)
 const MUM = MEET.clone().addScaledVector(ALONG, .37).setY(0)
 const FROM = MUM.clone().add(new THREE.Vector3(1.15, 0, .5))
 const OUT = Math.atan2(.75, -.66) // the way to the sunrise
@@ -49,7 +51,7 @@ function line() {
 }
 
 export const LINE_AT = 4.6
-const ELBOW = .8 // radians
+const ELBOW = .65 // radians
 
 // A soft puff of breath in the cold.
 function puffTexture() {
@@ -81,7 +83,7 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
     return p
   }
 
-  const iri = person('mara', 'hero', IRI, OUT)
+  const iri = person('mara', 'hero', IRI.clone().sub(TURN), OUT)
   const mum = person('ines', 'hero', FROM, Math.atan2(MUM.x - FROM.x, MUM.z - FROM.z))
   iri.play('idle_breathe', { fade: 0 })
   iri.feel('worry', .9, .1)

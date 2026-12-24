@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
+import { createFlooding } from './flood.js';
 import { createActor, direct, rainOn, useRenderer } from './cast.js';
 import { partnerOf, turnToward, halfTurn } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
@@ -670,6 +671,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     for (const figure of set.waiting?.children ?? []) figure.visible = clear(figure);
   }
   const chin = new T.Vector3();
+  // the water the player sent (flood.js): its own shots, in place of the film's while they run
+  const flooding = createFlooding({renderer, camera, lens, lamps, carryWicks, software, targets:[lensKind, mirrorKind], picture});
   function draw(now) {
     if (dead) return;
     tick = 0;
@@ -682,6 +685,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     pace(gap);
     const dt = Math.min(.05, gap);
     time += dt;
+    if (flooding.draw(gap, time)) return;
     rig.advance(dt, acting || Boolean(later?.on || walking || directed));
     // the script's next shot of this line, when its time comes (never over a verb)
     // A thing only shown: started after its wait, ended after its two seconds (acts.js). The line's shot does not run
@@ -822,6 +826,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
   function hold() {
     carryWicks(current);
     lens.render(current.scene, camera, null, null, 0);
+    picture();
+  }
+  function picture() {
     still.width = canvas.width;
     still.height = canvas.height;
     still.getContext('2d').drawImage(canvas, 0, 0);
@@ -839,9 +846,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       .finished.then(() => { if (!handing) still.style.display = 'none'; }, () => {});
   }
   function enter(set) {
+    const wet = flooding.drop(); // the flood's last picture is already held, or (stopped early) not to be taken again
     if (current !== set) {
       const shown = current && canvas.style.visibility === 'visible';
-      if (shown && !handing) hold(); // twice before a draw: the one on screen is still the first
+      if (shown && !handing && !wet) hold(); // twice before a draw: the one on screen is still the first
       wanted = 0;
       size(0); // every place is measured afresh
       slowFor = 0;
@@ -866,6 +874,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       drown?.finish(true);
       mourned?.(); // left in the middle of the ending's pictures: the set is given back first
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
+      flooding.release(node.id);
       drowned &&= node.id === 'recording' && spec.line >= 3;
       if (spec.title) calmed = '';
       playing = !spec.title;
@@ -1320,6 +1329,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       await new Promise(done => setTimeout(done, 2000));
     },
     black() {
+      flooding.release();
+      flooding.drop();
       drown?.finish(true);
       token++;
       reel = null;
@@ -1344,6 +1355,24 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (value) run();
     },
     setPaused(value) { paused = value; if (!value) run(); },
+    /** The player's water (flood.js). prepare(): while the choice stands; play(): a promise, or null when not ready. */
+    flood:{
+      prepare() {
+        flooding.prepare(async stay => {
+          // never behind a card (a save can open on the choice): the choice has to be on screen first
+          await Promise.resolve(api.loading).catch(() => {});
+          while (standing?.open || host.querySelector(':scope > .world-loading.cover')) await new Promise(done => setTimeout(done, 200));
+          stay(); // chosen already: asking now would put these in front of the ending's own place, and leave its card up
+          return jumpQueue(['tower', 'market'],
+            within([['tower', []], ['market', ['mara']]], Promise.all([stage('tower', []), stage('market', ['mara'])])));
+        });
+      },
+      play:opts => !dead && active && !paused && current && canvas.style.visibility === 'visible' && flooding.ready(current)
+        ? flooding.play(opts) : null,
+      skip:() => flooding.skip(),
+      get age() { return flooding.age; },
+      get report() { return flooding.report; },
+    },
     /** The script's shots for the line on screen, and a way to jump between them: for the tests and picture scripts. */
     shots:() => reel ? {at:reel.at, count:reel.count} : {at:0, count:1},
     skip(k) { if (reel && k < reel.count) reel.shoot(k); },

@@ -1,5 +1,6 @@
 import { spawns, sites, callouts, activateMap } from './arena.js'
 import { botInput, botRoute, loneStart } from './bots.js'
+import { TURNS, AT, OPEN } from './starts.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
@@ -8,7 +9,9 @@ import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram 
 import { deedStart, deedTick, deedHold, deedLamps, deedOut } from './night-rules.js'
 
 export const RULES = Object.freeze({
-  buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 9.5,
+  // The wait before a round: `buy` in a match's first, `rebuy` after. The stores then stay open `grace`
+  // seconds into the round, within `reach` metres of where each man started (as in Counter-Strike).
+  buy: 15, rebuy: 6, grace: 8, reach: 7, live: 95, end: 5, finished: 10, link: 3, unlink: 9.5,
   signal: 35, fuse: Object.freeze({ storm: 25, ridge: 45 }), wins: 5, startMoney: 800, maxMoney: 4500, teamSize: 5,
   winPay: 2600, lossPay: 2400, lossStep: 300, lossCap: 3000, killPay: 200, linkPay: 300
 })
@@ -127,11 +130,22 @@ function resetPlayer(g, p, fresh) {
   })
 }
 
+// A later start (starts.js): [yaw, pitch, seat] for the first place that sees towards the night's
+// thing; the start's own way of facing when none does, never a wall.
+function lookLater(id, seats) {
+  const [x, z] = AT[id]
+  for (const [i, p] of seats.entries()) {
+    const yaw = Math.atan2(p.x - x, p.z - z), end = traceShot({ x: p.x, z: p.z }, [], yaw, 0)
+    if (Math.hypot(end.x - p.x, end.z - p.z) >= OPEN) return [yaw, .09, i]
+  }
+  return [seats[0].yaw, 0, 0]
+}
+
 // People begin a round looking at what stands over the night; bots keep their own starts.
 function showPlace(g, team) {
   const look = lookFor(g.landmarks, team, g.round)
   if (!look) return
-  const [yaw, pitch, start = 0] = look
+  const [yaw, pitch, start = 0] = g.turn % TURNS ? lookLater(g.landmarks[0], spawns[team]) : look
   const squad = g.players.filter(p => p.team === team)
   const first = squad.find(p => p.index === 0)
   // The first seat changes places with the man whose start sees it.
@@ -146,7 +160,7 @@ function showPlace(g, team) {
 // A burning shopfront or a falling load is already in the mask (it has
 // happened) but stays out of the walls until it is over.
 export function activate(g) {
-  activateMap(g.map, g.tram?.shift, g.city.mask & ~g.city.pending, g.remembers)
+  activateMap(g.map, g.tram?.shift, g.city.mask & ~g.city.pending, g.remembers, g.turn)
 }
 
 const BURN = 12, CREAK = .5, ROLL = 1.2
@@ -434,6 +448,8 @@ function answer(g) {
 
 function beginRound(g, fresh = false) {
   if (fresh && g.phase === 'finished') g.rematch++
+  // Each round opens on the next of the side's starts (starts.js), over a rematch too.
+  g.turn++
   g.calls = {}
   if (fresh) {
     g.city = { mask: g.startMask, hp: [], pending: 0, due: [] }
@@ -458,7 +474,7 @@ function beginRound(g, fresh = false) {
   }
   activate(g)
   g.phase = 'buy'
-  g.remaining = RULES.buy
+  g.remaining = fresh ? RULES.buy : RULES.rebuy
   g.device = null
   g.round = fresh ? 1 : g.round + 1
   if (fresh) {
@@ -493,7 +509,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
     lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, issue, lone, landmarks: [...landmarks], remembers,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
-    time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
+    time: 0, turn: -1, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
     players: names.map((name, i) => ({
       name, id: i + 1, creditId: i + 1, team: i < RULES.teamSize ? 'a' : 'b',
@@ -615,8 +631,13 @@ export function callSite(g, p, site) {
   return true
 }
 
+// How many seconds of a live round the stores stay open.
+export const openingLeft = g => g.phase === 'live' ? Math.max(0, RULES.grace - (g.time - g.liveAt)) : 0
+export const storesOpen = (g, p) => !!p?.alive && (g.phase === 'buy' ||
+  (openingLeft(g) > 0 && !!p.home && distance(p, p.home) <= RULES.reach))
+
 export function buy(g, p, id) {
-  if (!p?.alive || g.phase !== 'buy' || !g.players.includes(p)) return false
+  if (!storesOpen(g, p) || !g.players.includes(p)) return false
   if (id === 'kit') {
     const kit = recommendedKit(p, g.gear)
     if (!kit) return false
@@ -996,6 +1017,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     g.phase = 'live'
     g.remaining = g.live
     g.liveAt = g.time
+    for (const p of g.players) p.home = { x: p.x, z: p.z }
     // Night one's opening hush is not a dull stretch.
     g.fair.quiet = g.time - NIGHT.dull + (g.round === 1 ? g.botWait : 0)
     event(g, { type: 'start' })

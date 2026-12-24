@@ -131,6 +131,8 @@ test('purchases debit money, equip gear, and are restricted to the buy phase', (
   assert.equal(player.money, 0)
 
   enterLive(game)
+  // The stores stay open a moment into the round (buy-window.test.js), then shut.
+  game.time = game.liveAt + 8
   player.money = 99999
   assert.equal(buy(game, player, 'gust'), false)
 })

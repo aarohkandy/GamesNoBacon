@@ -1182,6 +1182,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       crouch: (metres = 0) => { low = metres },
       join: on => source.join?.(on),
       end: line => { closing = line },
+      // the situation finished itself to help (plays/gangway.js): as the director's own help, it counts as done
+      carried: () => { acted = true },
       photo: (worth = 3) => photos.take(place.name, worth)
     }
   }

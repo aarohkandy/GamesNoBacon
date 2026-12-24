@@ -66,13 +66,13 @@ const shapeHash = a => { let h = 0; for (let i = 0; i < a.count; i++) h = (Math.
 async function load(id) {
   const url = `/light/${id}/`
   const get = async file => { const r = await fetch(url + file); if (!r.ok) throw new Error(url + file + ' ' + r.status); return r }
-  const loader = new T.TextureLoader()
+  const loader = new T.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' }) // decoded off the main thread
   const bake = await (await get('bake.json')).json()
   const [packed, ...maps] = await Promise.all([get('uv.bin').then(async r => {
     const bytes = new Uint8Array(await r.arrayBuffer())
     if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new Uint16Array(bytes.buffer)
     return new Uint16Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-  }), ...['lamp', 'sky', 'ao'].map(n => loader.loadAsync(url + n + '.webp'))])
+  }), ...['lamp', 'sky', 'ao'].map(n => loader.loadAsync(url + n + '.webp').then(i => Object.assign(new T.Texture(i), { flipY: false, needsUpdate: true })))])
   for (const t of maps) {
     t.colorSpace = T.SRGBColorSpace
     t.generateMipmaps = false // mips would bleed unrelated islands into each other
@@ -98,14 +98,19 @@ export function createPlaceBake(root, mapId) {
     for (const t of loaded?.maps || []) t.dispose()
     loaded = null
   }
-  function wear(data) {
+  const nextFrame = () => new Promise(requestAnimationFrame)
+  async function wear(data, mine) {
+    loaded = data // so that strip() frees the maps if the place changes half way
     const { bake, packed, maps } = data
     const wanted = new Map()
     let at = 0
     for (const m of bake.meshes) { wanted.set(m.id, { ...m, at }); at += m.count * 2 }
     const used = new Set()
     let matched = 0, expected = bake.meshes.length
+    let t = performance.now()
     for (const [id, o] of seenBy()) {
+      if (performance.now() - t > 8) { await nextFrame(); t = performance.now() }
+      if (gone || mine !== ticket) return
       const entry = wanted.get(id)
       if (!entry || unbakeable(o)) continue
       if (o.userData.live) { expected--; continue } // reshaped in play: keeps the live light
@@ -123,8 +128,11 @@ export function createPlaceBake(root, mapId) {
       matched++
     }
     if (matched < expected * .9) console.error(`STALE BAKE parallax/${bake.set}: ${matched}/${expected} meshes match. Re-run kit/bake/bake.py.`)
-    loaded = data
-    ;[uniforms.pbBounce.value, uniforms.pbSky.value, uniforms.pbAO.value] = maps
+    for (const [i, u] of [uniforms.pbBounce, uniforms.pbSky, uniforms.pbAO].entries()) {
+      u.value = maps[i]
+      await nextFrame()
+      if (gone || mine !== ticket) return
+    }
     uniforms.pbGain.value.set(bake.scale.lamp * STRENGTH.bounce, bake.scale.sky / Math.PI * STRENGTH.sky, STRENGTH.floor, STRENGTH.contact)
     uniforms.pbOn.value = 1
   }
@@ -142,7 +150,7 @@ export function createPlaceBake(root, mapId) {
       const mine = ++ticket
       strip()
       if (!place || !PLACE_BAKE[place]) return
-      load(place).then(data => { if (!gone && mine === ticket) wear(data); else data.maps.forEach(t => t.dispose()) })
+      load(place).then(data => { if (!gone && mine === ticket) return wear(data, mine); data.maps.forEach(t => t.dispose()) })
         .catch(error => console.warn('no baked light', error))
     },
     dispose() { gone = true; strip() },

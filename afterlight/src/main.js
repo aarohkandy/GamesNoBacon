@@ -366,7 +366,7 @@ function weigh(id) {
 let stamped = {key:'', at:0}, aim = {text:'', at:0}, touched = '';
 function header() {
   const {node} = game;
-  if (view === 'title' || view === 'chapter') { hud.innerHTML = ''; return; }
+  if (view === 'title' || view === 'chapter' || view === 'flood') { hud.innerHTML = ''; return; }
   const seconds = at => (performance.now() - at) / 1000;
   // where: said once as the place changes. When: always there.
   const key = node.place + node.time;
@@ -518,12 +518,13 @@ function take(choiceId) {
     decided(chapter, did);
   };
   const decided = (chapter, did) => {
+    const water = game.node.id === 'spire-shutters' && choiceId.startsWith('arcade-');
     game.choose([choiceId, ...night.marks()].join('+'));
     save();
     // the last chapter runs straight into its ending, which has its own way back
     if (game.node.chapter > chapter && chapter < 6) { chapterEnd(chapter); return; }
-    render(true);
-    feedback(did);
+    const on = () => { render(true); feedback(did); };
+    if (!water || !flooded(on)) on();
   };
   // Decided. Stay on their face, in silence, before the film moves on.
   if (view === 'choices' && !choice.timeout && app.dataset.film === 'set') {
@@ -537,6 +538,37 @@ function take(choiceId) {
     committing = window.setTimeout(commit,1200);
   } else commit();
 }
+// "Send the water through the market": what she sent, seen before the ending says anything (film/flood.js), and no
+// word or button on it. False (not ready, or reduced motion): the story cuts as it always did.
+function flooded(then) {
+  const playing = !reduced() && film.flood?.play({sound, paused:suspended,
+    volume:() => prefs.muted ? 0 : prefs.volume / 100 * prefs.effectsVolume / 100});
+  if (!playing) return false;
+  clearView();
+  screenMode('flood');
+  screen.innerHTML = hud.innerHTML = echo.innerHTML = '';
+  echo.classList.remove('visible');
+  sound.music(false,{hold:false}); // a far roar, then only water
+  sound.hush(1);
+  sound.setLevel('ambience',0);
+  syncPause();
+  const token = renderCount;
+  playing.then(() => {
+    sound.setLevel('ambience',prefs.ambienceVolume / 100);
+    sound.hush(0);
+    sound.music(true);
+    if (token === renderCount) then();
+  });
+  return true;
+}
+// A key or a press skips it, after three seconds.
+for (const type of ['keydown','pointerdown']) window.addEventListener(type, event => {
+  const key = /** @type {KeyboardEvent} */ (event).key;
+  if (view !== 'flood' || suspended() || event.metaKey || event.ctrlKey || event.altKey || key === 'Escape' || key === 'Tab') return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (film.flood.age > 3) film.flood.skip();
+},true);
 function advance() {
   if (suspended() || covered() || view !== 'line' || busy()) return;
   const previousChapter = game.node.chapter;
@@ -626,6 +658,7 @@ function decision(art) {
   const last = node.lines.at(-1);
   const who = node.prompt ? '' : last[0];
   screen.dataset.art = art;
+  if (node.id === 'spire-shutters' && !reduced()) film.flood?.prepare(); // the water is made ready while it is chosen
   screen.innerHTML = `<section class="dilemma${node.patch ? ' patch' : ''}" aria-label="Decide">
     <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
     <p class="choice-how">${node.patch ? `Drag the plug into a jack and hold it, or hold ${choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1')}` : howToChoose(choices)}</p>

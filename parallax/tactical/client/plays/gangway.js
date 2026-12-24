@@ -106,7 +106,8 @@ export function create(ctx) {
   ctx.end(null)
   art?.set(GANG.up, .2, 0)
   const people = WAITING.map(([name, d, w, x, z], i) => {
-    const from = spot(d, w), foot = spot(RUN + .5)
+    // they wait on the deck beside its foot, not at its height
+    const from = { ...spot(d, w), y: 0 }, foot = spot(RUN + .5)
     const person = ctx.meet(name, from, { pose: 'stand', glow: null, face: Math.atan2(HX - from.x, HZ - from.z) })
     const path = [from, foot, spot(RUN), spot(0), { x, z, y: HY }]
     return { person, path, start: .7 + i * .8, done: false }
@@ -139,7 +140,7 @@ export function create(ctx) {
     }
   }
 
-  function walk(dt) {
+  function walk() {
     for (const one of people) {
       const { person, path } = one
       let far = (t - land - one.start) * PACE
@@ -173,7 +174,7 @@ export function create(ctx) {
     get p() { return p },
     get landed() { return land },
     get since() { return land ? t - land : 0 },
-    get look() { return { x: 27.6, z: -2.6, y: land ? 2.6 + Math.min(1, (t - land) / 6) : 3.5 - 1.5 * p } },
+    get look() { return { x: 26.5, z: -3.7, y: land ? 2.6 + Math.min(1, (t - land) / 6) : 3.5 - 1.5 * p } },
     // nothing is thrown, caught, given or blocked here
     filter: () => true,
     receiver: () => true,
@@ -187,12 +188,14 @@ export function create(ctx) {
         pushing = push
         shudder(push ? 1 : .6)
         // it gives at once, then comes on with its weight
-        if (push) p = Math.min(.999, p + .012), pushed = true
+        if (push) p = Math.min(.999, p + .012), pushed = true, art?.spark('lip', 14, .8)
       }
       if (one && !single && !land) shudder(.55)
       single = one
       if (push) last = t
       const alone = !land && (t - last > ALONE || t > MOST)
+      // letting itself down is the game's help, as anywhere: the place does not go dark for it
+      if (alone) ctx.carried()
       const want = land ? 0 : push ? 1 / FULL : alone ? 1 / ALONE_TAKES : t - last > HELP && p < .08 ? .012 : 0
       v += (want - v) * Math.min(1, dt * (want ? 5 : 12))
       if (!want && v < .002) v = 0
@@ -220,7 +223,7 @@ export function create(ctx) {
       art?.set(Math.max(GANG.down, angle), land ? .35 * (1 - jolt) + .08 : push ? .05 + .2 * jolt : .22 + .3 * jolt, t)
       iron.move(moving)
       if (moving > .15) {
-        if ((clank -= dt) <= 0) { clank = .3 + Math.random() * .12; iron.clank(.55 * moving); art?.spark('wheel', 3, .6) }
+        if ((clank -= dt) <= 0) { clank = .3 + Math.random() * .12; iron.clank(.55 * moving); art?.spark('wheel', 3, .6); art?.spark('lip', 3, .5) }
         if (Math.random() < dt * 34 * moving) art?.spark('hinge', 1)
       }
       if (push) strain(light)
@@ -233,11 +236,11 @@ export function create(ctx) {
         // the one spare lamp: under the gangway while it is fought down, then up where they are going
         const k = land ? Math.min(1, (t - land) / 2.5) : 0
         beacon.position.set(24.4 + 6.2 * k, 3.2 + 3.9 * k, 2.4 - 7.6 * k)
-        beacon.intensity = 17 + (push ? 7 * Math.abs(Math.sin(t * 13)) : 0) + jolt * 10
+        beacon.intensity = 7 + (push ? 4 * Math.abs(Math.sin(t * 13)) : 0) + jolt * 6
       }
       api.ghost = land ? undefined : !pushed && t < 9 || t - last > HELP ? 'palm' : undefined
 
-      const over = land && walk(dt)
+      const over = land && walk()
       const done = !!land && (over && t - land > 7.5 || t - land > 15)
       if (done) ctx.join(true)
       return done

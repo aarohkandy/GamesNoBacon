@@ -1,7 +1,7 @@
 // Choosing and moving the camera: which setup a line gets (the shot list in shots.js, the hand-set moves in
 // moves.js, an ending's own picture), where it stands, the light that goes with it and how it moves while it holds.
 import * as T from 'three';
-import { shotFor } from './shots.js';
+import { isPerson, shotFor } from './shots.js';
 import { actionLost, coverage, frameShot, inFrame, MOST, nearCover, overFace, through } from './framing.js';
 import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
@@ -33,6 +33,8 @@ const hand = (from, to, at, fov) => ({from:{p:from, at}, to:{p:to, at}, fov, sec
 const MEMORY = {...hand([.1, 1.55, .72], [0, 1.5, .3], [-.3, 1.1, -1.2], 46), lantern:true};
 // shots that are about a face: the portrait light, and more pixels
 const CLOSE = /^(cu|ots|tight|profile|choose)$/;
+// a head's share of the picture height from which a face reads as the one talking
+const TALKING = .2;
 // PLACES.md: no open mouth in close-up until the new mouth is in. Set to true when it is, and the talker may be close again.
 const NEW_MOUTH = false;
 /** shown close, this one's mouth would be judged (the old man's holds up) */
@@ -55,6 +57,7 @@ export function createCamera({camera, lens, canvas, fit}) {
   const ray = new T.Raycaster();
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   let shot = null, shotTime = 0, ending = null;
+  let wire = false; // the line up is said by somebody who is not in this picture's place
   let asked = null; // the picture a choice was opened on
 
   function dropEnding() {
@@ -158,13 +161,26 @@ export function createCamera({camera, lens, canvas, fit}) {
         && toward(yaw) && toward(head)
         && .25 / (2 * eye.distanceTo(cam.pos) * Math.tan(cam.fov * Math.PI / 360)) > .045;
     };
+    // a voice from elsewhere: whoever listens is not so near that the voice reads as theirs
+    if (!who && wire && there.some(([, actor]) => weight(set, cam, actor) > 0 && size(cam, actor.head(new T.Vector3())) > TALKING)) return 'a listener at talking distance';
     const one = who ? there.find(([name]) => name === who) : there.find(face);
     if (!one) return who ? 'the speaker is not in it' : 'nobody’s face in it';
     if (who && !face(one)) return 'the speaker’s face is not seen';
+    if (who && there.some(([name, actor]) => name !== who && weight(set, cam, actor) > weight(set, cam, one[1]) * 1.35)) return 'somebody else is the face';
     const others = there.filter(entry => entry !== one).map(([, actor]) => actor);
     if (others.some(other => overFace(cam, one[1], other) > .15)) return 'somebody across the face';
     const far = one[1].head(new T.Vector3()).distanceTo(cam.pos);
     return nearCover(set.solid, cam, others, far) > MOST * 1.1 ? 'something across the lens' : '';
+  }
+
+  /** A head's share of the picture height from this camera. */
+  const size = (cam, eye) => .25 / (2 * eye.distanceTo(cam.pos) * Math.tan(cam.fov * Math.PI / 360));
+  /** How much this face is the one looked at: its size, less to the side or turned away; 0 out of the picture. */
+  function weight(set, cam, actor) {
+    const eye = actor.head(new T.Vector3()), at = inFrame(cam, eye), yaw = actor.root.rotation.y;
+    if (at.z <= 0 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1 || set.solid && set.solid.ray(eye, cam.pos, .25) < eye.distanceTo(cam.pos) - .12) return 0;
+    const dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z, toward = (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (Math.hypot(dx, dz) || 1);
+    return size(cam, eye) * (1 - .4 * Math.abs(at.x)) * (toward > -.2 ? 1 : toward > -.6 ? .4 : .1);
   }
 
   /** The silent people of a set near the lens or before the face step out of the picture (shoot() brings them back). */
@@ -475,12 +491,14 @@ export function createCamera({camera, lens, canvas, fit}) {
     const one = who || [next.on, 'mara', ...cast].find(here);
     if (!one) return next;
     const other = [next.on, 'mara', ...cast].find(name => name !== one && here(name));
-    const tries = [other && {kind:'ots', on:one, second:other}, other && {kind:'two', on:one, second:other},
-      {kind:'medium', on:one}, {kind:'cu', on:one}, {kind:'profile', on:one}, {kind:'wide', on:one}];
+    const tries = wire ? [other && {kind:'two', on:one, second:other}, {kind:'medium', on:one}, {kind:'wide', on:one}, {kind:'long', on:one}]
+      : [other && {kind:'ots', on:one, second:other}, other && {kind:'two', on:one, second:other},
+        {kind:'medium', on:one}, {kind:'cu', on:one}, {kind:'profile', on:one}, {kind:'wide', on:one}];
     for (const alt of tries.filter(Boolean)) {
       const shot = frame({people:[], ...alt});
       if (!fault(set, shot, who, {hide:shot.hide})) return shot;
     }
+    if (wire) return frame({kind:'wide', on:one, people:[]});
     // nothing computed round the line of the scene will do: the clear three quarters, where whoever is in the way
     // steps out and the one looked at turns part of the way to it (framing.js about)
     const last = frame({kind:'about', on:one, people:[]});
@@ -520,6 +538,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     // every picture of a line said aloud keeps the rule (fault), a short look at a thing and a hand-set one too
     const spoken = Boolean(speaker) && !spec.choosing && !spec.title && !spec.pov && !spec.insert && !last;
     const voice = present(speaker) && !about[node.id]?.[spec.line]?.hold ? speaker : '';
+    wire = spoken && isPerson(speaker) && !present(speaker);
     const note = beat && {kind:beat.kind, on:beat.on, second:beat.second, people:beat.people};
     const frame = want => frameShot(loaded, {cast, speaker, scene, signature:SIGNATURE[loaded.name], ...want});
     const done = (next, key = next.kind + ':' + (next.on ?? '')) => {
@@ -596,7 +615,8 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (last) { const next = stageEnding(loaded, row, cast); done(next, 'ending'); cut(loaded, next); return; }
     // the talk rooms: this line's own pictures, one after another (closes.js)
     const said = node.id + ':' + (spec.choosing ? 'choice' : spec.line);
-    const list = !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && ROOMS.test(loaded.name)
+    // (a voice from elsewhere has no close picture of whoever listens)
+    const list = !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && !wire && ROOMS.test(loaded.name)
       && closesFor(said);
     if (loaded.name !== roomIn) { roomIn = ''; seen = {last:{}, n:{}}; }
     const was = cover;
@@ -605,10 +625,14 @@ export function createCamera({camera, lens, canvas, fit}) {
       const key = said;
       const state = was?.key === key && was.set === loaded ? was : {key, set:loaded, i:0, t:0, list:[...list]};
       if (state !== was) {
-        // never the framing that is already up: begin on the next one
-        if (lastFraming && state.list.length > 1 && whose(state.list[0]) === whose(lastFraming)) state.list.unshift(...state.list.splice(1, 1));
+        // the first picture of a line is the speaker's; otherwise never the framing already up: begin on the next one
+        const first = spoken && present(speaker);
+        if (first) {
+          const k = state.list.findIndex(entry => whose(entry) === speaker);
+          state.list.unshift(k < 0 ? speaker : state.list.splice(k, 1)[0]);
+        } else if (lastFraming && state.list.length > 1 && whose(state.list[0]) === whose(lastFraming)) state.list.unshift(...state.list.splice(1, 1));
         // the two of them once, as the room is first seen
-        if (!spec.choosing && /^(office|wheelhouse)$/.test(loaded.name) && roomIn !== loaded.name) state.list.unshift('two');
+        if (!spec.choosing && /^(office|wheelhouse)$/.test(loaded.name) && roomIn !== loaded.name) state.list.splice(first ? 1 : 0, 0, 'two');
       }
       state.put = () => {
         const hidden = cast.filter(id => loaded.actors[id] && !loaded.actors[id].root.visible);

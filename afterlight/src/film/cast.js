@@ -179,7 +179,7 @@ export async function createActor(name, options = {}) {
   if (name === 'trader' && !options.silhouette) for (const mesh of person.meshes) {
     const soak = m => {
       if (m.name !== 'body' && m.name !== 'hair') return m;
-      const c = m.clone(); c.color.multiplyScalar(.62); c.roughness *= .5;
+      const c = m.clone(); c.color.multiplyScalar(.66); c.roughness *= .68;
       c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; owned.push(c); return c;
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(soak) : soak(mesh.material);

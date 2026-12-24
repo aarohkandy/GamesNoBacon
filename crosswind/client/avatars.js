@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { dressWorker, paleCoat, rain } from './worker-kit.js';
+import { dressWorker, rain } from './worker-kit.js';
 import { nearLamps } from './lamp-grid.js';
 import { clearPath } from '../shared/physics.js';
 
@@ -131,7 +131,8 @@ const holds = {
 // also lights the street: one light for all of them, in the scene before its materials are compiled,
 // and only moved and dimmed after.
 const lanterns = new Set(), lamped = new WeakSet();
-const LAMP = 1.4;
+// Kept low: at full strength a lantern lit its own bearer from the hip and he read as a wax figure.
+const LAMP = .4, OWN = .15;
 // What every man on his feet looks up at, while `on`: the boy going up (nights/Wednesday.js).
 export const skyward = { on: false, at: new THREE.Vector3() };
 // Where the player's own eye is, so that a mate waiting beside him can look round at him.
@@ -172,7 +173,7 @@ function lampFor(scene) {
       if (!lit) continue;
       const [at, street] = lit;
       if (count < nearLamps.value.length) {
-        nearLamps.value[count].set(at.x, at.y, at.z, 1);
+        nearLamps.value[count].set(at.x, at.y, at.z, OWN);
         pools.setMatrixAt(count++, under.makeTranslation(at.x, street + 0.015, at.z));
       }
       const d = camera.position.distanceToSquared(at);
@@ -564,8 +565,6 @@ export function rider({ rim = 1, front = .5 } = {}) {
     const geometry = mesh.geometry = mesh.geometry.clone();
     const { position, lit } = geometry.attributes;
     for (let i = 0; i < position.count; i++) if (lit.getY(i) < -2.5) position.setXYZ(i, 0, 1, 0);
-    // He keeps the dark coat: the skirt loses its mark as coat cloth, which the pale oilskin goes by.
-    for (let i = 0; i < lit.count; i++) if (lit.getZ(i) < -.25) lit.setZ(i, 0);
   }
   meshes.push(collar(near));
   // Materials of his own, the guards share theirs: and drawn after everything, the avenue's blackout
@@ -576,7 +575,8 @@ export function rider({ rim = 1, front = .5 } = {}) {
     // (A clone forgets its defines, GUARD among them, and its patches.)
     if (!own.has(was)) own.set(was, Object.assign(was.clone(), { defines: { ...was.defines }, onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, transparent: true }));
     mesh.material = own.get(was);
-    delete mesh.material.defines.PALE_COAT;   // nor his jacket or cap
+    if (mesh.material.name === 'head') mesh.material.color.setScalar(1.65);
+    delete mesh.material.defines.COATED;   // his jacket and cap stay the kit's own
     mesh.renderOrder = 101.5;
   }
   near.act('idle');
@@ -886,7 +886,6 @@ export function createAthlete(team, createTagger, side) {
     if (!body && kit && (state.id != null || dt > 0)) spawn();
     if (state.mapId) {
       rain.value = state.mapId === 'storm' ? 1 : 0;
-      paleCoat.value = state.mapId === 'ridge' ? 0 : 1;   // pale is lost against the snow
       if (group.parent?.parent) lampFor(group.parent.parent);
     }
     const time = state.time ?? elapsed;

@@ -53,7 +53,8 @@ function kinds() {
     return g;
   };
   // an old telephone handset: a bowed grip and a flared cup at each end, turned to the face, the
-  // lacquer rubbed brown where thirty years of hands have held it
+  // lacquer rubbed brown where thirty years of hands have held it, a brass ring round each cup so
+  // that it reads against a cheek and against the dark
   function handset() {
     const lacquer = std(0xffffff, .34, .1, {vertexColors:true});
     const worn = g => {
@@ -71,8 +72,12 @@ function kinds() {
       .map(([x, y, z]) => new T.Vector3(x, y, z))), 24, .0115, 12);
     const cup = (end, wide) => worn(new T.LatheGeometry([[0, -.016], [.012, -.015], [.015, -.004], [.022, .004], [wide, .01], [wide, .015], [wide - .004, .017], [.009, .0135], [0, .013]]
       .map(([x, y]) => new T.Vector2(x, y)), 24).rotateX(Math.PI / 2).translate(0, end, .008));
-    return [[worn(bar), lacquer], [cup(.082, .029), lacquer], [cup(-.082, .025), lacquer]];
+    const ring = wide => new T.TorusGeometry(wide - .0012, .0028, 8, 28);
+    return [[worn(bar), lacquer], [cup(.082, .031), lacquer], [cup(-.082, .029), lacquer],
+      [ring(.031), brass, [0, .082, .0235]], [ring(.029), brass, [0, -.082, .0235]]];
   }
+  // its cord: short lengths laid end to end every frame (drape), so it hangs from wherever the mouthpiece is
+  const link = cyl(.0048, .0048, 1, 6), flex = std(0x221c17, .55);
   made = {
     lantern:{parts:[lantern], grip:{type:'small'}, hangs:true, half:[.085, .15, .085]},
     paper:{parts:[[box(.21, .002, .15, .001), paper]], grip:{type:'flat'}, half:[.105, .001, .075]},
@@ -80,6 +85,7 @@ function kinds() {
     photo:{parts:[[box(.09, .002, .12, .001), white], [box(.074, .001, .1, .0004), cloth, [0, .0016, 0]]], grip:{type:'flat'}, half:[.045, .001, .06]},
     tag:{parts:[[box(.055, .003, .095, .001), paper], [new T.TorusGeometry(.012, .0016, 6, 14), rope, [0, 0, -.058], [Math.PI / 2, 0, 0]]], grip:{type:'flat'}, half:[.028, .002, .05]},
     phone:{parts:handset(), grip:{type:'small', curl:[.5, .7, .75, .8, .85]}, half:[.026, .1, .032]},
+    flex:{parts:Array.from({length:CORD}, () => [link, flex]), grip:{type:'small'}, half:[.005, .2, .005]},
     mic:{parts:[[cyl(.03, .03, .055), silver, [0, .075, 0]], [cyl(.013, .016, .13), black]], grip:{type:'small'}, half:[.03, .1, .03]},
     mug:{parts:[[cyl(.042, .037, .095, 20), enamel], [new T.TorusGeometry(.027, .006, 6, 14), enamel, [.047, 0, 0]]], grip:{type:'cup'}, half:[.042, .048, .042]},
     key:{parts:[[new T.TorusGeometry(.02, .0045, 8, 18), brass, [-.03, 0, 0], [Math.PI / 2, 0, 0]], [box(.065, .007, .009, .002), brass, [.022, 0, 0]], [box(.009, .007, .024, .002), brass, [.05, 0, .01]]], grip:{type:'small'}, half:[.055, .005, .02]},
@@ -100,6 +106,21 @@ function kinds() {
     bedding:{parts:[[soft(.46, .24, .3), white], [soft(.4, .1, .28), cloth, [0, .12, 0]]], grip:{type:'flat'}, half:[.23, .12, .15]},
   };
   return made;
+}
+
+const CORD = 24;
+const UP = new T.Vector3(0, 1, 0), way = new T.Vector3();
+/** Lays a 'flex' along `points` (CORD + 1 of them, in its holder's own space). The thing itself is at the
+ *  first, so it counts as where it is held. */
+export function drape(thing, points) {
+  thing.object.position.copy(points[0]);
+  thing.object.children.forEach((piece, i) => {
+    way.subVectors(points[i + 1], points[i]);
+    const long = way.length();
+    piece.position.addVectors(points[i], points[i + 1]).multiplyScalar(.5).sub(points[0]);
+    piece.scale.set(1, long + .004, 1);
+    piece.quaternion.setFromUnitVectors(UP, way.divideScalar(long || 1));
+  });
 }
 
 function build(kind) {

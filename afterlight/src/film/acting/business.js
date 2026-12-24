@@ -4,7 +4,7 @@
 //   createBusiness(actor, {set, others, shared}) -> {run(name, args, words), update(dt), clear(), busy, gaze}
 import * as T from 'three';
 import { propOf } from './words.js';
-import { take, put } from './held.js';
+import { take, put, drape } from './held.js';
 import { createJob } from './jobs.js';
 
 const {Vector3:V3, Quaternion:Qt, Matrix4:M4, Euler} = T;
@@ -48,6 +48,9 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
   let after = 0, until = Infinity;
   const self = {actor, busy:false, gaze:null, stand:null, clip:null};
 
+  // the ear the camera sees: in the tower it stands on their right, elsewhere on their left
+  const earSide = set?.name === 'tower' ? 'right' : 'left';
+  const p0 = v();
   const axes = () => {
     const yaw = root.rotation.y;
     f.set(Math.sin(yaw), 0, Math.cos(yaw));
@@ -100,6 +103,44 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     object.quaternion.copy(q2.setFromRotationMatrix(m)).multiply(rotation);
   }
   const upright = (yaw = root.rotation.y, tilt = 0, roll = 0) => q.setFromEuler(new Euler(tilt, yaw, roll, 'YXZ'));
+  /** the handset's cord, from `from` (world) on to the set's telephone, never through the body */
+  function cord(s, from, out) {
+    const flex = prop('flex'), pts = Array.from({length:25}, v), P = [v(), v(), v(), v()], off = v();
+    const names = set?.data?.anchors, phone = names?.phone ? 'phone' : names?.radio ? 'radio' : '';
+    const end = phone ? set.anchor(phone).p.clone() : null;
+    // a wall telephone's cord comes out of the bottom of its box, not the middle of its dial
+    if (end && end.y - (set.floor ?? 0) > .95) end.y -= .18;
+    ticks.push(() => {
+      from(P[0]);
+      P[1].copy(P[0]).addScaledVector(out(), .08).addScaledVector(UP, -.22).addScaledVector(r, s * .12).addScaledVector(f, .03);
+      off.copy(end ?? root.position).sub(root.position).setY(0);
+      // to the set if it is on this side or in front; else down to the floor beside them and away
+      if (end && off.length() < 2.6 && (off.dot(r) * s > -.15 || off.dot(f) > .4)) {
+        P[3].copy(end);
+        P[2].copy(end).addScaledVector(UP, .3);
+      } else {
+        joint(actor, 'Pelvis', P[2]).addScaledVector(r, s * .34).addScaledVector(f, .04);
+        P[3].copy(P[2]).addScaledVector(r, s * .06).addScaledVector(f, -.25).setY(set?.floor ?? root.position.y);
+      }
+      const top = joint(actor, 'Head', off).y - .08;
+      pts.forEach((p, i) => {
+        const k = i / 24, m = 1 - k;
+        p.set(0, 0, 0).addScaledVector(P[0], m * m * m).addScaledVector(P[1], 3 * m * m * k).addScaledVector(P[2], 3 * m * k * k).addScaledVector(P[3], k * k * k);
+        if (i < 2 || p.y > top) return;
+        const dx = p.x - root.position.x, dz = p.z - root.position.z, near = Math.hypot(dx, dz);
+        if (near >= .27) return;
+        const wx = near > .03 ? dx / near : r.x * s, wz = near > .03 ? dz / near : r.z * s;
+        p.x = root.position.x + wx * .27;
+        p.z = root.position.z + wz * .27;
+      });
+      // no corner where it was pushed out: a cord only curves
+      for (let pass = 0; pass < 6; pass++) for (let i = 2; i < 24; i++) pts[i].multiplyScalar(2).add(pts[i - 1]).add(pts[i + 1]).multiplyScalar(.25);
+      root.updateMatrixWorld(true);
+      for (const p of pts) root.worldToLocal(p);
+      drape(flex, pts);
+    });
+    ticks.at(-1)();
+  }
   /** hanging from a fist: plumb, whatever the wrist does */
   const hang = (thing, side) => ticks.push(() => {
     joint(actor, side === 'left' ? 'L Finger11' : 'R Finger11', c);
@@ -562,15 +603,42 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
         aim(target, spot, dir(-.92, .38, -.05, d), dir(0, 0, -1, a), where === 'mouth' ? .06 : .35);
       });
     },
-    ear({side = 'right'}) {
-      const s = side === 'right' ? 1 : -1, thing = prop('phone'), spot = v(), p = v();
-      const place = () => { at('Head', s * .092, .015, .035, p); lay(thing.object, p, upright(root.rotation.y, -.5, s * -.12)); };
+    // The handset lies on the head as it is turned: earpiece on the ear, mouthpiece by the lips, the fingers
+    // round its bar, its cord hanging clear of the body to the set's telephone.
+    ear({side = earSide}) {
+      const s = side === 'right' ? 1 : -1, thing = prop('phone');
+      const M = v(), R = v(), F = v(), U = v(), E = v(), Y = v(), Z = v(), X = v(), C = v(), turn = new Qt(), basis = new M4();
+      const on = (y, z, out) => out.set(0, y, z).applyQuaternion(turn).add(C);
+      const place = () => {
+        const head = joint(actor, 'Head', a);
+        joint(actor, 'LEye', b);
+        joint(actor, 'REye', M);
+        R.subVectors(M, b);
+        M.add(b).multiplyScalar(.5);
+        if (R.lengthSq() < 1e-6) { R.copy(r); M.copy(head).addScaledVector(UP, .082).addScaledVector(f, .093); } // no eyes: a stand-in
+        R.normalize();
+        // forward and up of the head: the eyes stand 38 degrees above straight ahead of where it pivots
+        F.subVectors(M, head);
+        F.addScaledVector(R, -F.dot(R)).normalize();
+        U.crossVectors(R, F);
+        F.multiplyScalar(.788).addScaledVector(U, -.616);
+        U.crossVectors(R, F);
+        E.copy(M).addScaledVector(R, s * .083).addScaledVector(F, -.092).addScaledVector(U, -.012);
+        Y.copy(E).sub(c.copy(M).addScaledVector(R, s * .062).addScaledVector(F, .02).addScaledVector(U, -.104)).normalize();
+        Z.copy(R).multiplyScalar(-s);
+        Z.addScaledVector(Y, -Z.dot(Y)).normalize();
+        X.crossVectors(Y, Z);
+        turn.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+        C.copy(E).addScaledVector(Y, -.082).addScaledVector(Z, -.025);
+        lay(thing.object, C, turn);
+      };
       ticks.push(place);
-      hand(side, target => {
-        at('Head', s * .105, -.035, .055, spot);
-        aim(target, spot, dir(-s * .15, .8, -.45, d), dir(-s, 0, -.1, a), .65);
-      });
       place();
+      hand(side, target => {
+        on(-.016, -.028, p0);
+        aim(target, p0, d.copy(U).addScaledVector(F, -.12).normalize(), Z, [.45, .7, .78, .84, .9]);
+      });
+      cord(s, out => on(-.096, .006, out), () => c.copy(Y).negate());
     },
     mouth(args, words) {
       if (/names|labels/.test(words)) { B.read({kind:'paper'}, words); return; }
@@ -747,7 +815,10 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     hold({kind, two}, words) {
       const what = kind ?? propOf(words);
       if (!what) { self.needsJob = true; return; }
-      if (what === 'phone') { if (/keep-phone-off|bridge/.test(words)) present('right', 'phone', [.14, .02, .26]); else B.ear({}); return; }
+      if (what === 'phone') { if (/keep-phone-off|bridge/.test(words)) {
+        present('right', 'phone', [.14, .02, .26]);
+        cord(1, out => joint(actor, 'R Finger11', out), () => d.set(0, -1, 0));
+      } else B.ear({}); return; }
       const thing = prop(what);
       if (what === 'lantern') shared.lantern = thing;
       if (two || thing.half[0] > .13) {
@@ -938,8 +1009,8 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
   Object.assign(B, {
     /** a free hand does one thing while the other holds the telephone, or with no telephone at all */
     moment({phone = false, keys, ease, prop:kind}) {
-      const free = 'right';
-      if (phone) B.ear({side:'left'});
+      const free = phone && earSide === 'right' ? 'left' : 'right';
+      if (phone) B.ear({});
       let thing = null;
       if (kind) thing = prop(kind);
       track(free, keys, ease);

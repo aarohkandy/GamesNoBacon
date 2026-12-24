@@ -6,7 +6,7 @@ import { CHANGES } from '../shared/changes.js'
 import { predictMotion } from './prediction.js'
 import { canTake } from '../shared/game.js'
 import { bestMate, watchEye } from './watch.js'
-import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.js'
+import { canShop, createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.js'
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
@@ -62,7 +62,7 @@ const input = createInput(canvas, ui, {
     connection.send({ type: 'call', round: game.round, site })
   },
   kit: () => {
-    if (player?.alive && game?.phase === 'buy') connection.send({ type: 'buy', id: ui.quickId })
+    if (player?.alive && game && canShop(game)) connection.send({ type: 'buy', id: ui.quickId })
   },
   fastForward: value => {
     if (game?.mode === 'solo' && game.phase === 'live' && !player?.alive) {

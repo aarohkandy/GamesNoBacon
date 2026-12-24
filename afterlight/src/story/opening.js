@@ -4,7 +4,6 @@ const go = (id, label, to, effect = {}) => ({ id, label, to, ...effect });
 const step = (id, label, to, effect = {}) => [go(id, label, to, effect)];
 const scene = (id, chapter, title, place, time, art, mood, lines, choices, options = {}) =>
   ({ id, chapter, title, place, time, art, mood, lines, choices, ...options });
-const played = s => s.flags.light === 'played';
 
 const POSTER = 'POSTER: DIRECTOR VOSS. STAY CALM.';
 const PAPER = 'NEWSPAPER: SHE OPENED THE GATE. 611 DROWNED.';
@@ -321,10 +320,10 @@ export const opening = [
     cue: 'phone', goal: 'Keep Teo’s hand off the gate wheel.',
     writing: ['CLOCK above the red wheel: 1:22', 'GAUGE: one start left, chalked'],
     stage: [
-      'open | medium:teo | teo: hook-tea-mug-on-gauge, nervous, >gauge | the mug spills each time the needle jumps',
+      'open | medium:teo | teo: look-at-gauge, nervous, >gauge | the mug spills each time the needle jumps',
       '0 | wide:teo | teo: reach-to-red-wheel, fear, >order',
       '1 | medium:teo | teo: reach-to-red-wheel, fear, >order | cut: his hand going to the red wheel',
-      '1 | cu:teo | teo: take-hand-back-from-red-wheel, grief, >phone | cut: held on his face until the player chooses',
+      'choice | cu:teo | teo: look-down, grief, >phone | cut: held on his face until the player chooses',
     ],
   }),
 

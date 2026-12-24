@@ -21,7 +21,7 @@ export function createSoundscape() {
   let people = new WeakMap(), fought = 0, threatened = 0, charging = false, gaveAt = 0, given = false, music = null
   const sliders = { ambience: 1, music: 1, voices: 1, effects: 1 }
   let hull = null, dripIn = 0, groanIn = 8 // the ship's own water and steel
-  let speech = null, pause = null, under = null, spokenUntil = 0, quietFrom = 0 // the ways the music gets out of the way
+  let speech = null, pause = null, under = null, banding = false, spokenUntil = 0, quietFrom = 0 // the ways the music gets out of the way
 
   const level = () => document.hidden ? 0 : volume
   function play(name) {
@@ -250,7 +250,9 @@ export function createSoundscape() {
       // At the great lamp the hands only play their notes.
       note: react,
       // The Relay Club band (plays/band.js) plays on this clock, under the volume slider; the score steps back for it.
-      band: () => ctx ? { ctx, out: mix, duck: on => under.gain.setTargetAtTime(on ? .05 : 1, ctx.currentTime, .5) } : null,
+      band: () => ctx ? { ctx, out: mix, duck: on => { banding = on; under.gain.setTargetAtTime(on ? .05 : 1, ctx.currentTime, .5) } } : null,
+      // (and a held hand is conducting then, not gathering: no flame hiss over the tune)
+      frame(light, dt) { sound.frame(banding ? { left: {}, right: {} } : light, dt) },
       // That burst stopped nobody: a dull thud, and the tune waits.
       miss() { if (space) score.miss().catch(warn) },
       // person() walks everyone, so sound.js's own footfall would double it.

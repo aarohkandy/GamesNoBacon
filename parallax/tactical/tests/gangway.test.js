@@ -13,7 +13,7 @@ function scene(camera = false) {
   const said = [], joins = [], earned = [], walkers = []
   const ctx = {
     camera, place: PLACES.find(p => p.id === 'port-meridian'), flash: {}, sound: {}, stage: null,
-    join: on => joins.push(on), end() {}, say: line => said.push(line.text), earn: text => earned.push(text), photo() {},
+    join: on => joins.push(on), end() {}, carried() {}, say: line => said.push(line.text), earn: text => earned.push(text), photo() {},
     meet() {
       const person = { group: { position: { y: 0 } }, speed: 0, x: 0, z: 0, move(x, z) { this.x = x; this.z = z } }
       walkers.push(person)

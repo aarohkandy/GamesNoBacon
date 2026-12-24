@@ -15,6 +15,9 @@ const STEPS = [
   { id: 'stay', text: 'Whatever breaks tonight stays broken for the rest of the week.' }
 ]
 
+// The wait alone is too short to read a plate in, so the first seconds of the round count too.
+const opening = state => state.phase === 'buy' || state.opening > 0
+
 export function createTutorial() {
   let burst = null, since = null, seen = new Set()
 
@@ -36,10 +39,10 @@ export function createTutorial() {
       case 'guard':
         if (state.device) since ??= state.round
         return since != null && (state.phase === 'end' || state.round > since)
-      // Each of these two is read between rounds and cleared when the next one starts.
+      // Each of these two is read between rounds and into the next one, then cleared.
       case 'tram':
       case 'stay':
-        if (state.phase !== 'buy') return since != null
+        if (!opening(state)) return since != null
         if (state.round > 1) since ??= state.round
         return false
     }
@@ -61,7 +64,7 @@ export function createTutorial() {
     }
     const visible = current.id === 'buy' ? state.phase === 'buy'
       : current.id === 'guard' ? state.phase === 'live' && !!state.device && me.alive
-      : between ? state.phase === 'buy' && state.round > 1
+      : between ? opening(state) && state.round > 1
       : me.alive && state.phase === 'live'
     return { step, text: visible ? typeof current.text === 'function' ? current.text() : current.text : null }
   }

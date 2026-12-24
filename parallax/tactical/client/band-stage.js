@@ -6,10 +6,10 @@ import { makeLantern } from './lamps.js'
 
 // From left to right as you see them, in the order of band-audio.js PARTS. turn: how far round from facing you.
 export const SEATS = [
-  { part: 'trumpet', x: 33.45, z: .35, turn: -.75, who: 'sil', lamp: [.55, .2] },
-  { part: 'piano', x: 32.55, z: 1.35, turn: -1.05, who: 'oda', lamp: [.5, -.2] },
-  { part: 'drum', x: 31.3, z: 1.5, turn: .1, who: 'teo', lamp: [-.62, .25] },
-  { part: 'bass', x: 30.5, z: .4, turn: .3, who: 'company_3', lamp: [-.48, .3] },
+  { part: 'trumpet', x: 32.95, z: .3, turn: .7, who: 'crew_4', lamp: [-.12, .62] },
+  { part: 'piano', x: 32.12, z: 1.6, turn: -1.05, who: 'oda', lamp: [-.15, .5] },
+  { part: 'drum', x: 31.12, z: 1.7, turn: .1, who: 'teo', lamp: [-.55, .55] },
+  { part: 'bass', x: 30.38, z: .4, turn: .25, who: 'company_3', lamp: [-.4, .55] },
 ]
 export const EYE = { x: 32, z: -4 }
 // who comes out of the doors when all four play: where each ends up
@@ -45,7 +45,7 @@ export function build(T, group, paint) {
   group.add(root)
   const mat = (colour, roughness, metalness = 0) => Object.assign(paint(colour, roughness), { metalness })
   const red = mat(0x6a1420, .32, .2), skin = mat(0xcfc3a4, .75), brass = mat(0xc89a3c, .28, .85), steel = mat(0x8b8e96, .35, .8)
-  const wood = mat(0x6e3a16, .34, .1), dark = mat(0x14100e, .45), ivory = mat(0xd8d0bc, .4)
+  const wood = mat(0x52240c, .38, .1), crate = mat(0x1e140d, .8), dark = mat(0x14100e, .45), ivory = mat(0xd8d0bc, .4)
   const add = (parent, geometry, material, x = 0, y = 0, z = 0) => {
     const mesh = new T.Mesh(geometry, material)
     mesh.position.set(x, y, z)
@@ -170,10 +170,10 @@ export function build(T, group, paint) {
     side.position.set(seat.x, 0, seat.z)
     side.rotation.y = Math.atan2(EYE.x - seat.x, EYE.z - seat.z)
     root.add(side)
-    add(side, new T.BoxGeometry(.28, .42, .28), wood, lx, .21, lz)
+    add(side, new T.BoxGeometry(.26, .24, .26), crate, lx, .12, lz)
     const lamp = i ? makeLantern() : glassBase
     lamp.scale.setScalar(1.35)
-    lamp.position.set(lx, .42 + .45, lz)
+    lamp.position.set(lx, .24 + .45, lz)
     const glass = /** @type {any} */ (lamp.children[1]).material = /** @type {any} */ (lamp.children[1]).material.clone()
     const wick = /** @type {any} */ (lamp.children[3]).material = /** @type {any} */ (lamp.children[3]).material.clone()
     side.add(lamp)
@@ -196,7 +196,11 @@ export function build(T, group, paint) {
   const pools = PARTY.map((_, i) => wash(2.8, 2.8, 31.6, .05 + i * .003, 2))
 
   let leaves = /** @type {any[]} */ ([]), curtain = /** @type {any} */ (null)
-  const dress = body => body.group.traverse(o => { if (o.isMesh) o.castShadow = false })
+  // (no tape, no tool: these are friends)
+  const dress = body => {
+    if (body.tool) body.group.remove(body.tool)
+    body.group.traverse(o => { if (/tape/.test(o.name)) o.visible = false; if (o.isMesh) o.castShadow = false })
+  }
   // All of them behind the loading screen: a body made in play held the picture.
   spot.lay = () => {
     if (!cast) return

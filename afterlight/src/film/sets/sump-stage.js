@@ -531,20 +531,17 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   ]);
 
   // ---------- Teo's talk (sump.js view): the dial with him behind it, the water, his hand on her red wheel ----------
-  const look = (p, q, at, fov, secs = 8) => ({ from: { p, at }, to: { p: q, at }, fov, secs, hold: true });
+  const look = (p, q, at, fov, extra) => ({ from: { p, at }, to: { p: q, at }, fov, secs: 8, hold: true, ...extra });
   const TALK = {
-    'little:open': look([1.86, 1.3, -.02], [1.8, 1.3, -.1], [1.38, 1.34, -.8], 31),
+    'little:open': look([1.86, 1.3, -.02], [1.8, 1.3, -.1], [1.38, 1.34, -.8], 31, { stand: { teo: [.72, -1.06, 1] } }),
     'little:0': look([2.9, 1.55, 1.25], [2.7, 1.5, 1.05], [-.2, .75, -2.2], 36),
-    'little:1': look([-2.55, 1.5, -.25], [-2.45, 1.47, -.33], [-1.5, 1.33, -.95], 30),
+    'little:1': look([-2.85, 1.53, -.02], [-2.72, 1.5, -.12], [-1.52, 1.34, -.95], 31),
+    'little:choice': look([-2.1, 1.56, .95], [-2.0, 1.55, .82], [-1.33, 1.47, -.58], 24, { face: true, stand: { teo: [-1.25, -.55, -.5] } }),
   };
 
   // the drop that falls from the mug when the needle jumps
   return {
-    /** the first note of each name only: the second on line 1 is left to the camera (his face) */
-    view(beat, node) {
-      const name = beat && node + ':' + beat.when;
-      return name && (beat.when !== 1 || beat.kind === 'medium') ? (globalThis.__talk ?? TALK)[name] ?? null : null;
-    },
+    view: (beat, node) => beat && TALK[node + ':' + beat.when] || null,
     setClock,
     choose,
     tick(t, needle) {

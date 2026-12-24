@@ -718,7 +718,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   // ---- the gangway, its two masts and chains, and the sparks off them ----
   let gangStep = null
   if (GANGWAY) {
-    const { long: L, width: W, up, down, along } = GANG, [hx, hy, hz] = GANG.hinge, yaw = Math.atan2(along[0], along[1])
+    const { long: L, width: W, up, along } = GANG, [hx, hy, hz] = GANG.hinge, yaw = Math.atan2(along[0], along[1])
     const side = [Math.cos(yaw), -Math.sin(yaw)], color = new T.Color(), up3 = new T.Vector3(0, 1, 0)
     // parts of one moving or still body, merged by material
     const body = (parent, name, make) => {
@@ -769,8 +769,8 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
     // The leaf: plates and treads above, ribs below (what you see while it hangs), rails, a striped lip.
     body(leaf, 'gangway', put => {
-      put('iron', box(W - .1, .09, L, 0, -.045, L/2), 0x6a625a)
-      for (let z = .3; z < L; z += .42) put('steel', box(W - .3, .045, .08, 0, .02, z), 0x9a948a)
+      put('iron', box(W - .1, .09, L, 0, -.045, L/2), 0x3e3a36)
+      for (let z = .3; z < L; z += .42) put('steel', box(W - .3, .045, .08, 0, .02, z), 0x6e695f)
       for (let z = .2; z < L; z += .98) put('paint', box(W + .06, .2, .14, 0, -.2, z), 0x8a5a2a)
       for (let z = .2, i = 0; z + .98 < L; z += .98, i++) put('paint', bar([(i % 2 ? 1 : -1)*(W/2 - .16), -.22, z], [(i % 2 ? -1 : 1)*(W/2 - .16), -.22, z + .98], .04, 5), 0x6a4422)
       for (const x of [-W/2, W/2]) {
@@ -848,7 +848,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
     // Sparks: short hot slivers that fall.
     const SPARKS = 90
-    const hot = new T.InstancedMesh(new T.BoxGeometry(.018, .018, .16), new T.MeshBasicMaterial({ color: new T.Color(7, 3.2, .9), fog: false }), SPARKS)
+    const hot = new T.InstancedMesh(new T.BoxGeometry(.035, .035, .24), new T.MeshBasicMaterial({ color: new T.Color(7, 3.2, .9), fog: false }), SPARKS)
     hot.name = 'gangway sparks'
     hot.frustumCulled = false
     hot.userData.skipDeckReflection = true
