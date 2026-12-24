@@ -82,7 +82,7 @@ export function flight(shot, eye, k, [length, drift], out) {
 // ---- Monday morning -------------------------------------------------------------------------------
 // Four photographs, cut together. t: when the shot is on; from → to and at → then move slowly.
 // sun: where the low sun stands for that picture, so that whoever it is of has it on the face.
-const WIDE = { t: 0, from: [2.6, 3.6, 2], to: [2.2, 3.4, -.5], at: [-.6, 5, -34], fov: 52, sun: [14, 30, 34] }
+const WIDE = { t: 0, from: [2.6, 4.2, -1.5], to: [2.2, 4, -4], at: [-.6, 5.2, -34], fov: 52, sun: [14, 30, 34] }
 const PASS = { t: 5, from: [-4.6, 1.5, 4.6], to: [-4.3, 1.55, 3.8], at: [.3, 2.1, -6], then: [.2, 2, -2], fov: 52, sun: [-12, 30, 34] }
 const UP = { t: 14.8, from: [3.1, 2.3, 21.7], to: [3.2, 4.4, 21.8], at: [-.8, 2.6, 10], then: [.4, 10, -30], fov: 52, sun: [10, 30, 34] }
 export const MORNING = {

@@ -262,6 +262,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     camera.layers.disable(2)
     frame()
   }
+  await materialsReady()   // the nights' late models, the hung lorry among them
   await warm()
   progress(1, 'ready')
   function aimCamera(view, dt, look, age) {

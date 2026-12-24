@@ -26,6 +26,16 @@ let playing = Promise.resolve()
 /** Resolved once nothing is on the air: the next spoken line waits for it, so no word is cut or talked over. */
 export const radioQuiet = () => playing
 
+// The radio speaks over a card only once the city's trouble has been reached: the scene 'recording' and every
+// scene after it in the story. Before that a card is the time and the place, and nothing else.
+export const TROUBLE_SCENE = 'recording'
+
+/** Whether `scene` is the trouble scene or comes after it, given the scene ids in story order. */
+export function troubleReached(order, scene) {
+  const at = order.indexOf(TROUBLE_SCENE)
+  return at >= 0 && order.indexOf(scene) >= at
+}
+
 /** The line for this hour, or nothing: after two, in a memory, or when all that fit have been heard. */
 export function pickRadio(time, place = '', visited = [], heard = read()) {
   const [hour, minute] = time.split(':').map(Number), now = minute

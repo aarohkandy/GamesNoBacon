@@ -185,6 +185,15 @@ export function createSpeech({ ctx, out, base, place, duck }) {
     duck(buffer.duration + 0.5)
   }
 
+  /** What the man beside you says about last night (remembers.js). */
+  async function remember(file) {
+    const buffer = await decode(file)
+    if (!buffer || closed) return
+    cut(call)
+    call = { ...start(buffer, out, 0.9, 0.05), urgent: 2 }
+    duck(buffer.duration + 0.5)
+  }
+
   /** Ahead of a Sunday match: its sentences are decoded before they are wanted. */
   function ready(prefix) {
     for (const file of Object.keys(manifest)) if (file.startsWith(prefix)) decode(file)
@@ -196,5 +205,5 @@ export function createSpeech({ ctx, out, base, place, duck }) {
     stopReading()
   }
 
-  return { load, say, quiet, letter, broadcast, ready, stopReading, dispose }
+  return { load, say, quiet, letter, broadcast, remember, ready, stopReading, dispose }
 }

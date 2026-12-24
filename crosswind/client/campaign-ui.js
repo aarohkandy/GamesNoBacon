@@ -256,6 +256,7 @@ export function createCampaign({ start, leave }) {
   }
 
   function finale(save) {
+    nameButton()   // the week is over: the title no longer offers to continue it
     const rows = save.changes.map(c => MATCHES[c.match].day + '. ' + ledgerLine({ ...c, change: c.id }))
     const nights = element('div', 'replays')
     nights.append(element('h3', '', 'Walk a night again'))

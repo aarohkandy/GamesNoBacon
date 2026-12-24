@@ -141,7 +141,7 @@ export const spire = [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
     '1 | cu:mara | mara: write-on-window-in-grease-pencil, worry, >window',
     '2 | insert:market | porter: brace-shutter-with-back, fear, >water',
-    '3 | cu:sil | sil: point-up, fear, >stairs | patients crowd the stairs',
+    '3 | cu:sil | sil: point-up, fear, >river | patients crowd the stairs',
   ] }),
 
   scene('orders', 'Who gives the order', '01:45', 'spire', 'machine', [

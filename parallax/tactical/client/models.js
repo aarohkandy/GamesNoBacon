@@ -304,7 +304,7 @@ export function createViewModel(camera, source) {
       if (lock && input.at) {
         const { yaw, pitch } = lock.aim
         const theirs = (1 - Math.tan(pitch) / (Math.cos(yaw) * Math.tan(36 * Math.PI / 180))) / 2
-        under = Math.max(0, Math.min(.84, theirs + .24) - input.at.y)
+        under = Math.max(0, Math.min(.84, theirs + .3) - input.at.y)
       }
       // (it stays down while the hit is watched)
       if (lock || hand.recoil > .7) hand.low = damp(hand.low, under, lock ? 11 : 5, step || 1)

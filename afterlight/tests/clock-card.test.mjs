@@ -1,10 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { timeLeft } from '../src/clock-card.js'
-import { pickRadio, radioLines } from '../src/clock-radio.js'
+import { pickRadio, radioLines, troubleReached } from '../src/clock-radio.js'
 import { dialogueId } from '../src/dialogue-id.js'
 import { voiceCatalog } from '../src/voice-catalog.js'
 import { nodes } from '../src/story/index.js'
+
+test('cards before the scene recording show the time and place only; later cards keep the radio', () => {
+  const order = nodes.map(node => node.id)
+  // the cards of the first scenes: the harbour radio would speak here at this hour, so the gate is what holds it back
+  for (const id of ['returns', 'notebook', 'postage', 'wick']) {
+    assert.equal(troubleReached(order, id), false, id)
+  }
+  assert.equal(troubleReached(order, 'recording'), true)
+  assert.equal(troubleReached(order, 'wake'), true)
+  assert.equal(troubleReached(order, 'no-such-scene'), false)
+  assert.equal(troubleReached(['returns', 'notebook'], 'notebook'), false, 'no recording scene, no radio')
+  const returns = nodes.find(node => node.id === 'returns')
+  assert.ok(pickRadio(returns.time, returns.place, []), 'the radio would have spoken on the returns card')
+  const wake = nodes.find(node => node.id === 'wake')
+  assert.ok(troubleReached(order, wake.id) && pickRadio(wake.time, wake.place, ['wick']), 'a later card still has one')
+})
 
 test('the card counts down to two and says nothing after it or in a memory', () => {
   assert.equal(timeLeft('01:14'), 'The sea wall breaks in 46 minutes')

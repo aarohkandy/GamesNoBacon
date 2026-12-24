@@ -1,7 +1,8 @@
 // Needle Lane, stop 2: the lamps go out. A closed fist is a torch: cloth, people and colour exist only where
 // it shines, and one of the shapes in it is a child. Men come on fast unseen and creep while you hold them in
 // the light; opening the fist throws. First one at a time, then two from two sides, then the child: she is warmed
-// by opening slowly, three times over, while more of them come. Light thrown at her passes by. Three blows and
+// by opening slowly, three times over, while more of them come. Once you have seen her, light thrown at her makes her
+// shrink back and go cold again by a step, and a second time she is off. Five blows and
 // they have what they came for: she runs, and the street stays dark.
 import { LINES } from '../places.js'
 import { setLampMask } from '../blackout-light.js'
@@ -11,9 +12,9 @@ export const at = { place: 'needle-lane', stop: 1 }
 const A = [-10, -14], B = [-12.7, -11.5], C = [-11.8, -13.8], CHILD = [-11, -12.4]
 // each wave comes a moment after the one before is down
 const ROUNDS = /** @type {number[][][][]} */ ([[[A], [B], [C]], [[A, B], [C, B], [A, B]]])
-const WARM = 3, BLOWS = 3
+const WARM = 3, BLOWS = 5
 // metres a second a man comes on unseen: one at a time, then two from two sides. In your light he creeps.
-const UNSEEN = [2.3, 2.8], SEEN = .25
+const UNSEEN = [1.3, 1.2], SEEN = .25
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {
@@ -27,7 +28,7 @@ export function create(ctx) {
   ctx.setLampDark(ctx.here.look)
 
   let t = 0, round = 1, since = 0, men = [], child = null, found = false, warned = -9
-  let torch = null, torched = 0, everTorched = false, seenFirst = false, told2 = false, leaving = 0, warmed = 0, sob = 0
+  let scares = 0, torch = null, torched = 0, everTorched = false, seenFirst = false, told2 = false, leaving = 0, warmed = 0, sob = 0
   let wave = 0, clear = 0, warmth = 0, gave = false, blows = 0, gone = false, idle = 0, send = 0
   const bring = (/** @type {number[]} */ [x, z]) => men.push(ctx.spawn('stripped', x, z))
 
@@ -38,6 +39,7 @@ export function create(ctx) {
     get child() { const c = child && find(child); return up(c) && !leaving ? c : null },
     get warmth() { return warmth },
     get blows() { return blows },
+    get scares() { return scares },
     // A slow opening at her warms her a third of the way; only the last one lights her.
     filter(e) {
       if (e.type !== 'give') return false
@@ -55,7 +57,7 @@ export function create(ctx) {
       }
       return warmth < WARM
     },
-    // His blow is the campaign's to answer; three of them and the night has gone against you here.
+    // His blow is the campaign's to answer; five of them and the night has gone against you here.
     hurt() {
       blows++
       return false
@@ -141,11 +143,19 @@ export function create(ctx) {
           sound.wake?.()
         }
       }
-      // Thrown light near her goes past her; she cries, and Iri says why.
+      // Thrown at her, and not at a man (up or just down) on her side: she cries, Iri says why, and if you had seen
+      // her it costs.
       for (const e of events) {
-        if (e.type === 'burst' && c && off(c, e.aim) < 12 && t - warned > 6) {
+        if (e.type === 'burst' && c && off(c, e.aim) < 12 && t - warned > 1.5 && crew.members().every(m => m.kind !== 'stripped' || off(m, e.aim) > off(c, e.aim))) {
           warned = t
-          if (!found) { found = true; ctx.say(LINES.n3) }
+          if (found) {
+            scares++
+            warmth = Math.max(0, warmth - 1)
+            c.jolt = .35
+            sound.muffle?.(.6)
+          }
+          found = true
+          ctx.say(LINES.n3)
           cry('cry', c)
         }
       }
@@ -162,7 +172,8 @@ export function create(ctx) {
         }
       } else if (!warmed && !leaving && since > 30) { leaving = since; ctx.say(LINES.n5) }
       // Beaten: the men go off with the lamps and she runs after the dark.
-      if (!gone && !warmed && (blows >= BLOWS || t > 68)) {
+      // (the camera sometimes reads a slow opening as a throw, so there she forgives one more)
+      if (!gone && !warmed && (blows >= BLOWS || scares >= (camera ? 3 : 2) || t > 68)) {
         gone = true
         ctx.say(leaving || round === 3 ? LINES.n5 : { who: 'Iri', text: "It's gone out. We'll have to leave it dark." })
         if (!leaving) leaving = since || .001

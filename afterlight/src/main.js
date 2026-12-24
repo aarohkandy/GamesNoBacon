@@ -117,7 +117,8 @@ film.card = until => {
   const history = game.history;
   if (!history.length) forgetRadio();
   const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;
-  return clockCard({time:game.node.time, place:game.node.place, until, visited:history.map(step => step.id),
+  return clockCard({time:game.node.time, place:game.node.place, scene:game.node.id, order:nodes.map(node => node.id),
+    until, visited:history.map(step => step.id),
     radio:sound.context && {context:sound.context, level,
       onStart:() => sound.setSpeaking(level > 0), onEnd:() => sound.setSpeaking(voice.speaking)},
     // what she has done, newest first, for a long wait
@@ -235,10 +236,10 @@ function actSound(kind, name) {
 }
 // The things done in the picture at this line, one after another; the story waits for them.
 function play(list, i = 0) {
-  const want = list[i], world = want && film.act(want);
+  const want = list[i], world = want && film.act(want, () => sound.cue(want.prop === 'sheet' || want.paper ? 'ink' : want.kind === 'turn' ? 'rotate' : 'close'));
   if (!world) return;
   // only shown: her hand does it while the line is said, and nothing waits for it
-  if (want.auto) { act = {ui:null, world}; sound.cue(want.prop === 'sheet' || want.paper ? 'ink' : want.kind === 'turn' ? 'rotate' : 'close'); return; }
+  if (want.auto) { act = {ui:null, world}; return; }
   const token = renderCount;
   clearTimeout(nextLine);
   let turned = 0;

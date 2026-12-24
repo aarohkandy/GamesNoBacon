@@ -35,7 +35,7 @@ print(f"RESULT {sys.argv[1]:6} {sys.argv[2].split('/')[-1][:-11]:18} picture {ra
       f"  throws {ev.count('burst')}  span {T['stats'].get('span')} {T['stats'].get('tracker')}", flush=True)
 PY
 # before and after by turns, one line as each finishes: a lost connection still leaves what was measured
-for c in $CLIPS; do
+for round in 1 2; do for c in $CLIPS; do
   node $H/trace.mjs --speed --app $B --videos $V/before --out $TMPDIR/before $c; python3 $TMPDIR/sum.py before $TMPDIR/before/$c.trace.json
   node $H/trace.mjs --speed --app $P --videos $V/after --out $TMPDIR/after $c; python3 $TMPDIR/sum.py after $TMPDIR/after/$c.trace.json
-done
+done; uptime; done

@@ -16,6 +16,8 @@ import { createRenderer, interpolate } from './render.js'
 import { createHitFX, bearingTo, killNotes, lastStanding, inChange, fallPose, FALL } from './hitfx.js'
 import { createCampaign } from './campaign-ui.js'
 import { story as shots } from './story.js'
+import { remark } from './remembers.js'
+import { night } from './nights.js'
 import { getReady, lookRound } from './prepare.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
@@ -461,6 +463,12 @@ function snapshot(state) {
   }
   ui.update(game, player, view)
   campaign.update(game, player)
+  // The man beside you says what hangs over the street, and who put it there.
+  const word = remark(game, player, campaign.active && night.key, shots.running, received)
+  if (word) {
+    audio.play('remember', word)
+    ui.radio(word.name, word.text)
+  }
 }
 
 function predict(me, control, dt, age) {

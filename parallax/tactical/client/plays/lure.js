@@ -21,7 +21,7 @@ const WALK = .45, DRAW = 30 * Math.PI / 180, FAST = 40 * Math.PI / 180, SHY = 1.
 const PATIENT = 48, ALONE = 64, END = 72
 // When they come and how many; where from (by whom he is after: all clear paths); how long he stands, how fast
 // he walks, first time and second.
-const WAVES = [[7, 1], [19, 2]], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [1.2, 1.4]
+const WAVES = [[7, 1], [19, 2]], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [1, 1.4]
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {

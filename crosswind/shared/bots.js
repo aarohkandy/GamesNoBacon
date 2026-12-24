@@ -1167,7 +1167,7 @@ export function botInput(game, p, dt) {
   if (b.cutAt && now - b.cutAt < .5 && !b.focus && game.device &&
       !visible(p.x, p.z, game.device.x, game.device.z, eye(p), .44)) b.goal = point(game.device)
   // Lamps: get off the avenue if caught on it, otherwise wait at its edge for the dark.
-  const lit = !urgent && !b.focus && !(game.device && p.team === 'b') && litGround(game)
+  const lit = !urgent && !sent && !b.focus && !(game.device && p.team === 'b') && litGround(game)
   if (lit && inZone(lit, p)) {
     b.shelter ??= nearestTo(navigation().anchors.filter(n => !inZone(lit, n)), p)
     b.goal = b.shelter

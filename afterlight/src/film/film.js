@@ -138,6 +138,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const talk = {who:'', before:''};
   // the script's shots for the line being said (shots.js planShots), and whether a verb has hold of the picture
   let reel = null, acting = false;
+  // a thing that is only shown, waiting while the line's own shot is seen (act() below)
+  let later = /** @type {any} */ (null);
   let carried = inFrame(), squeeze = null, flare = null;
   let unseen = []; // taken out of this picture by the camera (camera.js unbehead); they are still there
   // a piece of the night (src/night) holds the camera: {set, p, look, fov, from, t, secs}. stays: its things, until the next scene
@@ -634,7 +636,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
     time += dt;
     rig.advance(dt);
     // the script's next shot of this line, when its time comes (never over a verb)
-    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at)) reel.shoot(reel.at + 1);
+    // A thing only shown: after its wait it is started, and ended after its two seconds (acts.js). The line's next
+    // shot waits for that: a cut under it would be given this shot's lens back when it went.
+    if (later && (later.set !== current || (later.wait -= dt) < -2)) later.end();
+    else if (later && !later.on && later.wait <= 0) later.start();
+    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at) && !later) reel.shoot(reel.at + 1);
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
@@ -837,6 +843,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       face = null;
       squeeze = flare = null;
       acts.clear();
+      later = null;
       reel = null;
       acting = false;
       const request = ++token;
@@ -996,8 +1003,18 @@ export function createFilm(host, {quality = 'high'} = {}) {
     shotKey:'',
     place:'',
     /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
-    act(want) {
+    act(want, shows) {
       if (dead || !current || walking || failed) return null;
+      // Only shown: it cuts in after 1.4 s of drawn time, done before camera.js gives up a very close face (3.5 s).
+      // Started at once it was the first picture of the line, and the line's own shot was not seen until it had gone.
+      // `shows` is told when it cuts in.
+      if (want.auto) {
+        let made = null;
+        const mine = later = {set:current, wait:1.4, on:false,
+          start() { mine.on = true; made = acts.start(mine.set, want); if (made) shows?.(); else mine.end(); },
+          end() { if (later === mine) later = null; made?.end(); }};
+        return {progress() {}, event() {}, free() {}, end:mine.end};
+      }
       const made = acts.start(current, want);
       if (!made) return made;
       // while something is being done with the hands, the camera stays with it
@@ -1030,6 +1047,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       face = null;
       squeeze = flare = null;
       acts.clear();
+      later = null;
       rig.dropEnding();
       host.querySelector(':scope > .world-loading.cover')?.remove();
       let black = false;
@@ -1328,7 +1346,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           tmp.y += place.above ?? .25;
           const away = tmp.distanceTo(position);
           tmp.project(camera);
-          const shown = !seen.has(place) && !place.board && away < 14 && tmp.z < 1 && Math.abs(tmp.x) < .95 && Math.abs(tmp.y) < .9;
+          const shown = !seen.has(place) && away < 14 && tmp.z < 1 && Math.abs(tmp.x) < .95 && Math.abs(tmp.y) < .9;
           ui.mark(i, shown ? {x:(tmp.x + 1) / 2 * canvas.clientWidth, y:canvas.offsetTop + (1 - tmp.y) / 2 * canvas.clientHeight} : null);
         });
         // one verb, standing beside the thing

@@ -3,7 +3,7 @@ import type { Landmark } from './tracking'
 import { FrameClock, type DeliveredFrame } from './camera-timing'
 
 const TARGET_FPS = 24
-const BODY_EVERY = 200 // the body, for leaning, is looked at five times a second
+const BODY_EVERY = 200 // the body (the hands' window in follow.ts, and leaning) is looked at five times a second
 const FRAME_TIMEOUT = 4000
 const INITIALIZATION_TIMEOUT = 60000 // a busy laptop loads the models slowly
 

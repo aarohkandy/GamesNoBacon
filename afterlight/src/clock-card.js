@@ -1,4 +1,4 @@
-import { cueRadio, pickRadio } from './clock-radio.js'
+import { cueRadio, pickRadio, troubleReached } from './clock-radio.js'
 
 // A film's title card between two places: black, the hour, the place. A new place is built behind it, so
 // whatever moves here is an opacity animation in clock-card.css, which the browser runs while the page is busy.
@@ -38,12 +38,14 @@ const wait = ms => new Promise(done => setTimeout(done, ms))
  * it has faded away. Give the building as a function, `until: () => build()`, and it is started only once the
  * screen is black; a promise that is already running is waited for as it is.
  * A long wait is met with what is true of this night: after 3 s the time left, after 9 s what she last did.
- * If the place is not ready after 1.5 s the harbour radio speaks over the card (clock-radio.js); the call does
- * not wait for it, radioQuiet() does.
- * @param {{time:string, place:string, did?:string[], visited?:string[], radio?:{context:AudioContext, level:number,
- *   onStart?:() => void, onEnd?:() => void}, until?:Promise<unknown>|(() => unknown)}} options
+ * If the place is not ready after 1.5 s the harbour radio speaks over the card (clock-radio.js), but only from the
+ * scene 'recording' on in the story (`order`, the scene ids in story order; `scene`, this card's scene). Before
+ * that the card is the time and the place only. The call does not wait for the radio, radioQuiet() does.
+ * @param {{time:string, place:string, scene?:string, order?:string[], did?:string[], visited?:string[],
+ *   radio?:{context:AudioContext, level:number, onStart?:() => void, onEnd?:() => void},
+ *   until?:Promise<unknown>|(() => unknown)}} options
  */
-export async function clockCard({time, place, did = [], visited = [], radio, until}) {
+export async function clockCard({time, place, scene, order = [], did = [], visited = [], radio, until}) {
   const card = document.createElement('div')
   card.className = 'clock-card'
   card.setAttribute('role', 'status')
@@ -58,7 +60,7 @@ export async function clockCard({time, place, did = [], visited = [], radio, unt
   const under = (cls, text) => text && foot.appendChild(Object.assign(document.createElement('p'), {className:cls, textContent:text}))
   under('cc-line', first)
   under('cc-line cc-next', second)
-  const line = radio && pickRadio(time, place, visited)
+  const line = radio && troubleReached(order, scene) && pickRadio(time, place, visited)
   let words = null
   if (line) {
     words = under('cc-radio', line.words)

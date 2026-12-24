@@ -476,19 +476,15 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       const x = -28.24 + u*2.3, fold = Math.sin(u*27 + Math.sin(u*9)*2.5)
       if (v < .45) return [x, 2.33 + .05*Math.sin(u*19 + v*17) + .04*fold*v - (u > .9 ? (u - .9)*.8 : 0), -9.3 + v/.45*1.82]
       const d = (v - .45)/.55, hem = .5 + .95*u*u + .34*Math.sin(u*12.5 + 1)*(.4 + u) - (u < .14 ? .42 : 0)
-      return [x + .11*d*Math.sin(u*31), 2.33 - d*(2.33 - hem), -7.48 + .12*d*(.5 + fold) + .06*Math.sin(d*7 + u*5)*d]
+      return [x + .11*d*Math.sin(u*31), 2.33 - d*(2.33 - hem), -7.5 + .07*d*(.5 + fold) + .04*Math.sin(d*7 + u*5)*d]
     }, 0x3a3428)
-    for (let i = 1; i < 12; i++) {
-      const u = i/12, hem = .5 + .95*u*u + .34*Math.sin(u*12.5 + 1)*(.4 + u) - (u < .14 ? .42 : 0)
-      set('steel', new T.TorusGeometry(.028, .009, 5, 10).translate(-28.24 + u*2.3 + .11*Math.sin(u*31), hem + .07, -7.48 + .12*(.5 + Math.sin(u*27 + Math.sin(u*9)*2.5)) + .06*Math.sin(7 + u*5) + .012), 0xb09a5a)
-    }
     cloth(14, 8, (u, v) => [-28.16 - .045*v*(1 + Math.sin(u*17)), 2.33 - v*(1.6 + .3*Math.sin(u*11)), -9.3 + u*1.82], 0x2e2a20)
-    run('wool', [[-27.55, .55, -7.27], [-27.45, 1.5, -7.33], [-27.5, 2.37, -7.47], [-27.55, 2.4, -9.3]], .028, 0x9a7a48)
-    run('wool', [[-26.3, 1.2, -7.3], [-26.4, 1.8, -7.33], [-26.35, 2.37, -7.47], [-26.3, 2.4, -9.3]], .028, 0x9a7a48)
+    run('wool', [[-27.55, .55, -7.27], [-27.45, 1.5, -7.38], [-27.5, 2.37, -7.47], [-27.55, 2.4, -9.3]], .028, 0x9a7a48)
+    run('wool', [[-26.3, 1.2, -7.3], [-26.4, 1.8, -7.38], [-26.35, 2.37, -7.47], [-26.3, 2.4, -9.3]], .028, 0x9a7a48)
 
     // Her spare blade, leant across the crates: the shape that says what this deck is for.
-    const lean = .86, root = [-27.8, .4, -7.24]
-    const place = g => g.rotateZ(lean).rotateY(.17).translate(...root)
+    const lean = .86, root = [-27.8, .4, -7.07]
+    const place = g => g.rotateZ(lean).rotateY(.02).translate(...root)
     const spare = blade().translate(-2.3, 0, 0).scale(.32, .25, .25).toNonIndexed()
     // Verdigris paint worn to bare metal along the leading edge, grime at the root, rust in blooms.
     const skin = spare.attributes.aSurf, paint = new Float32Array(skin.count*3), shade = new T.Color()
@@ -510,7 +506,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     }
     // A painted yellow tag tied near its tip, and the timber it stands on.
     set('paint', place(new T.BoxGeometry(.5, .16, .02).translate(2.55, -.1, .16)), 0x9a761c)
-    bx('wool', -27.85, .11, -7.07, .95, .22, .42, 0x6a4a2a, .2)
+    bx('wool', -27.85, .11, -6.98, .95, .22, .42, 0x6a4a2a, .2)
 
     // The watch board, propped where whoever came up last would see it.
     bx('wool', -24.9, .62, -7.46, 1.66, 1.1, .07, 0x3a2a1c, .06)

@@ -17,8 +17,9 @@ export const QUIET = 20
 export const NIGHT = Object.freeze({
   dark: 24, lit: 6, warn: 2, tramAt: 20, leave: 20, leaveReach: 4,
   // Fair play for the man in the seat: the least time from the first hit to his death, how long
-  // nobody may be in sight before the night sends someone, and how long that order stands.
-  grace: 1.2, dull: 8, order: 8,
+  // nobody may be in sight before the night sends someone, the least time between two parties,
+  // and how long an order line stands.
+  grace: 1.2, skin: 1, opening: 0, dull: 4, again: 5, order: 8,
   // When each sentence of the broadcast starts, as a share of the signal.
   sentences: [.04, .36, .68]
 })
@@ -306,8 +307,8 @@ function wide(g, p) {
   return { yaw: at + ((p.id + g.round) % 2 ? 1 : -1) * Math.atan2(1.2, d), pitch: Math.atan2(man.y + 1.5 - p.y - eyeHeight(p), d) }
 }
 
-// No dull stretch: with nobody in his sight and no order standing, a mate calls it and two of
-// the company come that way.
+// No dull stretch: with nobody in his sight for a while, a mate calls it and two of the company
+// come that way.
 function watch(g) {
   const man = leader(g)
   if (!man?.alive) {
@@ -322,10 +323,10 @@ function watch(g) {
   }
   // They keep coming to where he is now, not to where he was.
   if (g.hunt) Object.assign(g.hunt, { x: man.x, z: man.z })
-  if (contact || g.time < (g.order?.until ?? 0)) g.fair.quiet = Math.max(g.fair.quiet, g.time)
+  if (contact) g.fair.quiet = Math.max(g.fair.quiet, g.time)
   // A seat nobody has stirred from is left to itself: guards sent to it would walk into the
   // squad's guns and win the night for him.
-  else if (man.acted && g.time - g.fair.quiet >= NIGHT.dull) send(g, man)
+  else if (man.acted && g.time - g.fair.quiet >= NIGHT.dull && g.time - (g.hunt?.at ?? -NIGHT.again) >= NIGHT.again) send(g, man)
 }
 
 function send(g, man) {
@@ -597,6 +598,7 @@ function tag(g, p, target, head, pellets = 1) {
   // On a story night the man in the seat is never killed from full health by a body shot,
   // nor within a moment of the first hit.
   if (g.foeTeam && target === leader(g)) {
+    removed = Math.min(target.hp, Math.round((damage - shield) * NIGHT.skin))
     if (g.time - target.lastHurt > 3) target.hitAt = g.time
     if ((!head && target.hp >= 100) || g.time - target.hitAt < NIGHT.grace) removed = Math.min(removed, target.hp - 1)
   }
@@ -871,7 +873,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     g.remaining = g.live
     g.liveAt = g.time
     // Night one's opening hush is not a dull stretch.
-    g.fair.quiet = g.time + (g.round === 1 ? g.botWait : 0)
+    g.fair.quiet = g.time + (g.round === 1 && g.botWait ? g.botWait - NIGHT.dull : NIGHT.opening - NIGHT.dull)
     event(g, { type: 'start' })
   }
   if (g.phase === 'live') {

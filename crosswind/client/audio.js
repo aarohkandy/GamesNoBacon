@@ -590,6 +590,7 @@ export function createAudio(arena = 'cape') {
         return
       case 'say': return speech?.say({ ...opts, line: opts.line })
       case 'broadcast': return speech?.broadcast({ text: opts.text, cut: opts.cut })
+      case 'remember': return speech?.remember(opts.file)
       case 'letter': return speech?.letter({ line: opts.line, won: opts.won, settled: opts.settled })
       case 'hit': speech?.quiet(0.5); return landed(opts.head, opts.distance)
       case 'kill':

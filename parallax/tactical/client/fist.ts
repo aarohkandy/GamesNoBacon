@@ -69,7 +69,7 @@ export const FIST = {
   // give
   giveDeg: 10, giveRise: .30, giveWindow: 170,
   // both fists
-  joinDist: 1.7, joinGrace: 600, joinGap: 200,  // palms this many hand sizes apart or closer
+  joinDist: 1.7, joinGrace: 700, joinGap: 200,  // palms this many hand sizes apart or closer
   // Talking hands come together too: held this long (ms), and two hands flying out of one fist are both wide open
   // and much the same size (smallest over largest).
   joinMs: 1100, bigOpen: 1.7, bigSame: .6,
@@ -81,9 +81,9 @@ export const FIST = {
   // Lock and go: an open hand resting on something it can hit (options.targets) sends its light there by itself,
   // with no fast movement for the camera to catch. Closing the hand holds fire. Lengths are the player's own hand
   // sizes (wrist to knuckle), so it is the same near and far. lockMs 0 turns it off.
-  lockMs: 600, lockReach: .8, lockSpeed: .8,   // ms of rest · hand sizes from it · hand sizes a second still "resting"
+  lockMs: 650, lockReach: .8, lockSpeed: .8,   // ms of rest · hand sizes from it · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
-  lockOpen: 1.6, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  lockOpen: 1.55, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
   lockY: .8, lockLeave: .6,                  // palm height it may rest at · hand sizes it moves before it can fire again
   // lean, in shoulder widths
   leanOn: .28, leanOff: .18, leanStill: .15, leanDrift: 4, poseLost: 700,
