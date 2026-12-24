@@ -533,6 +533,11 @@ export function createFistDetector(options: FistOptions = {}) {
     const all = measured.filter(s => !measured.some(big => big !== s && s.S < cfg.twin * big.S &&
       Math.hypot(s.palm.x - big.palm.x, s.palm.y - big.palm.y) < 1.5 * big.S))
     const glimpses = (frame.seen ?? []).map(g => ({ x: g.x * aspect, y: g.y, S: g.size, fist: g.p[0], open: g.p[2], used: false }))
+    // a speck MediaPipe calls a hand and the net sees nothing at (a collar, a poster) must not take a hand's place
+    if (frame.seen) for (let i = all.length - 1; i >= 0; i--) {
+      const s = all[i]
+      if (s.S < cfg.armSize && !glimpses.some(g => Math.hypot(s.palm.x - g.x, s.palm.y - g.y) < 1.5 * g.S)) all.splice(i, 1)
+    }
     for (const g of glimpses) {
       // the same hand as one MediaPipe reports: it only speaks up when it is sure of a fist and that reading is not
       const same = all.find(s => Math.hypot(s.palm.x - g.x, s.palm.y - g.y) < 1.2 * Math.max(s.S, g.S))
@@ -799,7 +804,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   let dots: object[] | null = null
   const feed = (frame: Frame) => {
     const events = detector.push(frame)
-    dots?.push({ time: frame.time, hands: frame.hands, world: frame.world, width: frame.sourceWidth, height: frame.sourceHeight, events: events.map(e => e.type === 'burst' ? e.type + ':' + e.tier : e.type) })
+    dots?.push({ time: frame.time, hands: frame.hands, world: frame.world, seen: frame.seen, width: frame.sourceWidth, height: frame.sourceHeight, events: events.map(e => e.type === 'burst' ? e.type + ':' + e.tier : e.type) })
     queue.push(...events)
     for (const listener of listeners) listener(events)
   }

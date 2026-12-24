@@ -129,6 +129,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     buildArena(scene, quality)
     weather = buildScenery(scene, quality)
     configureCapeLighting(scene, overlay, key, hemi, renderer)
+    await materialsReady()
   }
   progress(.3, 'calling the squads')
   await humans
@@ -365,27 +366,15 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       group.position.set(p.x, p.y <= .001 && district ? district.streetHeight(p.x,p.z) : p.y, p.z)
       group.rotation.y = p.yaw
       avatar.update({
-        ...p, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        ...p, blow: shove, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
         // Through a scope a far player is a near one.
         range: camera.position.distanceTo(group.position) * camera.fov / baseFov,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)
-      stagger(group, p, shove)
       // Keep posing through overlaps so stepping apart resumes the current gait.
       if (avatar.clipsCamera(camera, view.team, eyeHeight(p))) group.visible = false
     }
-  }
-  // A hit man rocks away from the round and catches himself: 150 ms, seen across a street.
-  function stagger(group, p, shove) {
-    const t = shove ? (state.time - shove.at) / .15 : 1
-    const lean = p.alive && t < 1 ? Math.sin(Math.PI * t) * shove.size : 0
-    if (!lean && !group.userData.leaning) return
-    group.userData.leaning = !!lean
-    const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
-    group.rotation.order = 'YXZ'
-    group.rotation.x = lean ? (s * shove.dx + c * shove.dz) * lean : 0
-    group.rotation.z = lean ? -(c * shove.dx - s * shove.dz) * lean : 0
   }
   function draw(game, view, dt, look) {
     state.time += dt
@@ -455,8 +444,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   function hurt(from, strength) {
     Object.assign(blow, { t: 0, from, size: .035 + .018 * Math.min(1, strength * 2) })
   }
-  function shove(id, dx, dz, strength) {
-    shoves.set(id, { at: state.time, dx, dz, size: .1 + .16 * Math.min(1, strength * 2) })
+  // Which way the last round pushed each player: the people flinch, stagger and fall along it.
+  function shove(id, dx, dz) {
+    shoves.set(id, { dx, dz })
   }
   // Where a spot in the street falls on the glass, for the objective markers.
   const spot = new THREE.Vector3()

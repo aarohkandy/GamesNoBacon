@@ -68,21 +68,8 @@ export default async function lane(kit) {
   batch.model(models.wall_clock, { p: [.4, 1.9, END - 2.44], s: .9 });
   batch.model(models.painted_wooden_bench, { p: [-.52, .33, END - 1.75], r: [0, PI / 2, 0], s: .62 });
   batch.model(models.wicker_basket_01, { p: [-.5, .62, END - 1.55], s: .7 });
-  batch.model(models.rubber_boots, { p: [.45, .33, END - 1.35], r: [0, -.7, 0] });
+  batch.model(models.rubber_boots, { p: [.45, .33, END - 1.35], r: [0, -.7, 0], tint: 0x55524a });
   batch.model(models.painted_wooden_stool, { p: [.46, .33, END - 2.05] });
-  // two coats on pegs, hers still among them
-  for (const [x, w, tint] of [[-.42, .4, 0x4a5560], [-.08, .34, 0x6a4a38]]) {
-    const coat = new T.PlaneGeometry(w, .9, 10, 12);
-    const at = coat.attributes.position;
-    for (let i = 0; i < at.count; i++) {
-      const u = at.getX(i) / w, v = at.getY(i) / .9 + .5;
-      at.setXYZ(i, at.getX(i) * (.45 + .55 * Math.min(1, (1 - v) * 2.2)), at.getY(i), .07 * (1 - 4 * u * u) + .016 * Math.sin(u * 23 + v * 3) * (1 - v));
-    }
-    coat.computeVertexNormals();
-    kit.materials.coat ??= kit.pbr('coat', 'hessian_230', .3, { side: T.DoubleSide, roughness: 1, normal: .7 });
-    batch.add('coat', coat, { p: [x, 1.45, END - 2.4], tint });
-    batch.add('brass', cyl(.012, .012, .08, 8), { p: [x, 1.9, END - 2.42], r: [PI / 2, 0, 0] });
-  }
   // the lamp on the shelf is what lights the hall
   const shelfGlow = new T.PointLight(0xffb866, .9, 2.6, 2);
   shelfGlow.position.set(.54, 1.58, END - 2.2);

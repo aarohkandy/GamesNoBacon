@@ -1019,7 +1019,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const k = act.shown, come = api.motion ? smooth(act.age / .9) : 1;
     if (!act.offer && VIEWS[target]) {
       thing(set, target, spot);
-      from.copy(spot).add(tmp.set(...VIEWS[target]));
+      from.copy(spot).add(tmp.set(...(world === 'together' ? [0, .35, 2.7] : VIEWS[target])));
       camera.position.lerp(from, come);
       aimed.copy(lookAt.copy(spot)).sub(camera.position).normalize();
       camera.getWorldDirection(tmp);
@@ -1077,11 +1077,23 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (world === 'peel') set.data.peel?.(k);
     if (world === 'bell') set.data.pull?.(k);
     if (world === 'release') set.data.hold?.(k < 1 ? -.2 * k + Math.sin(time * 31) * .03 * k : null);
-    if (world === 'together') set.data.hold?.(-.5 - 2.4 * k);
+    if (world === 'together') { // the two of them take a side each
+      set.data.hold?.(-.5 - 2.4 * k);
+      const hub = set.anchor('wheel').p;
+      for (const [who, side] of [['oda', 1], ['ines', -1]]) {
+        const actor = set.actors[who];
+        if (!actor) continue;
+        actor.root.visible = true;
+        actor.root.position.set(hub.x + side * .72, set.floor, hub.z + .34);
+        actor.root.rotation.y = Math.atan2(-side * .72, -.34);
+        for (const [limb, up] of [['left', side * .2], ['right', -side * .2]])
+          actor.person?.reach(limb, tmp2.set(hub.x + side * .5, hub.y + up + side * .16 * k, hub.z + .08).clone(), come);
+      }
+    }
     act.at.copy(spot);
     // the hand stands a fixed size in the picture, on the line from the eye to the thing
     if (set.hand) {
-      set.hand.root.visible = !act.offer && !(act.done && act.age > act.done + .5);
+      set.hand.root.visible = !act.offer && world !== 'together' && !(act.done && act.age > act.done + .5);
       if (set.hand.root.visible) {
         const distance = camera.position.distanceTo(spot);
         const near = held || world === 'line' || world === 'plug' ? distance : Math.min(distance, .3 / (.62 * tan));
@@ -1097,6 +1109,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   function clearAct() {
     if (!act) return;
     const {set, fov} = act;
+    if (act.world === 'together') for (const actor of Object.values(set.actors)) for (const limb of ['left', 'right']) actor.person?.reach(limb, null);
     for (const sheet of Object.values(set.papers ?? {})) sheet.visible = false;
     if (set.hand) set.hand.root.visible = false;
     if (set.tackle) set.tackle.visible = false;

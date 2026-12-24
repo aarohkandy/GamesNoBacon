@@ -237,9 +237,9 @@ export function createImpact(scene, overlay) {
           const fade = Math.exp(-Math.max(0, age - .07) / .07) * (far >= reach ? .3 : 1)
           // where it meets the street it lies along the stones
           const low = w.y < .04
-          front.at.setXYZW(i, w.x, low ? .04 : w.y, w.z, power * fade * (.12 + .85 * d * d * d) * (low ? 1.6 : 1) / (1 + far * .05))
+          front.at.setXYZW(i, w.x, low ? .04 : w.y, w.z, power * fade * (.2 + 1.5 * d * d * d) * (low ? 1.6 : 1) / (1 + far * .05))
           const long = .06 + Math.min(.6, run * .05) * d * Math.max(0, 1 - age / .16)
-          front.tail.setXYZW(i, -v.x * long, low ? 0 : -v.y * long - .08, -v.z * long, (.004 + .007 * d * d) * Math.min(1, .35 + far * .14))
+          front.tail.setXYZW(i, -v.x * long, low ? 0 : -v.y * long - .08, -v.z * long, (.006 + .01 * d * d) * Math.min(1, .35 + far * .14))
         }
         front.at.needsUpdate = front.tail.needsUpdate = true
       }

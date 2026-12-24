@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { createLantern } from '../../lantern-model.js';
 
+/** @type {[string, RegExp][]} */
 const KINDS = [['lantern', /lantern/], ['paper', /paper|order|photo|letter|tag|notebook|page|ledger|chit|form|poster/],
   ['phone', /phone|handset|receiver|radio-handset/], ['mug', /mug|cup|tea/]];
 /** What a staging verb puts in a hand, or null. Verbs that only look at or touch a thing hold nothing. */

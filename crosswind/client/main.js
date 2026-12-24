@@ -246,7 +246,9 @@ function cue(e, view) {
     else if (e.id === myId && e.hit) landed({ ...e, kill: true })
   } else if (e.type === 'hit') {
     if (e.id === myId) renderer.hurt(Math.atan2(e.dx, e.dz) - view.yaw, e.strength)
-    else renderer.shove(e.id, e.dx, e.dz, e.strength)
+    else renderer.shove(e.id, e.dx, e.dz)
+  } else if (e.type === 'death') {
+    if (e.id !== myId) renderer.shove(e.id, e.dx, e.dz)
   } else if (e.type === 'planting' || e.type === 'cutting') {
     if (e.id !== myId) audio.play(e.type, spatial(view, e))
     else audio.play(e.type)

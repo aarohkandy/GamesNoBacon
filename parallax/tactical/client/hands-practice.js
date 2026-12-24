@@ -35,7 +35,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`)
 document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel" hidden></pre><div id="coach" role="status" hidden><small></small><span></span></div><canvas id="map" width="240" height="180"></canvas>
 <div class="dot" hidden></div><div class="dot" hidden></div><div id="timing" hidden></div>
-<button id="dots" hidden><b>Save my hand dots</b><br>Records 30 seconds of tracked points and times only, never the picture, to a file on this computer.</button>
+<button id="dots" hidden><b>Record my practice</b><br>Ten minutes of prompts. Saves tracked points and times only, never the picture, to a file on this computer. Stop any time.</button>
 <div id="start"><div><b>Sit an arm's length back (60 to 90 cm), with a lamp or window in front of you, hands at chest height or higher.</b><br>Close your fist: light gathers. Throw it open: it bursts.<br>Lift a flat palm by your face: shield. Both fists together, then open: the big one.<br>
 Your camera stays on this computer. Nothing is recorded or sent.</div>
 <button id="camera">Use my camera</button><button id="mouse">Use the mouse</button><div id="note" role="status"></div></div>`)
@@ -124,42 +124,51 @@ function guide(light, events, now) {
 }
 
 // Saving hand dots: the player is told what to do on a clock, so the file says what was meant even when
-// the tracker missed it. Points and times only.
-const PROMPTS = [['Get ready: show one hand', 3],
-  ...[1, 2, 3, 4, 5].map(n => [`Throw ${n} of 5: fist, hold, throw it open toward the screen`, 4]),
+// the tracker missed it. Points, times and what the rules made of them: never a picture. Nothing is kept
+// until the button is pressed; pressing it again (or ten minutes) stops and saves a file on this computer.
+const PROMPTS = [['Get ready: show one hand', 4],
+  ...['toward the screen', 'to the left', 'to the right', 'up', 'down'].flatMap(way =>
+    [1, 2, 3].map(n => [`Throw ${way} (${n} of 3): fist, hold, throw it open`, 3.5])),
+  ...['Left', 'Right'].flatMap(name => [1, 2, 3].map(n => [`${name} hand only (${n} of 3): fist, hold, throw`, 3.5])),
   ...[1, 2].map(n => [`Shield ${n} of 2: flat palm up, hold it still`, 3.5]),
-  ['Big one: both fists together, hold, throw both open', 6]]
+  ...[1, 2].map(n => [`Big one ${n} of 2: both fists together, hold, throw both open`, 6]),
+  ['REST, do not throw: talk with your hands', 20], ['REST, do not throw: scratch your face, rest your chin', 15],
+  ['REST, do not throw: type, drink, stretch', 15], ['REST, do not throw: wave, point, hold still fists', 15]]
+const LONGEST = 10 * 60 * 1000
 let take = null
-function startTake() {
+function toggleTake() {
   dotsButton.blur()
-  if (kind !== 'camera' || take) return
+  if (kind !== 'camera') return
+  if (take) return void saveTake()
   source.record()
-  take = { i: 0, until: performance.now() + Number(PROMPTS[0][1]) * 1000, marks: [{ t: performance.now(), prompt: PROMPTS[0][0] }] }
-  dotsButton.hidden = true
+  const now = performance.now()
+  take = { i: 0, started: now, until: now + Number(PROMPTS[0][1]) * 1000, marks: [{ t: now, prompt: PROMPTS[0][0] }] }
+  dotsButton.innerHTML = '<b>Stop and save</b><br>Recording numbers only.'
 }
-async function runTake(now) {
+function saveTake() {
+  const body = JSON.stringify({ marks: take.marks, timing: { ...source.stats }, screen: [innerWidth, innerHeight], frames: source.recorded() },
+    (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v)
+  take = null
+  dotsButton.innerHTML = DOTS_LABEL
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([body], { type: 'application/json' })), download: `hand-dots-${Date.now()}.json` })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  praiseUntil = performance.now() + 5000
+  say('Saved', `${link.download} is in your downloads folder. Numbers only.`)
+}
+function runTake(now) {
+  if (now - take.started >= LONGEST) return saveTake()
   if (now >= take.until) {
-    if (++take.i >= PROMPTS.length) {
-      const body = JSON.stringify({ marks: take.marks, timing: { ...source.stats }, screen: [innerWidth, innerHeight], frames: source.recorded() })
-      take = null
-      say('Saving', 'Writing your hand dots...')
-      praiseUntil = now + 5000
-      try {
-        const response = await fetch('/api/hand-dots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
-        if (!response.ok) throw new Error(String(response.status))
-        say('Saved', 'Your hand dots are saved. Thank you.')
-      } catch (error) {
-        say('Not saved', `The server did not take the file (${error.message}). Restart it and try again.`)
-        dotsButton.hidden = false
-      }
-      return
-    }
+    // round and round: the first prompt is only for the start
+    take.i = take.i + 1 < PROMPTS.length ? take.i + 1 : 1
     take.until = now + Number(PROMPTS[take.i][1]) * 1000
     take.marks.push({ t: now, prompt: PROMPTS[take.i][0] })
   }
-  say(`Recording points only  ·  ${Math.ceil((take.until - now) / 1000)}`, PROMPTS[take.i][0])
+  const left = Math.ceil((LONGEST - (now - take.started)) / 1000)
+  say(`Recording numbers only  ·  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`, PROMPTS[take.i][0])
 }
-dotsButton.addEventListener('click', startTake)
+const DOTS_LABEL = dotsButton.innerHTML
+dotsButton.addEventListener('click', toggleTake)
 
 // Too dark a picture is the commonest reason a hand is lost.
 const probe = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }).getContext('2d', { willReadFrequently: true })
@@ -188,6 +197,7 @@ function overrides(config) {
   }
 }
 function useMouse(why = '') {
+  take = null
   source?.dispose()
   source = createMouseSource()
   kind = 'mouse'

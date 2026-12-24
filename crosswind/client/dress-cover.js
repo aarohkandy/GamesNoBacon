@@ -40,7 +40,7 @@ function slump(source) {
 }
 // Instance tints over the scans: fresh, weathered, tarred and damp.
 const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
-const tarred = [0x8a8278, 0x6e675e, 0xa29684, 0x7a6a58, 0x948a7a]
+const tarred = [0xc4bcb0, 0xa89e92, 0xd8cab6, 0xb4a28c, 0xccc0ae]
 const pale = [0xffffff, 0xfff0d0, 0xe6dccb, 0xf4e6c8, 0xd8cdb8]
 
 function scans(group, items) {
