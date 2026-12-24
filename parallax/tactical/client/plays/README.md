@@ -20,7 +20,7 @@ export function create(ctx, at) { return { update, goal, ... } }
 | | |
 |---|---|
 | `update(dt, { events, light, crewEvents }) -> done` | every frame. `events` = all hand events, swallowed ones too (close, burst, give, shield). `light` = both hands now. `crewEvents` = what the crew did (stopped, struck, scared, lit, catch, hit, lamp-hit) |
-| `goal()` | the line on screen, what the HAND does, six words or fewer (today the headless test fails past five). `''` for none. Use `ctx.camera` to word it for the mouse |
+| `goal()` | the line on screen: an act from hand-help.js ACTS, `words(act, ctx.camera)` — what to do and what for, one plain sentence of nine words or fewer. `''` for none |
 | `filter(event) -> true` | swallow a hand event: it then does nothing (no throw, no give, no catch) |
 | `receiver(aim) -> boolean` | camera: may a slow opening GIVE at this aim? Return `undefined` to leave it to the crew |
 | `targets() -> [{x,y,z}]` | camera: everything a throw is meant for (a throw with nothing listed near it is judged more strictly). A resting open hand fires at it by itself unless `receiver` says true there |
@@ -60,7 +60,7 @@ Never dead-end, never punish somebody for doing what the screen said.
 | `aimDir(aim) -> {x,y,z}` | a hand aim as a world direction |
 | `setLampMask(mask?)`, `setLampDark(point)` | the street lamps (no argument = woken). setLampDark does nothing until the lamp team lands it |
 | `windows(n)` | wake n windows in front of you |
-| `earn(text)` | this place's third window: `earn('Window earned. You ...')` |
+| `earn(text)` | this place's third window: `earn('You ...: a window wakes.')` |
 | `keep(name)` | they will be on the pier: pia aurel sena toma neri marek lio osei. A finished deed keeps the place's person; a situation that drops the deed must call this itself |
 | `crouch(metres)` | lower the eye; `crouch(0)` stands (done for you when you finish) |
 | `photo(worth)` | keep this frame for the album |

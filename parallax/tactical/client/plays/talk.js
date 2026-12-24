@@ -195,7 +195,7 @@ export function create(ctx) {
             ctx.sound?.wake?.()
             ctx.setLampMask()
             ctx.windows(6)
-            ctx.earn('Window earned. You answered him.')
+            ctx.earn('You answered him: a window wakes.')
             ctx.say(PLACES.find(p => p.id === 'north-quay').deed.answer)
             if (answered === CALLS.length) ctx.keep('sena')
             ctx.photo(3.5)
@@ -220,7 +220,7 @@ export function create(ctx) {
     },
     goal() {
       if (over >= 0) return ''
-      return words('lamp', ctx.camera)
+      return words('answer', ctx.camera)
     },
     dispose() {
       for (const { mesh } of lights) {

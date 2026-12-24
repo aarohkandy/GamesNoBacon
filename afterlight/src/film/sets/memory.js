@@ -315,7 +315,7 @@ export default async function memory(kit) {
   let since = null, held = null, pulled = 0, swing = 0, extra = 0, flooded = null;
   let turned = 0, woken = false; // STREET: how far the water has come, and whether the bell has been answered
   const anchorY = hers.y;
-  /** STREET: the outside at the wheel's height (0), or lying low as it did before the wheel (-TOWN[1]) */
+  /** STREET: the outside at the wheel's height (0), or lying low as it did before the wheel (below 0) */
   const sink = by => {
     outside.position.y = by;
     street.visible = by === 0;
@@ -342,7 +342,7 @@ export default async function memory(kit) {
     calm(line) {
       if (!STREET) return;
       if (line < 4) { turned = 0; woken = false; }
-      sink(line < 3 ? -TOWN[1] : 0);
+      sink(line < 3 ? -4.6 : 0);
       this.anchors.street.p[1] = anchorY + outside.position.y;
     },
     /** the window lights full, on the water */

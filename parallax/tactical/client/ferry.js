@@ -77,8 +77,8 @@ export function createFerry({ miss, launch, land, answer, end, sound = _stage =>
     line(camera) {
       if (flown >= 0) return ''
       // said of the palm where hands play; the mouse's line names its button, never a hand
-      if (k > 0) return camera ? words('again', true) : words('keep', false)
-      return camera ? words('rest', true) : words('fist', false)
+      if (k > 0) return words('ferryKeep', camera)
+      return words('ferry', camera)
     },
     update(dt, light) {
       if (flown < 0) {

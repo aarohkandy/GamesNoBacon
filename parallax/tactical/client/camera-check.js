@@ -40,7 +40,7 @@ const WORDS = {
   ready: ['Yes, that.', ''],
   skipped: ['Carry on.', 'Lift your hands whenever you are ready.'],
   find: [words('raise', true), ''],
-  palm: [words('rest', true), ''],
+  palm: [words('onLamp', true), ''],
   denied: ['Allow the camera.', 'Click the camera icon in the address bar, then reload.'],
   mac: ['Let your browser see.', 'System Settings, Privacy & Security, Camera: switch your browser on.'],
   windows: ['Let your browser see.', 'Windows Settings, Privacy, Camera: switch your browser on.'],

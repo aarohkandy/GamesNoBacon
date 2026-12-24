@@ -47,7 +47,7 @@ export function create(ctx) {
     ctx.setLampMask()
     if (yours) {
       for (const id of ids) ctx.crew.ember?.(id)
-      ctx.earn('Window earned. You lit it.')
+      ctx.earn('Your lamp woke a window in town.')
       ctx.windows(7)
       ctx.sound.wake?.()
       ctx.say(ctx.place.deed.answer)

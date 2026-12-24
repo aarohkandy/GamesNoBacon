@@ -13,6 +13,7 @@ import { textured } from './blackout-textures.js'
 import { loadDeckCast, createReunion, LINE_AT } from './close-up.js'
 import { visible } from '../shared/physics.js'
 import { ENDING, OSEI } from './places.js'
+import { words } from './hand-help.js'
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 const ease = t => smoothstep(clamp(t, 0, 1), 0, 1)
@@ -216,20 +217,9 @@ function createPrompt() {
     remove: () => node.remove()
   }
 }
-const WORDS = {
-  mouse: {
-    ready: 'Hold the button and Space', one: 'Both: button and Space', holding: 'Hold it\u2026',
-    open: 'Now let go, or press E', opening: 'Gently\u2026',
-    wait: 'The lamp is waiting for both your hands', waitOpen: 'Let go. Give it to her.'
-  },
-  hands: {
-    ready: 'Close both hands, and hold them', one: 'Both hands', holding: 'Hold it\u2026',
-    open: 'Now open your hands', opening: 'Gently\u2026',
-    wait: 'The lamp is waiting for both your hands', waitOpen: 'Open your hands to her'
-  }
-}
-// Seconds of both fists closed before letting go opens the lamp, and before it is full.
-const ENOUGH = 1, FULL = 3
+// Both hands up fill the lamp. Lowered once it has enough, it opens narrow and warm; held on, it opens wide. No fist
+// and no squeeze is asked. LAPSE: a hand the camera loses for a moment is not a hand put down. Seconds.
+const ENOUGH = 1, WIDE_AT = 2.5, LAPSE = .5
 // The Morrow's way in, [seconds after the lamp opens, x, z, heading]: a light out past the harbour mouth, head on,
 // then she swings her whole side to the pier head and lies there, every window toward you.
 export const DOCK = Object.freeze({ x: -8.5, z: -12.5 })
@@ -574,8 +564,8 @@ export function createEnding(stage, { save, say }) {
     harbour.sunrise?.(k)
   }
   let t = 0, phase = 'arrive', held = 0, open = 0, choice = null, since = 0, said = {}, holding = 0
-  // When both fists were last closed; seconds without getting further; seconds with both hands put down.
-  let closedAt = -9, stall = 0, down = 0, level = 0, lastAim = 0, camera = false, boarded = false
+  // When both hands were last up; seconds without getting further; seconds with both hands put down.
+  let upAt = -9, stall = 0, down = 0, level = 0, lastAim = 0, camera = false, boarded = false
   const pose = { x: 0, y: 1.55, z: Z + 11, yaw: 0, pitch: 0, roll: 0 }
   const white = new THREE.Color(1.04, 1.1, 1.16), warm = new THREE.Color(1.08, .78, .5), tint = new THREE.Color(1, 1, 1)
   const lens = new THREE.Vector3(LAMP.x, LAMP.y, LAMP.z), toHands = new THREE.Vector3(), struck = new THREE.Vector3()
@@ -591,18 +581,13 @@ export function createEnding(stage, { save, say }) {
   const mix = (a, b, k) => { for (const key of Object.keys(a)) pose[key] = lerp(a[key], b[key], k) }
   const eye = new THREE.Vector3()
 
-  // What the two hands are doing this frame.
+  // What the two hands are doing this frame. Up: holding light, or raised as a shield.
   function hands(events, light) {
     const { left, right } = light
     camera ||= !left.present || !right.present || !!(left.landmarks || right.landmarks)
-    const fists = left.charge > 0 && right.charge > 0
-    if (fists) closedAt = t
-    const burst = events.find(e => e.type === 'burst')
-    let give = 0
-    for (const e of events) if (e.type === 'give') give = Math.max(give, e.open)
-    // Camera hands that are simply open again count as let go, gently.
-    const apart = camera && !burst && !give && left.present && right.present && !left.charge && !right.charge && left.open > .8 && right.open > .8
-    return { fists, burst, give, apart }
+    const both = [left, right].every(h => h.charge > 0 || h.shield)
+    if (both) upAt = t
+    return { both, burst: events.find(e => e.type === 'burst') }
   }
   // A light thrown at the harbour: it flies, and the water, the house fronts and the ring answer at once.
   function throwIt(burst) {
@@ -612,13 +597,8 @@ export function createEnding(stage, { save, say }) {
   }
   function ask() {
     if (!prompt) return
-    const words = WORDS[camera ? 'hands' : 'mouse']
-    if (phase === 'join') {
-      if (since < .8) prompt.show('')
-      else prompt.show(t - closedAt < .1 ? words.holding : stall > 10 ? words.wait : words.ready, held / FULL)
-    } else if (phase === 'open') {
-      prompt.show(open > 0 ? words.opening : stall > 10 ? words.waitOpen : words.open, open > 0 ? open / .9 : 1)
-    } else prompt.show('')
+    const act = phase === 'open' ? 'lampKeep' : phase === 'join' && since >= .8 ? 'lamp' : ''
+    prompt.show(act && words(act, camera), held / WIDE_AT)
   }
 
   // Lamps go up: those at the front with their arms, the outlines behind them after.
@@ -671,38 +651,34 @@ export function createEnding(stage, { save, say }) {
     } else if (phase === 'join' || phase === 'open') {
       // The lamp waits as long as it takes. Nothing here moves on without the hands.
       const act = hands(events, light)
-      if (phase === 'join') {
-        once('ask', ENDING.ask)
-        held = act.fists ? Math.min(FULL, held + dt) : Math.max(0, held - dt * .12)
-        const letGo = held >= ENOUGH && t - closedAt < .7 && (act.burst || act.give > 0 || act.apart)
-        if (letGo || held >= FULL) next('open')
-        else if (act.burst) throwIt(act.burst)
+      once('ask', ENDING.ask)
+      const gone = t - upAt >= LAPSE
+      if (act.both) held += dt
+      // The longer they are up, the wider it will open: the words and the bar say so while it can still be chosen.
+      if (held >= WIDE_AT) choice = 'wide'
+      else if (held >= ENOUGH && gone) choice = 'narrow'
+      else if (held >= ENOUGH) phase = 'open'
+      else {
+        // Put down before it has enough, it drains away.
+        if (gone) held = Math.max(0, held - dt * .12)
+        if (act.burst && !act.both) throwIt(act.burst)
       }
-      if (phase === 'open') {
-        // Any letting go opens it: quickly, wide and bright; slowly, narrow and warm.
-        // (One hand thrown and one opened in the same breath is wide, unless you lean in to her: D.)
-        if (act.burst && !(act.give && light.lean > 0)) { choice = 'wide'; open = 1 }
-        else {
-          if (act.give) open = Math.max(open, act.give)
-          else if (act.apart) open = Math.min(1, open + dt / 1.5)
-          if (open >= .9) choice = 'narrow'
-        }
-        if (choice) {
-          harbour.flash(struck.copy(lens), choice === 'wide' ? 1.1 : .35)
-          next('come')
-        }
+      open = choice ? 1 : clamp((held - ENOUGH) / (WIDE_AT - ENOUGH), 0, 1)
+      if (choice) {
+        harbour.flash(struck.copy(lens), choice === 'wide' ? 1.1 : .35)
+        next('come')
       }
-      stall = act.fists || act.give > 0 || act.apart || choice ? 0 : stall + dt
+      stall = act.both || choice ? 0 : stall + dt
       // Both hands put down for minutes on end dims the night. It never wins it.
       const aim = light.left.aim.yaw + light.right.aim.yaw + light.left.aim.pitch
       const busy = events.length || light.left.charge || light.right.charge || light.left.shield || light.right.shield || Math.abs(aim - lastAim) > .03
       lastAim = aim
       down = busy ? 0 : down + dt
       dim = .6 * ease((down - 150) / 40)
-      camZ = phase === 'join' ? lerp(8.5, 4.6, ease(since / 4)) : lerp(4.6, 4, ease(open))
+      camZ = lerp(lerp(8.5, 4.6, ease(since / 4)), 4, ease(open))
       if (choice) camZ = 4
       pitch = .06
-      target = choice ? 1 : phase === 'open' ? .45 + open * .4 : held / FULL * .42
+      target = choice ? 1 : phase === 'open' ? .45 + open * .4 : held / ENOUGH * .42
       hint = choice ? 0 : ease((stall - 10) / 2)
     } else if (phase === 'come') {
       const k = since, wide = choice === 'wide'
@@ -780,7 +756,7 @@ export function createEnding(stage, { save, say }) {
       harbour.aim(on, Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint, docked)
       // Waiting, it breathes toward you, and its rings fill and empty.
       harbour.lamp(level + hint * (.05 + .04 * Math.sin(t * 2.2)), spreadOut, at * on)
-      harbour.fill(phase === 'join' ? Math.max(held / FULL, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)
+      harbour.fill(phase === 'join' ? Math.max(held / WIDE_AT, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)
       toHands.set(pose.x - Math.sin(pose.yaw) * .9, pose.y - .32, pose.z - Z - Math.cos(pose.yaw) * .9)
       harbour.reach(hint, lens, toHands)
       harbour.shipLit(.4 + .6 * ease(coming / 9))
@@ -802,7 +778,7 @@ export function createEnding(stage, { save, say }) {
     if (!boarded) homeward.update(dt, phase === 'come' ? since : 0, eye.set(pose.x, pose.y, pose.z))
     if (boarded) reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
     ask()
-    return { pose, light: shown, dim, done, phase, choice, ghost: hint > 0 && (phase === 'join' || phase === 'open') ? 'join' : null }
+    return { pose, light: shown, dim, done, phase, choice, ghost: hint > 0 && (phase === 'join' || phase === 'open') ? camera ? 'shield' : 'join' : null }
   }
   // Unlit and lowered: a palm asked to sit far under the screen (models.js puts it where `at` says).
   function lowered(light) {

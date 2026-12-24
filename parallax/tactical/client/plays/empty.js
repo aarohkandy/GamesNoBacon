@@ -137,7 +137,7 @@ export function create(ctx) {
     ctx.setLampMask()
     if (returned) {
       ctx.keep('pia')
-      ctx.earn('Window earned. You lit the lane.')
+      ctx.earn('You lit the lane: a window wakes.')
       ctx.windows(7)
       ball?.fill(Math.max(.8, returned / FILL))
       flare = 1
@@ -193,7 +193,7 @@ export function create(ctx) {
       return done > 4
     },
     goal() {
-      return done ? '' : words('atIt', ctx.camera)
+      return done ? '' : words('catchLamps', ctx.camera)
     },
     dispose() {
       ball?.dispose()

@@ -1,19 +1,19 @@
-// The lesson's picture: our own first-person hand (public/hands/, rendered from the model in the game) doing
-// the one thing asked, big and moving, on the side where the player's hand would be, with four words at most.
+// The lesson's picture: a plain person seen from the front (you, as your mirrored camera shows you) doing the one
+// thing asked, and what it does to the world. A throw and a block are told in two frames, before above and after
+// below, both always on show, so that one still picture explains them; the one being told moves.
 // The same card for the practice page, the camera check and the first lesson. It never decides that a step is
 // done: the caller does, and calls yes().
-import { missing, picture, words } from './hand-help.js'
+import { OPEN, missing, picture, words } from './hand-help.js'
 
 const HELP_AFTER = 5000, YES_FOR = 1400
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const ease = k => k * k * (3 - 2 * k)
 /** 0 before a, 1 after b */
 const span = (t, a, b) => ease(clamp((t - a) / (b - a)))
-const images = {}
-const image = name => images[name] ??= Object.assign(new Image(), { src: `/hands/${name}.webp` })
-
 /** Which drawing an act (hand-help.js ACTS) gets. */
-const SCENE = { raise: 'show', rest: 'lamp', atIt: 'lamp', atThem: 'man', open: 'man', shield: 'block' }
+const SCENE = { raise: 'show', onLamp: 'hold', rest: 'hold', atIt: 'lamp', atThem: 'man', shield: 'block' }
+// where a drawing jumps to when the player has done it: its pay-off
+const PAYOFF = { man: 2300, lamp: 2300, block: 2300, show: 900, hold: 2300 }
 
 function glow(pen, x, y, r, alpha, colour = '255,190,110') {
   if (alpha <= .005 || r <= 0) return
@@ -27,26 +27,65 @@ function glow(pen, x, y, r, alpha, colour = '255,190,110') {
   pen.globalCompositeOperation = 'source-over'
 }
 
-/** The hand with the middle of its palm at (x, y), h tall. mirror: the left one. */
-function hand(pen, x, y, h, mirror = false) {
-  const picture = image('palm')
-  if (!picture.complete || !picture.naturalWidth) return
-  const w = h * .8
+let openPath = null
+/** An open hand, fingers spread, its palm at (x, y), h tall. mirror: the thumb on the other side. */
+function hand(pen, x, y, h, mirror = false, alpha = 1) {
+  openPath ??= new Path2D(OPEN)
   pen.save()
   pen.translate(x, y)
-  if (mirror) pen.scale(-1, 1)
-  pen.drawImage(picture, -.45 * w, -.42 * h, w, h)
+  pen.scale((mirror ? -1 : 1) * h / 58, h / 58)
+  pen.translate(-25, -35)
+  pen.lineJoin = 'round'
+  pen.lineWidth = 2.4
+  pen.strokeStyle = '#4a2c1c'
+  pen.fillStyle = `rgba(248,206,168,${alpha})`
+  pen.stroke(openPath)
+  pen.fill(openPath)
   pen.restore()
 }
+
+/** You, from the front: head, body to `foot`, two arms. Each arm is [elbow x, y, hand x, y] from the shoulder on,
+ *  and its hand is open unless it hangs. */
+function person(pen, cx, left, right, foot = 204) {
+  pen.save()
+  pen.fillStyle = pen.strokeStyle = '#8796ba'
+  pen.lineCap = pen.lineJoin = 'round'
+  pen.beginPath()
+  pen.arc(cx, 58, 27, 0, 7)
+  pen.fill()
+  pen.beginPath()
+  pen.moveTo(cx - 40, 116)
+  pen.quadraticCurveTo(cx - 40, 90, cx - 12, 89)
+  pen.lineTo(cx + 12, 89)
+  pen.quadraticCurveTo(cx + 40, 90, cx + 40, 116)
+  pen.lineTo(cx + 30, foot)
+  pen.lineTo(cx - 30, foot)
+  pen.fill()
+  // a dark edge, so an arm in front of the body is still an arm
+  for (const [side, [ex, ey, hx, hy]] of /** @type {const} */ ([[-1, left], [1, right]])) {
+    for (const [colour, width] of /** @type {const} */ ([['#1a2236', 23], ['#8796ba', 17]])) {
+      pen.strokeStyle = colour
+      pen.lineWidth = width
+      pen.beginPath()
+      pen.moveTo(cx + side * 33, 104)
+      pen.lineTo(ex, ey)
+      pen.lineTo(hx, hy)
+      pen.stroke()
+    }
+  }
+  pen.restore()
+}
+/** Arm hanging at the side, or between it (up 0) and somewhere else (up 1). */
+const arm = (cx, side, up = 0, to = [0, 0, 0, 0]) => [cx + side * 50, 148, cx + side * 56, 190].map((v, i) => v + (to[i] - v) * up)
 
 /** A man coming at you, a crowbar raised over his head, his eyes on you. lit 0..1: struck by light, he reels back and
  *  covers them. Red, so he is nobody's neighbour. */
 function man(pen, x, y, s, lit) {
   pen.save()
   pen.translate(x, y + s)
-  pen.rotate(-.24 * lit)
+  pen.rotate(.45 * lit)
   pen.translate(0, -s)
-  pen.fillStyle = pen.strokeStyle = `rgb(${168 + 87 * lit},${78 + 140 * lit},${70 + 80 * lit})`
+  pen.fillStyle = pen.strokeStyle = `rgb(${168 + 80 * lit},${78 + 52 * lit},${70 + 20 * lit})`
   pen.lineCap = pen.lineJoin = 'round'
   pen.beginPath()
   pen.arc(0, -s * .72, s * .2, 0, 7)
@@ -103,103 +142,173 @@ function lantern(pen, x, y, s, lit) {
   pen.stroke()
 }
 
-/** Light leaving the palm for the target. k 0..1 along the way. */
-function bolt(pen, x0, y0, x1, y1, k) {
-  if (k <= 0 || k >= 1) return
-  const at = q => [x0 + (x1 - x0) * q, y0 + (y1 - y0) * q]
-  for (let i = 0; i < 7; i++) {
-    const [x, y] = at(clamp(k - i * .07))
-    glow(pen, x, y, 34 - i * 4, 1 - i * .13)
+/** A streak of light from (x0, y0) to its bright head at (x1, y1). */
+function streak(pen, x0, y0, x1, y1, width, colour) {
+  const g = pen.createLinearGradient(x0, y0, x1, y1)
+  g.addColorStop(0, `rgba(${colour},0)`)
+  g.addColorStop(1, `rgba(${colour},.95)`)
+  pen.strokeStyle = g
+  pen.lineCap = 'round'
+  pen.lineWidth = width
+  pen.beginPath()
+  pen.moveTo(x0, y0)
+  pen.lineTo(x1, y1)
+  pen.stroke()
+}
+
+/** Something breaking into light: rays and sparks round (x, y). */
+function burst(pen, x, y, r, alpha) {
+  if (alpha <= 0) return
+  glow(pen, x, y, r * 1.5, alpha * .7)
+  pen.strokeStyle = `rgba(255,232,180,${alpha})`
+  pen.lineCap = 'round'
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6 + .2, far = r * (i % 2 ? 1.25 : 1.65)
+    pen.lineWidth = i % 2 ? 3 : 5
+    pen.beginPath()
+    pen.moveTo(x + Math.cos(a) * r * .75, y + Math.sin(a) * r * .75)
+    pen.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far)
+    pen.stroke()
   }
 }
 
+/** The two frames: draw(0) is before, draw(1) after. The one not being told is quieter. */
+function frames(pen, told, draw) {
+  for (const i of [0, 1]) {
+    pen.save()
+    pen.translate(0, i * 216)
+    pen.beginPath()
+    pen.rect(0, 0, 400, 204)
+    pen.clip()
+    pen.globalAlpha = told === i ? 1 : .62
+    draw(i)
+    pen.restore()
+  }
+  // and then
+  pen.fillStyle = '#ffb765'
+  pen.fillRect(16, 209, 368, 2)
+  pen.beginPath()
+  pen.moveTo(182, 199)
+  pen.lineTo(218, 199)
+  pen.lineTo(200, 222)
+  pen.fill()
+}
+
+const CX = 86, PALM_UP = [CX + 62, 150, CX + 84, 106], AT_FACE = side => [CX + side * 62, 122, CX + side * 25, 62]
+
 /** Each scene, 400 x 420, t in seconds; loops. */
 const SCENES = {
-  // open palm on somebody: light gathers in it and leaves, again while it stays
+  // before: your open palm goes out at somebody and light gathers in it. after: it flies, and they reel
   palm(pen, t, target) {
-    const T = 3.2, k = t % T
-    const up = span(k, 0, .4) - span(k, 2.9, 3.2)
-    const x = 262, y = 430 - 145 * up
-    const charge = span(k, .4, .95) * (1 - span(k, 1.0, 1.1)) + span(k, 1.55, 2.05) * (1 - span(k, 2.1, 2.2))
-    const struck = Math.max(span(k, 1.3, 1.45) - span(k, 1.8, 2.05) * .5, span(k, 2.4, 2.55)) - span(k, 2.75, 3.1)
-    const tx = 100, ty = 105
-    if (target === 'lamp') lantern(pen, tx, ty, 52, clamp(struck))
-    else man(pen, tx, ty + 10, 74, clamp(struck))
-    // where the palm points
-    if (up > .9) {
-      pen.strokeStyle = `rgba(255,214,150,${.25 + .5 * charge})`
-      pen.lineWidth = 3
-      pen.setLineDash([2, 12])
+    const k = t % 4, told = k < 1.6 ? 0 : 1
+    frames(pen, told, i => {
+      const up = i || !told ? span(k, 0, .45) : 1
+      const [ex, ey, hx, hy] = arm(CX, 1, i ? 1 : up, PALM_UP)
+      const charge = i || told ? 1 : .35 + .65 * span(k, .35, 1.4)
+      // after: on its way, then there
+      const fly = i && told ? span(k, 1.7, 2.25) : 1, struck = i ? (told ? span(k, 2.2, 2.4) : 1) : 0
+      const tx = 318, ty = 100
+      person(pen, CX, arm(CX, -1), [ex, ey, hx, hy])
+      if (target === 'lamp') lantern(pen, tx, ty, 42, struck)
+      else man(pen, tx + 12 * struck, ty, 58, struck)
+      if (!i) glow(pen, hx, hy, 46 + 34 * charge, charge)
+      hand(pen, hx, hy, 66)
+      if (!i) {
+        glow(pen, hx, hy - 2, 30 * charge, charge * .95)
+        // specks drawn into the palm
+        for (let n = 0; n < 9; n++) {
+          const a = n * 2.4, q = 1 - (t * 1.4 + n * .137) % 1
+          glow(pen, hx + Math.cos(a) * (24 + 46 * q), hy + Math.sin(a) * (24 + 46 * q), 8, (1 - q) * charge)
+        }
+        return
+      }
+      const x = hx + 20 + (tx - hx - 24) * fly, y = hy + (ty - 14 - hy) * fly
+      glow(pen, hx, hy, 34, .55)
+      if (fly > 0) streak(pen, hx + 14, hy, x, y, 18, '255,200,120')
+      if (fly < 1) glow(pen, x, y, 34, 1)
+      burst(pen, tx - 4, ty - 14, 30, struck * (told ? 1 - .45 * span(k, 3, 3.9) : 1))
+    })
+  },
+  // before: they throw a lamp at you. after: both your hands are up in front of your face and it breaks on them
+  block(pen, t) {
+    const k = t % 4, told = k < 1.6 ? 0 : 1
+    frames(pen, told, i => {
+      const up = i ? (told ? span(k, 1.65, 2) : 1) : 0
+      man(pen, 326, 100, 56, 0)
+      person(pen, CX, arm(CX, -1, up, AT_FACE(-1)), arm(CX, 1, up, AT_FACE(1)))
+      for (const side of [-1, 1]) if (up > .5) {
+        const [, , hx, hy] = arm(CX, side, up, AT_FACE(side))
+        hand(pen, hx, hy, 74, side < 0)
+      }
+      // the lamp: coming from them, nearer and bigger all the time
+      const x = i ? 212 - 72 * (told ? span(k, 1.6, 2.15) : 1) : 232 - 70 * (told ? 1 : span(k, 0, 1.4))
+      const hit = i && (!told || k >= 2.15)
+      if (!hit) {
+        streak(pen, x + 84, 46, x + 8, 62, 16, '255,120,60')
+        glow(pen, x, 62, 44, .95, '255,120,60')
+        lantern(pen, x, 62, i ? 24 : 20, 1)
+      } else {
+        burst(pen, 136, 60, 36, told ? 1 - .35 * span(k, 3, 3.9) : 1)
+        for (let n = 0; n < 7; n++) {
+          const a = -1.2 + n * .4, far = 46 + 70 * (told ? span(k, 2.15, 2.9) : .7)
+          glow(pen, 136 + Math.cos(a) * far, 60 + Math.sin(a) * far, 10, .95, '255,140,70')
+        }
+      }
+    })
+  },
+  // you, in the camera's picture, lifting an open hand: it is seen, and lights
+  show(pen, t) {
+    const k = t % 3.2
+    const up = span(k, 0, .6) - span(k, 2.85, 3.2), seen = span(k, .65, .9) - span(k, 2.8, 3.05)
+    const colour = `rgb(${150 + 105 * seen},${166 + 36 * seen},${200 - 80 * seen})`
+    pen.strokeStyle = colour
+    pen.lineWidth = 6
+    pen.beginPath()
+    pen.roundRect(24, 44, 352, 330, 16)
+    pen.stroke()
+    pen.fillStyle = colour
+    pen.beginPath()
+    pen.arc(200, 24, 9, 0, 7)
+    pen.fill()
+    pen.save()
+    pen.beginPath()
+    pen.rect(27, 47, 346, 324)
+    pen.clip()
+    pen.translate(40, 50)
+    pen.scale(1.6, 1.6)
+    const [ex, ey, hx, hy] = arm(CX, 1, up, PALM_UP)
+    person(pen, CX, arm(CX, -1), [ex, ey, hx, hy])
+    glow(pen, hx, hy, 80, seen * .85)
+    hand(pen, hx, hy, 66)
+    pen.restore()
+  },
+  // your open palm ON the lamp in your own picture, at your chest: a ring fills round it and the lamp lights
+  hold(pen, t) {
+    const k = t % 4
+    const up = span(k, 0, .5), fill = span(k, .5, 2.2), lit = span(k, 2.15, 2.4)
+    pen.save()
+    pen.translate(-38, 34)
+    pen.scale(1.78, 1.78)
+    const [ex, ey, hx, hy] = arm(CX, 1, up, PALM_UP), [, , lx, ly] = PALM_UP
+    person(pen, CX, arm(CX, -1), [ex, ey, hx, hy], 230)
+    lantern(pen, lx, ly, 30, lit)
+    hand(pen, hx, hy, 70, false, .5)
+    glow(pen, lx, ly, 74, Math.max(fill * .45, lit))
+    for (const [colour, width, part] of /** @type {const} */ ([['rgba(10,8,6,.55)', 9, 1], ['#ffe6c4', 5.5, Math.max(.06, fill)]])) {
+      pen.strokeStyle = colour
+      pen.lineWidth = width
       pen.lineCap = 'round'
       pen.beginPath()
-      pen.moveTo(x - 38, y - 52)
-      pen.lineTo(tx + 34, ty + 42)
+      pen.arc(lx, ly, 47, -Math.PI / 2, -Math.PI / 2 + part * Math.PI * 2)
       pen.stroke()
-      pen.setLineDash([])
     }
-    glow(pen, x - 8, y - 14, 80 + 90 * charge, charge)
-    hand(pen, x, y, 390)
-    glow(pen, x - 6, y - 20, 46 * charge, charge * .5)
-    bolt(pen, x - 20, y - 40, tx, ty, span(k, 1.0, 1.4))
-    bolt(pen, x - 20, y - 40, tx, ty, span(k, 2.1, 2.5))
-    glow(pen, tx, ty, 110, clamp(struck) * .5)
-  },
-  // both hands up in front of your face: the lamp thrown at you breaks between them
-  block(pen, t) {
-    const T = 3, k = t % T
-    const up = span(k, 0, .5) - span(k, 2.6, 3)
-    const y = 440 - 175 * up
-    const fly = span(k, .1, 1.45), hit = k > 1.45 ? 1 - span(k, 1.45, 2.3) : 0
-    man(pen, 200, 76, 56, 0)
-    // the wall of light between the hands
-    if (up > .75) {
-      glow(pen, 200, y - 36, 130, .28 + .55 * hit)
-      pen.strokeStyle = `rgba(255,222,170,${.55 + .45 * hit})`
-      pen.lineWidth = 5
-      for (const r of [96, 96 + 70 * (1 - hit)]) {
-        pen.beginPath()
-        pen.ellipse(200, y - 30, r, r * .9, 0, 0, 7)
-        pen.stroke()
-        if (!hit) break
-      }
-    }
-    if (k > .1 && k <= 1.45) {
-      const x = 200 + Math.sin(fly * 3) * 16, fy = 66 + (y - 99) * fly
-      glow(pen, x, fy, 28 + 44 * fly, .9, '255,120,60')
-    }
-    hand(pen, 92, y, 330, true)
-    hand(pen, 308, y, 330)
-    for (let i = 0; hit && i < 16; i++) {
-      const a = i * 2.4, far = (1 - hit) * (90 + (i % 4) * 30)
-      glow(pen, 200 + Math.cos(a) * far, y - 40 + Math.sin(a) * far, 12, hit, '255,140,70')
-    }
-  },
-  // your open hand, into the camera's picture: it lights
-  show(pen, t) {
-    const T = 2.8, k = t % T
-    const up = span(k, 0, .6) - span(k, 2.45, 2.8), seen = span(k, .65, .9) - span(k, 2.4, 2.65)
-    pen.strokeStyle = `rgb(${150 + 105 * seen},${166 + 36 * seen},${200 - 80 * seen})`
-    pen.lineWidth = 5
-    pen.beginPath()
-    pen.roundRect(40, 34, 320, 240, 16)
-    pen.stroke()
-    pen.beginPath()
-    pen.moveTo(8, 300)
-    pen.lineTo(392, 300)
-    pen.stroke()
-    pen.fillStyle = seen > .5 ? '#ffc074' : '#96a6c8'
-    pen.beginPath()
-    pen.arc(200, 20, 8, 0, 7)
-    pen.fill()
-    const y = 430 - 250 * up
-    glow(pen, 190, y - 10, 160, seen * .8)
-    hand(pen, 200, y, 380)
+    pen.restore()
   }
 }
 
 const STYLE = `
 body:has(#story-pause:not([hidden])) .coach{display:none}
-.coach{position:fixed;z-index:97;bottom:clamp(14px,3vh,34px);width:clamp(260px,27vw,400px);display:grid;justify-items:center;gap:8px;text-align:center;font-family:Space,system-ui,sans-serif;color:#f4efe3;pointer-events:none}
+.coach{position:fixed;z-index:97;bottom:clamp(14px,3vh,34px);width:clamp(260px,min(31vw,52vh),460px);display:grid;justify-items:center;gap:8px;text-align:center;font-family:Space,system-ui,sans-serif;color:#f4efe3;pointer-events:none}
 .coach[hidden],.coach [hidden]{display:none!important}
 .coach.right{right:clamp(12px,2vw,36px)}
 .coach.left{left:clamp(12px,2vw,36px)}
@@ -259,7 +368,6 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
   if (onMouse) mouse.addEventListener('click', () => { mouse.blur(); onMouse() })
   let key = '', since = 0, yesUntil = 0, seen = false, drawing = ''
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text }
-  image('palm')
 
   const coach = {
     box,
@@ -301,7 +409,7 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
       if (box.hidden || now < yesUntil) return
       yesUntil = now + YES_FOR
       // the drawing jumps to the pay-off: the hit, the block, the hand lighting
-      since = now - ({ block: 1400, show: 900 }[drawing] ?? 1200)
+      since = now - (PAYOFF[drawing] ?? 0)
       key = ''
       box.classList.add('yes')
       put(title, 'Yes, that.')

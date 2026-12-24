@@ -132,7 +132,7 @@ export function create(ctx) {
         done = t
         ctx.say(broken > 2 ? LINES.o5 : LINES.o4)
         if (broken <= 2) { ctx.keep('aurel'); sound.wake?.() }
-        if (!broken) ctx.earn('Window earned. Not one pane broke.')
+        if (!broken) ctx.earn('No glass broke: a window wakes.')
         ctx.windows(Math.max(1, 5 - broken))
       }
 
@@ -171,7 +171,7 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      return words(emptied ? 'atThem' : 'shield', camera)
+      return words(emptied ? 'atThem' : 'glass', camera)
     },
     // The broken panes stay until you leave the place.
     dispose() {

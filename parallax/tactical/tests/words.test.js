@@ -7,13 +7,14 @@ import { collect } from '../../scripts/voice/lines.mjs'
 const KEYS = /\b(click|button|space|shift|escape|esc|press|key|keyboard|mouse|e)\b/i
 const POSES = /\b(hands?|fists?|palms?|fingers?)\b/i
 
-test('every act: one short line for hands and one for the mouse, each with its drawing', () => {
+test('every act: one short sentence for hands and one for the mouse, each with its drawing', () => {
   for (const act of Object.keys(ACTS)) {
     const camera = words(act, true), mouse = words(act, false)
     assert.ok(!KEYS.test(camera), `camera line names a button or key: ${camera}`)
     assert.ok(!POSES.test(mouse), `mouse line names a hand: ${mouse}`)
     for (const [line, hands] of [[camera, true], [mouse, false]]) {
-      assert.ok(line.split(' ').length <= 5, 'too long: ' + line)
+      assert.ok(line.split(' ').length <= 9, 'too long: ' + line)
+      assert.ok(!/\d/.test(line), 'a number: ' + line)
       assert.ok(actOf(line), line)
       const svg = picture(act, hands)
       assert.ok(svg.startsWith('<svg') && !svg.includes('undefined'), act)

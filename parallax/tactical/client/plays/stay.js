@@ -79,7 +79,7 @@ export function create(ctx) {
           stayed = t
           ctx.keep('lio')
           startFinale('flight-deck', ctx.sound)
-          ctx.earn('Window earned. You stayed with him.')
+          ctx.earn('You stayed with him: a window wakes.')
         } else if (t > asked + 2 + GOING) go(t)
       }
       if (ctx.beacon) ctx.beacon.position.set(LIO.x + .7, 1.3, LIO.z + 1)

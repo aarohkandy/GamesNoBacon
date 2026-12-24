@@ -80,6 +80,9 @@ describe('Osei’s two lamps, by camera hand', () => {
       run(.4, () => spot(side))           // passing over it
       run(1, () => [.5, .45])
       expect(save().osei).toBeNull()
+      run(1.4, () => spot(side))          // not yet: it cannot be taken back
+      run(1, () => [.5, .45])
+      expect(save().osei).toBeNull()
       run(3, () => spot(side))
       run(8)                              // the choice is written down once he has spoken
       expect(save().osei).toBe(side)

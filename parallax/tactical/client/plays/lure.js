@@ -199,7 +199,7 @@ export function create(ctx) {
         over = t
         if (brought === who.length) {
           ctx.say(LINES.c6)
-          ctx.earn('Window earned. You brought them in.')
+          ctx.earn('You brought them in: a window wakes.')
           ctx.windows(3)
           ctx.photo(3.5)
         }
@@ -213,8 +213,8 @@ export function create(ctx) {
     },
     goal() {
       if (over || alone) return ''
-      if (coming().length) return words('atThem', ctx.camera)
-      return words(shy ? 'slowly' : hands.right.on || hands.left.on ? 'keep' : 'rest', ctx.camera)
+      if (coming().length) return words('protect', ctx.camera)
+      return words(shy ? 'slowly' : hands.right.on || hands.left.on ? 'keep' : 'bring', ctx.camera)
     },
   }
   return play

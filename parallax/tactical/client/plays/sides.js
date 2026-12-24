@@ -10,7 +10,7 @@ export const at = { place: 'port-meridian', stop: 0 }
 
 // where the three lanterns stand, and where each comes from: the crowbars, and the two who sling
 const LANTERNS = [[18.6, .9], [20.8, 1], [22.2, 3]]
-const WALKERS = [[22.9, -1], [26.4, 0]]
+const WALKERS = [[22.9, -1], [26.4, 0]], FIRST = [21.25, -.27]
 const MEN = [[21.9, -1.5], [25.4, 2]]
 // [when, what, which]: bar = a crowbar from WALKERS[which] for the nearest lantern; lamp = MEN[which] slings one;
 // both = the two sling in the same instant; second = the other man steps out.
@@ -64,7 +64,7 @@ export function create(ctx) {
     crew.tune(m.id, { aim: [l.x, .45, l.z] })
     m.cool = 0
     swing = { side, wound: false, both }
-    speak('lamp', camera ? words('shield', true) : 'Lamp coming. Hold the right button. Keep it held.')
+    if (!camera) speak('lamp', 'Lamp coming. Hold the right button. Keep it held.')
   }
 
   const api = {
@@ -90,8 +90,9 @@ export function create(ctx) {
           for (const id of men) if (id !== null) crew.tune(id, { untouchable: false })
         }
         else if (what === 'bar') {
-          const [x, z] = WALKERS[which]
-          // the first one goes for the far-left lantern: that way brings him to 5 m, facing you
+          // The first one goes for the far-left lantern: that way brings him to 5 m, facing you. He starts as far
+          // from it as the others do from theirs, so he is no quicker and no slower.
+          const [x, z] = met.bar ? WALKERS[which] : FIRST
           walkers.push({ id: ctx.spawn('prybar', x, z, { now: true }), from: which, to: met.bar ? null : lanterns[0] })
           speak('bar', "Crowbars. Don't hurt them. Just make them look away.")
         } else sling(which, what === 'both')
@@ -161,7 +162,7 @@ export function create(ctx) {
           ctx.windows(left * 2)
           sound.wake?.()
         }
-        if (left === 3) ctx.earn('Window earned. All three lit.')
+        if (left === 3) ctx.earn('All three lamps stay lit: a window wakes.')
       }
       const near = api.walkers.length
       api.ghost = done ? undefined : flying.length && !met.stopped ? 'palm' : near && t < 12 || open && !near && !flying.length || idle > 10 ? 'open' : undefined
@@ -171,7 +172,7 @@ export function create(ctx) {
     goal() {
       if (done) return ''
       if (flying.length || swing) return words('shield', camera)
-      if (api.walkers.length || api.men.length) return words('atThem', camera)
+      if (api.walkers.length || api.men.length) return words('guard', camera)
       return 'Keep the three lamps lit.'
     },
     dispose() {

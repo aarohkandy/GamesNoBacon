@@ -133,13 +133,6 @@ const DEEDS = {
   'port-meridian': deed('carry',
     iri('Now carry it. Lamp to lamp. Do not let go.'), say('Osei', "That's her road lit. Bring it up.")),
 }
-const GOALS = {
-  'south-quay': 'Light the way along.', 'orchid-row': 'On to the Tea House.',
-  'needle-lane': 'Down to the cold foundry.', 'north-quay': 'Reach the harbour lamp.',
-  concourse: 'Make for the clock.', 'relay-club': 'On to the Relay Club.',
-  turbine: 'Find why the turbine stopped.', 'flight-deck': 'Cross the deck quietly.',
-  'port-meridian': 'Up to the great lamp.',
-}
 // Each place presses a little harder than the last: how quickly its crew move and swing (under 1 is quicker),
 // and how near they step out of the dark (under 1 is nearer). The flight deck is the breath before the end.
 // Tuned with thousands of headless nights: a newcomer finishes, a good player still gets hit.
@@ -148,7 +141,6 @@ const RUSH = [1, .9, .75, .85, .8, .75, .75, 1, .75]
 for (const [n, place] of PLACES.entries()) {
   place.pace = PACE[n]
   place.rush = RUSH[n]
-  place.goal = GOALS[place.id]
   place.deed = DEEDS[place.id]
   place.stops.forEach((s, i) => { s.after = AFTER[place.id][i] })
 }

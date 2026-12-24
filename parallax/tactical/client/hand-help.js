@@ -1,45 +1,50 @@
 // Plain help while playing: when the room is dark, the camera slow or the hands out of the picture, one
 // short line says what to do. It goes as soon as that is put right. createAdvice() is the rules alone.
 
-// ONE LANGUAGE for the controls. Every act has one short line for hands in front of the camera, one for the mouse,
-// and one small drawing of each. Nothing else in the game words a control: campaign.js and plays/ ask for an act,
-// ui.js draws it beside the line. Camera lines never name a button or a key; mouse lines never name a hand.
+// ONE LANGUAGE for the controls. Every act has one short sentence for hands in front of the camera, one for the
+// mouse, and one small drawing of each. Each says what to do and what for, to somebody who has never played; the
+// drawing shows the gesture, so no line names one. Nothing else in the game words a control: campaign.js and plays/
+// ask for an act, ui.js draws it beside the line. Camera lines never name a button or a key; mouse lines never a hand.
 /** @type {Record<string, [string, string, string, string]>} act -> [camera, mouse, hand drawing, mouse drawing] */
 export const ACTS = {
+  // the camera check and the practice page
   raise: ['Show your open hand.', 'Move the mouse.', 'open', 'move'],
-  fist: ['Reach to it.', 'Hold the left button.', 'rest', 'left'],
-  keep: ['Keep your hand there.', 'Keep the left button held.', 'rest', 'left'],
-  longer: ['Keep your hand there.', 'Hold the left button longer.', 'rest', 'left'],
-  open: ['Open your palm.', 'Click.', 'open', 'left click'],
-  loose: ['Open your palm.', 'Let go.', 'open', 'click'],
-  atThem: ['Open palm at them.', 'Click on them.', 'throw', 'left click'],
-  atIt: ['Open palm at it.', 'Click on it.', 'throw', 'left click'],
-  thrice: ['Palm at it. Hold.', 'Click on it three times.', 'throw', 'left click'],
-  again: ['Keep your palm there.', 'Click again and again.', 'throw', 'left click'],
-  long: ['Squeeze, then open.', 'Let go after holding long.', 'fist', 'left click'],
-  lamp: ['Palm at one lamp.', 'Click on one lamp.', 'throw', 'left click'],
-  shield: ['Both hands up. Block.', 'Hold the right button.', 'block', 'right'],
-  catch: ['Reach as it arrives.', 'Click as it arrives.', 'rest', 'left'],
-  give: ['Hold your hand out.', 'Press E.', 'rest', 'E'],
-  join: ['Squeeze a fist.', 'Hold left button and Space.', 'fist', 'left Space'],
-  both: ['Now open it.', 'Let go.', 'throw', 'click'],
-  rest: ['Hold your palm there.', 'Click on it.', 'rest', 'left click'],
-  lamps: ['Reach to each one.', 'Hold left button on each.', 'rest', 'left'],
-  bring: ['Reach to it.', 'Aim at the lamp.', 'rest', 'move'],
-  carry: ['Reach to it.', 'Hold Space.', 'rest', 'Space'],
-  drop: ['Lower your hand.', 'Let go of Space.', 'open', 'Space'],
-  other: ['Use your other hand.', 'Click on them.', 'throw', 'left click'],
-  otherSpace: ['Throw with your other hand.', 'Press Space.', 'throw', 'Space'],
-  alternate: ['One hand, then other.', 'Take turns: click, Space.', 'two', 'left Space'],
-  nowLeft: ['Now your left hand.', 'Press Space.', 'throw', 'Space'],
-  nowRight: ['Now your right hand.', 'Click.', 'throw', 'left click'],
-  slowly: ['Move your hand slowly.', 'Move the mouse slowly.', 'open', 'move'],
-  stay: ['Hand down: stay. Palm: go.', 'Do nothing: stay. Click: go.', 'throw', 'left click'],
-  talk0: ['Quick palm. Quick palm.', 'Click. Click.', 'throw', 'left click'],
-  talk1: ['Quick, then hold long.', 'Click, then hold long.', 'throw', 'left click'],
-  talk2: ['Two quick, one long.', 'Two clicks, one long.', 'throw', 'left click'],
-  talk3: ['Same hand as his lamp.', 'Left: Space. Right: click.', 'two', 'left Space'],
-  talk4: ['Same side, same length.', 'Same side, same length.', 'two', 'left click']
+  onLamp: ['Hold your hand on the lamp.', 'Click on the lamp.', 'rest', 'left click'],
+  // the night
+  hello: ['Lift your hand so Iri can see you.', 'Move the mouse so Iri can see you.', 'open', 'move'],
+  lock: ['Keep your hand still to send light.', 'Click to send your light.', 'rest', 'left click'],
+  atThem: ['Show your hand to stop the men.', 'Click on the men to stop them.', 'throw', 'left click'],
+  protect: ['Show your hand to stop that man.', 'Click that man before he reaches them.', 'throw', 'left click'],
+  guard: ['Show your hand to save the lanterns.', 'Click on the men to save the lanterns.', 'throw', 'left click'],
+  longer: ['Too weak: keep your hand there longer.', 'Too weak: hold the button longer.', 'rest', 'left'],
+  shield: ['Raise both hands to block the lamp.', 'Hold the right button to block the lamp.', 'block', 'right'],
+  glass: ['Raise both hands to save the glass.', 'Hold the right button to save the glass.', 'block', 'right'],
+  give: ['Hold your hand out to warm them.', 'Press E to warm them.', 'rest', 'E'],
+  givePia: ['Hold your hand out to light her tin.', 'Press E to light her tin.', 'rest', 'E'],
+  join: ['Close both hands to gather one big light.', 'Hold button and Space for one big light.', 'fist', 'left Space'],
+  both: ['Open both hands to stop all three.', 'Let go to stop all three.', 'throw', 'click'],
+  lamp: ['Hold up both hands. Longer wakes more windows.', 'Hold button and Space. Longer wakes more windows.', 'block', 'left Space'],
+  lampKeep: ['Keep your hands up to wake every window.', 'Keep holding to wake every window.', 'block', 'left Space'],
+  search: ['Move your hand to see in the dark.', 'Move the mouse to see in the dark.', 'open', 'move'],
+  warm: ['Hold your hand on her to warm her.', 'Keep clicking on her to warm her.', 'rest', 'left click'],
+  bring: ['Hold your hand on them to call them.', 'Hold the button on them to call them.', 'rest', 'left'],
+  keep: ['Keep your hand there, they are coming.', 'Keep holding the button, they are coming.', 'rest', 'left'],
+  slowly: ['Move your hand slowly or they hide.', 'Move the mouse slowly or they hide.', 'open', 'move'],
+  answer: ['Guide him in: show your hand to his lamps.', 'Guide him in: click the lamps he blinks.', 'throw', 'left click'],
+  choose: ['Osei wants your light: keep your hand on one.', 'Osei wants your light: click one lamp.', 'rest', 'left click'],
+  turbine: ['Start the turbine: show each blade your hand.', 'Start the turbine: click each passing blade.', 'throw', 'left click'],
+  sleeper: ['Hold your hand on a sleeper to warm them.', 'Click on a sleeper to warm them.', 'rest', 'left click'],
+  stay: ['Lower your hand to stay, raise it to go.', 'Wait to stay with Lio, or click to go.', 'throw', 'left click'],
+  catchLamps: ['Reach for their lamps to light the lane.', 'Click their lamps to light the lane.', 'rest', 'left'],
+  atIt: ['Light the road: show a lamp your hand.', 'Light the road: click on a dark lamp.', 'throw', 'left click'],
+  ferry: ['Hold your hand up to light the road.', 'Hold the left button to light the road.', 'rest', 'left'],
+  ferryKeep: ['Keep your hand there, the lamp is waking.', 'Keep holding, the ferry lamp is waking.', 'rest', 'left'],
+  // each place's own lamp
+  pilot: ['Hold your hand up to relight the foundry.', 'Keep clicking the lamp to relight the foundry.', 'throw', 'left click'],
+  read: ['Hold your hand on the lamp for Neri.', 'Click the lamp so Neri can read.', 'throw', 'left click'],
+  thrice: ['Hold your hand on the lamp to light it.', 'Click the lamp three times to light it.', 'throw', 'left click'],
+  catch: ['Reach for her lamp before it breaks.', 'Click her lamp before it breaks.', 'rest', 'left'],
+  lamps: ['Hold your hand on each lamp in turn.', 'Hold the button on each lamp in turn.', 'rest', 'left']
 }
 /** The line for an act. */
 export const words = (act, camera) => ACTS[act][camera ? 0 : 1]
@@ -52,14 +57,14 @@ export function missing(act, { seen = false, both = false, open = true, dark = f
   if (act === 'raise') return 'Hold it up and still.'
   if (!open) return 'Open your fingers wide.'
   if (act === 'give') return 'Hold it out toward her.'
-  return act === 'atThem' || act === 'open' ? 'Point your palm at him.' : 'Move your hand onto the lamp.'
+  return act === 'atThem' ? 'Point your hand at him.' : 'Move your hand onto the lamp.'
 }
 export const DARK = "It's dark. Turn on a lamp near you."
 /** The act a line on screen belongs to, or '' when it is not a control instruction. */
 export const actOf = text => Object.keys(ACTS).find(act => ACTS[act][0] === text || ACTS[act][1] === text) || ''
 
 // fingers wide apart
-const OPEN = 'M17 58c-2-6-9-10-13-18-2-4 3-6 5-3l5 5-4-24c-1-5 5-6 6-1l4 18V9c0-5 6-5 6 0v25l5-21c1-5 7-4 6 1l-4 23 7-11c3-4 8-1 5 3L34 46c0 7-3 9-4 12Z'
+export const OPEN = 'M17 58c-2-6-9-10-13-18-2-4 3-6 5-3l5 5-4-24c-1-5 5-6 6-1l4 18V9c0-5 6-5 6 0v25l5-21c1-5 7-4 6 1l-4 23 7-11c3-4 8-1 5 3L34 46c0 7-3 9-4 12Z'
 // four knuckles and the thumb laid across them
 const FIST = 'M8 40V24a4 4 0 0 1 8 0v8-12a4 4 0 0 1 8 0v12-13a4 4 0 0 1 8 0v13-10a4 4 0 0 1 8 0v20c0 10-6 16-15 16S8 50 8 40Zm0-3h17a5 5 0 0 1 0 10h-8'
 // a flat hand, fingers together, upright

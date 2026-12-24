@@ -156,7 +156,7 @@ export function lampGrid(lights, rooms, seen) {
           // The guard's edges, where this lamp stands behind him (worker-kit.js).
           #ifdef GUARD
             if (lampDetail < .5 || (material.roughness > .62 && metalnessFactor < .3))
-              reflectedLight.directDiffuse += lamp.color * guardRim(geometryNormal, lamp.direction, geometryViewDir);
+              reflectedLight.directDiffuse += guardLight(lamp.color, geometryNormal, lamp.direction, geometryViewDir);
           #endif
           #ifdef STANDARD
             if (lampWrap > 0.) {

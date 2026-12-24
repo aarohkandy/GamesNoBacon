@@ -24,17 +24,13 @@ const PHASES = ['arrive', 'behind', 'join', 'open', 'come', 'deck']
 const up = { ...idleHand(), present: true }
 const fist = { ...up, open: 0, charge: 1, joined: true }
 const burst = t => ({ type: 'burst', hand: 'right', tier: 'small', aim: { yaw: 0, pitch: 0 }, charge: 1, t })
-// Both fists for `hold` seconds at the lamp, then let go one way or the other.
-function player(how, hold = 1.5) {
-  let from = 0, at = 0
+// Both hands up for `hold` seconds at the lamp, then down.
+function player(hold, held = fist) {
+  let from = 0
   return (t, phase) => {
     if (phase !== 'join' && phase !== 'open') return { left: up, right: up }
     from ||= t
-    if (t < from + hold) return { left: fist, right: fist }
-    at ||= t
-    if (how === 'quick') return { left: up, right: up, events: t === at ? [burst(t)] : [] }
-    const open = Math.min(1, (t - at) / 1.2)
-    return { left: up, right: up, events: [{ type: 'give', hand: 'right', open, aim: up.aim, t }] }
+    return t < from + hold ? { left: held, right: held } : { left: up, right: up }
   }
 }
 
@@ -43,7 +39,8 @@ test('nobody touching anything: the lamp never lights itself, shows what it lack
     const early = run(hands, { seconds: 60 }), late = run(hands, { seconds: 400 })
     assert.deepEqual(late.seen, ['arrive', 'behind', 'join'])
     assert.ok(!late.done)
-    assert.equal(early.last.ghost, 'join')
+    // (hands out of sight read as the camera's, and it draws both hands up; the mouse's picture is its two buttons)
+    assert.ok(['join', 'shield'].includes(early.last.ghost), early.last.ghost)
     assert.equal(early.last.dim, 0)
     assert.ok(late.last.dim > .4 && late.last.dim < .7, late.last.dim)
   }
@@ -54,17 +51,19 @@ test('one fist, however long, is not two', () => {
   assert.equal(result.seen.at(-1), 'join')
 })
 
-test('any letting go opens the lamp: quick is wide, slow is narrow, and both reach her deck', () => {
-  for (const [how, choice] of [['quick', 'wide'], ['slow', 'narrow']]) for (const hold of [1.5, 8]) {
-    const result = run(player(how, hold))
-    assert.ok(result.done, how + ' stalled in ' + result.seen.at(-1))
-    // (A quick letting go before the lamp is full goes straight from the hold to her coming.)
+test('both hands up opens the lamp: lowered early is narrow, held on is wide, and both reach her deck', () => {
+  const shield = { ...up, shield: true }
+  for (const [hold, choice] of [[1.3, 'narrow'], [2, 'narrow'], [3, 'wide'], [60, 'wide']]) for (const how of [fist, shield]) {
+    const result = run(player(hold, how))
+    assert.ok(result.done, hold + ' stalled in ' + result.seen.at(-1))
     assert.deepEqual(result.seen.filter(p => p !== 'open'), PHASES.filter(p => p !== 'open'))
-    assert.equal(result.last.choice, choice, how + ' after ' + hold)
+    assert.equal(result.last.choice, choice, 'held ' + hold)
     // Everything the ending hid or changed is handed back.
     assert.equal(result.stage.children.length, 0)
     assert.equal(result.stage.background, null)
   }
+  // Put down before it has enough, it waits.
+  assert.equal(run(player(.6), { seconds: 60 }).seen.at(-1), 'join')
 })
 
 test('a throw at the harbour is answered and never scolded', () => {
@@ -116,7 +115,7 @@ test('she comes home where you can see her: broadside off the pier head, all of 
   const save = freshSave()
   for (const name of Object.keys(save.kept)) save.kept[name] = true
   const ending = createEnding(stage, { save, say: () => {} })
-  const set = stage.getObjectByName('the great lamp'), ship = stage.getObjectByName('Morrow'), play = player('slow')
+  const set = stage.getObjectByName('the great lamp'), ship = stage.getObjectByName('Morrow'), play = player(1.5)
   const dt = 1 / 20, way = []
   let s, t = 0, since = 0
   const lit = () => { let n = 0; set.traverse(o => { if (/** @type {any} */ (o).isPointLight) n++ }); return n }

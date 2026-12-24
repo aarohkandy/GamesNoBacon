@@ -2,8 +2,8 @@
 // any side. Each side has its own outline and one large thing no one on the other side wears.
 // A striker: dark flat cap, short jacket, kitbag or haversack, and RED: a fat muffler with its ends
 // down his chest and its corner down his back, a broad band on each arm. Nothing on him is pale.
-// A watchman: a long skirted coat, a lantern on his hip, and WHITE: a cover on his peaked cap,
-// cross-belts, a broad belt and gauntlets. Nothing on him is red.
+// A watchman: a long dark skirted coat, a lantern on his hip, a pale band on his peaked cap, one
+// narrow pale cross-belt and belt, and a paler face and hands. Nothing on him is red.
 // Each set is built once from that person's own standing pose. Whatever lies on the body takes the
 // body's skin weights, so it moves with him and nothing pokes through.
 import * as THREE from 'three'
@@ -63,19 +63,21 @@ const creased = `
   }`
 
 // The guard is picked out by his own surfaces, with no outline and no light of his own: a paler face
-// and hands, and a rim where a lamp that is really there stands behind him. `GUARD` is set on his
-// materials alone; lamp-grid.js calls guardRim for the street's lamps.
-const FACE = 1.9, HANDS = 1.4, RIM = 1.1
+// and hands, and a faint rim where a lamp that is really there stands behind him. `GUARD` is set on
+// his materials alone; lamp-grid.js calls guardLight for the street's lamps. The rim is capped for
+// each lamp: at more than this he read as a ghost with a white line round him.
+const FACE = 1.45, HANDS = 0.7, RIM = 0.22, RIM_MOST = 0.018
 const guardGlsl = `
   #ifdef GUARD
-    float guardRim(vec3 n, vec3 l, vec3 v) {
+    vec3 guardLight(vec3 colour, vec3 n, vec3 l, vec3 v) {
       float edge = 1.0 - saturate(dot(n, v));
-      return edge * edge * smoothstep(-0.3, 0.55, -dot(l, v)) * saturate(dot(n, l) + 0.6) * ${(RIM / Math.PI).toFixed(3)};
+      float rim = edge * edge * edge * smoothstep(0.0, 0.7, -dot(l, v)) * saturate(dot(n, l) + 0.4);
+      return min(colour * rim * ${(RIM / Math.PI).toFixed(3)}, vec3(${RIM_MOST.toFixed(3)}));
     }
     void RE_Direct_Guard(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
       // whatever lights him already (the people kit's skin has its own)
       RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-      reflectedLight.directDiffuse += directLight.color * guardRim(geometryNormal, directLight.direction, geometryViewDir);
+      reflectedLight.directDiffuse += guardLight(directLight.color, geometryNormal, directLight.direction, geometryViewDir);
     }
     #undef RE_Direct
     #define RE_Direct RE_Direct_Guard
@@ -598,8 +600,8 @@ function flatCap(head, colour, bind, slouch) {
   return [piece(crown, wool, bind), ...[...seams, button].map(g => piece(g, dark, bind)), piece(band, dark, bind), piece(brim, dark, bind)]
 }
 
-const WHITE = 0xe9e5d8, BRASS = 0xd9a843
-// Pipe clay and dye stand out further than work cloth: both are pieces drawn this much brighter.
+const PALE = 0xc9bf9f, BRASS = 0xd9a843
+// Dye stands out further than work cloth: dyed pieces are drawn this much brighter.
 const bright = () => 1.55
 const dyedStrikers = () => [0, -2, 0], dyedCompany = () => [0, -3, 0]
 // Where the band lies: the cap cut level, the cut's reach taken bearing by bearing.
@@ -639,30 +641,11 @@ function capBand(person) {
     reach[i] = Math.max(reach[i], Math.hypot(p.x - centre.x, p.z - centre.z))
   }
   const mean = reach.reduce((sum, r) => sum + r, 0) / reach.filter(Boolean).length
-  const ring = reach.map((r, i) => {
+  return reach.map((r, i) => {
     const a = i / 8 * Math.PI, near = (r || mean) + 0.004
     const point = V(centre.x + Math.sin(a) * near, 0, centre.z + Math.cos(a) * near)
     return point.setY(level(point))
   })
-  return { ring, level, centre, triangles }
-}
-
-// A white cover drawn over the crown of his own cap, wider than the cap and standing above it: the
-// Company's head is read before anything else of them.
-const COVER = { wide: 1.17, tall: 1.22 }
-function capCover({ level, centre, triangles }) {
-  const position = []
-  for (const t of triangles) {
-    if (t.reduce((sum, p) => sum + p.y - level(p), 0) < 0) continue
-    for (const p of t) {
-      const base = level(p), over = Math.max(0, p.y - base)
-      position.push(centre.x + (p.x - centre.x) * COVER.wide, base + over * COVER.tall + (over ? 0.006 : 0), centre.z + (p.z - centre.z) * COVER.wide)
-    }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  g.computeVertexNormals()
-  return g
 }
 // The skirt of a watchman's greatcoat, from the belt to mid-calf, flaring as it falls, and the
 // lantern that hangs outside it on his left hip.
@@ -735,7 +718,7 @@ function watchKit(person, bones, look) {
   const y = pelvis.y - 0.11, ring = Array.from({ length: around + 1 }, (_, i) => point(0, i / around * Math.PI * 2))
   const hook = Math.round(around * 0.82), hang = point((waist - y) / (waist - hem), hook / around * Math.PI * 2)
   const outward = V(hang.x - pelvis.x, 0, hang.z - pelvis.z).normalize()
-  const at = V(hang.x, y, hang.z).addScaledVector(outward, 0.072)
+  const at = V(hang.x, y, hang.z).addScaledVector(outward, 0.055)
   const brass = () => [0, 0, 1], glass = () => [1, 0, 0]
   // mud along the hem
   const soil = p => {
@@ -748,37 +731,33 @@ function watchKit(person, bones, look) {
     return shade * edge * (1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))
   }
   const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil))
-  // Pipe-clayed webbing over the dark greatcoat: a broad belt with a brass buckle.
+  // A pale webbing belt with a brass buckle over the dark greatcoat.
   const belt = ring.slice(0, around)
-  const strapping = [0.04, -0.036].map(lift => ring.map(p => {
+  const strapping = [0.022, -0.02].map(lift => ring.map(p => {
     const d = Math.hypot(p.x - pelvis.x, p.z - pelvis.z), x = (p.x - pelvis.x) / d, z = (p.z - pelvis.z) / d
     const r = Math.max(d, out(waist + Math.max(0, lift), x, z) + 0.022) + 0.008
     return V(pelvis.x + x * r, waist + lift, pelvis.z + z * r)
   }))
-  kit.push(piece(sheet(strapping), WHITE, hips, bright))
-  kit.push(piece(new THREE.BoxGeometry(0.056, 0.062, 0.012).translate(belt[0].x, belt[0].y, strapping[0][0].z - 0.006), BRASS, hips, undefined, brass))
-  // Two cross-belts from the shoulders to the belt, the same from behind: a white X on a dark man.
+  kit.push(piece(sheet(strapping), PALE, hips))
+  kit.push(piece(new THREE.BoxGeometry(0.052, 0.05, 0.012).translate(belt[0].x, belt[0].y, strapping[0][0].z - 0.006), BRASS, hips, undefined, brass))
+  // One narrow cross-belt from the right shoulder to the belt, the same from behind. It is all the
+  // pale there is on his body: two broad ones, gauntlets and a covered cap made a white figure.
   const nearest = closest(body)
-  for (const from of [1, -1]) for (const { side, path } of crossing(person, body, [], from)) {
-    // Laid on in three threads, each on the coat where it runs: a flat strap this broad sank into
-    // the chest and showed as four white patches. One belt stands a little proud of the other.
+  for (const { side, path } of crossing(person, body, [], 1)) {
+    // Laid on in three threads, each on the coat where it runs: a flat strap sank into the chest.
     const high = path.filter(p => p.y > waist), out = V(0, 0, side)
     const rows = high.map((p, i) => {
       const across = V().crossVectors(high[Math.min(i + 1, high.length - 1)].clone().sub(high[Math.max(i - 1, 0)]).setZ(0), out).normalize()
       return [-1, 0, 1].map(k => {
-        const q = p.clone().addScaledVector(across, k * 0.038)
+        const q = p.clone().addScaledVector(across, k * 0.026)
         if (i) q.z = onSkin(body, [], q.x, q.y, side).z
-        q.z += side * (from > 0 ? 0.012 : 0.008)
+        q.z += side * 0.01
         return q
       })
     })
-    kit.push(piece(sheet(rows), WHITE, nearest, bright))
+    kit.push(piece(sheet(rows), PALE, nearest))
   }
-  // White gauntlets to half way up the forearm, and the company's own band on the left arm.
-  for (const hand of ['L', 'R']) {
-    const forearm = only(hand + ' Forearm')
-    kit.push(piece(round(person, body, hand + ' Forearm', hand + ' Hand', 0.7, 0.14, 0.012, -0.014), WHITE, forearm, bright))
-  }
+  // The company's own band on the left arm.
   kit.push(piece(round(person, body, 'L UpperArm', 'L Forearm', 0.52, 0.08, 0.014), 0xffffff, only('L UpperArm'), bright, dyedCompany))
   // Two rows of brass buttons, down to the belt.
   const chest = where('Spine2')
@@ -792,29 +771,25 @@ function watchKit(person, bones, look) {
       BRASS, () => bound, undefined, brass))
   }
   kit.push(crop(person, bones, 0x2a1d13))
-  // The white cover on the peaked cap, on the bone that lets a shot take it off with the cap.
+  // A pale band round the peaked cap, on the bone that lets a shot take it off with the cap.
   const cap = capBand(person), onCap = { index: [bones.length - 1, 0, 0, 0], weight: [1, 0, 0, 0] }
-  if (cap) {
-    const rim = cap.ring.map(p => V(cap.centre.x + (p.x - cap.centre.x) * COVER.wide, p.y + 0.004, cap.centre.z + (p.z - cap.centre.z) * COVER.wide))
-    kit.push(piece(capCover(cap), WHITE, () => onCap, bright),
-      piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 48, 0.012, 5, true), WHITE, () => onCap, bright))
-  }
+  if (cap) kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cap, true), 48, 0.013, 5, true), PALE, () => onCap))
   // The lantern itself hangs from the belt on a strap and rides on the coat under it.
   const coat = onLegs(hang), share = 0.5 * (coat.weight[1] + coat.weight[2])
   const carried = { index: coat.index, weight: [1 - share, coat.weight[1] / 2, coat.weight[2] / 2, 0] }
   const rides = () => carried
-  const from = belt[hook], top = V(at.x, at.y + 0.182, at.z)
+  const from = belt[hook], top = V(at.x, at.y + 0.165, at.z)
   const along = top.clone().sub(from)
   kit.push(piece(new THREE.BoxGeometry(0.03, along.length(), 0.012)
     .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, along.clone().normalize()))
     .translate(from.x + along.x / 2, from.y + along.y / 2, from.z + along.z / 2), 0x20160f, rides))
-  kit.push(piece(new THREE.CylinderGeometry(0.066, 0.07, 0.15, 10).translate(at.x, at.y, at.z), 0xffd9a0, rides, undefined, glass),
-    piece(new THREE.CylinderGeometry(0.08, 0.08, 0.018, 10).translate(at.x, at.y - 0.084, at.z), 0x2b2317, rides),
-    piece(new THREE.ConeGeometry(0.086, 0.055, 10).translate(at.x, at.y + 0.102, at.z), 0x2b2317, rides),
-    piece(new THREE.TorusGeometry(0.038, 0.007, 5, 14).translate(at.x, at.y + 0.155, at.z), 0x2b2317, rides))
+  kit.push(piece(new THREE.CylinderGeometry(0.05, 0.054, 0.12, 10).translate(at.x, at.y, at.z), 0xffd9a0, rides, undefined, glass),
+    piece(new THREE.CylinderGeometry(0.064, 0.064, 0.016, 10).translate(at.x, at.y - 0.068, at.z), 0x2b2317, rides),
+    piece(new THREE.ConeGeometry(0.068, 0.05, 10).translate(at.x, at.y + 0.085, at.z), 0x2b2317, rides),
+    piece(new THREE.TorusGeometry(0.036, 0.006, 5, 14).translate(at.x, at.y + 0.14, at.z), 0x2b2317, rides))
   // the cage round the glass
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    kit.push(piece(new THREE.BoxGeometry(0.008, 0.15, 0.008).translate(at.x + dx * 0.07, at.y, at.z + dz * 0.07), 0x2b2317, rides))
+    kit.push(piece(new THREE.BoxGeometry(0.008, 0.12, 0.008).translate(at.x + dx * 0.054, at.y, at.z + dz * 0.054), 0x2b2317, rides))
   }
   const inverses = bones.map(bone => bone.matrixWorld.clone().invert())
   // Where the flame is, in the bones' own terms: a light can be hung there as he moves.

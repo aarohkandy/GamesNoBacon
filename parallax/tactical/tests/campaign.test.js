@@ -6,6 +6,7 @@ import { createCampaign, routeLegs, vantage, speakerSpot, loadSave, writeSave, f
 import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
+import { words } from '../client/hand-help.js'
 import { idleHand } from '../client/light-events.js'
 import { keepsDeed, KINDS } from '../client/plays/index.js'
 import { drivers, hands as holding } from './plays/drive.js'
@@ -110,12 +111,11 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide', skill = 
         if (next) send('mousemove', screen(pose, next, .4))
       } else if (clock >= wait) {
         if (state.phase.startsWith('lamp')) {
-          if (state.phase === 'lamp-open') {
-            send('keydown', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' })
-            send('mouseup', { button: 0, shiftKey: true })
+          // Narrow: let go as soon as the lamp has enough. Wide: go on holding.
+          if (state.phase === 'lamp-open' && hands === 'narrow') {
+            send('mouseup', { button: 0 })
             send('keyup', { code: 'Space' })
             wait = clock + 2000
-            then(1.5, () => send('keyup', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' }))
           } else if (state.phase === 'lamp-join') {
             send('mousedown', { button: 0, clientX: 800, clientY: 450 })
             send('keydown', { code: 'Space' })
@@ -217,14 +217,14 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
     if (!seen.includes(state.id)) seen.push(state.id)
     // What each place asks first, once you have walked in; and where the job is ever just to turn people away.
     if (state.phase !== 'walk' && state.phase !== 'end') opened[state.id] ||= state.play || state.phase
-    if (view.goal?.startsWith('Turn them away')) turned.add(state.id)
+    if (state.phase === 'fight' && view.goal === words('atThem', false)) turned.add(state.id)
     at().seconds += dt
     if (state.deed) deeds[state.id] ||= Object.assign(state.deed, { from: { x: state.pose.x, z: state.pose.z } })
     if (state.phase === 'payoff') {
       const bodies = crew.members().filter(m => m.state === 'stopped')
       payoffs.push({ id: state.id, gap: Math.min(...bodies.map(m => Math.hypot(m.x - state.pose.x, m.z - state.pose.z))) })
     }
-    assert.ok(!view.goal || view.goal.replace(/ \u00b7 \d+$/, '').split(' ').length <= 5, 'goal too long: ' + view.goal)
+    assert.ok(!view.goal || view.goal.split(' ').length <= 9, 'goal too long: ' + view.goal)
     const key = state.id + ' stop ' + (state.stop + 1) + ' ' + state.phase
     if (key !== last) { last = key; since = now }
     const stopKey = state.id + ' ' + (state.stop + 1)
@@ -267,7 +267,7 @@ for (const [name, skill] of Object.entries(SKILL)) {
     // Never through a body.
     for (const view of result.payoffs) assert.ok(view.gap > .7, `${view.id}: ${view.gap.toFixed(2)} m from someone on the ground`)
     assert.ok(result.payoffs.length > 30)
-    // "Turn them away" is the job in two places only; elsewhere the place's own idea is the job as you arrive.
+    // Turning people away is the job in two places only; elsewhere the place's own idea is the job as you arrive.
     assert.deepEqual([...result.turned].sort(), ['needle-lane', 'orchid-row'])
     const first = { 'orchid-row': 'glass', 'north-quay': 'talk', concourse: 'lure', 'relay-club': 'empty', turbine: 'wind', 'flight-deck': 'sleepers', 'port-meridian': 'sides' }
     for (const [id, kind] of Object.entries(first)) assert.equal(result.opened[id], kind, id)
@@ -437,7 +437,7 @@ test('nothing finishes in silence: an ignored deed goes dark and says so', () =>
     return { lines, goals, ghosts, save: loadSave(storage) }
   }
   const needle = run('needle-lane', 260)
-  assert.ok(needle.goals.has('Move the mouse.'), [...needle.goals].join(' | '))
+  assert.ok(needle.goals.has(words('search', false)), [...needle.goals].join(' | '))
   assert.ok(needle.ghosts.has('open'))
   assert.ok(needle.lines.some(t => /pilot light died/.test(t)), needle.lines.join(' | '))
   assert.equal(needle.save.kept.toma, false)
@@ -561,7 +561,7 @@ test('a task lamp is a target for a resting hand, only while a throw at it is as
   const [lamp, ...rest] = run.targets()
   assert.equal(rest.length, 0)
   assert.ok(Math.abs(lamp.yaw) < .05 && Math.abs(lamp.pitch) < .2, `lamp at ${lamp.yaw} ${lamp.pitch}`)
-  assert.equal(view.teach, 'Hold your palm there.')
+  assert.equal(view.teach, words('lock', true))
   // a deed that is not a throw lists nothing
   for (const verb of ['shield', 'relay', 'carry']) {
     run.state.deed.verb = verb

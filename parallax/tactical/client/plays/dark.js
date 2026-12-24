@@ -181,7 +181,7 @@ export function create(ctx) {
     goal() {
       if (warmed || leaving) return ''
       if (api.men.length) return words('atThem', camera)
-      return words(api.child && found ? 'again' : 'raise', camera)
+      return words(api.child && found ? 'warm' : 'search', camera)
     },
     dispose() {
       if (beacon) { beacon.intensity = 0; beacon.color.copy(tone) }

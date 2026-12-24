@@ -65,7 +65,7 @@ export function create(ctx) {
       startFinale('turbine', ctx.sound)
       ctx.windows(7 - out * 2)
       ctx.sound?.wake?.()
-      ctx.earn(out ? 'Window earned. You wound her.' : 'Window earned. Every lantern lit.')
+      ctx.earn(out ? 'The turbine turns: a window wakes.' : 'Every lantern is lit: a window wakes.')
       if (out < 2) ctx.keep('marek')
       ctx.end(null)
     }
@@ -152,9 +152,8 @@ export function create(ctx) {
       return !!over && t > over + 3
     },
     goal() {
-      if (done >= 0) return 'Listen.'
-      if (over) return ''
-      return words(standing() ? 'atThem' : 'again', ctx.camera)
+      if (done >= 0 || over) return ''
+      return words(standing() ? 'guard' : 'turbine', ctx.camera)
     }
   }
   api.dispose = () => { if (ctx.beacon) ctx.beacon.intensity = 0 }

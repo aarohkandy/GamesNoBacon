@@ -8,3 +8,4 @@ export function actOf(text: string): string
 export function picture(act: string, camera: boolean): string
 export const DARK: string
 export function missing(act: string, state?: { seen?: boolean; both?: boolean; open?: boolean; dark?: boolean }): string
+export const OPEN: string

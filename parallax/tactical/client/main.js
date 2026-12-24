@@ -159,7 +159,7 @@ async function startStory(opts) {
         thrown = true
         await wait(300)
       }
-      ui.veil('21:14')
+      ui.veil('The power is out.')
       await wait(250)
       if (mine !== attempt) { thrown = false; ui.veil(''); return source.dispose() }
     }

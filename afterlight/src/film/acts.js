@@ -396,19 +396,20 @@ export function createActs({camera, lens, motion}) {
       if (!hand.root.visible) continue;
       const [rim, rx, ry] = ON_RIM[i];
       // over the street a hand that lets go drops out of the bottom of the picture, never up across the window
-      const a = T.MathUtils.lerp(hand.at, rim, over) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
+      const a = T.MathUtils.lerp(hand.at, rim, over * over) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
       mine.set(hub.x + Math.cos(a) * r + shake - slack * .2 * over, hub.y + Math.sin(a) * r - slack * T.MathUtils.lerp(.28, .6, over), hub.z + .05);
       let from = hand.from;
       if (street) {
         ndc.copy(mine).project(cam);
-        elbow[0] = T.MathUtils.lerp(hand.from[0], ndc.x + rx, over);
-        elbow[1] = T.MathUtils.lerp(hand.from[1], ry, over);
+        const swing = over ** .25; // the elbow drops ahead of the camera, or the sleeve stops short on the way back
+        elbow[0] = T.MathUtils.lerp(hand.from[0], ndc.x + rx, swing);
+        elbow[1] = T.MathUtils.lerp(hand.from[1], ry, swing);
         from = elbow;
         // a left hand is measured through its mirror as that stands: it has to stand nowhere, or the hand goes astray
         hand.glass?.matrix.identity();
         hand.glass?.updateMatrixWorld(true);
       }
-      const opts = {grip:'grip', curl:1 - slack * .8, size:1 + .35 * over}; // further off, a hand has to read
+      const opts = {grip:'grip', curl:1 - slack * .8, size:street ? 1.35 : 1}; // long enough to leave the frame
       if (hand.glass) poseLeft(hand, mine, opts, from, cam);
       else pose(hand, mine, opts, from, cam);
     }

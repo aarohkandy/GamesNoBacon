@@ -94,8 +94,8 @@ function createBatch(root) {
         } else if (kind > 3.5) {
           // Torn and grainy, never a ball: the edge goes in and out and there are holes in it.
           float n = .5 * noise(v * 2.7 + seed) + .3 * noise(v * 6.1 + seed * 1.7) + .2 * noise(v * 14. + seed * .6);
-          c.a *= (1. - smoothstep(.2, 1., d + (n - .5) * 1.5)) * clamp(n * 2.3 - .45, 0., 1.);
-          c.rgb *= .6 + .8 * n;
+          c.a *= (1. - smoothstep(.32, 1., d + (n - .5) * 1.4)) * clamp(n * 2.8 - .35, 0., 1.);
+          c.rgb *= .65 + .75 * n;
         } else {
           float angle = atan(v.y, v.x);
           float rim = .52 + .09 * sin(angle * 6.) + .09 * cos(angle * 11.) + .045 * sin(angle * 17.);
@@ -143,7 +143,7 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
 // Wool dust and road dirt knocked off a coat: a shade lighter than the coat, never a white cloud.
-const CLOTH = new THREE.Color(0.22, 0.175, 0.135)
+const CLOTH = new THREE.Color(0.3, 0.24, 0.185)
 const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
 const SNAP = new THREE.Color(0.85, 0.72, 0.56)
@@ -154,10 +154,10 @@ const colour = (r, g, b) => new THREE.Color(r, g, b)
 // What each thing gives up to a bullet. dust: the cloud. rim and core: the mark left.
 // chips: [how many, colour, size, long]. sparks: hot streaks. rise: how high the dust goes.
 const MATTER = {
-  brick: { dust: colour(.23, .105, .058), rim: colour(.34, .17, .11), chips: [10, colour(.6, .23, .12), .024, 1], sparks: 2, puffs: 7, big: .34, rise: .35 },
-  stone: { dust: colour(.15, .132, .108), rim: colour(.3, .29, .26), chips: [9, colour(.5, .47, .42), .022, 1], sparks: 4, puffs: 6, big: .27, rise: .3 },
-  wood: { dust: colour(.19, .115, .052), rim: colour(.52, .34, .16), chips: [12, colour(.85, .6, .3), .015, 4], sparks: 0, puffs: 5, big: .26, rise: .25 },
-  metal: { dust: colour(.11, .11, .12), rim: colour(.48, .5, .54), chips: [0], sparks: 20, puffs: 2, big: .18, rise: .3 },
+  brick: { dust: colour(.36, .165, .09), rim: colour(.34, .17, .11), chips: [10, colour(.6, .23, .12), .024, 1], sparks: 2, puffs: 7, big: .4, rise: .35 },
+  stone: { dust: colour(.26, .23, .185), rim: colour(.3, .29, .26), chips: [9, colour(.5, .47, .42), .022, 1], sparks: 4, puffs: 6, big: .33, rise: .3 },
+  wood: { dust: colour(.31, .19, .085), rim: colour(.52, .34, .16), chips: [12, colour(.85, .6, .3), .015, 4], sparks: 0, puffs: 5, big: .32, rise: .25 },
+  metal: { dust: colour(.18, .18, .2), rim: colour(.48, .5, .54), chips: [0], sparks: 20, puffs: 2, big: .18, rise: .3 },
   snow: { dust: colour(.55, .62, .76), core: colour(.2, .25, .36), chips: [8, colour(.9, .93, .99), .022, 1], sparks: 0, puffs: 8, big: .38, rise: .8 },
   water: { dust: colour(.3, .36, .45), chips: [0], sparks: 0, puffs: 3, big: .24, rise: .5 }
 }

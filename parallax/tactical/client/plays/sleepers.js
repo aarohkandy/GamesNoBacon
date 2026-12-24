@@ -54,7 +54,7 @@ export function create(ctx, spot) {
     if (purse.left === 1) ctx.say(LINES.f2)
     if (!purse.left) {
       ctx.say(LINES.f3)
-      ctx.earn('Window earned. You warmed three.')
+      ctx.earn('Three sleepers warmed: a window wakes.')
     }
   }
   // Too much light: everyone near it turns over, and the lamp you lit nearest to it goes out.
@@ -133,8 +133,8 @@ export function create(ctx, spot) {
     },
     goal() {
       if (over || !purse.left) return ''
-      if (stir) return "Softly. They're asleep."
-      return words('rest', ctx.camera)
+      if (stir) return 'Only light their lamps, or they wake.'
+      return words('sleeper', ctx.camera)
     },
     dispose() { deck.fist = null; deck.glint = -1 },
   }

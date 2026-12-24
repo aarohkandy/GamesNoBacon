@@ -319,6 +319,7 @@ function lightWindow(token, done) {
   };
   app.dataset.street = 'deep';
   sound.music(false, {hold:false}); // a wheel turned at one press (calm) never passed the lamps
+  sound.hush(1);
   actTimer = window.setTimeout(tick,100);
 }
 // the music, the rain and the words as they were

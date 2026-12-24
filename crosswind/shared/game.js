@@ -34,7 +34,7 @@ const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 // The first night's lone man (option `lone`): he sets out this many seconds into round one, is seen
 // within `seen` metres, plants himself at `stop`, shoots first `aim` seconds later and then every `gap`.
 // Our own side leaves him to the player for `spare` seconds. After `hold` he is one more of the company.
-export const LONE = Object.freeze({ at: 5, late: 12, latest: 35, shout: 20, seen: 15, stop: 10, aim: 2.2, gap: 1.4, spare: 10, hold: 18 })
+export const LONE = Object.freeze({ at: 5, late: 12, latest: 35, shout: 20, seen: 15, stop: 10, aim: 2.2, gap: 1.4, spare: 10, hold: 18, breath: 20 })
 // Count only the balance actually credited. Purchases and money carried
 // from the previous round don't belong in the player's earnings.
 function award(g, p, amount) {
@@ -352,8 +352,7 @@ function watch(g) {
   if (contact) g.fair.quiet = Math.max(g.fair.quiet, g.time)
   // A seat nobody has stirred from is left to itself: guards sent to it would walk into the
   // squad's guns and win the night for him.
-  // The first round is the lone man's: a party on his heels would be three at once on a newcomer.
-  else if (g.visit) return
+  else if (g.visit && !g.visit.done) return
   else if (man.acted && g.time - g.fair.quiet >= NIGHT.dull && g.time - (g.hunt?.at ?? -NIGHT.again) >= NIGHT.again) send(g, man)
 }
 
@@ -375,12 +374,14 @@ function send(g, man) {
   event(g, { type: 'say', id: mate?.id ?? null, ...(!mate && { name: 'Radio' }), team: man.team, line: 'party', text: 'Company ' + side + ', by ' + from + '!' })
 }
 
-// The lone man: put out of sight ahead of him, then walked in by bots.js. No party is sent meanwhile.
-function lone(g) {
+// The lone man: put out of sight ahead of him, then walked in by bots.js. No party is sent meanwhile,
+// nor for `breath` seconds after, on top of the usual hush.
+function comeAlone(g) {
   const v = g.visit, man = leader(g)
   if (!v || v.done) return
   const foe = g.players.find(p => p.id === v.id)
-  if (!man?.alive || (v.id && !foe?.alive)) { v.done = true; return }
+  const over = () => { v.done = true; g.fair.quiet = g.time + LONE.breath }
+  if (!man?.alive || (v.id && !foe?.alive)) return over()
   const since = g.time - g.liveAt
   if (!v.id) {
     if (since < LONE.at || g.ticks % 15) return
@@ -388,7 +389,8 @@ function lone(g) {
     const who = g.players.filter(q => q.team === g.foeTeam && q.bot && q.alive && !inView(man, q)).at(-1)
     const from = who && loneStart(man, since > LONE.late)
     // Nose to a wall there is no ahead: wait for him to turn.
-    if (!from) { if (since > LONE.latest) v.done = true; return }
+    if (!from && since > LONE.latest) over()
+    if (!from) return
     Object.assign(who, { x: from.x, y: 0, z: from.z, vx: 0, vy: 0, vz: 0, yaw: bearing(from, man), armor: 0 })
     Object.assign(v, { id: who.id, set: g.time, shift: 0, side: 1 })
     return
@@ -401,8 +403,8 @@ function lone(g) {
   }
   if (v.arrived == null) {
     if (d <= LONE.seen && clear(man, foe)) Object.assign(v, { arrived: g.time, next: g.time + LONE.aim })
-    else if (g.time - v.set > 14) v.done = true
-  } else if (g.time - v.arrived > LONE.hold) v.done = true
+    else if (g.time - v.set > 14) over()
+  } else if (g.time - v.arrived > LONE.hold) over()
 }
 
 // Two of the company are already out in the street when a round opens, out of sight of our start,
@@ -973,7 +975,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     moveTram(g, dt)
     resolveCity(g, dt)
     deedTick(g)
-    lone(g)
+    comeAlone(g)
     if (g.horn && !g.horned && !g.device && g.remaining <= g.horn) {
       g.horned = true
       event(g, { type: 'horn' })

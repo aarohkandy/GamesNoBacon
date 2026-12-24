@@ -109,7 +109,7 @@ function nearRain(fallen, stilled, surge) {
         float dist = distance(p, cameraPosition);
         shine = p.y < 0. ? 0. : (flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * (1. - .75 * stilled)
           + .2 * surge * drop.w * (1. - smoothstep(4., 8., dist))) * smoothstep(.3, .9, dist);
-        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist)) * (1. - .55 * stilled) * (1. + 2.5 * surge);
+        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist)) * (1. - .65 * stilled) * (1. + 2.5 * surge);
         vec3 across = normalize(cross(along, cameraPosition - p)) * clamp(.0006 * dist, .0005, .006);
         q = position.xy * 2.;
         gl_Position = shine > .01 ? projectionMatrix * viewMatrix * vec4(p + across * q.x + along * position.y, 1.) : vec4(2., 2., 2., 1.);
@@ -150,11 +150,13 @@ function heldRain() {
       varying vec3 body, hot; varying vec2 q; varying float side, soft;
       void main() {
         float kind = fract(drop.x * 91.7 + drop.z * 47.3), w = drop.w;
-        // two in five keep about the hand, one in five hang under the lit lamps, the rest fill the street ahead
+        // over half keep about the hand, one in seven hang under the lit lamps, the rest fill the street ahead
         vec3 box = vec3(9., 4.4, 9.), mid = centre;
-        if (kind < .42) { box = vec3(2.6, 2.4, 2.6); mid = handAt; }
-        else if (kind < .63) {
-          int i = int((kind - .42) / .07);
+        // (a little past the palm: centred on it, the ball takes in your own eye and fills the whole picture)
+        vec3 heart = handAt + normalize(handAt - cameraPosition) * .35;
+        if (kind < .55) { box = vec3(1.6, 1.6, 1.6); mid = heart; }
+        else if (kind < .7) {
+          int i = int((kind - .55) / .05);
           box = vec3(3.6, 3.8, 3.6); mid = lampAt[i].xyz - vec3(0., 1.1, 0.);
         }
         vec3 p = mod(drop.xyz * box - mid + box * .5, box) - box * .5 + mid;
@@ -166,15 +168,16 @@ function heldRain() {
         float eye = distance(p, cameraPosition);
         vec3 see = (p - cameraPosition) / max(eye, .01);
 
-        float d = distance(p, handAt);
-        float byHand = (1.5 + 1.2 * handK) / (1. + 3.2 * d * d) * (1. - smoothstep(.8, 1.3, d));
-        vec3 gold = mix(vec3(1., .72, .42), vec3(1., .5, .18), smoothstep(.15, .9, d)) * byHand;
+        float d = distance(p, heart);
+        // a ball of lit water round the hand: hot inside, gone a metre out
+        float byHand = (3.6 + 2. * handK) / (1. + 34. * d * d) * (1. - smoothstep(.55, .8, d));
+        vec3 gold = mix(vec3(1., .54, .17), vec3(1., .28, .03), smoothstep(.12, .55, d)) * byHand;
         vec3 light = gold, from = (handAt - p) * byHand;
         for (int i = 0; i < 3; i++) {
           vec3 to = lampAt[i].xyz - p; float far = length(to);
           // water between the eye and a lamp throws its light on toward you
           float through = pow(max(dot(see, to / max(far, .01)), 0.), 6.);
-          float k = lampAt[i].w * (1. + 2.5 * through) / (1. + .55 * far * far) * (1. - smoothstep(1.4, 2.9, far));
+          float k = lampAt[i].w * (1. + 1.8 * through) / (1. + .45 * far * far) * (1. - smoothstep(1.4, 2.8, far));
           light += lampTone[i] * k;
           from += to * k;
         }
@@ -182,24 +185,24 @@ function heldRain() {
         light += vec3(1., .66, .34) * byHead;
         from += (headAt - p) * byHead;
         // the sky, barely: fine cold threads in the depth
-        light += vec3(.035, .05, .08) * (1. - smoothstep(3., 5.5, eye));
+        light += vec3(.045, .065, .11) * (1. - smoothstep(3.5, 6.5, eye));
 
         float big = pow(fract(w * 7.31), 5.);
-        float size = .3 + .5 * fract(w * 3.7) + .9 * big;
-        light *= size * stilled * exp(-since * 2.2) * smoothstep(.3, .8, eye) * step(.02, p.y);
+        float each = fract(w * 3.7), size = .12 + .7 * each * each + 1.1 * big;
+        light *= size * stilled * exp(-since * 2.2) * smoothstep(.45, 1., eye) * step(.02, p.y);
         float shine = max(light.r, light.b);
         // close to the eye it is out of focus: wider, softer, no brighter
         soft = 1. - smoothstep(.55, 1.5, eye);
-        float thin = .0012 + .0028 * big, r = max(thin, eye * .00105) * (1. + 1.2 * soft);
-        float tall = max(r * 2.6, .007 + .018 * fract(w * 13.7) + .012 * big) + 26. * min(t, .4) * .009;
-        light *= 1. - .6 * soft;
+        float thin = .0011 + .0027 * big, r = max(thin, eye * .00095) * (1. + .5 * soft);
+        float tall = max(r * 2.4, .004 + .011 * fract(w * 13.7) + .009 * big) + 26. * min(t, .4) * .009;
+        light *= 1. - .45 * soft;
         vec3 up = normalize(vec3(-.16, 1., .07));
         vec3 across = normalize(cross(up, -see));
         q = position.xy * 2.;
         side = dot(from, across) >= 0. ? 1. : -1.;
         float roll = shine > 1. ? (1. + .25 * (1. - exp(1. - shine))) / shine : 1.; // never a white blot by the palm
         body = light * roll;
-        hot = mix(body, vec3(max(body.r, body.g)), .45);
+        hot = mix(body, vec3(max(body.r, body.g)), .35);
         vec3 at = p + across * q.x * r + up * q.y * tall;
         gl_Position = shine > .014 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
       }`,
@@ -208,11 +211,11 @@ function heldRain() {
         float x = q.x, y = q.y;
         float across = max(0., 1. - x * x), ends = 1. - smoothstep(.45, 1., abs(y));
         // clear water: a faint thread, fuller low down where the drop is, one small hot point in it
-        float clear = across * ends * mix(.62, .16, smoothstep(-.6, .7, y));
+        float clear = across * ends * mix(.48, .08, smoothstep(-.6, .7, y));
         float a = x - .25 * side, b = y + .5;
-        float glint = exp(-a * a * 4.5 - b * b * 38.) * (1. - .7 * soft);
+        float glint = exp(-a * a * 3.5 - b * b * 30.) * (1. - .7 * soft);
         float back = exp(-(x + .3 * side) * (x + .3 * side) * 8. - (y - .34) * (y - .34) * 90.);
-        gl_FragColor = vec4(body * clear + hot * across * (1.35 * glint + .3 * back), 1.);
+        gl_FragColor = vec4(body * clear + hot * across * (1.8 * glint + .4 * back), 1.);
       }`
   }))
   mesh.name = 'Held rain'
@@ -297,14 +300,16 @@ export function createImpact(scene) {
   scene.add(held.mesh)
   const ahead = new THREE.Vector3()
   let letGo = 9 // seconds since the held rain was let go
-  // The held rain is lit by the three lamps that count most from where you stand when it stops. Read only.
+  // The held rain is lit by the three lamps that count most of those you face when it stops. Read only.
   let bulbs = null, near = [], clock = 0
   const lag = new THREE.Vector3(), bulbAt = new THREE.Vector3()
   function pickLamps(camera) {
     if (!bulbs) scene.traverse(o => { if (o.isPointLight && o !== rim && o !== tick) (bulbs ||= []).push(o) })
     near = (bulbs || []).map(o => {
       const d = o.getWorldPosition(bulbAt).distanceTo(camera.position)
-      return { o, score: d < 2.5 || d > 18 ? 0 : o.intensity / (1 + d * d / 40) }
+      // not the hand's own, and not one behind you: its lit water would hang across your face
+      const facing = bulbAt.sub(camera.position).dot(ahead) / (d || 1)
+      return { o, score: d < 3.5 || d > 18 || facing < .35 ? 0 : o.intensity / (1 + d * d / 40) }
     }).filter(l => l.score > .3).sort((a, b) => b.score - a.score).slice(0, 3).map(l => l.o)
   }
   const thrown = [tongue(), tongue(), tongue()]
@@ -331,7 +336,7 @@ export function createImpact(scene) {
         intensity=max(intensity,flare*(.25+1.3*rainSeed.w*rainSeed.w))*(1.+1.6*surge);
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
-      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*(1.-.45*stilled)*(1.+1.8*surge)*position.y')
+      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*(1.-.6*stilled)*(1.+1.8*surge)*position.y')
     material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
       .replace('warmth),max(', 'warmth)+vec3(.95,.7,.42)*flare,max(')
     material.needsUpdate = true
@@ -511,7 +516,7 @@ export function createImpact(scene) {
           const o = near[i]
           if (!o) { u.lampAt.value[i].set(0, -50, 0, 0); continue }
           o.getWorldPosition(bulbAt)
-          u.lampAt.value[i].set(bulbAt.x, bulbAt.y, bulbAt.z, Math.min(1.3, Math.sqrt(o.intensity) / 4.5))
+          u.lampAt.value[i].set(bulbAt.x, bulbAt.y, bulbAt.z, Math.min(1.1, Math.sqrt(o.intensity) / 4.5))
           u.lampTone.value[i].copy(o.color)
         }
         clock += dt

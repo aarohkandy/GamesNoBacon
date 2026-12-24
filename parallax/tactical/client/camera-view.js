@@ -1,5 +1,5 @@
 // The camera check you see, and the small mirror in play. camera-check.js has the rules; this draws them:
-// one sentence about the game, your own picture mirrored, a ring and a word on each hand the game sees, a lamp
+// one sentence about the game, your own picture mirrored, a ring on each hand the game sees, a lamp
 // to hold your palm on, and beside it the one thing to do, drawn moving (hand-show.js).
 // Nothing here records, saves or sends a picture.
 import { createCheck, createFresh, TARGET } from './camera-check.js'
@@ -195,7 +195,7 @@ const STYLE = `
 #calibrate.cam .fill{display:grid;justify-items:center;gap:5px;color:rgb(${AMBER});font-size:14px;transition:opacity .2s}
 #calibrate.cam .bar{width:min(340px,70vw);height:9px;background:#f4efe324;border-radius:5px;overflow:hidden}
 #calibrate.cam .lede{position:relative;margin:0;color:#f4efe3;font-size:clamp(18px,1.9vw,27px);text-shadow:0 2px 18px #000}
-#calibrate.cam .coach{width:clamp(240px,22vw,340px);bottom:clamp(64px,10vh,100px)}
+#calibrate.cam .coach{width:clamp(240px,min(23vw,44vh),400px);bottom:clamp(64px,10vh,100px)}
 #calibrate.cam.stepping .words :is(h2,p){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #calibrate.cam.stepping .words{min-height:clamp(30px,5vh,46px)}
 #calibrate.cam .hand{display:none}
@@ -446,25 +446,16 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       put(seenText, found.length === 2 ? 'Both hands found.' : found.length ? `Your ${found[0]} hand is found.` : '')
     }
 
-    /** A ring and a word on a hand the game sees, so "seen" is never a guess. */
-    function ring(w, h, at, state, good) {
-      const x = at.x * w, y = at.y * h, r = Math.max(at.size, .06) * h * 1.1, colour = good ? `rgb(${AMBER})` : '#dbe6fa'
+    /** A ring on a hand the game sees, so "seen" is never a guess. */
+    function ring(w, h, at, good) {
+      const x = at.x * w, y = at.y * h, r = Math.max(at.size, .06) * h * 1.1
       pen.save()
-      pen.strokeStyle = colour
+      pen.strokeStyle = good ? `rgb(${AMBER})` : '#dbe6fa'
       pen.lineWidth = good ? 3 : 2
       if (!good) pen.setLineDash([7, 6])
       pen.beginPath()
       pen.arc(x, y, r, 0, 7)
       pen.stroke()
-      const word = HAND_WORDS[state]
-      pen.font = '600 14px Space, system-ui, sans-serif'
-      pen.textAlign = 'center'
-      pen.textBaseline = 'middle'
-      const half = word.length * 3.8 + 9, tx = clamp(x, half + 2, w - half - 2), ty = clamp(y + r + 13, 12, h - 12)
-      pen.fillStyle = `rgba(${NIGHT},.85)`
-      pen.fillRect(tx - half, ty - 11, half * 2, 22)
-      pen.fillStyle = colour
-      pen.fillText(word, tx, ty)
       pen.restore()
     }
 
@@ -509,7 +500,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       for (const f of flashes) flash(pen, w, h, f.x * w, f.y * h, now - f.t)
       if (live) feather(pen, w, h, .05)
       // the hand on the lamp wears the closing ring instead of its own
-      for (const side of ['left', 'right']) if (live && side !== v.restHand && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].cam ?? light[side].at, v.hands[side], v.good[side])
+      for (const side of ['left', 'right']) if (live && side !== v.restHand && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].cam ?? light[side].at, v.good[side])
     }
 
     /** The game's ring (hand-help.js) closing on the lamp. It takes an aim, so the lamp's place on screen is turned into one. */
@@ -526,7 +517,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       // the step before is answered first, then the next one comes
       if (stage && v.stage !== stage && (v.stage === 'palm' || v.stage === 'ready') && !defaults) coach.yes(now)
       stage = v.stage
-      const act = v.stage === 'find' ? 'raise' : v.stage === 'palm' ? 'rest' : ''
+      const act = v.stage === 'find' ? 'raise' : v.stage === 'palm' ? 'onLamp' : ''
       box.classList.toggle('stepping', !!act || coach.praising)
       const there = ['left', 'right'].filter(s => v.hands[s] !== 'unseen')
       if (there.length === 1) side = there[0]
@@ -566,17 +557,8 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 const SHORT = [[/slow/, 'Camera is slow. The mouse works too.'], [/cannot see/, "I can't see your hand. Lift it up."],
   [/palm/, 'Turn your palm to the camera.'], [/inside/, 'Bring your hand back into the picture.'], [/closer/, 'Come a little closer.'], [/back/, 'Move your hand back a little.']]
 
-/** A small mark for one hand: dashed with a question mark when unseen, pale when seen, a warm fist when closed, rays when thrown. */
+/** A small mark for one hand, no words: dashed when unseen, pale when seen, rays when thrown. */
 function mark(pen, x, y, size, thumb, state) {
-  if (state === 'closed') {
-    glow(pen, x, y, size * .62, AMBER, .75)
-    pen.fillStyle = `rgb(${PALE})`
-    pen.beginPath()
-    pen.roundRect(x - size * .28, y - size * .22, size * .56, size * .5, size * .16)
-    for (let i = 0; i < 4; i++) pen.roundRect(x - size * .28 + i * size * .142, y - size * .33, size * .13, size * .22, size * .065)
-    pen.fill()
-    return
-  }
   if (state === 'thrown') {
     glow(pen, x, y, size * .62, GOLD, .9)
     pen.strokeStyle = `rgb(${PALE})`
@@ -606,11 +588,6 @@ function mark(pen, x, y, size, thumb, state) {
     pen.setLineDash([3, 3])
     pen.stroke()
     pen.setLineDash([])
-    pen.fillStyle = `rgb(${PALE})`
-    pen.font = `600 ${Math.round(size * .55)}px Space, system-ui, sans-serif`
-    pen.textAlign = 'center'
-    pen.textBaseline = 'middle'
-    pen.fillText('?', x, y + size * .1)
   }
   pen.restore()
 }
@@ -687,7 +664,7 @@ export function createMirror(source, root = document.body) {
       const tall = Math.round(innerHeight * (big ? .36 : .27))
       if (h > tall) { h = tall; w = Math.round(h * shape) }
       const sharp = Math.min(devicePixelRatio || 1, 1.5)
-      const size = clamp(w * .17, 30, 42), strip = Math.round(size * 1.2) + 20
+      const size = clamp(w * .17, 30, 42), strip = Math.round(size * 1.2) + 6
       if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round((h + strip) * sharp)) {
         canvas.width = Math.round(w * sharp)
         canvas.height = Math.round((h + strip) * sharp)
@@ -712,7 +689,7 @@ export function createMirror(source, root = document.body) {
         // a source with no readings to check is taken at its word
         const here = hand.present && (!source.detector || !!fresh(side, reading, t, fps))
         const warm = here ? Math.max(held(hand), hand.lock?.p ?? 0) : 0
-        states[side] = flung ? 'thrown' : !here ? 'unseen' : warm > .5 ? 'closed' : 'seen'
+        states[side] = flung ? 'thrown' : !here ? 'unseen' : 'seen'
         if (here && hand.at) {
           const on = hand.cam ?? hand.at
           thrown[side] && Object.assign(thrown[side], { x: on.x, y: on.y })
@@ -735,11 +712,6 @@ export function createMirror(source, root = document.body) {
       pen.fillRect(0, h, w, strip)
       for (const [side, x, thumb] of /** @type {const} */ ([['left', w * .27, 1], ['right', w * .73, -1]])) {
         mark(pen, x, h + size * .62, size, thumb, states[side])
-        pen.font = '600 12px Space, system-ui, sans-serif'
-        pen.textAlign = 'center'
-        pen.textBaseline = 'alphabetic'
-        pen.fillStyle = states[side] === 'unseen' ? '#aab8d2' : `rgb(${PALE})`
-        pen.fillText({ unseen: 'not seen', seen: 'seen', closed: 'fist', thrown: 'thrown' }[states[side]], x, h + strip - 6)
       }
       canvas.setAttribute('aria-label', `Your camera. Left hand ${states.left === 'unseen' ? 'not seen' : states.left}, right hand ${states.right === 'unseen' ? 'not seen' : states.right}.`)
     },
