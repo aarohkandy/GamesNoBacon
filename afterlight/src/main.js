@@ -1105,26 +1105,6 @@ window.addEventListener('keydown',event => {
 });
 document.addEventListener('visibilitychange',syncPause);
 document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings' || panel === 'controls') options(panel); });
-// Nobody answers: after 25 s of nothing pressed the story answers for itself, so it always moves. Actions have their
-// own clock (hold.js), and so do the night's pieces (night/play.js).
-let calm = performance.now(), calmOn = '';
-for (const type of ['pointerdown','pointermove','keydown','keyup','wheel']) window.addEventListener(type, () => { calm = performance.now(); }, true);
-setInterval(() => {
-  const at = renderCount + view, now = performance.now();
-  if (at !== calmOn || suspended() || covered() || committing || held || voice.speaking && now - calm < 90000 ||
-      app.dataset.staging !== undefined || busy()) { calmOn = at; calm = now; return; }
-  if (now - calm < 25000) return;
-  calm = now;
-  if (view === 'line') { if (!auto) advance(); }
-  else if (view === 'walk') { walked = true; render(); }
-  else if (view === 'chapter') render(true);
-  else if (atChoices() && !['title','night','kept','end'].includes(view)) {
-    // a running time limit answers for itself, and a player who turned limits off is left to think
-    if (clock && prefs.timers !== 'off' || game.node.seconds && prefs.timers === 'off') return;
-    const choice = storyDefault(game.choices) || offered(game.choices)[0];
-    if (choice) take(choice.id);
-  }
-},1000);
 applyOptions();
 bindPad();
 // local testing only: ?piece=<id>&flags=a,b stands the story where that piece begins (src/night/play.js)

@@ -8,7 +8,7 @@ import { rand } from './meridian-stone.js'
 const UP = new THREE.Vector3(0, 1, 0)
 const COATS = [0x273040, 0x3b2b22, 0x4a2620, 0x2c3327, 0x35343a, 0x1f2b36, 0x52402c]
 // How far a raised lamp goes up.
-const LIFT = .74
+const LIFT = 1.02
 
 let halo = null
 function haloMap() {

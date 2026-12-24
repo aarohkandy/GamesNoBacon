@@ -3,8 +3,9 @@
 // view moves, or as a burst ends, and never during one.
 export const STEPS = [1, .85, .72] // of the width and of the height
 
-export function createAutoSize() {
-  let step = 0, over = 0, lost = 0, quiet = 0, patience = 5, sinceUp = Infinity, bursting = false
+/** @param {number} [start] the step to begin on: each change of size rebuilds every picture buffer, a visible hitch. */
+export function createAutoSize(start = 0) {
+  let step = start, over = 0, lost = 0, quiet = 0, patience = 5, sinceUp = Infinity, bursting = false
   return {
     get scale() { return STEPS[step] },
     /** One frame: `gpu` ms of GPU time, or null where the browser cannot tell; `frame` the seconds a frame is

@@ -2,21 +2,21 @@
 // tipped barrow under CLUB; your light runs down it and each fruit lights and stays lit. Stop 2: the Relay Club forecourt, where
 // a dead mirror ball turns the player's own light into a hundred moving spots over smoke, walls, ground
 // and people. Imports nothing from the game: everything comes through kit (ART-KIT.md).
-const COBALT = 0x3a6aff, GOLD = 0xffc65a, CLUB_WHITE = 0xffe2b0
+const COBALT = 0x7c9cff, GOLD = 0xffc65a, CLUB_WHITE = 0xffe2b0
 
 const market = {
   word: 'welcome', map: 'ridge', rain: 3,
   // Electric cobalt on everything above; tangerine only on the ground.
-  sky: { zenith: 0x060b2a, horizon: 0x2346a8, glow: 0x5a80e0, glowDir: [-.17, .2, -.96], stars: 0, cloud: .8, scroll: 1.6 },
-  ring: { at: [-150, -30, -380], radius: 220, tilt: [0, .3, .2], edge: 0x5a80e0, gap: .35, haze: .6 },
-  fill: [0.045, 0.11, 0.4], floor: [0.001, 0.0018, 0.006], litFill: [0.16, 0.17, 0.4], fog: 0x0c1640, litFog: 0x161c38, density: .02,
-  tint: 0x241c30,
-  rim: 0x3a6aff,
-  moon: { colour: 0x4a7aff, intensity: .7, dir: [-.33, .7, -.63] },
-  hands: { rim: 0x5a86ff, rimDir: [-.3, 1, -.3], fill: 0xff7a14, fillLevel: .45 },
-  spot: { at: [20.6, 4.7, 3.4], to: [19.2, 0, 11.5], colour: 0x6a90ff, intensity: 70, angle: .8, penumbra: .7 },
+  sky: { zenith: 0x12152a, horizon: 0x4f67a8, glow: 0x87a0e0, glowDir: [-.17, .2, -.96], stars: 0, cloud: .8, scroll: 1.6 },
+  ring: { at: [-150, -30, -380], radius: 220, tilt: [0, .3, .2], edge: 0x87a0e0, gap: .35, haze: .6 },
+  fill: [0.1633, 0.2067, 0.4], floor: [0.0027, 0.0032, 0.006], litFill: [0.24, 0.2467, 0.4], fog: 0x1d2440, litFog: 0x212538, density: .02,
+  tint: 0x282330,
+  rim: 0x7c9cff,
+  moon: { colour: 0x86a6ff, intensity: .7, dir: [-.33, .7, -.63] },
+  hands: { rim: 0x91aeff, rimDir: [-.3, 1, -.3], fill: 0xff7a14, fillLevel: .45 },
+  spot: { at: [20.6, 4.7, 3.4], to: [19.2, 0, 11.5], colour: 0x9cb5ff, intensity: 70, angle: .8, penumbra: .7 },
   lamps: [
-    [18, 5, 8, 1.8, 10, 0x3a6aff],
+    [18, 5, 8, 1.8, 10, 0x7c9cff],
     // The pot left on its burner.
     [17.25, 1.6, 12.9, .42, 4, 0xffd0a0],
     // The barrow's hurricane lamp: the river starts lit.
@@ -41,7 +41,7 @@ const market = {
 
 const club = {
   word: 'welcome', map: 'ridge', rain: 0,
-  fill: [0.1, 0.055, 0.15], floor: [0.001, 0.0006, 0.0018], litFill: [0.13, 0.08, 0.15], fog: 0x140918, litFog: 0x1c0f1c, density: .024,
+  fill: [0.1167, 0.0867, 0.15], floor: [0.0013, 0.001, 0.0018], litFill: [0.1367, 0.1033, 0.15], fog: 0x150e18, litFog: 0x1c0f1c, density: .024,
   tint: 0x1c0d18,
   rim: 0xb060a0,
   moon: { colour: 0x8a4a86, intensity: .18, dir: [.3, .7, .65] },
@@ -51,7 +51,7 @@ const club = {
   lamps: [
     [31.6, 2.5, 7.3, 1.2, 7.5, 0xc0182c],
     [33.0, 1.2, 7.4, .5, 4, 0xc0182c],
-    [30.6, 3.4, -1.4, .3, 5, 0x8a4a90],
+    [30.6, 3.4, -1.4, .3, 5, 0x8c6190],
   ],
   steam: [[31.0, .05, 4.6, .9, 2.6, 2.2, .1, 0]],
 }

@@ -391,7 +391,7 @@ export function createFrame(renderer, options = {}) {
 
     let useOver = 0
     if (overlay) { // the weapon: its own multisampled layer, never in the history, so it cannot ghost
-      over ??= new THREE.WebGLRenderTarget(outSize.x, outSize.y, { type: THREE.HalfFloatType, samples: 4 })
+      over ??= new THREE.WebGLRenderTarget(outSize.x, outSize.y, { type: THREE.HalfFloatType, samples: 2 })
       renderer.getClearColor(clearColor)
       const alpha = renderer.getClearAlpha()
       renderer.setRenderTarget(over)

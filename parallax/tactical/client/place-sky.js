@@ -33,20 +33,20 @@ export const SKIES = {
   },
   // Stops 0 and 1: the night market, under tarps.
   'relay-club': {
-    sky: { zenith: 0x05060f, horizon: 0x1b2450, glow: 0xff7a1e, glowDir: dir(0, .05, -1), stars: 0, cloud: .8, scroll: 1.6 },
+    sky: { zenith: 0x08090f, horizon: 0x2d3350, glow: 0xff7a1e, glowDir: dir(0, .05, -1), stars: 0, cloud: .8, scroll: 1.6 },
     ring: { at: [-140, 40, -380], radius: 220, tilt: [0, .3, 0], edge: 0xffa060, gap: .2, haze: .7 },
-    moon: { colour: 0x6c8cff, intensity: .3, dir: dir(.3, .7, -.65) }, fog: 0x151222, density: .018,
+    moon: { colour: 0x9db2ff, intensity: .3, dir: dir(.3, .7, -.65) }, fog: 0x191722, density: .018,
   },
   club: {
-    sky: { zenith: 0x08060b, horizon: 0x2a1a2c, glow: 0x553052, glowDir: dir(.2, .35, 1), stars: 0, cloud: .74, scroll: 2.2, soft: 1.3 },
+    sky: { zenith: 0x09080b, horizon: 0x2b202c, glow: 0x553052, glowDir: dir(.2, .35, 1), stars: 0, cloud: .74, scroll: 2.2, soft: 1.3 },
     ring: { at: [100, 60, 380], radius: 240, tilt: [0, 2.9, 0], edge: 0xb060a0, gap: .2, haze: .82 },
     moon: { colour: 0xb060a0, intensity: .2, dir: dir(.3, .7, .65) }, fog: 0x1a0d1c, density: .022,
   },
   concourse: {
-    sky: { zenith: 0x070818, horizon: 0x1b1f52, glow: 0x39418a, glowDir: dir(.93, .2, .12), stars: 1, cloud: .12, scroll: .15 },
+    sky: { zenith: 0x0d0d18, horizon: 0x2d3052, glow: 0x54598a, glowDir: dir(.93, .2, .12), stars: 1, cloud: .12, scroll: .15 },
     // A halo round the clock dial as the first stop sees it.
-    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .16, haze: .08, bold: 2.3 },
-    moon: { colour: 0x9aa4ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x10122e, density: .016,
+    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xdaddff, gap: 0, face: .16, haze: .08, bold: 2.3 },
+    moon: { colour: 0xbcc2ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x1a1b2e, density: .016,
   },
   turbine: {
     sky: { zenith: 0x1c2d31, horizon: 0x6e4f3e, glow: 0xff6a20, glowDir: dir(0, .42, -1), stars: 0, cloud: .82, scroll: 1.2, land: .6,

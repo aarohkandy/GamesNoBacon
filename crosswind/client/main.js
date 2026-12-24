@@ -16,6 +16,7 @@ import { createRenderer, interpolate } from './render.js'
 import { createHitFX, bearingTo, killNotes, lastStanding, inChange, fallPose, FALL } from './hitfx.js'
 import { createCampaign } from './campaign-ui.js'
 import { story as shots } from './story.js'
+import { getReady, lookRound } from './prepare.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
@@ -552,17 +553,21 @@ async function boot() {
   settings(ui.settings)
   serverInfo()
   setInterval(serverInfo, 3500)
+  let ready
   try {
+    ready = await getReady(audio)   // the first start of a build: every place, once
     ui.loading(true)
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    renderer = await createRenderer(canvas, ui.settings.quality, ui.loadProgress)
+    renderer = await createRenderer(canvas, ui.settings.quality, ready.progress(ui.loadProgress))
     settings(ui.settings)
     renderer.draw(null, null, 0, {x: 0, y: 0})
+    if (await ready.done(lookRound(renderer))) return   // a preparation frame goes no further
     ui.loading(false)
     requestAnimationFrame(frame)
     campaign.resume()
   } catch (err) {
     console.error(err)
+    ready?.fail(err)
     ui.showMenu('Could not load the arena. ' + err.message)
   }
 }

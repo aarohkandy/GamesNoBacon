@@ -10,7 +10,6 @@ import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
 import { sideName } from './ui.js'
 import { buildNights } from './nights.js'
-import { levelMaterials } from './level-materials.js'
 import { story } from './story.js'
 import { createLightRig } from './light-rig.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
@@ -192,9 +191,6 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       o.visible = true
       o.frustumCulled = false
     })
-    // Fewer programs: before anything is compiled or uploaded. Only with ?level=1 until its
-    // pictures match on every map (speed compares the two).
-    if (new URLSearchParams(location.search).get('level') === '1') levelMaterials(scene, overlay)
     await uploadAll(renderer, [scene, overlay], part => progress(.35 + .1 * part, 'hanging the signs'))
     await compileAll(renderer, scene, camera, district ? linear : null, painting(.6, .25))
     await compileAll(renderer, overlay, hands, null, painting(.85, .05))

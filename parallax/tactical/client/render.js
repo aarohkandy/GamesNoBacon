@@ -79,7 +79,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
   const state = { time: 0, viewId: -1, height: 1.55, footY: 0, kick: 0, roll: 0, stride: 0, bob: 0, zoom: 0 }
   let currentQuality=quality, reduced=false, pixelLimit=0
-  const autoSize = createAutoSize(), timer = createGpuTimer(renderer.getContext()), seen = new Float32Array(16)
+  // A big window always came down a step half a second into play (164 ms on an M3 Pro): start there.
+  const autoSize = createAutoSize((globalThis.innerWidth || 0) * (globalThis.innerHeight || 0) >= 1.5e6 ? 1 : 0), timer = createGpuTimer(renderer.getContext()), seen = new Float32Array(16)
   let fps = 60
   // ?size=.85 holds the render size still and &sharp=0 leaves it soft, for measuring.
   const asked = new URLSearchParams(globalThis.location?.search)

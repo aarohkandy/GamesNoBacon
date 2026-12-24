@@ -9,8 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const outfits = {
   striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, jacket: 0x5c4a36, bag: 'kitbag', scarf: 0x8a2a1c },
-  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, jacket: 0x4d534e, bag: 'haversack', scarf: 0x8f8874 },
-  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, jacket: 0x645238, bag: 'haversack', scarf: 0x8f8874 },
+  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, jacket: 0x4d534e, bag: 'haversack', scarf: 0x57533f },
+  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, jacket: 0x645238, bag: 'haversack', scarf: 0x57533f },
   crew_2: { cap: 0xa0937a, shirt: 0xbdae92, jacket: 0x534437, bag: 'kitbag', scarf: 0x8a2a1c },
   company_1: { coat: 0x353c4e }, company_2: { coat: 0x353c4e }, company_3: { coat: 0x353c4e }, company_4: { coat: 0x353c4e },
 }
@@ -23,10 +23,36 @@ const materialName = mesh => /** @type {THREE.Material} */ (mesh.material).name
 /** How hard it is raining on the people: 1 where it rains, 0 where it does not. */
 export const rain = { value: 0 }
 const rained = new WeakSet()
+// Tweed: flecks, uneven dye and shallow creases, drawn from where a point lay in the standing pose.
+// The weave itself is under a pixel a stride away, and without these the cloth reads as putty.
+const tweed = `
+  varying vec3 vCloth;
+  float clothHash(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float clothNoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 o = vec2(0.0, 1.0);
+    return mix(mix(mix(clothHash(i), clothHash(i + o.yxx), f.x), mix(clothHash(i + o.xyx), clothHash(i + o.yyx), f.x), f.y),
+      mix(mix(clothHash(i + o.xxy), clothHash(i + o.yxy), f.x), mix(clothHash(i + o.xyy), clothHash(i + o.yyy), f.x), f.y), f.z);
+  }`
+const creased = `
+  {
+    // skin, hair, glass and brass are left alone
+    float woven = 1.0 - clamp(vLit.x - vLit.y + vLit.z, 0.0, 1.0);
+    float close = clamp(1.6 - length(fwidth(vCloth)) * 110.0, 0.0, 1.0);
+    float dye = clothNoise(vCloth * 19.0 + 3.1), fleck = clothNoise(vCloth * 130.0);
+    diffuseColor.rgb *= mix(1.0, (0.85 + 0.3 * dye) * (1.0 + (fleck - 0.5) * 0.5 * close), woven);
+    float height = woven * ((clothNoise(vCloth * vec3(15.0, 38.0, 15.0)) - 0.5) * 0.011 + (clothNoise(vCloth * vec3(48.0, 26.0, 48.0)) - 0.5) * 0.0035 * close);
+    vec3 alongX = dFdx(-vViewPosition), alongY = dFdy(-vViewPosition);
+    vec3 r1 = cross(alongY, normal), r2 = cross(normal, alongX);
+    float det = dot(alongX, r1);
+    normal = normalize(abs(det) * normal - sign(det) * (dFdx(height) * r1 + dFdy(height) * r2));
+  }`
+
 /**
  * Rain on whatever faces the sky: shoulders, the crown of a cap. With `lamplit`, the surface also
- * reads the attribute `lit`: x is a lantern's burning glass, y the lantern's own light falling on
- * him (worked out when the clothes are made, so it costs no light), z is polished brass.
+ * reads the attribute `lit`: x is a lantern's burning glass, y is -1 where it is no cloth, z is
+ * polished brass.
  */
 export function weathered(material, lamplit = false) {
   if (rained.has(material)) return material
@@ -36,17 +62,17 @@ export function weathered(material, lamplit = false) {
     before.call(material, shader, renderer)
     shader.uniforms.rain = rain
     let fragment = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float rain;' + (lamplit ? '\nvarying vec3 vLit;' : ''))
+      .replace('#include <common>', '#include <common>\nuniform float rain;' + (lamplit ? '\nvarying vec3 vLit;' + tweed : ''))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float soaked = rain * smoothstep(0.2, 0.75, inverseTransformDirection(normal, viewMatrix).y);
         roughnessFactor = mix(roughnessFactor, 0.66, soaked);
-        diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? `
+        diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? creased + `
         roughnessFactor = mix(roughnessFactor, 0.28, vLit.z);
         metalnessFactor = mix(metalnessFactor, 0.85, vLit.z);` : ''))
     if (lamplit) {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;')
+        .replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;\nvarying vec3 vCloth;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvCloth = position;')
       fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += vLit.x * vec3(7.0, 3.1, 0.8);`)
     }
@@ -110,6 +136,9 @@ function surface(person, bones, names) {
   }
   return points
 }
+
+// `lit` for skin, hair and horn: the cloth's flecks and creases are not drawn on them.
+const notCloth = () => [0, -1, 0]
 
 /**
  * Colour, woven uv and skinning for one piece; `bind(point)` gives a vertex its weights unless
@@ -202,6 +231,7 @@ function sleeves(person, bones) {
     return p.clone().sub(arm.elbow).dot(arm.axis)
   }
   const ROLL = 0.095
+  const armOf = p => p.distanceToSquared(arms[0].elbow) < p.distanceToSquared(arms[1].elbow) ? arms[0] : arms[1]
   for (const mesh of person.meshes) {
     if (!(mesh instanceof THREE.SkinnedMesh) || materialName(mesh) !== 'body') continue
     const { skinIndex: joints, skinWeight: weights, position: source } = mesh.geometry.attributes
@@ -218,7 +248,8 @@ function sleeves(person, bones) {
     const faces = []
     for (let i = 0; i < (cut ? cut.count : source.count); i += 3) {
       const f = [0, 1, 2].map(k => cut ? cut.getX(i + k) : i + k)
-      if (!f.every(k => arm[k])) continue
+      // two corners are enough: with all three, slivers of the old body showed at shoulder and wrist
+      if (f.filter(k => arm[k]).length < 2) continue
       faces.push(f)
       // Normals are summed by place, so seams in the mesh do not open.
       const n = points[f[1]].clone().sub(points[f[0]]).cross(points[f[2]].clone().sub(points[f[0]]))
@@ -235,7 +266,7 @@ function sleeves(person, bones) {
         }
         return { p: points[k], n: sum.get(key(points[k])).clone().normalize(), s: below(points[k]), bind }
       })]
-      for (const plane of [ROLL - 0.075, ROLL - 0.012, ROLL]) parts = parts.flatMap(corners => halves(corners, plane))
+      for (const plane of [-0.13, -0.104, -0.078, -0.052, -0.026, 0, ROLL - 0.075, ROLL - 0.012, ROLL]) parts = parts.flatMap(corners => halves(corners, plane))
       for (const corners of parts) {
         const middle = corners.reduce((t, c) => t + c.s, 0) / corners.length
         const bare = middle > ROLL, over = middle < ROLL - 0.075
@@ -243,9 +274,13 @@ function sleeves(person, bones) {
         for (let i = 2; i < corners.length; i++) for (const c of [corners[0], corners[i - 1], corners[i]]) {
           // The fold stands proudest just above the edge; bare skin below it lies close.
           const fold = bare ? 0 : Math.max(0, 1 - Math.abs(c.s - ROLL + 0.012) / 0.03)
-          const at = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : over ? 0.009 : 0.005) + 0.0025 * fold)
+          const bunch = over ? Math.exp(-(((c.s + 0.02) / 0.085) ** 2)) : 0
+          const wave = c.s * Math.PI * 2 / 0.052 + c.n.y * 2.4 + c.n.x * 1.3
+          const at = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : over ? 0.01 : 0.005) + 0.0025 * fold + bunch * (0.006 + 0.006 * Math.sin(wave)))
           to.position.push(at.x, at.y, at.z)
-          to.normal.push(c.n.x, c.n.y, c.n.z)
+          // the light has to see the folds too
+          const turned = c.n.clone().addScaledVector(armOf(c.p).axis, -0.75 * bunch * Math.cos(wave)).normalize()
+          to.normal.push(turned.x, turned.y, turned.z)
           const most = [...c.bind].sort((a, b) => b[1] - a[1]).slice(0, 4)
           const total = most.reduce((t, [, w]) => t + w, 0) || 1
           for (let j = 0; j < 4; j++) {
@@ -351,26 +386,38 @@ function crop(person, bones, colour) {
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4))
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4))
   g.computeVertexNormals()
-  return piece(g, colour, undefined, p => 0.8 + 0.35 * Math.abs(Math.sin(p.x * 900 + p.y * 400) * Math.sin(p.z * 700 - p.y * 300)))
+  return piece(g, colour, undefined, p => 0.8 + 0.35 * Math.abs(Math.sin(p.x * 900 + p.y * 400) * Math.sin(p.z * 700 - p.y * 300)), notCloth)
 }
 
-function flatCap(head, colour, bind) {
+function flatCap(head, colour, bind, slouch) {
   let top = -Infinity
   for (const { p } of head) top = Math.max(top, p.y)
   const box = new THREE.Box3()
   for (const { p } of head) if (p.y > top - 0.08) box.expandByPoint(p)
   const centre = box.getCenter(V()), size = box.getSize(V())
-  const a = size.x / 2 + 0.011, b = size.z / 2 + 0.012, high = 0.058, base = top - 0.05
-  // The crown: low, full at the sides, drawn forward and down over the peak.
-  const crown = new THREE.SphereGeometry(1, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2)
+  const a = size.x / 2 + 0.011, b = size.z / 2 + 0.012, high = 0.056, base = top - 0.05
+  // The crown: low, full at the sides, drawn forward and down over the peak, slumped to one side.
+  const shape = (x, y, z, lift = 0) => {
+    const fore = Math.max(0, -z), full = 1 + 0.15 * Math.sin(Math.PI * Math.min(1, y))
+    return V(centre.x + x * a * full, base + Math.pow(y, 0.7) * high * (1 - 0.4 * fore * fore) * (1 + slouch * x) + lift,
+      centre.z + z * b * full - 0.036 * fore * fore)
+  }
+  const crown = new THREE.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2)
   const p = crown.attributes.position
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = Math.max(0, p.getY(i)), z = p.getZ(i)
-    const fore = Math.max(0, -z), full = 1 + 0.09 * Math.sin(Math.PI * Math.min(1, y))
-    p.setXYZ(i, centre.x + x * a * full, base + Math.pow(y, 0.7) * high * (1 - 0.34 * fore * fore),
-      centre.z + z * b * full - 0.03 * fore * fore)
+    const at = shape(p.getX(i), Math.max(0, p.getY(i)), p.getZ(i))
+    p.setXYZ(i, at.x, at.y, at.z)
   }
   crown.computeVertexNormals()
+  const seams = Array.from({ length: 8 }, (_, k) => {
+    const turn = (k + 0.5) / 8 * Math.PI * 2, x = Math.sin(turn), z = Math.cos(turn)
+    const path = Array.from({ length: 9 }, (_, i) => {
+      const up = i / 8 * Math.PI / 2
+      return shape(x * Math.cos(up), Math.sin(up), z * Math.cos(up), 0.0015)
+    })
+    return ribbon(path, 0.0055, V(x, 0.9, z))
+  })
+  const button = new THREE.SphereGeometry(0.012, 8, 6).scale(1, 0.5, 1).translate(centre.x, shape(0, 1, 0).y + 0.002, centre.z)
   const band = new THREE.CylinderGeometry(1, 1, 0.022, 22, 1, true).scale(a, 1, b).translate(centre.x, base - 0.006, centre.z)
   // The short stiff peak.
   const peak = [], faces = [], steps = 12
@@ -389,8 +436,9 @@ function flatCap(head, colour, bind) {
   brim.setAttribute('position', new THREE.Float32BufferAttribute(peak, 3))
   brim.setIndex(faces)
   brim.computeVertexNormals()
-  const dark = new THREE.Color(colour).multiplyScalar(0.6).getHex()
-  return [piece(crown, colour, bind), piece(band, dark, bind), piece(brim, dark, bind)]
+  const wool = new THREE.Color(colour).multiplyScalar(0.72).getHex()
+  const dark = new THREE.Color(colour).multiplyScalar(0.34).getHex()
+  return [piece(crown, wool, bind), ...[...seams, button].map(g => piece(g, dark, bind)), piece(band, dark, bind), piece(brim, dark, bind)]
 }
 
 const PALE = 0x9b9270, BRASS = 0xd9a843
@@ -625,7 +673,8 @@ function jacket(person, bones, colour, cover) {
     const t = (top - p.y) / (top - hem), a = (Math.atan2(p.x - spine.x, -(p.z - pelvis.z)) + Math.PI * 2) % (Math.PI * 2)
     const back = Math.abs(a - Math.PI)
     const seam = back < 0.08 ? 0.84 : back < 1.9 && Math.abs(t - 0.2 - 0.05 * Math.cos(back * 1.5)) < 0.028 ? 0.72 : 1
-    const worn = 1 + 0.55 * Math.exp(-(((back - 1.1) / 0.6) ** 2) - ((t - 0.08) / 0.16) ** 2)
+    const side = Math.abs(back - Math.PI / 2) < 0.07 && t > 0.28 ? 0.62 : 1
+    const worn = side * (1 + 0.55 * Math.exp(-(((back - 1.1) / 0.6) ** 2) - ((t - 0.08) / 0.16) ** 2))
     return seam * worn * (t > 0.95 ? 0.6 : 1) * (1 + 0.2 * Math.sin(a * 7 + 2)) * (1 + 0.07 * Math.exp(-(((t - 0.66) / 0.14) ** 2)) * Math.sin(p.y * 150 + Math.sin(a * 3) * 2.5))
   }
   const parts = [piece(sheet(rows), colour, nearest, shade)]
@@ -651,6 +700,12 @@ function jacket(person, bones, colour, cover) {
   for (const i of [0, around]) {
     const edge = rows.slice(0, 7).map((row, k) => row[i].clone().add(V(Math.sign(row[i].x - spine.x) * 0.014 * (1 - k / 7), 0, -0.006)))
     parts.push(piece(ribbon(edge, 0.038, V(0, 0, -1)), colour, nearest, () => 1.5))
+  }
+  const front = rows.slice(5).map(row => row[0].clone().add(V(Math.sign(row[0].x - spine.x) * 0.012, 0, -0.005)))
+  parts.push(piece(ribbon(front, 0.026, V(0, 0, -1)), colour, nearest, () => 0.55))
+  for (const k of [2, 6, 10]) {
+    const p = front[k], bound = nearest(p)
+    parts.push(piece(new THREE.SphereGeometry(0.014, 8, 6).scale(1, 1, 0.45).translate(p.x, p.y, p.z - 0.006), 0x17100b, () => bound, undefined, notCloth))
   }
   // Over the shoulders to the neck, lying on whatever is highest under it, then the collar.
   const yoke = Array.from({ length: 7 }, (_, j) => Array.from({ length: around + 1 }, (_, i) => {
@@ -706,10 +761,10 @@ function build(person, name, bones) {
   const spine = where('Spine2'), pelvis = where('Pelvis'), neck = where('Neck'), arm = where('R UpperArm')
   const middle = spine.x, shoulder = arm.y + 0.045, wide = Math.abs(arm.x - middle)
 
-  const cap = mergeGeometries(flatCap(head, look.cap, only('Head')))
+  const cap = mergeGeometries(flatCap(head, look.cap, only('Head'), look.bag === 'kitbag' ? 0.22 : -0.22))
   const cover = [], kit = jacket(person, bones, look.jacket, cover)
   kit.push(crop(person, bones, 0x2a1d13))
-  const canvas = 0x7d7253, leather = 0x4a3524
+  const canvas = 0x51472f, leather = 0x4a3524
   // A strap over one shoulder to the other hip, front and back. `from` is +1 for his right.
   function strap(from, colour) {
     for (const side of [-1, 1]) {
@@ -778,7 +833,7 @@ function build(person, name, bones) {
     strap(1, canvas)
   }
   const [over, cloth, bare] = sleeves(person, bones)
-  kit.push(piece(over, look.jacket, null), piece(cloth, look.shirt, null), piece(bare, 0x8d6450, null))
+  kit.push(piece(over, look.jacket, null), piece(cloth, new THREE.Color(look.shirt).multiplyScalar(0.55).getHex(), null), piece(bare, 0x8d6450, null, undefined, notCloth))
   if (look.scarf) {
     const base = neck.y - 0.005
     const around = []

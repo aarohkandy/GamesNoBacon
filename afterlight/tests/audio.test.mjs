@@ -46,6 +46,7 @@ function param() {
     exponentialRampToValueAtTime(value, time) { this.events.push({ kind: 'exponential', time, value }); this.value = value; },
     cancelAndHoldAtTime(time) { this.events.push({ kind: 'cancel', time }); },
     cancelScheduledValues(time) { this.events.push({ kind: 'cancel', time }); },
+    setTargetAtTime(value, time, timeConstant) { this.events.push({ kind: 'target', time, value, timeConstant }); },
   };
 }
 
@@ -159,7 +160,7 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   sound.setSpeaking(false);
   const releaseEvents = ctx.bed.gain.events.slice(releaseStart);
   assert.ok(releaseEvents.some(event => event.value === .36 && Math.abs(event.time - 4.15) < 1e-9), 'duck should hold for 150ms');
-  assert.ok(releaseEvents.some(event => event.kind === 'linear' && event.value === 1 && Math.abs(event.time - 4.5) < 1e-9), 'release should take 350ms');
+  assert.ok(releaseEvents.some(event => event.kind === 'target' && event.value === 1 && Math.abs(event.time - 4.15) < 1e-9 && Math.abs(event.timeConstant - .35 / 3) < 1e-9), 'release should settle over 350ms');
   const releasedEventCount = ctx.bed.gain.events.length;
   sound.setSpeaking(false);
   assert.equal(ctx.bed.gain.events.length, releasedEventCount, 'repeating a released state should not reschedule automation');

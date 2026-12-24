@@ -163,6 +163,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // a place or a person that is not there in 20 s is done without: the scene goes on over its clock card
   const within = promise => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error('Afterlight: not there after 20 s')), 20000))]);
   let failed = false;
+  const late = new Set(); // places once waited for in vain: not waited for again while they are not there
   const unstand = () => { failed = false; host.querySelector(':scope > .cc-stand')?.remove(); };
   const stand = node => { unstand(); failed = true; standCard(host, node.time, node.place); };
 
@@ -845,7 +846,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       let going = null, shown = null, staged = null;
       const build = () => {
         if (going) return going;
-        const mine = Promise.all([...needed].map(([name, who]) => stage(name, who)));
+        const mine = [...needed.keys()].some(name => late.has(name) && !builtPlaces.has(name)) ? Promise.reject(new Error('Afterlight: still not there'))
+          : Promise.all([...needed].map(([name, who]) => stage(name, who)));
         // the rest of the chapter is a kindness: its failures are its own
         const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
         if (spec.title) return going = mine;
@@ -865,7 +867,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       staged ??= build();
       // under the card, so that no black is left behind when it goes
-      staged.catch(() => { if (request === token && !spec.title) stand(node); });
+      staged.catch(error => {
+        if (/not there after/.test(error.message)) for (const name of needed.keys()) late.add(name);
+        if (request === token && !spec.title) stand(node);
+      });
       this.loading = staged.finally(() => shown).finally(() => {
         if (request !== token) return;
         curtain = false;

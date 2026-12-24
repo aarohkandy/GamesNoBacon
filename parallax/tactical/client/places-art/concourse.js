@@ -4,13 +4,13 @@ const PALE = 0xffd6a8, FIRE = 0xffa45c, WARM = 0xffc084
 
 export const mood = {
   word: 'remembrance', map: 'ridge', rain: 0,
-  fill: [0.22, 0.24, 0.56], floor: [0.0018, 0.0022, 0.0049], litFill: [0.380, 0.347, 0.455], fog: 0x10122e, litFog: 0x1c1522, density: .016,
-  rim: 0xaab4ee, tint: 0xd4dcf2,
-  sky: { zenith: 0x070818, horizon: 0x222860, glow: 0x2c336e, glowDir: [.62, .74, .26], stars: 1, cloud: .1, scroll: .12 },
+  fill: [0.3333, 0.3467, 0.56], floor: [0.0028, 0.0031, 0.0049], litFill: [0.405, 0.383, 0.455], fog: 0x1a1b2e, litFog: 0x1e1922, density: .016,
+  rim: 0xc1c7ee, tint: 0xdee3f2,
+  sky: { zenith: 0x0d0d18, horizon: 0x373b60, glow: 0x42476e, glowDir: [.62, .74, .26], stars: 1, cloud: .1, scroll: .12 },
   // A halo round the dial as the first stop sees it.
-  ring: { at: [72, 27.2, 9.2], radius: 19, tilt: [0, -1.71, 0], edge: 0x7c86c4, gap: 0, haze: .25 },
-  moon: { colour: 0x9aa4ff, intensity: .55, dir: [.84, .52, .14] },
-  hands: { rim: 0x8c94ff, rimDir: [.4, .5, -.75], fill: 0xffa45c, fillLevel: .35 },
+  ring: { at: [72, 27.2, 9.2], radius: 19, tilt: [0, -1.71, 0], edge: 0x949bc4, gap: 0, haze: .25 },
+  moon: { colour: 0xbcc2ff, intensity: .55, dir: [.84, .52, .14] },
+  hands: { rim: 0xb2b8ff, rimDir: [.4, .5, -.75], fill: 0xffa45c, fillLevel: .35 },
   lamps: [
     // The candle field, low and warm.
     [17.9, .55, -24, .9, 6, FIRE], [12.3, .5, -29.6, .8, 5.5, FIRE], [17.6, .5, -30, .8, 5.5, FIRE], [12, .5, -23.6, .6, 4.5, FIRE],

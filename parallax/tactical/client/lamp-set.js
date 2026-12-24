@@ -437,7 +437,7 @@ export function createEnding(stage, { save, say }) {
     }
     deck.visible = true
     deck.traverse(o => { o.frustumCulled = false })
-    if (++shownFor > 3) { deck.visible = false; ready = true }
+    if (++shownFor > 5) { deck.visible = false; ready = true }
   }
   function board() {
     for (const person of crowd) person.dispose()
@@ -536,7 +536,7 @@ export function createEnding(stage, { save, say }) {
   }
 
   // Lamps go up: those at the front with their arms, the outlines behind them after.
-  const RAISED = [[-.3, -.3, .9], [.05, .92, .4]]
+  const RAISED = [[-.55, .12, .82], [-.12, .98, .14]]
   const rest = waiting.map((_, i) => crowd[i].pose.armR)
   function raise(k) {
     outline.raise(k)
@@ -619,8 +619,9 @@ export function createEnding(stage, { save, say }) {
       if (k > 18.2 && !said.horn3) { said.horn3 = true; horn(1) }
       target = wide ? 1 : .92
       dim = ease((k - 22.4) / 1.1)
-      if (k > 20) prepare()
-      if (k > 23.6 && (ready || k > 30)) { board(); boarded = true; next('deck') }
+      // A load too slow for the first black is finished in this one: nothing of hers is ever built in sight.
+      if (k > 23.5) prepare()
+      if (k > 23.6 && (ready || k > 36)) { board(); boarded = true; next('deck') }
       // As she draws close your hands come down, so nothing stands between you and her.
       shown = k > 12 ? lowered(light) : quiet(light, 0)
     } else if (phase === 'deck') {

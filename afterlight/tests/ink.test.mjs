@@ -8,6 +8,7 @@ class AudioNodeStub {
     setValueAtTime(value, time) { this.events.push({ value, time }); },
     linearRampToValueAtTime(value, time) { this.events.push({ value, time }); },
     cancelAndHoldAtTime() {},
+    cancelScheduledValues() {},
   };
   delayTime = {};
   frequency = {};

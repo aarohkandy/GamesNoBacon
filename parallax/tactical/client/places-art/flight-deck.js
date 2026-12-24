@@ -24,18 +24,18 @@ export const mood = {
 /** @type {{ at: number[], head: number[], blanket: number, band: number, lamp?: number[], who?: string, face?: number, arm?: number, child?: boolean, cap?: boolean, boots?: boolean }[]} */
 export const BEDS = [
   // the first stop: beside the deckhouse, the shadow above them
-  { at: [4.42, .66, -2.95], head: [0, 1], lamp: [4.98, .42, -2.45], who: 'townsfolk_1', face: 1, blanket: 0x8a1f1c, band: 0xd0a040 },
-  { at: [6.52, .62, -3.2], head: [0, -1], lamp: [5.92, .42, -3.45], who: 'townsfolk_6', child: true, face: -1, blanket: 0xc08a1c, band: 0x6a3418 },
-  { at: [5.75, .58, -5.05], head: [-1, 0], lamp: [4.98, .1, -4.45], who: 'old_man', cap: true, arm: -1, face: 1, blanket: 0x2f7060, band: 0xc8c0a0 },
+  { at: [4.66, .86, -3.0], head: [0, 1], lamp: [5.14, .56, -2.45], who: 'townsfolk_1', face: 1, blanket: 0x8a1f1c, band: 0xd0a040 },
+  { at: [6.18, .84, -3.05], head: [0, -1], lamp: [5.7, .54, -3.35], who: 'townsfolk_6', child: true, face: -1, blanket: 0xc08a1c, band: 0x6a3418 },
+  { at: [5.6, .76, -4.95], head: [-1, 0], lamp: [5.42, .1, -4.25], who: 'old_man', cap: true, arm: -1, face: 1, blanket: 0x2f7060, band: 0xc8c0a0 },
   // the second: down the passage
-  { at: [-2.52, .66, -8.15], head: [0, 1], lamp: [-1.96, .42, -7.5], who: 'townsfolk_2', face: 1, blanket: 0x2f7060, band: 0xd8c8a0, boots: true },
-  { at: [-.16, .68, -8.35], head: [0, 1], lamp: [-.7, .42, -7.65], who: 'teo', cap: true, arm: -1, face: -1, blanket: 0xc08a1c, band: 0x2a4a40 },
-  { at: [1.15, .62, -10.6], head: [-1, 0], lamp: [.2, .2, -10.05], who: 'sil', face: 1, blanket: 0x8a1f1c, band: 0x2c2024 },
+  { at: [-2.25, .86, -8.15], head: [0, 1], lamp: [-1.76, .56, -7.5], who: 'townsfolk_2', face: 1, blanket: 0x2f7060, band: 0xd8c8a0, boots: true },
+  { at: [-.45, .86, -8.35], head: [0, 1], lamp: [-.9, .56, -7.6], who: 'teo', cap: true, arm: -1, face: -1, blanket: 0xc08a1c, band: 0x2a4a40 },
+  { at: [1.0, .8, -10.6], head: [-1, 0], lamp: [.2, .2, -10.05], who: 'sil', face: 1, blanket: 0x8a1f1c, band: 0x2c2024 },
   // the last, under the stairs: Lio sits against it
-  { at: [-9.62, .62, -19.15], head: [0, -1], who: 'townsfolk_5', face: -1, blanket: 0x2a4a78, band: 0xc8c0a8 },
+  { at: [-9.62, .7, -19.15], head: [0, -1], who: 'townsfolk_5', face: -1, blanket: 0x2a4a78, band: 0xc8c0a8 },
   // the ones you walk past: turned away, the blanket up to their ears
-  ...[[.75, 9.7, 0x8a1f1c, 1], [3.7, 8.3, 0x2f7060, -1], [3.1, 1.5, 0xc08a1c, 1], [6.75, .9, 0x2a4a78, -1], [-2.35, -13.6, 0x8a1f1c, -1], [1.05, -15.5, 0xc08a1c, 1]]
-    .map(([x, z, blanket, way]) => ({ at: [x, .66, z], head: [0, way], blanket, band: 0xd8c8a0, arm: x > 3 ? way : 0 })),
+  ...[[1.15, 9.7, 0x8a1f1c, 1], [3.3, 8.3, 0x2f7060, -1], [3.55, 1.5, 0xc08a1c, 1], [5.55, .9, 0x2a4a78, -1], [-1.35, -13.6, 0x8a1f1c, -1], [.6, -15.5, 0xc08a1c, 1]]
+    .map(([x, z, blanket, way]) => ({ at: [x, .84, z], head: [0, way], blanket, band: 0xd8c8a0, arm: x > 3 ? way : 0 })),
 ]
 
 /** What the plays (plays/sleepers.js, plays/stay.js) set and this file shows.
@@ -108,6 +108,7 @@ function shadowMap(T) {
   const body = [[.235, .34], [.262, .4], [.285, .37], [.31, .46], [.345, .55], [.38, .56], [.415, .48], [.43, .52], [.442, .55], [.455, .52], [.465, .55], [.48, .5], [.5, .39], [.54, .36], [.575, .45], [.625, .72], [.648, .78], [.672, .76], [.7, .6], [.74, .38], [.79, .33], [.815, .36], [.822, .52], [.838, .6], [.852, .57], [.85, .47], [.866, .45], [.872, .52],
     ...[.87, .8, .7, .6, .5, .4, .3, .235].map(x => [x, bed(x) - .07])]
   // x along 7.9 of the cloth's 8.4 m; y in shares of 2.75 m over a line 1 m up a 4.4 m cloth.
+  /** @param {number[]} p @returns {[number, number]} */
   const at = ([x, y]) => [(.03 + x*.94)*W, H - (1 + y*2.75)/4.4*H]
   const fill = points => {
     g.beginPath()
@@ -247,14 +248,15 @@ export function build({ T, add, rod, rand, group, card }) {
     for (const s of [-1, 1]) {
       const ring = out(s*(HALF + .2), RISE + .1, 0), post = out(s*(HALF + .34), 0, 0)
       post[1] = 0
-      const top = [post[0], 1.36, post[2]]
+      const top = [post[0], 1.9, post[2]]
       for (let k = -3; k <= 3; k++) line(out(s*HALF*.985, bed(.985, k/3), k/3*broad(.985)), ring, .0055, 0xcdb890, 4)
-      line(ring, [top[0], top[1] - .04, top[2]], .011, 0xcdb890)
-      paint(new T.TorusGeometry(.03, .008, 6, 10).translate(...ring), 0x9a7a40)
-      // a white stanchion with a brass knob, as a ship has them
-      line(post, top, .028, 0xc9c2ae, 8)
-      paint(new T.SphereGeometry(.045, 10, 8).translate(...top), 0xa8843c)
-      paint(new T.CylinderGeometry(.075, .085, .04, 12).translate(post[0], .02, post[2]), 0x8a8474)
+      line(ring, [top[0], top[1] - .12, top[2]], .013, 0xcdb890)
+      paint(new T.TorusGeometry(.03, .008, 6, 10).translate(...ring), 0x3a3430)
+      // a ship's stanchion, black iron, with the hook the hammock hangs from
+      line(post, top, .05, 0x1c1a1a, 10)
+      paint(new T.TorusGeometry(.04, .011, 6, 12).translate(top[0], top[1] - .12, top[2]), 0x2a2624)
+      paint(new T.CylinderGeometry(.062, .062, .05, 12).translate(top[0], top[1], top[2]), 0x151313)
+      paint(new T.CylinderGeometry(.085, .11, .08, 12).translate(post[0], .04, post[2]), 0x151313)
       if (n < 3) wallLines.push([post, top, .03], [ring, top, .014])
     }
     if (n < 3) for (let i = -2; i < 2; i++) wallLines.push([out(i*.5, bed(i*.5, 0) + .08, 0), out((i + 1)*.5, bed((i + 1)*.5, 0) + .08, 0), .15])
@@ -274,8 +276,8 @@ export function build({ T, add, rod, rand, group, card }) {
       // Boots tied to each other by their laces, hung over the stanchion at the head.
       const top = out(HALF + .34, 0, 0)
       for (const s of [-1, 1]) {
-        const at = [top[0] + .1 + s*.02, .84 + s*.07, top[2] + s*.09]
-        line([top[0], 1.34, top[2]], [at[0], at[1] + .3, at[2]], .0045, 0xd8c8a0, 4)
+        const at = [top[0] + .11 + s*.02, 1.1 + s*.07, top[2] + s*.09]
+        line([top[0], 1.7, top[2]], [at[0], at[1] + .3, at[2]], .0045, 0xd8c8a0, 4)
         oneBoot(g => g.rotateX(s*.12).rotateY(s*.5).translate(...at))
       }
     }
@@ -529,7 +531,7 @@ export function build({ T, add, rod, rand, group, card }) {
       const flick = .95 + .03*Math.sin(time*11) + .02*Math.sin(time*29 + 1)
       let coal = 0
       for (const one of beds) {
-        const { b, n } = one, lamp = lanterns[n]
+        const { n } = one, lamp = lanterns[n]
         deck.stir[n] = Math.max(0, deck.stir[n] - dt)
         one.stir += (Math.min(1, deck.stir[n]) - one.stir)*Math.min(1, dt*2.2)
         // stirring, they pull the blanket up

@@ -90,7 +90,7 @@ export async function clockCard({time, place, did = [], visited = [], radio, unt
 /** The card as a picture to play over, for a place that will not come: the words and choices go on on top of it. */
 export function standCard(into, time, place) {
   const card = into.appendChild(Object.assign(document.createElement('div'), {className:'clock-card cc-stand'}))
-  card.style.cssText = 'position:absolute;z-index:1;pointer-events:none'
+  card.style.cssText = 'position:absolute;z-index:auto;animation:none;pointer-events:none'
   card.append(Object.assign(document.createElement('time'), {className:'cc-time', textContent:time}),
     Object.assign(document.createElement('p'), {className:'cc-place', textContent:place}))
 }
