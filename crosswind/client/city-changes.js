@@ -1633,8 +1633,12 @@ export function buildCityChanges(scene, map = 'storm') {
     const dt = Math.min(.1, Math.max(0, t - last))
     last = t
     const mask = game?.city?.mask ?? 0
-    // Bits only ever clear when a new match begins.
-    if (!game || (seen !== null && seen & ~mask)) {
+    const fuse = list.findIndex(c => c.kind === 'dark')
+    // A campaign night of rationed current works the fuse bit as the lamps' own switch, on and off all
+    // round. The box was broken before anybody arrived and stays that way: no second spark show.
+    const night = game?.city?.lamps && fuse >= 0 ? 1 << fuse : 0
+    // Otherwise bits only ever clear when a new match begins.
+    if (!game || (seen !== null && seen & ~mask & ~night)) {
       seen = null
       hp = []
       since.fill(Infinity)
@@ -1642,7 +1646,8 @@ export function buildCityChanges(scene, map = 'storm') {
       puffs.clear()
     }
     list.forEach((c, i) => {
-      if (!(mask & 1 << i)) since[i] = Infinity
+      if (night & 1 << i) since[i] = LONG_AGO
+      else if (!(mask & 1 << i)) since[i] = Infinity
       // Already true when we first looked: show the aftermath, not the event.
       else if (since[i] === Infinity) since[i] = seen === null ? LONG_AGO : t
     })
@@ -1659,7 +1664,7 @@ export function buildCityChanges(scene, map = 'storm') {
         }
         hp[i] = left
         const { tag, holes } = item
-        tag.visible = !(mask & 1 << i)
+        tag.visible = !((mask | night) & 1 << i)
         const damage = 1 - Math.max(0, left) / target.hp
         holes.forEach((h, n) => { h.visible = n < Math.ceil(damage * holes.length - .01) })
         const ring = Math.max(0, 1 - (t - item.hurt) / 1.2)
@@ -1671,8 +1676,7 @@ export function buildCityChanges(scene, map = 'storm') {
     })
     sparks.step(dt)
     puffs.step(dt)
-    const fuse = list.findIndex(c => c.kind === 'dark')
-    return fuse >= 0 && age(fuse) > .15
+    return night ? !!(mask & night) : fuse >= 0 && age(fuse) > .15
   }
   // Behind the loading screen, with the city still whole: whatever needs a picture of it takes one now.
   update.capture = (renderer, camera) => {

@@ -66,7 +66,7 @@ export function createMorrow() {
   }
 
   // Saloon and wheelhouse, riveted white paint gone grey.
-  const house = (w, h, d, y, z, tint = 0x8e8b80) => {
+  const house = (w, h, d, y, z, tint = 0x67645b) => {
     paint.add(new THREE.BoxGeometry(w, h, d), at(0, y + h / 2, z), tint)
     paint.add(new THREE.BoxGeometry(w + .34, .09, d + .34), at(0, y + h + .045, z), 0x35332f)
     paint.add(new THREE.BoxGeometry(w + .08, .11, d + .08), at(0, y + .06, z), 0x4f4a42)

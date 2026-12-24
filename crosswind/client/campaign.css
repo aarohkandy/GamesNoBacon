@@ -84,3 +84,8 @@ body[data-campaign] #reason, body[data-campaign] #match-actions { display: none 
   .briefing:has(.street-plan) { grid-template-columns: 1fr }
   .street-plan { width: min(100%, 320px); justify-self: center }
 }
+
+/* After Sunday: any night again. */
+.replays { display: grid; grid-template-columns: repeat(auto-fit,minmax(13rem,1fr)); gap: .45rem; margin-top: 1rem }
+.replays h3 { grid-column: 1 / -1; font: 800 1.1rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .1em }
+.replays button { min-height: 2.4rem; padding: .3rem .6rem; font: 800 1rem/1.15 var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); background: var(--paper); border: 1px solid #1c161088; box-shadow: 0 2px 5px #0007 }

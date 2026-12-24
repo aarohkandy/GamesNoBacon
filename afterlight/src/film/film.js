@@ -671,6 +671,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // every place this line cuts to, with everyone it shows there
       const needed = new Map(plan.length ? [] : [[set, cast]]);
       for (const shot of plan) needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
+      // a scene's other places (a memory, the far end of a call) are built with its first line, not in the middle of it
+      if (plan.length && node.id !== swept) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
+        needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
+      }
       if (!spec.title && [...needed.keys()].some(name => !builtPlaces.has(name))) {
         // while there is a picture it stays up and the next place is built behind it
         const held = current && canvas.style.visibility !== 'hidden';
@@ -704,7 +708,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           // the places answer to the story
           loaded.data.write?.(node.writing ?? [], node); // its signs, tags and headlines, on real things
           const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
-          if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + hours[2] / 60);
+          if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + +hours[2] / 60);
           if (loaded.name === 'lane') {
             loaded.data.door(node.id === 'returns' ? 1 : 0);
             loaded.data.shine(node.id === 'returns' && spec.line >= 2 ? 0 : 1);

@@ -20,7 +20,15 @@ const catalog = join(here, '../../tactical/client/voice-takes.js')
 const box = process.env.VOICE_BOX || 'render-2'
 const conf = process.env.VOICE_SSH || join(here, '../../../../downloads/render-ssh.conf')
 const remote = '/dev/shm/gamesnobacon-parallax-voices'
-const ssh = command => execFileSync('ssh', ['-F', conf, box, command], { encoding: 'utf8', maxBuffer: 1 << 26 })
+// A busy server drops a connection now and then: try a few times before giving up.
+const ssh = (command, tries = 4) => {
+  try {
+    return execFileSync('ssh', ['-F', conf, box, command], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  } catch (error) {
+    if (tries > 1) return ssh(command, tries - 1)
+    throw error
+  }
+}
 const copy = (from, to) => execFileSync('rsync', ['-a', '-e', `ssh -F ${conf}`, ...from, to], { stdio: 'inherit' })
 
 const lines = collect()
@@ -42,11 +50,15 @@ if (missing.length) {
   }
   const work = mkdtempSync(join(tmpdir(), 'voices-'))
   writeFileSync(join(work, 'jobs.json'), JSON.stringify(jobs))
-  ssh(`mkdir -p ${remote}/refs ${remote}/hf ${remote}/tmp; rm -rf ${remote}/final`)
-  copy([join(here, 'render.py'), join(work, 'jobs.json')], `${box}:${remote}/`)
-  if (existsSync(refs)) copy([refs + '/'], `${box}:${remote}/refs/`)
-  const env = `HF_HOME=${remote}/hf TMPDIR=${remote}/tmp OMP_WAIT_POLICY=PASSIVE`
-  ssh(`cd ${remote} && ${env} setsid nohup $HOME/gamesnobacon-voices/venv-main/bin/python render.py all > render.log 2>&1 < /dev/null & echo $! > ${remote}/render.pid`)
+  // A render already going there (this command was interrupted) is waited for, not doubled.
+  const alive = `kill -0 $(cat ${remote}/render.pid 2>/dev/null) 2>/dev/null && echo ALIVE || true`
+  if (!ssh(alive).includes('ALIVE')) {
+    ssh(`mkdir -p ${remote}/refs ${remote}/hf ${remote}/tmp; rm -rf ${remote}/final`)
+    copy([join(here, 'render.py'), join(work, 'jobs.json')], `${box}:${remote}/`)
+    if (existsSync(refs)) copy([refs + '/'], `${box}:${remote}/refs/`)
+    const env = `HF_HOME=${remote}/hf TMPDIR=${remote}/tmp OMP_WAIT_POLICY=PASSIVE`
+    ssh(`cd ${remote} && ${env} setsid nohup $HOME/gamesnobacon-voices/venv-main/bin/python render.py all > render.log 2>&1 < /dev/null & echo $! > ${remote}/render.pid`)
+  }
   console.log(`rendering on ${box}: ${remote}/render.log`)
   let tail = ''
   for (;;) {

@@ -148,6 +148,8 @@ async function journey(page) {
   await capture(page,'06-wake');
   await drainDialogue(page, 'wake');
   await capture(page, '07-choice');
+  // SHORT=1: stop at the first big choice (the opening, its moments and the first chapter's end)
+  if (process.env.SHORT === '1') return;
   await choose(page, 'ours');
   await page.keyboard.press('Space');
   await capture(page,'07-home');
@@ -394,7 +396,8 @@ try {
   assert.deepEqual(badResponses, [], `HTTP errors: ${badResponses.join(', ')}`);
   assert.deepEqual(failedRequests, [], `failed requests: ${failedRequests.join(', ')}`);
   assert.deepEqual(consoleErrors, [], `browser errors: ${consoleErrors.join('\n')}`);
-  console.log('Browser journey passed: save reload, nine interactions, chart replay and two endings.');
+  console.log(process.env.SHORT === '1' ? 'Browser journey passed as far as the first chapter’s end and the choice after it.'
+    : 'Browser journey passed: save reload, nine interactions, chart replay and two endings.');
 } finally {
   await browser?.close();
   await closeServer(server);

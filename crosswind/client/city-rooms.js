@@ -100,7 +100,6 @@ function wallSection(f,w,b,room,art,random,high) {
   const station = id==='metro' && !ext
   // The station's piers and door jambs are riveted iron.
   if (station && w<.91) {
-    f.plane(0,b.h*.5,0,w,b.h,0xffffff,'ironwork',null,[.8,.8,1,1])
     stationColumn(f,w,b.h)
     return
   }
@@ -214,9 +213,10 @@ function roomInterior(room,world,art,high) {
     world.frame(x,z).horizontal(0,4.139,0,1.3,1.3,0xffffff,'stain',false,art.grime.tiles[8+i%4])
   }
   if (id==='metro') {
-    f.relief(0,3.237,.09,3.17,.81,.18,enamel[id],'iron',true)
-    f.plane(0,3.237,.095,3.07,.73,cream,'sign',art.signs.tiles[3])
-    f.child(0,0,Math.PI).plane(0,3.237,.095,3.07,.73,cream,'sign',art.signs.tiles[3])
+    // A thin framed board on two rods: seen end-on it is four centimetres of dark wood.
+    f.relief(0,3.28,.022,2.66,.6,.044,0x3a2c20,'walnut',true)
+    for (const side of [f,f.child(0,0,Math.PI)]) side.plane(0,3.28,.025,2.56,.52,cream,'sign',art.signs.tiles[3])
+    for (const u of [-1.1,1.1]) f.beam([u,3.56,0],[u,4.14,0],.012,black,'iron',5)
   }
 }
 
@@ -225,21 +225,34 @@ function counter(b,world,art) {
   const club = b.room==='bar'
   const metro = b.room==='metro'
   const body = 'walnut'
-  f.relief(0,b.h/2,b.d/2,b.w,b.h,b.d,metro?0x7f8a78:0xa18975,body,true)
-  f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,metro?0xa9855c:0xd2b298,'walnut',true)
+  f.relief(0,b.h/2,b.d/2,b.w,b.h,b.d,metro?0xb89474:0xa18975,body,true)
+  f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,metro?0xd8b088:0xd2b298,'walnut',true)
   walls(b,world.frame,(face,w) => {
     face.relief(0,b.h-.119,.014,w,.018,.029,metro?brass:0x6b5630,'iron')
     face.relief(0,.139,.015,w,.158,.052,black,'iron')
     const count = Math.floor(w/.58)
     for (let i=0;i<count;++i) {
       const u=(i+.5-.5*count)*w/count
-      face.relief(u,.516,.014,w/count-.12,.537,.018,metro?[0x68776a,0x5c6b5f,0x74806f][i%3]:[0x8d735f,0x6e5848,0x9c826c][i%3],body)
+      face.relief(u,.516,.014,w/count-.12,.537,.018,metro?[0x8c6a4e,0x7d5c44,0x967458][i%3]:[0x8d735f,0x6e5848,0x9c826c][i%3],body)
+      // The station's panels are raised and fielded, rubbed pale where knees and cases have caught them.
+      if (metro) {
+        face.plane(u,.516,.029,w/count-.24,.41,[0xbe9a78,0xae8a6a,0xc9a582][i%3],body)
+        face.plane(u+((i*7)%3-1)*.04,.3,.0295,w/count-.34,.05+(i%3)*.018,0xd9bb98,body)
+      }
       for (const s of [-1,1]) {
-        face.relief(u,.516+s*.28,.026,w/count-.08,.028,.02,metro?(s>0?brass:0x3c4a41):(s>0?0xc3a68c:0x5c483a),metro&&s>0?'iron':'walnut')
+        face.relief(u,.516+s*.28,.026,w/count-.08,.028,.02,metro?(s>0?0xd2ac84:0x6e503a):(s>0?0xc3a68c:0x5c483a),'walnut')
         face.relief(u+s*(w/count-.11)/2,.516,.026,.028,.54,.02,0x6b5646,'walnut')
       }
     }
     if (club) barRail(face,w)
+    else if (metro && w>=1) {
+      face.beam([-w/2+.06,.21,.13],[w/2-.06,.21,.13],.028,brass,'iron',6)
+      for (const u of [-w/2+.2,w/2-.2]) face.beam([u,.21,.13],[u,.14,0],.016,brass,'iron',4)
+    }
+    if (metro) {
+      // The front edge of the top, worn through the varnish.
+      face.relief(0,b.h+.034,.066,w*.9,.006,.022,0xf0d2ac,'walnut')
+    }
   })
   if (!metro) {
     if (club) barTop(f,b,art)

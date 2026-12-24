@@ -1,0 +1,394 @@
+// Dirt, uneven shine and standing water for any standard material. Both functions work from world
+// position (no new UVs), keep whatever onBeforeCompile is already there, and take their amounts as
+// uniforms, so every wall shares one program and every road another, whatever the numbers are.
+// Call them once, when a material is made; patches that come later (bake, lamps) sit on top.
+import * as THREE from 'three'
+
+const SIZE = 256
+let pixels, noise
+// Shared by every patched material.
+const full = { value: 1 }
+const clock = { get value() { return (globalThis.performance?.now() ?? 0) / 1000 % 1000 } }
+
+export function setWeatherQuality(quality) {
+  full.value = quality === 'low' ? 0 : 1
+}
+
+function random(seed) {
+  return () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+}
+
+// Tiling value noise. R and G: broad fields, mean .5. B and A: the slope of a finer one.
+function noiseData() {
+  if (pixels) return pixels
+  const rng = random(19470223)
+  function field(cells) {
+    const out = new Float32Array(SIZE * SIZE)
+    for (let n = cells, power = 1; n <= SIZE / 2; n *= 2, power *= .6) {
+      const grid = Float32Array.from({ length: n * n }, rng)
+      for (let j = 0; j < SIZE; j++) {
+        const y = j * n / SIZE, a = Math.floor(y), b = (a + 1) % n, fy = (y - a) * (y - a) * (3 - 2 * (y - a))
+        for (let i = 0; i < SIZE; i++) {
+          const x = i * n / SIZE, c = Math.floor(x), d = (c + 1) % n, fx = (x - c) * (x - c) * (3 - 2 * (x - c))
+          const top = grid[a * n + c] + (grid[a * n + d] - grid[a * n + c]) * fx
+          const low = grid[b * n + c] + (grid[b * n + d] - grid[b * n + c]) * fx
+          out[j * SIZE + i] += power * (top + (low - top) * fy)
+        }
+      }
+    }
+    return out
+  }
+  const fine = field(8)
+  const slope = (step) => Float32Array.from(fine, (_, k) => {
+    const i = k % SIZE, j = k / SIZE | 0
+    return step === 1 ? fine[j * SIZE + (i + 1) % SIZE] - fine[j * SIZE + (i + SIZE - 1) % SIZE]
+      : fine[(j + 1) % SIZE * SIZE + i] - fine[(j + SIZE - 1) % SIZE * SIZE + i]
+  })
+  const channels = [field(4), field(6), slope(1), slope(SIZE)]
+  pixels = new Uint8Array(SIZE * SIZE * 4)
+  channels.forEach((values, channel) => {
+    let mean = 0, spread = 0
+    for (const v of values) mean += v / values.length
+    for (const v of values) spread += (v - mean) ** 2 / values.length
+    const gain = .15 / Math.sqrt(spread)
+    values.forEach((v, k) => { pixels[k * 4 + channel] = Math.max(0, Math.min(255, Math.round((.5 + (v - mean) * gain) * 255))) })
+  })
+  return pixels
+}
+
+function noiseTexture() {
+  if (noise) return noise
+  noise = new THREE.DataTexture(noiseData(), SIZE, SIZE)
+  noise.name = 'Weathering noise'
+  noise.wrapS = noise.wrapT = THREE.RepeatWrapping
+  noise.generateMipmaps = true
+  noise.minFilter = THREE.LinearMipmapLinearFilter
+  noise.magFilter = THREE.LinearFilter
+  noise.anisotropy = 4
+  noise.needsUpdate = true
+  return noise
+}
+
+// The same lookup the GPU makes, to place the water level on the CPU.
+function sample(u, v, channel) {
+  const data = noiseData()
+  const x = u * SIZE - .5, y = v * SIZE - .5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j
+  const at = (a, b) => data[((b & SIZE - 1) * SIZE + (a & SIZE - 1)) * 4 + channel]
+  return ((at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy) / 255
+}
+
+// Ruts are cart tracks. A number is a distance either side of the middle of a road that runs along z;
+// { z: 2 } is a track along x; width and depth in metres may be given.
+function rutList(ruts) {
+  const list = (Array.isArray(ruts) ? ruts : []).slice(0, 4).map(rut => {
+    const r = typeof rut === 'number' ? { x: rut } : rut ?? {}
+    const along = r.z === undefined ? 0 : 1
+    return new THREE.Vector4(along, Math.abs(r.z ?? r.x ?? 0), r.width ?? .4, r.depth ?? .01)
+  })
+  while (list.length < 4) list.push(new THREE.Vector4(0, 0, 1, 0))
+  return list
+}
+
+// Height below which `cover` of the ground lies, taking stones, sags and ruts together.
+const levels = new Map()
+function waterLevel(cover, ruts, middle) {
+  const key = cover + '|' + ruts.map(r => r.toArray().join()).join(';') + '|' + middle
+  if (levels.has(key)) return levels.get(key)
+  const rng = random(2300), heights = new Float32Array(6000)
+  for (let n = 0; n < heights.length; n++) {
+    const x = rng() * 12 - 6 + middle, z = rng() * 60 - 30
+    const bell = Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
+    let h = (sample(x * .13, z * .13, 0) - .5) * .05 + (sample(x * .45 + .37, z * .45 + .37, 1) - .5) * .022
+      + Math.max(-2.5, Math.min(2, bell)) * .0065
+    for (const r of ruts) h -= r.w * Math.exp(-(((Math.abs(r.x ? z : x - middle) - r.y) / r.z) ** 2))
+    heights[n] = h
+  }
+  heights.sort()
+  const level = heights[Math.max(0, Math.min(heights.length - 1, Math.round(cover * heights.length)))]
+  levels.set(key, cover <= 0 ? -1 : level)
+  return levels.get(key)
+}
+
+const wallHead = /* glsl */ `
+  uniform vec4 wxAmount; // splash, streak, crevice, patches
+  uniform vec4 wxMore;   // wet, roughness spread, soot, broken surface
+  uniform vec4 wxBase;   // floor heights
+`
+
+const waterHead = /* glsl */ `
+  uniform vec3 wxPool;    // water level, sett tile, rain
+  uniform vec3 wxMud;
+  uniform vec4 wxRuts[4]; // along x or z, offset, width, depth
+  uniform float wxMiddle;
+  uniform float wxHeight; // 1: the ORM's blue channel is the stone height
+  float wxWater = 0.;
+  float wxDamp = 0.;
+  float wxStone = 0.;
+  vec2 wxRing(vec2 p) {
+    vec2 cell = mod(floor(p), 256.);
+    vec3 h = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 4375.85);
+    float life = fract(h.z + wxTime * (1.15 + h.x * .66));
+    vec2 d = fract(p) - .5 - .33 * (h.xy - .5);
+    float r = length(d), ring = r - .24 * life;
+    return d / max(r, .001) * sin(ring * 120.) * (1. - smoothstep(0., .06, abs(ring))) * (1. - life) * smoothstep(0., .08, life);
+  }
+`
+
+// Where the water lies is worked out first, so an older puddle patch can use it (see compile()).
+const waterFind = /* glsl */ `
+  {
+    vec3 face = normalize(cross(dFdx(wxAt), dFdy(wxAt)));
+    float flat_ = smoothstep(.9, .98, face.y);
+    wxStone = (texture2D(wxNoise, wxAt.xz / max(wxPool.y, .1)).g - .5) * .02;
+    #ifdef USE_AOMAP
+      wxStone = mix(-.011, .003, smoothstep(.55, .9, texture2D(aoMap, vAoMapUv).r));
+    #endif
+    #ifdef USE_ROUGHNESSMAP
+      if (wxHeight > .5) wxStone = clamp((texture2D(roughnessMap, vRoughnessMapUv).b - .5) / .15, -2.5, 2.) * .0065;
+    #endif
+    float high = wxStone + (texture2D(wxNoise, wxAt.xz * .13).r - .5) * .05
+      + (texture2D(wxNoise, wxAt.xz * .45 + .37).g - .5) * .022;
+    for (int i = 0; i < 4; i++) {
+      float off = (abs(mix(wxAt.x - wxMiddle, wxAt.z, wxRuts[i].x)) - wxRuts[i].y) / wxRuts[i].z;
+      high -= wxRuts[i].w * exp(-off * off);
+    }
+    float deep = wxPool.x - high;
+    wxWater = clamp(deep / .004 + .25, 0., 1.) * flat_;
+    wxDamp = clamp((deep + .011) / .012, 0., 1.) * flat_;
+  }
+`
+
+const wallLay = /* glsl */ `
+  {
+    float wall = 1. - smoothstep(.3, .6, abs(wxN.y));
+    vec4 broad = texture2D(wxNoise, wxFlat * .137);
+    vec4 spot = texture2D(wxNoise, wxFlat * .87 + .31);
+    float rise = 1000.;
+    for (int i = 0; i < 4; i++) {
+      float above = wxAt.y - wxBase[i];
+      if (above > -.35) rise = min(rise, above);
+    }
+    // Splash and soot on the lowest 75 cm, uneven at the top, with thrown drops above.
+    float splash = smoothstep(.75, .05, rise + (spot.r - .5) * .9);
+    splash = max(splash, smoothstep(.66, .76, texture2D(wxNoise, wxFlat * 2.9 + .57).r) * smoothstep(1.3, .3, rise) * .75);
+    splash *= wall * wxAmount.x;
+    // Large soft patches, lighter and darker, warmer and colder.
+    diffuseColor.rgb *= 1. + wxAmount.w * (-.3 + .52 * smoothstep(.33, .68, broad.r));
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.08, 1., .9), vec3(.92, 1., 1.08), smoothstep(.35, .65, broad.g)), min(wxAmount.w, 1.));
+    if (wxFull > .5) {
+      vec4 mid = texture2D(wxNoise, wxFlat * .55 + .73);
+      // Rain runs down upright faces: long narrow streaks, read across whichever way the wall faces.
+      vec2 facing = wxN.xz * wxN.xz;
+      float onX = facing.x / max(facing.x + facing.y, .0001);
+      vec4 run = mix(texture2D(wxNoise, vec2(wxAt.x * 1.25, wxAt.y * .069) + .5),
+                     texture2D(wxNoise, vec2(wxAt.z * 1.25, wxAt.y * .069)), onX);
+      float streak = smoothstep(.52, .7, run.r * .8 + mid.g * .2) * wall * wxAmount.y;
+      // Grime packed into the joints the scan's occlusion marks.
+      float joint = 0.;
+      #ifdef USE_AOMAP
+        joint = smoothstep(.94, .55, texture2D(aoMap, vAoMapUv).r) * wxAmount.z;
+      #endif
+      // Coal smoke stays where rain cannot wash it: under ledges, and high up in patches.
+      float soot = wxMore.z * max(smoothstep(-.2, -.7, wxN.y),
+        smoothstep(.38, .68, broad.g * .5 + run.g * .5) * (.45 + .55 * smoothstep(1.5, 6., rise < 999. ? rise : wxAt.y)) * step(wxN.y, .85));
+      float film = max(smoothstep(.52, .66, run.g * .75 + mid.r * .25) * wall, smoothstep(.75, .95, wxN.y)) * wxMore.x;
+
+      diffuseColor.rgb *= mix(vec3(1.), vec3(.30, .28, .25), min(streak, 1.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.010, .008, .006), min(joint * .8, 1.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .011, .010), min(soot, 1.) * .85);
+      diffuseColor.rgb *= 1. - .22 * min(film, 1.);
+      // No two hand spans with the same shine; wet runs halve it in places.
+      roughnessFactor += (mid.r - .5) * wxMore.y * 1.5 + (spot.g - .5) * wxMore.y * .6 + max(splash, joint) * .12;
+      roughnessFactor *= 1. - .6 * min(film, 1.);
+      roughnessFactor = clamp(roughnessFactor, .045, 1.);
+      metalnessFactor *= 1. - .85 * clamp(max(splash, max(joint, soot * .6)), 0., 1.);
+      // Nothing is ruled straight or dead flat: more so where the surface turns an edge.
+      vec4 grain = texture2D(wxNoise, wxFlat * 3.1 + .11);
+      float turn = smoothstep(.01, .12, length(fwidth(nonPerturbedNormal)));
+      vec3 lean = vec3(grain.b - .5, grain.a - .5, mid.a - .5) + vec3(mid.b - .5, spot.b - .5, spot.a - .5) * .6;
+      normal = normalize(normal + mat3(viewMatrix) * lean * wxMore.w * (.45 + 1.4 * turn));
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.022, .017, .012), min(splash, 1.) * .85);
+  }
+`
+
+const waterLay = /* glsl */ `
+  {
+    float flat_ = smoothstep(.9, .98, wxN.y);
+    #ifndef WX_OWN
+      // Mud and grit in the joints, dirt patches, a damp rim half as rough as the dry stone.
+      float joint = smoothstep(-.001, -.010, wxStone) * flat_;
+      float filth = smoothstep(.55, .72, texture2D(wxNoise, wxAt.xz * .4 + .19).g) * .6 * flat_;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .013, .008), joint * .75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .022, .014), filth);
+      diffuseColor.rgb *= mix(1., .68, wxDamp) * mix(1., .35, wxWater);
+      roughnessFactor = clamp(roughnessFactor + joint * .25, .045, 1.) * (1. - .55 * wxDamp);
+    #endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, wxMud, wxWater * .5);
+    float away = length(vViewPosition);
+    float still = .015 + .085 * smoothstep(.45, .7, texture2D(wxNoise, wxAt.xz * .75).r);
+    roughnessFactor = mix(roughnessFactor, still + .08 * smoothstep(8., 40., away), wxWater);
+    metalnessFactor *= 1. - wxWater;
+    normal = normalize(mix(normal, nonPerturbedNormal, wxWater * .93));
+    if (wxFull > .5 && wxPool.z > 0.) {
+      // Rain rings and a slow chop: a lamp breaks into pieces instead of standing in a mirror.
+      vec2 rings = (wxRing(wxAt.xz * 3.1) + wxRing(wxAt.xz * 1.9 + 7.3)) * (1. - smoothstep(5., 16., away));
+      vec2 chop = texture2D(wxNoise, wxAt.xz * .9 + wxTime * vec2(.061, .043)).ba
+        + texture2D(wxNoise, wxAt.xz * 1.7 - wxTime * vec2(.037, .071)).ba - 1.;
+      vec2 lean = (rings * .45 + chop * .14) * wxPool.z * wxWater;
+      normal = normalize(normal + mat3(viewMatrix) * vec3(lean.x, 0., lean.y));
+    }
+  }
+`
+
+function compile(material, state, shader) {
+  let code = shader.fragmentShader
+  const anchor = '#include <lights_physical_fragment>'
+  if (!code.includes(anchor)) return // only the standard and physical materials
+  const { wall, water, uniforms } = state
+  Object.assign(shader.uniforms, uniforms)
+  let head = 'uniform sampler2D wxNoise;\nuniform float wxFull, wxTime;\nuniform vec2 wxRange;\nvec3 wxAt = vec3(0.);\n'
+  // baked.js puts its occlusion on top of this patch; its cache key says which kind.
+  const key = material.customProgramCacheKey()
+  if (wall && key.includes('|occ')) head += '#define WX_BAKE_OCC\n'
+  else if (wall && /\|(bake|shade)/.test(key)) head += '#define WX_BAKE_MAP\n'
+  let find = 'wxAt = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;\n'
+  if (water) {
+    head += waterHead
+    find += waterFind
+    // The street shaders already work out puddles for their mirror (rainstreet-reflection.js,
+    // arena-light.js). Hand them these, so the mirror lies in this water and nowhere else.
+    if (/float puddle = [^;]+;/.test(code)) {
+      head += '#define WX_OWN\n'
+      const sheltered = /float outside = /.test(code) && /float dry = /.test(code)
+      code = code.replace(/float puddle = [^;]+;/, (sheltered ? 'wxWater *= outside * (1. - dry); wxDamp *= outside * (1. - dry);\n  ' : '') + 'float puddle = wxWater;')
+        .replace(/float damp = [^;]+;/, 'float damp = wxDamp;')
+    }
+  }
+  if (wall) head += wallHead
+  const lay = `
+    #ifndef WX_OWN
+      #ifdef USE_ROUGHNESSMAP
+        if (wxRange.x >= 0.) roughnessFactor = mix(wxRange.x, wxRange.y, clamp((texelRoughness.g - .15) / .8, 0., 1.));
+      #endif
+    #endif
+    {
+      vec3 wxN = normalize((vec4(nonPerturbedNormal, 0.) * viewMatrix).xyz);
+      vec2 wxFlat = wxAt.xz + wxAt.y * vec2(.73, -.53);
+      ${wall ? wallLay : ''}
+      ${water ? waterLay : ''}
+    }
+  `
+  const after = `
+    #if defined( WX_BAKE_OCC ) || defined( WX_BAKE_MAP )
+    {
+      #ifdef WX_BAKE_OCC
+        float open_ = bakeOpen;
+      #else
+        float open_ = texture2D(bakeAO, vLightMapUv).r;
+      #endif
+      // Real crevices, from the path-traced occlusion: grime gathers where the sky does not reach.
+      vec3 grime = mix(vec3(1.), vec3(.16, .13, .11), smoothstep(.95, .35, open_) * min(wxAmount.z, 1.));
+      reflectedLight.directDiffuse *= grime;
+      reflectedLight.indirectDiffuse *= grime;
+    }
+    #endif
+  `
+  code = code.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + find)
+    .replace(anchor, lay + anchor)
+  // The scan's joints must not show through standing water.
+  code = water
+    ? code.replace('#include <aomap_fragment>', `vec3 wxLit = reflectedLight.indirectSpecular;
+      #include <aomap_fragment>
+      reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, wxLit, wxWater);
+      ${wall ? after : ''}`)
+    : code.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + after)
+  shader.fragmentShader = head + code
+}
+
+const states = new WeakMap()
+function patch(material) {
+  let state = states.get(material)
+  if (state) return state
+  state = {
+    wall: false, water: false,
+    uniforms: {
+      wxNoise: { value: noiseTexture() }, wxFull: full, wxTime: clock,
+      wxRange: { value: new THREE.Vector2(-1, -1) },
+      wxAmount: { value: new THREE.Vector4(1, .7, .7, 1) },
+      wxMore: { value: new THREE.Vector4(0, .35, 0, .3) },
+      wxBase: { value: new THREE.Vector4(0, 1e5, 1e5, 1e5) },
+      wxPool: { value: new THREE.Vector3(0, 2, 1) },
+      wxMud: { value: new THREE.Vector3(.010, .008, .006) },
+      wxRuts: { value: rutList([]) },
+      wxMiddle: { value: 0 },
+      wxHeight: { value: 0 }
+    }
+  }
+  states.set(material, state)
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = function (shader, renderer) {
+    before.call(this, shader, renderer)
+    compile(this, state, shader)
+  }
+  material.customProgramCacheKey = () => key + '|wx' + (state.wall ? 'w' : '') + (state.water ? 'p' : '')
+  return state
+}
+
+const given = (value, otherwise) => value === undefined ? otherwise : value
+
+function scanned(material, state, options) {
+  const orm = material.roughnessMap
+  const range = options.range ?? orm?.userData?.roughRange
+  if (range) state.uniforms.wxRange.value.set(range[0], range[1])
+}
+
+/**
+ * Splash, soot, rain streaks, grime, large patches, uneven shine and a broken surface on a wall or prop.
+ * Changes `material` and returns it. Amounts 0..1. `base`: height of the floor under it in world metres,
+ * or up to four floor heights for a mesh that spans several. `rough`: how uneven the shine is.
+ * `range`: [from, to] roughness for the material's roughness map (the new scans bring their own).
+ * @param {any} material @param {Record<string, any>} [options]
+ */
+export function weather(material, options = {}) {
+  if (!material?.isMeshStandardMaterial) return material
+  const state = patch(material), u = state.uniforms
+  const amount = u.wxAmount.value, more = u.wxMore.value
+  amount.set(given(options.splash, amount.x), given(options.streak, amount.y), given(options.crevice, amount.z), given(options.patches, amount.w))
+  more.set(given(options.wet, more.x), given(options.rough, more.y), given(options.soot, more.z), given(options.broken, more.w))
+  if (options.base !== undefined) {
+    const floors = [options.base].flat()
+    u.wxBase.value.set(...[0, 1, 2, 3].map(i => floors[i] ?? 1e5))
+  }
+  scanned(material, state, options)
+  if (!state.wall) {
+    state.wall = true
+    material.needsUpdate = true
+  }
+  return material
+}
+
+/**
+ * Water standing in the joints, ruts and dips of a road or yard, rippled by rain, with a damp rim and
+ * mud. Changes `material` and returns it. `cover`: share of the ground under water. `tile`: metres of
+ * one repeat of the stones, only used by a ground with neither height nor occlusion map. `ruts`: see
+ * above; `middle`: world x of the middle of the road. `rain`: 0 stills the rings.
+ * @param {any} material @param {Record<string, any>} [options]
+ */
+export function standingWater(material, options = {}) {
+  if (!material?.isMeshStandardMaterial) return material
+  const state = patch(material), u = state.uniforms
+  state.cover = given(options.cover, state.cover ?? .24)
+  if (options.ruts !== undefined) u.wxRuts.value = rutList(options.ruts)
+  u.wxMiddle.value = given(options.middle, u.wxMiddle.value)
+  u.wxPool.value.set(waterLevel(state.cover, u.wxRuts.value, u.wxMiddle.value),
+    given(options.tile, u.wxPool.value.y), given(options.rain, u.wxPool.value.z))
+  if (options.mud) u.wxMud.value.set(...options.mud)
+  u.wxHeight.value = material.roughnessMap?.userData?.heightInBlue ? 1 : 0
+  scanned(material, state, options)
+  if (!state.water) {
+    state.water = true
+    material.needsUpdate = true
+  }
+  return material
+}

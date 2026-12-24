@@ -313,7 +313,7 @@ export function layTracks(scene, paving, low) {
     const material = new THREE.MeshStandardMaterial({
       ...rutSheet(kind, low), color: new THREE.Color(.63, .65, .7), roughness: kind === 'lorry' ? .85 : .55,
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-      lightMap: ground.lightMap, lightMapIntensity: ground.lightMapIntensity, aoMap: ground.aoMap, aoMapIntensity: .93
+      aoMap: ground.aoMap, aoMapIntensity: .93
     })
     const mesh = new THREE.Mesh(geometry, material)
     mesh.name = 'Frostline / ' + kind + ' tracks'

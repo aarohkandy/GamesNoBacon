@@ -264,7 +264,7 @@ function createTags(root) {
       if (start >= 1) { shots.splice(i, 1); continue }
       a.lerpVectors(s.src, s.dest, start)
       b.lerpVectors(s.src, s.dest, end)
-      const alpha = .45 * (1 - Math.max(0, s.age - s.travel) / .04)
+      const alpha = .22 * (1 - Math.max(0, s.age - s.travel) / .04)
       batch.add(a, b, s.width, 0, s.color, alpha)
       batch.add(b, b, s.width * (s.hit && end === 1 ? 8 : 1.6), 1, s.color, alpha)
     }

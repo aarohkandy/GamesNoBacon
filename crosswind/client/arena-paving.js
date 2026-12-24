@@ -1,5 +1,5 @@
 // The floor of the port: setts between flagged footways with granite kerbs, gutters that hold the night's
-// rain, crane and wagon rails let into the stones, and what a morning's work drops. All of it is flush.
+// rain (weathering.js), crane and wagon rails let into the stones, and what a morning's work drops. All of it is flush.
 import { boxes, sites } from '../shared/arena.js'
 
 const PI = Math.PI
@@ -26,13 +26,12 @@ export function layStreets(frame, atlas, grime, low) {
   pad(14, -6, 37, 37, 4)
 
   // Something lying flat on the stones, turned any way.
-  function lay(tile, x, z, w, d, turn = rnd() * PI * 2, y = .012, kind = 'grime') {
+  function lay(tile, x, z, w, d, turn = rnd() * PI * 2, y = .012) {
     const [l, b, r, , , t] = grime[tile]
     const c = Math.cos(turn), s = Math.sin(turn)
     const p = (u, v) => [x + u * c + v * s, y + rnd() * .0006, z - u * s + v * c]
-    world.quad(kind, 0xffffff, p(-w / 2, d / 2), p(w / 2, d / 2), p(w / 2, -d / 2), p(-w / 2, -d / 2), [l, b, r, b, r, t, l, t])
+    world.quad('grime', 0xffffff, p(-w / 2, d / 2), p(w / 2, d / 2), p(w / 2, -d / 2), p(-w / 2, -d / 2), [l, b, r, b, r, t, l, t])
   }
-  const puddle = (x, z, w, d, turn) => lay('puddle', x, z, w, d, turn, .0075, 'water')
 
   // Footway, kerb and gutter along every house front.
   for (const [n, b] of boxes.entries()) {
@@ -58,10 +57,6 @@ export function layStreets(frame, atlas, grime, low) {
         const [a, c] = [f.p(um - w / 2, .004 + lift, 1.23), f.p(um + w / 2, .004 + lift, 1.23)]
         const along = (um - w / 2) / 2, on = (um + w / 2) / 2
         f.quad('gutter', 0x8a847a, a, c, f.p(um + w / 2, .004 + lift, .945), f.p(um - w / 2, .004 + lift, .945), [0, along, 0, on, .15, on, .15, along])
-        if (rnd() < .3) {
-          const [px, , pz] = f.p(um, 0, 1.06)
-          puddle(px, pz, .8 + rnd() * 1.6, .24 + rnd() * .3, Math.atan2(nx, nz))
-        }
       }
     }
   }
@@ -111,7 +106,6 @@ export function layStreets(frame, atlas, grime, low) {
     f.top(0, .012, 0, 1.02, .5, 0x8a8478, 'stone')
     f.top(0, .0135, 0, .86, .34, 0x1c1c1c, 'flat')
     for (let i = -5; i <= 5; i++) f.top(i * .076, .0155, 0, .03, .34, 0x6a5e50, 'metal')
-    puddle(x + (rnd() - .5), z + (rnd() - .5), 1.6 + rnd(), 1 + rnd())
   }
   for (const [x, z, h] of [
     [-8, 26, 0], [11, 26, 0], [-32, 6, 1], [-8, -28, 0], [-9, -7, 1], [6, -4, 1],
@@ -119,16 +113,6 @@ export function layStreets(frame, atlas, grime, low) {
   ]) drain(x, z, h)
   for (const [x, z] of [[-6, 26], [7.45, -25], [7.3, 10.15], [-11.45, -11.2], [-28.44, -16.2], [28.4, -3.1]]) {
     world.top(x, .018, z, .76, .76, 0xb3aba0, 'graphics', atlas.hatch)
-  }
-
-  // Low spots where the setts have sunk.
-  for (const [x, z, w, d] of [
-    [-3, 24.6, 2.6, 1.4], [6.5, 29.4, 1.8, 2.3], [-11, 30, 2.4, 1.5], [1.6, 12.5, 1.5, 2.4], [-2, 2.5, 2.9, 1.7],
-    [-28, 24, 2.2, 1.8], [-33, 9, 1.4, 2.8], [-25.5, -6, 2.4, 1.6], [-30, -15.5, 1.6, 2.1], [21, -9, 2.6, 1.5],
-    [27.5, -18, 1.9, 1.4], [23, 21.5, 1.7, 2.5], [-10, -22, 2.7, 1.3], [8.5, -23, 1.6, 2], [18.5, 11, 1.3, 2.2], [-17.5, 8, 2, 1.4]
-  ]) {
-    puddle(x, z, w, d)
-    lay('damp', x + .3, z - .2, w * 1.7, d * 1.7)
   }
 
   // Straw off the carts, what the horses left, torn bills.
@@ -140,8 +124,7 @@ export function layStreets(frame, atlas, grime, low) {
     const x = rnd() * 70 - 35, z = rnd() * 70 - 35
     if (taken(x, z, null, .1)) continue
     const kind = rnd()
-    if (kind < .6) lay('damp', x, z, .8 + rnd() * 2.2, .8 + rnd() * 2.2)
-    else if (kind < .82) lay('straw', x, z, .6 + rnd() * .6, .4 + rnd() * .4)
+    if (kind < .5) lay('straw', x, z, .6 + rnd() * .6, .4 + rnd() * .4)
     else lay('paper', x, z, .7, .45)
   }
 

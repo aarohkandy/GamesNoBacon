@@ -331,7 +331,7 @@ export function blackoutShip(scene) {
       }
     })
   }
-  scene.userData.deck = buildDeckPlaces(scene)
+  scene.userData.deck = buildDeckPlaces(scene.getObjectByName('Arena scenery') || scene)
   scene.userData.blackout = true
 }
 

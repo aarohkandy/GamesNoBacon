@@ -1,7 +1,9 @@
 // An independent, fixed-tick check of three complete matches. Unlike quick
 // round tests, let the economy, credit cap, clock, tram and rematches run.
+// `matches.js <seed> <level> nights` puts the seven campaign nights through the same checks.
 import assert from 'node:assert/strict'
 import { botIdle, botMoving } from '../shared/bots.js'
+import { MATCHES, matchOptions, newSave } from '../shared/campaign.js'
 import { createGame, RULES, step } from '../shared/game.js'
 import { GEAR, armorCost } from '../shared/gear.js'
 
@@ -10,8 +12,14 @@ const level = Number(process.argv[3] ?? 4)
 assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'Expected a 32-bit seed')
 assert.ok(Number.isInteger(level) && level >= 1 && level <= 10, 'Expected a level from 1 to 10')
 console.log('Seed', seed, 'level', level)
-for (const map of ['ridge', 'cape', 'storm']) {
-  const g = createGame({ seed, map, level })
+const nights = process.argv[4] === 'nights'
+const games = nights
+  ? MATCHES.map((night, i) => [night.day, { ...matchOptions({ ...newSave(), match: i }), seed: seed + i }])
+  : ['ridge', 'cape', 'storm'].map(map => [map, { seed, map, level }])
+for (const [label, options] of games) {
+  const map = options.map, g = createGame(options)
+  // On a campaign night a bot of the given level sits in the player's seat.
+  if (nights) g.players.find(p => p.team === options.team && p.index === 0).level = level
   const inputs = new Map(), rounds = [], route = new Map(), unarmored = { a:0, b:0 }
   const maxTicks = 60 * (2*RULES.wins-1) * (RULES.buy + RULES.live + RULES.signal + RULES.end + 2)
   // Stuck: a bot that keeps asking to move yet stays within 0.6 m for over 3 s (walking into a wall).
@@ -71,16 +79,16 @@ for (const map of ['ridge', 'cape', 'storm']) {
     }
   }
   assert.equal(g.phase, 'finished')
-  assert.equal(g.score[g.winner], RULES.wins)
-  console.log(map, 'longest stall', worst.toFixed(1), 's; changes', changes.join(' ') || 'none')
+  assert.equal(g.score[g.winner], g.wins)
+  console.log(label, 'longest stall', worst.toFixed(1), 's; changes', changes.join(' ') || 'none')
   // Levels 1-3 leave the city alone; above that both sides fight over it.
-  if (map === 'storm' && level > 3) assert.ok(changes.length >= 2, 'Bots made ' + changes.length + ' city changes')
+  if (!nights && map === 'storm' && level > 3) assert.ok(changes.length >= 2, 'Bots made ' + changes.length + ' city changes')
   assert.equal(g.round, rounds.length)
   assert.equal(g.round, g.score.a + g.score.b)
-  console.log(map, g.score, 'unarmored starts', unarmored, 'ticks', g.ticks, rounds)
+  console.log(label, g.score, 'unarmored starts', unarmored, 'ticks', g.ticks, rounds)
   for (let i=0; i<RULES.finished*60+2 && g.phase==='finished'; i++) step(g,inputs,1/60)
   assert.equal(g.phase, 'buy')
   assert.deepEqual(g.score, {a:0,b:0})
   assert.equal(g.rematch, 1)
-  console.log('Fresh rematch verified on', map)
+  console.log('Fresh rematch verified on', label)
 }

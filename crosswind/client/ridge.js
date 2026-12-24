@@ -7,7 +7,7 @@ import { furnishRooms } from './ridge-interior.js'
 import { indoors, lightRooms } from './ridge-light.js'
 import { bounceLight } from './ridge-bounce.js'
 import { layTracks, snowCaps, treadSnow } from './ridge-snow.js'
-import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
+import { finishRidgeMaterial, shadeGround } from './ridge-materials.js'
 import { stackFreight } from './dress-cover.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
 const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
@@ -203,9 +203,9 @@ export function buildRidge(scene, quality = 'high') {
         const u=step*(i+.5)-span/2
         if (!exposed(f,u)) continue
         if (i===entrance) hatch(f,u,tone===1?0x395561:0x71442e)
-        else glass(f,u,1.76,Math.min(1.6,step*.69),1.23,rand()<.41)
+        else glass(f,u,1.76,Math.min(1.6,step*.69),1.23,rand()<.5)
         if (h>4.55 && exposed(f,u,3.81)) {
-          glass(f,u,3.77,Math.min(1.91,step*.74),1.11,rand()<.32)
+          glass(f,u,3.77,Math.min(1.91,step*.74),1.11,rand()<.2)
           if (!low && (i+tone)%3===0) {
             for (const s of [-1,1]) f.face(u+s*step*.427,3.76,.033,.243,1.19,fir,'timber')
           }
@@ -389,7 +389,7 @@ export function buildRidge(scene, quality = 'high') {
         const n=Math.floor(span/1.92)
         for (let i=0;i<n;i++) {
           const u=(i-(n-1)*.5)*(span-.35)/n
-          glass(f,u,y+h*.5,(span-.35)/n-.205,h-.86,rand()<.37)
+          glass(f,u,y+h*.5,(span-.35)/n-.205,h-.86,rand()<.2)
         }
         for (const s of [-1,1]) f.solid(s*(span*.5-.142),y+h*.5,.15,.23,h,.2,iron,'metal')
       })
@@ -481,7 +481,7 @@ export function buildRidge(scene, quality = 'high') {
   }
   stationClock()
   stackFreight(scene, cargo.splice(0), low)
-  dressStation(frame, loc, low, lights)
+  dressStation(frame, loc, low, lights, caps)
   furnishRooms(scene, frame, loc, low)
   for (const site of sites) signal(site)
   const group=build(texture)
@@ -492,20 +492,9 @@ export function buildRidge(scene, quality = 'high') {
     if (mesh instanceof Mesh) finishRidgeMaterial(mesh,kind,surfaces.snow,texture)
   }
   group.add(caps.mesh(/** @type {Mesh} */ (group.getObjectByName('Frostline / plaster')).material))
-  // Soft pools on the snow under the lamp strings (ends as in ridge-details.js).
-  for (const [x0,z0,x1,z1] of [[-10.94,22.62,8.44,22.19],[-11,18.95,-7.97,7.48],[-15.52,-17.85,-9.42,-19.8],
-    [-4.05,-20.12,8.91,-17.86],[-27.26,-17,-31.52,-14.64],[28.8,8.62,33.16,6.3]]) {
-    const len=Math.hypot(x1-x0,z1-z0), camp=z0>15
-    // Base Camp gets one small bright pool below each bulb; far strings a soft run.
-    const n=camp ? Math.max(8,Math.ceil(len/1.47)) : Math.ceil(len/5)
-    for (let i=camp?1:0;i<n;i+=camp?2:1) {
-      const t=(camp?i:i+.5)/n
-      lights.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,radius:camp?1.15:2.9,ceiling:camp})
-    }
-  }
   // Patched into the light chunk before anything compiles: see ridge-light.js.
-  lightRooms(low, lights.filter(o => o.kind))
-  bakeStationLight(group,lights.filter(o => !o.kind),low)
+  lightRooms(low, lights)
+  shadeGround(group)
   treadSnow(group.getObjectByName('Frostline / paving'), low)
   layTracks(scene, group.getObjectByName('Frostline / paving'), low)
   scene.add(group)

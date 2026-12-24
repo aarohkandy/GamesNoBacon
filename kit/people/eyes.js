@@ -295,10 +295,10 @@ function patchHead(material) {
     before.call(material, shader, renderer)
     shader.uniforms.fMask = { value: mask }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aDeep;\nvarying float vDeep;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = aDeep;')
+      .replace('#include <common>', '#include <common>\nattribute float aDeep;\nvarying float vDeep;\nattribute float aLid;\nvarying float vLid;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = aDeep;\nvLid = aLid;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D fMask;\nvarying float vDeep;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D fMask;\nvarying float vDeep;\nvarying float vLid;')
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         vec3 fm = texture2D( fMask, vMapUv ).rgb;
         if ( fm.r > 0.0 ) {
@@ -308,8 +308,23 @@ function patchHead(material) {
         if ( fm.g > 0.0 ) {
           vec3 skin = texture2D( map, vMapUv + vec2( 0.0, -0.019 ) ).rgb;
           diffuseColor.rgb = mix( diffuseColor.rgb, max( diffuseColor.rgb, skin * 0.9 ), fm.g * 0.2 );
+        }
+        // the upper lid: the head paints it on a sliver of texture that a shut eye stretches into streaks, so it takes
+        // plain skin instead, with its fold and the dark line the lashes grow from
+        if ( vLid > 0.02 ) {
+          // (from the top of the cheek: nearer the eye these heads are painted as dark as a socket, or with the eye itself)
+          vec3 under = textureLod( map, vec2( vMapUv.x, 0.322 ), 4.5 ).rgb;
+          diffuseColor.rgb = mix( diffuseColor.rgb, under * vec3( 0.9, 0.82, 0.81 ), smoothstep( 0.2, 0.46, vLid ) * 0.82 );
+          diffuseColor.rgb *= 1.0 - vec3( 0.3, 0.38, 0.4 ) * exp( - pow( ( vLid - 0.42 ) / 0.055, 2.0 ) );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.55, 0.45, 0.42 ), smoothstep( 0.91, 0.985, vLid ) );
         }`)
+      // its pores and roughness are stretched the same way: a lid is smooth
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize( mix( normal, nonPerturbedNormal, smoothstep( 0.15, 0.45, vLid ) * 0.85 ) );`)
       .replace('#include <lights_physical_fragment>', `
+        roughnessFactor = mix( roughnessFactor, 0.55, smoothstep( 0.15, 0.45, vLid ) * 0.85 );
+        // the socket's shade was measured with the eye open: a lid that has come down over it stands in the light
+        kitAO = mix( kitAO, 1.0, smoothstep( 0.15, 0.45, vLid ) * 0.85 );
         roughnessFactor = mix( roughnessFactor, 0.14, fm.b * 0.85 );
         diffuseColor.rgb *= vDeep;
         #include <lights_physical_fragment>
@@ -357,29 +372,82 @@ function lashes(part, H, side, centre, spec, colour) {
   }
 }
 
-function brows(part, H, side, spec, colour) {
-  const male = spec.sex === 'm', age = spec.age ?? 30
-  const spine = curve(H, BROW, side)
-  const thick = male ? .0095 : .0068
-  const count = (male ? 620 : 520)
-  const tmp = new THREE.Color()
-  seed = 101 + side * 13 + (age | 0)
+// Brows: a thin card on the skin over each brow, its hairs drawn once into a picture. Hairs this fine drawn as
+// geometry are narrower than a pixel and break into dots; a mipmapped picture of them blurs the way hair does.
+const browPictures = new Map()
+function browPicture(male, old) {
+  const key = `${male}${old}`
+  if (browPictures.has(key)) return browPictures.get(key)
+  const W = 1024, Hh = 256, c = document.createElement('canvas'); c.width = W; c.height = Hh
+  const g = c.getContext('2d'), px = W / .088   // pixels per unit of the head's texture along the brow
+  seed = male ? (old ? 131 : 117) : (old ? 209 : 223)
+  const count = male ? 640 : 500
   for (let i = 0; i < count; i++) {
-    const t = rand() ** .95, s = (rand() + rand() - 1)
-    const c = along(spine, t), c2 = along(spine, Math.min(1, t + .04)), c1 = along(spine, Math.max(0, t - .04))
-    const tangent = c2.p.clone().sub(c1.p).normalize()
-    const upv = new V().crossVectors(c.n, tangent).multiplyScalar(side).normalize()
-    if (upv.y < 0) upv.negate()
+    const t = rand() ** .95, s = rand() + rand() - 1
     const taper = smoothstep(t, -.02, .3) * (1 - .65 * smoothstep(t, .62, 1))
-    const root = { ...c, p: c.p.clone().addScaledVector(tangent, t < .2 ? jit(.0022) : 0).addScaledVector(upv, s * thick / 2 * taper).addScaledVector(c.n, .00018) }
+    const x = t * W * .94 + W * .02 + (t < .2 ? jit(14) : 0), y = Hh / 2 - s * Hh * .34 * Math.max(.25, taper)
     // inner hairs stand up, the body sweeps out, top hairs tip down and bottom hairs tip up to meet
-    const rise = t < .16 ? 1.5 - t * 5 : (t < .65 ? .38 - s * .7 : -.25 - s * .3)
-    const d0 = tangent.clone().addScaledVector(upv, rise + jit(age > 60 ? .75 : .3)).addScaledVector(c.n, .22 + jit(.12)).normalize()
-    const d1 = d0.clone().addScaledVector(upv, -rise * .35 + jit(.12)).addScaledVector(c.n, -.18).normalize()
-    const length = (male ? .0068 : .0056) * (.45 + rand() * .8) * (age > 60 && rand() < .08 ? 1.9 : 1) * lerp(.55, 1, smoothstep(t, 0, .22))
-    tmp.copy(colour).multiplyScalar(.6 + rand() * .9)
-    strand(part, root, [d0, d1], length, (male ? .0001 : .000078) * (.8 + rand() * .5), tmp, new V().crossVectors(d0, c.n).normalize())
+    const rise = (t < .16 ? 1.5 - t * 5 : t < .65 ? .38 - s * .7 : -.25 - s * .3) + jit(old ? .7 : .28)
+    const angle = Math.atan(rise), after = angle * .6
+    const length = (male ? .0068 : .0056) / .62 * px * (.5 + rand() * .75) * (old && rand() < .08 ? 1.8 : 1) * lerp(.55, 1, smoothstep(t, 0, .22))
+    const mx = x + Math.cos(angle) * length * .55, my = y - Math.sin(angle) * length * .55
+    const tx = mx + Math.cos(after) * length * .45, ty = my - Math.sin(after) * length * .45
+    const w = (male ? 2.3 : 1.9) * (.75 + rand() * .55), nx = Math.sin(angle) * w, ny = Math.cos(angle) * w
+    // every hair its own shade, or the brow is a smear of one grey
+    const shade = old && rand() < .3 ? 255 : 120 + rand() * 120 | 0
+    g.fillStyle = `rgba(${shade},${shade},${shade},${(.38 + rand() * .5) * lerp(.55, 1, taper) * (old ? .6 : .86)})`
+    g.beginPath()
+    g.moveTo(x - nx, y - ny); g.quadraticCurveTo(mx - nx * .7, my - ny * .7, tx, ty); g.quadraticCurveTo(mx + nx * .7, my + ny * .7, x + nx, y + ny)
+    g.fill()
   }
+  const t = new THREE.CanvasTexture(c)
+  t.flipY = false; t.anisotropy = 8
+  t.colorSpace = THREE.SRGBColorSpace
+  browPictures.set(key, t)
+  return t
+}
+
+function brows(H, spec, colour) {
+  const male = spec.sex === 'm', half = male ? .0105 : .0082, N = 26, M = 4
+  const part = new Part(H), uv = [], spine = []
+  for (const side of [1, -1]) {
+    const ids = []
+    for (let j = 0; j <= M; j++) {
+      ids.push([])
+      for (let i = 0; i <= N; i++) {
+        const x = i / N * (BROW.length - 1), k = Math.min(BROW.length - 2, Math.floor(x))
+        const u = lerp(BROW[k][0], BROW[k + 1][0], x - k), v = lerp(BROW[k][1], BROW[k + 1][1], x - k), U = side > 0 ? u : 1 - u
+        const q = sample(H, U, v + (j / M * 2 - 1) * half)
+        ids[j].push(part.vertex(q, q.n.clone().multiplyScalar(.0007), colour))
+        uv.push(i / N, j / M); spine.push(U, v)
+      }
+    }
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      const a = ids[j][i], b = ids[j][i + 1], c = ids[j + 1][i + 1], d = ids[j + 1][i]
+      if (side > 0) part.quad(a, b, c, d); else part.quad(b, a, d, c)
+    }
+  }
+  const material = new THREE.MeshStandardMaterial({ color: colour.clone().multiplyScalar(1.3), map: browPicture(male, (spec.age ?? 30) > 60), transparent: true, depthWrite: false, roughness: .6, side: THREE.DoubleSide })
+  const head = { value: H.mesh.material.map }
+  material.onBeforeCompile = s => {
+    s.uniforms.bHead = head
+    s.uniforms.bMix = { value: .4 * (1 - clamp(spec.grey ?? 0, 0, 1)) }
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aSpine;\nvarying vec2 vSpine;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpine = aSpine;')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D bHead;\nuniform float bMix;\nvarying vec2 vSpine;')
+      // the colour of the brow this head was painted with, darkened: red, black or grey as the person is
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = mix( diffuseColor.rgb, textureLod( bHead, vSpine, 3.0 ).rgb * 0.3, bMix );
+        diffuseColor.a = min( 1.0, diffuseColor.a * 1.2 );`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.25; reflectedLight.indirectSpecular *= 0.15;')
+  }
+  material.customProgramCacheKey = () => 'kit-brow'
+  const mesh = part.mesh(material, 'brows')
+  mesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  mesh.geometry.setAttribute('aSpine', new THREE.Float32BufferAttribute(spine, 2))
+  mesh.receiveShadow = true
 }
 
 // ---------------------------------------------------------------- the wet margin and the tear duct
@@ -486,6 +554,18 @@ function openLids(head, amount) {
   }
 }
 
+// how much of an upper lid each point is: 1 at its edge, 0 where a blink no longer moves the skin
+function lidWeights(H, head, eyes) {
+  const out = new Float32Array(H.pos.length)
+  const blinks = Object.entries(head.morphTargetDictionary).filter(([n]) => /eyeBlink/i.test(n)).map(e => e[1])
+  for (const e of eyes) {
+    const moved = H.pos.map((p, i) => p.distanceTo(e.centre) < .03 && p.y > e.centre.y - .001 ? Math.max(0, ...blinks.map(m => H.delta(i, m).length())) : 0)
+    const most = Math.max(...moved)
+    if (most) moved.forEach((v, i) => { out[i] = Math.max(out[i], v / most) })
+  }
+  return out
+}
+
 export function fitFace(scene, spec, lod = 'hero') {
   const meshes = []
   scene.traverse(o => o.isSkinnedMesh && meshes.push(o))
@@ -519,6 +599,7 @@ export function fitFace(scene, spec, lod = 'hero') {
   // (necklaces and earrings share these patches of the texture, so only what is near the lips counts)
   const deep = Float32Array.from(H.pos, (p, i) => p.distanceTo(lip) > .07 ? 1 : TONGUE(H.uv[i]) ? 1.3 : MOUTH_BAG(H.uv[i]) ? .16 + .6 * (1 - smoothstep(lip.z - p.z, .01, .045)) : 1)
   head.geometry.setAttribute('aDeep', new THREE.BufferAttribute(deep, 1))
+  head.geometry.setAttribute('aLid', new THREE.BufferAttribute(lidWeights(H, head, eyes), 1))
   patchHead(head.material)
 
   // the old lash cards
@@ -538,7 +619,6 @@ export function fitFace(scene, spec, lod = 'hero') {
   seed = 9
   for (const e of eyes) {
     lashes(hairs, H, e.side, e.centre, spec, lashColour)
-    brows(hairs, H, e.side, spec, hair)
     lidWet(wet, H, e.side, e.centre)
     tears(H, e.side, e.centre)
 
@@ -556,6 +636,7 @@ export function fitFace(scene, spec, lod = 'hero') {
     ball.morphTargetInfluences = names.map(() => 0)
     e.bone.add(ball)
   }
+  brows(H, spec, hair)
   const hairMesh = hairs.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }), 'lashes')
   hairMesh.material.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.25; reflectedLight.indirectSpecular *= 0.15;')

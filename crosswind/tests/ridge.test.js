@@ -101,8 +101,9 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       assert.equal(snow.material.aoMap.channel,1)
       const deck=group.getObjectByName('Frostline / deck')
       assert.equal(deck.geometry.getAttribute('uv1').count,deck.geometry.getAttribute('position').count)
-      assert.equal(snow.material.lightMap,deck.material.lightMap)
-      assert.equal(deck.material.lightMap.channel,1)
+      // No painted pools of light: every pool on the ground comes from a lamp.
+      assert.equal(snow.material.lightMap,null)
+      assert.equal(deck.material.lightMap,null)
       assert.equal(deck.material.aoMap,snow.material.aoMap)
       assert.equal(snow.material.normalMap.image.width,quality==='low'?256:512)
       assert.equal(snow.material.map.colorSpace,THREE.SRGBColorSpace)

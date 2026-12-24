@@ -312,12 +312,18 @@ export function caseTop(f, b, art) {
 }
 
 // The bar's herringbone, dark toward the walls. rainstreet.js lays it in place of its own floor panel.
-export function barFloor(room, y, size = 2.6, tint = 0x8f7b69) {
+export function barFloor(room, y, size = 2.6, tint = 0x857060) {
   const nx = Math.ceil(room.w / .8), nz = Math.ceil(room.d / .8)
   const x0 = room.x - room.w / 2 + .02, z0 = room.z - room.d / 2 + .02
   const dx = (room.w - .04) / nx, dz = (room.d - .04) / nz
-  const shade = (x, z) => (1 - .42 * (1 - smooth(Math.min(x - x0, x0 + room.w - x, z - z0, z0 + room.d - z), .3, 1.7)))
-    * (1 + .11 * blotch(x * .7, z * .7))
+  // Boots have taken the colour off the boards between the four doors; old spills have darkened them elsewhere.
+  const doors = [[room.x - room.w / 2, room.z - 3.25], [room.x + room.w / 2, room.z - 1.55], [room.x - 1.25, room.z - room.d / 2], [room.x + 2.4, room.z + room.d / 2]]
+  const walked = (x, z) => 1 - smooth(Math.min(...doors.map(([px, pz]) => {
+    const t = Math.min(1, Math.max(0, ((x - px) * (room.x - px) + (z - pz) * (room.z - pz)) / ((room.x - px) ** 2 + (room.z - pz) ** 2)))
+    return Math.hypot(x - px - (room.x - px) * t, z - pz - (room.z - pz) * t)
+  })), .3, 1.6)
+  const shade = (x, z) => (1 - .46 * (1 - smooth(Math.min(x - x0, x0 + room.w - x, z - z0, z0 + room.d - z), .3, 1.7)))
+    * (1 + .2 * blotch(x * .7, z * .7) + .1 * blotch(x * 2.3 + 7, z * 2.3)) * (.9 + .3 * walked(x, z))
   const position = [], uv = [], colour = [], index = [], base = new THREE.Color(tint)
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const a = x0 + i * dx, b = a + dx, c = z0 + j * dz, d = c + dz, at = position.length / 3
@@ -325,7 +331,9 @@ export function barFloor(room, y, size = 2.6, tint = 0x8f7b69) {
       const k = shade(x, z)
       position.push(x, y, z)
       uv.push(x / size, -z / size)
-      colour.push(base.r * k, base.g * k, base.b * k)
+      // Varnish gone from the walked boards leaves them greyer as well as paler.
+      const grey = walked(x, z) * .35, mid = (base.r + base.g + base.b) / 3
+      colour.push((base.r + (mid - base.r) * grey) * k, (base.g + (mid - base.g) * grey) * k, (base.b + (mid - base.b) * grey) * k)
     }
     index.push(at, at + 1, at + 2, at, at + 2, at + 3)
   }
@@ -427,6 +435,17 @@ export function bookingCounter(f, b, art) {
   p.relief(len * .02, y + .06, -.02, .34, .115, .22, 0x1f2b24, 'iron', true)
   p.relief(len * .02, y + .135, -.16, .34, .016, .2, 0x2c3a30, 'iron', true)
   turned(p, len * .16, y, .2, [[0, .001], [0, .05], [.04, .052], [.07, .025], [.16, .022], [.17, .001]], brass, 'iron', 10)
+  // The date stamp on its pad.
+  p.relief(len * .24, y + .008, .12, .13, .016, .09, 0x2a1a20, 'iron')
+  turned(p, len * .29, y, .16, [[0, .001], [0, .034], [.022, .034], [.026, .012], [.07, .01], [.1, .026], [.118, .001]], 0x7a4f30, 'walnut', 8)
+  // The till drawer left pulled out under the top, its wooden bowls still holding coppers.
+  const d = p.child(-len * .08, (along ? b.d : b.w) / 2, 0)
+  d.relief(0, b.h - .2, .075, .42, .025, .15, 0x8a6646, 'walnut')
+  for (const u of [-.2, 0, .2]) d.relief(u, b.h - .165, .075, .02, .06, .15, 0x9b7652, 'walnut')
+  d.relief(0, b.h - .175, .155, .44, .1, .022, 0xc7a07a, 'walnut')
+  d.beam([-.05, b.h - .165, .176], [.05, b.h - .165, .176], .011, brass, 'iron', 6)
+  for (let i = 0; i < 9; i++) d.horizontal((i % 2 ? .1 : -.1) + (rand() - .5) * .1, b.h - .186 + i * .0006, .05 + rand() * .07,
+    .03, .03, i % 3 ? 0x8a5a34 : brass, 'iron')
 }
 
 // Fire buckets, the penny weighing machine, a news stand and the last tram's litter.

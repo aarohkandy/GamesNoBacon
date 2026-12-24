@@ -639,7 +639,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       const spot = v();
       let surface;
       if (found) {
-        toward(found.p, .4, .5);
+        toward(found.p, .6, .75);
         stoop(found.p);
         const upright_ = found.p.y > 1.25;
         surface = out => out.copy(found.p).addScaledVector(r, .08).addScaledVector(upright_ ? UP : f, Math.sin(t * 2.3) * .018).addScaledVector(r, Math.sin(t * 7) * .012);

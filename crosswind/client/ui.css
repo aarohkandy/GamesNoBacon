@@ -1,9 +1,9 @@
 /* One printed and enamelled set, 1947. Three materials, all made from CC0 scans (see ATTRIBUTION.md):
    enamel signs for what the game is telling you, printed paper for anything you sit and read, and
    brass for anything you put a hand on. */
-@font-face { font-family: Barlow; font-weight: 800; src: url('/fonts/barlow-condensed.woff2') format('woff2'); font-display: swap }
+@font-face { font-family: Barlow; font-weight: 800; src: url('/fonts/barlow-condensed.woff2') format('woff2'); font-display: block }
 @font-face { font-family: Plex; src: url('/fonts/ibm-plex-mono.woff2') format('woff2'); font-display: swap }
-@font-face { font-family: Archivo; font-weight: 100 900; src: url('/fonts/archivo.woff2') format('woff2'); font-display: swap }
+@font-face { font-family: Archivo; font-weight: 100 900; src: url('/fonts/archivo.woff2') format('woff2'); font-display: block }
 :root {
   --ink: #1c1610;
   --cream: #ede1c4;
@@ -482,3 +482,9 @@ dialog.panel { overflow: auto }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { transition: none !important; animation: none !important }
 }
+
+/* Words from outside the street, typed onto a slip. */
+.fx-bulletin { position: absolute; left: 50%; bottom: 19vh; transform: translateX(-50%); width: max-content; max-width: min(72vw,44rem); padding: .55rem 1.3rem; text-align: center; font: 600 1.15rem/1.35 var(--text); letter-spacing: .06em; color: var(--ink); background: var(--paper); box-shadow: 0 4px 14px #000b; pointer-events: none }
+.fx-bulletin:empty, .fx-bulletin[hidden] { display: none }
+.fx-bulletin.cut { color: var(--oxide) }
+#site-keys.one-site span + span { display: none }

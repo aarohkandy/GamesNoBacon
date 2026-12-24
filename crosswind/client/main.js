@@ -89,6 +89,15 @@ function settings(s) {
   audio.setVolume(document.hidden ? 0 : s.volume)
   input.sensitivity(s.sensitivity)
   renderer?.settings(s.quality)
+  // A control shows only once something obeys it.
+  if (renderer) {
+    renderer.fov(s.fov)
+    document.documentElement.dataset.fov = '1'
+  }
+  if (audio.setMusic) {
+    audio.setMusic(s.music)
+    document.documentElement.dataset.music = '1'
+  }
 }
 
 const readInfo = createInfoReader(info => ui.setServer(info), err => {
@@ -334,14 +343,22 @@ function cue(e, view) {
     if (e.id !== myId) audio.play(e.type, spatial(view, e))
     else audio.play(e.type)
   } else if (e.type === 'say') {
-    const who = game.players.find(p => p.id === e.id)
-    if (who && e.id !== myId) ui.radio(who.name, e.text)
+    // Not every voice on the wire is a player's: Abel calls the lamps.
+    const name = game.players.find(p => p.id === e.id)?.name ?? e.name
+    if (name && e.id !== myId) ui.radio(name, e.text)
+  } else if (e.type === 'horn') {
+    ui.notify('Their horn. They are all coming at once.')
+    audio.play('horn')
+  } else if (e.type === 'lamps') {
+    const fuses = { lit: e.lit, wall: 0 }
+    audio.play('lamps', fuses)
   } else if (e.type === 'refused') ui.notify('The city has had enough from you tonight')
   else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss', { match: game.phase === 'finished' })
   else if (e.type === 'swap' || e.type === 'reload') {
     if (local) audio.play(e.type, { gun: e.gun })
   } else if (e.type === 'link' || e.type === 'unlink' || e.type === 'start') audio.play(e.type)
   else if (e.type === 'change' || e.type === 'tram') {
+    if (e.scripted) audio.play('tramBell')
     const call = radioLine(game, e, player.team)
     if (call) ui.notify(call)
   } else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))
@@ -499,6 +516,7 @@ async function boot() {
     ui.loading(true)
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     renderer = await createRenderer(canvas, ui.settings.quality, ui.loadProgress)
+    settings(ui.settings)
     renderer.draw(null, null, 0, {x: 0, y: 0})
     ui.loading(false)
     requestAnimationFrame(frame)

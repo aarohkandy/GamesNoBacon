@@ -276,21 +276,29 @@ export function massifMaterial(uniforms) {
         vec3 rough = normalize(n - bump * 1.9);
         float gully = baked.a * 2. - 1.;
         float lie = n.y + gully * .42 + (middle - .5) * .62 + (fine - .5) * .34 + smoothstep(10., 110., world.y) * .1;
-        float snow = smoothstep(.57, .77, lie);
+        // Snow lies on in the couloirs that run down the faces, and the wind strips the ribs.
+        float couloir = texture2D(weather, vec2(atan(world.x, world.z) * 16.2338, world.y * .0055)).r;
+        lie += (couloir - .5) * .75 + (grain(world, n, .61) - .5) * .28;
+        float snow = smoothstep(.6, .76, lie);
         float woods = (1. - smoothstep(-2., 30., world.y + (broad - .5) * 46.)) * smoothstep(.55, .72, n.y) *
           smoothstep(.4, .56, broad + (fine - .5) * .5);
         vec3 rock = mix(vec3(.052, .05, .052), vec3(.145, .125, .108), smoothstep(.36, .66, broad));
         rock *= .45 + 1.15 * middle * (.55 + .9 * fine);
+        // Tilted beds of rock, a few metres thick.
+        rock *= .78 + .44 * texture2D(weather, vec2((world.y + world.x * .12 + middle * 9.) * .045, broad)).r;
         vec3 albedo = mix(rock, vec3(.7, .74, .8) * (.93 + .14 * fine), snow);
         albedo = mix(albedo, vec3(.012, .02, .022) * (.6 + fine), woods);
         vec3 normalLit = normalize(mix(rough, n, snow * .6));
         vec3 sun = normalize(sunPosition);
         // The last sun only reaches the high ground: alpenglow.
         float reach = smoothstep(8., 70., world.y);
-        vec3 direct = vec3(2.5, 1.02, .56) * max(0., dot(normalLit, sun)) * baked.b * (.22 + .78 * reach);
+        vec3 direct = vec3(1.9, 1.08, .72) * max(0., dot(normalLit, sun)) * baked.b * (.22 + .78 * reach);
         vec3 sky = mix(vec3(.11, .14, .2), vec3(.23, .36, .6), .5 + .5 * normalLit.y) * clamp(1. - gully * .6, .55, 1.15);
         vec3 colour = albedo * (direct + sky);
-        gl_FragColor = vec4(aerial(colour, world, mist, sun), 1.);
+        // Miles of cold air stand between the station and the far side of the valley.
+        colour = aerial(colour, world, mist, sun);
+        colour = mix(colour, mist * 1.35, .34 * smoothstep(110., 340., length(world - cameraPosition)));
+        gl_FragColor = vec4(colour, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

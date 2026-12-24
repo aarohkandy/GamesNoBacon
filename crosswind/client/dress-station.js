@@ -2,6 +2,7 @@
 // the walking line, enamel pendant lamps and the booking window. The three surfaces are painted here as
 // data textures, sized in real metres, so that headless geometry tests build them too.
 import * as THREE from 'three'
+import { weather } from './weathering.js'
 import { turned } from './city-fittings.js'
 
 /** World metres one repeat of each surface covers, for the masonry batch's projection. */
@@ -68,9 +69,10 @@ function glazed() {
     const row = Math.floor(i / T)
     // Rows count up from the floor: green dado, a brown moulded course, cream, a green border.
     const band = row < 6 ? 'green' : row === 6 ? 'mould' : row < 15 ? 'cream' : 'green'
-    const repair = band === 'cream' && rand() < .06
-    const base = band === 'green' ? [30, 62, 44] : band === 'mould' ? [66, 40, 24] : repair ? [226, 224, 208] : [212, 196, 154]
-    return { band, base, tone: .9 + rand() * .2, warm: rand() - .5, tx: (rand() - .5) * 1.1, ty: (rand() - .5) * 1.1,
+    // Two tiles in the whole repeat were put in later and never quite matched.
+    const repair = i === 8 * T + 5 || i === 8 * T + 6
+    const base = band === 'green' ? [30, 62, 44] : band === 'mould' ? [66, 40, 24] : repair ? [218, 209, 178] : [208, 191, 150]
+    return { band, base, tone: .975 + rand() * .05, warm: (rand() - .5) * .12, tx: (rand() - .5) * 1.1, ty: (rand() - .5) * 1.1,
       chip: rand() < .15 ? [Math.floor(rand() * 4), 4 + rand() * rand() * 17] : null,
       crack: rand() < .05 ? [rand() * P, rand() * P, rand() * 3.14] : null, crazed: rand() < .22 }
   })
@@ -86,10 +88,10 @@ function glazed() {
     }
     let h = step(1.3, 7, edge) * 1.1 + t.tx * (u - P / 2) / P + t.ty * (v - P / 2) / P
     let gloss = .13 + mottle(x, y) * .09
-    const shade = t.tone * (.93 + mottle(x, y) * .14)
+    const shade = t.tone * (.91 + broad(x, y) * .12 + cloud(x, y) * .05 + mottle(x, y) * .02)
     let r = (t.base[0] + t.warm * 14) * shade, g = t.base[1] * shade, b = (t.base[2] - t.warm * 12) * shade
     // Water has carried soot down the face from the joints above.
-    const run = step(.55, .95, streak(x + (mottle(x, y) - .5) * 26, y * .09)) * step(.42, .8, broad(x, y)) * .42
+    const run = step(.6, .97, streak(x + (mottle(x, y) - .5) * 3, y * .03)) * step(.45, .85, broad(x, y)) * .34
     const dirt = clamp(grime * .42 + run)
     r += (78 - r) * dirt; g += (66 - g) * dirt; b += (46 - b) * dirt
     gloss += grime * .3 + run * .2
@@ -109,47 +111,94 @@ function glazed() {
   }, 1.5)
 }
 
-// Dark green over red lead over iron, scraped at boot and hand height, weeping rust under each plate.
+// A column face is laid out once, here, so that the paint knows where the iron is: the rivets and splice
+// plates below are the ones stationColumn builds, and the rust starts from them.
+const FACE = .7, TALL = STATION_METRES.ironwork, STRIP = .25
+const PLATES = [.55, 1.95, 3.3]
+const FLANGE_ROWS = Array.from({ length: 16 }, (_, i) => .5 + i * .2)
+const PLATE_COLUMNS = Array.from({ length: 5 }, (_, i) => .1 + i * .12)
+const RIVETS = [
+  ...FLANGE_ROWS.flatMap(y => [[.055, y], [FACE - .055, y]]),
+  ...PLATES.flatMap(y => PLATE_COLUMNS.flatMap(x => [[x, y - .045], [x, y + .045]]))
+]
+
+// Old green paint, smooth where it has held. Rust comes out at rivet heads and seams and the foot and runs
+// down; boots and shoulders have knocked small flakes off; stove smoke has blackened the top.
 function ironwork() {
-  const rand = seeded(8), M = SIZE / STATION_METRES.ironwork
-  const big = noise(14, rand), mid = noise(56, rand), fine = noise(300, rand), runs = noise(160, rand), tone = noise(7, rand)
-  return paint('riveted iron', 512, (x, y) => {
-    const m = y / M
-    const worn = Math.max(1 - step(.1, .55, m), step(.75, 1.05, m) * (1 - step(1.45, 1.8, m)) * .8)
-    const chip = big(x, y) * .45 + mid(x, y) * .4 + fine(x, y) * .25 + worn * .2
-    // Below each splice plate (heights in stationColumn) the rust has run.
-    let weep = 0
-    for (const plate of [.55, 1.95, 3.3]) if (m < plate && m > plate - .6) weep = Math.max(weep, (1 - (plate - m) / .6) * step(.5, .95, runs(x + (mid(x, y) - .5) * 30, y * .12)) * step(.3, .7, mid(x, y)))
-    const k = .84 + tone(x, y) * .32
-    let r = 36 * k, g = 58 * k, b = 45 * k, gloss = .36 + fine(x, y) * .2, h = fine(x, y) * .25
-    r += (74 - r) * weep * .7; g += (48 - g) * weep * .7; b += (30 - b) * weep * .7
-    gloss += weep * .3
-    if (chip > .85) {
-      const bare = chip > .89
-      ;[r, g, b] = bare ? [46 + fine(x, y) * 38, 32 + fine(x, y) * 20, 24 + fine(x, y) * 12] : [88, 54, 42]
-      h -= bare ? .9 : .5
-      gloss = bare ? .62 : .55
+  const rand = seeded(8), M = SIZE / TALL
+  const tone = noise(9, rand), wob = noise(70, rand), grit = noise(330, rand), flake = noise(96, rand), where = noise(17, rand), runs = noise(150, rand)
+  // Each rivet weeps differently, most not at all.
+  const weeps = RIVETS.map(([x, y]) => ({ x, y, long: rand() < .42 ? .05 + rand() * rand() * .42 : 0, wide: .006 + rand() * .008, halo: rand() }))
+  const rows = new Map()
+  for (const rivet of weeps) {
+    for (let k = Math.floor((rivet.y - rivet.long - .05) * 8); k <= Math.floor((rivet.y + .05) * 8); k++) {
+      if (!rows.has(k)) rows.set(k, [])
+      rows.get(k).push(rivet)
     }
-    const dirt = (1 - step(0, .3, m)) * .6
-    return [r * (1 - dirt), g * (1 - dirt), b * (1 - dirt * 1.1), h, gloss]
+  }
+  return paint('riveted iron', 1024, (x, y) => {
+    const m = y / M, column = x < SIZE * STRIP, across = x / (SIZE * STRIP) * FACE
+    let rust = 0
+    // Down the foot, where the wet mop and boots reach.
+    rust = Math.max(rust, step(.42, 0, m + (wob(x, y) - .5) * .34) * (.55 + grit(x, y) * .7))
+    if (column) {
+      const lean = (wob(x * 2, y) - .5) * .012
+      for (const r of rows.get(Math.floor(m * 8)) ?? []) {
+        const dx = across - r.x, dy = m - r.y, d = Math.hypot(dx, dy)
+        if (d < .034 && r.halo < .7) rust = Math.max(rust, step(.034, .018, d + (grit(x, y) - .5) * .02) * (.45 + r.halo))
+        if (r.long && dy < 0 && -dy < r.long) {
+          const fall = -dy / r.long
+          rust = Math.max(rust, step(r.wide, r.wide * .2, Math.abs(dx + lean)) * (1 - fall) * (.6 + grit(x, y) * .6))
+        }
+      }
+      // Under each splice plate the seam has opened and bled.
+      for (const plate of PLATES) {
+        const under = plate - .085 - m
+        if (under < -.02 || under > .55) continue
+        rust = Math.max(rust, step(.028, .006, Math.abs(under) + (grit(x, y) - .5) * .02) * step(.3, .7, where(x, y)) * 1.1)
+        const long = .08 + runs(x, plate * 200) ** 3 * .6
+        if (under > 0 && under < long) rust = Math.max(rust, step(.55, .92, runs(x + (wob(x, y) - .5) * 8, plate * 200)) * (1 - under / long) * .9)
+      }
+    } else {
+      // Girders: a few faint weeps, nothing round.
+      rust = Math.max(rust, step(.7, .96, runs(x, y * .07)) * step(.45, .8, where(x, y)) * .5)
+    }
+    const k = .9 + tone(x, y) * .2
+    let r = 33 * k, g = 55 * k, b = 43 * k, gloss = .3 + tone(x, y) * .1, h = 0
+    const t = clamp(rust), core = step(.55, 1, t)
+    const brown = [92 - core * 34, 56 - core * 22, 35 - core * 12].map(n => n * (.82 + grit(x, y) * .4))
+    r += (brown[0] - r) * t; g += (brown[1] - g) * t; b += (brown[2] - b) * t
+    gloss += t * .42
+    // Small sharp flakes at boot and shoulder height: red lead showing, black iron in the deepest.
+    const knocked = Math.max(1 - step(.62, .85, m), step(1.18, 1.38, m) * (1 - step(1.55, 1.75, m)))
+    const chip = flake(x, y) * .62 + grit(x, y) * .38
+    if (knocked > 0 && chip > .86 - knocked * .1) {
+      const deep = chip > .84
+      r = deep ? 34 : 108; g = deep ? 29 : 60; b = deep ? 26 : 44
+      h = deep ? -.7 : -.4; gloss = .5
+    }
+    const soot = step(2.2, 3.95, m + (where(x, y) - .5) * .5) * .62, foot = (1 - step(0, .22, m)) * .5
+    const dim = (1 - soot) * (1 - foot)
+    return [r * dim, g * dim, b * dim, h, gloss + soot * .35]
   }, 1.2, { metalness: .2 })
 }
 
 // York stone in four courses of 60 cm, joints full of grit.
 function flagstones() {
   const rand = seeded(62)
-  const courses = Array.from({ length: 4 }, () => {
-    const cuts = [rand() * 120]
-    while (cuts.at(-1) < SIZE - 260) cuts.push(cuts.at(-1) + 250 + rand() * 140)
+  const C = SIZE / 8
+  const courses = Array.from({ length: 8 }, () => {
+    const cuts = [rand() * 70]
+    while (cuts.at(-1) < SIZE - 190) cuts.push(cuts.at(-1) + 120 + rand() * 100)
     return cuts.map(at => ({ at, tone: .82 + rand() * .32, warm: rand() - .5, lift: (rand() - .5) * .8 }))
   })
   const grain = noise(340, rand), cloud = noise(12, rand), pit = noise(130, rand), stain = noise(7, rand)
   return paint('worn flags', 512, (x, y) => {
-    const course = Math.floor(y / (SIZE / 4)), v = y % (SIZE / 4), list = courses[course]
+    const course = Math.floor(y / C), v = y % C, list = courses[course]
     let k = list.length - 1
     for (let i = 0; i < list.length; i++) if (x >= list[i].at) k = i
     const stone = list[k], left = (x - stone.at + SIZE) % SIZE, right = (list[(k + 1) % list.length].at - x + SIZE) % SIZE
-    const edge = Math.min(left, right, v, SIZE / 4 - v) + (grain(x, y) - .5) * 3
+    const edge = Math.min(left, right, v, C - v) + (grain(x, y) - .5) * 3
     if (edge < 2.4) { const g = .7 + grain(x, y) * .6; return [46 * g, 41 * g, 34 * g, -.9, .93] }
     const shade = stone.tone * (.84 + cloud(x, y) * .2 + grain(x, y) * .14)
     const dark = step(.45, .95, stain(x, y) * .7 + cloud(x, y) * .3) * .34 + step(.74, .92, pit(x, y)) * .14
@@ -161,14 +210,19 @@ function flagstones() {
 
 let made
 export function stationSurfaces() {
-  return made ??= { glazed: glazed(), ironwork: ironwork(), flags: flagstones() }
+  return made ??= {
+    glazed: weather(glazed(), { splash: .7, streak: .35, crevice: .5, patches: .7, rough: .35 }),
+    ironwork: weather(ironwork(), { splash: .7, streak: .5, crevice: .6, patches: .8, rough: .35, soot: .3 }),
+    flags: flagstones()
+  }
 }
 
 /**
  * The hall floor: a grid of flags, polished pale along the lines people walk between the four doors
- * and left black with grit against the walls. @param {any} room @param {number} y
+ * and left black with grit against the walls and around the columns.
+ * @param {any} room @param {number} y @param {number[][]} [columns] [x, z] of each
  */
-export function stationFloor(room, y) {
+export function stationFloor(room, y, columns = []) {
   const x0 = room.x - room.w / 2, z0 = room.z - room.d / 2, nx = 42, nz = 40
   const hub = [14.8, 10.9]
   const doors = /** @type {[number, number][]} */ ([[13.7, 5.2], [8.8, 11], [20.7, 10], [16.7, 16.7]])
@@ -183,7 +237,8 @@ export function stationFloor(room, y) {
     const x = x0 + room.w * i / nx, z = z0 + room.d * j / nz
     const walked = 1 - step(.3, 1.5, Math.min(...doors.map(door => away(x, z, door))))
     const wall = 1 - step(.5, 1.5, Math.min(x - x0, x0 + room.w - x, z - z0, z0 + room.d - z))
-    const shade = (.8 + walked * .42 - wall * .4) * (.93 + rand() * .14)
+    const post = columns.reduce((most, [cx, cz]) => Math.max(most, 1 - step(.15, .85, Math.hypot(x - cx, z - cz))), 0)
+    const shade = (.8 + walked * .42 - Math.max(wall, post) * .42) * (.93 + rand() * .14)
     position.push(x, y, z)
     uv.push(x / 2.4, -z / 2.4)
     colour.push(shade, shade * .985, shade * .955)
@@ -191,6 +246,32 @@ export function stationFloor(room, y) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + nx + 1
     index.push(a, b, b + 1, a, b + 1, a + 1)
+  }
+  // Each street door has a few people's wet prints leading off it, fading as they dry.
+  for (const [dx, dz] of doors) for (let walker = 0; walker < 3; walker++) {
+    const heading = Math.atan2(hub[0] - dx, hub[1] - dz) + (rand() - .5) * .9
+    const fx = Math.sin(heading), fz = Math.cos(heading), start = (rand() - .5) * .8
+    for (let n = 0; n < 8; n++) {
+      const side = n % 2 ? .1 : -.1, along = .25 + n * .34 + rand() * .06
+      const px = dx + fx * along + fz * (side + start), pz = dz + fz * along - fx * (side + start)
+      if (px < x0 + .2 || px > x0 + room.w - .2 || pz < z0 + .2 || pz > z0 + room.d - .2) continue
+      const dark = .42 + n * .055
+      // A sole and a heel.
+      for (const [off, long, wide] of [[.05, .085, .052], [-.09, .045, .04]]) {
+        const base = position.length / 3, cx = px + fx * off, cz = pz + fz * off
+        position.push(cx, y + .004, cz)
+        uv.push(cx / 2.4, -cz / 2.4)
+        colour.push(dark, dark, dark)
+        for (let k = 0; k < 8; k++) {
+          const turn = k / 8 * Math.PI * 2, a = Math.cos(turn) * long, c = Math.sin(turn) * wide
+          const qx = cx + fx * a + fz * c, qz = cz + fz * a - fx * c
+          position.push(qx, y + .004, qz)
+          uv.push(qx / 2.4, -qz / 2.4)
+          colour.push(dark * 1.06, dark * 1.06, dark * 1.06)
+          index.push(base, base + 1 + k, base + 1 + (k + 1) % 8)
+        }
+      }
+    }
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
@@ -212,15 +293,23 @@ function rivet(f, u, y, v, tint) {
 
 /** One face of a built-up iron column: flanges, three splice plates, their rivets and a stone foot. */
 export function stationColumn(f, w, height) {
+  const panel = (u0, u1, y0, y1, v, tint = 0xffffff) => {
+    const a = (u0 / w + .5) * STRIP, b = (u1 / w + .5) * STRIP
+    f.quad('ironwork', tint, f.pt(u0, y0, v), f.pt(u1, y0, v), f.pt(u1, y1, v), f.pt(u0, y1, v),
+      [a, y0 / TALL, b, y0 / TALL, b, y1 / TALL, a, y1 / TALL])
+  }
+  panel(-w / 2, w / 2, 0, height, 0)
   f.relief(0, .2, .075, w + .09, .4, .09, 0x8c867a, 'stone')
   for (const s of [-1, 1]) {
     const u = s * (w / 2 - .055)
-    f.relief(u, (.4 + 3.7) / 2, .03, .11, 3.3, .032, 0xffffff, 'ironwork')
-    f.detail(() => { for (let y = .5; y < 3.66; y += .15) rivet(f, u, y, .031, 0xf4f4ee) })
+    f.relief(u, (.4 + 3.7) / 2, .028, .11, 3.3, .028, 0xd8d8d0, 'ironwork')
+    panel(u - .055, u + .055, .4, 3.7, .031)
+    f.detail(() => { for (const y of FLANGE_ROWS) rivet(f, u, y, .032, 0xd8d8d0) })
   }
-  for (const y of [.55, 1.95, 3.3]) {
-    f.relief(0, y, .042, w - .02, .17, .02, 0xe4e4dc, 'ironwork')
-    f.detail(() => { for (let u = -w / 2 + .1; u <= w / 2 - .09; u += .12) for (const dy of [-.045, .045]) rivet(f, u, y + dy, .043, 0xf4f4ee) })
+  for (const y of PLATES) {
+    f.relief(0, y, .04, w - .02, .17, .02, 0xd8d8d0, 'ironwork')
+    panel(-w / 2 + .01, w / 2 - .01, y - .085, y + .085, .043)
+    f.detail(() => { for (const x of PLATE_COLUMNS) if (x < w - .08) for (const dy of [-.045, .045]) rivet(f, x - w / 2, y + dy, .044, 0xd8d8d0) })
   }
   f.relief(0, 3.74, .085, w + .1, .12, .1, 0xffffff, 'ironwork')
   f.relief(0, Math.min(height - .2, 3.88), .13, w + .2, .14, .145, 0xd8d8d0, 'ironwork')

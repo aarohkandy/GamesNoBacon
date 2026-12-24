@@ -120,6 +120,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
   const baseFov = storm ? 65 : 72
   const aim = createAimFeedback(baseFov)
+  // The player's own field of view, about the map's: 70 on the slider is the map as built.
+  let wide = baseFov
   const state = { time: 0, viewId: -1, height: 1.55, kick: 0, roll: 0, stride: 0, bob: 0 }
   let preset, currentQuality, viewportHeight = 1
   function resize() {
@@ -269,7 +271,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     state.roll = damp(state.roll, -side * .00165, 13, dt)
     const focused = view.aim && !view.reload && !view.interact
     // Going under, the eye narrows onto the man who did it.
-    const target = focused ? (view.gun === 'prism' ? 33 : 58) : baseFov * (1 - .22 * (view.zoom || 0))
+    const target = focused ? (view.gun === 'prism' ? 33 : 58) : wide * (1 - .22 * (view.zoom || 0))
     const fov = direct || Math.abs(camera.fov - target) < .001 ? target : damp(camera.fov, target, 20, dt)
     const rise = aim.update(view, fov, viewportHeight, dt, direct)
     if (camera.fov !== fov) {
@@ -317,6 +319,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
         ...p, blow: shove, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
         // Clothes go by side, not spawn letter: on a hold night the strikers are team b.
         side: sideName(p.team, view.team),
+        // The soldier walking home carries his gun at the ground.
+        pitch: p.action === 'Going home' ? -.9 : p.pitch,
         // Through a scope a far player is a near one.
         range: camera.position.distanceTo(group.position) * camera.fov / baseFov,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
@@ -400,6 +404,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   }
   return {
     draw, shot, hurt, shove, project, settings, weather: district?.audio,
+    fov(degrees) { wide = baseFov + (degrees || 70) - 70 },
     get aimInfo() { return aim.info }
   }
 }

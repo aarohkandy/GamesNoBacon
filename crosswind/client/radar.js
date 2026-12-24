@@ -99,7 +99,8 @@ function paintMap(canvas) {
 }
 
 // The same street printed in two inks on a handbill: walls, the two sites and the start.
-export function paintPlan(canvas, side) {
+// `only` is the one site in play on a night when the other is shut.
+export function paintPlan(canvas, side, only) {
   canvas.width = canvas.height = size * 2
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -125,6 +126,7 @@ export function paintPlan(canvas, side) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   for (const site of sites) {
+    if (only && site.id !== only) continue
     const x = mapX(site.x), y = mapZ(site.z)
     circle(ctx, x, y, Math.max(19, site.r * scale))
     ctx.fillStyle = '#efe2bdee'
@@ -363,6 +365,7 @@ function drawSites(ctx, game, team) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   for (const site of sites) {
+    if (game.site && site.id !== game.site) continue
     const linked = device?.site === site.id
     const x = mapX(linked ? device.x : site.x)
     const y = mapZ(linked ? device.z : site.z)

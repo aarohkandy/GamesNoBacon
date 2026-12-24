@@ -305,9 +305,13 @@ export function createEnding(stage, { save, say }) {
     if (lanterns[i]) lanterns[i].intensity *= .6
     return person
   })
-  // What their eyes are on.
+  // What their eyes are on. While you walk up, not all of them stare at you: some are with their neighbour.
   const watched = new THREE.Vector3()
-  crowd.forEach(person => { person.body.expression.look = watched })
+  const mates = { Sena: 'Pia', Toma: 'Aurel', Lio: 'Neri', Osei: 'Marek' }
+  const gaze = waiting.map(([name]) => {
+    const mate = waiting.find(other => other[0] === mates[name])
+    return mate ? new THREE.Vector3(mate[1], 1.5, Z + mate[2]) : null
+  })
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
   let deck = null, reunion = null, cast = null, gone = false
   const loading = typeof document === 'undefined' ? Promise.resolve() : loadDeckCast().then(kit => { if (!gone) cast = kit })
@@ -561,7 +565,10 @@ export function createEnding(stage, { save, say }) {
       else if (phase === 'come') ship.getWorldPosition(watched).setY(3)
       else watched.set(LAMP.x, LAMP.y, Z + LAMP.z)
     }
-    for (const person of crowd) person.update(dt)
+    crowd.forEach((person, i) => {
+      person.body.expression.look = (phase === 'arrive' || phase === 'behind') && gaze[i] || watched
+      person.update(dt)
+    })
     reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
     ask(light)
     return { pose, light: shown, dim, done, phase, choice }

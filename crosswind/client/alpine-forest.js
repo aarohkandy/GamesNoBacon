@@ -33,27 +33,29 @@ function firAtlas(random) {
   for (let variant = 0; variant < variants; variant++) {
     offset = variant * width
     const frost = [.28, .65, .51, .77][variant]
-    brush(128, 1, 128, 496, 6.5, 0x44352d)
-    brush(126, 1, 127, 477, 3, 0x846451)
+    brush(128, 1, 128, 496, 6.5, 0x2c241f)
+    brush(126, 1, 127, 477, 3, 0x4c3d33)
     for (let tier = 0; tier < 31; tier++) {
       for (const side of [-1, 1]) {
+        // Old trees have gaps where a bough broke under the weight.
+        if (tier % 31 > 2 && random() < .14) continue
         const t = tier / 31
         const y = 82 + t * 416 + (random() - .5) * 17
-        const r = 4 + (1 - t) ** .79 * (81 + 34 * random())
+        const r = 4 + (1 - t) ** .79 * (52 + 68 * random())
         const dip = (.22 + random() * .27) * r
-        const icy = random() < frost + t * .27
-        const color = [0x14302e, 0x203c39, 0x2b4541, 0x254144][Math.floor(random() * 4)]
+        const icy = random() < frost * .7 + t * .18
+        const color = [0x0d201e, 0x152a27, 0x1c302c, 0x182c2e][Math.floor(random() * 4)]
         brush(128, y, 128 + side * r, y - dip, 6, color)
         for (let j = 0; j < 24; j++) {
           const u = j / 24, x = 128 + side * r * u
           const base = y - dip * (u * 1.36 - u * u * .36)
           const span = (5 + random() * 13) * (1.21 - u * .56) * (1 - .58 * t)
           brush(x, base + 3, x + side * span * .54, base - span * (1.17 + random() * .57), 4.5, color)
-          brush(x, base + 2, x + side * span, base - span * .6, 2.4, random() < .52 ? 0x45635a : 0x335047)
-          if (icy && random() < .92) {
+          brush(x, base + 2, x + side * span, base - span * .6, 2.4, random() < .52 ? 0x2c4039 : 0x21352e)
+          // Snow lies only along the top of a bough, in broken clumps, as blue as the sky over it.
+          if (icy && random() < .6) {
             const height = 3 + random() * 4
-            brush(x, base + height, x + side * span * .83, base - span * .48, 3.95, 0x859dae)
-            brush(x, base + height + 3, x + side * span * .68, base - span * .17, 3.6, random() < .4 ? 0xd2e2ed : 0xb3c9dc)
+            brush(x, base + height, x + side * span * .6, base + height - 2, 2.6, random() < .45 ? 0x8b9db4 : 0x647790)
           }
         }
       }

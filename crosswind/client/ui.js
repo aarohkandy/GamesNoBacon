@@ -55,6 +55,8 @@ const element = (tag, text, className = '') => {
   el.className = className
   return el
 }
+// The night of the week being played, if this is Strike Night.
+const tonight = () => MATCHES[Number(globalThis.document?.body?.dataset.campaign) - 1]
 const clock = seconds => {
   const s = Math.max(0, Math.ceil(seconds))
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
@@ -196,7 +198,9 @@ export function objectiveLine(game, me) {
     return changed.length ? 'The city tonight: ' + changed.map(c => c.name).join(' · ') : ''
   }
   const device = game.device
-  if (!device) return me.team === 'a' ? 'Plant the strike wire at Site A or Site B' : 'Stop the wire: hold Site A and Site B'
+  // `site` is the one site in play on a night when the other is shut.
+  const both = game.site ? 'Site ' + game.site : null
+  if (!device) return me.team === 'a' ? 'Plant the strike wire at ' + (both ?? 'Site A or Site B') : 'Stop the wire: hold ' + (both ?? 'Site A and Site B')
   if (me.team === 'a') return 'Guard the wire at Site ' + device.site + ' until it gets through'
   return device.remaining < RULES.unlink * (1 - (me.interact || 0))
     ? 'Too late to cut it. Get clear and keep your gear.'
@@ -212,18 +216,20 @@ export function objectiveMarks(game) {
   }
   if (game.phase !== 'live') return []
   if (game.device) return [{ x: game.device.x, y: 1.7, z: game.device.z, tag: game.device.site, label: 'Wire', kind: 'wire' }]
-  return sites.map(s => ({ x: s.x, y: 2.4, z: s.z, tag: s.id, label: 'Site ' + s.id, kind: 'site' }))
+  return sites.filter(s => !game.site || s.id === game.site)
+    .map(s => ({ x: s.x, y: 2.4, z: s.z, tag: s.id, label: 'Site ' + s.id, kind: 'site' }))
 }
 
-export function buyPrompt(me, inArena, mode = 'lan', gear = undefined) {
+export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = undefined) {
   const kit = inArena ? recommendedKit(me, gear) : null
   const label = kit && [kit.primary && gearName(kit.primary), kit.armor && (kit.primary ? 'waistcoat' : 'Waistcoat')].filter(Boolean).join(' + ')
   const hint = kit
     ? `<span id="quick-kit"><kbd>${keyName('quick')}</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
     : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
+  const at = night?.site ? 'Site ' + night.site : null
   const goal = me.team === 'a'
-    ? `Plant the strike wire at Site A or Site B: any of you, hold <kbd>${keyName('use')}</kbd>`
-    : 'Keep them off Site A and Site B'
+    ? `Plant the strike wire at ${at ?? 'Site A or Site B'}: ${night?.escort ? 'it is yours to set' : 'any of you'}, hold <kbd>${keyName('use')}</kbd>`
+    : 'Keep them off ' + (at ?? 'Site A and Site B')
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>${keyName('stores')}</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }
@@ -396,6 +402,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const settings = loadPreferences()
   let mode = launcherMode(window.location), screen = 'menu', connecting = false
   let waitingForHost = false
+  // Ask for the shipped faces now, so the first street is never lettered in a stand-in.
+  for (const face of ['500 16px Archivo', '800 16px Barlow']) document.fonts?.load(face)
   document.documentElement.dataset.arena = mapId
   document.title = 'Crosswind · ' + arenaName
   setText('map-name', arenaName)
@@ -542,7 +550,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   // How a match is played to, printed from the rules themselves.
   function printRules() {
-    const night = MATCHES[Number(document.body.dataset.campaign) - 1]
+    const night = tonight()
     const rules = {
       wins: game?.wins ?? night?.wins ?? RULES.wins, quick: RULES.wins,
       link: RULES.link, unlink: RULES.unlink, buy: RULES.buy,
@@ -647,7 +655,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const next = [lan, game?.awaitPartner, game?.level, players, action].join('/')
     if (next === pauseKey) return
     pauseKey = next
-    const night = MATCHES[Number(document.body.dataset.campaign) - 1]
+    const night = tonight()
     setText('pause-mode', arenaName + '  ·  ' + (night ? 'Strike Night, ' + night.day : lan ? 'Private LAN' : 'Solo'))
     setText('leave', night ? 'Abandon ' + night.day : 'Leave match')
     const message = game?.awaitPartner
@@ -824,7 +832,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   })
   const leave = () => { showMenu(); onLeave() }
   byId('leave').addEventListener('click', () => {
-    const night = MATCHES[Number(document.body.dataset.campaign) - 1]
+    const night = tonight()
     if (!night) return leave()
     // A whole night's rounds are not thrown away on one click.
     setText('ask-title', 'Abandon ' + night.day + '?')
@@ -890,7 +898,11 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   const spent = element('span', '', 'fx-spent')
   byId('wallet').after(spent)
-  hud.append(goal, wire, radio)
+  const bulletin = element('p', '', 'fx-bulletin')
+  bulletin.setAttribute('role', 'status')
+  bulletin.hidden = true
+  let word = null
+  hud.append(goal, wire, radio, bulletin)
   let radioTimer, pinned = [], work = null, purse = null, health = null
   // The number that fell says so.
   function paintHurt(view) {
@@ -934,6 +946,24 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (wire.className !== state) wire.className = state
     setNodeText(wireLine, line)
     gauge.style.width = Math.max(0, Math.min(1, fill)) * 100 + '%'
+  }
+  // Words from outside the street: the fund behind the door, and Sunday's wireless.
+  function paintBulletin() {
+    for (const e of game.events ?? []) {
+      if (e.type === 'fund') word = { text: e.text, at: e.time, seconds: .4 }
+      else if (e.type === 'broadcast' && !e.cut) word = { text: e.text, at: e.time, seconds: e.seconds, wireless: true }
+      // Cut off where it is, in the middle of a word.
+      else if (e.type === 'broadcast' && word?.wireless) word.cut = word.cut ?? e.time
+    }
+    // A new match starts the clock again.
+    if (word && game.time < word.at - 1) word = null
+    const age = word ? (word.cut ?? game.time) - word.at : 0
+    const live = !!word && screen === 'play' && game.time - (word.cut ?? word.at + word.seconds) < 3.5
+    setVisible(bulletin, live)
+    if (!live) return
+    const length = Math.ceil(word.text.length * Math.min(1, Math.max(0, age / word.seconds)))
+    bulletin.classList.toggle('cut', word.cut != null)
+    setNodeText(bulletin, word.text.slice(0, length) + (word.cut != null ? '—' : ''))
   }
   // What happened this round, in up to three lines, under the result.
   function recap(lines) {
@@ -1047,11 +1077,17 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       setNodeText(byId('alive-' + team).previousElementSibling, sideName(team, me.team))
       byId('alive-' + team).parentElement.parentElement.classList.toggle('mine', me.team === team)
     }
-    setText('stage', linked ? 'Wire at ' + device.site : 'Round ' + game.round)
+    const night = tonight()
+    // The night the boat comes in, the round clock is the tide.
+    setText('stage', linked ? 'Wire at ' + device.site : night?.horn && game.phase === 'live' ? 'Tide' : 'Round ' + game.round)
+    byId('site-keys').classList.toggle('one-site', !!game.site)
+    // On the last-tram night the driver has the key, and the switches do nothing.
+    if (screen === 'buy') show('tram-tip', mapId === 'storm' && !night?.lastTram)
+    paintBulletin()
     setText('timer', clock(linked ? device.remaining : game.remaining))
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
-      ? buyPrompt(me, screen === 'play' && !pending, game.mode, game.gear)
+      ? buyPrompt(me, screen === 'play' && !pending, game.mode, game.gear, night)
       : ''
     if (phaseNote !== lastPhaseNote) {
       byId('phase-note').innerHTML = phaseNote

@@ -257,7 +257,7 @@ export function createArms(kind, parent) {
   const shoulder = V(), reach = V(), bend = V(), elbow = V(), dir = V(), side2 = V()
   const upperQ = new THREE.Quaternion(), foreQ = new THREE.Quaternion(), turn = new THREE.Quaternion()
   const restFrame = new THREE.Matrix4(), nowFrame = new THREE.Matrix4()
-  const x = V(), y = V(), z = V(), mix = new THREE.Quaternion()
+  const x = V(), y = V(), z = V(), mix = new THREE.Quaternion(), spin = new THREE.Quaternion()
 
   function basis(along, lean, out) {
     y.copy(along).normalize()
@@ -307,6 +307,13 @@ export function createArms(kind, parent) {
     dir.copy(position).sub(elbow)
     between(restFore[name], arm.across, dir, side2, turn)
     foreQ.copy(turn).multiply(arm.rest.get(arm.fore).world)
+    // A turned palm rolls the forearm against the upper arm, and the elbow's skin wrings shut.
+    // The upper arm takes the same roll, so the twist goes to the shoulder, out of the frame.
+    mix.copy(upperQ).multiply(spin.copy(arm.rest.get(arm.upper).world).invert()).invert().multiply(turn)
+    y.copy(restFore[name]).normalize()
+    const roll = 2 * Math.atan2(mix.x * y.x + mix.y * y.y + mix.z * y.z, mix.w)
+    upperQ.premultiply(spin.setFromAxisAngle(z.copy(elbow).sub(shoulder).normalize(), roll))
+    arm.upper.quaternion.copy(upperQ)
     arm.fore.quaternion.copy(upperQ).invert().multiply(foreQ)
     arm.hand.quaternion.copy(foreQ).invert().multiply(quaternion)
     for (let i = 0; i < a.bones.length; i++) {

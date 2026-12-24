@@ -17,11 +17,11 @@ const N = ARKIT.length;
 const FEEL = {
   neutral: {},
   worry: { browInnerUp: 1, browDownLeft: .45, browDownRight: .25, eyeWide: .16, eyeSquint: .25, mouthFrown: .26, mouthStretch: .22, mouthPress: .18 },
-  grief: { browInnerUp: 1, browDown: .25, eyeSquint: .75, cheekSquint: .2, eyeBlink: .16, mouthFrown: .3, mouthShrugLower: .35, mouthStretch: .3, noseSneer: .15, mouthUpperUp: .12, eyeLookDown: .15, jawOpen: .04 },
-  anger: { browDown: 1, eyeSquint: .7, eyeWide: .38, noseSneer: .65, mouthPress: .5, mouthFrown: .35, jawForward: .4, mouthUpperUp: .25, mouthShrugUpper: .2 },
+  grief: { browInnerUp: 1, browDown: .25, eyeSquint: .5, cheekSquint: .2, eyeBlink: .05, mouthFrown: .3, mouthShrugLower: .35, mouthStretch: .3, noseSneer: .15, mouthUpperUp: .12, eyeLookDown: .15, jawOpen: .04 },
+  anger: { browDown: .82, eyeSquint: .52, eyeWide: .38, noseSneer: .65, mouthPress: .5, mouthFrown: .35, jawForward: .4, mouthUpperUp: .25, mouthShrugUpper: .2 },
   fear: { browInnerUp: .9, browOuterUp: .75, eyeWide: 1, mouthStretch: .55, jawOpen: .2, mouthFrown: .15, mouthUpperUp: .1 },
   warm: { mouthSmileLeft: .92, mouthSmileRight: .8, cheekSquint: .85, eyeSquint: .55, mouthDimple: .3, browInnerUp: .1, browOuterUp: .12 },
-  tired: { eyeBlink: .55, browInnerUp: .28, browOuterUp: .22, mouthFrown: .1, eyeLookDown: .2, jawOpen: .1 },
+  tired: { eyeBlink: .38, browInnerUp: .28, browOuterUp: .22, mouthFrown: .1, eyeLookDown: .2, jawOpen: .1 },
 };
 // Rocketbox shapes travel far less than a real face (measured against the ARKit-named rig of Audio2Face-3D:
 // brows down a quarter, smiles and frowns under half). Each number was then looked at alone on the head and pulled

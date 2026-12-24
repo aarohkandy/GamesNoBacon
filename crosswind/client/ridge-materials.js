@@ -1,3 +1,4 @@
+import { weather } from './weathering.js'
 import * as THREE from 'three'
 import { scanMaps, SCAN_METRES } from './materials.js'
 import { lodgeGlass } from './ridge-windows.js'
@@ -65,32 +66,8 @@ export function snowLayers(low) {
   return {map,normalMap:layer(slope,'relief'),roughnessMap:layer(packed,'compaction')}
 }
 
-// The small bulbs on the strings are too many to light one by one: their pools
-// are painted into a UV1 irradiance field at the places the bulbs hang. Lamps
-// and windows are lit live in ridge-light.js.
-export function bakeStationLight(group, lights, low) {
-  const size=low ? 512 : 1024
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=size
-  const g=canvas.getContext('2d')
-  g.fillStyle='#000000'
-  g.fillRect(0,0,size,size)
-  g.globalCompositeOperation='lighter'
-  const px=size/76
-  for (const light of lights) {
-    const {x,z,radius,ceiling}=light
-    const u=(x+38)*px, v=(z+38)*px, r=radius*1.4*px
-    const pool=g.createRadialGradient(u,v,0,u,v,r)
-    pool.addColorStop(0,ceiling?'#ffc084':'#c4945f')
-    pool.addColorStop(.39,ceiling?'#a47c55':'#7a5c3f')
-    pool.addColorStop(1,'#000000')
-    g.fillStyle=pool
-    g.fillRect(u-r,v-r,r*2,r*2)
-  }
-  const map=new THREE.CanvasTexture(canvas)
-  map.name='Frostline / station irradiance'
-  map.colorSpace=THREE.SRGBColorSpace
-  map.channel=1
+// The ground's contact shading also lies under the boards and the drifts.
+export function shadeGround(group) {
   const deck=group.getObjectByName('Frostline / deck')
   const paving=group.getObjectByName('Frostline / paving')
   const banks=group.getObjectByName('Frostline / plaster')
@@ -108,10 +85,6 @@ export function bakeStationLight(group, lights, low) {
     mesh.material.aoMap=paving.material.aoMap
     mesh.material.aoMapIntensity=.93
   }
-  deck.material.lightMap=map
-  deck.material.lightMapIntensity=2
-  paving.material.lightMap=map
-  paving.material.lightMapIntensity=3.6
 }
 
 // The waiting halls are floored in worn boards, with meltwater and grit walked in.
@@ -153,7 +126,7 @@ function boards(mesh, paint) {
 
 // Years of weather, so no two walls read as one clean brick: boards differ, the foot
 // of a wall is splashed and damp, melt runs down it and the wind silvers the wood.
-function weathered(paint, row) {
+function weathered(paint, row, dirt) {
   paint.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 ageAt;\nvarying float ageFlat;')
@@ -171,20 +144,22 @@ function weathered(paint, row) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         float along = ageAt.x + ageAt.z, course = floor(ageAt.y / ${row.toFixed(2)});
         float piece = ageHash(vec2(course, floor((along + ageHash(vec2(course, 3.)) * 7.) / 2.3)));
-        float broad = ageNoise(vec2(along, ageAt.y) * .5);
-        float streak = smoothstep(.55, .9, ageNoise(vec2(along * 6.5, ageAt.y * .5)));
+        diffuseColor.rgb *= mix(.66, 1.3, piece);
         float upright = 1. - step(.5, ageFlat);
-        float foot = upright * (1. - smoothstep(.12, .75 + .6 * ageNoise(vec2(along * 1.7, 0.)), ageAt.y));
-        diffuseColor.rgb *= mix(.66, 1.3, piece) * mix(.74, 1.16, broad) * (1. - .32 * streak);
+        float foot = 0.;
+        ${dirt ? `float broad = ageNoise(vec2(along, ageAt.y) * .5);
+        float streak = smoothstep(.55, .9, ageNoise(vec2(along * 6.5, ageAt.y * .5)));
+        foot = upright * (1. - smoothstep(.12, .75 + .6 * ageNoise(vec2(along * 1.7, 0.)), ageAt.y));
+        diffuseColor.rgb *= mix(.74, 1.16, broad) * (1. - .32 * streak);
         float silver = smoothstep(.48, .82, ageNoise(vec2(along * .32, ageAt.y * .8) + 9.));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))) * 1.08, silver * .55);
         diffuseColor.rgb *= mix(vec3(1.), vec3(.4, .38, .37), foot * .85);
         float splash = smoothstep(.7, .9, ageNoise(vec2(along * 9., ageAt.y * 13.))) * (1. - smoothstep(.08, .5, ageAt.y)) * upright;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .32, .37), splash * .7);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .32, .37), splash * .7);` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .5, foot * .7);`)
   }
-  paint.customProgramCacheKey = () => 'frostline-weathered-' + row
+  paint.customProgramCacheKey = () => 'frostline-weathered-' + row + dirt
 }
 
 // Keep the painted station colours in the vertex stream. The tint compensates
@@ -215,7 +190,13 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     paint.normalScale.setScalar(wood ? .87 : .75)
     paint.roughness = .95
     paint.aoMapIntensity = .76
-    weathered(paint, wood ? .22 : .31)
+    // weathering.js does the dirt once it is written; until then its call changes
+    // nothing and mine stands in.
+    const probe = new THREE.MeshStandardMaterial(), stock = probe.onBeforeCompile
+    const stub = weather(probe, {}).onBeforeCompile === stock
+    probe.dispose()
+    weathered(paint, wood ? .22 : .31, stub)
+    weather(paint, { splash: 1, streak: .7, crevice: .7, patches: 1, rough: .35 })
     const uv=mesh.geometry.getAttribute('uv')
     const scale=(wood?2:4)/SCAN_METRES[name]
     for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*scale,uv.getY(i)*scale)

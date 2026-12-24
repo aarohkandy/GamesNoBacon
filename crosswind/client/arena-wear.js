@@ -156,17 +156,6 @@ export function grimeAtlas() {
     g.fillRect(0, 0, w, h)
     g.globalCompositeOperation = 'source-over'
   }
-  tile('splash', 0, 0, 512, 256, (w, h) => {
-    const base = g.createLinearGradient(0, h, 0, 0)
-    for (const [t, a] of [[0, .8], [.14, .55], [.35, .2], [.7, .03], [1, 0]]) base.addColorStop(t, rgba(30, 26, 20, a))
-    g.fillStyle = base
-    g.fillRect(0, 0, w, h)
-    for (let i = 0; i < 2600; i++) {
-      const y = h - Math.pow(rnd(), 2.6) * h
-      dot(i % 6 ? rgba(32, 27, 19, .5) : rgba(128, 112, 84, .35), rnd() * w, y, .7 + rnd() * 2.6, .7 + rnd() * 1.8)
-    }
-    feather(w, h)
-  })
   tile('moss', 512, 0, 512, 256, (w, h) => {
     for (let clump = 0; clump < 46; clump++) {
       const cx = 30 + rnd() * (w - 60), cy = h - Math.pow(rnd(), 2) * h * .62, size = 8 + rnd() * 30
@@ -175,18 +164,6 @@ export function grimeAtlas() {
         const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * .55
         dot(rgba(34 + rnd() * 34, 48 + rnd() * 40, 18 + rnd() * 14, .35 + rnd() * .45), x, y, .8 + rnd() * 2)
       }
-    }
-    feather(w, h)
-  })
-  tile('soot', 0, 256, 256, 256, (w, h) => {
-    const top = g.createLinearGradient(0, 0, 0, h)
-    for (const [t, a] of [[0, .7], [.25, .42], [.65, .1], [1, 0]]) top.addColorStop(t, rgba(12, 12, 14, a))
-    g.fillStyle = top
-    g.fillRect(0, 0, w, h)
-    for (let i = 0; i < 90; i++) {
-      const x = rnd() * w, len = 20 + Math.pow(rnd(), 2) * 200
-      g.fillStyle = rgba(10, 10, 12, .05 + rnd() * .12)
-      g.fillRect(x, 0, 1 + rnd() * 6, len)
     }
     feather(w, h)
   })
@@ -201,23 +178,6 @@ export function grimeAtlas() {
       }
     }
   })
-  tile('damp', 512, 256, 256, 256, (w, h) => {
-    for (let i = 0; i < 620; i++) {
-      const a = rnd() * 6.283, r = Math.sqrt(rnd()) * (.34 + .12 * Math.sin(a * 3) + .05 * Math.sin(a * 7)) * w
-      dot(rgba(22, 24, 20, .045), w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 5 + rnd() * 17)
-    }
-    for (let i = 0; i < 150; i++) {
-      const a = rnd() * 6.283, r = (.3 + rnd() * .15) * w
-      dot(rgba(196, 188, 164, .16), w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 1 + rnd() * 3)
-    }
-  })
-  // Standing water: a dark, soft-edged sheet with a paler meniscus here and there.
-  tile('puddle', 768, 256, 256, 256, (w, h) => {
-    for (let i = 0; i < 130; i++) {
-      const a = rnd() * 6.283, r = Math.pow(rnd(), .6) * (.3 + .1 * Math.sin(a * 2 + 1) + .05 * Math.sin(a * 5)) * w
-      dot(rgba(20, 24, 26, .2), w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 8 + rnd() * 26, 7 + rnd() * 22)
-    }
-  })
   const lettering = (key, x, y, w, h, words, size, ground) => tile(key, x, y, w, h, () => {
     if (ground) {
       g.fillStyle = ground
@@ -227,13 +187,13 @@ export function grimeAtlas() {
     g.textBaseline = 'middle'
     g.font = 'bold ' + size + 'px "Times New Roman", Georgia, serif'
     // Painted letter by letter, none quite upright or the same weight.
-    words.forEach((word, row) => {
-      const total = g.measureText(word).width, scale = Math.min(1, (w - 40) / total)
-      let at = w / 2 - total * scale / 2
+    words.forEach((word, half) => {
+      const total = g.measureText(word).width, room = w / words.length, scale = Math.min(1, (room - 40) / total)
+      let at = room * (half + .5) - total * scale / 2
       for (const letter of word) {
         const step = g.measureText(letter).width * scale
         g.save()
-        g.translate(at + step / 2, h * (row + 1) / (words.length + 1) + (rnd() - .5) * 4)
+        g.translate(at + step / 2, h / 2 + (rnd() - .5) * 4)
         g.rotate((rnd() - .5) * .035)
         g.scale(scale, 1)
         g.fillStyle = rgba(214 + rnd() * 18, 204 + rnd() * 16, 178, .78 + rnd() * .2)
@@ -251,8 +211,8 @@ export function grimeAtlas() {
     }
     g.globalCompositeOperation = 'source-over'
   })
-  lettering('bonded', 0, 512, 1024, 192, ['H.M.  BONDED  WAREHOUSE  No. 3'], 82, 'rgba(34,32,28,.5)')
-  lettering('dock', 0, 704, 1024, 160, ['SOLIS  HARBOUR  BOARD'], 92, null)
+  lettering('bonded', 0, 512, 1024, 192, ['H.M. BONDED', 'STORE No. 3'], 74, 'rgba(34,32,28,.5)')
+  lettering('dock', 0, 704, 1024, 160, ['SOLIS HARBOUR', 'BOARD'], 70, null)
   tile('straw', 0, 864, 256, 160, (w, h) => {
     for (let i = 0; i < 520; i++) {
       const x = w / 2 + (rnd() - .5) * rnd() * w * 1.3, y = h / 2 + (rnd() - .5) * rnd() * h * 1.5, a = rnd() * 3.142, len = 5 + rnd() * 17

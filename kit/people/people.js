@@ -66,7 +66,7 @@ export async function preload(names, { lod = 'near' } = {}) {
     const key = `${name}_${lod}`
     if (!loading.has(key)) loading.set(key, loader.loadAsync(`${base}people/${key}.glb`).then(gltf => {
       gltf.scene.updateMatrixWorld(true)
-      const materials = dress(gltf.scene, wetness, cast[name].age, !!cast[name].hair)
+      const materials = dress(gltf.scene, wetness, cast[name].age, !!cast[name].hair, !!cast[name].softTemple)
       fitFace(gltf.scene, cast[name], lod)
       for (const m of materials) for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) renderer?.initTexture(t)
       loaded.set(key, { scene: gltf.scene, materials })

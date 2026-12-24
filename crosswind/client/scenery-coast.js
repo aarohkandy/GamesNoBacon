@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { District } from './scenery-mesh.js'
 import { buildHarbour } from './scenery-harbour.js'
 import { buildAnchorage } from './scenery-boats.js'
+import { buildSteamer } from './scenery-steamer.js'
 
 export const seaLevel = -6.4
 const tau = Math.PI * 2
@@ -124,8 +125,11 @@ export function buildCoast(scene, random, quality) {
   }
   const boats = buildAnchorage(scene, seaLevel, quality)
   harbour.finish(scene, 'The breakwater', false, 0x8a8e98)
+  const funnel = buildSteamer(scene, seaLevel, random)
+  funnel(0)
   return time => {
     boats(time)
     port(time)
+    funnel(time)
   }
 }

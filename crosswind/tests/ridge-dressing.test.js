@@ -26,6 +26,11 @@ test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
   const total = rooms.reduce((n, r) => n + r.lamps.length, 0)
   assert.ok(tables.includes(`vec4 frostLampAt[${total}]`))
   assert.ok(tables.includes('frostBlock(') && field.includes('frostBlock('))
+  // Outdoors a lamp is listed only in the ground cells it can reach.
+  const lamp = { kind: 'lantern', x: -30, y: 4, z: -30, power: 1, range: 5 }
+  const [, listed] = /int frostList\[\d+\] = int\[\d+\]\(([^)]*)\)/.exec(lampField(false, [lamp]).tables)
+  const outdoor = listed.split(', ').filter(i => i === '0').length
+  assert.ok(outdoor > 0 && outdoor <= 4, 'listed in ' + outdoor + ' cells')
   const flat = lampField(false)
   assert.ok(!(flat.tables + flat.field).includes('frostBlock('))
 })

@@ -186,7 +186,10 @@ const DECLARE = /* glsl */`
 uniform sampler2D kitDetail;
 uniform float kitWet;
 float kitSkin = 0.0, kitHair = 0.0, kitAO = 1.0;
+// light goes round inside skin: a shadow or a fold on it is dark warm flesh, never black
+vec3 kitSoft( float shadow ) { return mix( vec3( shadow ), vec3( 1.0 ), vec3( 0.4, 0.22, 0.14 ) * kitSkin ); }
 `
+const SHADOWS = THREE.ShaderChunk.lights_fragment_begin.replace(/\? (get\w*Shadow\([^;]*\)) : 1\.0;/g, '? kitSoft( $1 ) : vec3( 1.0 );')
 // light that enters skin and leaves beside where it went in, and the two highlights along a strand of hair
 const DIRECT = /* glsl */`
 	vec3 kitIrradiance = irradiance;
@@ -240,6 +243,27 @@ function trimStrays(model) {
   g.userData.trimmed = true
 }
 
+/** aFade on a temple card that ends on a ruled line (cast.json "softTemple"): thinned away toward its front edge. */
+function softTemple(mesh) {
+  const g = mesh.geometry
+  if (g.attributes.aFade) return
+  const metres = toMetres(mesh), at = g.attributes.position, ix = g.index.array
+  const p = Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(metres))
+  const same = new Map(), of = p.map((v, i) => { const k = v.toArray().map(x => x.toFixed(4)).join(); return same.get(k) ?? (same.set(k, i), i) })
+  const up = p.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i }
+  for (let t = 0; t < ix.length; t += 3) for (let k = 1; k < 3; k++) up[root(of[ix[t + k]])] = root(of[ix[t]])
+  const pieces = new Map()
+  for (let i = 0; i < at.count; i++) { const r = root(of[i]); (pieces.get(r) ?? pieces.set(r, []).get(r)).push(i) }
+  const fade = new Float32Array(at.count), band = i => Math.round(p[i].y / .012)
+  for (const list of pieces.values()) {
+    if (Math.abs(list.reduce((s, i) => s + p[i].x, 0) / list.length) < .05) continue
+    const front = new Map()
+    for (const i of list) front.set(band(i), Math.max(front.get(band(i)) ?? -Infinity, p[i].z))
+    for (const i of list) fade[i] = 1 - THREE.MathUtils.smoothstep(front.get(band(i)) - p[i].z, 0, .024)
+  }
+  g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1))
+}
+
 /** aLash = 1 on the hair cards that sit on the eyelids. */
 function lashAttribute(mesh) {
   const g = mesh.geometry
@@ -264,16 +288,17 @@ function patch(material, uniforms, head, body, cards) {
     }
     if (cards) {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aLash;\nvarying float vLash;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLash = aLash;')
+        .replace('#include <common>', '#include <common>\nattribute float aLash;\nvarying float vLash;\nattribute float aFade;\nvarying float vFade;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLash = aLash;\nvFade = aFade;')
     }
     let f = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + DECLARE + 'float kitShift = 0.5;\n' + (head ? 'varying vec3 vKit;\nvarying vec3 vFace;\nvarying vec4 vWr;\nvarying vec2 vWr2;\n' + CREASE_FRAGMENT : '') + (cards ? 'varying float vLash;\n' : ''))
+      .replace('#include <common>', '#include <common>\n' + DECLARE + 'float kitShift = 0.5;\n' + (head ? 'varying vec3 vKit;\nvarying vec3 vFace;\nvarying vec4 vWr;\nvarying vec2 vWr2;\n' + CREASE_FRAGMENT : '') + (cards ? 'varying float vLash;\nvarying float vFade;\n' : ''))
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment
         .replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', DIRECT)
         .replace('reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;',
           'reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation * ( 1.0 - 0.7 * kitHair ) * kitAO;'))
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= kitAO;\nreflectedLight.indirectSpecular *= kitAO * kitAO * ( 1.0 - 0.8 * kitHair );')
+      .replace('#include <lights_fragment_begin>', SHADOWS)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix( vec3( kitAO ), vec3( 1.0 ), vec3( 0.25, 0.11, 0.06 ) * kitSkin );\nreflectedLight.indirectSpecular *= kitAO * kitAO * ( 1.0 - 0.8 * kitHair );')
     if (head) f = f
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         float kitEye = step( 0.5, vKit.x );
@@ -334,19 +359,23 @@ function patch(material, uniforms, head, body, cards) {
         float kitFine = texture2D( kitDetail, vMapUv * 26.0 ).b;
         // wool is flecked and felted; waxed cloth blotches; leather is scuffed pale on its high spots
         if ( kitId == 1.0 ) diffuseColor.rgb *= 0.72 + 0.56 * kitFine + 0.2 * ( kitBroad.a - 0.5 );
+        else if ( kitId == 2.0 ) diffuseColor.rgb *= 0.82 + 0.36 * kitFine + 0.22 * ( kitBroad.a - 0.5 );
         else if ( kitId > 0.5 && kitId < 5.0 ) diffuseColor.rgb *= 0.9 + 0.2 * kitFine + 0.22 * ( kitBroad.a - 0.5 );
         diffuseColor.rgb *= 1.0 - kitWet * ( kitId == 3.0 ? 0.12 : 0.3 ) * ( 1.0 - kitSkin );
       `)
       .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
         roughnessFactor = roughness * kitOrm.g;
         roughnessFactor += ( kitBroad.b - 0.5 ) * ( kitId == 4.0 ? 0.3 : 0.14 );
+        // waxed cloth is never one gloss: worn and creased patches go matte, or it reads as latex
+        if ( kitId == 3.0 ) roughnessFactor = kitOrm.g * 1.35 + ( kitBroad.b - 0.5 ) * 0.34 + ( kitFine - 0.5 ) * 0.22;
         roughnessFactor = clamp( roughnessFactor * ( 1.0 - kitWet * ( kitId == 1.0 ? 0.18 : kitId == 3.0 ? 0.25 : 0.4 ) ), 0.08, 1.0 );
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
         #ifdef USE_NORMALMAP_TANGENTSPACE
         {
-          float rep = kitId == 4.0 ? 9.0 : kitId == 0.0 ? 30.0 : kitId == 3.0 ? 5.0 : 34.0;
-          float amp = kitId == 1.0 ? 1.5 : kitId == 2.0 ? 0.8 : kitId == 4.0 ? 0.7 : kitId == 3.0 ? 0.12 : 0.35;
+          // one turn of the body layout is about 1.7 m: a thread every 2 mm on cotton and canvas
+          float rep = kitId == 4.0 ? 9.0 : kitId == 0.0 ? 30.0 : kitId == 3.0 ? 22.0 : kitId == 2.0 ? 24.0 : 34.0;
+          float amp = kitId == 1.0 ? 1.5 : kitId == 2.0 ? 1.2 : kitId == 4.0 ? 0.7 : kitId == 3.0 ? 0.35 : 0.35;
           vec2 weave = ( texture2D( kitDetail, vMapUv * rep ).rg - 0.5 ) * amp;
           normal = normalize( normal + tbn * vec3( weave, 0.0 ) );
         }
@@ -368,7 +397,7 @@ function patch(material, uniforms, head, body, cards) {
         KIT_LASH
         kitShift = texture2D( kitDetail, vMapUv * vec2( 46.0, 3.0 ) ).b;
       `)
-      .replace('KIT_LASH', cards ? 'kitHair = 1.0 - vLash; diffuseColor.a *= 1.0 - 0.65 * vLash; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.045, 0.028, 0.02 ), vLash * 0.6 );' : '')
+      .replace('KIT_LASH', cards ? 'kitHair = 1.0 - vLash; diffuseColor.a *= 1.0 - 0.65 * vLash; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.045, 0.028, 0.02 ), vLash * 0.6 ); diffuseColor.a *= 1.0 - vFade;' : '')
       // keep thin strands alive in the distance and soft against MSAA
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp( diffuseColor.a * ( 1.0 + 0.25 * min( fwidth( vMapUv.x ) * 1024.0, 4.0 ) ), 0.0, 1.0 );\n#include <alphatest_fragment>')
     shader.fragmentShader = f
@@ -378,7 +407,7 @@ function patch(material, uniforms, head, body, cards) {
 
 /** Replace a loaded person's glTF materials. `wet` is the shared { value } uniform for rain. `loose`: this head was
  *  drawn for the loose-hair ribbons (cast.json "hair"); over modelled hair they only read as scattered wire. */
-export function dress(model, wet = { value: 0 }, age = 40, loose = true) {
+export function dress(model, wet = { value: 0 }, age = 40, loose = true, temple = false) {
   const made = new Map()
   model.traverse(mesh => {
     if (!mesh.isMesh || mesh.userData.eyeKit) return
@@ -388,6 +417,7 @@ export function dress(model, wet = { value: 0 }, age = 40, loose = true) {
     const head = name === 'head' && !!src.roughnessMap, body = name === 'body' && !!src.roughnessMap, hair = name === 'hair' || name === 'strand'
     if (head) headAttributes(mesh)
     if (name === 'hair') lashAttribute(mesh)
+    if (name === 'hair' && temple) softTemple(mesh)
     // hair cards lie millimetres apart and shadow each other into black strips: they cast, they do not receive
     if (hair) mesh.receiveShadow = false
     if (name === 'strand') mesh.visible = loose

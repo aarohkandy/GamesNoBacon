@@ -6,6 +6,7 @@ import { grain, groundMap } from './rainstreet-maps.js'
 import { dressMaterial } from './dress-kit.js'
 import { barFloor } from './dress-interiors.js'
 import { stationFloor, stationSurfaces } from './dress-station.js'
+import { weather } from './weathering.js'
 import { streetMirror, weatherSurface } from './rainstreet-reflection.js'
 import { blocks, pavement, roadEdge, roomHeight } from './rainstreet-height.js'
 export { streetHeight } from './rainstreet-height.js'
@@ -51,8 +52,9 @@ function paving(group, mirror, uniforms) {
   }
   // York flags in the station hall, worn pale along the way through.
   function stationFlags(room) {
-    const material = weatherSurface(stationSurfaces().flags.clone(), uniforms, .12)
-    const mesh = new THREE.Mesh(stationFloor(room, roomHeight), material)
+    // A clone drops any shader hook, so the flags are weathered here, on the copy that is drawn.
+    const material = weather(weatherSurface(stationSurfaces().flags.clone(), uniforms, .12), { splash: 0, streak: 0, crevice: .8, patches: 1 })
+    const mesh = new THREE.Mesh(stationFloor(room, roomHeight, [[15, 9.45], [15, 12.75]]), material)
     mesh.name = 'Blackwater / ' + room.id
     mesh.renderOrder = -4
     mesh.receiveShadow = true

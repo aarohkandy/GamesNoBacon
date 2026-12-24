@@ -107,6 +107,8 @@ export async function runPiece(piece, env, signal) {
   // ---- words ----
   let saying = null;
   const quiet = () => { saying?.(); };
+  // stopped from outside: the voice goes at once, before whatever comes next starts its own
+  signal.addEventListener('abort', () => { if (saying) voice?.stop(); saying = null; }, {once:true});
   function say(name, {mood = node?.mood, gap = .25} = {}) {
     if (!LINES[name]) return Promise.reject(new Error('No night line: ' + name));
     const [speaker, text] = LINES[name];
@@ -324,13 +326,13 @@ export function createNight({game, film, voice, sound, catalog, voiced, prefs, s
       screen.append(root);
       app.dataset.night = piece.id;
       const stop = new AbortController();
-      let controls = null, paused = false, gone = false, skipped = false;
+      let controls = null, paused = false, gone = false;
       runPiece(piece, {
         root, film, voice, sound, catalog, voiced, prefs, screen, node, line, choice, volume,
         state:state(), marks:ledger.marks(), history:game().history, show,
         paused:() => paused,
         controls:value => { controls = value; },
-        skip:() => { skipped = true; stop.abort(); },
+        skip:() => stop.abort(),
       }, stop.signal).then(result => {
         if (gone) return;
         gone = true;
@@ -344,7 +346,7 @@ export function createNight({game, film, voice, sound, catalog, voiced, prefs, s
         key:event => controls?.key(event),
         setPaused(value) { paused = value; controls?.setPaused(value); },
         destroy() {
-          if (gone || skipped) return;
+          if (gone) return;
           gone = true;
           stop.abort();
           root.remove();

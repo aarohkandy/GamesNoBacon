@@ -26,7 +26,7 @@ import { DAWN, SUN, RIM, rims, catchSun, createDawnLife } from './meridian-dawn.
 
 const SEA = -1.5
 // The far quay's lamps: metres from the harbour's middle, their height, and the angle between two of them.
-const QUAY_RANGE = 57.1, QUAY_HIGH = 2.9, QUAY_STEP = .17
+const QUAY_RANGE = 55.9, QUAY_HIGH = 2.9, QUAY_STEP = .17
 export const LAMP = Object.freeze({ x: 2.1, y: LENS_Y, z: -4.2 })
 
 function sky(shared) {
@@ -561,7 +561,7 @@ export function createHarbour(set) {
       const ship = morrow.group.position, dx = ship.x - LAMP.x, dz = ship.z - LAMP.z
       const on = Math.max(0, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)) ** 40
       found.target.position.set(ship.x, SEA + 3, ship.z)
-      found.intensity = level * on * (1 - shared.dawn.value) * 26
+      found.intensity = level * on * (1 - shared.dawn.value) * 16
     },
     fill: great.fill,
     sunrise(k) {

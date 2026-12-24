@@ -1,6 +1,7 @@
+import * as THREE from 'three'
 import { boxes, sites } from '../shared/arena.js'
 import { district } from './arena-mesh.js'
-import { SCAN_METRES, scanMaps } from './materials.js'
+import { SCAN_METRES, scanMaps, alsoWait } from './materials.js'
 import { finishCapeMaterials } from './arena-light.js'
 import { graphicAtlas } from './arena-graphics.js'
 import { layStreets } from './arena-paving.js'
@@ -11,6 +12,7 @@ import { stackFreight } from './dress-cover.js'
 import { placeProps } from './dress-kit.js'
 import { grimeAtlas, wallWear } from './arena-wear.js'
 import { buildCapeLife } from './arena-life.js'
+import { standingWater, weather } from './weathering.js'
 
 export { configureCapeLighting } from './arena-light.js'
 
@@ -66,14 +68,6 @@ export function buildArena(scene, quality = 'high') {
         f.quad('plaster', paint[tone], point(a,0,.012), point(r,0,.012), f.p(Math.sin(r)*w/2,y+.02,.012), f.p(Math.sin(a)*w/2,y+.02,.012))
       }
       f.solid(0, y + h - .105, .066, w, .09, .17, ivory, 'stone')
-      if (h > .9) {
-        // Damp has come through above the arch, and the soot of every lamp under it.
-        for (const side of [-1, 1]) {
-          mark(f, 'damp', side * w * .3, y + h * .5, .016 + side * .0005, Math.min(2.6, w * .4), h)
-          mark(f, 'streak', side * w * .38, y + h * .45, .019, .7, h)
-        }
-        mark(f, 'soot', 0, y + h - .45, .022, w - .1, .8)
-      }
       for (const side of [-1, 1]) f.solid(side * (w / 2 - .072), jamb / 2, .02, .159, jamb, .25, limestone, 'stone')
     }
     for (const side of [-1, 1]) {
@@ -138,17 +132,13 @@ export function buildArena(scene, quality = 'high') {
       for (const side of [-1,1]) s.solid(side * (span / 2 - .215),h - .145,.065,.106,.229,.075,0xc8c0a8,'metal')
     })
   }
-  // Grime along both faces of anything built of masonry that stands on the ground.
-  function weather(b) {
+  // Moss at the foot of anything built of masonry that stands on the ground.
+  function mossed(b) {
     facades(b, (f, span) => {
       const n = Math.max(1, Math.round(span / 3))
       for (let i = 0; i < n; i++) {
         const u = (i + .5) * span / n - span / 2
-        if (!clear(f, u, .6, .2)) continue
-        mark(f, 'splash', u, .36, .05 + i % 2 * .001, span / n + .02, .72)
-        if (rnd() < .6) mark(f, 'moss', u + rnd() - .5, .34, .052, span / n * .8, .6)
-        if (b.h > 1.6) mark(f, 'soot', u, b.h - .5, .012 + i % 2 * .001, span / n + .02, 1)
-        if (b.h > 1.6 && rnd() < .7) mark(f, 'damp', u, .6 + rnd() * (b.h - 1.1), .006, 1.2 + rnd() * 1.6, .9 + rnd())
+        if (rnd() < .45 && clear(f, u, .6, .2)) mark(f, 'moss', u + rnd() - .5, .34, .052, span / n * .7, .55)
       }
     })
   }
@@ -168,7 +158,7 @@ export function buildArena(scene, quality = 'high') {
     f.solid(0, Math.min(.84, h - .16) / 2, 0, w, Math.min(.84, h - .16), d, color, skin)
     if (h - .16 > .84) f.solid(0, (.84 + h - .16) / 2, 0, w, h - .16 - .84, d, color, skin)
     coping(frame, b, rnd)
-    weather(b)
+    mossed(b)
     facades(b, (s, span) => {
       // A dressed footing, and on the long walls piers that take the thrust.
       for (let u = -span / 2; u < span / 2 - .05;) {
@@ -217,7 +207,6 @@ export function buildArena(scene, quality = 'high') {
       build3.lantern(arch,x,5.131)
       arch.solid(x,5.506,.073,.034,.416,.043,0x3b4848,'metal')
     }
-    for (let i = -1; i <= 1; i++) mark(arch, 'soot', i*2.65, 5.5, .016, 2.65, 1)
     const obs = frame(-.575,-24,0,-1)
     for (const side of [-1,1]) {
       build3.lantern(obs,side*1.68,2.494)
@@ -235,7 +224,6 @@ export function buildArena(scene, quality = 'high') {
     for (const nz of [-1, 1]) {
       const face = frame(x, z + nz * d / 2, 0, nz)
       mark(face, 'bonded', 0, y + 1.05, .02, w - .1, (w - .1) * .19)
-      mark(face, 'soot', 0, y + h - .6, .012, w, 1)
     }
   }
   layStreets(frame, loc, grime.loc, low)
@@ -261,10 +249,10 @@ export function buildArena(scene, quality = 'high') {
     const p = (a,r) => f.p(Math.sin(a) * r, .017, Math.cos(a) * r)
     for (let i = 0; i < 96; i++) {
       const l = i * Math.PI / 48, r = (i + 1) * Math.PI / 48
-      f.quad('metal',color,p(l,s.r),p(r,s.r),p(r,s.r - .18),p(l,s.r - .18))
-      if (i % 3 !== 0) f.quad('metal',ivory,p(l,s.r - .24),p(r,s.r - .24),p(r,s.r - .34),p(l,s.r - .34))
+      // Painted on the setts, so the joints carry through it and boots have worn gaps.
+      if (i % 7 !== 3) f.quad('paving',color,p(l,s.r),p(r,s.r),p(r,s.r - .18),p(l,s.r - .18))
+      if (i % 3 !== 0) f.quad('paving',ivory,p(l,s.r - .24),p(r,s.r - .24),p(r,s.r - .3),p(l,s.r - .3))
     }
-    f.top(0,.014,0,2.3,2.3,color,'metal')
     f.top(0,.02,0,3.86,2.02,0xffffff,'graphics',loc['floor' + s.id])
   }
   const placard = (x,z,nx,nz,id,y,w,h,v = .16) => sign(frame(x,z,nx,nz),id,0,y,w,h,v)
@@ -289,6 +277,7 @@ export function buildArena(scene, quality = 'high') {
   const group = build(texture, grime.texture)
   finishCapeMaterials(group, low)
   finishNewMaterials(group)
+  dirty(group)
   group.add(glazing(build3.panes))
   // Where the lanterns hang, for whoever lights them.
   group.userData.lamps = build3.lamps
@@ -299,8 +288,41 @@ export function buildArena(scene, quality = 'high') {
   return group
 }
 
+// Smooth limewashed render at 2 m to the tile; the shared plaster scan reads as cracked leather here.
+function harled() {
+  const loader = new THREE.TextureLoader()
+  return ['color', 'normal'].map(kind => {
+    // The tests stand the map up on a mock canvas, with nothing to load images with.
+    if (typeof document === 'undefined' || !document.createElementNS) return new THREE.Texture()
+    let done
+    alsoWait(new Promise(resolve => done = resolve))
+    const map = loader.load('/dress/tex/painted_plaster_wall-' + kind + '.jpg', done, undefined, done)
+    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    map.anisotropy = 4
+    if (kind === 'color') map.colorSpace = THREE.SRGBColorSpace
+    return map
+  })
+}
+
 // The new batches take the same scans as the old, at their true size.
 function finishNewMaterials(group) {
+  const plaster = /** @type {import('three').Mesh} */ (group.getObjectByName('Solis / plaster'))
+  if (plaster) {
+    const material = /** @type {import('three').MeshStandardMaterial} */ (plaster.material)
+    const [map, normalMap] = harled()
+    Object.assign(material, { map, normalMap, roughnessMap: null, bumpMap: null, roughness: .84 })
+    material.normalScale.setScalar(.6)
+    material.color.setRGB(2.1, 2.1, 1.95)
+    const uv = plaster.geometry.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * SCAN_METRES.concrete / 2, uv.getY(i) * SCAN_METRES.concrete / 2)
+  }
+  // Sills and string courses are small: at full strength the stone's noise chews every one alike.
+  const stone = /** @type {import('three').Mesh} */ (group.getObjectByName('Solis / stone'))
+  if (stone) {
+    const material = /** @type {import('three').MeshStandardMaterial} */ (stone.material)
+    material.bumpMap = null
+    material.normalScale?.setScalar(.3)
+  }
   const set = { slate: ['slate', [1.5, 1.6, 1.75], .55], flags: ['concrete', [5.2, 5.9, 6.6], .62], gutter: ['cobbles', [.55, .62, .72], .24] }
   for (const [name, [id, gain, rough]] of /** @type {[string, [string, number[], number]][]} */ (Object.entries(set))) {
     const mesh = group.getObjectByName('Solis / ' + name)
@@ -317,6 +339,26 @@ function finishNewMaterials(group) {
   }
 }
 
+// Splash, soot, streaks and uneven damp shine on everything built, at its true size. The setts are
+// arena-light.js's; the gutters beside them stand full.
+function dirty(group) {
+  const wall = { splash: 1, streak: .7, crevice: .7, patches: 1, wet: 0, rough: .35, soot: .3 }
+  const surfaces = {
+    brick: wall, plaster: wall, rubble: wall,
+    stone: { ...wall, splash: .8, rough: .4 },
+    timber: { ...wall, streak: .5, soot: 0 },
+    metal: { ...wall, splash: .5, crevice: .4, patches: .6, soot: 0 },
+    slate: { splash: 0, streak: .4, crevice: .8, patches: 1, wet: .4, rough: .3, soot: .6 },
+    flags: { splash: 0, streak: 0, crevice: 1, patches: 1, wet: .5, rough: .3, soot: 0 }
+  }
+  for (const mesh of /** @type {import('three').Mesh[]} */ (group.children)) {
+    const material = /** @type {import('three').MeshStandardMaterial} */ (mesh.material)
+    const kind = mesh.name.slice('Solis / '.length)
+    if (kind === 'gutter') standingWater(material, { cover: .55, tile: 2, ruts: [], rain: 1, mud: [.01, .008, .006] })
+    else if (surfaces[kind]) weather(material, surfaces[kind])
+  }
+}
+
 // What a working harbour leaves against its walls: casks, pails and a case someone never fetched.
 // Set flush to house walls, where a player brushes past rather than walks through.
 function quayside() {
@@ -328,7 +370,7 @@ function quayside() {
     if (inside(x, z) || Math.abs(x) > 35 || Math.abs(z) > 35 || sites.some(s => Math.hypot(x - s.x, z - s.z) < 2.5)) return
     const turn = rand() * 6.28
     const kind = rand()
-    if (kind < .5) list.push(['wine_barrel_01', x, .025, z, turn, .82 + rand() * .1])
+    if (kind < .5) list.push(['wine_barrel_01', x, .025, z, turn, .68 + rand() * .32])
     else if (kind < .75) list.push(['wooden_bucket_01', x, .025, z, turn, 1])
     else list.push(['vintage_suitcase', x, .025, z, turn, 1])
   }

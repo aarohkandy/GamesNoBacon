@@ -13,7 +13,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       batch = { positions: [], normals: [], colours: [], indices: [], uvs: [] }
       batches.set(kind, batch)
     }
-    const lit = kind === 'graphics' || kind === 'glow' || kind === 'lightPool' || kind === 'weather' || kind === 'grime' || kind === 'water'
+    const lit = kind === 'graphics' || kind === 'glow' || kind === 'lightPool' || kind === 'weather' || kind === 'grime'
     const key = colour + (lit ? 'k' : '')
     let tone = tones.get(key)
     if (!tone) {
@@ -85,13 +85,13 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       set('uv', data.uvs, 2)
       set('color', data.colours, 3)
       geo.setIndex(data.indices)
-      const overlay = name === 'weather' || name === 'lightPool' || name === 'grime' || name === 'water'
+      const overlay = name === 'weather' || name === 'lightPool' || name === 'grime'
       const paint = new THREE.MeshStandardMaterial({
         vertexColors: true,
         // Dawn damp: the quay holds a film of water.
-        roughness: name === 'metal' ? .5 : name === 'paving' ? .5 : name === 'rail' ? .3 : name === 'water' ? .07 : .9,
+        roughness: name === 'metal' ? .5 : name === 'paving' ? .5 : name === 'rail' ? .3 : .9,
         metalness: name === 'metal' ? .23 : name === 'rail' ? .85 : 0,
-        map: name === 'grime' || name === 'water' ? grime : name === 'graphics' || overlay ? atlas : maps[name] || null,
+        map: name === 'grime' ? grime : name === 'graphics' || overlay ? atlas : maps[name] || null,
         transparent: overlay,
         depthWrite: !overlay,
         alphaTest: name === 'graphics' ? .42 : 0

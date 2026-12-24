@@ -166,7 +166,9 @@ export function lodgeGlass(atlas) {
         vec3 lot = pow(odds, vec3(.45));
         // A window looking out from inside the hall has no curtain across the dusk.
         bool outlook = pane.x < .25 && pane.y > .125 && pane.y < .25;
-        if (!outlook) {
+        // Nobody home: a black room behind glass that gives back the sky.
+        bool dark = pane.y < .125 && pane.x > .5;
+        if (!outlook && !dark) {
           // Some rooms burn low; some have only a lamp at one side.
           interior *= mix(.28, 1.12, smoothstep(.1, .85, lot.g)) * mix(1., .45 + .55 * smoothstep(1., .1, abs(local.x - lot.b)), step(.5, lot.r));
           vec3 cloth = lot.b < .33 ? vec3(.2,.05,.035) : lot.b < .66 ? vec3(.09,.11,.06) : vec3(.34,.27,.17);
@@ -181,10 +183,18 @@ export function lodgeGlass(atlas) {
         vec2 edge=min(local,1.-local);
         float rim = smoothstep(0.,.074,min(edge.x,edge.y));
         vec3 light=mix(interior*1.3,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
+        if (dark) {
+          // Old glass is never flat, so the sky in it bends from pane to pane.
+          float wave = frostGrain(local * vec2(3.2, 4.1) + lot.xy * 17.) - .5;
+          float high = ray.y + wave * .45 + (local.y - .5) * .5;
+          vec3 mirrored = mix(vec3(.012,.018,.028), mix(vec3(.11,.16,.26), vec3(.035,.07,.15), smoothstep(.2,.8,high)), smoothstep(-.08,.14,high));
+          light = interior * .07 + mirrored * (.55 + 1.3 * pow(1. - facing, 2.)) + vec3(1.,.69,.41) * gleam;
+        }
         // Frost climbs from the sill and the corners, and the rest is not quite clean.
         float grain = frostGrain(local * 34. + lot.xy * 31.) * .55 + frostGrain(local * 110.) * .45;
         float creep = (1. - smoothstep(0., .2, min(edge.x, edge.y * 1.4) + local.y * .22 - .04)) + (grain - .5) * 1.1;
-        light = mix(light, vec3(.16,.21,.3) + interior * .25, smoothstep(.45, 1.1, creep) * .55);
+        // Only the coldest rooms frost over.
+        light = mix(light, vec3(.16,.21,.3) + interior * .25, smoothstep(.45, 1.1, creep) * .55 * step(.7, frostHash(floor(lot.xy * 97.))));
         light *= .86 + .22 * frostGrain(local * vec2(3., 1.2) + lot.yz * 17.);
         gl_FragColor=vec4(light*(.65+.35*rim),1.);
         #include <tonemapping_fragment>

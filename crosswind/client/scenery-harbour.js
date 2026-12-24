@@ -77,33 +77,52 @@ function warehouse(stone, paint, random, x, z, length, depth, eaves, face, id) {
     const p = at(u, eaves + rise * .55, (random() - .5) * 2)
     if (random() < .5) paint.box(p.x, p.y + .9, p.z, .8, 2.2, .8, 0x4a3430, face)
   }
-  const bays = Math.floor(length / 3.1)
-  const loading = Math.floor(random() * bays)
+  // No two stores were built to one drawing: their own storey, bay and window, some panes boarded,
+  // some blinded, the loading doors one over another under a gabled hoist house.
+  const storey = 3.05 + random() * .65, wide = .9 + random() * .42, tall = 1.25 + random() * .55
+  const bays = Math.max(3, Math.floor(length / (2.7 + random() * 1.1))), out = depth / 2 + .04
+  const loading = new Set([1 + Math.floor(random() * (bays - 2))])
+  if (length > 20) loading.add(Math.floor(random() * bays))
+  const panel = (u, y, proud, w, h, d, color) => { const p = at(u, y, out + proud); paint.box(p.x, p.y, p.z, w, h, d, color, face) }
   for (let i = 0; i < bays; i++) {
     const u = (i + .5) * length / bays - length / 2
-    for (let y = eaves - 2.1; y > -1; y -= 3.45) {
-      const door = i === loading
-      const out = depth / 2 + .04
-      const sill = at(u, y - (door ? 1.22 : .86), out + .08)
-      paint.box(sill.x, sill.y, sill.z, 1.5, .16, .28, 0x8f897c, face)
-      const head = at(u, y + (door ? 1.2 : .82), out + .06)
-      paint.box(head.x, head.y, head.z, 1.42, .22, .2, 0x7e776b, face)
-      const p = at(u, y, out)
-      const lit = !door && random() < .06
-      paint.box(p.x, p.y, p.z, 1.14, door ? 2.3 : 1.55, .08, door ? oak : lit ? 0xffc778 : 0x14191d, face)
-      if (!door) {
-        const bar = at(u, y, out + .06)
-        paint.box(bar.x, bar.y, bar.z, .07, 1.55, .03, 0x6d6a62, face)
-        paint.box(bar.x, bar.y + .12, bar.z, 1.14, .07, .03, 0x6d6a62, face)
+    const door = loading.has(i)
+    if (door) panel(u, (eaves - 1) / 2, -.02, 1.75, eaves + .6, .06, 0x2b211c)
+    for (let y = eaves - 2.1; y > -1; y -= storey) {
+      const w = door ? 1.3 : wide, h = door ? 2.25 : tall, state = random()
+      panel(u, y - h / 2 - .08, .08, w + .34, .15, .28, 0x8f897c)
+      panel(u, y + h / 2 + .09, .06, w + .26, .2, .2, state < .5 ? 0x7e776b : 0x6a3f30)
+      if (door) {
+        panel(u - w / 4, y, .03, w / 2 - .04, h, .08, random() < .25 ? 0x14191d : oak)
+        panel(u + w / 4, y, .03, w / 2 - .04, h, .08, oak)
+        panel(u, y - h / 2 - .2, .45, w + .2, .09, .8, 0x4a3a2c)
+        continue
+      }
+      panel(u, y, 0, w, h, .08, state < .05 ? 0xe8b068 : state < .17 ? oak : 0x12171b)
+      if (state < .17) { if (state >= .05) panel(u, y + (random() - .5) * .5, .06, w, .12, .03, 0x2b211c) }
+      else {
+        if (state > .72) panel(u, y + h * (.5 - (state - .72) * 1.3), .05, w - .08, h * (state - .72) * 2.6, .02, 0x8d8571)
+        panel(u, y, .07, .06, h, .03, 0x55544e)
+        for (const k of h > 1.5 ? [-h / 6, h / 6] : [0]) panel(u, y + k, .07, w, .05, .03, 0x55544e)
       }
     }
-    if (i === loading) {
-      // The hoist beam and its fall over the loading doors.
-      const a = at(u, eaves + .45, depth / 2), b = at(u, eaves + .45, depth / 2 + 1.9)
-      paint.span(a, b, .12, oak)
-      paint.span(b, at(u, eaves - 6.5, depth / 2 + 1.9), .03, tar, 3)
-      paint.box(b.x, b.y - .25, b.z, .22, .34, .22, tar, face)
+    if (door) {
+      // The hoist house: a boarded box and its little roof standing out over the doors.
+      panel(u, eaves + .35, .55, 1.6, 1.5, 1.2, 0x3c2f27)
+      const a = at(u - 1.05, eaves + 1.05, out + 1.25), b = at(u + 1.05, eaves + 1.05, out + 1.25)
+      const c2 = at(u - 1.05, eaves + 1.05, out - .3), d = at(u + 1.05, eaves + 1.05, out - .3)
+      const front = at(u, eaves + 1.85, out + 1.25), back = at(u, eaves + 1.85, out - .3)
+      for (const [p, q, r] of [[a, front, back], [a, back, c2], [b, d, back], [b, back, front], [a, b, front]]) paint.triangle(p, q, r, 0x343b42)
+      const beam = at(u, eaves + .15, out + 2.05)
+      paint.span(at(u, eaves + .15, out + 1), beam, .12, oak)
+      paint.span(beam, at(u, eaves - 6.5 * random() - 2, out + 2.05), .03, tar, 3)
+      paint.box(beam.x, beam.y - .25, beam.z, .22, .34, .22, tar, face)
     }
+  }
+  // Downpipes off the gutter and the iron tie plates that hold the walls in.
+  for (const u of [-length / 2 + .5, length / 2 - .5]) paint.span(at(u, eaves, out + .1), at(u, base + 2, out + .1), .09, 0x1d2124, 5)
+  for (let y = eaves - 3.7; y > -1; y -= storey * 2) {
+    for (let u = -length / 2 + length / bays; u < length / 2 - 1; u += length / bays * 2) panel(u, y, .04, .36, .36, .06, 0x241c18)
   }
 }
 

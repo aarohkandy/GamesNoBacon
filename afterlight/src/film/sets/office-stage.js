@@ -404,6 +404,13 @@ export async function stageOffice(kit, group, stage, models, name) {
   }
 
   async function vault() {
+    // a lantern let down over the desk: it lights whoever stands there and the boards they are shown
+    const over = [-.15, 1.95, .3];
+    stage.prop(b => { handLantern(b, [over[0], over[1] - .17, over[2]], 1); chain(b, [[over[0], over[1] + .13, over[2]], [over[0], 3.6, over[2]]], .02); }, { shadows: false });
+    const lamp = new T.PointLight(0xffb060, 3.5, 4.5, 2);
+    lamp.position.set(...over);
+    group.add(lamp);
+
     // ---------- what she finds under our street's name ----------
     stand(-1.05, 1.34, -.55, .56, .34, has('SHELF TAGS'), { match: /^SHELF TAGS:/, draw: (g, w, h) => {
       g.fillStyle = '#2a1c10'; g.fillRect(0, 0, w, h);
@@ -417,7 +424,7 @@ export async function stageOffice(kit, group, stage, models, name) {
         g.restore();
       });
     } });
-    at('shelves', -1.05, 1.34, -.55); at('aisle', -.2, 1.0, -3.0); at('tags', -1.05, 1.34, -.55);
+    at('shelves', -1.05, 1.34, -.55); at('aisle', -.2, 1.0, -3.0); at('tags', -1.05, 1.34, -.55); at('vault', -.2, 1.4, -3.5);
     // the four things on the desk catch the light
     paper(/^TAG: T\. VENN/, -.34, .26, .17, .1, { text: () => 'T. VENN, PUMPS.\nDUTY TONIGHT.' });
     paper(/^BILL: NELL/, .34, .22, .16, .22, { text: () => 'BILL\nNELL, FISH,\nSTORAGE,\n8 YEARS' });
@@ -497,7 +504,7 @@ export async function stageOffice(kit, group, stage, models, name) {
       });
     } });
     rail.userData.yaw = 0;
-    at('hands', .98, 1.34, -.48); at('gallery', -.2, 2.2, -5);
+    at('hands', -.3, DESK + .05, .25); at('hands', .98, 1.34, -.48, ['pump-hooks']); at('gallery', -.2, 2.2, -5);
 
     // ---------- home again ----------
     prop(b => {
@@ -547,7 +554,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     long.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(long.geometry.attributes.position.count * 3).fill(1), 3));
     group.add(long);
     await Promise.all([
-      walk('woman', 'townsfolk_4', [1.55, 0, -.45], -1.1, 'docs_hold', ['pump-draw', 'pump-hooks']),
+      walk('woman', 'townsfolk_4', [1.55, 0, -1.4], -.7, 'docs_hold', ['pump-draw', 'pump-hooks']),
       walk('clerk', 'townsfolk_5', [1.75, 0, .65], -1.7, 'docs_hold', ['ferry-surety'], { holding: long, grip: { pos: [-.07, 0, 0], rot: [0, PI / 2, 0], type: 'flat' } }),
       walk('keeper', 'townsfolk_6', [-1.6, 0, .2], 1.6, 'idle_2', ['ferry-account']),
     ]);

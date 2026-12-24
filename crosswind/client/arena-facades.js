@@ -13,6 +13,9 @@ const sides = [[0, 1], [1, 0], [0, -1], [-1, 0]]
 const EAVE = .24
 
 export const warehouse = b => b.h >= 6
+// Which fronts carry a painted name: the middle of the house, the way the front faces.
+/** @type {[number, number, number, number, string][]} */
+const names = [[7.55, -12.5, 0, 1, 'bonded'], [-22.35, -21.2, 0, 1, 'dock'], [34, 9, -1, 0, 'bonded'], [-8, 19.5, 0, 1, 'dock'], [21.4, -22.8, 0, 1, 'bonded']]
 // The bonded store and the floor over its passage are one flat-topped block behind a parapet.
 const flat = b => b.kind !== 'house' || (b.x > -27 && b.x < -18 && b.z > -3 && b.z < 6)
 const riseOf = b => Math.min(2.1, Math.min(b.w, b.d) * .3)
@@ -141,8 +144,6 @@ export function architecture({ frame, grime, low }) {
       f.face(u + hinge * w * .14, y0 + h * at, v + .027, w * .68, .055, black, 'metal')
       f.face(u + hinge * (w / 2 - .03), y0 + h * at, v + .029, .05, .13, black, 'metal')
     }
-    // Wet rot creeping up from the boot kick.
-    decal(f, 'splash', u, y0 + .24, v + .031, w, .48)
   }
 
   // The warehouse double door, one leaf sometimes left pushed in on the dark of the floor.
@@ -161,7 +162,6 @@ export function architecture({ frame, grime, low }) {
       bar(f, o.u + s * (o.w / 2 + .09), o.y0 + .28, .045, .17, .56, .12, stoneDark, 'stone')
       bar(f, o.u + s * (o.w / 2 - .02), o.y0 + .5, -.03, .05, .95, .05, rust)
     }
-    decal(f, 'damp', o.u, o.y0 + .5, .006, o.w + 1.1, 1.3)
   }
 
   function houseDoor(f, o, paint, number, sign) {
@@ -176,10 +176,8 @@ export function architecture({ frame, grime, low }) {
     }
     bar(f, o.u + o.w / 2 - .17, o.y0 + 1.04, -d + .085, .06, .06, .06, brass)
     f.face(o.u, o.y0 + .92, -d + .056, .26, .05, brass, 'metal')
-    decal(f, 'splash', o.u, o.y0 + .2, -d + .058, o.w, .4)
     // A worn stone step, hollowed in the middle.
     bar(f, o.u, .05, .09, o.w + .3, .1, .3, stoneMid, 'stone')
-    decal(f, 'damp', o.u, o.y0 + .2, .004, o.w + .7, .7)
     sign(f, 'number' + number, o.u - o.w / 2 - .26, 1.86, .24, .15, .06)
     for (const s of [-1, 1]) bar(f, o.u + s * (o.w / 2 + .07), (o.y0 + o.y1) / 2, .012, .13, o.y1 - o.y0, .06, stoneLight, 'stone')
   }
@@ -229,12 +227,12 @@ export function architecture({ frame, grime, low }) {
   function plate(f, u, y, cross) {
     if (cross) {
       for (const turn of [PI / 4, -PI / 4]) {
-        const c = Math.cos(turn) * .2, s = Math.sin(turn) * .2, e = -Math.sin(turn) * .028, g = Math.cos(turn) * .028
-        f.quad('metal', black, f.p(u - c - e, y - s - g, .02), f.p(u + c - e, y + s - g, .02), f.p(u + c + e, y + s + g, .02), f.p(u - c + e, y - s + g, .02))
+        const c = Math.cos(turn) * .13, s = Math.sin(turn) * .13, e = -Math.sin(turn) * .022, g = Math.cos(turn) * .022
+        f.quad('metal', rust, f.p(u - c - e, y - s - g, .02), f.p(u + c - e, y + s - g, .02), f.p(u + c + e, y + s + g, .02), f.p(u - c + e, y - s + g, .02))
       }
     } else {
       const ring = (i, r) => f.p(u + Math.cos(i * PI / 5) * r, y + Math.sin(i * PI / 5) * r, .018)
-      for (let i = 0; i < 10; i++) f.quad('metal', black, ring(i, .055), ring(i, .14), ring(i + 1, .14), ring(i + 1, .055))
+      for (let i = 0; i < 10; i++) f.quad('metal', rust, ring(i, .04), ring(i, .095), ring(i + 1, .095), ring(i + 1, .04))
     }
     bar(f, u, y, .035, .06, .06, .04, rust)
     decal(f, 'streak', u, y - .5, .009, .3, .9)
@@ -278,17 +276,13 @@ export function architecture({ frame, grime, low }) {
     }
   }
 
-  // Grime where it gathers: splash and moss at the foot, soot under the eaves, damp between.
-  function weather(f, span, h, nz, clear) {
+  // Moss where the splash never dries, mostly on the fronts that face north. The rest of the dirt is
+  // weathering.js, on the materials themselves.
+  function moss(f, span, nz, clear) {
     const n = Math.max(1, Math.round(span / 3.2)), step = span / n
     for (let i = 0; i < n; i++) {
       const u = (i + .5) * step - span / 2
-      if (!clear(f, u, 1)) continue
-      decal(f, 'splash', u, .4 + rnd() * .08, .05 + i % 2 * .001, step + .02, .8 + rnd() * .25)
-      if (rnd() < (nz < 0 ? .8 : .4)) decal(f, 'moss', u + (rnd() - .5), .42, .052, step * (.5 + rnd() * .5), .7 + rnd() * .5)
-      if (low) continue
-      decal(f, 'soot', u, h - .6, .011 + i % 2 * .001, step + .02, 1.2)
-      if (rnd() < .65) decal(f, 'damp', u + (rnd() - .5) * 1.4, 1 + rnd() * (h - 2), .003 + i % 2 * .0005, 1.4 + rnd() * 2, 1.1 + rnd() * 1.7)
+      if (rnd() < (nz < 0 ? .7 : .25) && clear(f, u, 1)) decal(f, 'moss', u + (rnd() - .5), .42, .052, step * (.4 + rnd() * .5), .6 + rnd() * .5)
     }
   }
 
@@ -327,12 +321,20 @@ export function architecture({ frame, grime, low }) {
       const inner = (p, k) => f.p(p[0] - Math.sign(p[0]) * k, h - .07, p[1] - Math.sign(p[1]) * k)
       f.quad('timber', 0x5a4c3c, p1, p0, inner(a, EAVE), inner(c, EAVE))
     }
-    // Ridge and hip tiles, set by hand and not quite in line.
+    // Ridge and hip tiles, each lapped over the last and not quite in line.
     const tile = (ax, az, ay, bx, bz, by) => {
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az, by - ay) / .42))
+      const run = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(run / .45))
+      if (run < .05) return
+      const sx = -(bz - az) / run * .11, sz = (bx - ax) / run * .11
       for (let i = 0; i < n; i++) {
-        const t = (i + .5) / n
-        f.solid(ax + (bx - ax) * t, ay + (by - ay) * t + .045, az + (bz - az) * t, .2, .1, .2, pick([0x8a5a48, 0x76503f, 0x6a5a50]), 'stone')
+        const tone = pick([0x8a6658, 0x7c5a4c, 0x6e6058]), lift = .045 + rnd() * .012
+        const p = (t, s, drop) => f.p(ax + (bx - ax) * t + sx * s, ay + (by - ay) * t + lift - drop, az + (bz - az) * t + sz * s)
+        const t0 = i / n, t1 = Math.min(1, (i + 1.06) / n)
+        for (const s of [-1, 1]) {
+          const q = [p(t0, 0, 0), p(t1, 0, .012), p(t1, s, .075), p(t0, s, .063)]
+          f.quad('stone', tone, q[0], q[1], q[2], q[3])
+          f.quad('stone', tone, q[3], q[2], q[1], q[0])
+        }
       }
     }
     const top = h + rise
@@ -353,7 +355,7 @@ export function architecture({ frame, grime, low }) {
     const holes = [], fittings = [], doors = []
     const cut = (o, draw) => { holes.push(o); fittings.push(() => draw(o)); return o }
     const window = (u, y0, y1, w, kind) => {
-      const lit = rnd() < (kind === 'loft' ? .035 : .09)
+      const lit = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2)
       cut({ u, w, y0, y1 }, o => {
         const d = kind === 'sash' ? .19 : .24
         reveal(f, o, d, kind === 'sash' && skin === 'plaster' ? 0xd6cebc : color, skin)
@@ -410,7 +412,7 @@ export function architecture({ frame, grime, low }) {
     shell(f, span, h, holes, color, skin)
     for (const draw of fittings) draw()
     plinth(f, span, doors, big ? .52 : .4)
-    weather(f, span, h, nz, clear)
+    moss(f, span, nz, clear)
 
     // The head of the wall: two courses of corbelled brick, then the cast gutter on its brackets.
     for (const [y, out, tall] of [[h - .3, .045, .085], [h - .2, .09, .085]]) {
@@ -430,16 +432,24 @@ export function architecture({ frame, grime, low }) {
 
     if (big && !low) {
       for (let y = 2.85; y < h - .8; y += 2.5) {
-        for (let i = 0; i <= count; i++) {
+        for (let i = 0; i <= count; i += 2) {
           const u = Math.max(-span / 2 + .45, Math.min(span / 2 - .45, i * bay - span / 2))
           if (clear(f, u, y)) plate(f, u, y, (b.tone + Math.round(y)) % 2 === 0)
         }
       }
     }
     if (span >= 3.6 && clear(f, span / 2 - .22, 1.2)) downpipe(f, span / 2 - .22, h)
-    if (big && span >= 6.5 && h >= 6.2 && (nx || nz > 0) && clear(f, -span / 4, 5.3)) {
-      const wide = Math.min(5.2, span - 1.2)
-      decal(f, pick(['bonded', 'dock']), 0, 5.22, .02, wide, wide * .17, false)
+    const name = names.find(([x, z, ax, az]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5 && ax === nx && az === nz)
+    if (name && span >= 5) {
+      const [l, bottom, r, , , t] = grime[name[4]], tall = name[4] === 'bonded' ? .375 : .3125
+      // Painted either side of the hoist bay, never across its doors.
+      const hoist = hoistBay < 0 ? null : (hoistBay + .5) * bay - span / 2
+      const sides = hoist === null ? null : [[-span / 2 + .2, hoist - .82], [hoist + .82, span / 2 - .2]]
+      const wide = sides ? Math.min(2.7, ...sides.map(([a, z]) => z - a)) : Math.min(5.6, span - 1)
+      if (wide > 1.3) (sides || [[-wide / 2, wide / 2]]).forEach(([a, z], i) => {
+        const u0 = sides ? l + (r - l) * i / 2 : l, u1 = sides ? l + (r - l) * (i + 1) / 2 : r
+        f.face((a + z) / 2, 5.32, .02, wide, Math.min(.66, wide * (sides ? tall : tall / 2)), 0xffffff, 'grime', [u0, bottom, u1, bottom, u1, t, u0, t])
+      })
     }
   }
 

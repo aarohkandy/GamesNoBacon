@@ -77,8 +77,11 @@ float frostBlock(vec3 from, vec3 to, vec3 lo, vec3 hi) {
 }
 `
 
+// Outdoors the ground is cut into cells, and each holds the lamps that reach into it.
+const cells = 6, side = 74 / cells
+
 // The GLSL for the lamps: `tables` goes at global scope and `field` after three's
-// own lights. Outdoor lamps fill the front of the tables, then each room's.
+// own lights.
 export function lampField(shadows, outside = []) {
   const lamps = [], cover = []
   const add = (o, boxesNear) => {
@@ -97,18 +100,33 @@ export function lampField(shadows, outside = []) {
       extra: [o.back ?? 1.15, o.bars === false ? 0 : 1, from, cover.length]
     })
   }
+  const list = [], starts = [0]
   for (const o of outside) add(o, cargo)
+  for (let j = 0; j < cells; j++) {
+    for (let i = 0; i < cells; i++) {
+      const x = -37 + i * side, z = -37 + j * side
+      outside.forEach((o, n) => {
+        const dx = Math.max(x - o.x, 0, o.x - x - side), dz = Math.max(z - o.z, 0, o.z - z - side)
+        if (Math.hypot(dx, dz) < o.range) list.push(n)
+      })
+      starts.push(list.length)
+    }
+  }
   const ranges = rooms.map(room => {
-    const from = lamps.length
+    const from = list.length
     const near = cargo.filter(b => b.x > room.min[0] && b.x < room.max[0] && b.z > room.min[2] && b.z < room.max[2])
-    for (const lamp of room.lamps) add(lamp, near)
-    return [from, lamps.length]
+    for (const lamp of room.lamps) {
+      list.push(lamps.length)
+      add(lamp, near)
+    }
+    return [from, list.length]
   })
   const tables = (shadows ? block : '') +
     table('vec4', 'frostLampAt', lamps.map(l => vec(l.at))) +
     table('vec4', 'frostLampColour', lamps.map(l => vec(l.colour))) +
     table('vec4', 'frostLampFace', lamps.map(l => vec(l.face))) +
     table('vec4', 'frostLampExtra', lamps.map(l => vec(l.extra))) +
+    table('int', 'frostList', list) + table('int', 'frostCell', starts) +
     (cover.length ? table('vec3', 'frostLo', cargo.map(b => vec([b.x - b.w / 2, -.1, b.z - b.d / 2]))) +
       table('vec3', 'frostHi', cargo.map(b => vec([b.x + b.w / 2, b.h - .02, b.z + b.d / 2]))) +
       table('int', 'frostCover', cover) : '')
@@ -126,9 +144,11 @@ export function lampField(shadows, outside = []) {
 if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
   vec3 frostAt = ((vec4(geometryPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
   vec3 frostN = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix);
-  int frostFrom = 0, frostTo = ${outside.length};
+  ivec2 frostGround = ivec2(clamp((frostAt.xz + 37.) / ${n(side)}, 0., ${n(cells - 1)}));
+  int frostFrom = frostCell[frostGround.y * ${cells} + frostGround.x], frostTo = frostCell[frostGround.y * ${cells} + frostGround.x + 1];
   ${where}
-  for (int i = frostFrom; i < frostTo; i++) {
+  for (int k_ = frostFrom; k_ < frostTo; k_++) {
+    int i = frostList[k_];
     vec4 at = frostLampAt[i], colour = frostLampColour[i], face = frostLampFace[i], extra = frostLampExtra[i];
     vec3 rel = frostAt - at.xyz, shadeAt = at.xyz, L;
     float d2 = dot(rel, rel), k = d2 / (at.w * at.w), power;

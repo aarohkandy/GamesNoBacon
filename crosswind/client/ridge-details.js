@@ -2,28 +2,30 @@ import { boxes } from '../shared/ridge.js'
 
 const iron = 0x263945, steel = 0x5e7279, red = 0x9a3422, brass = 0xc9a25e
 const warm = 0xffd69b, white = 0xffffff
-const ash = 0xc7a477, oak = 0x80634a, weathered = [0xe6e0d0, 0xd2cabb, 0xbdb6aa]
+const ash = 0xc7a477, oak = 0x80634a, weathered = [0xaaa49a, 0x98938a, 0x86817a]
 
 // These details sit on the existing floor, facade or roof surfaces. All solid
 // cover and every walkable floor are still supplied by the shared level plan.
-export function dressStation(frame, loc, low, lights = []) {
+/** @param {{ top: Function }} [caps] */
+export function dressStation(frame, loc, low, lights = [], caps) {
   const world = frame(0,0)
   let seed = 407
   const rand = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
 
-  // Duckboards at the doors: slats on two bearers, snow packed in the gaps.
+  // Duckboards at the doors: grey worn slats half sunk in the trodden snow.
   function duckboard(x,z,w,d,yaw=0) {
     const f = frame(x,z,Math.sin(yaw),Math.cos(yaw))
     f.top(0,.006,0,w+.26,d+.25,white,'weather',loc.scuff)
-    for (const s of [-1,1]) f.solid(s*(w/2-.22),.018,0,.09,.036,d,weathered[2],'timber')
     const slats = Math.max(3, Math.floor(d/.19))
     for (let i=0;i<slats;i++) {
       const v = (i+.5-slats*.5)*d/slats
-      f.solid((rand()-.5)*.06,.047,v,w-rand()*.07,.026,d/slats-.045,weathered[i%3],'timber')
+      f.solid((rand()-.5)*.09,.014,v,w-rand()*.12,.022,d/slats-.045,weathered[i%3],'timber')
     }
-    for (let i=0;i<(low?7:16);i++) {
-      const u = (rand()-.5)*w, v=i%3 ? (rand()-.5)*d : (d/2-.03)*(i%2?1:-1)
-      f.top(u,.062,v,.05+rand()*.22,.03+rand()**2*.2,white,'plaster')
+    // Snow has drifted and been kicked over the ends.
+    if (caps) for (const end of [-1,1]) {
+      for (let i=0;i<(low?1:3);i++) {
+        caps.top(f,end*(w/2-.06-rand()*.18),0,(rand()-.5)*d,.3+rand()*.4,.25+rand()*.4,.03+rand()*.03,{step:.3})
+      }
     }
   }
 
@@ -197,6 +199,8 @@ export function dressStation(frame, loc, low, lights = []) {
       f.solid(u,y-.21,.008,.11,.06,.11,0x2c4a3e,'metal')
       f.solid(u,y-.25,.008,.19,.03,.19,0x2c4a3e,'metal')
       f.solid(u,y-.305,.008,.085,.085,.085,warm,'glow')
+      const [bx,by,bz]=f.p(u,y-.34,.008)
+      lights.push({kind:'lantern',x:bx,y:by,z:bz,power:15,range:9,color:[1,.66,.36]})
     }
   }
   // Clip the span to the fascia rather than hanging it across the clock.

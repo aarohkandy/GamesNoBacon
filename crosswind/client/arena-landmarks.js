@@ -69,6 +69,6 @@ export function addLandmarks(frame, low) {
   rope([22, 4.5, -17.1], [21.4, 4.4, -6.6], .25, .014, 0x4a3e2e)
   roll(north, 0x9a8a6a)
   roll(south, 0x86765a)
-  cloth(north, middle, .12, .34, 0xb0a084)
-  cloth(middle, south, .62, .8, 0x9a8868)
+  cloth(north, middle, .14, .24, 0xc4b498)
+  cloth(middle, south, .68, .76, 0xb0a080)
 }

@@ -1119,7 +1119,8 @@ export function botInput(game, p, dt) {
       }
       b.goal = next
     }
-    if (layout && !free(b.goal, b.goal, .35)) b.goal = nearAnchor(b.goal.x, b.goal.z)
+    // A blurred report or a sound can fall inside a wall, and no route ends there: go as near as one can.
+    if (!free(b.goal, b.goal, .35)) b.goal = nearAnchor(b.goal.x, b.goal.z)
   }
   // The wire is being cut and this post cannot see it: go and look.
   if (b.cutAt && now - b.cutAt < .5 && !b.focus && game.device &&
