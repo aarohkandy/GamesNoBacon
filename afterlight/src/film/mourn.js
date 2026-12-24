@@ -92,6 +92,8 @@ async function teoPictures(set, saw) {
       rest();
       mara.root.visible = false;
       teo.root.visible = i === 0;
+      // however the scene now stands him, here his face is to be seen
+      if (i === 0) teo.root.rotation.y = .62;
       thing.visible = i === 2;
       if (i === 2) clear();
       data.exposure = (exposure ?? 1) * (i < 2 ? 1.4 : 1);

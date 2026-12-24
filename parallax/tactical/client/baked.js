@@ -11,8 +11,7 @@ import { PLACES } from './places.js'
  * nine are in kit/bake/maps/parallax/). Off: looked the same or worse against the live light (Dec 24). */
 export const PLACE_BAKE = {
   'south-quay': false, 'orchid-row': false, 'needle-lane': false, 'north-quay': false, concourse: false, 'relay-club': false,
-  // flight-deck off 01:50 Dec 24: its objects were rebuilt after the maps (STALE BAKE 32/40); rebake to switch it on
-  turbine: true, 'flight-deck': false, 'port-meridian': false,
+  turbine: true, 'flight-deck': true, 'port-meridian': false,
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.

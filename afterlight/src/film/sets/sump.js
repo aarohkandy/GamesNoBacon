@@ -304,7 +304,7 @@ export default async function sump(kit) {
     hang(4.5, 2.15, -.3, SIDE, -.3, { power: 18, distance: 11 }),
     // two on the near wall, behind whoever is looked at from the wheel's side
     hang(-3.4, 2.15, FRONT - .55, -3.4, FRONT, { power: 16, distance: 9 }),
-    hang(2.8, 2.15, FRONT - .55, 2.8, FRONT, { power: 12, distance: 9 }),
+    hang(2.8, 2.15, FRONT - .55, 2.8, FRONT, { power: 18, distance: 10 }),
   ];
   // and one let down on its chain near where people stand to talk: what their faces are lit by
   const near = L.lantern(kit, batch, group, [-1.75, 2.4, 1.4], { power: 14, distance: 7 });

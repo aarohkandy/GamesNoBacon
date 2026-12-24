@@ -118,7 +118,6 @@ const castOff = [
   ], {
     writing: ['BOARD: DOCK NINE · PERSONS IN DEBT 106', 'WHITE GLOVES on every hand at the windows'],
     stage: [
-      '0 | medium:sil | sil: hold-orange-shaped-hand, grief, >hatch',
       '0 | insert:window | hands in white polishing gloves press the glass',
       '1 | medium:keeper | keeper: tap-debt-book-with-pencil, neutral, >mara',
     ],

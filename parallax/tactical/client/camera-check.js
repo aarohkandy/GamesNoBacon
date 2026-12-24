@@ -33,7 +33,7 @@ const CLEAR = 200                 // a hand good for this long takes the cue awa
 const GAP = 220                   // a hold survives this long without a good frame
 const ALONE = 700, HOLD = 550, SLOW_HOLD = 1400
 const STUCK = 8000, SLOW_NOTE = 500
-const HELP = HELP_AT * 1000, GO = GO_AT * 1000, DIM = 100 // below this the screen is a lamp (camera-light.js GLARE.on)
+const HELP = HELP_AT * 1000, GO = GO_AT * 1000, DIM = 75 // the light on the player: a dim or dark room reads 34 to 57, a lit one 90 and up
 const OPEN = 1.5, LOOSE = .12     // an open hand; how far a reading may drift back before it stops counting
 const SIDES = /** @type {const} */ (['left', 'right'])
 

@@ -21,6 +21,10 @@ export default async function tower(kit) {
   kit.pbr('floor', 'weathered_brown_planks', 1.6, { mean: [.11, .084, .062], roughness: .5 });
   kit.pbr('walnut', 'dark_wood', .9, { mean: [.15, .122, .1], roughness: .52, normal: .8 });
   kit.pbr('lime', 'plastered_wall_04', 2.2, { color: 0x8c8878, roughness: .9, normal: 1.3, side: T.DoubleSide });
+  // the sill walls under the panes hold a little of the lamps and the city: behind a dark shoulder, not a black sheet
+  const lime = kit.materials.lime;
+  lime.emissive.set(0x30200f);
+  lime.emissiveMap = lime.map;
   kit.std('pot', { color: 0x7a4632, roughness: .85 });
   kit.std('paper', { color: 0xb4aa90, roughness: .95 });
   kit.std('bakelite', { color: 0x17130f, roughness: .28 });

@@ -1536,7 +1536,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     screen.show(lamped)
     screen.mouse(beside)
     // (personSeen: how light the player is, where the tracker says; unsaid counts as dark)
-    const help = helping && time - seenAt > 2 ? (personSeen() ?? 0) < 100 ? HELP_DARK : HELP_LIT : ''
+    const help = helping && time - seenAt > 2 ? (personSeen() ?? 0) < 75 ? HELP_DARK : HELP_LIT : ''
     // The first night's line stands while it waits for lost hands: it is the first thing they are told to do.
     const line = waiting && phase !== 'intro' ? '' : shown && help || shown
     screen.line(!!help && line === help)

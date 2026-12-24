@@ -55,6 +55,8 @@ describe('camera timing under inference load', () => {
       expect(frame).toMatchObject({ time: now, poses: [], hands: [] })
     }
     expect(clock.deliver(captured(735), 860).poses).toHaveLength(1)
+    // how light the player is: without it a lit room with the screen's lamp on is called dark
+    expect(clock.deliver({ ...captured(900), luma: 140 }, 940)).toMatchObject({ luma: 140 })
   })
 
   it('restores smooth display motion ahead of full camera resolution',()=>{

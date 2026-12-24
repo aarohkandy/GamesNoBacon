@@ -194,7 +194,7 @@ export function faceLight(set, shot, clear) {
   const real = reach(lamp, head);
   // the office is black but for its one desk lamp: the face comes up by itself, the room stays a night
   const teo = who === 'teo' && set.name === 'sump';
-  const want = T.MathUtils.clamp(real, teo ? 3.6 : 1.9, 3.6) * strength * (set.name === 'office' ? 1.6 : 1);
+  const want = T.MathUtils.clamp(real, teo ? 3.6 : 1.9, 3.6) * strength * (set.name === 'office' ? 1.6 : set.name === 'sump' ? 1.3 : 1);
   // the lamp itself stays up where it lights from where the key does; it never doubles the key or fills from the lens
   // (a lamp that stands below the face is one we see on its table: it stays lit)
   const low = lamp.p.y < head.y - .15;
