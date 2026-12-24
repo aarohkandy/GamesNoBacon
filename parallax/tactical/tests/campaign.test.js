@@ -407,6 +407,19 @@ test('Osei is never answered by idling: not by waiting, a resting pointer or a r
   }
 })
 
+test('a director that only reloads the page still names its phase', () => {
+  const storage = store(), scene = new THREE.Scene()
+  writeSave(storage, { ...freshSave(), place: PLACES.findIndex(p => p.map === 'cape') })
+  let reloads = 0
+  const run = createCampaign({
+    places: PLACES, storage, crew: createCrew(scene), scene, flash: {}, onReload: () => reloads++,
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }
+  })
+  run.update(.05, 50)
+  assert.equal(reloads, 1)
+  assert.equal(run.state.phase, 'reload') // soundscape.js reads state.phase.startsWith on every frame
+})
+
 test('reload keeps the place', () => {
   routeLegs(PLACES[0])
   const storage = store()

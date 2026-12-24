@@ -14,6 +14,8 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   propMaterials(kit);
   const r = rng(57);
   const card = o => stage.card(o);
+  // lettering that stands free: a one-sided face each way, so a lens behind it never reads it in mirror writing
+  const both = o => { const [x, y, z] = o.r ?? [0, 0, 0]; for (const r of [[x, y, z], [-x, y + PI, -z]]) card({ ...o, r }).material.side = T.FrontSide; };
   const has = prefix => (node, entries) => entries.some(e => e.startsWith(prefix));
   const white = geometry => (geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(1), 3)), geometry);
   const solid = (geometry, material, parent = group) => { const mesh = new T.Mesh(kit.own(white(geometry)), kit.materials[material]); mesh.receiveShadow = true; mesh.raycast = () => {}; parent.add(mesh); return mesh; };
@@ -54,8 +56,8 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
     rod(b, 'brass', [R[0] - .2, .8, R[2] + .02], [R[0] + .2, .8, R[2] + .02], .01);
     b.add('brass', slab(.05, .03, .02), { p: [R[0], .8, R[2] + .035] });
   });
-  card({ always: 'WORKS ORDER\nFlood Low Bell street\nif the pumps fail.\n\nby hand of the Director', w: .2, h: .26, p: [R[0], .66, R[2] + .045], r: [-.1, 0, .03] });
-  card({ match: /^WHEEL: HILL BYPASS/, text: () => 'HILL BYPASS', style: 'brass', w: .3, h: .085, p: [R[0], 1.36, R[2] + .02] });
+  both({ always: 'WORKS ORDER\nFlood Low Bell street\nif the pumps fail.\n\nby hand of the Director', w: .2, h: .26, p: [R[0], .66, R[2] + .045], r: [-.1, 0, .03] });
+  both({ match: /^WHEEL: HILL BYPASS/, text: () => 'HILL BYPASS', style: 'brass', w: .3, h: .085, p: [R[0], 1.36, R[2] + .02] });
   card({ match: /^BYPASS WHEEL:/, clear: true, color: '#0d0906', w: .5, h: .5, px: 900, p: [R[0], R[1], R[2] + .06], draw: (g, W2, H) => {
     g.fillStyle = 'rgba(12,8,5,.92)';
     for (let i = 0; i < 6; i++) { // a hand's print: palm, four fingers, thumb, all round the rim
@@ -362,8 +364,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   phone.model(models.vintage_telephone_wall_clock, { p: [post[0], post[1] - .17, post[2] - .012], s: .78 });
   phone.build(group);
   stage.at('phone', [post[0], post[1], post[2] + .1]);
-  // two one-sided faces back to back, so a lens behind the card reads it too and never in mirror writing
-  for (const turn of [0, PI]) card({ always: 'TIDE CARD\n01:00  low\n02:10  HIGH\n03:20  low', w: .24, h: .3, p: [-3.06, 1.36, -1.19], r: [0, .22 + turn, 0] }).material.side = T.FrontSide;
+  both({ always: 'TIDE CARD\n01:00  low\n02:10  HIGH\n03:20  low', w: .24, h: .3, p: [-3.06, 1.36, -1.19], r: [0, .22, 0] });
   prop(b => { stand(b, -3.06, 1.2, -1.22); });
   stage.at('calendar', [-3.06, 1.36, -1.18], .22);
   stage.show(prop(b => { stand(b, -3.62, 1.1, -.8); b.add('timber', slab(.62, .46, .03, .01), { p: [-3.62, 1.28, -.83], r: [0, .55, 0] }); }), ['spire-orders']);
@@ -463,7 +464,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
     rod(b, 'iron', [2.72, 0, 1.72], [2.72, 1.42, 1.72], .02);
     for (let i = 0; i < 3; i++) b.add('plate', lathe([[0, 0], [.04, 0], [.048, .09], [.044, .092], [.034, .01], [0, .01]], 18), { p: [2.86 + i * .11, .93, 1.6 - i * .07] });
   }), ['pump-backward']);
-  card({ match: /^SIGN: WATER/, text: () => 'WATER\nONE MUG\nPER PERSON', style: 'enamel', w: .42, h: .38, p: [2.72, 1.45, 1.745], r: [0, -.45, 0] });
+  both({ match: /^SIGN: WATER/, text: () => 'WATER\nONE MUG\nPER PERSON', style: 'enamel', w: .42, h: .38, p: [2.72, 1.45, 1.745], r: [0, -.45, 0] });
   stage.at('queue', [2.72, 1.4, 1.73], -.45); stage.at('street', [2.4, 1.1, 1.9]);
 
   // ---------- nine blankets, a street's name chalked over each ----------

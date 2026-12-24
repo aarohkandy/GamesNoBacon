@@ -35,7 +35,8 @@ const LINES = {
   'sealed:1':['mara', 'sil:x'],
   // the helm: the hand-set picture and the computed ones both came up on Sil's back
   'passage:0':['sil', 'mara'],
-  'home:0':['sil', 'mara:x', 'sil'],
+  // sil:in: from inside the cabin. From outside the side windows a mullion slid across Sil's face as they moved
+  'home:0':['sil:in', 'mara:x', 'sil:in'],
   'home:1':['mara', 'sil:x', 'mara'],
   'uniform:0':['sil', 'mara:x', 'sil'],
   'uniform:1':['mara', 'sil'],
@@ -85,7 +86,7 @@ function finish(set, cam, subject, keep, more) {
 }
 
 /** A face: three quarters to the one they speak with, the whole head in, eyes on the upper third. */
-function face(set, who, other, size) {
+function face(set, who, other, size, inside) {
   const eye = who.head(new T.Vector3());
   const toward = flat(other ? other.head(new T.Vector3()).sub(eye) : new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y)));
   const side = other ? sideOf(set, who, other) : new T.Vector3().crossVectors(UP, toward);
@@ -100,7 +101,8 @@ function face(set, who, other, size) {
     const ahead = eye.clone().sub(pos).normalize(), right = new T.Vector3().crossVectors(ahead, UP).normalize();
     // room before the nose
     const target = eye.clone().addScaledVector(right, (Math.sign(toward.dot(right)) || 1) * .2 * high).addScaledVector(UP, -.165 * high);
-    list.push({pos, target, fov, cost:wide + (sign < 0 ? 6 : 0) + Math.abs(angle - .62)});
+    const out = inside && (Math.abs(pos.x) > 1.5 || Math.abs(pos.z) > 1.6) ? 30 : 0; // the wheelhouse walls
+    list.push({pos, target, fov, cost:out + wide + (sign < 0 ? 6 : 0) + Math.abs(angle - .62)});
   }
   const cam = clearest(set, eye, list);
   // the other stays only where they are no part of the face nor a wall beside it
@@ -161,5 +163,5 @@ export function closeShot(set, entry, frame) {
     return over && over.kind === 'ots' && !(over.bad > 8) ? over : face(set, who, there('mara'), 't');
   }
   const other = what === 'mara' ? there('ines') ?? there('sil') : there('mara');
-  return face(set, who, other, size);
+  return size === 'in' ? face(set, who, other, 'm', true) : face(set, who, other, size);
 }

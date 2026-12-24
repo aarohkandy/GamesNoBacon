@@ -26,27 +26,29 @@ export const PIERCED = [
 
 /** Returns { lamp: a practical for the set's list, tick(t) }. */
 export function evacuation(kit, parent, models, r) {
-  let flood = { position: {} };
+  let flood = /** @type {any} */ ({ position: {} });
   const whole = new T.Group();
   whole.name = 'left behind';
   parent.add(whole);
   kit.std('tablecloth', { color: 0xcfc8b8, roughness: .85 });
   kit.std('china', { color: 0xd8d8d0, roughness: .2 });
-  const still = L.createBatch(kit);
+  // the laid table is a batch of its own: the title picture is taken without it (laid)
+  const still = L.createBatch(kit), dinner = L.createBatch(kit), spread = new T.Group();
+  whole.add(spread);
 
   // the table, its legs standing 0.3 under the setts so the water cuts them
   const { x, z, top } = TABLE;
-  still.model(models.painted_wooden_table, { p: [x, top - .958, z], tint: 0x9a8a76 });
-  still.add('tablecloth', new RoundedBoxGeometry(2.46, .025, 1.18, 2, .01), { p: [x, top + .012, z] });
+  dinner.model(models.painted_wooden_table, { p: [x, top - .958, z], tint: 0x9a8a76 });
+  dinner.add('tablecloth', new RoundedBoxGeometry(2.46, .025, 1.18, 2, .01), { p: [x, top + .012, z] });
   for (const s of [-1, 1]) {
-    still.add('tablecloth', box(2.46, .2, .012), { p: [x, top - .085, z + s * .592], r: [s * .06, 0, 0] });
-    still.add('tablecloth', box(.012, .2, 1.18), { p: [x + s * 1.232, top - .085, z], r: [0, 0, -s * .06] });
+    dinner.add('tablecloth', box(2.46, .2, .012), { p: [x, top - .085, z + s * .592], r: [s * .06, 0, 0] });
+    dinner.add('tablecloth', box(.012, .2, 1.18), { p: [x + s * 1.232, top - .085, z], r: [0, 0, -s * .06] });
   }
   const plate = new T.LatheGeometry([[0, 0], [.09, 0], [.135, .024], [.14, .028], [.095, .01], [0, .008]].map(([a, c]) => new T.Vector2(a, c)), 24);
-  for (const [px, pz] of [[-.5, .27], [.52, .2]]) still.add('china', plate, { p: [x + px, top + .025, z + pz] });
-  still.add('china', cyl(.045, .038, .1, 16, true), { p: [x + .22, top + .075, z + .34] });
-  still.add('china', cyl(.05, .085, .19, 18), { p: [x - .36, top + .12, z - .2] });
-  still.model(models.vintage_oil_lamp, { p: [x, top + .025, z], s: .62 });
+  for (const [px, pz] of [[-.5, .27], [.52, .2]]) dinner.add('china', plate, { p: [x + px, top + .025, z + pz] });
+  dinner.add('china', cyl(.045, .038, .1, 16, true), { p: [x + .22, top + .075, z + .34] });
+  dinner.add('china', cyl(.05, .085, .19, 18), { p: [x - .36, top + .12, z - .2] });
+  dinner.model(models.vintage_oil_lamp, { p: [x, top + .025, z], s: .62 });
   const flame = [x, top + .24, z];
   // the flame has a material of its own, so that it can go out
   const fire = new T.Color(0xffb060).multiplyScalar(5);
@@ -54,7 +56,7 @@ export function evacuation(kit, parent, models, r) {
   flameMesh.position.set(.../** @type {[number, number, number]} */ (flame));
   flameMesh.scale.y = 2.1;
   parent.add(flameMesh);
-  for (const [cx, cz, turn] of CHAIRS) still.model(models.painted_wooden_chair_01, { p: [cx, -.3, cz], r: [0, turn, 0] });
+  for (const [cx, cz, turn] of CHAIRS) dinner.model(models.painted_wooden_chair_01, { p: [cx, -.3, cz], r: [0, turn, 0] });
 
   // the handcart, down to its axle
   const place = new T.Matrix4().makeRotationY(.55).setPosition(-2.1, -.34, -15.6);
@@ -73,6 +75,7 @@ export function evacuation(kit, parent, models, r) {
   still.model(models.vintage_suitcase, { p: at(-.1, .93, .35), r: [0, .4, 0], s: .4 });
   still.model(models.vintage_suitcase, { p: at(.14, .9, -.45), r: [0, -.5, .08], s: .34 });
   still.build(whole);
+  dinner.build(spread);
 
   const things = [];
   const float = (px, pz, y, turn, fill) => {
@@ -87,7 +90,7 @@ export function evacuation(kit, parent, models, r) {
     return thing;
   };
   // the fourth chair, on its side on the water, turning and going
-  Object.assign(float(1.7, -10.6, .15, .7, b => b.model(models.painted_wooden_chair_01, { p: [.45, 0, 0], r: [0, 0, PI / 2] })), { drift: .03, spin: .05 });
+  const fourth = Object.assign(float(1.7, -10.6, .15, .7, b => b.model(models.painted_wooden_chair_01, { p: [.45, 0, 0], r: [0, 0, PI / 2] })), { drift: .03, spin: .05 });
   float(-2.9, -19.4, -.12, .3, b => b.model(models.wooden_crate_02, { p: [0, 0, 0], r: [.14, 0, .1] }));
   float(.5, -21.2, -.18, 1.9, b => b.model(models.wooden_crate_02, { p: [0, 0, 0], r: [-.1, 0, .2] }));
   float(1.9, -14.4, -.2, -.6, b => b.model(models.wooden_crate_02, { p: [0, 0, 0], r: [.08, 0, -.16], s: .9 }));
@@ -101,6 +104,17 @@ export function evacuation(kit, parent, models, r) {
   let rise = 0, lit = true, dying = null, now = 0;
   const practical = { p: light.position.toArray(), color: 0xffb060, power: 26 / 14 };
   return {
+    /** Off for the title: no table, cloth or chairs (pale blocks in that picture), and the lamp's light is
+     *  back up in the dark globe of the middle post, where it came from. */
+    laid(on, lampAt) {
+      spread.visible = fourth.g.visible = on;
+      light.position.set(...(on ? [x, .95, z] : [2.29, 3.45, -14.2]));
+      flameMesh.position.set(...(on ? flame : [2.29, 3.5, -14.2]));
+      flameMesh.scale.set(...(on ? [1, 2.1, 1] : [3.6, 4.8, 3.6]));
+      lampAt?.copy(light.position);
+      // the flood rings only what stands in it (the first eight: table legs, chairs)
+      for (let i = 0; i < 8; i++) flood.material?.uniforms.legs.value[i].set(...(on ? PIERCED[i] : [999, 999]));
+    },
     lamp: practical,
     set flood(mesh) { flood = mesh; },
     /** The one call: how much higher the water stands on the legs, and whether the lamp still burns.

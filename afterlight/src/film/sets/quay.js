@@ -245,6 +245,7 @@ export default async function quay(kit) {
   // the table's place in the story (places/HOOKS.md); the water and rain stop catching its light when it is out
   const table = (rise, lit) => left.table(rise, lit, k => lampSet.lampCol.value[0].copy(tableColor).multiplyScalar(k));
   table(0, true);
+  const laid = on => left.laid(on, lampSet.lampPos.value[0]);
 
   return {
     group, fog, time, practicals,
@@ -259,9 +260,11 @@ export default async function quay(kit) {
     // Small clutter never reads in a rippled reflection, so it is not drawn there.
     hide: [water, rain, splashes, haze, flood, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
     clock: clock.set,
-    table,
+    // called from outside only by the title shot (film/camera.js): that picture has no table. Any story cut lays it again.
+    table(rise, lit) { table(rise, lit); laid(false); },
     write(list, node) {
       written.write(list, node);
+      laid(true);
       table(...tableFor(node));
     },
     water(m) {

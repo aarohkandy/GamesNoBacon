@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { alsoWait } from './materials.js'
+import { dressMaterial } from './dress-kit.js'
 import { streetModel } from './wrecks-models.js'
 import { streetHeight } from './rainstreet-height.js'
 import { vehicles } from '../shared/storm.js'
@@ -18,7 +19,7 @@ const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
 const shapes = { lorry: [0.759, 0.868, 1.95], tram: [0.447, 0.636, 2] }
 
 // The canopy came as deeply ribbed sheet, which raking lamplight turns into black and white bars. Pressed
-// flat and given the cab roof's canvas, it is a wet tarpaulin.
+// flat and given the cab roof's canvas and a woven face, it is a waxed tarpaulin.
 function canvasCanopy(lorry) {
   let cloth, cover
   lorry.traverse(o => {
@@ -41,8 +42,13 @@ function canvasCanopy(lorry) {
   const material = cloth.material.clone()
   material.name = 'Lorry canopy'
   // The canvas fills the lower left of its sheet; stay inside it.
-  for (const key of ['map', 'normalMap']) if (material[key]) (material[key] = material[key].clone()).repeat.set(.76, .8)
-  material.color.setRGB(1.35, 1.3, 1.05)
+  if (material.normalMap) (material.normalMap = material.normalMap.clone()).repeat.set(.76, .8)
+  // Waxed canvas, not sheet plastic: softer folds, the hessian already loaded as its weave, tinted olive.
+  material.normalScale.multiplyScalar(.6)
+  ;(material.map = dressMaterial('hessian_230').map.clone()).repeat.set(4, 4)
+  material.color.setRGB(.55, .66, .8)
+  // Its roughness sheet reads .74; this carries it to matt, rain and all.
+  material.roughness = 1.3
   cover.geometry = geometry
   cover.material = material
 }
@@ -60,8 +66,8 @@ function stand(parent, source, v) {
   copy.traverse(o => {
     if (!(o instanceof T.Mesh)) return
     o.castShadow = o.receiveShadow = true
-    // Rain on old paint.
-    o.material.roughness = Math.min(o.material.roughness, .7)
+    // Rain on old paint. Cloth takes no shine from it.
+    if (o.material.name !== 'Lorry canopy') o.material.roughness = Math.min(o.material.roughness, .7)
     o.material.envMapIntensity = 1.3
   })
   holder.add(copy)

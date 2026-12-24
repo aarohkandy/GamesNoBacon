@@ -917,6 +917,8 @@ export function createEnding(stage, { save, say }) {
     /** Who is on the pier tonight. */
     who: waiting.map(([name]) => name),
     get phase() { return phase },
+    // her deck is still being made: the start card stays up over its long frames (main.js)
+    get preparing() { return phase === 'arrive' && !ready && holding < 12 },
     get choice() { return choice },
     dispose() {
       for (const person of crowd) person.dispose()

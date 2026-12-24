@@ -219,6 +219,9 @@ function wetSheet(T, key) {
         vec3 objectNormal = normalize(cross(cloth(vCloth.x + .004, vCloth.y) - here, cloth(vCloth.x, vCloth.y - .004) - here));`)
       .replace('#include <begin_vertex>', 'vec3 transformed = here;')
     shader.fragmentShader = 'uniform float uGlow, uPart, uTime; uniform sampler2D uShadow; varying vec2 vCloth;\n' + shader.fragmentShader
+      // once aside, the gathered cloth thins away as you walk past it instead of filling your view
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (uPart > .99 && fract(52.98*fract(dot(gl_FragCoord.xy, vec2(.0671, .0058)))) >= smoothstep(1.8, 2.5, length(vViewPosition))) discard;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec4 behind = texture2D(uShadow, vec2(vCloth.x, 1. - vCloth.y));

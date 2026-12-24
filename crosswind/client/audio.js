@@ -26,7 +26,7 @@ import { createBoySound, BOY_SOUNDS } from './boy-sound.js'
 export const eventCue = { play: null }
 
 /** What a call may say about where and how; every field has a sensible absence.
- * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number, line?:any, side?:string, name?:string, any?:boolean, text?:string, cut?:boolean, settled?:boolean, file?:string, shout?:boolean, shells?:boolean, again?:boolean, speed?:number}} Cue */
+ * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number, line?:any, side?:string, name?:string, any?:boolean, text?:string, cut?:boolean, settled?:boolean, file?:string, shout?:boolean, shells?:boolean, again?:boolean, speed?:number, fresh?:(text:string)=>boolean}} Cue */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
 const level = db => 10 ** (db / 20)

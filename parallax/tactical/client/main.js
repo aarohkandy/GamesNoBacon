@@ -160,7 +160,7 @@ async function startStory(opts) {
         await wait(300)
       }
       ui.veil('The power is out.')
-      await wait(250)
+      await wait(550) // the card is solid (ui.css, .5 s) before the set is built under it
       if (mine !== attempt) { thrown = false; ui.veil(''); return source.dispose() }
     }
     flash.reset()
@@ -377,7 +377,7 @@ function storyFrame(dt, now) {
   ui.instruct(view.goal || '', story.camera && !story.source.away && !story.source.mouse, view.mark)
   if (story.camera) tendHelp(now)
   reticle.hidden = story.camera
-  if (++story.frames === 2) ui.veil('')
+  if (!view.preparing && ++story.frames === 2) ui.veil('')
 }
 
 // A subtitle that came up is spoken. Window notices have no speaker and are only read.

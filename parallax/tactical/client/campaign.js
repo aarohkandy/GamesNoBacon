@@ -7,6 +7,7 @@ import { botRoute } from '../shared/bots.js'
 import { clearPath } from '../shared/physics.js'
 import { BEATS, createIntro, PIA, QUAY } from './intro.js'
 import { TIERS } from './light-events.js'
+import { tonesFor } from './tones.js'
 import { actOf, createHelpLamp, createRings, GO_AT, HELP_AT, HELP_DARK, HELP_LIT, words } from './hand-help.js'
 import { personSeen } from './camera-light.js'
 import { OSEI } from './places.js'
@@ -415,6 +416,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     fade = 1
     phase = 'lamp'
     clock = 0
+    tonesFor('great-lamp')
     ending = createEnding(theatre() || new Group(), { save, say })
     return true
   }
@@ -426,6 +428,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     place = places[i]
     if (place.map !== map) {
       done = true
+      phase = 'reload' // main.js still draws a few frames before the new page, and its readers want a phase
       onReload(place)
       return false
     }
@@ -650,9 +653,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     let gone = 0
     const route = path.filter((to, i) => (gone += dist(to, i ? path[i - 1] : body)) > 2.6 && dist(to, STAND) > 2.5)
     // After the first lesson she is already in the street with her tin: that girl goes, not a second one.
-    const child = (crew.members?.() || []).find(m => m.look === 'child'), first = route[0] || PIA_STAND
-    const from = child && clearPath(child.x, child.z, first.x, first.z, .2) ? { x: child.x, z: child.z } : ahead(2.6)
-    if (child) crew.gone?.(child.id)
+    const child = (crew.members?.() || []).find(m => m.look === 'child'), on = ahead(2.6)
+    const from = child && clearPath(child.x, child.z, on.x, on.z, .2) ? { x: child.x, z: child.z } : on
+    if (child) crew.gone?.(child.id), route.unshift(on)
     const pia = meet('Pia', from)
     if (pia) {
       cast.push(Object.assign(pia, { name: 'Pia' }))
@@ -1732,7 +1735,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       writeSave(storage, save)
       onDone(photos.show())
     }
-    return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: s.ghost || null, goal: help }
+    return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: s.ghost || null, goal: help, preparing: ending.preparing }
   }
 
   // The camera source asks two things. targets(): everything a throw is meant for, because fist.ts judges a throw

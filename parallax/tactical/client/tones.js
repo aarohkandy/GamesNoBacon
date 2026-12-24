@@ -4,6 +4,6 @@ export const stand = { value: 0 } // 0..1
 const DARK = ['needle-lane', 'orchid-row', 'flight-deck']
 export function tonesFor(place) {
   const dark = DARK.includes(place)
-  midGamma.value = dark ? 1.15 : 1
+  midGamma.value = dark || place === 'great-lamp' ? 1.15 : 1 // the ending's people have their lanterns: no floor light
   stand.value = dark ? 1 : 0
 }

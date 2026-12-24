@@ -3,8 +3,6 @@
 // A line with no recording of exactly its words stays silent; an old wording never plays under a new one.
 // Nobody has listened to any of it.
 
-import { AGAIN } from './airtime.js'
-
 // The strikers' figures are all men, so Nan Rue alone speaks with a woman's voice.
 const STRIKERS = ['striker1', 'striker2'], COMPANY = ['company1', 'company2', 'company3']
 // A call with a higher number breaks into one with a lower; otherwise the second man holds his tongue.
@@ -22,7 +20,7 @@ export function createSpeech({ ctx, out, base, place, duck }) {
   let call = null, quietUntil = 0, reading = null, wireless = null, page = null
   /** @type {any} */
   let timer
-  const spoken = new Map() // the words of a line read aloud -> when, so that none is read again soon
+  const spoken = new Map() // file -> when the morning said it, so the last page does not say it again
 
   const decode = file => {
     if (!cache.has(file)) {
@@ -131,9 +129,7 @@ export function createSpeech({ ctx, out, base, place, duck }) {
     for (const file of list) {
       const buffer = await decode(file)
       if (reading !== mine || closed || !still()) break
-      const words = plain(manifest[file]?.[0] ?? file)
-      if (!buffer || ctx.currentTime - spoken.get(words) < AGAIN) continue
-      spoken.set(words, ctx.currentTime)
+      if (!buffer) continue
       mine.voice = start(buffer, out, 0.85, 0.3)
       duck(buffer.duration + 0.8)
       await new Promise(done => { mine.voice.source.onended = done })
@@ -158,7 +154,7 @@ export function createSpeech({ ctx, out, base, place, duck }) {
     if (!paper) return
     const list = [...paper.querySelectorAll(open ? 'p' : 'strong')]
       .map(p => files.get(plain(p.textContent)))
-      .filter(Boolean)
+      .filter(file => file && !(ctx.currentTime - (spoken.get(file) ?? -Infinity) < 90))
     stopReading()
     if (list.length) read(list, () => paper.isConnected && !!paper.closest('dialog[open]') && !paper.closest('[hidden]'))
   }
@@ -167,6 +163,7 @@ export function createSpeech({ ctx, out, base, place, duck }) {
   function letter({ line, won, settled }) {
     const file = 'letter_final_' + (settled ? 'settled' : won ? 'won' : 'lost') + '_' + line
     if (!manifest[file]) return
+    spoken.set(file, ctx.currentTime)
     stopReading()
     read([file], () => true)
   }

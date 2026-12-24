@@ -209,6 +209,11 @@ const noBacklight = shader => {
       'float dotNL = saturate( dot( geometryNormal, directLight.direction ) ) * smoothstep( -0.25, 0.35, dot( geometryViewDir, directLight.direction ) );'))
 }
 
+// Skin keeps this much of a light it is shadowed from (kitSoft, materials.js). The ball in its socket keeps the same:
+// without it a face in shade read as dim skin round two black holes.
+const eyeShade = () => THREE.ShaderChunk.lights_fragment_begin.replace(/\? (get\w*Shadow\([^;]*\)) : 1\.0;/g,
+  '? mix( vec3( $1 ), vec3( 1.0 ), vec3( 0.4, 0.22, 0.14 ) ) : vec3( 1.0 );')
+
 // ---------------------------------------------------------------- the eyeball
 function eyeGeometry() {
   const pts = []
@@ -230,6 +235,7 @@ function eyeMaterial(colour, dim = .8) {
   const m = new THREE.MeshPhysicalMaterial({ roughness: .045, metalness: 0, specularIntensity: 1, ior: 1.376 })
   m.onBeforeCompile = shader => {
     noBacklight(shader)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', eyeShade())
     Object.assign(shader.uniforms, u)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 eP; varying vec3 eCam;')

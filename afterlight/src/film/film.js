@@ -468,14 +468,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return jumpQueue(all.map(([name]) => name), within(all, mine.then(() => Promise.race([extra, enough()]))).then(() => got, error => got ?? Promise.reject(error)));
   }
   const raising = new Map(); // place -> the people its running build is for
-  function stage(name, cast) {
+  function stage(name, cast, wanted) {
     const run = (building.get(name) ?? Promise.resolve())
-      .then(() => { raising.set(name, cast); return build(name, cast).finally(() => raising.delete(name)); });
+      .then(() => { raising.set(name, cast); return build(name, cast, wanted).finally(() => raising.delete(name)); });
     building.set(name, run.then(() => { broken.delete(name); }, () => { broken.add(name); }));
     return run;
   }
-  async function build(name, cast) {
+  async function build(name, cast, wanted) {
     await stepAside(name);
+    // the title's own picture, left before its place was begun: the next card would only wake it under the story
+    if (wanted && !wanted()) return null;
     const set = await loadSet(name);
     await stepAside(name);
     if (name === 'market') flooding.stock(set); // compiled with the place: its morning after the water, hidden
@@ -936,7 +938,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const others = spec.title || inScene ? [] : unready(needed);
       const midway = Boolean(!spec.title && current && (unbuilt || others.length));
       let going = null, covered = null, staged = null;
-      const build = () => going ??= spec.title ? Promise.all([...needed].map(([name, who]) => stage(name, who))) : gather([...needed], others);
+      const build = () => going ??= spec.title ? Promise.all([...needed].map(([name, who]) => stage(name, who, () => request === token))) : gather([...needed], others);
       curtain = midway;
       if (midway || !spec.title && unbuilt) {
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
@@ -1255,7 +1257,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // next: the first is what the player will press for. Said now, before any other build has started,
       // and only for that one: the rest of this list waits for it like everything else
       const head = next && !dead ? jumpQueue([where(list[0])[0]], make(list[0])) : null;
-      const all = list.reduce((before, name, i) => before.then(() => head && !i ? head : dead || !wanted() ? undefined : make(name))
+      // A bare name in a chapter's list is the title's quay. Once the story plays it is not built: no card waits for it, so
+      // the next card only woke it and its textures went up under the running picture. The title builds it if asked for.
+      const spare = name => whole && playing && typeof name === 'string';
+      const all = list.reduce((before, name, i) => before.then(() => head && !i ? head : dead || !wanted() || spare(name) ? undefined : make(name))
         .then(() => { if (!cast) built?.(i + 1); }), Promise.resolve()).catch(error => console.warn('Afterlight preload', names, error));
       if (whole) {
         listed = list.filter(entry => entry.people);

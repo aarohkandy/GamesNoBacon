@@ -108,6 +108,12 @@ test('each day reads its briefing and its debrief when the letter is opened, and
       assert.equal(playing.size, 0, at + ': it stops')
       await click(() => null)
       assert.equal(starts.length, 1, at + ': no second line after it')
+      // The player's own action, so no four-minute rule (airtime.js): opened again, read again.
+      const again = screen(big, lines)
+      await click(() => again.dialog)
+      await click(() => { again.small.attrs.hidden = false })
+      assert.equal(starts[1], starts[0], at + ': read again')
+      await click(() => null)
     }
   }
 })

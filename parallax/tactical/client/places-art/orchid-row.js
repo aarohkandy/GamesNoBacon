@@ -307,20 +307,24 @@ void main(){
     float px = max(length(vec2(dFdx(f.x), dFdy(f.x))), .002);
     for (int i = 0; i < 8; i++) {
       vec4 s = panes[i];
-      if (s.x != id.x || s.y != id.y) continue;
-      // Saved: your light stays in it. Warm and whole, the leaves behind still dark against it.
+      // Saved: your light stays in it. A pool of it, brightest low in the middle, the leaves behind dark against it,
+      // the lead of the frame catching it, and some spilling onto the panes around so it reads as light, not paint.
       if (s.w < 0.) {
-        float kept = -s.w;
-        vec2 q = (p - vec2(.37, .55))*vec2(1.3, .9);
+        float kept = -s.w, on = min(1., kept*8.);
+        vec2 from = f - (s.xy + vec2(.5, .45))*vec2(.7333, 1.1);
+        colour += vec3(.2, .09, .01)*exp(-dot(from, from)*3.)*on;
+        if (s.x != id.x || s.y != id.y) continue;
+        vec2 q = (p - vec2(.37, .42))*vec2(1.5, 1.);
         float rim = min(min(p.x, .7333 - p.x), min(p.y, 1.1 - p.y));
-        vec3 gold = vec3(1., .6, .2)*(.34 + .8*exp(-dot(q, q)*5.))*(.85 + .3*fogged);
-        gold *= (1. - .65*smoothstep(.1, .65, shadow))*(1. - .75*press);
-        gold += vec3(1., .82, .5)*(bead + dew*.6)*.7 + vec3(1., .74, .34)*(1. - smoothstep(.012, .06, rim))*.9;
-        gold += vec3(1., .92, .72)*exp(-kept*3.)*1.6;
-        colour = mix(colour, gold, min(1., kept*8.));
+        vec3 gold = mix(vec3(1.05, .3, .01), vec3(5., 2.7, .7), exp(-dot(q, q)*6.))*(.85 + .3*fogged);
+        gold *= (1. - .72*smoothstep(.1, .65, shadow))*(1. - .85*press);
+        gold += vec3(1., .82, .5)*(bead + dew*.6)*.7 + vec3(4., 2.6, .9)*(1. - smoothstep(.02, .065, rim));
+        gold += vec3(6., 5., 3.2)*exp(-kept*2.5);
+        colour = mix(colour, gold, on);
         solid = max(solid, .97);
         continue;
       }
+      if (s.x != id.x || s.y != id.y) continue;
       // A lamp on its way: its flame swells in this pane and its bars turn orange.
       float near_ = s.z*(.78 + .22*sin(time*10.));
       vec3 warm = vec3(1., .4, .07);
@@ -344,9 +348,9 @@ void main(){
       inside = mix(inside, vec3(.004, .016, .008)*(.6 + light), smoothstep(.15, .55, bed.g)*.9);
       inside = mix(inside, vec3(.3, .06, .13)*(.3 + .4*light), smoothstep(.15, .45, bed.b)*.6);
       // the glass has thickness and the bars stand in front: shade under the top of the opening
-      inside *= .4 + .6*smoothstep(0., .25, min(1.1 - p.y, min(p.x, .7333 - p.x) + .08));
+      inside *= (.4 + .6*smoothstep(0., .25, min(1.1 - p.y, min(p.x, .7333 - p.x) + .08)))*.5;
       colour = mix(shard, inside, open);
-      colour += vec3(.55, 1., .85)*line*(.16 + .3*min(light, 1.4))*(1. - open);
+      colour += vec3(.55, 1., .85)*line*(.45 + .4*min(light, 1.4))*(1. - open);
       colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line*(1. - open));
       solid = mix(solid, 1., max(open, min(line, 1.)));
     }

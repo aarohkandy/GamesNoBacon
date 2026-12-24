@@ -11,7 +11,8 @@ import { ember } from './flash.js'
 const HANDS = {
   'south-quay': { rim: 0xaab8d8, rimDir: [-1, .7, -.5], fill: 0x45506e, fillLevel: .22 },
   'orchid-row': { rim: 0x7fe0b0, rimDir: [-1, .3, -.25], fill: 0x1f5c48, fillLevel: .3 },
-  'needle-lane': { rim: 0xff7a33, rimDir: [.2, -.5, -1], fill: 0x2a3350, fillLevel: .2 },
+  // (the lane's white lamp off the wet stone: a raised hand shows its back, not a black cut-out)
+  'needle-lane': { rim: 0xff7a33, rimDir: [.2, -.5, -1], fill: 0xc4b4ac, fillLevel: .6 },
   'north-quay': { rim: 0xcfe2e6, rimDir: [-.6, .6, -.6], fill: 0x8fb0b4, fillLevel: .55 },
   concourse: { rim: 0x8c93d8, rimDir: [1, .6, -.4], fill: 0x3f416a, fillLevel: .3 },
   'relay-club': { rim: 0xff7a1e, rimDir: [-1, .5, -.3], fill: 0x5a7ad0, fillLevel: .28 },

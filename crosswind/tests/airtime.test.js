@@ -80,29 +80,3 @@ test('thousands of calls, kill remarks, toasts and broadcasts never break either
     whose.set(key, who)
   }
 })
-
-test('a telegram or letter line is not read aloud again within four minutes', async t => {
-  const starts = []
-  const node = () => ({ gain: { value: 0, setTargetAtTime() {} }, connect: to => to })
-  const ctx = {
-    currentTime: 0, sampleRate: 8000, createGain: node,
-    createBufferSource: () => {
-      const source = { ...node(), buffer: null, onended: null, start() { starts.push(source.buffer.file); queueMicrotask(() => source.onended?.()) }, stop() {} }
-      return source
-    },
-    decodeAudioData: async file => ({ duration: 2, file })
-  }
-  const before = globalThis.fetch
-  globalThis.fetch = /** @type {any} */ (async url => ({ ok: true, status: 200, json: async () => manifest, arrayBuffer: async () => String(url) }))
-  t.after(() => { globalThis.fetch = before })
-  const voice = createSpeech({ ctx, out: node(), base: 'http://game.test/', place: () => null, duck() {} })
-  t.after(() => voice.dispose())
-  await voice.load()
-  const settle = () => new Promise(done => setTimeout(done, 5))
-  for (const [time, total] of [[0, 1], [60, 1], [AGAIN + 1, 2]]) {
-    ctx.currentTime = time
-    voice.letter({ line: 1, won: true })
-    await settle()
-    assert.equal(starts.length, total, 'at ' + time + ' s')
-  }
-})

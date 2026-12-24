@@ -664,7 +664,7 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     },
     /** a round of movements of their own (jobs.js); `only` gives it to one free hand */
     job({name, seed, spot, only}) {
-      if (name === 'mug') name = 'pocket'; // the enamel mug shows its flat bottom and reads as a grey drum: empty hands
+      if (name === 'mug') name = 'hip'; // the enamel mug shows its flat bottom and reads as a grey drum: empty hands
       const api = {at:plain, dir, lay, upright, prop, grip, root, spot, tick:fn => ticks.push(fn),
         hand:(side, fill) => !only || side === only ? hand(side, fill) : null};
       self.job = createJob(api, name, seed);
