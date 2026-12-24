@@ -605,6 +605,9 @@ function wreckMaterial() {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .76, .84), qSnow);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(qRough, .86, qSnow), .05, 1.);')
+      // The sky fills her where the sun does not reach: red paint keeps its red in shade.
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * (floor(qKind + .5) == 1. ? .32 : .07) * (1. - qSnow) * (floor(qOwn.w + .5) < 3.5 ? 1. : .4);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = qMetal * (1. - qSnow);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         // No two sheets lie quite flat: each catches the sky at its own angle.
@@ -724,6 +727,7 @@ function streets(boxes, ground) {
 }
 
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
+/** @param {{ b?: { ground?: (x: number, z: number) => number }, boxes?: any[] }} [ctx] */
 export function build({ b, boxes = [] } = {}) {
   const group = new THREE.Group()
   const time = { value: 0 }
@@ -735,7 +739,7 @@ export function build({ b, boxes = [] } = {}) {
   const body = bodyFrame()
   airframe(bag, random)
   place(bag, own, 0, body, BODY)
-  const wings = [[northTip, wingFrame(northTip, .42), NORTH], [southTip, wingFrame(southTip, -.55), SOUTH]].map(([tip, frame, part]) => {
+  const wings = [{ tip: northTip, frame: wingFrame(northTip, .42), part: NORTH }, { tip: southTip, frame: wingFrame(southTip, -.55), part: SOUTH }].map(({ tip, frame, part }) => {
     const long = tip.distanceTo(wingRoot), from = bag.positions.length / 3
     wing(bag, long, part === NORTH, random)
     bag.as(PAINT, () => lettering(bag, 'R.M. 7', 1.5, (u, up) => {

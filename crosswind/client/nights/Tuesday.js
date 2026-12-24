@@ -81,7 +81,7 @@ function breach(group, ground) {
   // And what the blast threw over the whole district, lying flat in the gutters and puddles.
   for (const p of ground) for (let k = rand() < .5 ? 2 : 1; k > 0; k--) {
     at.position.set(p.x + (rand() - .5) * .5, p.y + .03, p.z + (rand() - .5) * .5)
-    at.rotation.set(Math.PI / 2 * (rand() < .3), rand() * 6.3, (rand() - .5) * .12)
+    at.rotation.set(rand() < .3 ? Math.PI / 2 : 0, rand() * 6.3, (rand() - .5) * .12)
     const bit = .45 + rand() * .6
     at.scale.set(bit, Math.min(1, bit), Math.min(1, bit))
     at.updateMatrix()

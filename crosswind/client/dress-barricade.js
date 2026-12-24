@@ -33,10 +33,11 @@ export function materials(atlas) {
   shared = {
     wood, paint, iron,
     canvas: dressMaterial('hessian_230', { gain: 1.1, roughness: .96, side: THREE.DoubleSide }),
-    // The flag's: the same weave a tenth the size, and wet, so it takes the lamps along its folds.
-    cloth: dressMaterial('hessian_230', { gain: 1.25, roughness: .5, side: THREE.DoubleSide }),
+    // The flag's: the same weave a tenth the size. Wet wool, so dull and dark.
+    cloth: dressMaterial('hessian_230', { gain: .85, roughness: 1, envMapIntensity: .15, side: THREE.DoubleSide }),
     bill: new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas.texture, roughness: .85, alphaTest: .45 })
   }
+  shared.cloth.roughnessMap = null
   return shared
 }
 
@@ -238,17 +239,17 @@ export function kit(b, world) {
     rod('wood', [u - .12, h - .7, .1], [u + .03, h + .62, .12], .017, 0xbfa880)
     // Heavy with rain: it hangs more than it flies, in slanting folds, its free end and hem worn ragged.
     const g = new THREE.PlaneGeometry(.6, .4, 30, 14), p = g.getAttribute('position')
-    const worn = Array.from({ length: 15 }, () => rand() * rand() * .09)
+    const phase = rand() * 6, worn = Array.from({ length: 15 }, (_, i) => .018 + .012 * Math.sin(i * 1.3 + phase) + rand() * rand() * .02)
     for (let i = 0; i < p.count; i++) {
       const row = Math.floor(i / 31), x = p.getX(i) + .3, y = p.getY(i)
       const s = x - (x / .6) ** 8 * worn[row]
-      const hem = y < -.19 ? (rand() - .3) * .022 : 0
+      const hem = y < -.19 ? (rand() - .3) * .012 : 0
       const fold = Math.sin(s * 21 + y * 13) * .032 + Math.sin(s * 9.5 - y * 7 + 1.3) * .045 + Math.sin(s * 37 + y * 29) * .008
       // The free end falls and gathers under itself.
       p.setXYZ(i, s * (1 - s * .34), y * (1 - s * .25) - s * s * .72 - s * .06 + hem, fold * Math.min(1, s * 3.4))
     }
     g.computeVertexNormals()
-    add('cloth', g, world, at(u + .035, h + .43, -.12), 0xa83f12, { flat: 1 })
+    add('cloth', g, world, at(u + .035, h + .43, -.12), 0x8a2e0e, { flat: 1 })
     // Loose threads off the corner.
     for (let n = 0; n < 7; n++) {
       const x = u + .035 + .34 + rand() * .06, y = h + .1 - n * .022

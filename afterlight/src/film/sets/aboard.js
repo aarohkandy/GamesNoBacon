@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as L from './lib.js';
-import { quince } from './ferry.js';
+import { cargo } from './ferry.js';
 import { addClockTower } from './clock.js';
 import { gloveGeometry } from './hand.js';
 import { FONT, text, at, group, mesh, paper, enamel, board, marks, brassTag, inHand, createWriting } from './signs.js';
@@ -16,7 +16,7 @@ const FRONT = 2.86; // the saloon wall, facing the bow
 export async function aboard(kit, deck, shore, { water, batched }) {
   const writing = createWriting(deck), ashore = createWriting(shore);
   const r = rng(91);
-  const models = await kit.models(['vintage_radio_transceiver', 'planter_pot_clay']);
+  const models = await kit.models(['vintage_radio_transceiver', 'wooden_crate_02']);
   /** a group of merged, tinted geometry from the set's own materials */
   const build = fill => {
     const g = new T.Group(), batch = L.createBatch(kit);
@@ -97,29 +97,10 @@ export async function aboard(kit, deck, shore, { water, batched }) {
     text(g, 'SEALED LIGHT', W / 2, H * .69, H * .3, { font: FONT.plate, weight: '800', max: W * .84 });
   }), [0, .5, -2.77], [-.35, 0, 0]));
 
-  // ---- the trees: cork tubs for the ones already aboard, one quince on one of them, five more when counted ----
-  batched('fruit', m => { m.visible = false; });
-  const pot = new T.Box3().setFromObject(models.planter_pot_clay).getSize(new T.Vector3());
-  kit.std('cork', { color: 0xffffff, roughness: .97, map: kit.own(L.canvasTexture(128, 128, g => {
-    g.fillStyle = '#9b7a52'; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() < .5 ? '60,40,22' : '200,170,125'},${.2 + r() * .5})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 4, 1 + r() * 3); }
-  })) });
-  const tub = (b, x, z, s) => {
-    const w = pot.x * .85 * s + .012, h = pot.y * 1.7 * s * .96;
-    b.add('cork', new T.LatheGeometry([[w * .82, 0], [w, h * .12], [w * 1.04, h], [w * .96, h + .02], [w * .9, h - .02]].map(([a, c]) => new T.Vector2(a, c)), 24), { p: [x, 0, z] });
-    for (const y of [h * .24, h * .82]) b.add('iron', new T.TorusGeometry(w * 1.035, .007, 6, 32), { p: [x, y, z], r: [PI / 2, 0, 0] });
-  };
-  show(build(b => {
-    for (const [x, z, s] of [[1.75, 2.45, 1], [2.02, 1.75, .8], [-1.15, 2.4, .9]]) tub(b, x, z, s);
-    b.add('fruit', new T.SphereGeometry(.05, 18, 14), { p: [1.84, .72, 1.6], s: [1, 1.14, 1], tint: 0xfff0a0 });
-    b.add('timber', tube([[1.9, .8, 1.66], [1.85, .79, 1.61], [1.84, .77, 1.6]], .006, 8));
-  }));
+  // ---- the cargo counted aboard ("EIGHT TREES"): crates under tarpaulin and coiled line along the rails ----
   writing.add(/^EIGHT TREES/, build(b => {
     const seed = rng(17);
-    for (const [x, z, s] of [[2.06, 1.05, .72], [1.62, -2.0, .8], [.92, -2.7, .68], [-.95, -2.75, .72], [-1.55, -2.2, .76]]) {
-      quince(b, models, seed, x, z, s, { fruit: 0, pot: false });
-      tub(b, x, z, s);
-    }
+    for (const [x, z, s] of [[2.06, 1.05, .72], [1.62, -2.0, .8], [.92, -2.7, .68], [-.95, -2.75, .72], [-1.55, -2.2, .76]]) cargo(b, models, seed, x, z, s);
   }));
 
   // ---- paper and tags, lying where hands left them ----

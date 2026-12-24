@@ -12,6 +12,7 @@ const PI = Math.PI;
 const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 
 // what stays on the desk between the two halves, and after (ctx.keep); its GPU side is freed on the next visit
+/** @type {{bag:ReturnType<typeof things.bag>, frame?:T.Object3D} | null} */
 let left = null;
 
 // ---------------------------------------------------------------- the desk, looked at
@@ -33,7 +34,7 @@ const VIEWS = [
 
 async function lookRound(ctx) {
   const at = await room(ctx);
-  const {set, voss, add, cam, hand, say} = at;
+  const {voss, add, cam, hand, say} = at;
   left?.bag.dispose();
   const keepBag = things.bag();
   left = {bag:keepBag};
@@ -531,7 +532,7 @@ async function claims(ctx) {
     }
   }
 
-  async function silence(claim, index) {
+  async function silence(claim) {
     voss.feel('grief', claim.silenceBreaks ? .8 : .35, 1);
     cam(FACE, 1.2);
     if (claim.silenceBreaks) {
@@ -562,14 +563,14 @@ async function claims(ctx) {
     await say(claim.say);
     ctx.tip('Put something in front of her. Or say nothing.');
     const answer = await at.tray({
-      things:list.filter(t => !used.has(t.id)), made, spots:SPOTS[i], catcher,
+      things:list.filter(t => !used.has(t.id)), made, catcher,
       seconds:SILENCE * (ctx.timers || 1), auto:ctx.timers > 0, fill, out, hand,
     });
     ctx.tip('');
     if (answer.thing) {
       await putDown(answer.thing, SPOTS[i], answer.from);
       await answered(answer.thing, claim, i);
-    } else await silence(claim, i);
+    } else await silence(claim);
   }
   running = false;
 

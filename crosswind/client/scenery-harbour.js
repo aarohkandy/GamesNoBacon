@@ -127,13 +127,13 @@ function warehouse(stone, paint, random, x, z, length, depth, eaves, face, id) {
 }
 
 // A lattice jib crane on a travelling portal.
-export function crane(mesh, x, z, height, swing, reach, bare = false) {
+export function crane(mesh, x, z, height, swing, reach, bare = false, thick = 1) {
   const base = -4.2
   const legs = [[-2.6, -2.6], [2.6, -2.6], [2.6, 2.6], [-2.6, 2.6]]
   const top = base + height * .45
   for (let i = 0; i < 4; i++) {
     const [a, b] = legs[i], [c, d] = legs[(i + 1) % 4]
-    mesh.span(v(x + a, base, z + b), v(x + a * .55, top, z + b * .55), .19, tar)
+    mesh.span(v(x + a, base, z + b), v(x + a * .55, top, z + b * .55), .19 * thick, tar)
     mesh.span(v(x + a * .78, base + height * .22, z + b * .78), v(x + c * .78, base + height * .22, z + d * .78), .08, tar)
     mesh.span(v(x + a, base, z + b), v(x + c * .78, base + height * .22, z + d * .78), .06, tar)
   }
@@ -149,13 +149,13 @@ export function crane(mesh, x, z, height, swing, reach, bare = false) {
     const lower = t => foot.clone().lerp(tip, t).addScaledVector(side, s * (.85 - .6 * t))
     const upper = t => lower(t).add(v(0, (1.4 - 1.1 * t) * Math.min(1, t * 5 + .15), 0))
     for (let i = 0; i < n; i++) {
-      mesh.span(lower(i / n), lower((i + 1) / n), .09, tar, 4)
-      mesh.span(upper(i / n), upper((i + 1) / n), .08, tar, 4)
-      mesh.span(lower(i / n), upper((i + 1) / n), .045, tar, 3)
-      mesh.span(lower((i + 1) / n), upper((i + 1) / n), .045, tar, 3)
+      mesh.span(lower(i / n), lower((i + 1) / n), .09 * thick, tar, 4)
+      mesh.span(upper(i / n), upper((i + 1) / n), .08 * thick, tar, 4)
+      mesh.span(lower(i / n), upper((i + 1) / n), .045 * thick, tar, 3)
+      mesh.span(lower((i + 1) / n), upper((i + 1) / n), .045 * thick, tar, 3)
     }
-    mesh.span(foot.clone().addScaledVector(side, s * .85), apex, .09, tar, 4)
-    mesh.span(apex, tip, .035, tar, 3)
+    mesh.span(foot.clone().addScaledVector(side, s * .85), apex, .09 * thick, tar, 4)
+    mesh.span(apex, tip, .035 * thick, tar, 3)
   }
   const hook = tip.clone().setY(base + height * .3)
   if (!bare) {

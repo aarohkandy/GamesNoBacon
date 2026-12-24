@@ -1,13 +1,14 @@
 // The mouse mirror of the camera: the same events and LightState (light-events.js).
 // Position = aim. Hold left = right fist, release = burst. Right = shield (press as a lamp
-// arrives = catch). Space = second fist; both for 300 ms = joined. Shift+release = give. A/D = lean.
+// arrives = catch). Space = second fist; both for 300 ms = joined. E = open slowly, whatever is held; with
+// nothing held the hand gathers first. Shift+release does the same. A/D = lean.
 import { TIERS, tierFor, idleHand } from './light-events.js'
 
 const HALF = Math.tan(36 * Math.PI / 180) // the walking camera's 72 degree vertical fov
-const JOIN = 300, GIVE = 1.2
+const JOIN = 300, GIVE = 1.2, GATHER = 350
 
 export function createMouseSource({ target = window, size = () => ({ w: innerWidth, h: innerHeight }), now = () => performance.now() } = {}) {
-  let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0
+  let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null
   const since = { left: null, right: null }, giving = { left: null, right: null }, keys = new Set()
 
   function close(hand) {
@@ -23,6 +24,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
     const t = now(), other = hand === 'left' ? 'right' : 'left'
     const joined = joinedSince !== null && t - joinedSince >= JOIN
     since[hand] = joinedSince = null
+    if (hand === 'right') gentleAt = null
     if (give) { giving[hand] = 0; return }
     const charge = (t - from) / 1000
     const otherCharge = joined && since[other] !== null ? (t - since[other]) / 1000 : 0
@@ -31,6 +33,15 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       since[other] = null
       events.push({ type: 'burst', hand: 'both', tier: 'big', charge: Math.max(charge, otherCharge), aim, t })
     } else events.push({ type: 'burst', hand, tier: tierFor(charge), charge, aim, t })
+  }
+
+  // E: every closed fist opens slowly. An empty hand gathers a moment of light first, so one key always gives.
+  function gentle() {
+    if (since.left === null && since.right === null) {
+      if (giving.left !== null || giving.right !== null) return
+      close('right')
+      gentleAt = now() + GATHER
+    } else for (const hand of ['right', 'left']) open(hand, true)
   }
 
   function setShield(on) {
@@ -64,7 +75,8 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       else if (e.code === 'Space') {
         e.preventDefault?.()
         if (!e.repeat) close('left')
-      } else if (e.code === 'KeyA' || e.code === 'KeyD') keys.add(e.code)
+      } else if (e.code === 'KeyE') { if (!e.repeat) gentle() }
+      else if (e.code === 'KeyA' || e.code === 'KeyD') keys.add(e.code)
     },
     keyup(e) {
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shift = false
@@ -79,12 +91,16 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
   // Drop everything without firing.
   function reset() {
     events = []
-    since.left = since.right = giving.left = giving.right = joinedSince = null
+    since.left = since.right = giving.left = giving.right = joinedSince = gentleAt = null
     shield = shift = false
     keys.clear()
   }
 
   function update(dt, nowMs = now()) {
+    if (gentleAt !== null && nowMs >= gentleAt) {
+      gentleAt = null
+      open('right', true)
+    }
     if (since.left !== null && since.right !== null) joinedSince ??= Math.max(since.left, since.right)
     else joinedSince = null
     const joined = joinedSince !== null && nowMs - joinedSince >= JOIN

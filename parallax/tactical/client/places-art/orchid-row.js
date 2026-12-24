@@ -18,7 +18,7 @@ export const mood = {
   ],
   steam: [[-37.3, 2.6, 19.5, 1.3, .8, 1.3, .07, .2], [-36.8, 1.1, 23, 1.6, .9, 1.2, .08, .2]],
   // From inside, so the frame of the house lies in stripes across the street, the crew and your hands.
-  spot: { at: [-39.2, 3.9, 21.4], to: [-29, .4, 22.4], colour: 0xb8ffcf, intensity: 230, angle: 1.15, penumbra: .5, distance: 32, decay: 1.5 },
+  spot: { at: [-39.2, 3.9, 21.4], to: [-29, .4, 22.4], colour: 0xb8ffcf, intensity: 180, angle: 1.15, penumbra: .5, distance: 32, decay: 1.5 },
   hands: { rim: 0x7fe0b0, rimDir: [-.6, .3, -.75], fill: 0x123a2c, fillLevel: .3 },
 }
 
@@ -103,7 +103,7 @@ function garden(T, rand) {
       stem(layer, px, py, qx, qy, .006)
       px = qx; py = qy; dir -= side*(i > 6 ? .17 : .03)
       if (i > 8 && i % 2) {
-        const r = .066 - (i - 8)*.003
+        const r = .125 - (i - 8)*.005
         for (let k = 0; k < 5; k++) {
           const at = k*Math.PI*.4 + Math.PI/2
           leaf(layer, qx, qy - .02, at, r, r*.45, 0)
@@ -174,14 +174,14 @@ void main(){
   #include <fog_vertex>
 }`
 const GLASS_F = NOISE + `
-uniform sampler2D garden; uniform float time, woken; uniform vec4 burst; uniform vec3 burstAt, candle;
+uniform sampler2D garden; uniform float time, woken, reveal; uniform vec4 burst; uniform vec3 burstAt, candle;
 varying vec2 vFace; varying vec3 world, n;
 #include <fog_pars_fragment>
 vec2 onHouse(vec3 p){ return vec2((p.z - ${Z0.toFixed(1)})/${(Z1 - Z0).toFixed(1)}, (p.y - ${SILL})/4.5); }
 // Where a line from the candle through this pane crosses a flat bed of leaves, or where the eye's own does.
 float limb(vec2 p, vec2 a, vec2 b, float r){ vec2 pa = p - a, ba = b - a; return length(pa - ba*clamp(dot(pa, ba)/dot(ba, ba), 0., 1.)) - r; }
 void main(){
-  float side = step(world.x, ${(NEAR + .02).toFixed(2)});
+  float side = step(world.x, ${((NEAR + FAR)/2).toFixed(2)});
   vec3 view = normalize(world - cameraPosition);
   // Condensation: thick at the foot of each pane, run through by drips.
   vec2 f = vFace;
@@ -194,7 +194,7 @@ void main(){
   float run = drop*smoothstep(.16, .05, across)*smoothstep(0., .05, fract(f.y/5.6 - 1. + head))*(1. - smoothstep(.25, .6, fract(f.y/5.6 - 1. + head)));
   float bead = drop*smoothstep(.3, .1, length(vec2(across, (fract(f.y/5.6 - 1. + head) - .015)*24.)));
   vec2 cell = f*38.; vec2 ci = floor(cell);
-  float dew = smoothstep(.34, .2, length(fract(cell) - .5 - (vec2(hash(ci), hash(ci + 9.)) - .5)*.4))*step(.62, hash(ci + 4.));
+  float dew = smoothstep(.3, .1, length(fract(cell) - .5 - (vec2(hash(ci), hash(ci + 9.)) - .5)*.8))*step(.8, hash(ci + 4.))*hash(ci + 2.);
   // Clear glass shows sharper shapes; fogged glass smears them.
   float clear = clamp(run + bead + .25*(1. - smoothstep(.35, .65, fogged)), 0., 1.);
   vec2 jog = vec2(noise(f*31.) - .5, noise(f*31. + 7.) - .5)*.006*(1. - clear) + vec2(bead*.004, bead*-.012);
@@ -221,7 +221,7 @@ void main(){
   // one candle in wet air: brightest behind the pane nearest it, gone to bottle green at the far ends
   float d = length((world - candle)*vec3(.25, 1., .72));
   float flick = 1. + .06*sin(time*11.)*sin(time*4.3) + .03*sin(time*23.);
-  float light = (.08 + 1.35/(1. + d*d*.26))*flick*mix(1., 2.2, woken);
+  float light = (.08 + 1.35/(1. + d*d*.26))*flick*mix(1., 1.5, woken);
   vec3 glass = mix(vec3(.01, .085, .06), vec3(.07, .56, .24), clamp(light, 0., 1.));
   glass = mix(glass, vec3(.6, 1., .5), clamp(light - .9, 0., 1.)*.5);
   vec3 colour = glass*light*(.72 + .5*fogged);
@@ -248,13 +248,17 @@ void main(){
   colour *= 1. - .72*lost*(.8 + .2*noise(f*vec2(40., 6.)));
   // Your light: the frost flares, and for a moment the colours of what lives inside come through.
   float reachB = 1. - smoothstep(burst.w*.6, max(burst.w, .01) + .5, distance(burstAt, world));
-  float hit = clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*reachB;
-  vec3 white = normalize(burst.rgb + 1e-4)*1.6;
+  // it stays a few seconds after the light has gone, as the glass holds it
+  float hit = max(clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*reachB, reveal*(1. - smoothstep(9., 16., distance(burstAt, world))));
+  vec3 white = mix(vec3(1., .72, .5), normalize(burst.rgb + 1e-4)*1.7, clamp(dot(burst.rgb, vec3(2.)), 0., 1.))*1.15;
   float leaves = max(shadow, press);
-  vec3 alive = mix(vec3(.3, .36, .3), vec3(.09, .36, .06), leaves);
-  alive = mix(alive, vec3(1., .22, .46), near_.b);
-  alive = mix(alive, vec3(.05, .035, .03), woman*.7);
-  colour = mix(colour, alive*white*(.5 + .25*fogged), hit*.8);
+  float tint = noise(f*vec2(3.1, 2.3) + 11.);
+  vec3 alive = vec3(.13, .17, .14)*(.6 + .8*fogged);
+  alive = mix(alive, mix(vec3(.012, .085, .03), vec3(.07, .17, .02), tint), smoothstep(.05, .6, shadow));
+  alive = mix(alive, mix(vec3(.05, .26, .035), vec3(.34, .5, .05), smoothstep(.3, .75, tint)), press);
+  alive = mix(alive, mix(vec3(1., .12, .42), vec3(1., .8, .74), step(.62, noise(f*1.3))), smoothstep(.04, .3, near_.b));
+  alive = mix(alive, vec3(.035, .02, .015), woman*.8);
+  colour = mix(colour, alive*white*(.55 + .6*min(light, 1.)), hit*.85);
   colour += white*hit*(rime*.7 + dew*.5 + bead);
   // a sheen where the eye grazes it
   float graze = pow(1. - abs(dot(view, normalize(n))), 4.);
@@ -365,7 +369,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   geometry.setAttribute('face', new T.Float32BufferAttribute(face, 2))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   const map = garden(T, rand)
-  const own = { woken: { value: 0 }, garden: { value: map }, candle: { value: new T.Vector3(...CANDLE) } }
+  const own = { woken: { value: 0 }, reveal: { value: 0 }, garden: { value: map }, candle: { value: new T.Vector3(...CANDLE) } }
   const glass = new T.Mesh(geometry, new T.ShaderMaterial({
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...own, time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt },
     vertexShader: GLASS_V, fragmentShader: GLASS_F, transparent: true, depthWrite: false, side: T.DoubleSide, fog: true,
@@ -383,7 +387,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
     for (const h of [.17, -.17]) add('trim', new T.CylinderGeometry(.065, .065, .035, 10).translate(x, cy + h, z), 0x1c1612)
     for (const h of [-.1, -.035, .035, .1]) add('trim', new T.TorusGeometry(.149*Math.sqrt(1 - (h/.18)**2), .0045, 3, 16).rotateX(Math.PI/2).translate(x, cy + h, z), 0x50242e)
     rod('trim', [x, cy - .18, z], [x, cy - .3, z], .008, 0x6a2838, 3)
-    glow(new T.SphereGeometry(.15, 14, 10).scale(1, 1.15, 1).translate(x, cy, z), 'orchid-row', [.085, .02, .04], [2.4, .85, 1.15])
+    glow(new T.SphereGeometry(.15, 14, 10).scale(1, 1.15, 1).translate(x, cy, z), 'orchid-row', [.085, .02, .04], [1.5, .2, .48])
   }
 
   // Two lamps hung in the roof, and the bracket lamp on the street side.
@@ -462,6 +466,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
 
   return {
     frame(dt, time, state) {
+      own.reveal.value = Math.max(own.reveal.value*Math.exp(-dt*.8), state.burst.k)
       own.woken.value += ((state.woken ? 1 : 0) - own.woken.value)*Math.min(1, dt*.8)
       const t = time*1.7
       moth.position.set(NEAR + .09 + .05*Math.sin(t*3.1), 2.25 + .35*Math.sin(t) + .08*Math.sin(t*7), 21.3 + .45*Math.sin(t*.63 + 1) + .1*Math.cos(t*5))

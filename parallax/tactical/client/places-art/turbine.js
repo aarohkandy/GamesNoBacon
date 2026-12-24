@@ -4,7 +4,7 @@
 const FROST = 0xc4d6ff
 const CENTRE = [-30.2, 21.4, -34]
 // The place lamp stands behind her, so the only things between it and the deck are her blades.
-const LAMP = [-29.8, 32, -69]
+const LAMP = [-29.8, 23.5, -69]
 const BLADES = 14, BEAT = Math.PI*2/BLADES
 
 export const mood = {
@@ -17,10 +17,10 @@ export const mood = {
   ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
   moon: { colour: 0x9fc8bc, intensity: .35, dir: [.75, .55, -.35] },
   fog: 0x0f1512, litFog: 0x1c120c, density: .011,
-  spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 14000, angle: .44, penumbra: .3, distance: 220, decay: 1.5 },
+  spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 10000, angle: .46, penumbra: .3, distance: 220, decay: 1.5 },
   hands: { rim: 0xff6a20, rimDir: [.1, .25, -1], fill: 0x2f6a5c, fillLevel: .35 },
   hemi: 0.03, litHemi: 0.08, litMoon: .8,
-  steam: [[-28.9, .05, -.2, 3.4, .9, 1.5, .1, .7], [-31.6, .05, -3.5, 3.6, 1.1, 1.8, .085, .6], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
+  steam: [[-28.9, .05, -.2, 3.4, .9, 1.5, .075, .8], [-31.6, .05, -3.5, 3.6, 1.1, 1.8, .06, .8], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
     [-33.6, .05, 5.2, 2.6, .7, 1.2, .09, .8], [-35.2, 1.4, -1, 2, .4, .8, .14, .1], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
 }
 
@@ -161,6 +161,25 @@ void main(){
   #include <colorspace_fragment>
 }`
 
+// Her light on the deck: each point of the plate looks back at the furnace's lamp through her blades, so the
+// long bars it draws turn exactly as she does. Multiplies what is there, so it is light and not paint.
+const BARS_FRAGMENT = NOISE + `
+uniform float uLevel, uRot; uniform vec3 uCentre, uLamp;
+varying vec3 vW;
+void main(){
+  float t = (vW.z - uCentre.z)/(vW.z - uLamp.z);
+  vec2 rel = mix(vW.xy, uLamp.xy, t) - uCentre.xy;
+  float r = length(rel), a = atan(rel.y, rel.x) - uRot - r*.028;
+  float gap = abs(fract(a/(6.28318/14.)) - .5);
+  float light = smoothstep(.34, .2, gap)*smoothstep(2.3, 3.4, r)*smoothstep(13.4, 11.6, r);
+  float edge = smoothstep(-36., -33.5, vW.x)*smoothstep(-22., -26., vW.x)*smoothstep(19., 13., vW.z)*smoothstep(-18., -12., vW.z);
+  float wet = .7 + .6*tNoise(vW.xz*1.7);
+  vec3 fire = vec3(1., .24, .035)*uLevel*light*edge*wet;
+  gl_FragColor = vec4(fire*2.6 + .006*fire, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
+
 export function build({ T, add, rod, box, group, card, load, uniforms, materials }) {
   // ---- the pieces of her, as one geometry each ----
   const bag = () => ({ position: [], normal: [], surf: [], part: [] })
@@ -196,7 +215,7 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
     const spans = 18, round = 14, position = [], surf = [], index = []
     for (let i = 0; i <= spans; i++) {
       const s = i/spans, r = 2.3 + s*10.2
-      const chord = (1.9 + 2.7*Math.sin(Math.min(1, s*1.25)*Math.PI*.52))*(1 - .12*s*s), twist = (62 - 36*s)*Math.PI/180, thick = .34 - .24*s
+      const chord = (1.7 + 2.3*Math.sin(Math.min(1, s*1.25)*Math.PI*.52))*(1 - .12*s*s), twist = (62 - 36*s)*Math.PI/180, thick = .34 - .24*s
       const c = [Math.cos(twist), -Math.sin(twist)], nn = [Math.sin(twist), Math.cos(twist)]
       const sweep = .2 - 1.15*s*s
       for (let j = 0; j <= round; j++) {
@@ -319,7 +338,15 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
   shafts.name = 'turbine beams'
   shafts.frustumCulled = false
   shafts.renderOrder = 8
-  group.add(fire, stator, rotor, shafts)
+  const bars = new T.Mesh(new T.PlaneGeometry(14, 37).rotateX(-Math.PI/2), new T.ShaderMaterial({
+    uniforms: { uLevel: level, uRot: rot, uCentre: centre, uLamp: { value: new T.Vector3(...LAMP) } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+    fragmentShader: BARS_FRAGMENT, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.OneFactor,
+  }))
+  bars.name = 'turbine shadows'
+  bars.position.set(-29, .012, .5)
+  bars.renderOrder = 2
+  group.add(fire, stator, rotor, shafts, bars)
 
   // Battery lamps on her casing, amber: every light has a reason.
   const lampDots = [[1.2, 17.0], [2.65, 15.9]]
@@ -451,7 +478,7 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
       const flicker = 1 + .06*Math.sin(time*7.3) + .04*Math.sin(time*17.9) + kick*.45
       heat += (goal - heat)*Math.min(1, dt*3 || 1)
       level.value = heat*(1 + (flicker - 1)*.6)
-      if (state.spot) state.spot.intensity = mood.spot.intensity*(.45 + heat*.85)*flicker
+      if (state.spot) state.spot.intensity = mood.spot.intensity*(.55 + heat*.3)*flicker
     },
   }
 }

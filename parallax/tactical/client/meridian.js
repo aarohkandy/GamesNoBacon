@@ -47,13 +47,15 @@ function sky(shared) {
         // Ink overhead, the storm gone: only torn rags of it left, and stars.
         vec3 c=mix(haze*4.2, haze*.9, smoothstep(.0,.5,h));
         float moon=max(0., dot(r, normalize(vec3(-.78,.4,-.48))));
-        float disc=smoothstep(.99985,.99989,moon);
+        float disc=smoothstep(.99993,.99995,moon);
         c = mix(c, haze*3., cloud*smoothstep(.02,.25,h)*.7);
         vec2 sky=vec2(atan(r.x,-r.z)*260., r.y*300.);
         vec2 cell=floor(sky); float pick=mHash(cell);
         float star=step(.984,pick)*smoothstep(.42,.08,length(fract(sky)-.5-(vec2(mHash(cell+3.),mHash(cell+7.))-.5)*.5));
         c += vec3(.55,.62,.8)*star*(.05+.7*pow(mHash(cell+11.),6.))*smoothstep(.05,.2,h)*(1.-cloud);
         c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.7 + pow(moon,900.)*.07 + pow(moon,60.)*.02);
+        // The last of the storm's light low over the open sea, so roofs, hills and the dark ring have an edge against it.
+        c += vec3(.014,.017,.03)*exp(-h*9.)*smoothstep(.2,-.9,r.z);
         c = mix(c, haze*2.6, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
         c = mix(c, haze*1.3, 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
         return mix(c, haze*2.6, smoothstep(.006,-.012,r.y));
@@ -615,9 +617,9 @@ function quayFolk() {
         float body=max(head,coat)*come;
         vec2 lamp=q-vec2(.36*side, .72+.5*step(.7,fract(pick*7.)));
         float d=dot(lamp,lamp);
-        vec3 flame=vec3(1.,.55,.18)*(2.6*exp(-d*260.)+.22*exp(-d*9.))*come*smoothstep(1.4,.6,sqrt(d));
+        vec3 flame=vec3(1.,.55,.18)*(5.*exp(-d*70.)+.4*exp(-d*5.))*come*smoothstep(1.3,.5,sqrt(d));
         // The side of the coat by the lamp takes its light.
-        vec3 cloth=vec3(.006,.005,.006)+vec3(.2,.08,.025)*exp(-d*2.6);
+        vec3 cloth=vec3(.006,.005,.006)+vec3(.45,.18,.05)*exp(-d*2.2);
         gl_FragColor=vec4(cloth*body+flame, body);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

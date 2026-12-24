@@ -257,7 +257,7 @@ export function createCall(ctx, talk, hand, {on = /** @type {(who:string|null, d
           const line = dashes('Teo');
           speaker('teo');
           ctx.tip('Let go. Teo is talking.');
-          const creep = ctx.frame(dt => { if (talk.down) hand.add(dt * .025); });
+          const creep = ctx.frame(dt => { if (talk.down) hand.add(dt * .04); });
           await talk.until(false, 9);
           creep();
           line.remove();

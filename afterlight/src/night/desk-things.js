@@ -232,7 +232,7 @@ export async function gatePhoto(renderer) {
     mesh(own, new T.BoxGeometry(3, 2.6, .1), iron, [0, 1.3, -.75], scene);
     for (const x of [-.9, -.3, .3, .9]) mesh(own, new T.BoxGeometry(.09, 2.6, .08), iron, [x, 1.3, -.68], scene);
     for (const x of [-.9, -.3, .3, .9]) for (let y = .7; y < 2; y += .16) mesh(own, new T.SphereGeometry(.014, 6, 4), iron, [x, y, -.63], scene);
-    for (const [who, x, yaw] of [['oda', -.33, .42], ['ines', .33, -.42]]) {
+    for (const [who, x, yaw] of /** @type {[string, number, number][]} */ ([['oda', -.33, .42], ['ines', .33, -.42]])) {
       const actor = await createActor(who);
       actors.push(actor);
       actor.place(V(x, 0, -.02), yaw);

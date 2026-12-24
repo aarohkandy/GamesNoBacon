@@ -190,6 +190,7 @@ function createBody(side, variant) {
   // A striker's flat cap takes the place of any knitted one, and nobody hides his face.
   if (side === 'strikers') for (const mesh of [...near.meshes, ...far.meshes]) if (['knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
   near.root.updateMatrixWorld(true);
+  const ankle = ['L', 'R'].map(s => near.bones[`Bip01 ${s} Foot`].getWorldPosition(new THREE.Vector3()).y);
   const worn = dressWorker(near);
   const copies = Object.entries(far.bones).filter(([key]) => near.bones[key]).map(([key, bone]) => [bone, near.bones[key]]);
   const caps = worn?.cap ? [worn.cap] : [];
@@ -225,7 +226,7 @@ function createBody(side, variant) {
     }
   }
   return {
-    near, far, scale, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern,
+    near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern,
     dispose() {
       band.removeFromParent();
       // The person frees the skeletons it was made with, not those of what was put on him.
@@ -294,25 +295,57 @@ function stoop(body, drop, lean, facing) {
   bend.setFromAxisAngle(_right, lean);
   // The arms and head hang from the neck: turning it back keeps the gun level.
   turnBone(bones['Bip01 Neck'], bend);
-  for (const [i, [thigh, calf, foot]] of legs.entries()) {
-    thigh.getWorldPosition(_a);
-    calf.getWorldPosition(_b);
-    foot.getWorldPosition(_c);
-    const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c);
-    const way = footWas[i].clone().sub(_a);
-    const distance = clamp(way.length(), Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.998);
-    way.normalize();
-    // Knees go forward.
-    const out = _forward.clone().addScaledVector(way, -_forward.dot(way)).normalize();
-    const along = (l1 * l1 - l2 * l2 + distance * distance) / (2 * distance);
-    const knee = _a.clone().addScaledVector(way, along).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
-    swingTo(thigh, calf, knee);
-    swingTo(calf, foot, footWas[i]);
-    foot.parent.getWorldQuaternion(_r);
-    foot.quaternion.copy(_r.invert().multiply(footTurn[i]));
-    foot.updateWorldMatrix(false, true);
-  }
+  for (const [i, leg] of legs.entries()) stand(leg, footWas[i], footTurn[i]);
   return clavicles[0].getWorldPosition(_p).sub(_shoulder);
+}
+/** Folds one leg (thigh, calf, foot) so that its ankle is at `ankle`, the foot turned as `turn`;
+ * knees go along _forward. */
+function stand(leg, ankle, turn) {
+  const [thigh, calf, foot] = leg;
+  thigh.getWorldPosition(_a);
+  calf.getWorldPosition(_b);
+  foot.getWorldPosition(_c);
+  const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c);
+  const way = ankle.clone().sub(_a);
+  const distance = clamp(way.length(), Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.998);
+  way.normalize();
+  const out = _forward.clone().addScaledVector(way, -_forward.dot(way)).normalize();
+  const along = (l1 * l1 - l2 * l2 + distance * distance) / (2 * distance);
+  const knee = _a.clone().addScaledVector(way, along).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+  swingTo(thigh, calf, knee);
+  swingTo(calf, foot, ankle);
+  foot.parent.getWorldQuaternion(_r);
+  foot.quaternion.copy(_r.invert().multiply(turn));
+  foot.updateWorldMatrix(false, true);
+}
+
+// A foot on the road stays where it landed while the body goes on over it. The kit has one walk:
+// sideways the legs only turn so far towards the way he goes, and backwards it is played in reverse.
+const STANCE = 0.035, REACH = 0.34;
+function holdFeet(body, locks, ground, moving, step, facing) {
+  const { bones, root } = body.near;
+  root.updateWorldMatrix(true, true);
+  _forward.set(-Math.sin(facing), 0, -Math.cos(facing));
+  for (const [i, s] of ['L', 'R'].entries()) {
+    const leg = [bones[`Bip01 ${s} Thigh`], bones[`Bip01 ${s} Calf`], bones[`Bip01 ${s} Foot`]];
+    const lock = locks[i], foot = leg[2];
+    foot.getWorldPosition(footWas[i]);
+    if (moving && footWas[i].y - ground < body.ankle[i] + STANCE) {
+      if (!lock.held) lock.at.copy(footWas[i]).add(lock.off);
+      lock.held = true;
+      lock.off.subVectors(lock.at, footWas[i]).setY(0);
+      // Dragged too far it lets go; a jump across the map leaves nothing behind.
+      if (lock.off.length() > REACH) {
+        lock.held = false;
+        if (lock.off.length() > 1) lock.off.set(0, 0, 0);
+        else lock.off.setLength(REACH);
+      }
+    } else lock.held = false;
+    if (!lock.held) lock.off.multiplyScalar(Math.exp(-16 * step));
+    if (lock.off.lengthSq() < 1e-5) continue;
+    foot.getWorldQuaternion(footTurn[i]);
+    stand(leg, footWas[i].add(lock.off), footTurn[i]);
+  }
 }
 
 export const poses = ['parapet', 'beam', 'smoke', 'lean'];
@@ -414,9 +447,14 @@ export function createAthlete(team, createTagger, side) {
   const flashes = new Map();
   // Aimed at, never drawn: where the server says this player is looking.
   const sight = new THREE.Object3D(), hand = new THREE.Object3D(), other = new THREE.Object3D(), gaze = new THREE.Object3D();
+  // How the hands lie on the wire: fingers forward and in, palms down, half closed.
+  const along = [new THREE.Vector3(), new THREE.Vector3()], palm = [new THREE.Vector3(), new THREE.Vector3()];
+  Object.assign(hand, { along: along[0], palm: palm[0], curl: 0.55 });
+  Object.assign(other, { along: along[1], palm: palm[1], curl: 0.75 });
   const muzzle = new THREE.Vector3(0, 0, -1);
   // Where his eyes are: on the road going home, on the wire while planting, or wherever he likes.
   let watching = '', knelt = false;
+  const locks = [0, 1].map(() => ({ at: new THREE.Vector3(), off: new THREE.Vector3(), held: false }));
   const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
   let body, gun, current, held, range = 0, elapsed = 0, crouch = 0, deploy = 0, fall = 0;
@@ -445,6 +483,7 @@ export function createAthlete(team, createTagger, side) {
     held = facing = null;
     key = gait = '';
     phase = rhythm;
+    for (const lock of locks) lock.off.set(0, 0, 0), lock.held = false;
     planting = reloading = false;
     body.near.look(null);
     watching = '';
@@ -670,7 +709,13 @@ export function createAthlete(team, createTagger, side) {
         // His back is bent over after the arms are placed, so aim each hand where the bend starts.
         near.bones['Bip01 Spine'].getWorldPosition(_b);
         lay(-KNEEL_LEAN * deploy, facing).invert();
-        for (const target of [hand, other]) group.localToWorld(target.position).sub(_b).applyQuaternion(bow).add(_b);
+        for (const [i, target] of [hand, other].entries()) {
+          group.localToWorld(target.position).sub(_b).applyQuaternion(bow).add(_b);
+          const inward = i ? 1 : -1;
+          group.getWorldQuaternion(_q);
+          along[i].set(inward * 0.45, -0.25, -0.86).applyQuaternion(_q).applyQuaternion(bow);
+          palm[i].set(inward * 0.45, -0.88, 0.1).applyQuaternion(_q).applyQuaternion(bow);
+        }
       }
       if (kneeling !== planting) {
         near.reach('right', kneeling ? hand : null);
@@ -691,12 +736,16 @@ export function createAthlete(team, createTagger, side) {
     if (alive && !kneeling) {
       // A docker carries his back a little forward; the watch stand straight.
       const set = body === bodies.strikers ? 1 - crouch : 0;
-      const drop = 0.4 * crouch + 0.07 * deploy + 0.012 * set, lean = 0.6 * crouch + 0.22 * deploy + 0.16 * set;
+      // Sideways he sinks a little, so the held leg can reach.
+      const sideways = speed > 0.25 && Math.abs(state.strafe ?? 0) > 0.4;
+      const drop = 0.4 * crouch + 0.07 * deploy + 0.012 * set + (sideways ? 0.045 : 0), lean = 0.6 * crouch + 0.22 * deploy + 0.16 * set;
       if (drop > 0.001) {
         const moved = stoop(body, drop, lean, facing);
         if (held) socket.position.add(moved.applyQuaternion(group.getWorldQuaternion(_q).invert()));
       }
       socket.visible = true;
+      // Straight ahead and straight back the kit's walk already keeps a foot still.
+      holdFeet(body, locks, group.getWorldPosition(_a).y, speed > 0.25 && !staggered && (sideways || crouch > 0.5), step, facing);
     } else if (kneeling) {
       socket.visible = false;
     } else {

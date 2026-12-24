@@ -614,17 +614,17 @@ function lamp(k) {
   hood(turned([[.117,.28],[.145,.34],[.137,.514],[.116,.58]]), ceramic)
   hood(new T.SphereGeometry(.195, 24, 15).scale(1, 1.27, 1).translate(0, .084, 0), luminous)
   const lead = V(.015, -.161, 0).applyEuler(tilt).add(base)
-  const pool = new T.SpotLight(0xffcb8e, 19.4, 8.9, 1.09, .85, 1.65)
+  const pool = new T.SpotLight(0xffb066, 24, 8.9, 1.09, .85, 1.65)
   pool.name = 'Works / lamp pool'
   pool.position.copy(lead)
   pool.target.position.set(.26, .017, .046)
-  const bounce = new T.PointLight(0xffaf55, 1.39, 2.58, 1.62)
+  const bounce = new T.PointLight(0xffaf55, .6, 2.58, 1.62)
   bounce.name = 'Works / brass bounce'
   bounce.position.copy(base).add(V(.18, .083, .24))
-  const window = new T.DirectionalLight(0x92c8df, 1.07)
+  const window = new T.DirectionalLight(0x3a5a78, .8)
   window.name = 'Works / rain window'
   window.position.set(-3.74, 5.04, -4.73)
-  const fill = new T.HemisphereLight(0xf3ead4, 0x684431, .48)
+  const fill = new T.HemisphereLight(0xf3ead4, 0x684431, .07)
   fill.name = 'Works / room fill'
   for (const item of [pool, bounce, window, fill]) {
     root.add(item)

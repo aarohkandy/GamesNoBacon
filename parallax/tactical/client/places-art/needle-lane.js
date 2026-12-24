@@ -64,7 +64,8 @@ function mend(material) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     // Unlit it is nearly black; your light gives it its colour.
-    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp').replace('hit*.55', 'hit*2.2')
+    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp').replace('hit*.55', 'min(hit*22., 7.)')
+      .replace('lampE * .32', 'lampE * .05').replace('transformed.z += hang', 'transformed += objectNormal*hang')
   }
   material.customProgramCacheKey = () => key + '-dyed'
 }
@@ -97,46 +98,91 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
     }
   })
 
-  // Sixteen lengths: [wire, along it, width, length, dye]. They hang clear of the walk (hem 3.2 and up).
+  // Lengths: [wire, along it, width, length, dye]. They hang clear of the walk (hem 3.2 and up).
   const HUNG = [
     [0, 8.7, 1.3, 3.0, 0], [0, 11.0, 1.0, 2.0, 2], [0, 14.6, 1.5, 3.25, 1], [0, 16.7, .95, 2.5, 3],
     [1, 8.4, 1.0, 2.4, 1], [1, 10.4, 1.5, 3.3, 0], [1, 13.0, .9, 1.8, 3], [1, 15.9, 1.4, 3.1, 2],
     [2, 9.3, 1.6, 2.6, 2], [2, 11.6, 1.0, 3.2, 1], [2, 14.1, 1.3, 2.2, 0], [2, 16.5, 1.2, 3.3, 1],
     [3, 8.8, 1.2, 3.25, 3], [3, 11.1, 1.4, 2.3, 0], [3, 13.9, 1.0, 3.0, 2], [3, 16.3, 1.5, 2.8, 0],
   ]
-  const cloth = dyed(T)
-  for (const [wire, z, width, length, dye] of HUNG) {
-    const x = WIRES[wire], top = wireY(x, z) - .02, height = Math.min(length, top - 3.2)
-    const yaw = -Math.PI/2 + (rand() - .5)*.34
-    const mesh = sheet({ at: [x, top, z], width, height, yaw, colour: new T.Color(DYES[dye]).multiplyScalar(.34).getHex(), sag: .09, folds: .12, sway: .12, through: .25 })
-    const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
-    for (let i = 0; i < p.count; i++) {
-      // Wet weight pulls the foot narrow and the hem into points.
-      const low = -uv.getY(i)*1.2/height, px = p.getX(i)
-      p.setX(i, px*(1 - .12*low*low - .18*Math.sin(low*Math.PI)*(z % 1)) + .03*Math.sin(low*7 + z)*low)
-      if (low > .9) p.setY(i, p.getY(i) + (low - .9)*(1.1*Math.abs(Math.sin(px*4.3 + z)) + .35*Math.sin(px*23 + x) - .3))
+  const cloth = dyed(T), sheets = []
+  // All the cloth that lets the same light through is one mesh: one draw.
+  function stitch(meshes) {
+    const parts = meshes.map(mesh => {
+      const { width, height, flip } = mesh.userData, uv = mesh.geometry.attributes.uv
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i)*1.2/width + .5
+        uv.setXY(i, flip ? 1 - u : u, uv.getY(i)*1.2/height + 1)
+      }
+      const g = mesh.geometry.toNonIndexed()
+      mesh.updateMatrix()
+      g.applyMatrix4(mesh.matrix)
+      const colour = new Float32Array(g.attributes.position.count*3)
+      for (let i = 0; i < colour.length; i += 3) mesh.material.color.toArray(colour, i)
+      g.setAttribute('color', new T.BufferAttribute(colour, 3))
+      mesh.removeFromParent()
+      return g
+    })
+    const all = new T.BufferGeometry()
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['hang', 1], ['color', 3]]) {
+      const data = new Float32Array(parts.reduce((n, g) => n + g.attributes[name].array.length, 0))
+      let from = 0
+      for (const g of parts) { data.set(g.attributes[name].array, from); from += g.attributes[name].array.length }
+      all.setAttribute(name, new T.BufferAttribute(data, size))
     }
-    // Each hangs its own way: twisted by its own weight.
-    const twist = Math.sin(z*5.3 + wire)*.75
+    const material = meshes[0].material
+    material.color.set(0xffffff)
+    material.vertexColors = true
+    material.normalMap = null
+    material.map = cloth
+    mend(material)
+    const whole = new T.Mesh(all, material)
+    whole.name = 'cloth'
+    whole.receiveShadow = true
+    group.add(whole)
+  }
+  // One length over a wire: top middle, facing yaw.
+  function length(x, top, z, width, high, dye, yaw, key) {
+    const height = Math.min(high, top - 3.2), facing = yaw + (rand() - .5)*.34
+    const tint = () => new T.Color(DYES[dye]).multiplyScalar(.2).getHex()
+    const mesh = sheet({ at: [x, top, z], width, height, yaw: facing, colour: tint(), sag: .09, folds: .12, sway: .12, through: .25 })
+    const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
+    // Each hangs its own way: twisted by its own weight, gathered, the hem in points.
+    const twist = Math.sin(key*5.3)*.75, waist = Math.abs(Math.sin(key*2.7))*.2
     for (let i = 0; i < p.count; i++) {
-      const low = -uv.getY(i)*1.2/height, a = twist*low*low, px = p.getX(i), pz = p.getZ(i)
+      const low = -uv.getY(i)*1.2/height, px = p.getX(i)*(1 - .12*low*low - waist*Math.sin(low*Math.PI)) + .03*Math.sin(low*7 + key)*low
+      const a = twist*low*low, pz = p.getZ(i)
+      if (low > .9) p.setY(i, p.getY(i) + (low - .9)*(1.1*Math.abs(Math.sin(px*4.3 + key)) + .35*Math.sin(px*23 + x) - .3))
       p.setX(i, px*Math.cos(a) - pz*Math.sin(a))
       p.setZ(i, px*Math.sin(a) + pz*Math.cos(a))
     }
     g.computeVertexNormals()
-    const map = cloth.clone()
-    map.repeat.set(1.2/width, 1.2/height)
-    map.offset.set(.5 + rand()*.02, 1)
-    mesh.material.map = map
-    mend(mesh.material)
-    // Thrown over the wire: on every third the short end shows behind.
-    if ((wire + Math.round(z)) % 3 === 0) {
-      const short = sheet({ at: [x + .09, top, z + width*.12], width: width*.8, height: height*.42, yaw: -yaw - Math.PI, colour: new T.Color(DYES[dye]).multiplyScalar(.3).getHex(), sag: .06, folds: .09, sway: .14, through: .25 })
-      mend(short.material)
+    mesh.userData = { width, height, flip: Math.sin(key*9) > 0 }
+    sheets.push(mesh)
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+    for (const side of [-.42, .42]) rod('planks', [x + c*side*width, top + .05, z - s*side*width], [x + c*side*width, top - .06, z - s*side*width], .016, 0x9a7c50, 4)
+    // Thrown over the wire: on some the short end shows behind.
+    if (Math.abs(Math.sin(key*3.1)) > .8) {
+      const short = sheet({ at: [x - s*.09, top, z - c*.09], width: width*.8, height: height*.42, yaw: facing + Math.PI, colour: tint(), sag: .06, folds: .09, sway: .14, through: .25 })
+      short.userData = { width: width*.8, height: height*.42 }
+      sheets.push(short)
     }
-    rod('planks', [x, top + .05, z - width*.42], [x, top - .06, z - width*.42], .016, 0x9a7c50, 4)
-    rod('planks', [x, top + .05, z + width*.42], [x, top - .06, z + width*.42], .016, 0x9a7c50, 4)
   }
+  for (const [wire, z, width, high, dye] of HUNG) length(WIRES[wire], wireY(WIRES[wire], z) - .02, z, width, high, dye, -Math.PI/2, z + wire*3.7)
+
+  // The same trade goes on down the lane: across the second stop's street and the foundry yard.
+  const strung = (a, b, yaw, list) => {
+    const from = new T.Vector3(...a), to = new T.Vector3(...b)
+    const at = t => from.clone().lerp(to, t).add(new T.Vector3(0, -.22*4*t*(1 - t), 0))
+    for (let i = 0; i < 8; i++) rod('trim', at(i/8).toArray(), at((i + 1)/8).toArray(), .012, 0x8a8a80, 4)
+    for (const [t, width, high, dye] of list) { const q = at(t); length(q.x, q.y - .02, q.z, width, high, dye, yaw, q.x*1.3 + q.z) }
+  }
+  for (const [x, z] of [[-14.7, -9], [-14.7, -13], [-26.5, -7.4], [-29.4, -7.4]]) rod('planks', [x, 0, z], [x, 6.2, z], .08, 0x55432f, 8)
+  strung([-14.7, 6.05, -9], [-9.5, 6.2, -9], 0, [[.22, 1.1, 2.6, 1], [.52, 1.4, 1.9, 0], [.8, .9, 2.9, 3]])
+  strung([-14.7, 6.0, -13], [-9.5, 6.2, -13], 0, [[.18, 1.3, 2.4, 2], [.48, 1.0, 2.7, 0], [.76, 1.5, 2.2, 1]])
+  strung([-26.5, 6.1, -7.4], [-26.5, 6.0, -16], Math.PI/2, [[.2, 1.2, 2.7, 0], [.47, .95, 1.8, 3], [.73, 1.4, 2.5, 1]])
+  strung([-29.4, 6.05, -7.4], [-29.4, 5.9, -16], Math.PI/2, [[.3, 1.5, 2.3, 2], [.62, 1.1, 2.6, 0], [.85, .9, 2.0, 1]])
+  stitch(sheets)
 
   // ---- Hanks on racks along both edges, the four dyes. ----
   const hank = (x, y, z, tint, long) => {

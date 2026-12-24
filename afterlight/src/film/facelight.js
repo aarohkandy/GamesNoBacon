@@ -112,7 +112,7 @@ export function faceLight(set, shot, clear) {
 
   const close = !shot.kind || CLOSE.test(shot.kind);
   const exposure = set.data.exposure ?? 1;
-  const strength = (shot.kind === 'choose' ? 1.1 : close ? 1 : .8) * (set.data.rig?.face ?? 1) / exposure;
+  const strength = (shot.kind === 'choose' ? 1.1 : close ? 1 : shot.kind === 'wide' ? .55 : .8) * (set.data.rig?.face ?? 1) / exposure;
   const real = reach(lamp, head);
   const want = T.MathUtils.clamp(real, 1.9, 3.6) * strength;
   // the lamp itself stays up where it lights from where the key does; it never doubles the key or fills from the lens
@@ -128,7 +128,10 @@ export function faceLight(set, shot, clear) {
   };
   const [key, fill, hair] = spots;
   const elevation = T.MathUtils.clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.42, .52);
-  put(key, camAz + rel, elevation, 1.2, Math.max(want * .6, want - already));
+  // never behind a wall, a shelf or the lamp's own cage: the key casts shadows
+  const toKey = new T.Vector3(Math.sin(camAz + rel) * Math.cos(elevation), Math.sin(elevation), Math.cos(camAz + rel) * Math.cos(elevation));
+  const free = clear(set, head, head.clone().addScaledVector(toKey, 1.3));
+  put(key, camAz + rel, elevation, T.MathUtils.clamp(free - .05, .55, 1.2), Math.max(want * .6, want - already));
   key.color.copy(lamp.color).lerp(WHITE, .22);
   key.angle = close ? .6 : .75;
   // the return off the lit wall or table: from the dark side, low, never from the lens
@@ -166,9 +169,10 @@ export function faceLight(set, shot, clear) {
   for (const l of list) {
     if (!l.light) continue;
     const behind = Math.abs(wrap(Math.atan2(l.p.x - head.x, l.p.z - head.z) - camAz)) > 90 * DEG;
-    keep.set(l.light, l === lamp ? held : behind ? 1 : close ? .25 : .6);
+    // a wide picture shows the room by its own lamps; close in, the others in front of the face go down
+    keep.set(l.light, !close || behind && l !== lamp ? 1 : l === lamp ? held : .25);
   }
-  return {keep, close, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
+  return {keep, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
     'own', Math.round(own / DEG), 'E', want.toFixed(2)].join(' ')};
 }
 
@@ -179,7 +183,6 @@ export function holdLamps(set, lit) {
     light.userData.full = light.intensity; // what it gives when nobody holds it down
     if (lit) light.intensity *= lit.keep.get(light) ?? 1;
   }
-  set.scene.environmentIntensity = (set.data.envIntensity ?? .2) * (lit?.close ? .6 : 1);
   const own = set.data.closeKey;
   if (own && lit) own.light.intensity = own.base * .1;
 }

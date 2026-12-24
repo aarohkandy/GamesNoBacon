@@ -117,6 +117,18 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     return map
   }
 
+  // kit.sheet's shader names a variable `cast`, a reserved word in GLSL: it does not compile without this.
+  const cloth = options => {
+    const piece = sheet(options), m = /** @type {any} */ (piece.material)
+    const before = m.onBeforeCompile, key = m.customProgramCacheKey()
+    m.onBeforeCompile = (shader, renderer) => {
+      before.call(m, shader, renderer)
+      shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp')
+    }
+    m.customProgramCacheKey = () => key + '-mended'
+    return piece
+  }
+
   // ---- The strung bulbs and the CLUB sign (they stand in the town) ----
   dress('relay-club', () => {
     for (const [z, y, x0, x1, sag] of [[7.7, 3.22, 16.8, 23.45, .28], [13.3, 3.45, 16.8, 23.45, .34]]) {
@@ -290,9 +302,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
 
   // The shutter's painted lock notice is a match's business: canvas hangs over it on this night.
   for (const [z, w, colour] of [[10.35, 1.75, 0x7a3a14], [12.1, 1.8, 0x1c3068], [8.75, 1.45, 0x4a2418]]) {
-    const c = sheet({ at: [23.14, 3.7, z], width: w, height: 3.1, yaw: -Math.PI/2, colour, sway: .035, folds: .05 })
+    const c = cloth({ at: [23.14, 3.7, z], width: w, height: 3.1, yaw: -Math.PI/2, colour, sway: .035, folds: .05 })
     stall.add(c)
-    c.onBeforeRender = r => { /** @type {any} */ (r).debug.checkShaderErrors = true; console.warn('DBGSHEET') }
   }
 
   // ---- The river of oranges ----
@@ -404,7 +415,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     dot('CLUB', 30.3)
     mesh(dance, front.done(), painted(.55, grain), true)
     // Dark red inside: a heavy curtain the red lamp shows through.
-    for (const [x, w] of [[30.35, 1.35], [31.95, 1.35]]) dance.add(sheet({ at: [x, 3.15, 7.55], width: w + .25, height: 3.15, yaw: Math.PI, colour: 0x6a0c18, folds: .14, sway: .02, sag: .01, through: .8 }))
+    for (const [x, w] of [[30.35, 1.35], [31.95, 1.35]]) dance.add(cloth({ at: [x, 3.15, 7.55], width: w + .25, height: 3.15, yaw: Math.PI, colour: 0x6a0c18, folds: .14, sway: .02, sag: .01, through: .8 }))
   }
 
   // ---- The mirror ball ----

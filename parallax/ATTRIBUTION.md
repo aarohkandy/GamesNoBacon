@@ -1,7 +1,8 @@
 
 ## Textures (Rain District)
 CC0 scans from Poly Haven (https://polyhaven.com), 1k JPG diffuse, normal and roughness, in `public/textures/`:
-`cobble` = cobblestone_floor_08, `brick` = brick_wall_006, `concrete` = concrete_wall_008,
+`cobble` = cobblestone_floor_08, `brick` = brick_wall_006, `concrete` is drawn for this game
+(no scan),
 `planks` = brown_planks_03, `plaster` = peeling_painted_wall (recoloured, run marks added),
 `iron` (painted, welded steel plate) is composed from metal_plate_02 and rusty_metal_04; `cobble_r`
 carries the cobblestone_floor_08 height in red and its roughness in green; `brick` is recoloured with soot.

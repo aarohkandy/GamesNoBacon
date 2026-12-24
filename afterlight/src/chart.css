@@ -544,5 +544,17 @@
 .ac-root .ac-left { display: flex; justify-content: flex-start; gap: 11px; width: 100%; min-height: 40px; padding: 7px 0; border-bottom: var(--ac-hair); color: var(--ac-teal); font-size: 14px; text-align: left }
 .ac-root .ac-left svg { flex: none; width: 15px; height: 15px }
 .ac-root .ac-left:hover { color: var(--ac-paper) }
-.ac-root.ac-finished .ac-detail { overflow-y: auto }
+/* only the list scrolls: Continue stays on screen however many choices the chapter had */
+.ac-root.ac-finished .ac-detail { overflow: hidden }
+.ac-root.ac-finished .ac-shot { flex: none }
+.ac-root.ac-finished .ac-info {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #617d80 transparent;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+}
+.ac-root.ac-finished .ac-actions { flex: none; margin-top: 0; padding-top: 14px; border-top: var(--ac-hair) }
 .ac-root.ac-finished .ac-onward { background: var(--ac-gold); color: #141a1a }

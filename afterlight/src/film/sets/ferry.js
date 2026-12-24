@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { box, cyl, tube, rod, pierced, windowUnit, lantern, canvasTexture, rng, V } from './lib.js';
 
-export const FERRY_MODELS = ['lifebuoy', 'old_tyre', 'planter_pot_clay', 'wooden_crate_02', 'Barrel_01', 'wooden_bucket_01'];
+export const FERRY_MODELS = ['lifebuoy', 'old_tyre', 'wooden_crate_02', 'Barrel_01', 'wooden_bucket_01'];
 
 export function halfBeam(x) {
   if (x > 4) return 2.8 * Math.sqrt(Math.max(0, 1 - ((x - 4) / 5.5) ** 2));
@@ -168,7 +168,7 @@ export function buildFerry(kit, batch, group, models, { glow = 1, lights = true,
   batch.model(models.wooden_crate_02, { p: [-7.9, .03, -.7], r: [0, .4, 0] });
   batch.model(models.wooden_bucket_01, { p: [4.9, 0, 2.3] });
 
-  orchard(batch, models, r);
+  stowed(batch, models, r);
 
   // Practicals: the lamp over the saloon door, the bow storm lamp, the warm glass.
   batch.add('iron', box(.46, .03, .03), { p: [S.to + .23, 2.22, .62] });
@@ -206,39 +206,26 @@ function lettering(kit, batch, text, p, w, h, turn = 0) {
   batch.add('lettering', new T.PlaneGeometry(w, h), { p, r: [0, turn, 0] });
 }
 
-// Small fruit trees in clay pots, wet leaves catching the lamps.
-function orchard(batch, models, r) {
-  const trees = [[3.05, 1.75, 1], [3.75, 2.02, .8], [3.1, -1.15, .9], [-7.6, 1.45, 1.1], [-8.2, -.1, .75]];
-  for (const [x, z, s] of trees) quince(batch, models, r, x, z, s);
+// Deck cargo, things with a clear outline: a crate under a lashed tarpaulin, or a coil of wet line.
+function stowed(batch, models, r) {
+  const places = [[3.05, 1.75, 1], [3.75, 2.02, .8], [3.1, -1.15, .9], [-7.6, 1.45, 1.1], [-8.2, -.1, .75]];
+  for (const [x, z, s] of places) cargo(batch, models, r, x, z, s);
 }
 
-/** One tree, its foot at (x, 0, z), s its size. */
-export function quince(batch, models, r, x, z, s, { fruit = 9, pot = true } = {}) {
-  const leaf = new T.BufferGeometry();
-  leaf.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .035, .008, .03, 0, 0, .09, 0, 0, 0, 0, 0, .09, -.035, .008, .03], 3));
-  leaf.computeVertexNormals();
-  if (pot) batch.model(models.planter_pot_clay, { p: [x, 0, z], s: 1.7 * s, r: [0, r() * 6, 0] });
-  const base = .34 * s, crown = V(x, base + .62 * s, z);
-  batch.add('timber', tube([[x, base, z], [x + .03, base + .25 * s, z - .02], [x - .02, base + .5 * s, z + .02]], .022 * s, 8, 5));
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.047 + r();
-    batch.add('timber', tube([[x - .01, base + (.3 + r() * .2) * s, z], [x + Math.cos(a) * .2 * s, crown.y + (r() - .3) * .3 * s, z + Math.sin(a) * .2 * s]], .008 * s, 4, 4));
+export function cargo(batch, models, r, x, z, s) {
+  if (Math.round(Math.abs(x * 3 + z * 5)) % 2) {
+    for (let i = 0; i < 5; i++) batch.add('rope', new T.TorusGeometry((.25 - i * .022) * s, .026, 8, 30), { p: [x + (r() - .5) * .03, .03 + i * .046, z + (r() - .5) * .03], r: [Math.PI / 2, 0, 0] });
+    batch.add('rope', tube([[x + .24 * s, .03, z], [x + .3 * s, .02, z + .18 * s], [x + .08 * s, .02, z + .34 * s]], .022, 14));
+    return;
   }
-  for (let i = 0; i < 240 * s; i++) {
-    const u = r() * Math.PI * 2, v = Math.acos(2 * r() - 1), d = (.18 + .18 * Math.sqrt(r())) * s;
-    batch.add('leaf', leaf, {
-      p: [crown.x + d * Math.sin(v) * Math.cos(u), crown.y + d * Math.cos(v) * .85, crown.z + d * Math.sin(v) * Math.sin(u)],
-      r: [r() * 1.6 - .8, r() * 6.3, r() * 1.6 - .8], tint: r() < .3 ? 0x8a9a60 : 0xffffff,
-    });
-  }
-  for (let i = 0; i < fruit; i++) {
-    const u = r() * Math.PI * 2, d = .3 * s;
-    batch.add('fruit', new T.SphereGeometry(.028, 8, 6), { p: [crown.x + Math.cos(u) * d, crown.y + (r() - .55) * .4 * s, crown.z + Math.sin(u) * d] });
-  }
+  const turn = (r() - .5) * .5, k = .66 * s, top = .455 * k;
+  batch.model(models.wooden_crate_02, { p: [x, .006, z], r: [0, turn, 0], s: k });
+  batch.add('tarp', new T.BoxGeometry(.57 * k, .02, .8 * k), { p: [x, top + .012, z], r: [0, turn, 0] });
+  for (const side of [-1, 1]) batch.add('tarp', new T.BoxGeometry(.015, .24 * k, .8 * k), { p: [x + side * .292 * k * Math.cos(turn), top - .1 * k, z - side * .292 * k * Math.sin(turn)], r: [0, turn, side * .09] });
+  for (const d of [-.25, .25]) batch.add('rope', new T.BoxGeometry(.61 * k, .012, .022), { p: [x + d * k * Math.sin(turn), top + .027, z + d * k * Math.cos(turn)], r: [0, turn, 0] });
 }
 
 export function ferryMaterials(kit) {
   kit.pbr('deck', 'weathered_brown_planks', 1.5, { mean: [.115, .088, .064], roughness: .5 });
-  kit.std('leaf', { color: 0x1f3320, roughness: .35, side: T.DoubleSide });
-  kit.std('fruit', { color: 0xb8661c, roughness: .28, emissive: 0x140600 });
+  if (!kit.materials.tarp) kit.pbr('tarp', 'hessian_230', .9, { color: 0x7c8468, roughness: .55, normal: .5 });
 }

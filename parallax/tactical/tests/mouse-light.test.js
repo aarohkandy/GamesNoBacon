@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createMouseSource } from '../client/mouse-light.js'
+
+function rig() {
+  let t = 0
+  const target = new EventTarget(), source = createMouseSource({ target, size: () => ({ w: 1000, h: 500 }), now: () => t })
+  const send = (type, props = {}) => target.dispatchEvent(Object.assign(new Event(type), props))
+  const run = seconds => { const out = []; for (let i = 0; i < seconds * 60; i++) { t += 1000 / 60; out.push(...source.update(1 / 60, t).events) } return out }
+  return { send, run, source }
+}
+const gives = events => events.filter(e => e.type === 'give'), bursts = events => events.filter(e => e.type === 'burst')
+
+test('E alone gathers a little light and opens the hand slowly, with no throw', () => {
+  const { send, run } = rig()
+  send('keydown', { code: 'KeyE' })
+  const events = run(2)
+  assert.equal(events[0].type, 'close')
+  assert.equal(gives(events).at(-1).open, 1)
+  assert.equal(bursts(events).length, 0)
+  assert.equal(gives(run(1)).length, 0, 'once, not for as long as the key is down')
+})
+
+test('E opens both held fists, and letting go of the buttons afterwards throws nothing', () => {
+  const { send, run } = rig()
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  send('keydown', { code: 'Space' })
+  run(2)
+  send('keydown', { code: 'KeyE' })
+  const events = run(1.5)
+  send('mouseup', { button: 0 })
+  send('keyup', { code: 'Space' })
+  events.push(...run(.5))
+  assert.deepEqual([...new Set(gives(events).filter(e => e.open === 1).map(e => e.hand))].sort(), ['left', 'right'])
+  assert.equal(bursts(events).length, 0)
+})
+
+test('Shift and release still gives, a plain release still throws', () => {
+  const { send, run } = rig()
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(.6)
+  send('mouseup', { button: 0, shiftKey: true })
+  assert.equal(gives(run(2)).at(-1).open, 1)
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(.6)
+  send('mouseup', { button: 0 })
+  assert.equal(bursts(run(.2)).length, 1)
+})
+
+test('A throw during the short gather is a throw', () => {
+  const { send, run } = rig()
+  send('keydown', { code: 'KeyE' }); run(.1)
+  send('mouseup', { button: 0 })
+  const events = run(2)
+  assert.equal(bursts(events).length, 1)
+  assert.equal(gives(events).length, 0)
+})

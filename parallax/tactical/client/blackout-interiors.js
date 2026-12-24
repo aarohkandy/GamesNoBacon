@@ -236,7 +236,11 @@ export function interiorMaterial() {
           float graze = pow(1. - clamp(dot(-V, N), 0., 1.), 3.);
           vec3 r = reflect(V, normalize(N + R*(rn(vPane*vRoom.xy*2.7 + vRoom.w) - .5)*.11 + vec3(0., (rn(vPane*vRoom.xy*1.9 - vRoom.w) - .5)*.11, 0.)));
           float skyline = smoothstep(.02, .2, r.y + .09*(rn(vec2((r.x + r.z)*14., 3.)) - .5));
-          totalEmissiveRadiance += placeFill*(.022 + .2*graze)*mix(.18, 1., skyline)*(1. - dirt*.5);
+          // Seen aslant the pane gives back the street more than the room: the lamps across the way, then the sky.
+          vec3 across = texture(bakeColor, (vRoomPos + r*2.5 - bakeOrigin)/bakeSize).rgb;
+          float shine = clamp(.05 + 1.1*graze, 0., .8);
+          totalEmissiveRadiance = totalEmissiveRadiance*(1. - shine*.75)
+            + across*across*shine*.5 + placeFill*(.022 + .2*graze)*mix(.18, 1., skyline)*(1. - dirt*.5);
         }
         // Old tape across some panes, stuck there against the storms.
         if (rh(vec2(vRoom.w, 9.)) > .62 && vRoom.y > 1.3 && vRoom.w > 0.) {

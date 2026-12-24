@@ -8,7 +8,7 @@ export const mood = {
   word: 'waiting', map: 'ridge',
   fill: [0.24, 0.25, 0.46], floor: [0.0017, 0.0024, 0.0048], litFill: [0.330, 0.363, 0.512], fog: 0x232a3c, litFog: 0x211e26, density: .022,
   rim: 0x9db6e8,
-  spot: { at: LANTERN, to: [1.2, 1, 22], colour: 0xffb266, intensity: 20, angle: 1.1, penumbra: .7, distance: 26 },
+  spot: { at: LANTERN, to: [1.2, 1, 22], colour: 0xffb266, intensity: 46, angle: 1.1, penumbra: .7, distance: 26 },
   lamps: [
     [-3.4, 3.15, 9.2, 2.7, 13, WARM, { post: true }],
     [-9.2, 3.45, 11.25, .4, 4.5, PALE],
@@ -65,13 +65,49 @@ function linen(T) {
   return map
 }
 
+// Who stands between the lantern and the cloth. The place lamp's shadow map is not redrawn in the town,
+// so the cloth works the shadow out itself: the line from each thread to the lantern against a few rods
+// laid along each person's own bones. Posed, soft with distance, no shadow map.
+const RODS = 30
+const behind = { rodA: { value: null }, rodB: { value: null }, rods: { value: 0 }, lantern: { value: null } }
+// [from, to, thickness]
+const BODY = [['pelvis', 'neck', .17], ['neck', 'head', .11, 1.3], ['l thigh', 'l calf', .085], ['l calf', 'l foot', .065],
+  ['r thigh', 'r calf', .085], ['r calf', 'r foot', .065], ['l upperarm', 'l forearm', .06], ['l forearm', 'l hand', .045],
+  ['r upperarm', 'r forearm', .06], ['r forearm', 'r hand', .045]]
+const SHADOW = `
+uniform vec4 rodA[${RODS}], rodB[${RODS}];
+uniform int rods;
+uniform vec3 lantern;
+float whoStands(vec3 p){
+  float open = 1.;
+  vec3 u = lantern - p;
+  for (int i = 0; i < ${RODS}; i++) {
+    if (i >= rods) break;
+    vec3 a = rodA[i].xyz, v = rodB[i].xyz - a, w = p - a;
+    float uu = dot(u, u), uv = dot(u, v), vv = max(dot(v, v), 1e-5), uw = dot(u, w), vw = dot(v, w);
+    float s = clamp((uv*vw - vv*uw)/max(uu*vv - uv*uv, 1e-5), 0., 1.);
+    float t = clamp((uv*s + vw)/vv, 0., 1.);
+    s = clamp((uv*t - uw)/uu, 0., 1.);
+    float d = length(w + u*s - v*t), soft = .012 + .12*s;
+    open *= mix(1., smoothstep(rodA[i].w - soft, rodA[i].w + soft, d), step(.012, s));
+  }
+  return open;
+}
+`
+
 // The kit's cloth shader names a variable `cast`, a reserved word in GLSL, and so never compiles
 // (blackout-places.js, another owner's file). Rename it on the way through; does nothing once it is fixed.
 function mend(material) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
-    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp')
+    Object.assign(shader.uniforms, behind)
+    shader.fragmentShader = SHADOW + shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp')
+      .replace('float thin =', 'glowThrough *= .06 + .94*whoStands(lampPos);\n        float thin =')
+      // The street lamps glow through only a little: the lantern does it, so that whoever stands between shows.
+      .replace('lampE * .32', 'lampE * .08').replace('hit*.55', 'hit*2.4')
+      // The folds stand out against the light: thinner where the cloth faces you.
+      .replace('(glowThrough*thin*sheetThrough', '(glowThrough*thin*sheetThrough*(.25 + .75*pow(abs(dot(normal, normalize(vViewPosition))), 5.))').replace('transformed.z += hang', 'transformed += objectNormal*hang')
   }
   material.customProgramCacheKey = () => key + '-mended'
 }
@@ -79,6 +115,48 @@ function mend(material) {
 export function build({ T, add, box, rod, glow, letters, dress, group, sheet, load, uniforms, rand }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
   const cloth = linen(T)
+  behind.lantern.value = new T.Vector3(...LANTERN)
+  behind.rodA.value = Array.from({ length: RODS }, () => new T.Vector4())
+  behind.rodB.value = Array.from({ length: RODS }, () => new T.Vector4())
+  // The night crew who are about, by their bones; looked up again twice a second.
+  let bodies = [], looked = -1
+  const where = new T.Vector3()
+  function stand(time) {
+    if (time - looked > .5 || time < looked) {
+      looked = time
+      let top = group
+      while (top.parent) top = top.parent
+      bodies = []
+      top.traverse(o => {
+        if (!o.name.startsWith('crew ')) return
+        const bones = {}
+        o.traverse(b => {
+          if (!b.isBone) return
+          const name = b.name.toLowerCase().replace(/^bip01 /, '')
+          bones[{ hand_l: 'l hand', hand_r: 'r hand', neck_01: 'neck' }[name] || name] = b
+        })
+        if (bones.pelvis) bodies.push({ root: o, bones })
+      })
+    }
+    let n = 0
+    for (const { root, bones } of bodies) {
+      let shown = true
+      for (let o = root; o; o = o.parent) shown &&= o.visible
+      root.getWorldPosition(where)
+      if (!shown || n > RODS - BODY.length || Math.hypot(where.x + 3.6, where.z - 13.5) > 7) continue
+      for (const [from, to, thick, past = 0] of BODY) {
+        const a = bones[from], b = bones[to]
+        where.setFromMatrixPosition((a || bones.pelvis).matrixWorld)
+        behind.rodA.value[n].set(where.x, where.y, where.z, a && b ? thick : 0)
+        where.setFromMatrixPosition((b || bones.pelvis).matrixWorld)
+        // the skull stands above its bone
+        if (past) behind.rodB.value[n].set(where.x + (where.x - behind.rodA.value[n].x)*past, where.y + (where.y - behind.rodA.value[n].y)*past, where.z + (where.z - behind.rodA.value[n].z)*past, 0)
+        else behind.rodB.value[n].set(where.x, where.y, where.z, 0)
+        n++
+      }
+    }
+    behind.rods.value = n
+  }
   // Which part of the rectangle is cloth: a shirt, a pair of trousers. u across, v down from the line.
   const CUTS = {
     shirt: (u, v) => {
@@ -88,6 +166,42 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
       return !(a > .25 && a < .29 && v > .42)
     },
     trousers: (u, v) => !(v > .32 && Math.abs(u - .5) < .04 + (v - .32)*.16),
+  }
+  const sheets = []
+  // All the cloth that lets the same light through is one mesh: one draw.
+  function stitch(meshes) {
+    const parts = meshes.map(mesh => {
+      const { width, height, flip } = mesh.userData, uv = mesh.geometry.attributes.uv
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i)*1.2/width + .5
+        uv.setXY(i, flip ? 1 - u : u, uv.getY(i)*1.2/height + 1)
+      }
+      const g = mesh.geometry.toNonIndexed()
+      mesh.updateMatrix()
+      g.applyMatrix4(mesh.matrix)
+      const colour = new Float32Array(g.attributes.position.count*3)
+      for (let i = 0; i < colour.length; i += 3) mesh.material.color.toArray(colour, i)
+      g.setAttribute('color', new T.BufferAttribute(colour, 3))
+      mesh.removeFromParent()
+      return g
+    })
+    const all = new T.BufferGeometry()
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['hang', 1], ['color', 3]]) {
+      const data = new Float32Array(parts.reduce((n, g) => n + g.attributes[name].array.length, 0))
+      let from = 0
+      for (const g of parts) { data.set(g.attributes[name].array, from); from += g.attributes[name].array.length }
+      all.setAttribute(name, new T.BufferAttribute(data, size))
+    }
+    const material = meshes[0].material
+    material.color.set(0xffffff)
+    material.vertexColors = true
+    material.normalMap = null
+    material.map = cloth
+    mend(material)
+    const whole = new T.Mesh(all, material)
+    whole.name = 'cloth'
+    whole.receiveShadow = true
+    group.add(whole)
   }
   // One thing on a line: top middle, size, colour; hung with two pegs.
   function hang(x, y, z, width, height, colour, { cut, yaw = 0, through = 1 } = {}) {
@@ -116,11 +230,8 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
       if (low > .93) p.setY(i, p.getY(i) + (low - .93)*(Math.sin(p.getX(i)*7 + x*3)*.5 + Math.sin(p.getX(i)*19)*.2))
     }
     g.computeVertexNormals()
-    const map = cloth.clone()
-    map.repeat.set(1.2/width, 1.2/height)
-    map.offset.set(.5, 1)
-    mesh.material.map = map
-    mend(mesh.material)
+    mesh.userData = { width, height, flip: Math.sin(x*7.7 + z) > 0, far: through < 1 }
+    sheets.push(mesh)
     const c = Math.cos(yaw), s = Math.sin(yaw)
     for (const side of [-.38, .38]) rod('planks', [x + c*side*width, y + .07, z - s*side*width], [x + c*side*width, y - .06, z - s*side*width], .014, 0xb89868, 4)
     return mesh
@@ -146,11 +257,13 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
     // A near line off the walk, on the left: it frames what stands behind.
     line([-7.3, 3.02, 17.5], [-4.3, 2.94, 16.3])
 
+    // The second stop: washing left across the end of the arcade.
+    line([-24.55, 3.05, 13.9], [-24.55, 3.0, 18.4])
     // ---- The ferry road: a sign, then twelve dead posts leading away west. ----
-    for (const x of [-10.35, -8.05]) rod('planks', [x, 0, 10.86], [x, 3.2, 10.9], .06, 0x5a4a3a, 6)
-    box('planks', -9.2, 2.74, 10.9, 2.55, .78, .07, 0x1f2e3a, .01)
-    letters('FERRY', .062, (u, v) => box('leaf', -9.38 + u, 2.78 + v*1.15, 10.945, .06, .07, .012, 0xd8d0ba))
-    for (const [u, v, w] of [[-8.2, 2.76, .26], [-8.12, 2.86, .09], [-8.12, 2.66, .09], [-8.05, 2.81, .09], [-8.05, 2.71, .09]]) box('leaf', u, v, 10.945, w, .06, .012, 0xd8d0ba)
+    for (const x of [-10.35, -8.05]) rod('planks', [x, 0, 10.86], [x, 4.45, 10.9], .06, 0x5a4a3a, 6)
+    box('planks', -9.2, 3.99, 10.9, 2.55, .78, .07, 0x1f2e3a, .01)
+    letters('FERRY', .062, (u, v) => box('leaf', -9.38 + u, 4.03 + v*1.15, 10.945, .06, .07, .012, 0xd8d0ba))
+    for (const [u, v, w] of [[-8.2, 4.01, .26], [-8.12, 4.11, .09], [-8.12, 3.91, .09], [-8.05, 4.06, .09], [-8.05, 3.96, .09]]) box('leaf', u, v, 10.945, w, .06, .012, 0xd8d0ba)
     rod('trim', [-9.2, 3.12, 10.9], [-9.2, 3.55, 11.22], .018, 0x8a8a86, 4)
     add('trim', new T.ConeGeometry(.14, .11, 8).translate(-9.2, 3.55, 11.25), 0x666055)
     glow(ball(.055, -9.2, 3.47, 11.25), 'south-quay', [.5, .33, .18], [3, 2, 1.05])
@@ -185,7 +298,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   })
 
   // What hangs. Unbleached linen is what the eye finds first; dye has washed out of the rest.
-  const LINEN = 0xd8caa6, OLD = 0xbfb49a, BLUE = 0x7f98a6, ROSE = 0xa8786a, DARK = 0x4c5668
+  const LINEN = 0xc2b594, OLD = 0xa39a84, BLUE = 0x7f98a6, ROSE = 0xa8786a, DARK = 0x4c5668
   // In front of the second of the crew.
   hang(-4.95, 2.96, 15.03, 1.85, 2.45, LINEN)
   hang(-3.55, 2.96, 15.0, .72, .86, BLUE, { cut: 'shirt' })
@@ -209,6 +322,14 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   hang(-5.45, 2.92, 16.76, .8, 1.3, DARK, { cut: 'trousers', yaw: slant })
   hang(-4.75, 2.9, 16.48, .62, .72, LINEN, { cut: 'shirt', yaw: slant })
 
+  const across = Math.PI/2
+  hang(-24.55, 3.0, 14.75, 1.5, 2.3, LINEN, { yaw: across })
+  hang(-24.55, 2.96, 16.2, .9, .9, BLUE, { cut: 'shirt', yaw: across })
+  hang(-24.55, 2.96, 17.45, 1.25, 1.9, OLD, { yaw: across })
+
+  stitch(sheets.filter(m => !m.userData.far))
+  stitch(sheets.filter(m => m.userData.far))
+
   // ---- Water still running off the hems. ----
   const hems = [[-4.95, .55, 15.03, 1.7], [-1.95, .52, 13.4, 1.6], [.62, .74, 13.4, 1.1], [-6.9, .9, 13.4, 1]]
   const drops = new T.InstancedMesh(new T.OctahedronGeometry(1).scale(.008, .034, .008), new T.MeshBasicMaterial({ color: 0x9a8a6e }), 40)
@@ -225,9 +346,10 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
 
   // ---- The gull, on the near bollard. It looks about. ----
   const gull = new T.Group(), head = new T.Group()
-  const feather = colour => new T.MeshStandardMaterial({ color: colour, roughness: .8 })
-  const white = feather(0xc9c6bc), grey = feather(0x6a7078), black = feather(0x17181a), horn = feather(0xc08a30)
-  const part = (to, material, geometry) => { const m = new T.Mesh(geometry, material); to.add(m); return m }
+  const white = 0xc9c6bc, grey = 0x6a7078, black = 0x17181a, horn = 0xc08a30
+  const feathers = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), tone = new T.Color()
+  const bits = new Map([[gull, []], [head, []]])
+  const part = (to, colour, geometry) => bits.get(to).push([geometry.index ? geometry.toNonIndexed() : geometry, colour])
   part(gull, white, new T.SphereGeometry(.11, 14, 10).scale(.85, .9, 1.55).translate(0, .2, 0))
   for (const s of [-1, 1]) {
     part(gull, grey, new T.SphereGeometry(.09, 10, 8).scale(.32, .72, 1.75).rotateX(.14).translate(s*.082, .22, -.05))
@@ -239,6 +361,21 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   part(head, white, new T.CylinderGeometry(.042, .065, .11, 10).rotateX(.4).translate(0, .03, .01))
   part(head, white, new T.SphereGeometry(.055, 12, 9).scale(.95, .95, 1.15).translate(0, .085, .045))
   part(head, horn, new T.ConeGeometry(.018, .08, 6).rotateX(1.68).translate(0, .07, .135))
+  for (const [to, list] of bits) {
+    const whole = new T.BufferGeometry()
+    for (const name of ['position', 'normal', 'color']) {
+      const data = []
+      for (const [g, colour] of list) {
+        tone.set(colour)
+        for (let i = 0; i < g.attributes.position.count; i++) {
+          if (name === 'color') data.push(tone.r, tone.g, tone.b)
+          else data.push(g.attributes[name].getX(i), g.attributes[name].getY(i), g.attributes[name].getZ(i))
+        }
+      }
+      whole.setAttribute(name, new T.Float32BufferAttribute(data, 3))
+    }
+    to.add(new T.Mesh(whole, feathers))
+  }
   head.position.set(0, .23, .12)
   gull.add(head)
   gull.position.set(-3.9, .61, 17.1)
@@ -266,6 +403,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   const q = new T.Matrix4()
   return {
     frame(dt, time, state) {
+      stand(time)
       const wind = uniforms.wind.value
       fall.forEach(([x, y, z, phase, every], i) => {
         const t = ((time + phase) % every)/.42

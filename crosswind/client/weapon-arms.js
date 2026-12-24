@@ -156,7 +156,9 @@ export function createPose(arm, { knuckle, forward, palm, thumb, touch = null, c
       let best = Infinity
       // The outer fingers may also lean in toward the others, or they pass under the stock and
       // stand out beyond it.
-      for (let lean = f ? -27 : 0; lean <= (f ? 27 : 0); lean += 9) for (let a = 4; a <= 84; a += 8) for (let b = 6; b <= 102; b += 8) {
+      // the little finger has the least to hold: it may curl and lean further to find the gun
+      const [wide, deep, hooked] = f === 3 ? [36, 92, 110] : f ? [27, 84, 102] : [0, 84, 102]
+      for (let lean = -wide; lean <= wide; lean += 9) for (let a = 4; a <= deep; a += 8) for (let b = 6; b <= hooked; b += 8) {
         const trial = [a, b, b * 0.7]
         const points = solve(trial, lean)
         // the tip is what shows: it counts twice, and the middle of the last joint with it
@@ -263,7 +265,7 @@ export function createArms(kind, parent) {
     arm.mesh = mesh
     arm.holder = holder
     // Low enough that the sleeve's open end stays under the frame at the longest reach.
-    arm.shoulder = side === 'R' ? V(0.21, -0.46, 0.02) : V(-0.27, -0.62, -0.02)
+    arm.shoulder = side === 'R' ? V(0.21, -0.46, 0.02) : V(-0.27, -0.7, -0.02)
     arm.pole = V(side === 'R' ? 0.75 : -0.75, -0.85, 0.15)
     holder.add(armband(arm, kind))
     sides[side] = arm

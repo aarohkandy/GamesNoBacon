@@ -371,6 +371,51 @@ function rainWindow(kit, batch, group, time) {
 
 // Her office's back wall: floor to ceiling glass, and nine metres down the city she drowned.
 const GLASS0 = -3.4, GLASS1 = 1.8, TOWN = -12;
+// The city again, in every dark surface: the glazed walls behind whoever faces her, and the desk top.
+function echo(kit, batch, group) {
+  const map = kit.own(L.canvasTexture(512, 384, (g, w, h) => {
+    const s = rng(77);
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    const dot = (x, y, r, c, a) => {
+      const soft = g.createRadialGradient(x, y, 0, x, y, r * 3);
+      soft.addColorStop(0, `rgba(${c},${a})`); soft.addColorStop(.3, `rgba(${c},${a * .5})`); soft.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = soft; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+    };
+    // house windows in blocks, then the street lamps running away between them
+    for (let i = 0; i < 46; i++) {
+      const bx = s() * w, by = h * (.3 + s() * .6), tall = 2 + s() * 4 | 0;
+      g.fillStyle = 'rgba(30,48,60,.35)'; g.fillRect(bx - 6, by - 8, 34, tall * 11 + 10);
+      for (let c = 0; c < 4; c++) for (let row = 0; row < tall; row++) if (s() < .3) dot(bx + c * 7, by + row * 11, 1.6, '255,176,84', .5 + s() * .4);
+    }
+    for (let street = 0; street < 5; street++) {
+      const x0 = w * (.1 + .2 * street) + s() * 30, x1 = w / 2 + (s() - .5) * 90;
+      for (let i = 0; i < 16; i++) { const k = i / 16; dot(x0 + (x1 - x0) * k + s() * 4, h * (.95 - .55 * Math.sqrt(k)), 2.6 - 1.8 * k, '255,190,100', .9); }
+    }
+    for (let i = 0; i < 70; i++) { // rain on the pane
+      const x = s() * w, y = s() * h, len = 8 + s() * 40;
+      g.strokeStyle = 'rgba(120,150,170,.14)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y + len); g.stroke();
+    }
+  }));
+  const pane = kit.std('echoGlass', { color: 0x04070a, roughness: .08, metalness: .2, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .8 });
+  const glaze = (width, high, p, turn) => {
+    batch.add('echoGlass', new T.PlaneGeometry(width, high), { p, r: [0, turn, 0], keepUV: true });
+    const n = Math.round(width / .7);
+    const at = (u, y) => [p[0] + Math.cos(turn) * u + Math.sin(turn) * .012, y, p[2] - Math.sin(turn) * u + Math.cos(turn) * .012];
+    for (let i = 0; i <= n; i++) batch.add('iron', box(.05, high, .03), { p: at((i / n - .5) * width, p[1]), r: [0, turn, 0] });
+    for (const y of [p[1] - high / 2, p[1] + high * .22, p[1] + high / 2]) batch.add('iron', box(width, .045, .03), { p: at(0, y), r: [0, turn, 0] });
+  };
+  glaze(2.8, 1.9, [-2.95, 2.06, Z1 - .007], PI);
+  glaze(2.7, 1.9, [1.15, 2.06, Z1 - .007], PI);
+  glaze(3.4, 1.9, [X0 + .007, 2.06, -.5], PI / 2);
+  // the desk top gives the window back: under the papers, strongest toward her
+  const shine = new T.Mesh(kit.own(new T.PlaneGeometry(1.64, .76)), kit.own(new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .32 })));
+  shine.rotation.x = -PI / 2;
+  shine.position.set(0, DESK - .0012, 0);
+  shine.raycast = () => {};
+  group.add(shine);
+  return { pane, shine };
+}
+
 function windowWall(kit, batch, group, time, fog) {
   const w = GLASS1 - GLASS0, x = (GLASS0 + GLASS1) / 2;
   for (let i = 0; i <= 4; i++) batch.add('iron', box(.07, H, .11), { p: [GLASS0 + i * w / 4, H / 2, Z0 - .05] });
@@ -405,6 +450,7 @@ function windowWall(kit, batch, group, time, fog) {
   glass.raycast = () => {};
   group.add(glass);
 
+  const echoed = echo(kit, batch, group);
   kit.std('pot', { color: 0x664032, roughness: .85 });
   const far = L.createBatch(kit);
   const roofs = rng(12);
@@ -439,6 +485,8 @@ function windowWall(kit, batch, group, time, fog) {
     glass,
     sky(when) {
       const [air, low, high, lit] = SKY[when] ?? SKY.night;
+      echoed.pane.emissiveIntensity = when === 'day' ? .1 : .8;
+      echoed.shine.material.opacity = when === 'day' ? .06 : .32;
       fog.color.set(air);
       dome.material.uniforms.low.value.set(low);
       dome.material.uniforms.high.value.set(high);
@@ -493,6 +541,12 @@ function desk(kit, batch, group, r, lamp, black) {
   spot.shadow.radius = 2;
   group.add(spot, spot.target);
   lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6, day: .7 });
+  if (black) { // light through the green shade: an edge on whatever stands by the lamp
+    const green = new T.PointLight(0x5fe096, .55, 2.4, 2);
+    green.position.set(lx + .02, DESK + .48, lz + .06);
+    group.add(green);
+    lamp({ p: [lx, DESK + .48, lz], light: green, power: .2, day: 0 });
+  }
   // The same lamp off the papers: warm from below, on the visitor and on whoever leans in.
   const bounce = new T.PointLight(0xffd090, black ? .9 : 2, black ? 3 : 4.5, 2);
   // in her office it sits under the shade on her side, so one cheek and the chin are always drawn

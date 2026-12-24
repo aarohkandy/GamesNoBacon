@@ -96,7 +96,10 @@ export function atlasTexture() {
 const dice = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
 const solidAt = (boxes, x, z, pad = .5, ceiling = 3) => boxes.some(b => b.y < ceiling && b.y + b.h > .2 && Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad)
 
-/** Points on the open ground: { x, y, z }, clear of every solid by `pad` metres. */
+/**
+ * Points on the open ground: { x, y, z }, clear of every solid by `pad` metres.
+ * @param {{ boxes?: any[], ground?: (x: number, z: number) => number, count: number, seed?: number, reach?: number, west?: number, pad?: number }} options
+ */
 export function groundSpots({ boxes = [], ground = () => 0, count, seed = 5, reach = 34.5, west = -reach, pad = .5 }) {
   const random = dice(seed), out = []
   for (let tries = 0; out.length < count && tries < count * 20; tries++) {

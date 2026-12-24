@@ -17,6 +17,32 @@ const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
 // Height and length of each model as exported: the tram's pole stands above its roof.
 const shapes = { lorry: [0.759, 0.868, 1.95], tram: [0.447, 0.636, 2] }
 
+// The canopy came as deeply ribbed sheet, which raking lamplight turns into black and white bars. Pressed
+// flat and given the cab roof's canvas, it is a wet tarpaulin.
+function canvasCanopy(lorry) {
+  let cloth, cover
+  lorry.traverse(o => {
+    if (!(o instanceof T.Mesh)) return
+    if (o.material.name === 'Material_40') cloth = o
+    if (o.material.name === 'Material_45') cover = o
+  })
+  if (!cloth || !cover) return
+  const geometry = cover.geometry.clone(), at = geometry.getAttribute('position')
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i)
+    if (Math.abs(x) > .25) at.setX(i, Math.sign(x) * .35)
+    if (at.getZ(i) < -.92) at.setZ(i, -.96)
+  }
+  geometry.computeVertexNormals()
+  const material = cloth.material.clone()
+  material.name = 'Lorry canopy'
+  // The canvas fills the lower left of its sheet; stay inside it.
+  for (const key of ['map', 'normalMap']) if (material[key]) (material[key] = material[key].clone()).repeat.set(.76, .8)
+  material.color.setRGB(1.35, 1.3, 1.05)
+  cover.geometry = geometry
+  cover.material = material
+}
+
 function stand(parent, source, v) {
   const [width, height, length] = shapes[source.name]
   const sideways = Math.abs(Math.sin(v.yaw)) > .55
@@ -157,6 +183,7 @@ export function buildWrecks(scene, quality = 'medium') {
   frame.name='Rigid track frame'
   attachContacts(carriage,[tram])
   if (live) alsoWait(streetModel().then(gltf => {
+    canvasCanopy(gltf.scene.getObjectByName('lorry'))
     for (const v of road) if (v.kind === 'van') stand(group, gltf.scene.getObjectByName('lorry'), v)
     for (const part of [body, frame]) {
       for (const mesh of [...part.children]) {

@@ -234,6 +234,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const key = spot(0xffbd82, true), rim = spot(0x8db6dd, false);
       const flame = new T.PointLight(0xffbc7c, 0, 4, 2);
       scene.add(flame);
+      // two lamps that never leave, for whichever lanterns are showing (carryWicks)
+      const wicks = [0, 1].map(() => new T.PointLight(0xff8628, 0, 1.95, 2));
+      scene.add(...wicks);
       const floor = data.walk?.floorY ?? 0;
       const anchor = id => {
         const a = data.anchors[id] ?? Object.values(data.anchors)[0];
@@ -251,7 +254,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         props.bag.visible = name !== 'wheelhouse';
         scene.add(props.group);
       }
-      const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
+      const set = {name, data, scene, key, rim, flame, wicks, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean || data.oneShadow) key.castShadow = false; // the set's own lamp is the one caster
       await equip(set, {renderer, quality});
@@ -319,7 +322,24 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (set.look) set.look.group.visible = on;
     set.flame.visible = on;
   }
+  /** A lantern coming into someone's hand must not change how many lights a set has: three would build every program
+      in it again, mid-scene. A lantern's own light is put where no camera counts it, and the set's two spare lamps
+      do its work. Call before every draw of a set, and before compiling one. */
+  function carryWicks(set) {
+    let n = 0;
+    set.scene.traverseVisible(o => {
+      if (!o.isLight || o.name !== 'Wick light') return;
+      o.layers.set(31);
+      const lamp = set.wicks[n++];
+      if (!lamp) return;
+      o.getWorldPosition(lamp.position);
+      lamp.color.copy(o.color);
+      lamp.intensity = o.intensity; lamp.distance = o.distance; lamp.decay = o.decay;
+    });
+    for (; n < set.wicks.length; n++) set.wicks[n].intensity = 0;
+  }
   async function compile(set) {
+    carryWicks(set);
     if (!set.data.lean) return ready(renderer, set.scene, camera);
     for (const on of [false, true]) await ready(renderer, set.scene, camera, () => { lamps(set, on); return () => lamps(set); });
   }
@@ -356,12 +376,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       for (const on of set.data.lean ? [true, false] : [false]) {
         if (set.data.lean) lamps(set, on);
+        carryWicks(set);
         lens.render(set.scene, warmer, null, null, 0);
       }
       for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }
       if (set.data.lean) lamps(set);
       // drawn over in the same task, so only the current set is ever seen (behind a cover nobody looks)
-      if (current && !host.querySelector(':scope > .world-loading.cover:not(.held)')) lens.render(current.scene, camera, null, null, 0);
+      if (current && !host.querySelector(':scope > .world-loading.cover:not(.held)')) (carryWicks(current), lens.render(current.scene, camera, null, null, 0));
       await nextFrame();
       const took = performance.now() - began;
       size = took < 24 ? size * 2 : took > 40 ? Math.max(1, size >> 1) : size;
@@ -672,6 +693,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
     if (set.data.lean) lamps(set);
+    carryWicks(set);
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }

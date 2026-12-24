@@ -6,7 +6,7 @@ const LAMP = [7.3, .14, -4.86], WALL = -6.64
 
 export const mood = {
   word: 'hush', map: 'cape',
-  lamps: [[LAMP[0], .7, LAMP[2] + .25, .35, 3.5, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST]],
+  lamps: [[LAMP[0], .7, LAMP[2] + .25, .35, 3.5, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST], [2.3, .55, -11.7, .55, 4.5, 0xffa648]],
   key: { at: [LAMP[0] - .2, 1.05, LAMP[2] + .9], colour: 0xffa648, power: 3.5, woken: 0xffc084 },
   spot: { at: [LAMP[0], .2, LAMP[2]], to: [LAMP[0] + .1, 1.15, WALL], colour: HONEY, intensity: 36, angle: 1.27, penumbra: .35, distance: 16, decay: 1.4 },
   // The work lamps are off so that nobody wakes.
@@ -78,8 +78,8 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
     const [hx, hy] = kind === 'sit' ? [-.32, .98] : kind === 'curl' ? [-.56, .17] : [-.82, .17]
     const head = []
     const part = (g, tint) => head.push([g.translate(0, 0, 0), tint])
-    part(new T.SphereGeometry(.112, 20, 16).scale(1.05, 1, .94), skin)
-    part(new T.SphereGeometry(.122, 20, 14, 0, Math.PI*2, 0, Math.PI*.58).rotateZ(kind === 'sit' ? .5 : 1.2).rotateX(-.35), hair)
+    part(new T.SphereGeometry(.128, 22, 16).scale(1.05, 1, .94), skin)
+    part(new T.SphereGeometry(.14, 22, 14, 0, Math.PI*2, 0, Math.PI*.58).rotateZ(kind === 'sit' ? .5 : 1.2).rotateX(-.35), hair)
     part(new T.SphereGeometry(.02, 8, 6).scale(1, 1.5, .9).translate(kind === 'sit' ? .02 : .035, -.005, .103), skin)
     for (const s of [-1, 1]) {
       // Shut eyes and the brow over them.
@@ -99,7 +99,8 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
       group.add(holder)
     } else for (const [g, tint] of head) add('skin', place(g.translate(hx, hy, 0)), tint)
     if (kind === 'sit') {
-      // A scarf, and the duffel at the back.
+      // A hood pulled up, a scarf, and the duffel at the back.
+      add('wool', place(new T.SphereGeometry(.17, 20, 14, 0, Math.PI*2, 0, Math.PI*.62).rotateX(-.75).rotateZ(.2).translate(hx - .02, hy + .012, -.02)), BANDS[i % BANDS.length][0])
       add('wool', place(new T.TorusGeometry(.1, .045, 8, 16).rotateX(Math.PI/2).translate(hx, hy - .11, 0)), 0x7a3a2a)
       add('wool', place(new T.CapsuleGeometry(.24, .42, 6, 14).rotateZ(.25).translate(-.68, .4, 0)), 0x4c5040)
     } else {
@@ -112,13 +113,16 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
   // The row under the lantern: their shadows are the hills.
   sleeper(0, 7.02, -5.52, 0, 'side')
   sleeper(1, 8.3, -5.62, -.12, 'sit', .95)
-  sleeper(2, 6.12, -5.42, .18, 'curl', .85)
+  sleeper(2, 5.3, -5.5, .18, 'curl', .85)
   // The rest round it, further off.
-  sleeper(3, 4.55, -6.0, .25, 'back')
+  sleeper(3, 3.75, -6.15, .2, 'back')
   sleeper(4, 8.6, -3.5, 1.5, 'side')
   sleeper(5, 6.75, -1.9, -2.75, 'back', .95)
   sleeper(6, 7.6, -.2, 3.0, 'curl')
   sleeper(7, -.2, -6.5, .05, 'back')
+  // Two more along the walls of the passage, clear of the way through.
+  sleeper(8, 2.5, -10.4, 1.55, 'side', .95)
+  sleeper(9, -3.0, -12.1, -1.62, 'curl')
 
   const hessian = new T.TextureLoader && typeof document !== 'undefined' && document.createElementNS ? new T.TextureLoader().load('/textures/hessian_n.jpg') : null
   if (hessian) {
@@ -151,7 +155,7 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
   })
 
   // ---- The windbreak: sailcloth lashed to the deckhouse, patched, hanging in its own folds. ----
-  const wind = sheet({ at: [7.4, 3.5, WALL], width: 6.8, height: 3.48, colour: 0xb4a284, sag: .09, folds: .03, sway: .012, through: 0 })
+  const wind = sheet({ at: [7.4, 3.5, WALL], width: 6.8, height: 3.48, colour: 0xa89474, sag: .15, folds: .016, sway: .012, through: 0 })
   // kit.sheet's shader names a variable `cast`, a reserved word: without this the cloth is not drawn at all.
   const own = /** @type {any} */ (wind.material), before = own.onBeforeCompile, key = own.customProgramCacheKey()
   own.onBeforeCompile = (shader, renderer) => {
@@ -159,6 +163,12 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
     shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b/g, 'castBy')
   }
   own.customProgramCacheKey = () => key + '-deck'
+  // Old repairs, sewn on by hand, and the seams between the bolts of cloth.
+  for (const [x, y, w, h, turn] of [[5.0, 2.4, .5, .42, .06], [6.35, .9, .34, .3, -.1], [9.5, 2.75, .62, .36, .03], [10.1, 1.2, .28, .44, .12], [8.05, 3.05, .3, .22, -.05]]) {
+    add('wool', new T.BoxGeometry(w, h, .012).rotateZ(turn).translate(x, y, WALL + .075), [0x66563e, 0x5a4e3e, 0x72603f][Math.floor(rand()*3)])
+    for (const [dx, dy, long, up] of [[0, h/2, w, 0], [0, -h/2, w, 0], [-w/2, 0, h, 1], [w/2, 0, h, 1]])
+      for (let k = -long/2 + .03; k < long/2; k += .055) add('skin', new T.BoxGeometry(up ? .03 : .008, up ? .008 : .03, .006).translate(dx + (up ? 0 : k), dy + (up ? k : 0), 0).rotateZ(turn).translate(x, y, WALL + .085), 0x2a1c12)
+  }
   rod('steel', [3.9, 3.52, WALL - .03], [10.95, 3.52, WALL - .03], .045, 0x6a6258, 8)
   for (let x = 4.05; x < 10.9; x += .62) {
     add('skin', new T.TorusGeometry(.05, .011, 6, 10).translate(x, 3.49, WALL + .02), 0x6a5a44)
@@ -191,13 +201,20 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
   // Flight deck: the landing ring and its H, worn but still there, and the windsock over the sleepers.
   {
     const x = 2.6, z = -1.3
-    const worn = hex => new T.Color(hex).multiplyScalar(.07 + .3*rand()*rand())
-    for (let i = 0; i < 44; i++) if (i % 11 !== 6) for (let k = 0; k < 12; k++) if (rand() > .34) add('paint', new T.RingGeometry(3.05 + .118*(k % 3), 3.05 + .118*(k % 3) + .1 + rand()*.02, 2, 1,
-      (i + .24*Math.floor(k/3))*Math.PI/22, Math.PI/22*(.18 + .08*rand())).rotateX(-Math.PI/2).translate(x, .012, z), worn(0xc49a30))
+    const worn = hex => new T.Color(hex).multiplyScalar(.09 + .05*rand())
+    for (let a = 0; a < Math.PI*2;) {
+      const run = .03 + rand()*.16
+      if (rand() > .12) add('paint', new T.RingGeometry(3.08 + rand()*.02, 3.34 + rand()*.02, 3, 1, a, run + .002).rotateX(-Math.PI/2).translate(x, .011, z), worn(0xb89038))
+      a += run + (rand() < .08 ? rand()*.12 : 0)
+    }
     for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) {
-      const nx = Math.round(w/.07), nz = Math.round(d/.07)
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (rand() > .3) add('paint', new T.PlaneGeometry(w/nx*(.7 + rand()*.5), d/nz*(.7 + rand()*.5))
-        .rotateX(-Math.PI/2).translate(x + dx - w/2 + w/nx*(i + .5), .013, z - d/2 + d/nz*(j + .5)), worn(0xb8b4a4))
+      const along = d > w, long = along ? d : w, thin = (along ? w : d)/10
+      for (let i = 0; i < 10; i++) for (let u = 0; u < long;) {
+        const run = Math.min(long - u, .06 + rand()*rand()*1.1)
+        if (rand() > (i === 0 || i === 9 ? .5 : .1)) add('paint', new T.PlaneGeometry(along ? thin : run, along ? run : thin).rotateX(-Math.PI/2)
+          .translate(x + dx + (along ? -w/2 + thin*(i + .5) : -w/2 + u + run/2), .012 + i*.00005, z + (along ? -d/2 + u + run/2 : -d/2 + thin*(i + .5))), worn(0xb0aea4))
+        u += run + rand()*rand()*.14
+      }
     }
     const foot = [7.6, 0, -6.9], head = [7.6, 4.5, -6.9]
     rod('steel', foot, head, .06, 0xd8d4c4, 8)
@@ -224,6 +241,17 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
       // It must not stand in its own light.
       if (mesh.isMesh) { mesh.visible = !/glass/.test(mesh.material.name); mesh.castShadow = false }
     })
+    root.add(lantern)
+  })
+
+  // The second light: a lamp left burning in the passage.
+  const second = flame.clone()
+  second.position.set(2.42, .2, -11.75)
+  group.add(second)
+  card({ at: [2.42, .22, -11.7], size: [.6, .6], colour: [1.1, .5, .12], alpha: .42, additive: true, face: true })
+  load('/props/wooden_lantern_01.glb', { lit: false }).then(lantern => {
+    lantern.position.set(2.42, 0, -11.75)
+    lantern.traverse(node => { const mesh = /** @type {any} */ (node); if (mesh.isMesh) mesh.visible = !/glass/.test(mesh.material.name) })
     root.add(lantern)
   })
 

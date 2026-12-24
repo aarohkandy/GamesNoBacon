@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { createHand } from './film/hand.js';
+import { ready } from './film/ready.js';
 
 // The bell: her two hands on the wet rope, full frame, one bare bulb from the upper left.
 // The market stays behind, soft and dark (objects.css). `pulled` is 0..1.
@@ -89,8 +90,11 @@ export function mountBellRope(root, pulled) {
       h.root.visible = true;
       h.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     }
-    width = 0;
-  }).catch(error => console.warn('Afterlight bell hands unavailable', error));
+  }).catch(error => console.warn('Afterlight bell hands unavailable', error))
+    // programs are linked before the first draw; until then the market shows through the empty canvas
+    .then(() => closed || ready(renderer, scene, camera, null, null))
+    .then(() => { if (!closed) frame = requestAnimationFrame(draw); })
+    .catch(error => console.warn('Afterlight bell hands', error));
 
   function place() {
     // the rope hangs where the loop the player drags is (48.5% across)
@@ -129,7 +133,6 @@ export function mountBellRope(root, pulled) {
     renderer.render(scene, camera);
     canvas.dataset.ready = String(hands.length === 2);
   }
-  frame = requestAnimationFrame(draw);
 
   return () => {
     if (closed) return;

@@ -31,7 +31,7 @@ function mattress() {
   return mergeGeometries(parts);
 }
 
-export async function createCrowd(kit, group, { count, models, path, shade = 1 }) {
+export async function createCrowd(kit, group, { count, models, path }) {
   const people = [];
   const cloth = kit.pbr('bundle', 'hessian_230', .4, { color: 0x6a5c4a, roughness: 1 });
   const roll = kit.own(mattress());
@@ -43,7 +43,6 @@ export async function createCrowd(kit, group, { count, models, path, shade = 1 }
       root.add(actor.root);
       actor.place(new T.Vector3(), 0);
       actor.update(.001, { still: true });
-      if (shade !== 1) actor.root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) m.color?.multiplyScalar(shade); });
       const small = i % 5 === 3;
       root.scale.setScalar(small ? .66 : .96 + (i % 3) * .03);
       if (i % 3 === 0) {

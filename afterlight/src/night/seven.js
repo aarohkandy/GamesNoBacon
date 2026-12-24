@@ -231,7 +231,7 @@ async function kitchen(ctx, {element, fade, undo}) {
     } else if (name === 'stand') { // his shadow gets up the wall behind him
       ctx.cam(V(.34, 1.02, .82), V(-1.55, 1.34, -.72), 40);
       ctx.cam(V(.2, 1.02, .66), V(-1.55, 1.46, -.72), 38, secs || 8);
-      want.from = V(-.2, .5, -.3); want.at.set(-2.1, 1.45, -.75); want.key = 9; want.glow = .28;
+      want.from = V(-.25, .5, .12); want.at.set(-2.1, 1.45, -.75); want.key = 9; want.glow = .28;
     }
     if (want.from) light.from.copy(want.from);
     else light.from.copy(glass);

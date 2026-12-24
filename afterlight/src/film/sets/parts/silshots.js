@@ -1,7 +1,6 @@
 // Sil on the foredeck is never a lit face to camera. Any picture that would show hers from the front,
-// near enough to read skin and hair, is replaced by one the plan allows: her eyes over a jar lamp
-// with leaves across a third of the frame, her profile against a lamp, or both their backs under the
-// fruit trees. Called by camera.js on every cut on this set.
+// near enough to read skin and hair, is replaced by one the plan allows: her eyes over a jar lamp,
+// her profile against a lamp, or both their backs with the city past them. Called by camera.js on every cut on this set.
 import * as T from 'three';
 import { inFrame } from '../../framing.js';
 
@@ -34,10 +33,8 @@ export function keepSil(set, next) {
     pos = head.clone().addScaledVector(out, 1.9).addScaledVector(UP, .03);
     target = head.clone().addScaledVector(UP, .015);
     fov = 10;
-    const right = out.clone().negate().cross(UP);
     screen({
-      jar: head.clone().addScaledVector(out, .36).addScaledVector(UP, -.135),
-      leaves: head.clone().addScaledVector(out, .8).addScaledVector(right, .15).addScaledVector(UP, .02),
+      jar: head.clone().addScaledVector(out, .36).addScaledVector(UP, -.135)
     });
     if (mara) mara.root.visible = false;
   } else if (hers || !mara?.root.visible || /cu|tight|choose|ots|insert|low/.test(next.kind)) {
@@ -47,10 +44,10 @@ export function keepSil(set, next) {
     pos = head.clone().addScaledVector(across, 2.1).addScaledVector(UP, .02);
     target = head.clone().addScaledVector(ahead, .06);
     fov = 13;
-    screen({ jar: head.clone().addScaledVector(across, -.55).addScaledVector(ahead, .2).addScaledVector(UP, -.04), leaves: null });
+    screen({ jar: head.clone().addScaledVector(across, -.55).addScaledVector(ahead, .2).addScaledVector(UP, -.04) });
     if (mara) mara.root.visible = false;
   } else {
-    // two backs under the trees, the drowned city past them
+    // two backs at the bow, the drowned city past them
     const mid = head.clone().add(mara.head(v())).multiplyScalar(.5);
     for (const who of [sil, mara]) who.root.rotation.y = Math.PI;
     pos = new T.Vector3(mid.x + .3, mid.y - .06, mid.z + 2.7);

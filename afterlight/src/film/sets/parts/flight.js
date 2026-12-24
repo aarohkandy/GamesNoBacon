@@ -1,9 +1,7 @@
 // The hill stairs seen from the market: one hard white flood at the stair head, the rain in its
 // beam, and the line of people climbing into it.
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from '../lib.js';
-import { createCrowd } from '../crowd.js';
 
 const COLD = 0xcfe0ff;
 
@@ -92,81 +90,4 @@ export function createFlight(kit, group, { head, aim, time }) {
   for (const o of [drum, face, post, beam, rain]) o.raycast = () => {};
   const parts = [lamp, fitting, beam, rain];
   return { lamp, show(on) { parts.forEach(o => { o.visible = on; }); } };
-}
-
-/** Twenty on the flight, two abreast and uneven, one step at a time toward the light. */
-export async function createClimbers(kit, group, models, { foot, run, rise, steps, count = 20, x = .25 }) {
-  const start = foot + .45, length = start - (foot - run * steps - .55), top = rise * steps;
-  const r = L.rng(77);
-  const lane = Array.from({ length: count }, (_, i) => ({
-    x: x + (i % 2 ? .48 : -.48) + (r() - .5) * .62,
-    s: (i + (r() - .5) * .7) / count * length,
-    speed: .17,
-  }));
-  const path = (i, t) => {
-    const who = lane[i];
-    const s = (who.s + t * who.speed) % length;
-    const z = start - s;
-    // the foot lifts onto a step, then the body follows
-    const n = Math.max(0, (foot - z) / run), k = Math.min(1, (n % 1) / .55);
-    const y = n <= 0 ? 0 : Math.min(top, rise * (Math.floor(n) + k * k * (3 - 2 * k)));
-    return [who.x + Math.sin(s * 1.7 + i) * .06, y, z, Math.PI + Math.sin(i * 7) * .12];
-  };
-  const crowd = await createCrowd(kit, group, { count, models, path, shade: .5 });
-  const lanterns = handLanterns(kit, group, Math.ceil(count / 3));
-  return {
-    at: path,
-    update(t) {
-      crowd.update(t);
-      lanterns.place(k => {
-        const i = k * 3 + 1, [px, py, pz] = path(i % count, t), side = i % 2 ? 1 : -1;
-        // held out from the hip, swinging a little behind the step
-        return [px + side * (.3 + Math.sin(t * 4.2 + i * 2) * .025), py + .82 + Math.sin(t * 8.4 + i) * .012, pz + Math.sin(t * 4.2 + i) * .05];
-      });
-    },
-  };
-}
-
-// Small lanterns that light nothing: a glowing body, iron caps and a soft card. The line of them is what climbs.
-function handLanterns(kit, group, count) {
-  const glow = kit.own(new T.MeshBasicMaterial({ color: new T.Color(1, .5, .16).multiplyScalar(5) }));
-  const iron = kit.own(new T.MeshBasicMaterial({ color: 0x0a0806 }));
-  const body = new T.InstancedMesh(kit.own(new T.SphereGeometry(.05, 10, 8).scale(1, 1.3, 1)), glow, count);
-  const caps = new T.InstancedMesh(kit.own(mergeGeometries([
-    new T.CylinderGeometry(.02, .055, .045, 8).translate(0, .075, 0),
-    new T.CylinderGeometry(.045, .035, .025, 8).translate(0, -.072, 0),
-    new T.CylinderGeometry(.004, .004, .14, 4).translate(0, .16, 0),
-  ])), iron, count);
-  const soft = kit.own(L.canvasTexture(64, 64, (g, w, h) => {
-    const fall = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    fall.addColorStop(0, 'rgba(255,255,255,.9)');
-    fall.addColorStop(.2, 'rgba(255,255,255,.3)');
-    fall.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = fall;
-    g.fillRect(0, 0, w, h);
-  }));
-  const at = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage);
-  const points = kit.own(new T.BufferGeometry());
-  points.setAttribute('position', at);
-  const halo = new T.Points(points, kit.own(new T.PointsMaterial({
-    map: soft, color: new T.Color(1, .46, .12), size: .5, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-  })));
-  for (const o of [body, caps, halo]) {
-    o.frustumCulled = false;
-    o.raycast = () => {};
-    group.add(o);
-  }
-  const m = new T.Matrix4();
-  return {
-    place(where) {
-      for (let k = 0; k < count; k++) {
-        const [x, y, z] = where(k);
-        m.makeTranslation(x, y, z);
-        body.setMatrixAt(k, m);
-        caps.setMatrixAt(k, m);
-        at.setXYZ(k, x, y, z);
-      }
-      body.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = at.needsUpdate = true;
-    },
-  };
 }

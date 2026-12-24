@@ -98,6 +98,7 @@ void main(){
   float dist = -mvPosition.z;
   a = shape.w*keep*smoothstep(1.2, 4. + shape.x*.45, dist);
   tone = look.rgb;
+  if (home.w > .5 && home.w < 1.5) tone *= .55 + 1.1*fract(seed*13.7);
   // your light goes through it: each bank flares as the front reaches it
   float hit = clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*(1. - smoothstep(burst.w*.75, max(burst.w, .01) + 1., distance(burstAt, p)));
   tone += normalize(burst.rgb + 1e-4)*hit*(home.w < 1.5 ? 1.5 : .3);
@@ -227,13 +228,13 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
   }
 
   // ---- the quay edge: a wet rail on the parapet, coils of rope, a lifebuoy ----
-  for (let px = -15; px <= 21; px += 1.8) rod('iron', [px, 1.14, -36.5], [px, 1.92, -36.5], .035, 0x1e2a2c, 6)
-  for (const [y, r] of [[1.92, .045], [1.54, .022]]) rod('iron', [-15, y, -36.5], [21, y, -36.5], r, 0x223032, 6)
+  for (let px = -15; px <= 21; px += 1.8) rod('iron', [px, 1.14, -36.9], [px, 1.92, -36.9], .035, 0x1e2a2c, 6)
+  for (const [y, r] of [[1.92, .045], [1.54, .022]]) rod('iron', [-15, y, -36.9], [21, y, -36.9], r, 0x223032, 6)
   for (const [px, turns] of [[-10.6, 4], [-2.2, 3], [6.8, 5], [13.4, 3]]) {
     for (let i = 0; i < turns; i++) add('trim', new T.TorusGeometry(.25 - i*.012, .033, 6, 20).rotateX(Math.PI/2).translate(px + (rand() - .5)*.06, 1.2 + i*.05, -36.42 + (rand() - .5)*.05), 0x6a5c44)
     rod('trim', [px + .24, 1.2, -36.4], [px + .4, .55, -35.98], .025, 0x6a5c44, 5)
   }
-  load('/props/lifebuoy.glb').then(o => { o.position.set(-6.6, 1.55, -36.42); group.add(o) })
+  load('/props/lifebuoy.glb').then(o => { o.position.set(-6.6, 1.55, -36.84); group.add(o) })
   // The water past the parapet, black and slack.
   box('glass', 4, -.32, -54, 68, .2, 33.6, 0x2c464e)
 
@@ -370,23 +371,22 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       p.needsUpdate = false
     }
   }
-  const bowLamp = card({ at: [0, 0, 0], size: [.42, .5], colour: [10, 7, 3], additive: true, face: true })
-  const bowHalo = card({ at: [0, 0, 0], size: [6, 6], colour: [1, .62, .26], additive: true, face: true, alpha: .6 })
-  boat.add(weld([[tube([-.9, 5.3, 0], [-.9, 6.05, 0], .04), 0x161c1c], [new T.ConeGeometry(.2, .18, 8).translate(-.9, 6.42, 0), 0x161c1c]], sea(.4, 1, lantern, beat), 'Boat lamp post'), bowLamp, bowHalo)
-  bowLamp.position.set(-.9, 6.18, 0)
+  const bowLamp = card({ at: [0, 0, 0], size: [.8, .95], colour: [14, 9, 3.6], additive: true, face: true })
+  const bowHalo = card({ at: [0, 0, 0], size: [8, 8], colour: [1.5, .9, .36], additive: true, face: true, alpha: .6 })
+  boat.add(weld([[tube([-2, 4.8, 0], [-2, 6.25, 0], .05), 0x161c1c], [new T.ConeGeometry(.24, .2, 8).translate(-2, 6.72, 0), 0x161c1c]], sea(.4, 1, lantern, beat), 'Boat lamp post'), bowLamp, bowHalo)
+  bowLamp.position.set(-2, 6.45, 0)
   bowHalo.position.copy(bowLamp.position)
 
   // From where you stand at the last stop, she comes down this line.
   const FROM = [4, -28], LINE = [-.16, -.987]
-  let distance = 60, asked = null
+  let asked = null
   function place(d, time) {
-    distance = d
     boat.visible = d < 59.5
     boat.position.set(FROM[0] + LINE[0]*d, Math.sin(time*.9)*.07, FROM[1] + LINE[1]*d)
     // her nose to the quay, turned a little so the whole side shows
     boat.rotation.set(Math.sin(time*.7)*.018, Math.atan2(LINE[0], LINE[1]) - Math.PI/2 + .42, Math.sin(time*.53)*.012, 'YXZ')
     boat.updateMatrixWorld()
-    lantern.value.set(-.9, 6.18, 0).applyMatrix4(boat.matrixWorld)
+    lantern.value.set(-2, 6.45, 0).applyMatrix4(boat.matrixWorld)
   }
   /** The bow of the Patience, this far out (60 m hidden in the fog, 12 m alongside); null gives it back to the story. */
   const come = d => { asked = d === null || d === undefined ? null : Math.max(12, Math.min(60, d)); if (asked !== null) place(asked, 0) }
@@ -403,12 +403,12 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     const puffs = (n, make) => { for (let i = 0; i < n; i++) { const [h, s, l] = make(i); home.push(...h); shape.push(...s); look.push(...l) } }
     const pale = k => [.15*k, .245*k, .25*k]
     // banks across the walk, drifting east to west
-    puffs(26, i => [[-24 + rand()*44, .5 + rand()*1.3, -19 - rand()*17, 0], [5 + rand()*4, 1.7 + rand()*1.6, 0, .15 + rand()*.13], [...pale(.95 + rand()*.55), rand()]])
+    puffs(26, () => [[-24 + rand()*44, .5 + rand()*1.3, -19 - rand()*17, 0], [5 + rand()*4, 1.7 + rand()*1.6, 0, .15 + rand()*.13], [...pale(.95 + rand()*.55), rand()]])
     // over the water, taller and thicker
-    puffs(20, i => [[-22 + rand()*42, .6 + rand()*3, -47 - rand()*12, 0], [8 + rand()*6, 3 + rand()*2.5, 0, .2 + rand()*.15], [...pale(1 + rand()*.6), rand()]])
+    puffs(20, () => [[-22 + rand()*42, .6 + rand()*3, -47 - rand()*12, 0], [8 + rand()*6, 3 + rand()*2.5, 0, .2 + rand()*.15], [...pale(1 + rand()*.6), rand()]])
     // the pale patch behind the crew, where the light from the harbour gets in
     puffs(3, i => [[3.5 + i*2.5, 2.6 + i*.7, -24 - i*3.5, 2], [13, 6.5, 0, .2], [.34, .5, .5, rand()]])
-    puffs(3, i => [[-3 + i*7, 3, -40, 2], [12, 6, 0, .22], [.3, .45, .46, rand()]])
+    puffs(3, n => [[-3 + n*7, 3, -40, 2], [12, 6, 0, .22], [.3, .45, .46, rand()]])
     // steam shouldering out of the door, orange where the room lights it
     puffs(34, i => [[x + (rand() - .5)*1.5, .4 + rand()*1.4, face - .5, 1], [1.7 + rand()*1.2, 1.8 + rand(), 2.8 + rand()*2, .5 + rand()*.25], [.8, .24 + rand()*.07, .045, i/34 + rand()*.02]])
     puffs(10, i => [[x + (rand() - .5)*1.6, 1.8 + rand(), face - .9, 1], [2.8, 2.5, 4.2, .34], [.6, .3, .12, i/10]])
@@ -418,7 +418,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     const geometry = new T.InstancedBufferGeometry(), quad = new T.PlaneGeometry(1, 1)
     geometry.setIndex(quad.index)
     geometry.setAttribute('position', quad.getAttribute('position'))
-    for (const [key, list] of [['home', home], ['shape', shape], ['look', look]]) geometry.setAttribute(key, new T.InstancedBufferAttribute(new Float32Array(list), 4))
+    for (const [i, list] of [home, shape, look].entries()) geometry.setAttribute(['home', 'shape', 'look'][i], new T.InstancedBufferAttribute(new Float32Array(list), 4))
     geometry.instanceCount = home.length/4
     const banks = new T.Mesh(geometry, new T.ShaderMaterial({
       uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt },
@@ -462,7 +462,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
         h.mesh.position.set(from.x + way.x*reach, 1.55 + age*.12, from.z + way.z*reach)
         h.mesh.scale.setScalar((i ? 3.4 : 7) + age*(i ? 1.6 : 4))
         h.mesh.updateMatrixWorld()
-        h.own.power.value = age < 4 ? (i ? .2 : .36)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
+        h.own.power.value = age < 4 ? (i ? .16 : .3)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
         h.mesh.visible = h.own.power.value > .004
       })
 
@@ -482,7 +482,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       if (state.woken && !seen) woke = 0
       seen = state.woken
       if (state.woken) woke += dt
-      const d = asked ?? (state.woken ? 13 + 47*Math.pow(1 - Math.min(1, woke/16), 2) : 60)
+      const d = asked ?? (state.woken ? 13 + 29*Math.pow(1 - Math.min(1, woke/14), 2) : 60)
       place(d, time)
       const answered = age > .9 && age < 3.4 ? Math.max(0, Math.sin((age - .9)*Math.PI*2.4)) : 0
       beat.value = .8 + answered*1.6 + Math.sin(time*9)*.04

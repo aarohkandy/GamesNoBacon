@@ -125,42 +125,28 @@ function boards(mesh, paint) {
   paint.customProgramCacheKey=()=>'frostline-boards'
 }
 
-// Years of weather, so no two walls read as one clean brick: boards differ, the foot
-// of a wall is splashed and damp, melt runs down it and the wind silvers the wood.
-function weathered(paint, row, dirt) {
+// No two walls read as one clean brick: each board and each course of stone has its own
+// tone. The damp foot, the streaks and the grime are weathering.js's.
+// `row` is the height of one board or course. It is a uniform so that timber and stone
+// share one program.
+function weathered(paint, row) {
+  const course = { value: row }
   paint.onBeforeCompile = shader => {
+    shader.uniforms.ageRow = course
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 ageAt;\nvarying float ageFlat;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nageAt = position;\nageFlat = abs(normal.y);')
+      .replace('#include <common>', '#include <common>\nvarying vec3 ageAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nageAt = position;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 ageAt;
-        varying float ageFlat;
-        float ageHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4371.7); }
-        float ageNoise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3. - 2. * f);
-          return mix(mix(ageHash(i), ageHash(i + vec2(1, 0)), f.x), mix(ageHash(i + vec2(0, 1)), ageHash(i + 1.), f.x), f.y);
-        }`)
+        uniform float ageRow;
+        float ageHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4371.7); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float along = ageAt.x + ageAt.z, course = floor(ageAt.y / ${row.toFixed(2)});
+        float along = ageAt.x + ageAt.z, course = floor(ageAt.y / ageRow);
         float piece = ageHash(vec2(course, floor((along + ageHash(vec2(course, 3.)) * 7.) / 2.3)));
-        diffuseColor.rgb *= mix(.66, 1.3, piece);
-        float upright = 1. - step(.5, ageFlat);
-        float foot = 0.;
-        ${dirt ? `float broad = ageNoise(vec2(along, ageAt.y) * .5);
-        float streak = smoothstep(.55, .9, ageNoise(vec2(along * 6.5, ageAt.y * .5)));
-        foot = upright * (1. - smoothstep(.12, .75 + .6 * ageNoise(vec2(along * 1.7, 0.)), ageAt.y));
-        diffuseColor.rgb *= mix(.74, 1.16, broad) * (1. - .32 * streak);
-        float silver = smoothstep(.48, .82, ageNoise(vec2(along * .32, ageAt.y * .8) + 9.));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))) * 1.08, silver * .55);
-        diffuseColor.rgb *= mix(vec3(1.), vec3(.4, .38, .37), foot * .85);
-        float splash = smoothstep(.7, .9, ageNoise(vec2(along * 9., ageAt.y * 13.))) * (1. - smoothstep(.08, .5, ageAt.y)) * upright;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .32, .37), splash * .7);` : ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, .5, foot * .7);`)
+        diffuseColor.rgb *= mix(.66, 1.3, piece);`)
   }
-  paint.customProgramCacheKey = () => 'frostline-weathered-' + row + dirt
+  paint.customProgramCacheKey = () => 'frostline-weathered'
 }
 
 // Keep the painted station colours in the vertex stream. The tint compensates
@@ -191,12 +177,7 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     paint.normalScale.setScalar(wood ? .87 : .75)
     paint.roughness = .95
     paint.aoMapIntensity = .76
-    // weathering.js does the dirt once it is written; until then its call changes
-    // nothing and mine stands in.
-    const probe = new THREE.MeshStandardMaterial(), stock = probe.onBeforeCompile
-    const stub = weather(probe, {}).onBeforeCompile === stock
-    probe.dispose()
-    weathered(paint, wood ? .22 : .31, stub)
+    weathered(paint, wood ? .22 : .31)
     weather(paint, { splash: .6, streak: .4, crevice: .7, patches: 1, rough: .35 })
     const uv=mesh.geometry.getAttribute('uv')
     const scale=(wood?2:4)/SCAN_METRES[name]

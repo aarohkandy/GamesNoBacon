@@ -1,9 +1,9 @@
-// The Quince's orchard afloat: fruit trees in tubs on the foredeck under jam-jar lamps on a
-// sagging wire. The jars swing with the swell; two of them are the real light on the two faces.
+// The foredeck of the Quince under way: lashed cargo and coiled line, and jam-jar lamps on a sagging
+// wire. The jars swing with the swell; two of them are the real light on the two faces.
 import * as T from 'three';
 import * as L from '../lib.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { quince } from '../ferry.js';
+import { cargo } from '../ferry.js';
 
 const TREES = [[-1.9, -1.9, 1.15], [1.85, -2.2, 1.25], [1.95, .3, .9], [-2.0, 2.0, 1.0]];
 export const TREE_BLOCKS = TREES.map(([x, z]) => ({ x, z, r: .34 }));
@@ -12,20 +12,11 @@ const WIRE = [[.15, 2.5, -3.35], [-.9, 2.22, -2.2], [-1.25, 2.12, -.95], [-.15, 
 const KEYS = [2, 5]; // which jars carry a real lamp: Mara's (port), Sil's (starboard)
 
 export function orchardAfloat(kit, parent, models, r) {
-  const fruit = new T.Group(), trees = new T.Group();
-  fruit.name = 'lit fruit';
+  const trees = new T.Group();
   trees.name = 'orchard';
-  kit.std('quinceLit', { color: 0xc8861c, roughness: .3, emissive: 0x4a2a00 });
-  const wood = L.createBatch(kit), lit = L.createBatch(kit);
-  for (const [x, z, s] of TREES) quince(wood, models, r, x, z, s, { fruit: 0 });
-  for (const [x, z, s] of TREES) {
-    for (let i = 0; i < 16; i++) {
-      const a = r() * Math.PI * 2, d = (.2 + .14 * r()) * s;
-      lit.add('quinceLit', new T.SphereGeometry(.045, 12, 9), { p: [x + Math.cos(a) * d, (.34 + .62) * s + (r() - .6) * .42 * s, z + Math.sin(a) * d], s: [1, 1.12, 1] });
-    }
-  }
-  wood.build(trees);
-  lit.build(fruit);
+  const stowed = L.createBatch(kit);
+  for (const [x, z, s] of TREES) cargo(stowed, models, r, x, z, s);
+  stowed.build(trees);
 
   const wire = L.createBatch(kit);
   const curve = new T.CatmullRomCurve3(WIRE.map(p => L.V(...p)));
@@ -78,8 +69,8 @@ export function orchardAfloat(kit, parent, models, r) {
   bench.add('tin', L.cyl(.042, .038, .095, 16, true), { p: [-1.8, .51, 1.0] });
   bench.build(trees);
 
-  // the two things that come between the lens and her (parts/silshots.js): a jar that glows and a sprig
-  const hero = new T.Group(), sprig = new T.Group();
+  // what comes between the lens and her (parts/silshots.js): a jar that glows
+  const hero = new T.Group();
   const amber = kit.own(new T.MeshBasicMaterial({ color: new T.Color(0xffa850).multiplyScalar(.95) }));
   const part = (g, m, y) => {
     const mesh = new T.Mesh(kit.own(g), m);
@@ -91,27 +82,18 @@ export function orchardAfloat(kit, parent, models, r) {
   part(new T.CylinderGeometry(.054, .054, .022, 18), cord, .052);
   part(new T.CylinderGeometry(.05, .052, .02, 18), cord, -.078);
   part(new T.TorusGeometry(.04, .003, 6, 20, Math.PI), cord, .064);
-  const leaves = L.createBatch(kit);
-  const blade = new T.SphereGeometry(1, 8, 5).scale(.014, .003, .032);
-  for (let i = 0; i < 110; i++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * .085;
-    leaves.add('leaf', blade, { p: [Math.cos(a) * d * .8, Math.sin(a) * d * 1.5, (r() - .5) * .07], r: [r() * 3, r() * 3, r() * 3] });
-  }
-  leaves.add('quinceLit', new T.SphereGeometry(.022, 12, 9), { p: [.01, -.045, .02] });
-  leaves.build(sprig, { shadows: false });
-  const park = () => { hero.position.set(0, -30, 0); sprig.position.set(0, -30, 0); };
+  const park = () => { hero.position.set(0, -30, 0); };
   park();
   const warm = new T.PointLight(0xffb066, 0, 1.6, 2); // the jar's own light on her eyes; dark until used
-  parent.add(trees, fruit, hero, sprig, warm);
+  parent.add(trees, hero, warm);
 
   return {
     screen(to) {
       park();
       warm.intensity = 0;
       if (to?.jar) { hero.position.copy(to.jar); warm.position.copy(to.jar).y += .06; warm.intensity = .35; }
-      if (to?.leaves) sprig.position.copy(to.leaves);
     },
-    fruit, lamps: lamps.map(l => l.light),
+    lamps: lamps.map(l => l.light),
     points: lamps.map(({ light }) => ({ p: light.position.toArray(), color: 0xffb066, power: 6 })),
     tick(t) {
       for (const { jar, phase } of jars) jar.rotation.set(.09 * Math.sin(t * 1.35 + phase), 0, .11 * Math.sin(t * 1.02 + phase * 1.7));

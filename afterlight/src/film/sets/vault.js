@@ -31,10 +31,10 @@ const FLICKER = `
     b *= 1. - .3 * smoothstep(.93, 1., sin(t * .7 + p * 3.1));
     if (distance(w, doomed) < .06) {
       float q = mod(t, 30.);
-      float auto = 1. - smoothstep(9., 10.2, q) + smoothstep(23., 23.6, q);
-      auto *= 1. - .45 * step(6.5, q) * step(q, 9.) * step(0., sin(q * 31.));
+      float cycle = 1. - smoothstep(9., 10.2, q) + smoothstep(23., 23.6, q);
+      cycle *= 1. - .45 * step(6.5, q) * step(q, 9.) * step(0., sin(q * 31.));
       float told = 1. - smoothstep(0., 1.2, t - snuffAt);
-      b *= snuffAt < 0. ? auto : told;
+      b *= snuffAt < 0. ? cycle : told;
     }
     return b;
   }`;

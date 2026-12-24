@@ -15,8 +15,12 @@ const PEOPLE = [
   {who:'townsfolk_1', them:'her', they:'she', from:[-4.8, -1.35], stops:[.34, .7], coat:0x3b2a24},
   {who:'striker_2', them:'him', they:'he', from:[-5.0, 1.45], stops:[.4], gives:.74, coat:0x2a2a30},
 ];
-const CLOSE = [[-1.5, 2.0, 1.02], [-3.75, -1.0, .02], 33];
-const WIDE = [[-6.5, .05, 2.5], [-3.0, -.42, -.05], 34];
+// down over the rail, your hands at the edge of it
+const CLOSE = [[-2.48, 2.3, 1.12], [-3.85, -1.3, -.06], 36];
+// over your own shoulder: the three of them, the lamp, the rail
+const WIDE = [[-1.12, 2.5, 1.62], [-4.5, -1.35, -.22], 34];
+// from the water: their heads, and the one warm light they shouted at
+const FAR = [[-6.9, -.42, 2.15], [-3.5, -.78, -.45], 36];
 const CLASP = [[-1.98, 1.62, .8], [-2.74, 1.0, .1], 27];
 
 export async function theLines(ctx) {
@@ -293,7 +297,7 @@ export async function theLines(ctx) {
       }
       put();
       if (s.gives) { // his hands
-        rig.cam([-1.9, 1.5, .95], [-3.6, -1.05, .1], 26, 1.4);
+        rig.cam([-2.56, 2.05, 1.02], [-3.62, -1.2, .1], 28, 1.4);
         await ctx.wait(.4);
         await ctx.say('f10');
         s.rope = 0;
@@ -359,7 +363,7 @@ export async function theLines(ctx) {
     }
 
     // ---- play ----
-    rig.cam(...WIDE);
+    rig.cam(...FAR);
     await warm(ctx, set, rig.camera);
     await ctx.wait(.9);
     await ctx.say(swimmers[0]?.hail ?? 'f9');

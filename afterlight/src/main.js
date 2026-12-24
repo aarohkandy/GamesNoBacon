@@ -63,8 +63,7 @@ let frame = 0, reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 // playing inside the picture: the thing being done, and how long since the player last did anything
-let act = null, acted = 0, actTimer = 0, lastDid = performance.now();
-const QUIET = 18000;
+let act = null, acted = 0, actTimer = 0;
 let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
@@ -215,7 +214,7 @@ function play(list, i = 0) {
       if (want.kind === 'hold' || want.kind === 'let') sound.voyage(p && !done ? p : null);
     },
     onDone:() => {
-      acted = lastDid = performance.now();
+      acted = performance.now();
       sound.voyage(null);
       sound.cue(want.world === 'bell' ? 'bell' : want.kind === 'turn' ? 'rotate' : 'select');
       // a breath to see what it did
@@ -230,16 +229,6 @@ function play(list, i = 0) {
     },
   });
   act = {ui, world};
-}
-// Never long with nothing to do: after a while, something in the picture can be looked at.
-function offerLook() {
-  const token = renderCount;
-  clearTimeout(actTimer);
-  actTimer = window.setTimeout(() => {
-    if (token !== renderCount || act || view !== 'line') return;
-    if (suspended() || covered()) { offerLook(); return; }
-    play([{kind:'look', verb:'Look', target:'lantern', offer:true}]);
-  }, Math.max(0, lastDid + QUIET - performance.now()));
 }
 const busy = () => Boolean(act && !act.ui.offer && !act.ui.done) || performance.now() - acted < 700;
 function feedback(text, glyph = 'lantern') {
@@ -375,7 +364,6 @@ function take(choiceId) {
   if (suspended() || covered() || committing || !atChoices()) return;
   const choice = game.choices.find(c => c.id === choiceId);
   if (!choice) return;
-  lastDid = performance.now();
   sound.cue(choice.timeout ? 'timeout' : 'select');
   if (view === 'bell' && choice.id === 'pull') sound.cue('bell');
   if (choice.timeout) feedback('The moment passed','clock');
@@ -630,7 +618,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     sound.story(node); sound.place('quay');
     if (cut && node.cue) sound.cue(node.cue);
     app.dataset.film = 'set';
-    interaction = film.walk(screen,{onStep:(camera,position,dt) => sound.feet(camera,position,dt), onDone:() => { walked = true; lastDid = performance.now(); render(); }});
+    interaction = film.walk(screen,{onStep:(camera,position,dt) => sound.feet(camera,position,dt), onDone:() => { walked = true; render(); }});
     syncPause();
     return;
   }
@@ -662,7 +650,6 @@ function render(cut = false,firstEnding = false,kept = false) {
       delete app.dataset.staging;
       readLine();
       if (moment) play(moment);
-      else offerLook();
       scheduleAuto();
     });
     return;

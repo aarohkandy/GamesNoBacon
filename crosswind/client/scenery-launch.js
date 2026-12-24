@@ -7,7 +7,7 @@ import { weather } from './weathering.js'
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const smooth = t => t * t * (3 - 2 * t)
-const black = 0x14161a, lead = 0x9a2a1c, white = 0xd8d2c0, iron = 0x26292d, rust = 0x6a3a1e, bronze = 0x8a6a2c, teak = 0x6b4a30
+const black = 0x2d3238, lead = 0x9a2a1c, white = 0xd8d2c0, iron = 0x26292d, rust = 0x6a3a1e, bronze = 0x8a6a2c, teak = 0x6b4a30
 
 const HALF = 11, WATER = -.6
 const beam = x => x < 0 ? 3.8 * (1 - .22 * (-x / HALF) ** 3) : 3.8 * Math.max(0, 1 - (x / HALF) ** 2.4) ** .72
@@ -86,7 +86,10 @@ function plating() {
 function hull() {
   const position = [], colour = [], uv = [], index = []
   const tint = new THREE.Color(), brown = new THREE.Color(rust)
-  const stations = 44
+  const stations = 150
+  const weed = new THREE.Color(0x1f2e16), orange = new THREE.Color(0x8a4418)
+  // Rust weeps from a scupper every 2.4 m, and the weed grows where the water has been to.
+  const weep = x => { let w = 0; for (let k = -4; k <= 4; k++) w += Math.exp(-(((x - k * 2.4 - .35) / .17) ** 2)); return Math.min(1, w) }
   const xs = Array.from({ length: stations + 1 }, (_, i) => -HALF + i / stations * 2 * HALF)
   const push = (p, c, u, w) => { position.push(p.x, p.y, p.z); colour.push(c.r, c.g, c.b); uv.push(u, w); return position.length / 3 - 1 }
   for (const side of [-1, 1]) for (const [from, to, hue] of BANDS) {
@@ -106,6 +109,9 @@ function hull() {
         const near = Math.max(0, 1 - Math.abs(y - WATER) / .8)
         const patch = .5 + .5 * Math.sin(x * 2.3 + side * 2 + Math.sin(x * 5.9) * 1.7)
         tint.lerp(brown, near * patch * .75)
+        if (hue === black) tint.lerp(orange, weep(x) * Math.min(1, Math.max(0, (y + .1) / 2.6)) ** 1.4 * (.55 + .45 * Math.sin(x * 31 + side)))
+        const green = Math.max(0, 1 - Math.abs(y - WATER + .15) / .55) * (.5 + .5 * Math.sin(x * 3.7 + side * 4 + Math.sin(x * 9.1) * 2)) ** 2
+        if (hue !== black) tint.lerp(weed, green * .8)
         push(v(x, y, side * w), tint, (x + side * 3.1) / 8, girth / 4)
       }
       if (i === 0) continue
@@ -135,7 +141,8 @@ function hull() {
   geometry.setIndex(index)
   geometry.computeVertexNormals()
   const [map, normalMap] = plating()
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughness: .62, metalness: .2, side: THREE.DoubleSide })
+  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughness: .58, metalness: .25, side: THREE.DoubleSide })
+  paint.normalScale.setScalar(1.6)
   // Chipped paint, and still wet from the harbour. She hangs well clear of any splash from the ground.
   weather(paint, { chips: .6, wet: .7, splash: 0, streak: .9, base: 18 })
   return new THREE.Mesh(geometry, paint)
@@ -182,7 +189,10 @@ export function buildLaunch() {
     const reach = v(0, .62, 0).applyAxisAngle(v(1, 0, 0), a)
     solid(new THREE.SphereGeometry(1, 8, 6), bronze, v(-9.75, -2.3, 0).add(reach), v(.07, .62, .36), turn)
   }
-  box(-10.65, -2.05, 0, .9, 1.7, .16, lead)
+  // The rudder: a plated blade with its frame, rust running down it and weed on its trailing edge.
+  for (const [k, hue] of [0x9a2a1c, 0x7a2a1a, 0x6a3a1e, 0x8a2e1c].entries()) box(-10.5 - k * .22, -2.05 - k * .05, 0, .22, 1.7 - k * .1, .14, hue)
+  for (const y of [-2.85, -2.05, -1.25]) box(-10.9, y, 0, 1.0, .08, .2, iron)
+  box(-11.4, -2.3, 0, .06, 1.4, .17, 0x1f2e16)
   m.span(v(-10.25, -3, 0), v(-10.25, -.9, 0), .09, iron, 6)
   m.span(v(-10.25, -3, 0), v(-7, -2.9, 0), .08, iron, 5)
 

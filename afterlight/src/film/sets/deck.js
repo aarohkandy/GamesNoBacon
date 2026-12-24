@@ -122,7 +122,6 @@ export default async function deck(kit) {
       const gain = /** @type {any} */ (this).bake?.gain; // the baked deck lamps sink with the rest at Dock Nine
       if (gain) gain.lamp = /^(Debt ship|Dock Nine)/.test(node?.place ?? '') ? .18 : 1.4;
       underWay = !/Quay|moorings|pier|Dock|Debt/i.test(node?.place ?? '');
-      orchard.fruit.visible = !list.some(line => /^EIGHT TREES/.test(line));
     },
     tick(t) {
       things.update(group.parent);

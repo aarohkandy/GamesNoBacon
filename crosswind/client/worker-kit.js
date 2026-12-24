@@ -320,6 +320,49 @@ function flatCap(head, colour, bind) {
 }
 
 const PALE = 0xb3a983, BRASS = 0xd9a843
+// Where the band lies: the cap cut level, the cut's reach taken bearing by bearing.
+function capBand(person) {
+  const triangles = []
+  for (const mesh of person.meshes) {
+    if (!(mesh instanceof THREE.SkinnedMesh) || materialName(mesh) !== 'cap') continue
+    const g = mesh.geometry, count = g.index ? g.index.count : g.attributes.position.count
+    const at = Array.from({ length: g.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, V()).applyMatrix4(mesh.matrixWorld))
+    for (let i = 0; i < count; i += 3) triangles.push([0, 1, 2].map(k => at[g.index ? g.index.getX(i + k) : i + k]))
+  }
+  if (!triangles.length) return null
+  const box = new THREE.Box3().setFromPoints(triangles.flat()), mid = box.getCenter(V())
+  // A cap sits tilted: its lower edge is read bearing by bearing round the back and sides (the
+  // peak in front hangs lower), and a sloping plane laid through it.
+  const low = new Map()
+  for (const p of triangles.flat()) {
+    const bearing = Math.atan2(p.x - mid.x, p.z - mid.z)
+    if (Math.abs(bearing) > 1.9) continue
+    const i = Math.round(bearing * 3)
+    if (!low.has(i) || p.y < low.get(i).y) low.set(i, p)
+  }
+  const edge = [...low.values()], n = edge.length
+  const z = edge.reduce((sum, p) => sum + p.z, 0) / n, y = edge.reduce((sum, p) => sum + p.y, 0) / n
+  const slope = edge.reduce((sum, p) => sum + (p.z - z) * (p.y - y), 0) / (edge.reduce((sum, p) => sum + (p.z - z) ** 2, 0) || 1)
+  const level = p => y + slope * (p.z - z) + 0.022
+  const cut = []
+  for (const t of triangles) for (let i = 0; i < 3; i++) {
+    const a = t[i], b = t[(i + 1) % 3], above = a.y - level(a), below = b.y - level(b)
+    if ((above > 0) !== (below > 0)) cut.push(a.clone().lerp(b, above / (above - below)))
+  }
+  if (cut.length < 8) return null
+  const centre = new THREE.Box3().setFromPoints(cut).getCenter(V())
+  const reach = Array.from({ length: 16 }, () => 0)
+  for (const p of cut) {
+    const i = Math.round(Math.atan2(p.x - centre.x, p.z - centre.z) / Math.PI * 8 + 16) % 16
+    reach[i] = Math.max(reach[i], Math.hypot(p.x - centre.x, p.z - centre.z))
+  }
+  const mean = reach.reduce((sum, r) => sum + r, 0) / reach.filter(Boolean).length
+  return reach.map((r, i) => {
+    const a = i / 8 * Math.PI, near = (r || mean) + 0.004
+    const point = V(centre.x + Math.sin(a) * near, 0, centre.z + Math.cos(a) * near)
+    return point.setY(level(point))
+  })
+}
 // The skirt of a watchman's greatcoat, from the belt to mid-calf, flaring as it falls, and the
 // lantern that hangs outside it on his left hip.
 function watchKit(person, bones, look) {
@@ -351,14 +394,17 @@ function watchKit(person, bones, look) {
     }
     rows.push(row)
   }
-  const legs = ['Pelvis', 'R Thigh', 'L Thigh'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
+  const legs = ['Pelvis', 'R Thigh', 'L Thigh', 'R Calf', 'L Calf'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
   const onLegs = p => {
     const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
     // The front goes where the thighs go, or a crouch puts them through it; the back hangs.
     const front = 1 - THREE.MathUtils.smoothstep(p.z - pelvis.z, -0.06, 0.06)
     const thigh = Math.min(THREE.MathUtils.lerp(0.55, 0.96, front), t * THREE.MathUtils.lerp(1, 2.6, front))
     const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.1, 0.1)
-    return { index: [...legs, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
+    // Below the knee it hangs from the shin, or kneeling holds it out like a board.
+    const shin = thigh * THREE.MathUtils.smoothstep(knee.y + 0.07 - p.y, 0, 0.16) * Math.abs(right * 2 - 1)
+    const upper = 1 - shin / (thigh || 1)
+    return { index: [...legs.slice(0, 3), legs[right > 0.5 ? 3 : 4]], weight: [1 - thigh, thigh * right * upper, thigh * (1 - right) * upper, shin] }
   }
   const only = bone => {
     const fixed = { index: [bones.indexOf(person.bones['Bip01 ' + bone]), 0, 0, 0], weight: [1, 0, 0, 0] }
@@ -406,24 +452,9 @@ function watchKit(person, bones, look) {
     kit.push(piece(new THREE.SphereGeometry(0.017, 8, 6).scale(1, 1, 0.55).translate(button.x, button.y, button.z),
       BRASS, () => bound, undefined, brass))
   }
-  // A pale band round the peaked cap.
-  const cap = surface(person, bones, ['cap'])
-  if (cap.length) {
-    const box = new THREE.Box3().setFromPoints(cap.map(q => q.p))
-    const mid = box.getCenter(V()), high = box.max.y - 0.075, ring = []
-    for (let i = 0; i < 24; i++) {
-      const a = i / 24 * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a)
-      let r = 0.06
-      for (const { p } of cap) {
-        if (Math.abs(p.y - high) > 0.016) continue
-        const dx = p.x - mid.x, dz = p.z - mid.z - 0.02, d = Math.hypot(dx, dz)
-        // the peak sticks out in front: the band goes round the crown behind it
-        if (d < 0.14 && (dx * x + dz * z) / d > 0.95) r = Math.max(r, d)
-      }
-      ring.push(V(mid.x + x * (r + 0.003), high, mid.z + 0.02 + z * (r + 0.003)))
-    }
-    kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 48, 0.011, 5, true), PALE, only('Head')))
-  }
+  // A pale band round the peaked cap, just above its back rim.
+  const ring = capBand(person)
+  if (ring) kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 48, 0.01, 5, true), PALE, only('Head')))
   // The lantern itself hangs from the belt on a strap and rides on the coat under it.
   const coat = onLegs(hang), share = 0.5 * (coat.weight[1] + coat.weight[2])
   const carried = { index: coat.index, weight: [1 - share, coat.weight[1] / 2, coat.weight[2] / 2, 0] }

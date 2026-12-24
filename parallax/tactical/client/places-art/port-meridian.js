@@ -5,9 +5,9 @@
 const PALE = 0xffd6a8
 // The two flares: the nearer one carries the casting place lamp, the further one the walk's key lamp.
 const FLARES = [[21.2, .1, .4], [24.7, .1, -1.5]]
-const TOWER = [45, -27]
+const TOWER = [46, -20]
 // Raised on its rock so that it stands clear of the deckhouses.
-const LIFT = 3.8
+const LIFT = 2.6
 
 export const mood = {
   word: 'nearly', map: 'cape',
@@ -39,7 +39,7 @@ void main(){
   vec3 p = position;
   float t = aWave.x, v = aWave.y;
   // It rolls slowly and never arrives.
-  float crest = 1. + .1*sin(t*5. + 1. + uTime*.3) + .03*sin(t*13. - uTime*.5);
+  float crest = .97 + .13*sin(t*6. + 1. + uTime*.3) + .07*sin(t*15. - uTime*.5) + .025*sin(t*37. + uTime*.8);
   if (p.y > 0.) p.y *= crest;
   p.y += sin(t*27. + uTime*1.3)*1.1*aWave.z;
   vW = (modelMatrix*vec4(p, 1.)).xyz; vA = aWave;
@@ -51,29 +51,32 @@ varying vec3 vW; varying vec3 vA;
 float fbm(vec2 p){ return pNoise(p)*.55 + pNoise(p*2.31 + 4.)*.28 + pNoise(p*5.3 + 11.)*.17; }
 void main(){
   float u = vA.x*100., v = vA.y, lip = smoothstep(.7, 1., v);
-  vec2 warp = vec2(fbm(vec2(u*.06, v*3. - uTime*.2)), fbm(vec2(u*.06 + 7., v*3. - uTime*.25))) - .5;
-  // Water pouring: long threads, stretched hard along the fall, on a slow heaving body.
-  float heave = fbm(vec2(u*.045, v*4. - uTime*.3) + warp*1.8);
-  float pour = fbm(vec2(u*1.25 + warp.x*7., v*4.5 + uTime*1.5));
-  float thread = smoothstep(.55, .82, pour)*(.25 + .75*smoothstep(.45, 1., v));
-  // Wind ripples lying across the face.
-  float ripple = pNoise(vec2(u*.5 + warp.x*5., v*95. + warp.y*22. - uTime*2.));
-  // Foam that hangs off the lip in fingers.
-  float finger = smoothstep(.5, .72, pNoise(vec2(u*.9 + warp.x*5., v*2. + uTime*.2))*.6 + pNoise(vec2(u*2.7, v*9. + uTime*2.4))*.4);
-  float curtain = finger*smoothstep(.72, .965, v);
+  vec2 warp = vec2(fbm(vec2(u*.07, v*3. - uTime*.2)), fbm(vec2(u*.07 + 7., v*3. - uTime*.25))) - .5;
+  // A heaving body with swells running up and across it, and threads of foam drawn up the face.
+  float heave = fbm(vec2(u*.055, v*4.5 - uTime*.3) + warp*2.2);
+  float body = smoothstep(.3, .75, heave);
+  float swell = .5 + .5*sin(v*31. + u*.11 + warp.x*14. + warp.y*9. - uTime*1.1);
+  float thread = smoothstep(.56, .8, fbm(vec2(u*.55 + v*9. + warp.x*9., v*3.6 - uTime*.9)));
+  float web = 1. - smoothstep(.02, .11, abs(fbm(vec2(u*.2, v*11. - uTime*.7) + warp*3.) - .5));
+  float ripple = pNoise(vec2(u*.6 + warp.x*5., v*105. + warp.y*22. - uTime*2.));
+  // Foam that rolls over the lip and hangs in fingers.
+  float finger = smoothstep(.45, .7, pNoise(vec2(u*.55 + warp.x*4., v*3. + uTime*.2))*.6 + pNoise(vec2(u*1.9, v*14. + uTime*2.4))*.4);
+  float curtain = finger*smoothstep(.86, .97, v + (heave - .5)*.12);
+  float hollow = smoothstep(.62, .8, v)*(1. - smoothstep(.86, .93, v));
   // The ragged edge where it breaks.
-  float torn = fbm(vec2(u*.9, uTime*1.4)) + fbm(vec2(u*3.1, uTime*3.));
+  float torn = fbm(vec2(u*.45, uTime*1.4)) + fbm(vec2(u*1.7, uTime*3.));
   if (v > .985 && torn < .72 + (v - .985)*40.) discard;
-  float line = smoothstep(.035, .012, abs(v - .962 - (fbm(vec2(u*.5, uTime*.5)) - .5)*.03));
-  float spume = smoothstep(.3, .75, fbm(vec2(u*1.6, v*60. + uTime*2.)));
-  vec3 dark = vec3(.0016,.0055,.008) + vec3(.003,.011,.014)*smoothstep(.3,.75,heave) + vec3(.012,.026,.03)*(thread + curtain*2.) + vec3(.0,.010,.011)*lip;
-  vec3 lit = vec3(.004,.022,.028) + vec3(.008,.050,.054)*smoothstep(.3,.75,heave)*(.55 + ripple)
-           + vec3(.02,.20,.17)*lip*lip*(.35 + heave)
-           + vec3(.25,.40,.41)*thread*(.45 + ripple*.8)
-           + vec3(.55,.76,.74)*curtain*(.4 + spume*.8);
+  float line = smoothstep(.04, .012, abs(v - .962 - (fbm(vec2(u*.3, uTime*.5)) - .5)*.05));
+  float spume = smoothstep(.3, .75, fbm(vec2(u*1.1, v*60. + uTime*2.)));
+  vec3 dark = vec3(.0007,.0022,.0032) + vec3(.0009,.0034,.0045)*body + vec3(.003,.0075,.009)*(thread*web + curtain) + vec3(.0,.003,.0035)*lip;
+  vec3 lit = vec3(.004,.020,.027) + vec3(.008,.055,.058)*body*(.5 + ripple)*(.6 + .6*swell)
+           + vec3(.02,.21,.17)*smoothstep(.82, .95, v)*(.3 + heave)
+           + vec3(.16,.29,.30)*(web*.6 + thread*.5)*(.25 + .75*v)*(.5 + ripple)
+           + vec3(.62,.84,.82)*curtain*(.45 + spume*.8);
+  lit *= 1. - hollow*.5;
   vec3 c = mix(dark, lit, clamp(uFlash, 0., 1.));
   // Always just visible: the broken white along its top.
-  c += mix(vec3(.05,.08,.09), vec3(.8,1.05,1.02), uFlash)*line*(.4 + spume);
+  c += mix(vec3(.016,.028,.033), vec3(.8,1.05,1.02), uFlash)*line*(.4 + spume);
   c += vec3(.05,.02,.014)*uDawn*smoothstep(.3,.75,heave);
   // Spray hanging in front of its foot.
   c = mix(c, mix(vec3(.008,.014,.02), vec3(.09,.13,.16), uFlash), smoothstep(.45, .0, v)*.75);
@@ -224,6 +227,12 @@ export function build({ T, add, rod, box, since, rand, root, group, card, load, 
       add('concrete', new T.DodecahedronGeometry(s, 0).scale(1.2, .7, 1).rotateY(rand()*6).translate(x + Math.cos(a)*5.4, -4.6 + rand()*1.6, z + Math.sin(a)*5.4), 0x34383a)
     }
     raised(new T.Matrix4().makeTranslation(0, LIFT, 0))
+    // Its foot stands in spray that the flares turn red.
+    card({ at: [x - 4, 8.5, z + 2], size: [15, 11], colour: [.75, .055, .025], face: true, additive: true, alpha: .2 })
+    // One cold reflection on the dead glass, and the flares' red just catching the gallery.
+    const toward = Math.atan2(20 - x, -2 - z), on = (r, out = 0) => [x + Math.sin(toward + out)*r, 0, z + Math.cos(toward + out)*r]
+    card({ at: [on(2, -.5)[0], 16.9 + LIFT, on(2, -.5)[2]], size: [.22, 1.3], colour: [.8, 1.1, 1.3], face: true, additive: true, alpha: .55 })
+    card({ at: [on(3.4)[0], 13.4 + LIFT, on(3.4)[2]], size: [7, 4], colour: [.8, .05, .02], face: true, additive: true, alpha: .16 })
     const glass = new T.Mesh(new T.CylinderGeometry(1.93, 1.93, 2.55, 14, 1, true), new T.MeshStandardMaterial({ color: 0x2a3c48, metalness: .9, roughness: .14, transparent: true, opacity: .42, depthWrite: false }))
     glass.name = 'port lantern glass'
     glass.position.set(x, 16.4 + LIFT, z)
@@ -506,7 +515,9 @@ export function build({ T, add, rod, box, since, rand, root, group, card, load, 
       }
       const s = here - struck
       const pulse = t => t < 0 ? 0 : Math.max(0, 1 - t/.15)
-      const power = struck <= 0 ? 0 : still ? Math.max(0, Math.sin(Math.min(1, s)*Math.PI))*.4 : Math.max(pulse(s), pulse(s - .27)*.75)
+      let power = struck <= 0 ? 0 : still ? Math.max(0, Math.sin(Math.min(1, s)*Math.PI))*.4 : Math.max(pulse(s), pulse(s - .27)*.75)
+      const held = group.userData.hold
+      if (held !== undefined) { power = held; for (const c of answer) c.visible = true }
       if (power > flash.value && !still) sky()?.flash(power)
       flash.value = power
       for (const [i, bolt] of bolts.entries()) bolt.visible = !still && i === which && power > .25

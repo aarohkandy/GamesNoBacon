@@ -108,12 +108,12 @@ function lands(boxes, from, dir, reach) {
 function shaft() {
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 40, 24, true).translate(0, .5, 0).rotateX(Math.PI / 2)
   const material = new THREE.ShaderMaterial({
-    uniforms: { long: { value: 80 }, wide: { value: .05 }, mouth: { value: 1.2 }, seconds: { value: 0 }, glow: { value: new THREE.Color(0xcfe4ff) } },
+    uniforms: { reach: { value: 80 }, wide: { value: .05 }, mouth: { value: 1.2 }, seconds: { value: 0 }, glow: { value: new THREE.Color(0xcfe4ff) } },
     vertexShader: `
-      uniform float long, wide, mouth;
+      uniform float reach, wide, mouth;
       varying vec3 at, out_; varying float h;
       void main() {
-        h = position.z * long;
+        h = position.z * reach;
         float r = mouth + h * wide;
         vec4 world = modelMatrix * vec4(position.xy * r, h, 1.);
         at = world.xyz;
@@ -121,7 +121,7 @@ function shaft() {
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: `
-      uniform float long, seconds; uniform vec3 glow;
+      uniform float reach, seconds; uniform vec3 glow;
       varying vec3 at, out_; varying float h;
       float grain(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float smoke(vec3 p) {
@@ -141,7 +141,7 @@ function shaft() {
         vec2 lean = at.xz - vec2(.5, -.3) * (at.y - 3.) * .2;
         float column = exp(-dot(lean - vec2(-3.5, 19.55), lean - vec2(-3.5, 19.55)) / 9.) + exp(-dot(lean - vec2(3., -8.7), lean - vec2(3., -8.7)) / 9.);
         mist += 1.6 * column * cloud;
-        float fade = (.45 + .55 * exp(-h / 34.)) * smoothstep(long, long * .92, h);
+        float fade = (.45 + .55 * exp(-h / 34.)) * smoothstep(reach, reach * .92, h);
         gl_FragColor = vec4(glow * body * mist * fade * .62, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -347,7 +347,7 @@ export function build(ctx) {
     glare.scale.setScalar(12 + .4 * Math.sin(time * 23) * Math.sin(time * 7.3))
     beam.position.copy(LAMP).addScaledVector(dir, 1.1)
     beam.lookAt(aim)
-    beam.material.uniforms.long.value = lands(ctx.boxes, beam.position, dir, 130)
+    beam.material.uniforms.reach.value = lands(ctx.boxes, beam.position, dir, 130)
     beam.material.uniforms.wide.value = Math.tan(BEAM.angle) * .7
     beam.material.uniforms.seconds.value = time
     const spot = ctx.lights.spot1

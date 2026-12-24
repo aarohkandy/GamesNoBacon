@@ -105,9 +105,15 @@ export const moves = {
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
   'ferry-promise':{0:WH_ROOM(1.5), 2:WH_MARA(1.5), 3:WH_ROOM(1)},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
-  // the night market: bulbs converging on the gate and the white stairs behind it; then the column of backs
-  stairs:{open:move(still([.3, 1.1, 5.4], [.2, 1.75, -3.75]), still([.25, 1.1, 4.5], [.2, 1.8, -3.75]), 24, 9, {bare:true, hide:['mara', 'sil', 'watchman']})},
-  rush:{0:move(still([.75, 1.75, 1.9], [.2, 2.7, -7.6]), still([.7, 1.75, 1.3], [.2, 2.75, -7.6]), 10, 9, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']})},
+  // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
+  stairs:{
+    // bulbs converging on the gate, the white stairs behind it
+    open:move(still([.3, 1.1, 5.4], [.2, 1.75, -3.75]), still([.26, 1.1, 4.9], [.2, 1.78, -3.75]), 24, 9, {bare:true, hide:['mara', 'sil', 'watchman']}),
+    // the bell rope, the queue soft behind
+    3:move(still([-.15, 1.45, -1.25], [-1.05, 1.6, -3.02]), still([-.25, 1.47, -1.45], [-1.05, 1.6, -3.02]), 17, 8, {bare:true, hide:['sil', 'watchman']}),
+  },
+  // the girl, at a child's height
+  rush:{1:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {bare:true, hide:['mara', 'sil']})},
   // up from her desk to every lantern she ever charged rent on, out of the window
   rent:{open:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
 };

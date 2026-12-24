@@ -13,8 +13,10 @@ const gauss = (x, c, w) => Math.exp(-(((x-c)/w)**2))
 export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
   const hem = cart ? .46 : .17
   // Canvas height over the load, u and v in -1..1 across the cart.
-  const top = (u, v) => hem + (h - hem - .36 + .4*gauss(u, -.54, .32) + .26*gauss(u, .42, .34)) *
-    (1 - .13*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
+  // What is under it shows: two stacks of crates and a gap, the canvas hanging between their corners.
+  const stack = (t, a, b) => Math.min(1, Math.max(0, (t - a)/.07)) * Math.min(1, Math.max(0, (b - t)/.07))
+  const top = (u, v) => hem + (h - hem - .42 + .46*stack(u, -.86, -.2)*stack(v, -.9, .74) + .3*stack(u, .12, .8)*stack(v, -.6, .95)
+    - .1*gauss(u, -.04, .12)) * (1 - .1*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
   const box = new T.BoxGeometry(2, 1, 2, 32, 10, 18)
   box.deleteAttribute('uv')
   box.deleteAttribute('normal')

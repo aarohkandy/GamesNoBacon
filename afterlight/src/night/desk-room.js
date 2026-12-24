@@ -148,11 +148,11 @@ export async function room(ctx, {cast = ['mara', 'ines']} = {}) {
       return {el, ...a};
     });
     const leave = button(out, 'desk-out');
-    const turners = [['‹', -1, 'Look left'], ['›', 1, 'Look right']].map(([sign, by, label]) => {
-      const el = element(ctx, 'button', 'desk-turn', /** @type {string} */ (sign));
-      el.setAttribute('aria-label', /** @type {string} */ (label));
+    const turners = /** @type {[string, number, string][]} */ ([['‹', -1, 'Look left'], ['›', 1, 'Look right']]).map(([sign, by, label]) => {
+      const el = element(ctx, 'button', 'desk-turn', sign);
+      el.setAttribute('aria-label', label);
       el.style[by < 0 ? 'left' : 'right'] = 'calc(var(--pad) - 8px)';
-      el.addEventListener('click', () => turn(/** @type {number} */ (by)));
+      el.addEventListener('click', () => turn(by));
       return el;
     });
     const hud = on => {
@@ -216,7 +216,7 @@ export async function room(ctx, {cast = ['mara', 'ines']} = {}) {
 
   // ---- what you can put down in front of her ----
   /** Resolves {thing, from?}, or {thing:null} when the silence has run its length. */
-  function tray({things, made, spots, catcher, seconds, auto, fill, out, hand:pose}) {
+  function tray({things, made, catcher, seconds, auto, fill, out, hand:pose}) {
     return held(ctx, done => {
       const box = element(ctx, 'div', 'desk-tray');
       const cards = things.map((t, i) => {
@@ -225,7 +225,7 @@ export async function room(ctx, {cast = ['mara', 'ines']} = {}) {
         return {el, t};
       });
       const quiet = element(ctx, 'button', 'night-card desk-quiet', `<span class="number">${things.length + 1}</span><span><strong>Say nothing</strong><small>Keep still. Let her fill it.</small></span>`, box);
-      let s = 0, age = 0, idle = 0, still = false, drag = null, finished = false;
+      let s = 0, idle = 0, still = false, drag = null, finished = false;
       const finish = value => {
         if (finished) return;
         finished = true;
@@ -277,7 +277,6 @@ export async function room(ctx, {cast = ['mara', 'ines']} = {}) {
           else if (i === cards.length) { e.preventDefault(); hush(); }
         }),
         ctx.frame((dt, time) => {
-          age += dt;
           idle += dt;
           if (drag?.on) return;
           if (!auto && !still && idle > IDLE) hush();

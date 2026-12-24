@@ -79,7 +79,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     weather = buildAlpine(scene, quality)
     lights.configure(configureRidgeLighting)
     await materialsReady()
-    lights.probe(quality)
+    lights.probe()
   } else {
     const [{ buildArena, configureCapeLighting }, { buildScenery }] = await Promise.all([
       import('./arena.js'), import('./scenery.js')
@@ -349,9 +349,10 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       const drift = Math.sin(state.time * .068)
       if (storm) {
         // Up the avenue to the station clock, where each night's landmark stands (PLACES.md, Title).
-        // High and back enough to see over the barricade, which is 2.1 to 2.6 m and ends at z 23.9.
-        camera.position.set(1.6 + drift * .25, 3.1 + .05 * Math.sin(state.time * .14), 26.8 + drift * .3)
-        camera.lookAt(drift * .2, 11, -38)
+        // High and back enough to see over the barricade (2.1 to 2.6 m, ends at z 23.9), and over its
+        // low crate, so that the street and not the tall one fills the right of the frame.
+        camera.position.set(-.6 + drift * .25, 3.5 + .05 * Math.sin(state.time * .14), 26.6 + drift * .3)
+        camera.lookAt(-2 + drift * .2, 11, -38)
       } else if (alpine) {
         camera.position.set(4 + drift * 2.4, 11.5 + Math.sin(state.time * .17) * .42, 24 - drift * 1.8)
         camera.lookAt(-27, 7, -16)

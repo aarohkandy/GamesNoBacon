@@ -280,28 +280,6 @@ function transportSpine(g,axis,sign,limit,y) {
   }
 }
 
-// A split toroidal observatory sits on the weather side of the district. Its
-// bridge, turbine ring and suspended service floors read clearly through rain.
-function stratosphere(g) {
-  const x=-17,z=-72,y=38
-  for(const side of [-1,1]){
-    buildLoft(g,x+side*10.3,z,10.55,13.4,43+(side===1?5:0),side===1?2:4,side===1?284:286,true)
-    for(let j=0;j<3;j++){
-      g.shell(x+side*(8.6+j*1.25),11,z+6.4,.42,23+j*3,.51,.1,alloy)
-    }
-  }
-  g.shell(x,21,z,24,4.4,9,1.1,alloy,2,111)
-  g.shell(x,25.4,z,24.2,.25,9.15,1,amber,7)
-  g.shell(x,42,z,23,2.8,7,1.15,graphite,2,63)
-  for(const radius of [6.3,7.4]) {
-    const vertices=44
-    const ring=i=>new T.Vector3(x+radius*Math.cos(i*Math.PI*2/vertices),y+radius*Math.sin(i*Math.PI*2/vertices),z+8.2)
-    for(let i=0;i<vertices;i++){
-      g.link(ring(i),ring(i+1),radius===6.3?.16:.53,radius===6.3?ice:steel)
-    }
-  }
-}
-
 // What breaks a roofline in a working city: tanks on legs, cranes, fire stairs and ledges.
 function works(g,px,pz,w,d,h,axis,sign,serial,close) {
   const at=(along,y,out)=>axis?new T.Vector3(px+along,y,pz-sign*(d*.5+out)):new T.Vector3(px-sign*(d*.5+out),y,pz+along)
@@ -352,11 +330,9 @@ export function buildHorizon(scene,quality,random,flash) {
     const sign=side<2?-1:1
     const g=new Facade()
     transportSpine(g,axis,sign,45.5+side*.8,side===1?12:side===0?7.3:9.6)
-    if(side===0){
-      stratosphere(g)
-      buildLoft(g,12.2,-61.7,17.7,14.5,37.6,1,351,true)
-    }
-    if(side===2)buildLoft(g,1,67,21,14,49,2,373,true)
+    // Low enough that the ring stands over the whole district (place-sky.js).
+    if(side===0)buildLoft(g,12.2,-61.7,17.7,14.5,27,1,351,true)
+    if(side===2)buildLoft(g,1,67,21,14,38,2,373,true)
     for(let row=0;row<(quality==='low'?2:3);row++){
       const count=row===0?8:row===1?13:17
       const gap=row===0?18.9:row===1?18.5:20.6
@@ -368,7 +344,7 @@ export function buildHorizon(scene,quality,random,flash) {
         if(side===3 && row===0 && Math.abs(u)<11)continue
         if(row===0 && Math.abs(u)>60)continue
         const w=gap*(.61+random()*.25),d=gap*(.56+random()*.38)
-        const h= row===0 ? 17+random()**1.5*34 : row===1 ? 28+random()**1.8*58 : 36+random()**1.3*94
+        const h= row===0 ? 15+random()**1.5*22 : row===1 ? 18+random()**1.8*34 : 24+random()**1.3*48
         const px=axis?u:v,pz=axis?v:u,style=Math.floor(random()*12)
         // Keep taller sculpted towers clear of the transit shafts and offset
         // the two opposing skylines, including their low skyline gaps.
@@ -376,7 +352,7 @@ export function buildHorizon(scene,quality,random,flash) {
         const landmark=side===0&&row===1&&Math.abs(u)<51
         if(landmark||((serial*17+style+side)%7)<4){
           const family=landmark?[1,3,0,4,2][j-4]:(style+side+serial)%5
-          const rise=landmark?[69,52,91,48,76][j-4]:h*(.83+.051*(serial%8))
+          const rise=landmark?[38,28,50,26,42][j-4]:h*(.83+.051*(serial%8))
           buildLoft(g,px,pz,w*1.03,d,rise,family,serial,close||landmark)
         }else tower(g,px,pz,w,d,h,style,serial,close)
         if(row<2)works(g,px,pz,w,d,h,axis,sign,serial,close)

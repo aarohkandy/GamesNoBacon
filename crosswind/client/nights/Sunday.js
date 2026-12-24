@@ -10,13 +10,13 @@ import { litter } from './litter.js'
 // A field left out keeps today's value. fog: [colour, near, far]. sky: [zenith, horizon]. key: [colour,
 // intensity, position]. exposure (times today's). rain: 0..1.6. lampTint (avenue lamps). lampLevel.
 // fires: [brazier, north car, west car] lit or not.
-export const row = { fog: [0x0d1a1e, 14, 100], key: [0x7fa0a8, .35], lampLevel: .6, rain: 1.6 }
+export const row = { fog: [0x0d1a1e, 14, 100], sky: [0x060e12, 0x0d1a1e], key: [0x7fa0a8, .3], lampLevel: .6, rain: 1.6, fires: /** @type {(boolean|string)[]} */ ([true, true, true]) }
 
 // Where the dial was (skyline-station.js) and where it hangs now: low, leaning out over the court.
 const SEAT = { x: 0, y: 21.11, z: -38.57, r: 3.774 }
-export const FALL = { x: 2.2, y: 14.5, z: -34.6, roll: .49, pitch: .21 }
-const R = SEAT.r, TAU = Math.PI * 2
-const CABLE_END = new THREE.Vector3(4.3, 18.3, -35.5)
+export const FALL = { x: 4, y: 14.9, z: -32.6, roll: .49, pitch: .21, scale: 1.25 }
+const R = SEAT.r, TAU = Math.PI * 2, HOLE = 4.75
+const CABLE_END = new THREE.Vector3(6.6, 18.6, -34.4)
 
 let seed = 1917
 const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
@@ -65,7 +65,9 @@ function opal(u, v) {
   const lamp = 1 - .42 * clamp(Math.hypot(x + .22, y - .16) * 1.05)
   const milk = .8 + .42 * noise(u * 9, v * 9) + .12 * (noise(u * 46, v * 46) - .5)
   const stain = clamp((noise(u * 4 + 7, v * 4 + 3) - .45) * 3) * clamp(far * 1.3 - .3)
-  let glow = lamp * tone * milk
+  // One bank of the lamp is out, beside the break.
+  const dead = clamp(1.25 - Math.hypot(x - .5, y + .02) / .36)
+  let glow = lamp * tone * milk * (1 - .72 * dead)
   let r = 222 * glow, g = 240 * glow, b = 224 * glow
   r += (96 * glow - r) * stain * .6; g += (86 * glow - g) * stain * .6; b += (60 * glow - b) * stain * .6
   // Lead: between the panes.
@@ -153,6 +155,7 @@ function face(source) {
   group.name = 'Sunday / fallen face'
   group.position.set(FALL.x, FALL.y, FALL.z)
   group.rotation.set(FALL.pitch, 0, FALL.roll)
+  group.scale.setScalar(FALL.scale)
   // Its numerals and hands: one mesh, the hands fattened to read across the court, sprung and stopped.
   const metal = []
   let trim = null
@@ -163,11 +166,13 @@ function face(source) {
     if (/hour|minute/.test(mesh.name)) {
       const hour = /hour/.test(mesh.name)
       geometry.scale(hour ? 1.8 : 2.1, 1, 1)
-      geometry.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(hour ? 0 : .09, hour ? 0 : -.05, hour ? .72 : -2.3)))
+      geometry.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(hour ? 0 : .09, hour ? 0 : -.05, hour ? -.62 : 1.85)))
       geometry.translate(0, 0, .1)
       metal.push(geometry)
     } else {
-      trim = /** @type {THREE.Material} */ (mesh.material)
+      // Black against the lit glass from any distance, so it takes no fog either.
+      trim = /** @type {THREE.Material} */ (mesh.material).clone()
+      trim.fog = false
       metal.push(broken(geometry))
     }
   }
@@ -176,7 +181,8 @@ function face(source) {
     marks.name = 'Sunday / numerals and hands'
     group.add(marks)
   }
-  const glass = new THREE.MeshBasicMaterial({ map: dataMap(512, opal), vertexColors: true, side: THREE.DoubleSide })
+  // Its lamp cuts through the murk, as a lamp does.
+  const glass = new THREE.MeshBasicMaterial({ map: dataMap(512, opal), vertexColors: true, side: THREE.DoubleSide, fog: false })
   const pane = new THREE.Mesh(glassGeometry(), glass)
   pane.name = 'Sunday / opal glass'
   group.add(pane)
@@ -199,14 +205,16 @@ function face(source) {
 
 // The stone lip of the hole, broken all round: soot-black above the fire, paler broken stone below.
 function lip(parts) {
-  const at = new THREE.Object3D(), count = 96
+  const at = new THREE.Object3D(), count = 170
   for (let i = 0; i < count; i++) {
-    const a = i / count * TAU + rand() * .1, r = 3.75 + rand() * .8
-    at.position.set(SEAT.x + Math.cos(a) * r, SEAT.y + Math.sin(a) * r, SEAT.z + .2 + rand() * .35)
-    at.rotation.set((rand() - .5) * .8, (rand() - .5) * .8, a + (rand() - .5))
-    at.scale.set(.6 + rand() * rand() * 2, .6 + rand(), .6 + rand())
+    // Two courses: a ragged inner edge, then torn masonry standing well proud of the wall.
+    const a = i / 85 * TAU + rand() * .12, proud = i >= 85
+    const r = (proud ? 4.85 : 4.3) + rand() * rand() * (proud ? 1.1 : .5) + .4 * Math.sin(a * 3 + 1) + .25 * Math.sin(a * 7)
+    at.position.set(SEAT.x + Math.cos(a) * r, SEAT.y + Math.sin(a) * r, SEAT.z + .2 + rand() * (proud ? .9 : .4))
+    at.rotation.set((rand() - .5) * .9, (rand() - .5) * .9, a + (rand() - .5))
+    at.scale.set(.6 + rand() * rand() * 2.6, .7 + rand() * 1.3, .7 + rand() * 1.6)
     at.updateMatrix()
-    const stone = tinted(new THREE.BoxGeometry(.44, .24, .3), 0x8a8479)
+    const stone = tinted(new THREE.BoxGeometry(.44, .24, .3), rand() < .3 ? 0x7a4a3c : 0x8a8479)
     const shade = Math.sin(a) > .2 ? .16 + rand() * .22 : .55 + rand() * .5
     const colour = stone.getAttribute('color')
     for (let k = 0; k < colour.array.length; k++) colour.array[k] *= shade
@@ -304,12 +312,24 @@ function ironwork(hung, ground) {
   }
   parts.push(bar(v(-4.8, 24.3, -38.4), v(-4.1, 22.4, -38.4), .3, 0x2c2a27, .9))
   // The power cable, out of the tower, parted short of the dial.
-  const cable = new THREE.CatmullRomCurve3([v(3.1, 23.7, -38.4), v(4.3, 22, -37.2), v(4.7, 19.9, -36.1), CABLE_END])
+  const cable = new THREE.CatmullRomCurve3([v(3.8, 24.3, -38.4), v(5.9, 22.8, -36.8), v(6.9, 20.4, -35.2), CABLE_END])
   parts.push(tinted(new THREE.TubeGeometry(cable, 30, .09, 6), 0x0e0d0c))
   for (let i = 0; i < 4; i++) parts.push(bar(CABLE_END, v(CABLE_END.x + (rand() - .5) * .7, CABLE_END.y - .2 - rand() * .35, CABLE_END.z + (rand() - .5) * .4), .03, 0x9a6a3a))
   // Joists left across the mouth, black against the fire.
   for (const [a, b] of [[v(-3.7, 19.6, -38.15), v(.6, 20.3, -37.9)], [v(3.8, 20.6, -38.2), v(1.1, 19.1, -37.8)],
-    [v(-2.9, 23.3, -38.2), v(-.2, 21.9, -38)], [v(.9, 24.6, -38.25), v(1.7, 21.6, -38.05)]]) parts.push(bar(a, b, .24, 0x17110d, .3))
+    [v(-4.4, 23.6, -38.2), v(-.2, 21.6, -37.7)], [v(.9, 25.9, -38.25), v(1.9, 21.6, -37.7)], [v(-4.9, 18.6, -38), v(-1.4, 19.9, -37.6)],
+    [v(4.7, 23.2, -38.1), v(2.2, 22, -37.7)]]) parts.push(bar(a, b, .34, 0x17110d, .42))
+  // The works, black against the fire: two great wheels, their spokes and teeth, and the pendulum hanging out.
+  for (const [x, y, z, r] of [[-2.5, 20.2, -37.75, 1.6], [1.9, 23.2, -37.85, 1.15], [.3, 18.3, -37.6, .8]]) {
+    parts.push(tinted(new THREE.TorusGeometry(r, r * .1, 6, 36).translate(x, y, z), 0x120c08))
+    for (let n = 0; n < 4; n++) parts.push(tinted(new THREE.BoxGeometry(r * 2, r * .09, .08).rotateZ(n * Math.PI / 4 + .2).translate(x, y, z), 0x120c08))
+    for (let n = 0; n < 28; n++) {
+      const a = n / 28 * TAU
+      parts.push(tinted(new THREE.BoxGeometry(r * .15, r * .1, .14).rotateZ(a).translate(x + Math.cos(a) * r * 1.13, y + Math.sin(a) * r * 1.13, z), 0x120c08))
+    }
+  }
+  parts.push(bar(v(.9, 20.6, -37.4), v(2.2, 16.2, -36.6), .1, 0x120c08))
+  parts.push(tinted(new THREE.CylinderGeometry(.55, .55, .14, 20).rotateX(Math.PI / 2).translate(2.2, 16.2, -36.6), 0x2a1d10))
   // Tuesday's hole, boarded with whatever the Corporation had.
   for (let i = 0; i < 11; i++) {
     const y = WALL.y - 2.4 + (i % 9) * .58, lean = (rand() - .5) * (i > 8 ? 1.5 : .12), half = 2.2 + rand() * .8, z = WALL.z + .06 + (i > 8 ? .09 : 0)
@@ -326,11 +346,11 @@ function ironwork(hung, ground) {
 
 // Two chains from the old seat down to the drum's shoulders, taut, following the swing.
 function chains(hung) {
-  const ends = [-1, 1].map(side => ({ top: new THREE.Vector3(side * 2.9, 24.3, -38.35), at: new THREE.Vector3(side * 2.5, 3.6, -.3), low: new THREE.Vector3() }))
+  const ends = [-1, 1].map(side => ({ top: new THREE.Vector3(side * 3.6, 24.9, -38.3), at: new THREE.Vector3(side * 2.7, 3.55, -.3), low: new THREE.Vector3(), sag: side < 0 ? 0 : 3.2 }))
   hung.updateMatrixWorld(true)
-  const counts = ends.map(e => Math.round(e.low.copy(e.at).applyMatrix4(hung.matrixWorld).distanceTo(e.top) / .27))
-  const links = new THREE.InstancedMesh(new THREE.TorusGeometry(.165, .048, 5, 10).scale(1, 1.3, 1),
-    new THREE.MeshStandardMaterial({ color: 0x35302c, roughness: .45, metalness: .8 }), counts[0] + counts[1])
+  const counts = ends.map(e => Math.round(e.low.copy(e.at).applyMatrix4(hung.matrixWorld).distanceTo(e.top) * (e.sag ? 1.14 : 1) / .4))
+  const links = new THREE.InstancedMesh(new THREE.TorusGeometry(.245, .082, 5, 10).scale(1, 1.3, 1),
+    new THREE.MeshStandardMaterial({ color: 0x6a5d4c, roughness: .34, metalness: .8 }), counts[0] + counts[1])
   links.name = 'Sunday / chains'
   links.castShadow = true
   links.frustumCulled = false
@@ -341,10 +361,13 @@ function chains(hung) {
     for (let r = 0; r < 2; r++) {
       const e = ends[r]
       e.low.copy(e.at).applyMatrix4(hung.matrixWorld)
-      along.subVectors(e.low, e.top).normalize()
       for (let i = 0; i < counts[r]; i++) {
-        at.position.lerpVectors(e.top, e.low, (i + .5) / counts[r])
-        at.quaternion.setFromUnitVectors(UP, along)
+        const t = (i + .5) / counts[r]
+        at.position.lerpVectors(e.top, e.low, t)
+        at.position.y -= e.sag * 4 * t * (1 - t)
+        along.subVectors(e.low, e.top)
+        along.y -= e.sag * 4 * (1 - 2 * t)
+        at.quaternion.setFromUnitVectors(UP, along.normalize())
         at.rotateY(i % 2 * Math.PI / 2 + .25)
         at.updateMatrix()
         links.setMatrixAt(n++, at.matrix)
@@ -371,23 +394,31 @@ function seat(group) {
       return Math.abs(d - rr * (1 + .09 * Math.sign(Math.sin(a * 14)))) < .016 || d < rr * .9 && Math.abs(Math.sin(a * 3)) < .12
     })
     if (beam || rung || wheel) { r *= .12; g *= .1; b *= .1 }
-    const edge = 1 - clamp((Math.hypot(x, y) - .72) * 3.2)
+    const edge = 1 - clamp((Math.hypot(x, y) - .6) * 2.4)
     return [Math.min(255, r) * edge, Math.min(255, g) * edge, Math.min(255, b) * edge]
   })
-  const cavity = new THREE.Mesh(new THREE.CircleGeometry(3.95, 48), new THREE.MeshBasicMaterial({ map: inside }))
+  const mouth = new THREE.Shape(Array.from({ length: 40 }, (_, i) => {
+    const a = i / 40 * TAU, r = HOLE * (.9 + rand() * .2) + .4 * Math.sin(a * 3 + 1)
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r)
+  }))
+  const torn = new THREE.ShapeGeometry(mouth), from = torn.getAttribute('position'), uv = torn.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, from.getX(i) / (HOLE * 2.3) + .5, from.getY(i) / (HOLE * 2.3) + .5)
+  const cavity = new THREE.Mesh(torn, new THREE.MeshBasicMaterial({ map: inside }))
   cavity.position.set(SEAT.x, SEAT.y, SEAT.z + .2)
   cavity.name = 'Sunday / burning tower'
   group.add(cavity)
-  const fire = buildBlaze({ x: SEAT.x, z: SEAT.z + .5, size: 1.5 }, [
-    [0, .9, 0, 2.6, 3.6, 1.05], [-1.6, .5, 0, 1.6, 2.6, 1], [1.7, .6, 0, 1.7, 2.8, 1], [-.6, 1.8, -.02, 1.5, 3.4, .96],
-    [.9, 1.7, -.02, 1.3, 3, .95], [-2.4, 1.3, 0, 1, 1.8, .9], [2.4, 1.5, 0, .9, 1.7, .9], [0, .1, .05, 3.4, 1.3, .92]
+  // Tongues set further east the higher they stand: the gale is in them.
+  const fire = buildBlaze({ x: SEAT.x - .6, z: SEAT.z + .5, size: 1.9 }, [
+    [0, .9, 0, 3.2, 4.4, 1.05], [-2.1, .5, 0, 2, 3.2, 1], [2.1, .6, 0, 2.1, 3.4, 1], [-.5, 2.3, -.02, 1.8, 4.2, .96],
+    [1.6, 2.2, -.02, 1.6, 3.8, .95], [-2.9, 1.5, 0, 1.3, 2.3, .9], [3.2, 1.9, 0, 1.2, 2.2, .9], [0, .1, .05, 4.4, 1.6, .92]
   ], [[0, 0, 0, .01, .01, 0]])
   fire.root.name = 'Sunday / fire in the tower'
   // Only the flames: the smoke and sparks up here are this night's own.
   for (const part of ['burning bed', 'billowing smoke', 'cinders']) fire.root.getObjectByName('Fire / ' + part).visible = false
-  fire.root.children[0].position.y = SEAT.y - 3.3
+  const flames = fire.root.children[0]
+  flames.position.y = SEAT.y - 3.9
   group.add(fire.root)
-  return { fire, glow: cavity.material }
+  return { fire, flames, glow: cavity.material }
 }
 
 // Smoke rolling up and away to the east, lit from below by the fire, and the steam where the rain gets in.
@@ -457,10 +488,12 @@ function smoke() {
 
 // The parted cable spits in bursts, and the sparks fall through the rain.
 function sparking() {
-  const count = 70, seeds = [], position = new Float32Array(count * 6)
+  const count = 190, seeds = [], position = new Float32Array(count * 6)
   for (let i = 0; i < count; i++) {
     const a = rand(), b = rand(), c = rand()
     seeds.push(a, b, c, 0, a, b, c, 1)
+    // The first seventy spit from the cable; the rest are embers off the fire, falling past the dial.
+    if (i >= 70) position[i * 6] = position[i * 6 + 3] = 1
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
@@ -473,12 +506,16 @@ function sparking() {
       uniform float time, burst;
       varying float vLife;
       void main() {
-        float life = fract(time * (.9 + seed.z) + seed.x);
-        float t = max(0., life - seed.w * .035);
+        float ember = position.x;
+        float life = fract(time * mix(.9 + seed.z, .07 + seed.z * .07, ember) + seed.x);
+        float t = max(0., life - seed.w * mix(.035, .006, ember));
         float a = seed.y * 6.28, speed = 1.2 + seed.z * 3.4;
         vec3 at = vec3(${CABLE_END.x.toFixed(2)}, ${CABLE_END.y.toFixed(2)}, ${CABLE_END.z.toFixed(2)})
           + vec3(cos(a) * speed, 1.5 - seed.x * 3., sin(a) * speed * .6) * t + vec3(0., -7. * t * t, 0.);
-        vLife = (1. - life) * (1. - seed.w * .8) * step(seed.x, burst);
+        vec3 drift = vec3(${SEAT.x.toFixed(2)} + (seed.y - .5) * 7., ${(SEAT.y - 1.5).toFixed(2)}, ${(SEAT.z + 1.).toFixed(2)})
+          + vec3(t * (5. + seed.z * 5.) + sin(t * 23. + seed.x * 40.) * .35, -t * (9. + seed.x * 9.), t * (4. + seed.z * 6.));
+        at = mix(at, drift, ember);
+        vLife = (1. - life) * (1. - seed.w * .8) * mix(step(seed.x, burst), .45 + .3 * sin(time * 9. + seed.y * 50.), ember);
         gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
       }`,
     fragmentShader: `
@@ -501,7 +538,17 @@ export function build(ctx) {
   const hanging = chains(hung)
   const ground = litter(ctx, { every: 3, open: 130 }), drifting = papers(), glints = shards(ground)
   group.add(hung, hanging.links, ironwork(hung, ground), glints, drifting.mesh)
-  const { fire, glow } = seat(group)
+  const { fire, flames, glow } = seat(group)
+  // Its light standing in the rain about it.
+  const halo = ctx.card(R * 4.4, R * 4.4, { color: 0x9fd8c8, opacity: .2, fog: false, texture: dataMap(128, (u, v) => {
+    const r = Math.hypot(u * 2 - 1, v * 2 - 1), n = 255 * clamp(Math.exp(-Math.max(0, r - .52) * 7) * (1 - r))  * 1.9
+    return [Math.min(255, n), Math.min(255, n), Math.min(255, n)]
+  }, false) })
+  // Behind the drum, so the glass stays sharp. Light, not a thing: it is not part of what hangs.
+  halo.position.set(FALL.x, FALL.y, FALL.z - 1)
+  halo.scale.setScalar(FALL.scale)
+  halo.name = 'Sunday / halo in the rain'
+  group.add(halo)
   const fumes = smoke(), sparks = sparking()
   group.add(fumes.mesh, sparks.mesh)
   // The pool of the dial's own light on the wet court, moving as it swings.
@@ -513,21 +560,29 @@ export function build(ctx) {
   pool.name = 'Sunday / light on the court'
   group.add(pool)
   const { spot1, spot2, point } = ctx.lights
+  // The plan wants no burning car on the title: the one by the south gate is out of the picture there.
+  let wreck = null
+  const gateCar = () => wreck ??= ctx.scene.getObjectsByProperty('name', 'Saloon / burnt').find(o => o.position.z > 10) ?? null
   return {
     group,
     shown(on) {
       if (real) real.visible = !on
+      if (!on && wreck) wreck.visible = true
     },
-    update(time, _game) {
+    update(time, game) {
+      row.fires[0] = game ? true : 'off'
+      const car = wreck ?? gateCar()
+      if (car) car.visible = !!game
       // It swings on its chains in the wind, and its current comes and goes.
       const swing = .035 * Math.sin(time * 1.1) + .008 * Math.sin(time * 4.7)
       hung.rotation.z = FALL.roll + swing
       hanging.place()
       const stutter = Math.sin(time * 31) + Math.sin(time * 9.7) + Math.sin(time * 2.3) > 1.7 ? .25 : 1
       const lit = .45 + .55 * stutter
-      glass.color.setScalar(1.45 * lit)
+      glass.color.setRGB(1.55 * lit, 1.75 * lit, 1.64 * lit)
       const flare = 1 + .2 * Math.sin(time * 6.3) + .14 * Math.sin(time * 13.9)
       fire.tick(time)
+      flames.rotation.z = -.24 + .07 * Math.sin(time * 1.7) + .04 * Math.sin(time * 4.3)
       drifting.update(time)
       glints.material.color.set(0xa9d8c8).multiplyScalar(.5 + .12 * Math.sin(time * 1.3) + .2 * lit)
       glow.color.setScalar(1.3 * flare)
@@ -538,20 +593,22 @@ export function build(ctx) {
       sparks.uniforms.time.value = time
       sparks.uniforms.burst.value = spit > .7 ? 1 : spit > .2 ? .2 : .04
       point.color.set(0xff6a1e)
-      point.position.set(SEAT.x, SEAT.y - .6, SEAT.z + 1.3)
-      point.distance = 25
-      point.intensity = 600 * flare
-      const x = FALL.x - swing * 70, z = -27 + 1.8 * Math.cos(time * .55)
+      point.position.set(SEAT.x + .4 * Math.sin(time * 8.3), SEAT.y - .4, SEAT.z + 1.5)
+      point.distance = 11
+      point.intensity = 380 * (flare + .25 * Math.sin(time * 27.1) * Math.sin(time * 3.7))
+      // The dial's cold beam walks the wet avenue as it swings, out over the setts and the tram's roof.
+      const x = FALL.x - 2 - swing * 110 + 1.5 * Math.sin(time * .31), z = -12 + 15 * Math.sin(time * .42)
       spot1.color.set(0xd8eee4)
-      spot1.position.set(FALL.x, FALL.y - 1, FALL.z + .6)
-      spot1.target.position.set(x, 0, z)
-      spot1.distance = 42
-      spot1.angle = .5
-      spot1.penumbra = .6
-      spot1.intensity = 900 * lit
+      spot1.position.set(FALL.x, FALL.y - 1, FALL.z + 1)
+      spot1.target.position.set(x, 1, z)
+      spot1.distance = 70
+      spot1.angle = .2
+      spot1.penumbra = .65
+      spot1.intensity = 4200 * lit
       spot1.userData.beam = .3 * lit
-      pool.position.set(x, ctx.b.ground(x, z) + .07, z)
+      pool.position.set(x, ctx.b.ground(x, z) + .07, z + 1.5)
       pool.material.opacity = .1 * lit
+      halo.material.opacity = .2 * lit
       // The searchlight that was looking for the strikers lies broken, pointing at the cloud.
       const flick = Math.sin(time * 17) + Math.sin(time * 5.3) > .4 ? 1 : .08
       spot2.color.set(0xcfe4ff)

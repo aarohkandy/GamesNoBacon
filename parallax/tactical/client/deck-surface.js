@@ -163,7 +163,8 @@ const setts = /* glsl */`
     float filled = joint*soaked;
     float edge = smoothstep(-.2,-.01,level-high)*(1.-puddle);      // the dark damp rim round a puddle
     vec3 stone = sett*sett*.9 + sett*.12;                          // the stones differ: keep their own colour
-    stone *= mix(.5,1.1,wide)*mix(.82,1.12,worn.a);
+    stone = mix(vec3(dot(stone,vec3(.21,.72,.07))),stone,.6);
+    stone *= mix(.55,1.05,wide)*mix(.82,1.12,worn.a);
     vec3 mud = vec3(.030,.022,.014)*(.6+1.4*aggregate.a);
     stone = mix(stone,mud,joint*.85);
     // Grit and leaf litter caught in the joints and against the high stones.
@@ -184,7 +185,7 @@ const setts = /* glsl */`
 // The ship: welds, rivet rows and dents of the steel underfoot, at the walls' own true size.
 const plates = /* glsl */`
   vec2 dent = texture2D(deckPlate,floorXZ/3.1+vec2(.13,.41)).rg*2.-1.;
-  bumps += dent*.9*(1.-.8*puddle);
+  bumps += dent*.65*(1.-.8*puddle);
 `
 const wetLight = /* glsl */`
   if(deckBlend>0. && deckClip.w>.05){
@@ -236,7 +237,7 @@ const glints = /* glsl */`
     }
     // The joints between the stones break it up.
     float stones=1.-.85*smoothstep(.12,.5,length(settBump))*(1.-puddle);
-    outgoingLight+=hue/max(glint,1e-4)*min(glint,1.)*.19*stones*(.12+.88*max(puddle,soaked*(deckSoft<.5?.55:.3)))*(.3+1.4*aggregate.a);
+    outgoingLight+=hue/max(glint,1e-4)*min(glint,1.)*(deckSoft<.5?.19:.14)*stones*(.12+.88*max(puddle,soaked*(deckSoft<.5?.55:.3)))*(.3+1.4*aggregate.a);
   }
 `
 

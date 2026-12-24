@@ -27,7 +27,7 @@ export const SKIES = {
   'north-quay': {
     // Fog is the sky here: the dome takes the fog's colour at the horizon.
     sky: { zenith: 0x54696e, horizon: 0x6f8a8c, glow: 0x8fa9a8, glowDir: dir(.94, .25, .34), stars: 0, cloud: .3, scroll: 2.5, land: 0 },
-    ring: { at: [380, 0, 60], radius: 220, tilt: [0, -1.4, 0], edge: 0x54696e, gap: .14, haze: .86 },
+    ring: { at: [380, 0, 60], radius: 220, tilt: [0, -1.4, 0], edge: 0x54696e, gap: .14, haze: .66 },
     moon: { colour: 0xcfe2e6, intensity: 0, dir: dir(.8, .6, .2) }, fog: 0x6f8a8c, density: .075, litDensity: .045,
   },
   // Stops 0 and 1: the night market, under tarps.
@@ -44,11 +44,11 @@ export const SKIES = {
   concourse: {
     sky: { zenith: 0x070818, horizon: 0x1b1f52, glow: 0x39418a, glowDir: dir(.93, .2, .12), stars: 1, cloud: .12, scroll: .15 },
     // A halo round the clock dial as the first stop sees it.
-    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0 },
+    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .5, haze: .1 },
     moon: { colour: 0x9aa4ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x10122e, density: .016,
   },
   turbine: {
-    sky: { zenith: 0x05090a, horizon: 0x0d1614, glow: 0xff5a14, glowDir: dir(0, .2, -1), stars: 0, cloud: .7, scroll: 1.2 },
+    sky: { zenith: 0x0a1112, horizon: 0x1a2420, glow: 0xff6a20, glowDir: dir(0, .42, -1), stars: 0, cloud: .82, scroll: 1.2, land: .6 },
     ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
     moon: { colour: 0x9fc8bc, intensity: .25, dir: dir(.75, .55, -.35) }, fog: 0x0e1210, density: .02,
   },
@@ -160,8 +160,9 @@ void main(){
     vec2 q = d.xz/(up + .6)*190.;
     vec2 cell = floor(q);
     float s = h21(cell);
-    float point = smoothstep(.32, .04, length(fract(q) - .5 - (vec2(h21(cell + 7.), h21(cell + 13.)) - .5)*.5));
-    c += vec3(.75, .82, 1.)*stars*step(.93, s)*point*((s - .93)*14. + .25)*smoothstep(.03, .2, up);
+    float point = smoothstep(.26, .03, length(fract(q) - .5 - (vec2(h21(cell + 7.), h21(cell + 13.)) - .5)*.5));
+    float bright = (s - .962)*26.;
+    c += mix(vec3(1., .86, .7), vec3(.7, .8, 1.), h21(cell + 3.))*stars*step(.962, s)*point*(bright*bright*1.6 + .12)*smoothstep(.03, .2, up);
   }
   if (disc > 0.) {
     float away = acos(clamp(dot(d, glowDir), -1., 1.));
@@ -208,7 +209,7 @@ void main(){
 
 const RING = SKY + `
 uniform vec3 edge;
-uniform float gap, haze;
+uniform float gap, haze, face;
 varying vec3 ray, n;
 varying vec2 at;
 void main(){
@@ -226,13 +227,13 @@ void main(){
   vec3 nn = normalize(n);
   float facing = pow(max(dot(nn, glowDir), 0.), 1.4);
   float rim = pow(1. - abs(dot(nn, d)), 3.);
-  c += edge*(facing*(.34 + .28*panel) + rim*.1*max(dot(d, glowDir), 0.));
+  c += edge*(facing*(.34 + .28*panel) + rim*.1*max(dot(d, glowDir), 0.) + face*abs(dot(nn, d))*(.2 + .8*panel*panel));
   c += flash*vec3(.2, .23, .3);
   // Air in front of it: thickest at its feet.
-  float h = clamp(haze + (1. - smoothstep(.01, .28, d.y))*.75, 0., .97);
+  float h = clamp(haze + (1. - smoothstep(.0, .2, d.y))*.55, 0., .97);
   c = mix(c, air, h);
   vec4 cloud = weather(d);
-  c = mix(c, cloud.rgb, cloud.a*smoothstep(.2, .9, cloud.a)*.8);
+  c = mix(c, cloud.rgb, cloud.a*smoothstep(.2, .9, cloud.a)*.45);
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -244,7 +245,7 @@ export const skyUniforms = {
   zenith: { value: new T.Color() }, mid: { value: new T.Color() }, horizon: { value: new T.Color() }, glow: { value: new T.Color() },
   glowDir: { value: new T.Vector3(0, 1, 0) }, seaColour: { value: new T.Color() }, edge: { value: new T.Color() },
   stars: { value: 0 }, cover: { value: .5 }, drift: { value: 0 }, land: { value: 1 }, sea: { value: 0 }, disc: { value: 0 }, flash: { value: 0 },
-  gap: { value: 0 }, haze: { value: .3 }, field: { value: /** @type {T.Texture|null} */ (null) },
+  gap: { value: 0 }, haze: { value: .3 }, face: { value: 0 }, field: { value: /** @type {T.Texture|null} */ (null) },
 }
 const uniforms = skyUniforms
 
@@ -348,6 +349,7 @@ export function createPlaceSky(scene) {
       GAIN(uniforms.edge.value, hoop.edge)
       uniforms.gap.value = hoop.gap ?? 0
       uniforms.haze.value = hoop.haze ?? .3
+      uniforms.face.value = hoop.face ?? 0
       place()
     }
     // Fog: the mood's own once the place file has written its sky, else the plan's.

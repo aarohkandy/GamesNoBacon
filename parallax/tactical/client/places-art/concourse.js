@@ -6,7 +6,7 @@ export const mood = {
   word: 'remembrance', map: 'ridge', rain: 0,
   fill: [0.22, 0.24, 0.56], floor: [0.0018, 0.0022, 0.0049], litFill: [0.380, 0.347, 0.455], fog: 0x10122e, litFog: 0x1c1522, density: .016,
   rim: 0xaab4ee, tint: 0xd4dcf2,
-  sky: { zenith: 0x070818, horizon: 0x222860, glow: 0x39418a, glowDir: [.96, .25, .12], stars: 1, cloud: .1, scroll: .12 },
+  sky: { zenith: 0x070818, horizon: 0x222860, glow: 0x2c336e, glowDir: [.62, .74, .26], stars: 1, cloud: .1, scroll: .12 },
   // A halo round the dial as the first stop sees it.
   ring: { at: [72, 27.2, 9.2], radius: 19, tilt: [0, -1.71, 0], edge: 0xffffff, gap: 0, haze: 0 },
   moon: { colour: 0x9aa4ff, intensity: .55, dir: [.84, .52, .14] },
@@ -51,6 +51,7 @@ function slipAtlas(T, rand) {
     }
     const photo = n % 3 === 0
     if (photo) {
+      g.filter = 'blur(1.6px)'
       const x = 18 + rand()*10, y = 16
       g.fillStyle = '#f4f0e6'; g.fillRect(x - 5, y - 5, 92, 102)
       const back = g.createLinearGradient(x, y, x, y + 88)
@@ -63,6 +64,13 @@ function slipAtlas(T, rand) {
       g.beginPath(); g.ellipse(cx, y + 42, 15, 19, 0, 0, Math.PI*2); g.fill()
       g.fillStyle = ['#161010', '#3a2416', '#77706a', '#8a5a2a'][n % 11 % 4]
       g.beginPath(); g.ellipse(cx, y + 30, 18, 13 + rand()*5, (rand() - .5)*.4, Math.PI*.9, Math.PI*2.1); g.fill()
+      // The face has light on one side, eyes, a mouth.
+      g.fillStyle = 'rgba(20,10,8,.45)'
+      g.beginPath(); g.ellipse(cx + 8, y + 44, 7, 17, 0, 0, Math.PI*2); g.fill()
+      for (const s of [-6, 6]) g.fillRect(cx + s - 2, y + 39, 4, 3)
+      g.fillRect(cx - 5, y + 52, 10, 2)
+      g.filter = 'none'
+      for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rand() < .5 ? '255,245,220' : '30,20,10'},.14)`; g.fillRect(x + rand()*82, y + rand()*88, 2, 2) }
     }
     g.fillStyle = ['#1c2036', '#2a1c18', '#141414', '#5a1a14'][Math.floor(rand()*4)]
     g.textAlign = 'center'
@@ -171,16 +179,17 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw)
     let u = 0, y = 1.6
     for (let i = 0; i < n; i++) {
-      if (i % 9 === 0) { u = rand()*length; y = low + .35 + rand()*(high - low - .7) }
-      const a = Math.max(0, Math.min(length, u + (rand() - .5)*1.1)), out = .12 + rand()*.014
-      slip(x + ax*a + nx*out, Math.max(low, Math.min(high + rand()*.5, y + (rand() - .5)*.75)), z + az*a + nz*out, yaw)
+      if (i % 14 === 0) { u = rand()*length; y = low + .35 + rand()*(high - low - .7) }
+      // half in knots round the first one pinned, half wherever there was room
+      const loose = rand() < .45, a = loose ? rand()*length : Math.max(0, Math.min(length, u + (rand() - .5)*1.7)), out = .12 + rand()*.02
+      slip(x + ax*a + nx*out, loose ? low + rand()*rand()*(high - low) + rand()*.2 : Math.max(low, Math.min(high + rand()*.5, y + (rand() - .5)*1.1)), z + az*a + nz*out, yaw)
     }
   }
   wall(19.3, -28.2, -Math.PI/2, 5.8, 190, .8, 3.7)
   wall(13.2, -32, 0, 11.5, 130)
   wall(23.4, -18.25, Math.PI, 8.4, 110)
   wall(19.5, -22.25, 0, 7, 60)
-  wall(14.8, -12.8, Math.PI/2, 5, 40)
+  wall(14.8, -18, Math.PI/2, 11, 130)
   wall(10.45, -8, Math.PI/2, 9, 70)
   wall(14, -8, -Math.PI/2, 7, 40)
   // Strung on cords between nails, where there was no wall left.
@@ -190,7 +199,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
       const t = i/16, p = a.map((v, k) => v + (b[k] - v)*t)
       p[1] -= .28*Math.sin(t*Math.PI)
       rod('leaf', last, p, .006, 0x9a8a70, 3)
-      if (i < 16) slip(p[0] - .02, p[1] - .14, p[2] + .02, Math.atan2(-(b[2] - a[2]), b[0] - a[0]) + (a[0] > 19 ? Math.PI : 0))
+      if (i < 16 && rand() < .75) slip(p[0] - .02, p[1] - .09 - rand()*.08, p[2] + .02, Math.atan2(-(b[2] - a[2]), b[0] - a[0]) + (a[0] > 19 ? Math.PI : 0) + (rand() - .5)*.7, { tilt: (rand() - .5)*.8, scale: .55 + rand()*.6 })
       last = p
     }
   }
@@ -245,10 +254,10 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   drift(15.2, -28.3, 30, 1.6, .6)
   for (let i = 0; i < 26; i++) candle(face - .2 - rand()*.35, mid + (rand() - .5)*4.6, .9, .9)
   // Round the foot of the other walls, for the streets that lead off.
-  for (let i = 0; i < 90; i++) {
-    const [x, z, dx, dz] = pick([[14.95, -17.4, 0, 4.6], [10.65, -8, 0, 8.5], [15.5, -18.5, 6, 0], [20, -22, 6.5, 0]])
-    const t = rand()
-    candle(x + dx*t + rand()*.35*(dz ? 1 : .2), z + dz*t + rand()*.35*(dx ? 1 : .2))
+  for (let i = 0; i < 16; i++) {
+    const [x, z, dx, dz] = pick([[15, -17.6, 0, 5], [15, -17.6, 0, 5], [10.65, -8, 0, 8.5], [15.5, -18.5, 6, 0], [20, -22, 6.5, 0]])
+    const t = rand(), n = 3 + Math.floor(rand()*9)
+    for (let k = 0; k < n; k++) candle(x + dx*t + (rand() - .5)*(dz ? .25 : .7) + (dz ? .15 : 0), z + dz*t + (rand() - .5)*(dx ? .25 : .7))
   }
 
   // Shoes set down in pairs, mostly small ones among them.
@@ -292,7 +301,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   // The crates in front of the list have become where people leave things: a dark cloth over them to the
   // ground, a runner, photographs pinned to it and candles on top.
   {
-    const x0 = 12.8, x1 = 16.95, z0 = -27.42, z1 = -25.06, top = 1.52
+    const x0 = 12.56, x1 = 16.95, z0 = -27.42, z1 = -25.06, top = 1.52
     const drape = new T.BoxGeometry(x1 - x0, top, z1 - z0, 64, 14, 40), p = drape.attributes.position
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hang = Math.min(1, (top/2 - y)/top)
@@ -310,9 +319,9 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   }
 
   // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----
-  const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 } }
+  const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 }, seen: { value: 0 } }
   {
-    const g = new T.PlaneGeometry(.2, .28, 1, 3), cells = new Float32Array(slips.length*3)
+    const g = new T.PlaneGeometry(.18, .25, 3, 4), cells = new Float32Array(slips.length*3)
     const mesh = new T.InstancedMesh(g, new T.ShaderMaterial({
       uniforms: { ...shared, map: { value: slipAtlas(T, rand) } }, side: T.DoubleSide,
       vertexShader: `attribute vec3 cell; uniform float time; varying vec2 vUv; varying vec3 world, normalW; varying float seed;
@@ -320,14 +329,15 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
           seed = cell.z;
           vUv = (cell.xy + uv)*vec2(.125, .2);
           vec3 p = position;
-          float loose = .5 - p.y/.28;
-          p.z += loose*loose*(.018 + .012*sin(time*(.7 + seed) + seed*40.)) + abs(p.x)*.05*seed;
+          float loose = .5 - p.y/.25;
+          // pinned at the top, the foot lifting, one corner curled
+          p.z += loose*loose*(.014 + .012*sin(time*(.7 + seed) + seed*40.)) + p.x*p.x*(seed*3.) + max(p.x*sign(seed - .5) - p.y - .11, 0.)*.5;
           vec4 w = modelMatrix*instanceMatrix*vec4(p, 1.);
           world = w.xyz;
           normalW = normalize(mat3(modelMatrix*instanceMatrix)*vec3(0., 0., 1.));
           gl_Position = projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D map; uniform float time, awake; uniform vec4 burst; uniform vec3 burstAt;
+      fragmentShader: `uniform sampler2D map; uniform float time, awake, seen; uniform vec4 burst; uniform vec3 burstAt;
         varying vec2 vUv; varying vec3 world, normalW; varying float seed;
         void main(){
           vec4 paper = texture2D(map, vUv);
@@ -337,8 +347,14 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
           float flick = .9 + .1*sin(time*7. + world.x*4. + world.z*5.)*sin(time*3.3 + world.z*2.);
           light += vec3(1., .5, .18)*exp(-max(world.y - .2, 0.)*1.5)*(.2 + .25*awake)*flick*(.6 + .8*seed);
           light += vec3(.5, .36, .2)*awake*.22;
-          float hit = 1. - smoothstep(burst.w*.6, max(burst.w, .01), distance(burstAt, world));
-          light += burst.rgb*hit*2.2/(1. + .012*dot(burstAt - world, burstAt - world));
+          // the player's light: white as the front passes, and the names stay legible for a while after
+          vec3 away = burstAt - world;
+          float hit = 1. - smoothstep(burst.w*.8, burst.w + 3., length(away));
+          light += min(burst.rgb*hit*11. + vec3(.55, .5, .41)*seen, vec3(.95))*(.35 + .65/(1. + .006*dot(away, away)));
+          // foxed, rain-darkened from the foot up, the ink run here and there
+          float damp = texture2D(map, vUv*.999).a;
+          float blot = sin(world.x*31. + world.y*17. + seed*60.)*sin(world.y*43. - world.z*29.) + .6*sin(world.z*71. + world.y*59.);
+          paper.rgb *= damp*(.86 + .09*blot)*mix(.62, 1., smoothstep(0., .7 + .3*seed, fract(vUv.y*5.) + .25*blot));
           gl_FragColor = vec4(paper.rgb*light*(.75 + .35*seed), 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -417,6 +433,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   return {
     frame(dt, time, state) {
       shared.awake.value += ((state.woken ? 1 : 0) - shared.awake.value)*Math.min(1, dt*.7)
+      shared.seen.value = Math.max(shared.seen.value*Math.exp(-dt/1.4), Math.min(1, state.burst.k*3))
       shared.wave.value = state.woken ? shared.wave.value + dt*5 : 0
       const k = shared.awake.value
       dial.material.color.setRGB(.62 + .75*k, .58 + .55*k, .5 + .25*k)

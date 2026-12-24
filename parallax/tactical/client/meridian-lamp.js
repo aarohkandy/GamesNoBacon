@@ -140,7 +140,7 @@ function shaft(shared, random) {
         float drift = .75 + .25*sin(seat.x*.9 - clock*1.3 + seat.y*5.);
         vec4 mv = viewMatrix*vec4(world,1.);
         mv.xy += position.xy*min(w, 7.)*seat.w;
-        glow = vec3(1.,.68,.38) * lampPower * drift * .06 * min(1., .13/spreadAt + .25) / (1.+seat.x*.022)
+        glow = vec3(1.,.68,.38) * lampPower * drift * .038 * min(1., .13/spreadAt + .25) / (1.+seat.x*.022)
           * (1. - .85*pow(max(along, 0.), 8.)) * smoothstep(1.5, 8., -mv.z)
           * smoothstep(3., 16., seat.x); // no ball of glow hugging the lantern
         uvq = position.xy;

@@ -45,8 +45,24 @@ function streaks() {
   return map
 }
 
+// A dark wet patch with a pale copper edge where the water falls: normal blending, so it darkens the setts.
+function wetPatch() {
+  const size = 64, data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1), rim = Math.exp(-(((r - .82) / .08) ** 2))
+    const inside = Math.max(0, 1 - r) ** .5 * (r < 1 ? 1 : 0)
+    const dark = .5 * inside * (1 - rim), bright = .6 * rim * (r < 1 ? 1 : 0)
+    data.set([Math.round(255 * (.1 * (1 - bright) + .95 * bright)), Math.round(255 * (.07 * (1 - bright) + .62 * bright)), Math.round(255 * (.06 * (1 - bright) + .38 * bright)), Math.round(255 * Math.min(1, dark + bright))], (y * size + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.colorSpace = THREE.SRGBColorSpace
+  map.needsUpdate = true
+  return map
+}
+
 function anchor(m, drop) {
-  const iron = 0x222528, red = 0x6e2a1e
+  const iron = 0x4a4e54, red = 0x8a3624
   const foot = -drop, at = (x, y, z = 0) => v(x, foot + y, z)
   // Crown, shank, ring, and the stock across the arms' plane.
   m.span(at(0, .25), at(0, 3.85), .2, iron, 10)
@@ -81,7 +97,7 @@ export function build(ctx) {
 
   // The crane, and the lantern bracket by the bonded store's door.
   const iron = new District()
-  crane(iron, CRANE.x, CRANE.z, CRANE.height, CRANE.swing, CRANE.reach, true)
+  crane(iron, CRANE.x, CRANE.z, CRANE.height, CRANE.swing, CRANE.reach, true, 2.6)
   iron.box(CRANE.x, -5.6, CRANE.z, 7.6, 2.8, 7.6, 0x57585a)
   iron.box(DOOR.x, DOOR.y + .2, DOOR.z, .28, .08, .28, 0x1c1f22)
   iron.box(DOOR.x, DOOR.y - .2, DOOR.z, .2, .05, .2, 0x1c1f22)
@@ -105,10 +121,16 @@ export function build(ctx) {
   for (const x of [-6, 6]) {
     const belt = launch.sling(x).map(hung)
     for (let i = 1; i < belt.length; i++) rigging.span(belt[i - 1], belt[i], .16, 0x6a5a40, 6)
-    for (const end of [belt[0], belt[belt.length - 1]]) rigging.span(none, end, .09, 0x17181a, 6)
+    for (const end of [belt[0], belt[belt.length - 1]]) rigging.span(v(0, -.6, 0), end, .15, 0x17181a, 6)
   }
-  rigging.span(none, v(0, 3, 0), .12, 0x17181a, 6)
-  rigging.box(0, -.4, 0, .7, 1, .7, 0x5c3420)
+  // The hook block under the jib tip: two falls to a red-lead block with its sheaves, and a thick hook.
+  const tip = v(CRANE.x + Math.cos(CRANE.swing) * CRANE.reach, -4.2 + CRANE.height, CRANE.z - Math.sin(CRANE.swing) * CRANE.reach).sub(HOOK)
+  for (const side of [-.35, .35]) rigging.span(v(tip.x, tip.y, tip.z + side), v(0, 1.6, side * .6), .09, 0x17181a, 6)
+  rigging.box(0, 1.2, 0, 1.1, 1.5, .8, 0x7a2a1a)
+  for (const side of [-.45, .45]) rigging.post(side, .72, 0, .26, .1, 0x1c1f22, .26, 14)
+  rigging.span(v(0, .9, 0), v(0, -.55, 0), .15, 0x222528, 8)
+  rigging.box(0, -.5, 0, .9, .7, .7, 0x5c3420)
+  rigging.box(0, -.9, 0, .5, .4, .5, 0x222528)
   for (let i = 0; i < 150; i++) {
     const x = hash(i, 5) * 18 - 9, ring = launch.sling(x)
     // Along the keel and the turn of the bilge, where the weed takes hold.
@@ -125,27 +147,40 @@ export function build(ctx) {
   pivot.add(plumb)
   const chain = new District()
   anchor(chain, HOOK.y + hawse.y - ANCHOR_FOOT)
-  chain.finish(plumb, 'Night / anchor and chain', false, 0xc4c8ca).castShadow = true
+  const iron_ = /** @type {THREE.Mesh} */ (chain.finish(plumb, 'Night / anchor and chain', false, 0xc4c8ca))
+  iron_.castShadow = true
+  ;/** @type {any} */ (iron_).material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .75, side: THREE.DoubleSide })
 
   // Water still running out of her: three thin curtains, falling drops and rings where they land.
   const keel = x => hung(launch.keelAt(x)).add(HOOK)
   const water = streaks()
   water.repeat.set(1, 1)
-  const at = [], uv = [], index = []
+  const at = [], uv = [], index = [], fade = []
+  const lands = []
   for (const [i, x] of [-6.5, -1, 5].entries()) {
-    const top = keel(x), half = BOW.clone().multiplyScalar(1.1)
-    for (const [side, y, u, h] of [[-1, 0, 0, 0], [1, 0, 1, 0], [1, top.y, 1, top.y / 5], [-1, top.y, 0, top.y / 5]]) {
-      at.push(top.x + half.x * side, y, top.z + half.z * side)
-      uv.push(u + i * .37, h)
+    const top = keel(x)
+    lands.push(top)
+    // Two sheets crossing, so the stream reads from every side; four rows so it can break up low down.
+    for (const [k, half] of [BOW.clone().multiplyScalar(1.25), BOW.clone().cross(v(0, 1, 0)).multiplyScalar(1.25)].entries()) {
+      const first = at.length / 3
+      for (const [row, share] of [[0, 0], [1, .38], [2, .72], [3, 1]].map(([r, t]) => [r, t])) for (const side of [-1, 1]) {
+        const spread = 1 + (1 - share) * .9
+        at.push(top.x + half.x * side * spread, top.y * share, top.z + half.z * side * spread)
+        uv.push(side > 0 ? 1 + (i + k) * .37 : (i + k) * .37, share * top.y / 5)
+        const bright = [0, .12, .55, 1][row]
+        fade.push(bright, bright, bright)
+      }
+      for (let r = 0; r < 3; r++) index.push(first + r * 2, first + r * 2 + 1, first + r * 2 + 3, first + r * 2, first + r * 2 + 3, first + r * 2 + 2)
     }
-    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
   }
   const sheet = new THREE.BufferGeometry()
   sheet.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
   sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  sheet.setAttribute('color', new THREE.Float32BufferAttribute(fade, 3))
   sheet.setIndex(index)
   const wet = opacity => new THREE.MeshBasicMaterial({ color: 0xffc69a, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
-  const curtain = wet(.25)
+  const curtain = wet(.42)
+  curtain.vertexColors = true
   curtain.map = water
   const curtains = new THREE.Mesh(sheet, curtain)
   curtains.name = 'Night / water'
@@ -153,18 +188,19 @@ export function build(ctx) {
   // The tackle that dockers cut away from the launch hangs from every gutter, wet, and drips: rope, chain and weed.
   const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
   lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
-  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .5), wet(.4), 300 + hangs.length * 2)
+  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .5), wet(.5), 650 + hangs.length * 2)
   drops.frustumCulled = false
-  /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean }[]} */
-  const falls = Array.from({ length: 300 }, (_, i) => {
+  /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean, cx?: number, cz?: number }[]} */
+  const falls = Array.from({ length: 650 }, (_, i) => {
     const top = keel(hash(i, 11) * 17 - 9)
-    return { x: top.x + (hash(i, 12) - .5) * 1.6, z: top.z + (hash(i, 13) - .5) * 1.6, top: top.y, start: hash(i, 14) }
+    return { x: top.x + (hash(i, 12) - .5) * 2.4, z: top.z + (hash(i, 13) - .5) * 2.4, top: top.y, start: hash(i, 14), cx: top.x, cz: top.z }
   })
   // Two threads off the lower end of each rope, falling the rest of the way to the setts.
   const dripping = hangs.flatMap((p, i) => [0, 1].map(k => ({ x: p.x + p.nx * .1 + (k - .5) * .05, z: p.z + p.nz * .1, top: Math.max(.6, p.y - 2.3), start: hash(i, 20 + k), slow: true })))
   falls.push(...dripping)
   group.add(drops)
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(.78, 1, 20).rotateX(-Math.PI / 2), wet(.3), 14 + dripping.length)
+  const splash = new THREE.MeshBasicMaterial({ map: wetPatch(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+  const rings = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), splash, 3 + 14 + dripping.length)
   rings.frustumCulled = false
   const splashes = [...Array.from({ length: 14 }, (_, i) => falls[i * 21]), ...dripping]
   group.add(rings)
@@ -201,23 +237,33 @@ export function build(ctx) {
     // The streams thin as she drains.
     const drained = THREE.MathUtils.smoothstep(time - began, 0, 60)
     water.offset.y = (time * 1.9) % 1
-    curtain.opacity = .25 - .13 * drained
+    curtain.opacity = .42 - .2 * drained
     for (const [i, drop] of falls.entries()) {
       const fallen = (time * (drop.slow ? 2.2 : 11) / drop.top + drop.start) % 1
-      dummy.position.set(drop.x, drop.top * (1 - fallen * fallen), drop.z)
+      // Threads break into spray and spread as they fall.
+      const out = drop.slow ? 1 : 1 + fallen * 2.2
+      dummy.position.set(drop.cx === undefined ? drop.x : drop.cx + (drop.x - drop.cx) * out, drop.top * (1 - fallen * fallen), drop.cz === undefined ? drop.z : drop.cz + (drop.z - drop.cz) * out)
       dummy.rotation.set(0, 0, 0)
       dummy.scale.set(1, .35 + fallen * 1.4, 1).multiplyScalar(i % 2 && drained > (i % 10) / 10 ? 0 : 1)
       dummy.updateMatrix()
       drops.setMatrixAt(i, dummy.matrix)
     }
     drops.instanceMatrix.needsUpdate = true
+    // The dark wet patch where each stream lands, breathing a little, and the rings its drops make.
+    for (const [i, land] of lands.entries()) {
+      dummy.position.set(land.x, .028, land.z)
+      dummy.scale.setScalar(2.6 + .12 * Math.sin(time * 1.9 + i))
+      dummy.updateMatrix()
+      rings.setMatrixAt(i, dummy.matrix)
+      rings.setColorAt(i, shade.setScalar(1))
+    }
     for (const [i, drop] of splashes.entries()) {
       const age = (time * 1.7 + hash(i, 15)) % 1
       dummy.position.set(drop.x, .03, drop.z)
       dummy.scale.setScalar(drop.slow ? .05 + age * .22 : .12 + age * .55)
       dummy.updateMatrix()
-      rings.setMatrixAt(i, dummy.matrix)
-      rings.setColorAt(i, shade.setScalar(1 - age))
+      rings.setMatrixAt(3 + i, dummy.matrix)
+      rings.setColorAt(3 + i, shade.setScalar(1 - age))
     }
     rings.instanceMatrix.needsUpdate = true
     if (rings.instanceColor) rings.instanceColor.needsUpdate = true
@@ -236,6 +282,12 @@ export function build(ctx) {
     }
     paper.instanceMatrix.needsUpdate = true
 
+    // Copper light thrown back up off the wet plaza: the only way she has a lit belly, and a rim on the anchor.
+    const bounce = ctx.lights.spot1
+    bounce.position.set(6, 1, 13)
+    bounce.target.position.set(5, 22, -2)
+    bounce.color.set(0xff9455)
+    Object.assign(bounce, { intensity: 900, distance: 45, decay: 2, angle: .55, penumbra: 1 })
     const lamp = ctx.lights.point
     lamp.position.set(DOOR.x, DOOR.y - .2, DOOR.z + .45)
     lamp.color.set(0xff6a1e)
