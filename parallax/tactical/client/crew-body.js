@@ -208,6 +208,7 @@ function dressWorn() {
 
 // The dark a body presses into the ground: a wide soft pool under the hips and a tight one at each thing that
 // touches (two feet, two knees). One mesh and one draw a person; its corners follow the bones.
+/** @type {[string, number, number, number, number][]} */
 const CONTACT = [['Pelvis', .34, .34, .5, 1.2], ['L Foot', .14, .2, .85, .3], ['R Foot', .14, .2, .85, .3], ['L Calf', .15, .15, .8, .3], ['R Calf', .15, .15, .8, .3]]
 const pool = (() => {
   const n = 64, data = new Uint8Array(n * n * 4)
@@ -288,7 +289,7 @@ function street(material) {
       .replace('#include <opaque_fragment>', `
       {
         float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * crewFilm;
-        float knee = mix(.3, .14, ${skin}), top = mix(.68, .36, ${skin});
+        float knee = mix(.16, .11, ${skin}), top = mix(.42, .3, ${skin});
         if (peak > knee && ${eye} < .5) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
         #ifdef USE_FOG
         vec3 rimN = inverseTransformDirection(normal, viewMatrix);
@@ -508,6 +509,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const joint = name => bone(name) || root.getObjectByName(name)
 
   // The soles, the knees and the seat: how far the lowest of them is above the ground (body space, metres at scale 1).
+  /** @type {[string, number][]} */
   const REST = [['L Calf', .065], ['R Calf', .065], ['L Foot', .085], ['R Foot', .085], ['L Toe0', .02], ['R Toe0', .02], ['Pelvis', .13]]
   const low = () => Math.min(...REST.map(([name, thick]) => joint(name) ? root.worldToLocal(at(joint(name), from)).y - thick : Infinity))
   function press() {
@@ -677,7 +679,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     if (look.short || drop > .05 || (pose.legs && speed <= .5)) {
       model.updateMatrixWorld(true)
       const gap = low()
-      if (Number.isFinite(gap)) model.position.y -= gap
+      // Walking with a crouch they are only kept from going under: the stride keeps its lift.
+      if (Number.isFinite(gap) && (gap < 0 || speed <= .5)) model.position.y -= gap
       model.updateMatrixWorld(true)
     }
 
@@ -766,7 +769,9 @@ function tarpLine() {
   const root = new THREE.Group()
   root.name = 'crew line'
   const three = bearers.map(one => {
-    const body = createBody('bearer', { who: one.who, crew: true, deal: one.deal, load: one.load, tool: one.tool }, true)
+    // Somebody already in the street does not also hold the sheet: the next who is not takes that corner.
+    const who = [one.who, 'striker_4', 'townsfolk_1', 'sil', 'teo'].find(w => !present(w).here) || one.who
+    const body = createBody('bearer', { who, crew: true, deal: one.deal, load: one.load, tool: one.tool }, true)
     body.group.position.set(one.at[0], 0, one.at[1])
     body.group.rotation.y = one.turn
     root.add(body.group)

@@ -418,7 +418,9 @@ function envelopeMap(props, i, back) {
 export function createEnvelope(props, i) {
   const w = .17, h = .112;
   const edge = props.std({color:0xbfb191, roughness:.9});
-  const front = props.std({map:envelopeMap(props, i, false), roughness:.82});
+  // held up, its face is turned from the chart lamp: a little of the paper's own light stands for the bounce off the table
+  const face = envelopeMap(props, i, false);
+  const front = props.std({map:face, roughness:.82, emissive:0x4a3f2c, emissiveMap:face});
   const back = props.std({map:envelopeMap(props, i, true), roughness:.82});
   const geometry = new T.BoxGeometry(w, h, .0022).translate(0, h / 2, 0);
   return props.mesh(geometry, [edge, edge, edge, edge, front, back]);

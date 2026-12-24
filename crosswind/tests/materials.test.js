@@ -27,7 +27,7 @@ const named = {
   brick_wall_10: 'brick_wall_10', large_sandstone_blocks: 'large_sandstone_blocks', painted_plaster_wall: 'painted_plaster_wall',
   concrete_pavement: 'concrete_pavement', brown_planks_03: 'brown_planks_03', distressed_painted_planks: 'distressed_painted_planks',
   roof_slates_02: 'slate', rusty_metal_02: 'rust', green_metal_rust: 'green_metal_rust', hessian_230: 'hessian_230',
-  cobblestone_floor_08: 'cobbles'
+  cobblestone_floor_08: 'cobbles', brick_pale: 'brick_wall_10'
 }
 
 test('the named scans load, carry their roughness range and stay within the transfer budget', async () => {
@@ -35,7 +35,8 @@ test('the named scans load, carry their roughness range and stay within the tran
   for (const [id, file] of Object.entries(named)) {
     const maps = scanMaps(id)
     for (const [key, suffix] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'orm']]) {
-      assert.equal(maps[key].name, '/materials/' + file + '-' + suffix + '.jpg')
+      // brick_pale keeps its own colour map.
+      assert.equal(maps[key].name, '/materials/' + (id === 'brick_pale' && suffix === 'color' ? id : file) + '-' + suffix + '.jpg')
       const [width, height, channels] = jpegFrame(await readFile(new URL('../public' + maps[key].name, import.meta.url)))
       assert.equal(width, height)
       assert.ok(width === 1024 || (suffix === 'orm' && width === 512), maps[key].name + ' ' + width)

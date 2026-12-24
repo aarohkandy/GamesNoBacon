@@ -23,6 +23,11 @@ const CSS = `
 .talk[data-down] .talk-wire .voss {opacity:.38}
 @keyframes talk-right {to {translate:14px 0}}
 @keyframes talk-left {to {translate:-14px 0}}
+/* a hint stands in the lower dark bar, under the key: never by a face */
+@media(min-height:591px) {
+  .night:has(.talk) .night-tip {top:auto;bottom:0;height:var(--bar);width:min(92vw,62em);display:grid;align-content:center}
+  .night:has(.talk) .night-tip:empty {display:none}
+}
 .night:has(.talk) .night-cards {bottom:calc(var(--bar) + 2vh + 124px)}
 .night:has(.talk) .night-said {bottom:calc(var(--bar) + 2vh + 122px)}
 .night:has(.talk):has(.night-cards) .night-said {bottom:calc(var(--bar) + 2vh + 212px)}

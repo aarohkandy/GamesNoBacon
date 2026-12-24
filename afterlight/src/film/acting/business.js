@@ -35,7 +35,7 @@ export function sceneGroup(root) {
 
 // no two people carry their hands alike: what is done out in front of the body is done a little higher or
 // lower, further in or out, by each one in the picture (hands on somebody or on the set are not moved)
-const HABITS = [[0, 0, 0], [-.11, .01, .03], [.02, -.1, -.02], [.09, -.05, .04]]; // [left higher, right higher, wider]
+const HABITS = [[0, 0, 0, 0], [-.15, 0, .03, -.12], [.12, -.05, -.02, .14], [0, .14, .04, -.07]]; // [left higher, right higher, wider, a thing held higher]
 
 export function createBusiness(actor, {set = null, others = [], shared}) {
   const habit = HABITS[Math.max(0, others.indexOf(actor)) % HABITS.length];
@@ -678,14 +678,14 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         // pinched by one corner and tipped to the eyes, so the hand does not cover it
         centre = v();
         const spot = v();
-        const where = () => { at('Spine2', .02, .05 + Math.sin(t * .7) * .006, .3, centre); lay(thing.object, centre, upright(root.rotation.y, -.45)); };
+        const where = () => { plain('Spine2', .02, .05 + habit[3] + Math.sin(t * .7) * .006, .3, centre); lay(thing.object, centre, upright(root.rotation.y, -.45)); };
         ticks.push(where);
         hand('right', target => {
           where();
           spot.copy(centre).addScaledVector(r, thing.half[0] + .012).addScaledVector(UP, -.035);
           aim(target, spot, dir(-.9, .25, .3, d), dir(-.3, .1, -1, a), [.3, .35, .8, .9, .95]);
         });
-      } else centre = between(thing, out => at('Spine2', 0, .015 + Math.sin(t * .7) * .006, .33, out), {tilt:-.85, curl:.28, spread:-.008});
+      } else centre = between(thing, out => plain('Spine2', 0, .015 + habit[3] + Math.sin(t * .7) * .006, .33, out), {tilt:-.85, curl:.28, spread:-.008});
       if (also) { const under = prop(also), p = v(); ticks.push(() => { at('Spine2', -.02, -.03, .32, p); lay(under.object, p, upright(root.rotation.y, -.85)); }); }
       lookAt(out => out.copy(centre));
     },
@@ -842,7 +842,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         // turned over in the hands
         const thing = prop(what === 'lantern' ? 'lantern' : what), p = v(), n = v();
         if (what === 'lantern') shared.lantern = thing;
-        const spot = out => at('Spine1', .03, thing.hangs ? .12 : -.04, .3 + thing.half[2] * .4, out);
+        const spot = out => plain('Spine1', .03, (thing.hangs ? .12 : -.04) + habit[3], .3 + thing.half[2] * .4, out);
         ticks.push(() => lay(thing.object, spot(p), upright(root.rotation.y + Math.sin(t * 1.1) * .2, thing.hangs ? 0 : -.3 + Math.sin(t * 1.9) * .1)));
         for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
           spot(c);

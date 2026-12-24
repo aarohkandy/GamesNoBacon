@@ -5,7 +5,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
 import { createActor, direct, rainOn, useRenderer } from './cast.js';
-import { partnerOf, turnToward } from './acting/regard.js';
+import { partnerOf, turnToward, halfTurn } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
 import { stageAt, daylight, tide, planShots, speakerId, footing } from './shots.js';
@@ -23,6 +23,7 @@ import { findDesk } from './read.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { slice, upload, budget } from './sets/lib.js';
+import { steady } from './stand-ins.js';
 import { createLookLight } from './kit/skin.js';
 import { faceLight, holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
@@ -209,6 +210,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = {name, data, scene, key, rim, flame, wicks, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean || data.oneShadow) key.castShadow = false; // the set's own lamp is the one caster
+      steady(scene); // one count of lamps in every set, so a material built for one is ready in the next
       await slice();
       await equip(set, {renderer, quality});
       await upload(renderer, scene); // the bag, the papers, the hands and what they hold
@@ -309,7 +311,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
   const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
-  let live = false; // a picture of the story has been up: from here on, building must not cost a frame
   // behind a picture that is up, building gets a few ms of a frame; behind a curtain or the title, much more
   const curtained = () => paused || !current || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
   budget(() => curtained() ? 100 : 6);
@@ -848,7 +849,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const water = spec.title ? 0 : row ? row.water : tide(node.time);
         const surged = new Set();
         /** One shot: the place dressed, the people put and directed, and the camera on what the note says. */
-        if (!spec.title) { live = true; for (const [name, people] of needed) for (const who of people) promised.delete(name + ' ' + who); }
+        if (!spec.title) { for (const [name, people] of needed) for (const who of people) promised.delete(name + ' ' + who); }
         const shoot = k => {
           const note = plan[k];
           const name = note?.set ?? set;
@@ -862,6 +863,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           turnToward(loaded.actors, node, spec.line, id => Boolean(beats.get(id)?.do));
           direct(loaded.actors, staged, spec.line, {choosing:spec.choosing, set:loaded});
           keepApart(loaded.actors, {set:loaded});
+          halfTurn(loaded.actors, node, spec.line, id => /steer|wheel/.test(beats.get(id)?.do ?? ''));
           loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
           loaded.data.water?.(water);
           loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);

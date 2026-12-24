@@ -275,7 +275,7 @@ export function createCrew(scene, _flash) {
       const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
       const size = m.glow * (small < 1 ? .65 : .9)
       m.coal.scale.set(size, size * flicker * flare, size)
-      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .12 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
+      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .07 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
       // A little in front, or the chin hides the face from its own light, and off to one side, so the flame models it:
       // one cheek warm, the other left to the night.
       const yaw = m.body.group.rotation.y, side = m.id % 2 ? .15 : -.15
@@ -284,7 +284,7 @@ export function createCrew(scene, _flash) {
     }
     while (lit < coals.length) coals[lit++].w = 0
     if (nearest) spill.position.copy(nearest.coal.position).y -= .22
-    spill.intensity += ((nearest ? .09 * nearest.glow * (nearest.look === 'child' ? .33 : 1) : 0) - spill.intensity) * Math.min(1, dt * 5)
+    spill.intensity += ((nearest ? .05 * nearest.glow * (nearest.look === 'child' ? .33 : 1) : 0) - spill.intensity) * Math.min(1, dt * 5)
   }
 
   // Ease every joint toward the pose this state asks for.

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const ROOT = resolve(import.meta.dirname, '..'), OUT = join(ROOT, 'assets/art/title-quay.webp'), MOST = 300_000
+const ROOT = resolve(import.meta.dirname, '..'), OUT = process.env.OUT ?? join(ROOT, 'assets/art/title-quay.webp'), MOST = 300_000
 const { chromium } = createRequire(join(ROOT, 'package.json'))('playwright')
 
 // a copy whose picture is always drawn at full size (the game shrinks it when frames are slow)

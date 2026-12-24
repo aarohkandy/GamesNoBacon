@@ -6,7 +6,8 @@ import * as T from 'three';
 
 const DEG = Math.PI / 180;
 const WARM = new T.Color(0xffb066), WHITE = new T.Color(1, 1, 1);
-const SIDE = 55 * DEG; // the key never comes closer to the lens than this
+// the key stands 40 to 75 degrees off the line from face to lens (facetest/FRAMING.md): never frontal, never 80
+const SIDE = 55 * DEG, FAR = 72 * DEG;
 const CLOSE = /^(cu|ots|tight|profile|choose|medium|pov)$/;
 // rooms that are dark already: their own lamps stay up and the lens is not stopped down
 const DIM_ROOM = /^(office|vault|ward|tower)$/;
@@ -159,11 +160,15 @@ export function faceLight(set, shot, clear) {
     const turned = a => Math.sin(a) * (shot.front?.x ?? 0) + Math.cos(a) * (shot.front?.z ?? 0);
     const sign = Math.abs(rel) > 8 * DEG ? Math.sign(rel) : Math.sign(was) || (turned(camAz + SIDE) >= turned(camAz - SIDE) ? 1 : -1);
     rel = sign * SIDE;
-  } // further round the far eye is lost; from behind, one cheek and one eye must still read
-  else rel = Math.sign(rel) * Math.min(Math.abs(rel), (Math.abs(rel) < 115 * DEG || shot.kind === 'two' ? 72 : 100) * DEG);
+  } // further round half the face dies; a lamp behind them is left to the edge light
+  else rel = Math.sign(rel) * Math.min(Math.abs(rel), FAR);
+  // Voss: front-left and low, never from straight the side
+  if (who === 'ines') rel = -SIDE;
   // one eye must read: the key is never on the side the face is turned away from
   const yaw = actor?.root.visible ? actor.root.rotation.y : shot.front ? Math.atan2(shot.front.x, shot.front.z) : null;
   if (yaw !== null && shot.kind !== 'two' && shot.kind !== 'wide') {
+    // a face toward the lens: further round than 60, the eyes get nothing
+    if (Math.abs(wrap(yaw - camAz)) < 40 * DEG) rel = Math.sign(rel) * Math.min(Math.abs(rel), 60 * DEG);
     const away = r => Math.abs(wrap(camAz + r - yaw));
     const tries = [rel, -rel, Math.sign(rel) * SIDE, -Math.sign(rel) * SIDE];
     rel = tries.find(r => away(r) <= 75 * DEG) ?? tries.sort((a, b) => away(a) - away(b))[0];
@@ -176,7 +181,7 @@ export function faceLight(set, shot, clear) {
   // the picture goes down a step behind a face and the face does not (film.js exposes by `stop`)
   const room = DIM_ROOM.test(set.name), two = shot.kind === 'two';
   // (nine years ago is exposed by film.js alone)
-  const stop = set.name === 'memory' ? 1 : room || shot.kind === 'wide' ? (shot.look ? .9 : 1) : .74;
+  const stop = set.name === 'memory' ? 1 : room || shot.kind === 'wide' ? (shot.look ? .9 : 1) : two && set.name === 'deck' ? .5 : .74;
   const strength = (shot.kind === 'choose' ? 1.3 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure
     * (shot.look ? .9 : 1) / stop;
   const real = reach(lamp, head);
@@ -195,20 +200,33 @@ export function faceLight(set, shot, clear) {
     l.intensity = E * distance * distance;
   };
   const [key, fill, hair] = spots;
-  const elevation = T.MathUtils.clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.3, .52);
+  // at eye height or a little below, never high
+  const elevation = who === 'ines' ? -.32 : T.MathUtils.clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.3, .03);
   // never behind a wall, a shelf or the lamp's own cage: the key casts shadows
   const toKey = new T.Vector3(Math.sin(camAz + rel) * Math.cos(elevation), Math.sin(elevation), Math.cos(camAz + rel) * Math.cos(elevation));
   const open = free(set, clear, head, head.clone().addScaledVector(toKey, 1.3));
-  const back = Math.abs(rel) > 90 * DEG;
   put(key, camAz + rel, elevation, T.MathUtils.clamp(open - .1, .55, 1.2), Math.max(want * .6, want - already));
-  // grazing light turns skin pink: from behind it is paler
-  key.color.copy(lamp.color).lerp(WHITE, back ? .45 : .22);
+  key.color.copy(lamp.color).lerp(WHITE, .22);
   key.angle = close ? .6 : .75;
   // the return off the lit wall or table: from the dark side, low, never from the lens
-  put(fill, camAz - side * (back ? 62 : 78) * DEG, -.45, 1.2, want * (back ? .13 : .075));
+  put(fill, camAz - side * 78 * DEG, -.45, 1.2, want * .075);
   fill.color.copy(lamp.color).multiply(new T.Color(.85, .72, .62));
   fill.angle = key.angle;
+  // two in the picture: the other face has its warm side too, toward the one it is talking with
   if (hair) hair.intensity = 0;
+  const other = hair && two && Object.values(set.actors ?? {}).filter(a => a.root.visible)
+    .map(a => a.head(new T.Vector3())).filter(p => p.distanceTo(head) > .3 && p.distanceTo(head) < 2.6)[0];
+  if (other) {
+    const az = Math.atan2(from.x - other.x, from.z - other.z);
+    const toward = Math.sign(wrap(Math.atan2(head.x - other.x, head.z - other.z) - az)) || -side;
+    const a = az + toward * 62 * DEG;
+    hair.position.set(other.x + Math.sin(a) * .8, other.y - .05, other.z + Math.cos(a) * .8);
+    hair.target.position.copy(other);
+    hair.target.position.y -= .08;
+    hair.intensity = want * .75 * .64;
+    hair.color.copy(key.color);
+    hair.angle = .45;
+  }
   // the catch in the eye is where the key is, as the lens sees it
   const lens = shot.move?.to.p ? new T.Vector3(...shot.move.to.p) : from;
   const aim = shot.move?.to.at ? new T.Vector3(...shot.move.to.at) : shot.target ?? head;
@@ -226,7 +244,7 @@ export function faceLight(set, shot, clear) {
   // an edge on the hair, never more than half the key and always from well behind
   const edge = Math.min(.5 * want, strength * (second ? T.MathUtils.clamp(reach(second, head), .9, 1.6) : 1));
   const behind = second ? wrap(Math.atan2(second.p.x - head.x, second.p.z - head.z) - camAz) : -side;
-  put(set.rim, camAz + (Math.sign(behind) || 1) * Math.max(145 * DEG, second ? Math.abs(behind) : 0), .6, 1.1, edge);
+  put(set.rim, camAz + (Math.sign(behind) || 1) * Math.max(145 * DEG, second ? Math.abs(behind) : 0), .42, 1.1, edge);
   set.rim.color.copy(second ? second.color : set.rimColor);
   if (second) set.rim.color.lerp(WHITE, .35);
   set.rim.updateMatrixWorld();

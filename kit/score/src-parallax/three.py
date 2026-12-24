@@ -372,7 +372,7 @@ def ward():
     # ---- fight: they are frightened too. Skin drums and the same falling bass, bowed short
     for bar, bass, tones in chords(H_CH, H_FORM):
         part = (bar - 1) // 8
-        s.d(F, 'boom', bar, 0, .85, .95)
+        s.d(F, 'boom', bar, 0, .6, .65)
         if part != 2:
             s.d(F, 'frame', bar, 1.5, .7, .9, -.3)
         s.d(F, 'frame', bar, 3, .82, 1.0, -.3)
@@ -384,7 +384,9 @@ def ward():
                   (),
                   ((0, 0), (.5, 0), (1, 12), (1.5, 0), (2, 7), (2.25, 7), (2.5, 12), (3, 8), (3.5, 7)))[part]
         for beat, off in figure:
-            s.n(F, 'cello-s', root + off, bar, beat, .42, .78 if beat % 2 == 0 else .48, .85, .2, rev=.2)
+            v = .78 if beat % 2 == 0 else .48
+            s.n(F, 'cello-s', root + off, bar, beat, .42, v, .85, .2, rev=.2)
+            s.n(F, 'cello-s', root + off + 12, bar, beat, .32, v * .85, .8, -.2, rev=.2)      # and an octave up
         if part == 1:
             s.n(F, 'bone', tones[1], bar, 0, 1, .66, .45, -.3, rev=.4)
             s.n(F, 'bone', tones[0], bar, 2.5, 1, .6, .42, .3, rev=.4)

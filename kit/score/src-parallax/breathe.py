@@ -1,7 +1,8 @@
 """Rain, aphelion and port written again so that they breathe. places.py wrote the first versions; its chords,
 tunes and grids are used here, so loop lengths, bar lines and the players' hand notes are unchanged.
 
-    walk    stops: in every sixteen bars seven or more have nothing but a drop or a knock
+    walk    stops: a third of the bars or more have nothing but a drop or a knock. In rain and aphelion the
+            phrases and rests are all different lengths, so there is nothing to count; port is still even
     danger  low (under about 500 Hz), uneven, never on every beat
     fight   an octave or two higher, driven, on the grid
     no note is written longer than 4 s, and nothing hums underneath
@@ -37,7 +38,7 @@ def check(song, name):
 
 
 # ================================================================ RAIN, "Orchid Row"
-# One tenor saxophone low in its range, brushes, single drops of piano. It plays four bars and listens four.
+# One tenor saxophone low in its range, brushes, single drops of piano. It plays, and listens, never for the same number of bars.
 
 LOW = ['G3:2 B3:1 E4:2 D4:1', 'B3:3 r:1 G3:1 B3:1', 'C#4:2 E4:1 E4:2 A4:1', 'F#4:4 r:2',
        'B4:2 A4:1 G4:2 D4:1', 'F#4:2 E4:1 D4:3', 'E4:1 D4:1 C#4:1 A3:2 G3:1', 'B3:4 r:2']

@@ -115,6 +115,16 @@ const gateBoard = () => canvas(620, 440, (g) => {
   g.fillText('OPEN = WATER TO OUR STREET', 400, 40, 420);
   speckle(g, 620, 440, 3200, v => `rgba(80,62,40,${.08 + v * .2})`, 4);
 });
+// fresh sawn pine: the one paddle on her wheel that he made
+const newWood = () => canvas(512, 128, (g, w, h) => {
+  g.fillStyle = '#c99d63'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 46; i++) {
+    g.strokeStyle = `rgba(${i % 3 ? '122,74,32' : '232,200,150'},${.18 + (i * 7 % 5) / 14})`;
+    g.lineWidth = 1 + i * 5 % 3;
+    g.beginPath(); g.moveTo(0, i * 29 % h); g.bezierCurveTo(w * .3, i * 29 % h + 9, w * .6, i * 29 % h - 9, w, i * 29 % h + 3); g.stroke();
+  }
+  speckle(g, w, h, 500, v => `rgba(90,55,25,${v * .35})`);
+});
 const dial = () => canvas(256, 256, (g, S) => {
   g.fillStyle = '#d3caae'; g.fillRect(0, 0, S, S);
   g.translate(S / 2, S / 2);
@@ -313,14 +323,26 @@ function dress(ctx, set, played) {
     big.position.set(0, 0, 0);
   }
 
+  // the set's own new paddle is only a shade warmer than the rest: lay pale pine on it, so "made that one" can be seen
+  let fresh = null;
+  if (big) {
+    fresh = new T.Group();
+    fresh.rotation.z = NEW;
+    big.add(fresh);
+    mesh(new RoundedBoxGeometry(.47, .105, .915, 2, .012), std({map:tex(newWood()), roughness:.72}), fresh, [1.96, 0, 0]);
+    for (const z of [-.3, .3]) mesh(new T.BoxGeometry(.48, .115, .05), iron, fresh, [1.96, 0, z]);
+    for (const z of [-.3, .3]) for (const x of [1.82, 2.1]) for (const y of [-.062, .062]) mesh(new T.SphereGeometry(.018, 10, 8), brass, fresh, [x, y, z]);
+  }
+
   const turned = () => (big?.rotation.z ?? 0) + (holder?.rotation.z ?? 0);
   return {
-    wheel, needle, lampGlass, lampAt, hinge, loose, jar, holder, big, turned,
+    wheel, needle, lampGlass, lampAt, hinge, loose, jar, holder, big, turned, parts:[root, fresh],
     /** where the paddle of new wood is when the wheel rests with it up */
     paddle() { return V(-.25 + Math.cos(UP) * 1.94, 1.25 + Math.sin(UP) * 1.94, -2.55); },
     board:board.position, book:book.position, played,
     dispose() {
       for (const [o, v] of was) o.visible = v;
+      fresh?.removeFromParent();
       if (big) { holder.parent.add(big); big.position.copy(home); holder.removeFromParent(); }
       root.removeFromParent();
       for (const x of made) x.dispose();
@@ -335,6 +357,19 @@ function rim(a, lift = 0, turn = 0, curl = .8) {
   if (along.y < 0) along.negate();
   return {position:V(R.x + Math.cos(t) * RIM, R.y + Math.sin(t) * RIM + lift * .5, R.z + .035 + lift),
     along:along.add(V(0, 0, -.6)).normalize(), palm:V(0, -lift * 4, -1).normalize(), curl:curl - lift * 6};
+}
+
+/** The piece's own materials are built before they are drawn: left to the first draw, each one stops the picture. */
+async function warm(renderer, set, parts) {
+  if (!renderer?.compileAsync) return;
+  const target = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType}), camera = new T.PerspectiveCamera(40, 2.39, .08, 600);
+  const was = renderer.getRenderTarget(), built = [];
+  set.scene.onBeforeRender(renderer, set.scene, camera);          // the lamps that count, as they are when drawn
+  renderer.setRenderTarget(target);
+  for (const part of parts) if (part) built.push(renderer.compileAsync(part, camera, set.scene).catch(() => {}));
+  renderer.setRenderTarget(was);
+  await Promise.all(built);
+  target.dispose();
 }
 
 async function run(ctx) {
@@ -388,6 +423,7 @@ async function run(ctx) {
 
   try {
     // ---------- he is at her wheel ----------
+    await warm(ctx.renderer, set, art.parts);
     atWheel();
     mara.root.position.set(-.75, 0, .35);
     mara.root.rotation.y = Math.atan2(-1.7 + .75, -1 - .35);
@@ -395,11 +431,10 @@ async function run(ctx) {
     hands.teo.right = rim(-.25);
     set.looks.teo = art.lampAt.clone();
     set.looks.mara = head(teo);
-    cam('wide');
-    await ctx.wait(1.2);
-    ctx.tip('How long has he been sleeping down here?');
-    cam('take', 4);
-    await ctx.wait(3.4);
+    cam('wide');                                                   // silent: his bed in front says it
+    await ctx.wait(1.6);
+    cam('take', 3.2);
+    await ctx.wait(2.6);
 
     // ---------- required: hold it while he shakes out a cramp ----------
     atWheel();
@@ -415,8 +450,8 @@ async function run(ctx) {
     let gripping = false, progress = 0, let_go = false, over = false, age = 0;
     // his left hand, the one we can see, comes off the iron and is shaken out in front of him
     const shake = t => {
-      const k = Math.sin(t * 23) * .026;
-      return {position:V(-1.53 + k * .4, 1.24 + k * 1.5, -.83), along:V(-.8, .1 + k * 8, .4).normalize(), palm:V(0, -1, 0), curl:.3 + Math.sin(t * 11) * .3};
+      const k = Math.sin(t * 21) * .034;
+      return {position:V(-1.47 + k * .6, 1.3 + k * 2, -.6), along:V(-.8, .1 + k * 8, .4).normalize(), palm:V(0, -1, 0), curl:.3 + Math.sin(t * 11) * .3};
     };
     const grab = () => {
       // her hands come up to the rim with the hold; his leave it
@@ -430,11 +465,17 @@ async function run(ctx) {
     const slip = new Promise(done => {
       const off = ctx.frame(dt => {
         age += dt;
-        if (!gripping && progress === 0 && age > 7) let_go = true;
+        if (!gripping && progress === 0 && ctx.timers && age > 7 * ctx.timers) let_go = true;
         if (let_go) { off(); done('slip'); }
       });
     });
     take.focus({preventScroll:true});
+    // E holds it too, as everywhere in the night: passed on as the space bar, which the hold already knows
+    const offE = ['keydown', 'keyup'].map(type => ctx.listen(window, type, e => {
+      if (e.key.toLowerCase() !== 'e' || e.repeat) return;
+      e.preventDefault();
+      take.dispatchEvent(new KeyboardEvent(type, {key:' ', code:'Space', bubbles:true}));
+    }, true));
     const held = ctx.hold(take, {seconds:3.6, idle:14, onProgress:(p, down) => {
       if (over) return; // a button already taken away may still report once
       if (gripping && !down && p === 0) let_go = true;
@@ -445,6 +486,7 @@ async function run(ctx) {
     }}).then(() => 'held');
     slipped = await Promise.race([held, slip]) === 'slip';
     over = true;
+    for (const off of offE) off?.();
     take.remove();
     if (slipped) {
       // it goes, and they both catch it
@@ -569,7 +611,7 @@ function room(ctx, {art, teo, stand, played}) {
           art.still(true);                                            // it comes to rest with his paddle up
           const up = art.paddle();
           at.lamp(up, 1.4);
-          await at.walk({pos:[up.x * .4, 1.6, 1.1], look:up, fov:30}, 1.6);
+          await at.walk({pos:[.3, 1.75, .1], look:up, fov:34}, 1.6);
           await at.say('p9');
           await at.ctx.wait(.6);
           art.still(false);

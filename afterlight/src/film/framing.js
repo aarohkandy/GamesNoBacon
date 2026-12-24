@@ -224,11 +224,11 @@ export function findThing(set, name, people = []) {
 // high: metres in the frame at the subject; lens: vertical degrees (17 is a 50 mm on this wide frame);
 // turn: radians round from the eyeline; lead: room left in front of the face, as a share of `high`
 const FACES = {
-  cu:{high:.58, lens:17, turn:[.7, .95, .5, 1.2, .3, 1.45], lead:.34},
+  cu:{high:.58, lens:17, turn:[1.2, .95, 1.45, .7, .5], lead:.34},
   tight:{high:.4, lens:10, turn:[.65, .9, .45, 1.15, .25], lead:.3},
   profile:{high:.64, lens:17, turn:[1.4, 1.2, 1.55, 1], lead:.4},
   choose:{high:.72, lens:17, turn:[.75, .55, .95, 1.15, .35], lead:0},
-  medium:{high:1.2, lens:17, turn:[.65, .4, .9, 1.2, .15, 1.45], lead:.34},
+  medium:{high:1.1, lens:17, turn:[1.2, .9, 1.45, .65, .4], lead:.34},
 };
 
 /** The same side of the line for every angle of a scene, so eyelines never cross. */
@@ -269,6 +269,42 @@ function face(ctx, who, partner, style) {
   return {...cam, subject:eye, points:[eye], track:() => who.head(new T.Vector3())};
 }
 
+/** Every flame or bulb a picture can have in it: the set's, her lantern, the one on the table. */
+function flames(set) {
+  const at = (set.data.practicals ?? []).map(x => x.light ? x.light.getWorldPosition(new T.Vector3()) : x.p && new T.Vector3(...x.p)).filter(Boolean);
+  if (set.data.lantern) at.push(set.data.lantern.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, .17, 0)));
+  if (set.props?.group.visible && set.props.mark) at.push(set.props.mark('lamp', new T.Vector3()));
+  return at;
+}
+
+/** Profile against a lamp that stands in the picture (facetest/FRAMING.md, shot 1): 50 mm, level, the head about a
+ *  third of the height, the lamp past the face. Null where no lamp can be had there. */
+function lamplit(ctx, who, lamps) {
+  const eye = who.head(new T.Vector3()), facing = forward(who.root.rotation.y);
+  const candidates = [];
+  for (const [d, far] of [[2.3, 0], [2.8, .4], [1.95, .6]]) for (const angle of [1.5, 1.3, 1.7, 1.15]) for (const sign of [1, -1]) {
+    const dir = facing.clone().applyAxisAngle(UP, angle * sign);
+    const pos = eye.clone().addScaledVector(dir, d).addScaledVector(UP, .02);
+    const high = 2 * d * tan(17), right = basis(pos, eye).right, nose = Math.sign(facing.dot(right)) || 1;
+    // a wall at arm's length behind the face is a flat lit surface; the other side of the line costs
+    const wall = ctx.solid.ray(eye, eye.clone().addScaledVector(dir, -1.1), .25) < 1.1 ? 1.5 : 0;
+    const cost = far + wall + Math.abs(angle - 1.5) * 1.5 + (dir.dot(ctx.side) < 0 ? 2 : 0);
+    // room before the nose; a little pan and tilt to have the lamp in
+    for (const [lead, drop] of [[.34, .12], [.52, .12], [.16, .12], [.34, .3], [.34, -.06]]) {
+      const cam = {pos, target:eye.clone().addScaledVector(right, nose * lead * high * ASPECT / 2).addScaledVector(UP, -drop * high), fov:17, cost};
+      const head = inFrame(cam, eye);
+      if (lamps.some(p => {
+        const s = inFrame(cam, p);
+        return s.z > d - .2 && Math.abs(s.x) < .92 && Math.abs(s.y) < .92 && Math.hypot((s.x - head.x) * ASPECT, s.y - head.y) > .45
+          && !(ctx.solid.ray(p, pos, .3) < p.distanceTo(pos) - .1);
+      })) candidates.push(cam);
+    }
+  }
+  if (!candidates.length) return null;
+  const cam = best(ctx, candidates, {points:[eye], own:[who], whole:true});
+  return cam.bad > 6 ? null : {...cam, subject:eye, points:[eye], track:() => who.head(new T.Vector3())};
+}
+
 /** Past the listener's shoulder. */
 function shoulder(ctx, who, listener) {
   const a = who.head(new T.Vector3()), b = listener.head(new T.Vector3());
@@ -294,7 +330,7 @@ function shoulder(ctx, who, listener) {
 }
 
 /** Two (or three) people, or people and the thing between them. */
-function group(ctx, people, extra = [], {high:least = 1.15, lens = 17} = {}) {
+function group(ctx, people, extra = [], {high:least = .82, lens = 20} = {}) {
   const points = [...people.map(actor => actor.head(new T.Vector3())), ...extra];
   const middle = points.reduce((sum, p) => sum.add(p), new T.Vector3()).divideScalar(points.length);
   const far = points.reduce((most, p, i) => points.slice(i + 1).reduce((m, q) => p.distanceTo(q) > m.d ? {d:p.distanceTo(q), p, q} : m, most), {d:0, p:middle, q:middle});
@@ -303,14 +339,14 @@ function group(ctx, people, extra = [], {high:least = 1.15, lens = 17} = {}) {
   if (side.lengthSq() < .05) side.crossVectors(UP, axis);
   side.normalize();
   const spread = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
-  const high = Math.max(least, (far.d + 1) / ASPECT * 1.15, spread * 1.6);
+  const high = Math.max(least, (far.d + .55) / ASPECT, spread * 1.6);
   const candidates = [];
   for (const [crop, cost] of [[1, 0], [.88, .5], [.76, 1.4]]) for (const sign of [1, -1]) for (const angle of [0, .35, -.35, .65, -.65, .95, -.95]) {
     const fov = lens, d = away(high * crop, fov);
     const dir = side.clone().multiplyScalar(Math.cos(angle) * sign).addScaledVector(axis, Math.sin(angle));
-    const target = middle.clone().addScaledVector(UP, -high / 7);
+    const target = middle.clone().addScaledVector(UP, -high * .17);
     const pos = middle.clone().addScaledVector(dir, d).addScaledVector(UP, .06);
-    const cam = {pos, target, fov, cost:cost + (sign < 0 ? 6 : 0) + Math.abs(angle) * .3};
+    const cam = {pos, target, fov, cost:cost + (sign < 0 ? 6 : 0) + Math.abs(angle) * .8};
     if (points.some(p => Math.abs(inFrame(cam, p).x) > .88)) cam.cost += 10;
     candidates.push(cam);
   }
@@ -536,10 +572,13 @@ export function frameShot(set, req) {
     : first.clone().setY(solid.floor + 1.3);
   const far = kind === 'long';
   const done = (cam, made = kind, subject = on) => {
-    const aperture = {cu:.8, tight:.9, choose:.9, ots:.7, profile:.8, insert:1, medium:.35, two:.25}[made] ?? 0;
+    // camera.js draws these at .4 of the number: a wall two metres behind a speaker goes clearly soft
+    const aperture = {cu:1.7, tight:.9, choose:.9, ots:1.8, profile:1.9, insert:1, medium:2, two:2}[made] ?? 0;
     const front = flat(cam.pos.clone().sub(cam.subject));
     const hide = [...(cam.hide ?? []), ...(cam.keep ? [] : cam.blockers ?? [])];
-    return {...cam, kind:made, on:subject, aperture, front, focus:cam.pos.distanceTo(cam.subject),
+    // sharp on the speaker's eye; a two-shot in profile has both faces at about that distance
+    const eye = made === 'two' && actor(speaker) && cam.keep?.includes(actor(speaker)) ? actor(speaker).head(new T.Vector3()) : cam.subject;
+    return {...cam, kind:made, on:subject, aperture, front, focus:cam.pos.distanceTo(eye),
       hide:[...new Set(hide)].map(a => a.name), keep:(cam.keep ?? []).map(a => a.name),
       look:['cu', 'tight', 'choose', 'ots', 'profile'].includes(made) ? cam.subject.clone() : null};
   };
@@ -583,6 +622,10 @@ export function frameShot(set, req) {
 
   if (person) {
     const partner = partnerOf(person);
+    if (kind === 'lamplit') { // no lamp to be had: a close picture without the mark, which camera.js passes over
+      const cam = lamplit(ctx, person, flames(set));
+      if (cam) return {...done(cam, 'profile', person.name), stage:'lamp'};
+    }
     if (kind === 'two' && partner) {
       const both = [person, actor(second) ?? partner];
       return done(group(ctx, both[0] === both[1] ? [person, partner] : both), 'two', person.name);

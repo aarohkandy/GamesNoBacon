@@ -265,4 +265,13 @@ export const DIRECTION = [
   ['Take my lamp for your mum. Aurel will carry it.', 'n', 'To you, a gift, warm and firm.'],
   ['Well. Glass is glass. Are you hurt?', 'q', 'Looking at the broken panes, then at you; brave and kind.'],
   ["He's gone past. He couldn't find us.", 'q', 'A boat you did not answer has gone on. Quiet, hurt, no blame.'],
+  ["That lamp's gone out. The ferry road stays dark.", 'q', 'A loss, taken quietly. No blame.'],
+  ['The pilot light died. The foundry stays cold.', 'q', 'A loss, taken quietly.'],
+  ["The windows stayed dark. We couldn't read the names.", 'q', 'Sorry for the people who were waiting to hear them.'],
+  ['See that window? Somebody woke up because of you.', 'n', 'Pleased for you, pointing it out.'],
+  ["They knocked you back. Somebody's window just went dark.", 'u', 'Concerned, telling you what it cost.'],
+  ['We have to light the great lamp before the ferry comes in.', 'n', 'The job, plainly, first thing: her mother is on that ferry. Serious, not dramatic.'],
+  ["It's gone out. We'll have to leave it dark.", 'q', 'Resigned and kind.'],
+  ["We've left somebody back there in the dark.", 'q', 'Uneasy, looking back.'],
+  ["Nothing, then. That's an answer too.", 'q', 'A tired man who asked you for light and got none. Flat, accepting.'],
 ]

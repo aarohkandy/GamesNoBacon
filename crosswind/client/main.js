@@ -15,6 +15,7 @@ import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { createHitFX, bearingTo, killNotes, lastStanding, inChange, fallPose, FALL } from './hitfx.js'
 import { createCampaign } from './campaign-ui.js'
+import { story as shots } from './story.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
@@ -76,6 +77,8 @@ const connection = createConnection({
     } else ui.notify('Not sold. Check your money and the round timer.')
   }
 })
+
+shots.connect({ hold: value => connection.send({ type: 'pause', value }), cue: (name, data) => audio.play(name, data) })
 
 // Browsers allow sound only after a gesture: the first one starts the menu song.
 for (const type of ['pointerdown', 'keydown']) {
@@ -482,7 +485,7 @@ function frame(now) {
   requestAnimationFrame(frame)
   // Don't run the full HDR pass at display rate behind a modal or launcher.
   // Network delivery and DOM updates are independent of this render cadence.
-  const minFrame = !game || ui.buyOpen ? 1000 / 30 : ui.blocked ? 1000 / 15 : 0
+  const minFrame = shots.running ? 0 : !game || ui.buyOpen ? 1000 / 30 : ui.blocked ? 1000 / 15 : 0
   if (document.hidden || now - lastRender < minFrame - 1) return
   const dt = Math.max(.0001, Math.min(.067, (now - lastFrame) / 1000))
   lastFrame = lastRender = now

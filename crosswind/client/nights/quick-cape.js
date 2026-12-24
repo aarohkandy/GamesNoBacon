@@ -774,7 +774,7 @@ function sky(uniforms) {
 function streets(scene, boxes) {
   const random = dice(8808), items = []
   const pick = (a, b) => a + random() * (b - a)
-  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 30 })
+  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 30, key: 'cape' })
   // One large 8 to a yard, never two near each other; a few nets hung out to dry, also well apart.
   const far = (list, p, gap) => list.every(q => Math.hypot(q.x - p.x, q.z - p.z) > gap)
   const eights = [], nets = []

@@ -20,7 +20,7 @@ import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
 
 /** What a call may say about where and how; every field has a sensible absence.
- * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number}} Cue */
+ * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number}} Cue */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
 const level = db => 10 ** (db / 20)
@@ -97,6 +97,7 @@ export function createAudio(arena = 'cape') {
   let volume = 0.8, music = 1, voiceLevel = 1
   let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
   let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = '', breath = null, breathe = 0
+  let scene = [], sceneMusic = 0, morningOn = false
   let rain = -1, key = '', duckedUntil = 0
   let loaded = Promise.resolve()
   const voices = new Set()
@@ -494,6 +495,39 @@ export function createAudio(arena = 'cape') {
     makeRoom(3.2, 0.5)
   }
 
+  // The story's scenes (client/story.js). What the morning starts is kept, so that a skip ends it.
+  function endScene() {
+    clearTimeout(sceneMusic)
+    for (const voice of scene) {
+      voice.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15)
+      voice.source.stop(ctx.currentTime + 0.6)
+    }
+    scene = []
+    if (morningOn) stem = ''
+    morningOn = false
+  }
+  // Monday after the week, 29.5 s: tram 17 comes down Clock Avenue ringing, or the depot gate stays chained.
+  function morning(won) {
+    endScene()
+    morningOn = true
+    score?.set(null).catch(err => console.warn('Could not play the score.', err))
+    const put = (buffer, amount, delay, extra) => {
+      const voice = hear(buffer, self, amount, { delay, ...extra })
+      if (voice) scene.push(voice)
+    }
+    if (won) {
+      put(file('city_tram_motor'), 0.5, 3, { attack: 4, length: 10 })
+      put(file('city_tram_pass'), 0.75, 9, { attack: 2 })
+      for (const [t, amount] of [[3, 0.14], [3.9, 0.14], [15, 0.32], [15.7, 0.32]]) put(file('city_tram_bell'), amount, t)
+    } else {
+      for (const [t, rate] of [[14, 0.42], [15.3, 0.38], [16.2, 0.45], [19.1, 0.4]]) put(take('metal'), 0.3, t, { rate, pan: 0.25, lp: 3000 })
+    }
+    sceneMusic = setTimeout(() => {
+      setMusicLevel(MUSIC.after)
+      score?.sting(won ? 'matchwon' : 'matchlost').catch(err => console.warn('Could not play the score.', err))
+    }, 21000)
+  }
+
   function sting(name, match) {
     finale = match
     if (!match) endingUntil = ctx.currentTime + 13
@@ -637,6 +671,10 @@ export function createAudio(arena = 'cape') {
         return
       case 'change': return change(opts)
       case 'banner': return banner()
+      // The shot of the night's landmark: its own sound once, close.
+      case 'opening': return city?.opening(opts.night)
+      case 'morning': return morning(opts.won)
+      case 'morningEnd': return endScene()
     }
   }
 
@@ -662,7 +700,7 @@ export function createAudio(arena = 'cape') {
       space?.indoors(indoors ? 1 : 0)
     }
     // The night brings its own weather and its own one named sound.
-    const falling = night.row.rain ?? (arena === 'storm' ? 1 : 0)
+    const falling = morningOn ? 0 : night.row.rain ?? (arena === 'storm' ? 1 : 0)
     if (falling !== rain) {
       rain = falling
       space?.rain(rain)
@@ -672,7 +710,9 @@ export function createAudio(arena = 'cape') {
       city?.night(key)
       space?.bed('wind_gust', WIND[key] ?? STILL[arena] ?? 0)
     }
-    const layer = phase === 'buy' ? 'buy' : phase === 'menu' ? 'menu'
+    // A match beginning ends any scene still sounding.
+    if (morningOn && phase !== 'menu') endScene()
+    const layer = phase === 'buy' ? 'buy' : phase === 'menu' ? (morningOn ? null : 'menu')
       : phase === 'live' ? (state.last ? 'last' : now - heard < 8 ? 'contact' : 'quiet') : null
     if (layer) {
       if (STEMS[layer] !== stem) {

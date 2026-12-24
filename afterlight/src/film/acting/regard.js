@@ -100,3 +100,22 @@ export function turnToward(actors, node, line, busy = /** @type {(who: string) =
   }
   for (const [actor, yaw] of turns) actor.root.rotation.y = yaw;
 }
+
+/** After the hands are placed: a helmsman whose listener stands behind them turns half round, a hand still on
+ *  the wheel. Head and eyes reach about 95 degrees, so the body takes what is left. turnToward cannot do this:
+ *  the wheel's own stance is put back over it. */
+export function halfTurn(actors, node, line, atHelm = /** @type {(who: string) => boolean} */ (() => false)) {
+  for (const [who, actor] of Object.entries(actors)) {
+    const work = actor.staged?.business;
+    if (!work || work.legs || work.walk || !seen(actor) || !near(actor) || !atHelm(castId(who))) continue;
+    const partner = partnerOf(actors, who, node, line);
+    if (!partner) continue;
+    const dx = partner.root.position.x - actor.root.position.x, dz = partner.root.position.z - actor.root.position.z;
+    if (Math.hypot(dx, dz) > 3.5) continue;
+    const want = Math.atan2(dx, dz), off = Math.atan2(Math.sin(actor.root.rotation.y - want), Math.cos(actor.root.rotation.y - want));
+    if (Math.abs(off) <= 1.9) continue;
+    actor.root.rotation.y = want + Math.sign(off) * 1.3;
+    if (work.stand) work.stand.yaw = actor.root.rotation.y;
+    actor.root.updateMatrixWorld?.(true);
+  }
+}

@@ -11,6 +11,7 @@ const HARD = 75, IDLE = 5, SLIP = 2.5, LISTEN = 9, PATIENT = 14
 const LANTERNS = [[-28.7, -17], [-25, -18.4]], MAREK = { x: -23.3, z: -17.4 }, FROM = { x: -29.4, z: -19.2 }
 
 export function create(ctx) {
+  /** @type {any} */
   let turn = null
   ctx.stage?.traverse?.(o => { turn ??= o.userData?.turn })
   turn?.(0)

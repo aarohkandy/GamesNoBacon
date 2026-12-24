@@ -5,6 +5,7 @@
 // Owner: quickmaps. Nothing here is solid, nothing stands higher than a hand, and none of it is
 // built after the match starts.
 import * as THREE from 'three'
+import { FLAT_WALLS } from './flat-walls.js'
 
 export const KIND = { eight: 0, offcut: 1, rope: 2, letter: 3, splinter: 4, net: 5 }
 const CELL = 256, COLS = 4, ROWS = 2
@@ -184,8 +185,12 @@ export { dice }
  * { x, y, z, nx, nz }) rays go straight at the wall; it counts only if five of them meet one flat,
  * frontal surface, so that nothing hangs in front of a door, a window or a recess. Run at load.
  */
-export function flatWalls(scene, candidates, { limit = 40 } = {}) {
+export function flatWalls(scene, candidates, { limit = 40, key = '' } = {}) {
+  // The answer never changes between loads, so it is worked out once (scripts/bake-flat-walls) and stored.
+  const baking = globalThis.quickBake
+  if (key && !baking && FLAT_WALLS[key]) return FLAT_WALLS[key].map(([x, y, z, nx, nz]) => ({ x, y, z, nx, nz }))
   if (!scene) return []
+  const started = performance.now()
   scene.updateMatrixWorld(true)
   const targets = []
   scene.traverse(o => {
@@ -211,5 +216,6 @@ export function flatWalls(scene, candidates, { limit = 40 } = {}) {
     if (around.some(h => !h || Math.abs(h.distance - centre.distance) > .03)) continue
     out.push({ x: centre.point.x, y: p.y, z: centre.point.z, nx: p.nx, nz: p.nz })
   }
+  if (key && baking) baking[key] = { ms: performance.now() - started, places: out.map(p => [p.x, p.y, p.z, p.nx, p.nz].map(v => Math.round(v * 1000) / 1000)) }
   return out
 }

@@ -22,6 +22,17 @@ export function create(ctx) {
   const who = LOST.map(p => ({ ...p, id: ctx.spawn('frightened', p.x, p.z, { look: p.look }), home: false, drawn: false }))
   const hands = { left: { v: 0, aim: null, on: null, drew: false }, right: { v: 0, aim: null, on: null, drew: false } }
   let t = 0, idle = 0, shy = 0, brought = 0, scared = 0, alone = false, over = 0
+  // Candle jars set down beside the three ways in: they walk to you between them.
+  who.forEach((p, i) => {
+    const dx = p.to.x - p.x, dz = p.to.z - p.z, far = Math.hypot(dx, dz)
+    for (let k = 0; k < 4; k++) {
+      const u = .12 + k * .27 + i * .05, side = ((k + i) % 2 ? 1 : -1) * (.5 + (k * 7 + i * 3) % 4 * .09)
+      const jar = ctx.lamp(p.x + dx * u - dz / far * side, .15, p.z + dz * u + dx / far * side, .45)
+      if (jar.glass) jar.glass.emissiveIntensity = 1.6
+      // the glass, its foot and the flame: nothing of the lantern's ironwork
+      for (const part of jar.lamp?.children.filter((_, n) => n !== 0 && n !== 1 && n !== 3) || []) part.visible = false
+    }
+  })
   ctx.join(false)
   ctx.say(LINES.c4)
   const off = (m, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - m.x, ctx.pose.z - m.z) - aim.yaw))
@@ -103,7 +114,7 @@ export function create(ctx) {
       }
       for (const [p, m] of up) {
         if (alone) ctx.crew.lure(p.id, p.to.x, p.to.z, WALK)
-        if (Math.hypot(m.x - p.to.x, m.z - p.to.z) < .25) arrive(p)
+        if (Math.hypot(m.x - p.to.x, m.z - p.to.z) < .4) arrive(p)
       }
       idle = drawn ? 0 : idle + dt
       if (drawn) play.ghost = undefined

@@ -136,7 +136,7 @@ export function createAisle({ x = 0, z0 = -3, z1 = -23, time = { value: 0 }, own
   const patch = (material, vertex, fragment) => {
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = 'attribute float aBurn;\nvarying float lit;\nvarying float up;\n' + FLICKER + shader.vertexShader.replace('#include <begin_vertex>',
+      shader.vertexShader = 'attribute float aBurn;\nvarying float lit;\nvarying float up;\n' + FLICKER + '\n' + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n' + vertex);
       shader.fragmentShader = 'varying float lit;\nvarying float up;\n' + shader.fragmentShader.replace(fragment[0], fragment[0] + '\n' + fragment[1]);
     };

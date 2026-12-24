@@ -324,13 +324,18 @@ function finishNewMaterials(group) {
     const uv = plaster.geometry.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * SCAN_METRES.concrete / 2, uv.getY(i) * SCAN_METRES.concrete / 2)
   }
-  // Brick: the same course everywhere but not so bumpy, and a duller sheen.
+  // Brick: real flat courses from a scan washed to pale grey, so the vertex colours alone make it red,
+  // yellow or sooty. Little relief and no shine: brick close to, a quiet wall across the street.
   const brick = /** @type {import('three').Mesh} */ (group.getObjectByName('Solis / brick'))
   if (brick) {
     const material = /** @type {import('three').MeshStandardMaterial} */ (brick.material)
-    material.normalScale?.setScalar(.5)
-    material.roughness = Math.max(material.roughness, .9)
-    material.envMapIntensity = Math.min(material.envMapIntensity ?? 1, .5)
+    const scan = scanMaps('brick_pale')
+    Object.assign(material, { map: scan.map, normalMap: scan.normalMap, roughnessMap: scan.roughnessMap, roughness: .94 })
+    material.normalScale.setScalar(.35)
+    material.color.setRGB(3.45, 3.2, 2.65)
+    const uv = brick.geometry.getAttribute('uv')
+    const k = SCAN_METRES.brick / SCAN_METRES.brick_pale
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k, uv.getY(i) * k)
   }
   // Sills and string courses are small: at full strength the stone's noise chews every one alike.
   const stone = /** @type {import('three').Mesh} */ (group.getObjectByName('Solis / stone'))
@@ -360,7 +365,7 @@ function finishNewMaterials(group) {
 function dirty(group) {
   const wall = { splash: 1, streak: .7, crevice: .7, patches: 1, wet: 0, rough: .35, soot: .3 }
   const surfaces = {
-    brick: wall, plaster: wall, rubble: wall,
+    brick: { ...wall, rough: .12, range: [.86, .97] }, plaster: wall, rubble: wall,
     stone: { ...wall, splash: .8, rough: .4 },
     timber: { ...wall, streak: .5, soot: 0 },
     metal: { ...wall, splash: .5, crevice: .4, patches: .6, soot: 0 },

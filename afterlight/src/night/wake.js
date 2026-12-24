@@ -1,7 +1,6 @@
 // Call One (PLAN.md 4.3), before wake:2: Voss and Mara fight over Teo's hand from the Quince's foredeck.
 // She holds the handset to her ear to listen and to her mouth to talk; Sil watches it from the helm.
 import * as T from 'three';
-import { take, put } from '../film/acting/held.js';
 import { createTalk, createCall } from './talk.js';
 import { createTeoHand } from './teo-hand.js';
 
@@ -25,12 +24,10 @@ function faces(ctx, set, hand) {
   set.looks.sil = eyes.sil;
   set.lamp = {p:V(-1.15, 1.85, .8), power:.75, distance:3.4};
 
-  // her handset, with her lamp's twin on it: a red bead that blinks when Voss keys
-  const thing = mara ? take(mara.root, 'phone') : null;
-  const bead = new T.Mesh(new T.SphereGeometry(.009, 10, 8), new T.MeshBasicMaterial({color:new T.Color(5, .25, .08)}));
-  bead.position.set(0, .098, .03);
-  bead.visible = false;
-  thing?.object.add(bead);
+  // her handset: a marine radio, with her lamp's twin on it, a red bead that blinks when Voss keys
+  const radio = mara ? handheld() : null;
+  if (radio) mara.root.add(radio.group);
+  const bead = radio?.bead;
 
   const head = new T.Vector3(), other = new T.Vector3(), spot = new T.Vector3(), phone = V(-.36, 1.5, .02);
   const f = V(Math.sin(MARA_YAW), 0, Math.cos(MARA_YAW)), r = V(-Math.cos(MARA_YAW), 0, Math.sin(MARA_YAW));
@@ -48,22 +45,22 @@ function faces(ctx, set, hand) {
     if (!mara) return;
     talking += ((down || who === 'mara' ? 1 : 0) - talking) * Math.min(1, dt * 11);
     mara.head(head);
-    // at her ear to listen, at her mouth to talk: the key shows on her body
-    phone.copy(head).addScaledVector(r, .105 - .07 * talking).addScaledVector(f, .11 * talking);
-    phone.y -= .025 + .075 * talking;
-    spot.copy(phone).addScaledVector(r, .012);
-    spot.y -= .055;
+    // beside her jaw to listen, under her chin to talk: the key shows on her body, and never over her mouth
+    phone.copy(head).addScaledVector(r, .115 + .01 * talking).addScaledVector(f, .025 + .065 * talking);
+    phone.y -= .075 + .08 * talking;
+    spot.copy(phone).addScaledVector(r, .014);
+    spot.y -= .035;
     along.copy(r).multiplyScalar(-.6).addScaledVector(f, .35);
     along.y = .75;
     palm.copy(r).multiplyScalar(-1).lerp(other.copy(f).multiplyScalar(-1), talking);
     mara.person.reach('right', grip);
-    if (thing) {
+    if (radio) {
       const root = mara.root;
       root.updateMatrixWorld(true);
-      thing.object.position.copy(phone);
-      root.worldToLocal(thing.object.position);
-      q.setFromEuler(e.set(-.55 * talking, MARA_YAW, .16 - .36 * talking, 'YXZ'));
-      thing.object.quaternion.copy(back.setFromRotationMatrix(root.matrixWorld).invert().multiply(q));
+      radio.group.position.copy(phone);
+      root.worldToLocal(radio.group.position);
+      q.setFromEuler(e.set(-.3 * talking, MARA_YAW, .14 - .24 * talking, 'YXZ'));
+      radio.group.quaternion.copy(back.setFromRotationMatrix(root.matrixWorld).invert().multiply(q));
       bead.visible = keyed && (ctx.reducedMotion || Math.sin(time * 14) > -.2);
     }
     set.lamp.power = .72 + .42 * talking;
@@ -74,7 +71,6 @@ function faces(ctx, set, hand) {
     else eyes.mara.copy(head).addScaledVector(f, 1.4).addScaledVector(r, -.5).setY(head.y - .22);
     if (who === 'voss' || who === 'teo') eyes.sil.copy(phone);
     else eyes.sil.copy(head);
-    if (sil) sil.person.reach('left', other.set(1.19, 1.09, -.94));
   });
 
   return {
@@ -94,13 +90,31 @@ function faces(ctx, set, hand) {
     keying(on) { keyed = on; },
     end() {
       mara?.person.reach('right', null);
-      sil?.person.reach('left', null);
-      bead.removeFromParent();
-      bead.geometry.dispose();
-      bead.material.dispose();
-      if (thing) put(mara.root, thing);
+      radio?.dispose();
     },
   };
+}
+
+/** A hand-held marine radio: dark painted case, pale grille, a stub aerial that leans away from her face. */
+function handheld() {
+  const owned = [], keep = o => (owned.push(o), o), group = new T.Group();
+  const paint = keep(new T.MeshStandardMaterial({color:0x343c38, roughness:.46, metalness:.45}));
+  const rubber = keep(new T.MeshStandardMaterial({color:0x14140f, roughness:.8}));
+  const pale = keep(new T.MeshStandardMaterial({color:0xb9ab86, roughness:.5, metalness:.6}));
+  const add = (geometry, material, x = 0, y = 0, z = 0) => {
+    const mesh = new T.Mesh(keep(geometry), material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  add(new T.BoxGeometry(.06, .108, .034), paint);
+  add(new T.BoxGeometry(.064, .018, .038), rubber, 0, -.052, 0);
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) add(new T.BoxGeometry(.038, .004, .003), pale, 0, -.026 + i * .011, side * .0182);
+  add(new T.CylinderGeometry(.005, .0075, .05, 10), rubber, .019, .079, 0).rotation.z = -.18;
+  add(new T.CylinderGeometry(.008, .008, .012, 12), pale, -.015, .06, 0);
+  const bead = add(new T.SphereGeometry(.007, 10, 8), keep(new T.MeshBasicMaterial({color:new T.Color(5, .25, .08)})), -.001, .062, .012);
+  bead.visible = false;
+  return {group, bead, dispose() { group.removeFromParent(); owned.forEach(o => o.dispose()); }};
 }
 
 /** @type {import('./play.js').Piece} */

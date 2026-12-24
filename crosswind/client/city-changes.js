@@ -938,31 +938,31 @@ function buildNet(scene, sparks, puffs) {
   cord(fixed, rope, [CLEAT.x + .06, CLEAT.y + .03, CLEAT.z + .15], [CLEAT.x + .02, CLEAT.y - .32, CLEAT.z + .28], .02)
   scene.add(fixed.group('hatch fittings'))
   // The red-painted wedge, driven in beside the cleat; its bullet marks are the marks the shots leave.
-  const wedgeShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(.3, 0), new THREE.Vector2(.3, .11)])
-  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, { depth: .13, bevelEnabled: false })
+  const wedgeShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(.46, 0), new THREE.Vector2(.46, .17)])
+  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, { depth: .2, bevelEnabled: false })
   const wedge = new THREE.Mesh(wedgeGeo, red)
   // Its big face looks into the arch; it lies along z from the cleat towards the hatch's end of the wall.
-  wedge.position.set(CLEAT.x + .02, CLEAT.y - .06, CLEAT.z - .12)
+  wedge.position.set(CLEAT.x - .05, CLEAT.y - .08, CLEAT.z - .1)
   wedge.rotation.set(0, Math.PI / 2, 0)
   wedge.castShadow = true
   scene.add(wedge)
   const bore = new THREE.MeshBasicMaterial({ color: 0x08080a })
-  const marks = [[.08, .012], [.14, .02], [.2, .03], [.25, .045]].map(([u, v]) => {
-    const mark = new THREE.Mesh(new THREE.CircleGeometry(.013, 8), bore)
-    mark.position.set(CLEAT.x + .02 - .003, CLEAT.y - .06 + v, CLEAT.z - .12 - u)
+  const marks = [[.1, .02], [.2, .035], [.3, .05], [.38, .07]].map(([u, v]) => {
+    const mark = new THREE.Mesh(new THREE.CircleGeometry(.02, 8), bore)
+    mark.position.set(CLEAT.x - .05 - .003, CLEAT.y - .08 + v, CLEAT.z - .1 - u)
     mark.rotation.y = -Math.PI / 2
     mark.visible = false
     scene.add(mark)
     return mark
   })
   // The stencilled board over the cleat.
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(.62, .22), new THREE.MeshStandardMaterial({ roughness: .85, map: canvasTexture(256, 96, (g, w, h) => {
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(.9, .32), new THREE.MeshStandardMaterial({ roughness: .85, map: canvasTexture(256, 96, (g, w, h) => {
     g.fillStyle = '#d7cdb0'; g.fillRect(0, 0, w, h)
     g.strokeStyle = '#3a2a1a'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10)
     g.fillStyle = '#2a1c10'; g.textAlign = 'center'; g.font = '800 34px "Courier New", monospace'
     g.fillText('STAND CLEAR', w / 2, 44); g.fillText('- LOAD -', w / 2, 82)
   }) }))
-  board.position.set(3.96, CLEAT.y + .46, CLEAT.z)
+  board.position.set(3.96, CLEAT.y + .55, CLEAT.z)
   board.rotation.y = -Math.PI / 2
   scene.add(board)
 

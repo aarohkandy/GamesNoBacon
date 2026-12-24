@@ -13,7 +13,7 @@ export const BAG = {x:-.07, z:-.09, w:.4, d:.17, h:.205};
 export const TABLE = {w:1.06, d:.6};
 // Where each thing lies (x, z) and how long or wide it is: the test holds them to the table.
 export const LAID = {
-  key:{x:-.355, z:.125, r:.06}, photo:{x:-.165, z:.16, r:.085}, letters:{x:.095, z:.165, r:.09}, lamp:{x:.31, z:.035, r:.085},
+  key:{x:.34, z:.15, r:.06}, photo:{x:-.165, z:.16, r:.085}, letters:{x:.095, z:.165, r:.09}, lamp:{x:-.375, z:.02, r:.085},
 };
 /** What is written or printed on the things here, word for word. */
 export const BAG_WORDS = {
@@ -141,15 +141,22 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
     const t = (y - .006) / (h - .006), a = Math.PI / 2 - Math.asin(Math.max(-1, Math.min(1, x / (w / 2))));
     return V(BAG.x + x, y, wall(a, t).z + out);
   };
-  // the front pocket, with what the city prints on it
+  // the front pocket, with what the city once printed on it, mostly worn off
   const stencil = paint(1024, 420, (g, cw, ch) => {
-    g.drawImage(hide.map.image, 0, 0, cw, ch);
-    g.strokeStyle = '#e8d6a8';
+    g.drawImage(canvasCloth.map.image, 0, 0, cw, ch);
+    g.fillStyle = 'rgba(14,12,6,.3)';
+    g.fillRect(0, 0, cw, ch);
+    const r = noise(31);
+    for (let i = 0; i < 70; i++) { // mud from the lane, mostly low down
+      g.fillStyle = `rgba(20,14,6,${.08 + r() * .2})`;
+      g.beginPath(); g.ellipse(r() * cw, ch - r() * r() * ch, 8 + r() * r() * 60, 5 + r() * 26, r() * 3, 0, TAU); g.fill();
+    }
+    g.strokeStyle = 'rgba(190,170,120,.28)';
     g.setLineDash?.([14, 10]);
     g.lineWidth = 4;
     g.strokeRect(22, 22, cw - 44, ch - 44);
     g.setLineDash?.([]);
-    g.fillStyle = '#ecdcb0';
+    g.fillStyle = g.strokeStyle = 'rgba(196,176,128,.46)';
     g.textAlign = 'center';
     g.font = '700 118px Georgia, serif';
     g.fillText(BAG_WORDS.printed[1], cw / 2, 232, cw - 90);
@@ -167,7 +174,7 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
     pp.setXYZ(i, q.x, q.y, q.z);
   }
   pocket.computeVertexNormals();
-  mesh(pocket, std(0xffffff, .5, {map:stencil, side:T.DoubleSide}));
+  mesh(pocket, std(0xcfcfcf, .82, {map:stencil, side:T.DoubleSide}));
   line([front(-.135, .14, .006), front(-.135, .03, .008), front(0, .026, .015), front(.135, .03, .008), front(.135, .14, .006)], .0045, hide);
   // two straps hang undone, their buckles below
   for (const x of [-.162, .162]) {
@@ -179,8 +186,11 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
   }
   // the long strap, off the shoulder and lying where it fell
   for (const side of [-1, 1]) mesh(new T.TorusGeometry(.017, .0035, 8, 24), brass, BAG.x + side * (w / 2 + .004), h - .045, BAG.z).rotation.y = Math.PI / 2;
-  const strap = new T.CatmullRomCurve3([V(BAG.x - w / 2 - .006, h - .048, BAG.z), V(BAG.x - w / 2 - .06, .06, BAG.z + .02), V(BAG.x - w / 2 - .12, .007, BAG.z - .02),
-    V(-.44, .007, -.18), V(-.3, .007, -.27), V(.05, .007, -.275), V(.2, .007, -.24), V(BAG.x + w / 2 + .04, .02, BAG.z - .07), V(BAG.x + w / 2 + .008, h - .048, BAG.z)]);
+  const ringL = V(BAG.x - w / 2 - .006, h - .048, BAG.z), ringR = V(BAG.x + w / 2 + .008, h - .048, BAG.z);
+  const strap = new T.CatmullRomCurve3(table
+    ? [ringL, V(BAG.x - w / 2 - .05, .06, BAG.z - .05), V(-.22, .007, -.235), V(.04, .007, -.27), V(.27, .007, -.235), V(.44, .009, -.19), V(.54, .004, -.15),
+      V(.568, -.11, -.125), V(.57, -.19, -.085), V(.565, -.1, -.045), V(.535, .012, -.028), V(.43, .007, -.03), V(.27, .007, -.085), V(BAG.x + w / 2 + .05, .035, BAG.z - .02), ringR]
+    : [ringL, V(BAG.x - w / 2 - .06, .06, BAG.z - .03), V(-.3, .007, -.25), V(.05, .007, -.275), V(.2, .007, -.24), V(BAG.x + w / 2 + .04, .02, BAG.z - .07), ringR]);
   {
     const n = 160, width = .036, g = new T.BoxGeometry(1, 1, 1, 1, 1, n), p = g.attributes.position, c = V(), tan = V(), side = V();
     for (let i = 0; i < p.count; i++) {
@@ -191,10 +201,10 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
       if (!side.lengthSq()) side.set(1, 0, 0);
       const up = V().crossVectors(side, tan).normalize();
       c.addScaledVector(side, p.getX(i) * width).addScaledVector(up, p.getY(i) * .007);
-      p.setXYZ(i, c.x, Math.max(.001, c.y), c.z);
+      p.setXYZ(i, c.x, c.x < TABLE.w / 2 ? Math.max(.001, c.y) : c.y, c.z);
     }
     g.computeVertexNormals();
-    mesh(g, hide);
+    mesh(g, hide, 0, 0, 0, table ? group : bag);
   }
 
   // ---- the flap, thrown back and standing: its lining towards us, torn ------------------------------
@@ -289,18 +299,18 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
   };
   // the letters she is about to deliver, tied
   const bundle = place('letters');
-  bundle.rotation.y = -.12;
+  bundle.rotation.y = -.34;
   for (let i = 0; i < 3; i++) {
     const e = post(envelope(1024, 660, BAG_WORDS.letters[i === 2 ? 0 : 4 - i], 11 + i, i === 2), .165, .106, bundle);
-    e.rotation.set(-Math.PI / 2, 0, i === 2 ? 0 : (i - .5) * .09);
-    e.position.set((1 - i) * .006, .002 + i * .0042, (i - 1) * .004);
+    e.rotation.set(-Math.PI / 2, 0, [-.3, .24, -.04][i]);
+    e.position.set([.034, -.03, 0][i], .002 + i * .0042, [-.026, .012, 0][i]);
   }
   mesh(new T.BoxGeometry(.0035, .0016, .11), twine, -.064, .0128, 0, bundle);
   mesh(new T.TorusGeometry(.007, .0013, 6, 16), twine, -.064, .0135, .02, bundle).rotation.x = Math.PI / 2;
   // the photograph, a little lifted at one corner
   const picture = textures.photo ?? paint(1600, 1156, (g, cw, ch) => { g.fillStyle = '#8f8674'; g.fillRect(0, 0, cw, ch); });
   const photo = place('photo');
-  photo.rotation.y = .07;
+  photo.rotation.y = .21;
   const print = new T.PlaneGeometry(.17, .123, 12, 9), at = print.attributes.position;
   for (let i = 0; i < at.count; i++) {
     const u = at.getX(i) / .17 + .5, v = at.getY(i) / .123 + .5;
@@ -311,7 +321,7 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
   mesh(print, std(0xffffff, .42, {map:picture, emissiveMap:picture, emissive:0x3a3630, side:T.DoubleSide}), 0, .0028, 0, photo);
   // her post key on its brass fob
   const key = place('key');
-  key.rotation.y = .35;
+  key.rotation.y = .82;
   const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
   flat(mesh(new T.TorusGeometry(.021, .0058, 10, 28), iron, -.034, .007, 0, key));
   mesh(new T.CylinderGeometry(.0056, .0056, .078, 12), iron, .024, .007, 0, key).rotation.z = Math.PI / 2;

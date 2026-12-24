@@ -24,7 +24,7 @@ const SIGNATURE = {
   tower:[[.5, 1.75, -4.1], [.3, 1.25, .2], 36], // through the window from outside
 };
 // The tight close-up, kept for the strongest lines only. false puts them back on the normal close-up.
-const TIGHT = true;
+const TIGHT = false; // never fov 10 held on a face (facetest/FRAMING.md)
 const STRONG = ['wake:3', 'home:1', 'wick:2', 'little:4', 'advance-tag:0', 'spire-needle:0', 'spire-pledge:1'];
 // His wife's memory of the kitchen by day, through her own eyes.
 const hand = (from, to, at, fov) => ({from:{p:from, at}, to:{p:to, at}, fov, secs:9});
@@ -151,6 +151,45 @@ export function createCamera({camera, lens, canvas, fit}) {
     return '';
   }
 
+  // A face very close does not hold (lids, hair, an open mouth): CLOSE_SECS at most in one piece, never twice in a
+  // row on the same one. Choices, where the face is silent, are left alone.
+  const CLOSE_SECS = 3.5, BIG = .4; // the head's share of the picture height: the face then fills a third
+  let relief = null, lastBig = '';
+  function bigFace(set, cam) {
+    for (const [who, actor] of Object.entries(set.actors)) {
+      if (!actor.root.visible || cam.hide?.includes(who)) continue;
+      const eye = actor.head(new T.Vector3()), at = inFrame(cam, eye), yaw = actor.root.rotation.y;
+      const dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z;
+      if (at.z <= 0 || Math.abs(at.x) > 1 || Math.abs(at.y) > 1 || (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (Math.hypot(dx, dz) || 1) < -.35) continue;
+      if (.25 / (2 * eye.distanceTo(cam.pos) * Math.tan(cam.fov * Math.PI / 360)) > BIG) return who;
+    }
+    return '';
+  }
+  /** From further off than `face` close up: the listener past them, both, or the same one from further back. */
+  function further(set, face, cast, speaker, frame) {
+    const other = ['mara', ...cast].find(who => who !== face && cast.includes(who) && set.actors[who]?.root.visible);
+    const tries = [other && {kind:'ots', on:other, second:face}, other && {kind:'two', on:face, second:other}, {kind:'medium', on:face}, {kind:'wide', on:face}];
+    for (const want of tries.filter(Boolean)) {
+      const next = frame({people:[], ...want});
+      if (bigFace(set, next) !== face && !(speaker && fault(set, next, speaker, {hide:next.hide}))) return next;
+    }
+    return null;
+  }
+
+  /** A spoken line, in this order (facetest/FRAMING.md): profile against a lamp, over the shoulder with the speaker's
+   *  face, and on a key line three quarters. Not the picture that was just up, if there is another. Null: none. */
+  function staged(set, who, cast, frame, key, prev) {
+    const other = ['mara', ...cast].find(one => one !== who && cast.includes(one) && set.actors[one]?.root.visible);
+    const tries = [{stage:'lamp', kind:'lamplit'}, other && {stage:'ots', kind:'ots'}, key && {stage:'key', kind:'cu'}];
+    const good = [];
+    for (const {stage, kind} of tries.filter(Boolean)) {
+      const next = frame({kind, on:who, second:other, people:[]});
+      if (stage === 'lamp' && next.stage !== 'lamp' || stage === 'ots' && next.bad > 8 || fault(set, next, who, {hide:next.hide})) continue;
+      good.push(Object.assign(next, {stage}));
+    }
+    return good.find(next => next.kind + ':' + next.on !== prev) ?? good[0] ?? null;
+  }
+
   /** A move (moves.js) as two cameras, its ends. */
   const ends = move => [move.from, move.to].map(end => ({pos:vec(end.p), target:vec(end.at), fov:move.fov}));
 
@@ -256,6 +295,7 @@ export function createCamera({camera, lens, canvas, fit}) {
   }
 
   function cut(set, next) {
+    relief = null;
     // never a black picture: a shot that has no place of its own gets a computed one
     if (!next.move && !(next.pos && next.target)) {
       console.warn('Afterlight camera: shot with no place,', next.kind, next.on);
@@ -410,6 +450,29 @@ export function createCamera({camera, lens, canvas, fit}) {
       next.speaker = spec.choosing || spec.title || spec.pov || about[node.id]?.[spec.line]?.hold ? '' : speaker;
       api.shotKey = key;
     };
+    // the picture goes up; a face very close is given CLOSE_SECS and then left for one from further off
+    const silent = spec.choosing || about[node.id]?.[spec.line]?.hold;
+    const up = (next, put = show, key = undefined) => {
+      const sizeOf = shot => silent || shot.kind === 'choose' ? '' : bigFace(loaded, shot.move ? {...ends(shot.move)[1], hide:shot.move.hide} : shot);
+      let close = sizeOf(next);
+      if (close && close === lastBig) {
+        const wide = further(loaded, close, cast, voice, frame);
+        if (wide) { next = wide; put = show; key = undefined; close = ''; }
+      }
+      done(next, key);
+      put(loaded, next);
+      lastBig = close;
+      if (!close) return;
+      relief = () => {
+        for (const who of cast) if (loaded.actors[who]) loaded.actors[who].root.visible = true;
+        const wide = further(loaded, close, cast, voice, frame);
+        if (!wide) return;
+        done(wide);
+        show(loaded, wide);
+        lastBig = '';
+        unbehead(loaded, cast, speaker);
+      };
+    };
     // in the wheelhouse and the baths ward a line with no note of its own still has its hand-set picture (moves.js);
     // in the ward so has a choice
     const ward = loaded.name === 'ward';
@@ -436,7 +499,13 @@ export function createCamera({camera, lens, canvas, fit}) {
         target.y += .035; // the thrown-back flap, with the pencil on it, stays inside the picture
         const next = {pos, target, fov:30, aperture:0, focus:pos.distanceTo(target), kind:'bag', subject:target.clone(), front:toward, keep:cast};
         done(next);
-        light(loaded, next.subject, toward, new T.Vector3(1, 0, 0), .4);
+        // one lamp, low and from the left of the table: the shadows are long and run to the right
+        const across = new T.Vector3(toward.z, 0, -toward.x);
+        light(loaded, next.subject, toward, across, .4);
+        loaded.key.position.copy(next.subject).addScaledVector(across, -1.15).addScaledVector(toward, .12).addScaledVector(UP, .34);
+        loaded.key.target.position.copy(next.subject);
+        loaded.key.intensity *= 2.2;
+        loaded.rim.intensity *= .25;
         clearOfBacks(loaded, next, cast);
         cut(loaded, next);
         return;
@@ -467,9 +536,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       if (backsOnly(loaded, shot, moved ? move.hide : shot.hide)) {
         const other = ['mara', ...cast].find(who => who !== speaker && present(who));
         const want = !voice ? {kind:'medium', on:other, people:[]} : other ? {kind:'ots', on:voice, second:other, people:[]} : {kind:'medium', on:voice, people:[]};
-        const next = withSpeaker(loaded, want, frame, voice, cast);
-        done(next);
-        show(loaded, next);
+        up(withSpeaker(loaded, want, frame, voice, cast));
         return;
       }
     }
@@ -478,8 +545,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       Object.assign(next, {kind:beat?.kind ?? 'two', on:beat?.on ?? speaker, hide:move.hide});
       const seen = [next.on, speaker, 'mara'].map(who => loaded.actors[who]).find(actor => actor?.root.visible);
       if (seen) next.person = {at:seen.head(new T.Vector3()), from:vec(move.to.p)};
-      done(next, 'move');
-      cut(loaded, next);
+      up(next, cut, 'move');
       return;
     }
     // the one a choice or a big line is about, turned part of the way to us (moves.js `about`)
@@ -488,10 +554,9 @@ export function createCamera({camera, lens, canvas, fit}) {
       const next = frame({kind:'about', on:whom, choosing:spec.choosing});
       const root = loaded.actors[whom].root, turn = next.yaw - root.rotation.y;
       root.rotation.y += Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(turn), Math.cos(turn))));
-      done(next);
       if (next.noProps && loaded.props) loaded.props.group.visible = false;
       if (spec.choosing) asked = next;
-      show(loaded, next);
+      up(next);
       return;
     }
     if (spec.choosing) {
@@ -505,7 +570,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     let want = note;
     if (!want) {
       // cut on an action or a look, not because a line ended
-      if (holds(loaded, scene, present(speaker) ? speaker : '') && !(spoken && fault(loaded, shot, voice, {hide:shot.hide}))) {
+      if (holds(loaded, scene, present(speaker) ? speaker : '') && !(spoken && (!shot.stage && !shot.move || fault(loaded, shot, voice, {hide:shot.hide})))) {
         for (const who of shot.hide ?? []) if (loaded.actors[who]) loaded.actors[who].root.visible = false;
         return;
       }
@@ -521,9 +586,10 @@ export function createCamera({camera, lens, canvas, fit}) {
       const other = [want.second, 'mara', ...cast].find(who => who && who !== speaker && present(who));
       want = !other ? {...want, kind:'medium'} : spec.line % 3 === 2 ? {...want, kind:'two', second:other} : {kind:'ots', on:other, second:speaker, people:[]};
     }
-    const next = spoken ? withSpeaker(loaded, want, frame, voice, cast) : frame(want);
-    done(next);
-    show(loaded, next);
+    // a place is shown whole once, as the scene opens; every other spoken line is staged on the speaker's face
+    const place = /^(crane|dawn|underwater)$/.test(want.kind) || /^(wide|long)$/.test(want.kind) && !spec.line;
+    const face = spoken && voice && !place ? staged(loaded, voice, cast, frame, STRONG.includes(node.id + ':' + spec.line), api.shotKey) : null;
+    up(face ?? (spoken ? withSpeaker(loaded, want, frame, voice, cast) : frame(want)));
   }
 
   /** The push-in and hand-held breath, or the set move; returns the move when there is one. */
@@ -556,10 +622,11 @@ export function createCamera({camera, lens, canvas, fit}) {
 
   return {
     get shot() { return shot; },
-    reset() { shot = null; },
+    reset() { shot = null; relief = null; lastBig = ''; },
     /** time passes; a face or a hand that moves takes the frame a little way with it */
     advance(dt) {
       shotTime += dt;
+      if (relief && shotTime >= CLOSE_SECS) { const go = relief; relief = null; go(); }
       if (!shot?.origin || shot.move) return;
       const drift = shot.track().sub(shot.origin);
       if (drift.length() > .4) drift.setLength(.4);

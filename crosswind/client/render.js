@@ -10,6 +10,7 @@ import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
 import { sideName } from './ui.js'
 import { buildNights } from './nights.js'
+import { story } from './story.js'
 import { createLightRig } from './light-rig.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
@@ -338,6 +339,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   function draw(game, view, dt, look) {
     state.time += dt
     weather?.(state.time)
+    const morning = !game && story.stage(dt)   // Monday after the week, as a made-up moment of a match
+    if (morning) ({ game, view } = morning)
     squad.visible = !!game
     if (!game) {
       state.viewId = -1
@@ -358,9 +361,11 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       camera.fov = storm ? 58 : 53
       camera.updateProjectionMatrix()
     } else {
-      aimCamera(view, dt, look, game.time - view.lastShot)
+      if (!morning) aimCamera(view, dt, look, game.time - view.lastShot)
+      if (story.frame(camera, dt, game)) frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       drawPlayers(game, view, dt)
-      tap = effects.update(game, view, dt)
+      story.after(avatars)
+      tap = effects.update(game, story.running ? { ...view, team: null } : view, dt)
       if (game.round !== capRound) caps.clear(), bared.clear()
       capRound = game.round
       caps.update(dt)
@@ -378,7 +383,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (game && (view.alive || view.fall != null)) {
+    if (game && !story.running && (view.alive || view.fall != null)) {
       lights.update(camera, dt, flash)
       renderer.clearDepth()
       renderer.render(overlay, hands)

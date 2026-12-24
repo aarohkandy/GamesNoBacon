@@ -41,7 +41,7 @@ const HANDS = [
   ...parts('mosin', ['boltup', 'boltback', 'boltforward', 'boltdown', 'cycle', 'load', 'round_1', 'round_2']),
   ...parts('shotgun', ['open', 'shut', 'shell_1', 'shell_2', 'dry'])
 ]
-const CITY = ['tram_bell', 'tram_bell_street', 'tram_idle', 'tram_motor', 'fire_close', 'fire_far', 'horn_ship',
+const CITY = ['tram_bell', 'tram_bell_street', 'tram_pass', 'tram_idle', 'tram_motor', 'fire_close', 'fire_far', 'horn_ship',
   'horn_far', 'horn_tug', 'gulls', 'steam_hiss', 'steam_burst', 'hall_doors'].map(name => 'city_' + name)
 
 export const SOUND_FILES = [...new Set([...Object.values(TAKES).flat(), ...HANDS, ...CITY, 'breath'])]

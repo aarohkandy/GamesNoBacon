@@ -53,7 +53,9 @@ test('the clock hands turn about the middle of a face that can be moved', () => 
 })
 
 test('Blackwater skyline uses finite, bounded meshes on all presets', () => {
-  for (const [quality,budget] of [['low',41000],['medium',59000],['high',59000]]) {
+  // Medium and high rose by 1000: the six station doors the north gate starts beside became windows
+  // with something behind them, and its five canopy lamps became shades with bulbs.
+  for (const [quality,budget] of [['low',41000],['medium',60000],['high',60000]]) {
     const scene = new THREE.Scene()
     buildSkyline(scene,quality)
     let calls = 0, triangles = 0

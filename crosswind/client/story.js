@@ -19,11 +19,11 @@ const smooth = x => x * x * (3 - 2 * x)
 export const OPENINGS = {
   Monday: { from: [4.6, 4.6, 33], to: [3.9, 4.4, 31.2], at: [-.6, 11, -36], fov: 44 },
   Tuesday: { from: [5.8, 3, -19.6], to: [5.7, 2.9, -22], at: [-6, 9, -37], fov: 58, back: .8, above: .5 },
-  Wednesday: { from: [3.4, 3.6, 21], to: [2.6, 3.5, 18.6], at: [-.5, 15, -14], fov: 56, above: 2.2 },
+  Wednesday: { from: [3.4, 3, 21.4], to: [2.8, 2.9, 19.4], at: [-.5, 14.6, -14], fov: 55, above: 2.2 },
   Thursday: { from: [2, 7.5, -36], to: [1.2, 7, -34.5], at: [-18, 20, 20], fov: 58 },
-  Friday: { from: [-2.4, 1.3, 14.5], to: [-1.6, 1.45, 16], at: [.6, 17, -4], fov: 66 },
+  Friday: { from: [9, 11, 35], to: [7.8, 10, 33.6], at: [-1, 17, -4], fov: 50 },
   Saturday: { from: [6, 6, -34], to: [4.6, 5.6, -32], at: [-4, 26, 60], fov: 52 },
-  Sunday: { from: [-4.2, 1.4, 27.5], to: [-3.4, 1.5, 25.5], at: [1.6, 14, -34], fov: 42 },
+  Sunday: { from: [5.5, 5, 33], to: [4.7, 4.7, 31], at: [1.6, 12, -34], fov: 39 },
   // A quick match may start at either end: a is the south, b the north.
   quick: {
     storm: {

@@ -2,6 +2,7 @@
 // water, planar mirrors, rain, splashes, sky, distant city and lamps.
 import * as T from 'three';
 import { ready, nextFrame as frame } from '../ready.js';
+import { steady } from '../stand-ins.js';
 import { dryGLSL } from './dry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1004,6 +1005,7 @@ export async function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
   scene.add(group);
+  steady(scene); // the capture's programs are then the same from set to set
   await upload(kit.renderer, scene);
   await precompile(kit.renderer, scene);
   await pipelines(kit.renderer, scene, V(...at));

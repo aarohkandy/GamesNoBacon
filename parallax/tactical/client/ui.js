@@ -31,7 +31,7 @@ const GESTURES = {
 function mousePicture(kind) {
   const lit = side => (side === 'left' ? kind !== 'palm' && kind !== 'give' : kind === 'palm') ? '#ffb765' : 'none'
   const key = kind === 'give' ? 'E' : kind === 'join' ? 'Space' : ''
-  return `<svg viewBox="0 0 76 62" aria-hidden="true"><g fill="none" stroke="#f4efe3" stroke-width="2">
+  return `<svg viewBox="0 0 ${key ? 76 : 44} 62" aria-hidden="true"><g fill="none" stroke="#f4efe3" stroke-width="2">
     <path d="M22 4C11 4 5 11 5 24H22Z" fill="${lit('left')}"/><path d="M22 4c11 0 17 7 17 20H22Z" fill="${lit('right')}"/>
     <path d="M5 24v17c0 11 7 17 17 17s17-6 17-17V24"/>${key ? `<rect x="44" y="36" width="30" height="20" rx="3" fill="#ffb765" stroke="none"/>` : ''}</g>
     ${key ? `<text x="59" y="50" text-anchor="middle" font-size="${key.length > 1 ? 10 : 13}" font-weight="700" fill="#111319">${key}</text>` : ''}</svg>`

@@ -12,6 +12,7 @@ import { arenaHref, storage } from './launcher-mode.js'
 import { setNight } from './nights.js'
 import { paintPlan } from './radar.js'
 import { createTutorial } from './tutorial.js'
+import { story } from './story.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 // What a night leaves standing in the city, as the papers name it.
@@ -199,7 +200,11 @@ export function createCampaign({ start, leave }) {
 
   function open() {
     const save = loadSave(week)
-    if (save.match >= MATCHES.length) return finale(save)
+    // Monday morning is shown before the last page is read.
+    if (save.match >= MATCHES.length) {
+      close()
+      return story.morning(save, () => finale(save))
+    }
     const match = MATCHES[save.match]
     const days = element('ol', 'week')
     MATCHES.forEach((m, i) => days.append(element('li', i < save.match ? 'done' : i === save.match ? 'now' : '', m.day.slice(0, 3))))
@@ -318,6 +323,7 @@ export function createCampaign({ start, leave }) {
       return
     }
     ended = false
+    if (story.running) return   // the night's signs wait for the opening shot
     if (state.round !== round) {
       round = state.round
       if (round === 1) seenLedger = 0

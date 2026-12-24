@@ -28,6 +28,7 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
   const bare = Object.create(scene, {fog:{value:null}, environment:{value:null}});
   const run = fn => {
     const before = renderer.getRenderTarget(), undo = setup?.();
+    scene.onBeforeRender(renderer, scene, camera); // compile() counts lamps without calling it (stand-ins.js)
     renderer.setRenderTarget(target);
     fn();
     renderer.setRenderTarget(before);

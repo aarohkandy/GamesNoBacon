@@ -174,7 +174,7 @@ void main(){
   #include <fog_vertex>
 }`
 const GLASS_F = NOISE + `
-uniform sampler2D garden; uniform float time, woken, reveal; uniform vec4 burst; uniform vec3 burstAt, candle;
+uniform sampler2D garden; uniform float time, woken, reveal; uniform vec4 burst; uniform vec3 burstAt, revealAt, candle;
 varying vec2 vFace; varying vec3 world, n;
 #include <fog_pars_fragment>
 vec2 onHouse(vec3 p){ return vec2((p.z - ${Z0.toFixed(1)})/${(Z1 - Z0).toFixed(1)}, (p.y - ${SILL})/4.5); }
@@ -249,16 +249,16 @@ void main(){
   // Your light: the frost flares, and for a moment the colours of what lives inside come through.
   float reachB = 1. - smoothstep(burst.w*.6, max(burst.w, .01) + .5, distance(burstAt, world));
   // it stays a few seconds after the light has gone, as the glass holds it
-  float hit = max(clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*reachB, reveal*(1. - smoothstep(15., 24., distance(burstAt, world))));
+  float hit = max(clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*reachB, reveal*(1. - smoothstep(15., 24., distance(revealAt, world))));
   vec3 white = mix(vec3(1., .72, .5), normalize(burst.rgb + 1e-4)*1.7, clamp(dot(burst.rgb, vec3(2.)), 0., 1.))*1.15;
   float leaves = max(shadow, press);
   float tint = noise(f*vec2(3.1, 2.3) + 11.);
-  vec3 alive = vec3(.13, .17, .14)*(.6 + .8*fogged);
+  vec3 alive = vec3(.1, .15, .125)*(.6 + .8*fogged);
   alive = mix(alive, mix(vec3(.012, .085, .03), vec3(.07, .17, .02), tint), smoothstep(.05, .6, shadow));
   alive = mix(alive, mix(vec3(.05, .26, .035), vec3(.34, .5, .05), smoothstep(.3, .75, tint)), press);
   alive = mix(alive, mix(vec3(1., .12, .42), vec3(1., .8, .74), step(.62, noise(f*1.3))), smoothstep(.04, .3, near_.b));
   alive = mix(alive, vec3(.035, .02, .015), woman*.8);
-  colour = mix(colour, alive*white*(.55 + .6*min(light, 1.)), hit*.85);
+  colour = mix(colour, alive*white*(.28 + .55*min(light, 1.)), hit*.85);
   colour += white*hit*(rime*.7 + dew*.5 + bead);
   // a sheen where the eye grazes it
   float graze = pow(1. - abs(dot(view, normalize(n))), 4.);
@@ -369,7 +369,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   geometry.setAttribute('face', new T.Float32BufferAttribute(face, 2))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   const map = garden(T, rand)
-  const own = { woken: { value: 0 }, reveal: { value: 0 }, garden: { value: map }, candle: { value: new T.Vector3(...CANDLE) } }
+  const own = { woken: { value: 0 }, reveal: { value: 0 }, revealAt: { value: new T.Vector3() }, garden: { value: map }, candle: { value: new T.Vector3(...CANDLE) } }
   const glass = new T.Mesh(geometry, new T.ShaderMaterial({
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...own, time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt },
     vertexShader: GLASS_V, fragmentShader: GLASS_F, transparent: true, depthWrite: false, side: T.DoubleSide, fog: true,
@@ -468,7 +468,10 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
 
   return {
     frame(dt, time, state) {
-      own.reveal.value = Math.max(own.reveal.value*Math.exp(-dt*.7), Math.min(1, state.burst.k*2.5))
+      // (the flash reuses burst.at once the throw is over, so keep where it was)
+      const thrown = Math.min(1, state.burst.k*2.5)
+      own.reveal.value *= Math.exp(-dt*.7)
+      if (thrown > own.reveal.value) { own.reveal.value = thrown; own.revealAt.value.copy(state.burst.at) }
       own.woken.value += ((state.woken ? 1 : 0) - own.woken.value)*Math.min(1, dt*.8)
       const t = time*1.7
       moth.position.set(NEAR + .09 + .05*Math.sin(t*3.1), 2.25 + .35*Math.sin(t) + .08*Math.sin(t*7), 21.3 + .45*Math.sin(t*.63 + 1) + .1*Math.cos(t*5))

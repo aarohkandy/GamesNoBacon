@@ -8,7 +8,7 @@ export const mood = {
   rim: 0xaab4ee, tint: 0xd4dcf2,
   sky: { zenith: 0x070818, horizon: 0x222860, glow: 0x2c336e, glowDir: [.62, .74, .26], stars: 1, cloud: .1, scroll: .12 },
   // A halo round the dial as the first stop sees it.
-  ring: { at: [72, 27.2, 9.2], radius: 19, tilt: [0, -1.71, 0], edge: 0xffffff, gap: 0, haze: 0 },
+  ring: { at: [72, 27.2, 9.2], radius: 19, tilt: [0, -1.71, 0], edge: 0x7c86c4, gap: 0, haze: .25 },
   moon: { colour: 0x9aa4ff, intensity: .55, dir: [.84, .52, .14] },
   hands: { rim: 0x8c94ff, rimDir: [.4, .5, -.75], fill: 0xffa45c, fillLevel: .35 },
   lamps: [
@@ -17,8 +17,8 @@ export const mood = {
     // The candles on the crates, and the hood lamp over the dial.
     [12.35, 1.85, -26.25, .5, 4.5, FIRE],
     [18.3, 8.7, -25.3, .7, 4, PALE],
-    [17.9, 3.3, -28.6, 1.3, 9, WARM, { wake: true, post: true }],
-    [18.6, 3.4, -22.6, 1.1, 8, WARM, { wake: true, post: true }],
+    [17.9, 3.3, -28.6, 1.3, 9, WARM, { wake: true }],
+    [18.6, 3.4, -22.6, 1.1, 8, WARM, { wake: true }],
   ],
   steam: [],
 }
@@ -315,7 +315,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hang = Math.min(1, (top/2 - y)/top)
       const side = Math.abs(x) > (x1 - x0)/2 - .001, end = Math.abs(z) > (z1 - z0)/2 - .001, u = side ? z : x
-      const fold = hang*(.085*Math.sin(u*9 + Math.sin(u*3.1)*2) + .035*Math.sin(u*23 + 1)) + hang*hang*.05
+      const fold = hang*(.16*Math.sin(u*9 + Math.sin(u*3.1)*2) + .035*Math.sin(u*23 + 1)) + hang*hang*.05
       if (side) p.setX(i, x + Math.sign(x)*fold)
       if (end) p.setZ(i, z + Math.sign(z)*fold)
     }
@@ -323,6 +323,9 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     add('tarp', drape.translate((x0 + x1)/2, top/2, (z0 + z1)/2), 0x3c2a48)
     add('tarp', new T.PlaneGeometry(x1 - x0 + .06, .9).rotateX(-Math.PI/2).translate((x0 + x1)/2, top + .012, -26.2), 0xb0a490)
     for (let i = 0; i < 17; i++) slip(x0 - .2 - i*.0012, .62 + (i % 3)*.27 + rand()*.14, -27.3 + rand()*2.1, -Math.PI/2, { scale: .7 + rand()*.45 })
+    // and at its foot, more, against the cloth
+    for (let i = 0; i < 30; i++) candle(x0 - .12 - rand()*.3, -27.35 + rand()*2.2)
+    for (let i = 0; i < 6; i++) bunch(x0 - .3 - rand()*.15, -27.2 + i*.38, -Math.PI/2 + rand() - .5)
     for (let i = 0; i < 34; i++) candle(x0 + .1 + rand()*rand()*1.4, -27.3 + rand()*2.1, top + .012, .9)
   }
 
@@ -367,7 +370,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
           vec4 paper = texture2D(map, vUv);
           if (paper.a < .5) discard;
           // moon on it, then the candles from below, dying out up the wall
-          vec3 light = vec3(.014, .017, .05);
+          vec3 light = vec3(.03, .036, .095);
           float flick = .9 + .1*sin(time*7. + world.x*4. + world.z*5.)*sin(time*3.3 + world.z*2.);
           light += vec3(1., .5, .18)*exp(-max(world.y - .2, 0.)*1.5)*(.2 + .25*awake)*flick*(.6 + .8*seed);
           light += vec3(.5, .36, .2)*awake*.22;

@@ -60,3 +60,17 @@ test('quick cape hides the berthed barque and sets the morning, then puts both b
   update(1, null)
   assert.equal(barque.visible, false)
 })
+
+test('stored flat wall places still lie on a wall of the arena', async () => {
+  const { FLAT_WALLS } = await import('../client/nights/flat-walls.js')
+  const arena = await import('../shared/arena.js')
+  for (const [map, places] of Object.entries(FLAT_WALLS)) {
+    arena.activateMap(map)
+    for (const [x, y, z, nx, nz] of places) {
+      // The point is on a face of a solid: 15 cm out along the normal it is clear, 15 cm in it is inside.
+      const inside = (px, pz) => arena.boxes.some(b => Math.abs(px - b.x) < b.w / 2 && Math.abs(pz - b.z) < b.d / 2 && (b.y ?? 0) <= y && (b.y ?? 0) + b.h >= y)
+      assert.ok(inside(x - nx * .15, z - nz * .15), `${map}: nothing solid behind the place at ${x}, ${y}, ${z}`)
+      assert.ok(!inside(x + nx * .15, z + nz * .15), `${map}: the place at ${x}, ${y}, ${z} is not on the outside face`)
+    }
+  }
+})

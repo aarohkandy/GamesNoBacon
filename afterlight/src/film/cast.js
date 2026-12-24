@@ -76,9 +76,23 @@ function alive(person) {
   };
 }
 
-/** Both eyes catch the lamp: a small light up and to the left of the lens, seen only in the cornea and only
- *  where the lids leave it open. The set's own lamps seldom sit where an eye can mirror them. */
+/** Both eyes catch the lamp: the strongest lamp's own light, mirrored in the cornea on the side that lamp
+ *  is on, and only where the lids leave the eye open. The sets' lamps seldom sit where an eye can mirror them,
+ *  so the mirror is drawn; how bright is the light that lands there, shadows and all, so black stays black.
+ *  It reads the light uniforms the program already has: no lamp and no program is added. */
 function eyeLight(root) {
+  const each = (count, type, list, info) => `
+    #if ${count} > 0
+    for ( int i = 0; i < ${count}; i ++ ) {
+      ${type} lamp = ${list}[ i ];
+      ${info};
+      float lum = dot( one.color, vec3( 0.2126, 0.7152, 0.0722 ) );
+      bare += lum * saturate( dot( geometryNormal, one.direction ) );
+      // a lamp behind the head has no mirror in an eye
+      float weigh = lum * smoothstep( -0.35, 0.25, dot( one.direction, geometryViewDir ) );
+      if ( weigh > best ) { best = weigh; from = one.direction; colour = one.color; }
+    }
+    #endif`;
   root.traverse(o => {
     const material = o.userData.eyeKit?.startsWith('eye') ? o.material : null;
     if (!material) return;
@@ -87,8 +101,22 @@ function eyeLight(root) {
       before.call(material, shader, renderer);
       if (!shader.fragmentShader.includes('eCornea') || !shader.fragmentShader.includes('eUnderUp')) return; // the kit changed
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `{
-        float glint = pow( max( dot( reflect( -normalize( vViewPosition ), normal ), normalize( vec3( -0.3, 0.34, 0.89 ) ) ), 0.0 ), 110.0 );
-        outgoingLight += vec3( 0.55, 0.57, 0.6 ) * glint * eCornea * smoothstep( 0.1, 0.7, eUnderUp );
+        float best = 0.0, bare = 0.0;
+        vec3 from = vec3( 0.0, 0.0, 1.0 ), colour = vec3( 0.0 );
+        IncidentLight one;
+        ${each('NUM_DIR_LIGHTS', 'DirectionalLight', 'directionalLights', 'getDirectionalLightInfo( lamp, one )')}
+        ${each('NUM_SPOT_LIGHTS', 'SpotLight', 'spotLights', 'getSpotLightInfo( lamp, geometryPosition, one )')}
+        ${each('NUM_POINT_LIGHTS', 'PointLight', 'pointLights', 'getPointLightInfo( lamp, geometryPosition, one )')}
+        // how much of that really arrived: what the iris was lit by, against what it would be with nothing in the way
+        float arrived = dot( reflectedLight.directDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) * PI
+          / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-5 );
+        float lit = saturate( arrived / max( bare, 1e-4 ) );
+        float lum = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
+        // toward the lamp's side, and near enough the middle to stay on the cornea
+        vec3 side = normalize( vec3( clamp( from.x * 0.45, -0.34, 0.34 ), clamp( from.y * 0.4 + 0.14, 0.04, 0.34 ), 0.89 ) );
+        float glint = pow( max( dot( reflect( -normalize( vViewPosition ), normal ), side ), 0.0 ), 110.0 );
+        outgoingLight += mix( vec3( 1.0 ), colour / max( lum, 1e-4 ), 0.6 ) * min( lum * 0.35, 0.6 )
+          * lit * glint * eCornea * smoothstep( 0.1, 0.7, eUnderUp );
       }
       #include <opaque_fragment>`);
     };

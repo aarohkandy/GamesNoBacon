@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { regard, partnerOf } from '../src/film/acting/regard.js';
+import { regard, partnerOf, halfTurn } from '../src/film/acting/regard.js';
 import { feelingFor, feelingIds, feelingLines, nightFeeling } from '../src/film/acting/feelings.js';
 import { nodes } from '../src/story/index.js';
 import { LINES } from '../src/night/lines.js';
+import { createActs } from '../src/film/acts.js';
+import { MOMENTS } from '../src/film/moments.js';
 
 /** The largest angle between the line to the other person's eyes and the line to where the eyes really go. */
 const LIMIT = 6; // degrees, at talking distance
@@ -71,4 +73,52 @@ test('a night piece speaks: listeners find the speaker without a story node, and
     assert.ok(nightFeeling(key), `night line ${key} has no feeling (faces/src/feelings.js NIGHT)`);
     assert.deepEqual(feelingFor(undefined, undefined, true, speaker + '|' + text), nightFeeling(key)[0]);
   }
+});
+
+test('no prompt target can be a head', () => {
+  const person = /^(mara|sil|teo|ines|oda|venn|nessa|watchman|head|face|eyes?)$/i;
+  const wants = Object.values(MOMENTS).flat();
+  for (const want of wants) for (const name of [want.target, want.anchor]) if (typeof name === 'string') assert.doesNotMatch(name, person, want.verb);
+  // a set that has none of the things, and somebody standing off to the side of the picture
+  const head = new T.Vector3(1.1, 1.6, -2), ahead = new T.Vector3(0, 0, -1);
+  const offer = (want, anchors = {}) => {
+    const camera = new T.PerspectiveCamera(50, 16 / 9), acts = createActs({camera, lens:{set() {}}, motion:() => false});
+    camera.position.set(0, 1.6, 0);
+    camera.updateMatrixWorld();
+    const mara = {root:{visible:true}, head:out => out.copy(head), hand:out => out.copy(head)};
+    const mark = {visible:false, material:{opacity:0}, position:new T.Vector3(), scale:new T.Vector3()};
+    const set = {name:'quay', data:{anchors}, anchor:name => anchors[name], actors:{mara}, scene:new T.Scene(), glint:mark};
+    const act = acts.start(set, {...want, auto:false});
+    act.progress(1, false); // a hand all the way on it: the eyes go to the thing only as far as this has got
+    for (let i = 0; i < 30; i++) acts.update(set, 1 / 30, i / 30);
+    return {turned:camera.getWorldDirection(new T.Vector3()).angleTo(ahead), mark:mark.position};
+  };
+  let tried = 0;
+  for (const want of [{kind:'look', verb:'Look', target:'lantern'}, {kind:'look', verb:'Look', target:'nothing here'}, ...wants]) {
+    // these need a built set; 'engine' is a place beside Sil's helm, never a person
+    if (want.prop || want.world === 'together' || want.world === 'walk' || want.target === 'engine' || want.target?.isVector3) continue;
+    const got = offer(want);
+    assert.ok(got.turned < .01, `${want.verb} ${want.target}: the camera turned to somebody`);
+    assert.ok(got.mark.distanceTo(head) > .5, `${want.verb} ${want.target}: the mark is on somebody's head`);
+    tried++;
+  }
+  assert.ok(tried > 5, `${tried} prompts tried`);
+  // and the test does see a turn: the same look with a real thing where the head is
+  assert.ok(offer({kind:'look', verb:'Look', target:'there'}, {there:{p:head}}).turned > .3);
+});
+
+test('a helmsman with the listener behind turns half round; nobody else is turned', () => {
+  const at = () => {
+    const sil = actor(0, 0, 0), mara = actor(0, -1.8, 0);
+    sil.staged = {business:{stand:{yaw:0}}};
+    return {sil, mara};
+  };
+  const node = {id:'x', lines:[['Sil', 'I put it there.'], ['Mara', 'I know.']]};
+  let actors = at();
+  halfTurn(actors, node, 1, () => true);
+  assert.ok(Math.abs(Math.abs(actors.sil.root.rotation.y) - (Math.PI - 1.3)) < .01, `${actors.sil.root.rotation.y}`);
+  assert.equal(actors.sil.staged.business.stand.yaw, actors.sil.root.rotation.y);
+  actors = at();
+  halfTurn(actors, node, 1, () => false);
+  assert.equal(actors.sil.root.rotation.y, 0);
 });

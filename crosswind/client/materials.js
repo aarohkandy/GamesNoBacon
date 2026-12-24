@@ -9,15 +9,18 @@ export const SCAN_METRES = Object.freeze({
   // Surfaces by their Poly Haven names, at the scans' true size.
   brick_wall_10: 1.9, large_sandstone_blocks: 3, painted_plaster_wall: 2, concrete_pavement: 1.8,
   brown_planks_03: 1, distressed_painted_planks: 1.6, roof_slates_02: 3, rusty_metal_02: 2,
+  brick_pale: 1.9,
   green_metal_rust: 1, hessian_230: .27, cobblestone_floor_08: 2
 })
 
 // These names share the files of a scan the game already had: it is the same asset, or looked
 // more like the thing than the new one (real slates rather than wooden shingles, dark heavy rust).
-const same = { roof_slates_02: 'slate', rusty_metal_02: 'rust', cobblestone_floor_08: 'cobbles' }
+const same = { roof_slates_02: 'slate', rusty_metal_02: 'rust', cobblestone_floor_08: 'cobbles', brick_pale: 'brick_wall_10' }
+// brick_pale is brick_wall_10 with its own colour map: washed to grey, for a caller who paints the brick.
+const ownColor = new Set(['brick_pale'])
 // Roughness from and to for weather() and standingWater().
 const ranges = {
-  brick_wall_10: [.45, .90], large_sandstone_blocks: [.40, .85], painted_plaster_wall: [.55, .95],
+  brick_wall_10: [.45, .90], brick_pale: [.45, .90], large_sandstone_blocks: [.40, .85], painted_plaster_wall: [.55, .95],
   concrete_pavement: [.20, .70], brown_planks_03: [.35, .80], distressed_painted_planks: [.45, .85],
   roof_slates_02: [.20, .60], rusty_metal_02: [.22, .65], green_metal_rust: [.48, .80],
   hessian_230: [.65, 1], cobblestone_floor_08: [.27, .56]
@@ -122,7 +125,7 @@ export function scanMaps(id) {
     if (ranges[id]) orm.userData.roughRange = ranges[id]
     if (file === 'cobbles') orm.userData.heightInBlue = true // the setts' height, for standingWater
     cache.set(id, Object.freeze({
-      map: texture(file, 'color'), normalMap: texture(file, 'normal'),
+      map: texture(ownColor.has(id) ? id : file, 'color'), normalMap: texture(file, 'normal'),
       roughnessMap: orm, aoMap: orm
     }))
   }

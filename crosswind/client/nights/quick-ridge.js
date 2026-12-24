@@ -715,7 +715,7 @@ function finish(bag, own, material, name) {
 function streets(scene, boxes, ground) {
   const random = dice(1947), items = []
   const pick = (a, b) => a + random() * (b - a)
-  for (const p of flatWalls(scene, perches(boxes, { height: [.9, 2.3], every: 4.5, chance: .75, seed: 5 }), { limit: 30 })) items.push({ kind: KIND.letter, ...p, size: pick(.3, .45), aspect: 1.3 })
+  for (const p of flatWalls(scene, perches(boxes, { height: [.9, 2.3], every: 4.5, chance: .75, seed: 5 }), { limit: 30, key: 'ridge' })) items.push({ kind: KIND.letter, ...p, size: pick(.3, .45), aspect: 1.3 })
   for (const c of lowSolids(boxes).slice(0, 70)) {
     items.push({ kind: KIND.letter, x: c.x + pick(-.3, .3) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.3, .3) * c.d, size: pick(.3, .4), turn: random() * 6.28, aspect: 1.3 })
     items.push({ kind: KIND.splinter, x: c.x + pick(-.4, .4) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.4, .4) * c.d, size: pick(.12, .2), turn: random() * 6.28, aspect: 2.4 })

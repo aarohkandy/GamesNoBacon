@@ -417,11 +417,14 @@ export default async function wheelhouse(kit) {
         atRadio = off < 1.45 || off < 2.3 && camera.position.y > 1.8;
       // seen from outside through the front glass, the one warm lamp comes round to their faces, from port
       const outside = camera.position.z < -HD - .2;
+      const profile = camera.position.x > 1.2 && Math.abs(camera.position.z + .62) < .3; // Sil side-on, the lamp beyond them
       if (made.closeKey) made.closeKey.base = outside ? 3.2 : atRadio ? 2.2 : .9;
-      if (outside) key.position.set(-1.35, 1.85, -.75);
+      if (outside) key.position.set(-.98, 1.25, -1.29); // low, some 55 degrees off the faces
+      else if (profile) key.position.set(-.9, 1.6, -1.25);
       else key.position.set(-1.15, 1.8, .05);
       if (atRadio) key.target.position.set(HW - .2, .95, .15);
-      else if (outside) key.target.position.set(-.1, 1.3, -.4);
+      else if (outside) key.target.position.set(-.1, 1.4, -.5);
+      else if (profile) key.target.position.set(0, 1.45, -.65);
       else key.target.position.set(-.2, .7, -.55);
       key.target.updateMatrixWorld();
       townAir.color.copy(fog.color).multiplyScalar(.6); // follows first light

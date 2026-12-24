@@ -26,26 +26,39 @@ export function enterWorld(screen, options) {
   let world = null;
   let paused = false;
   let closed = false;
+  let shown = false;
+  // black first, then the view is built behind it: building one stops the page for a second or more, and no picture
+  // may stand frozen while it does. Black stays until the view has drawn.
   const loading = document.createElement('div');
-  loading.className = 'world-loading';
+  loading.className = 'world-loading cover';
+  loading.style.cssText = 'z-index:5;pointer-events:auto;transition:opacity .5s';
   loading.innerHTML = icon('lantern') + '<span class="eyebrow">Bellweather</span>';
   screen.append(loading);
+  const painted = () => new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); setTimeout(done, 200); });
+  const reveal = () => {
+    if (closed) return;
+    if (!screen.querySelector('.live-world.ready')) return void setTimeout(reveal, 100);
+    shown = true;
+    loading.style.opacity = '0';
+    loading.style.pointerEvents = 'none';
+    setTimeout(() => loading.remove(), 600);
+  };
   const onError = error => {
     if (closed) return;
     loading.remove();
     options.fallback(error);
   };
-  Promise.all([import('./immersive.js'),builders[options.kind]()])
+  Promise.all([import('./immersive.js'),builders[options.kind](),painted()])
     .then(([{mountWorld},build]) => {
       if (closed) return;
       world = mountWorld(screen,build,{...options,onError});
-      loading.remove();
       world.setPaused(paused);
+      reveal();
     }).catch(onError);
   return {
     setPaused(value) { paused = value; world?.setPaused(value); },
     destroy() { closed = true; world?.destroy(); loading.remove(); },
-    key(event) { world?.key(event); },
+    key(event) { if (shown) world?.key(event); }, // a key meant for the story must not choose in the dark
   };
 }
 

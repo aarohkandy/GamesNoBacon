@@ -12,13 +12,14 @@ const move = (from, to, fov, secs, extra) => ({from, to, fov, secs, ...extra});
 // the panes and the depth mark whole; no talking head is ever cut by the frame. Every line has one of these.
 const WARD_CAST = ['mara', 'sil', 'teo', 'ines'];
 const ward = (from, to, fov, extra) => move(from, to, fov, 9, {through:true, in:'ward', ...extra});
-// from the right and from the left of the shallow end, toward the board
-const W_A = () => ward(still([1.25, 1.15, 3.15], [-.3, 1.85, -2.8]), still([1.12, 1.16, 2.92], [-.32, 1.86, -2.8]), 46);
-const W_B = () => ward(still([-2.35, 1.2, 2.75], [.05, 1.8, -2.6]), still([-2.2, 1.21, 2.55], [.08, 1.81, -2.6]), 46);
+// from the right and from the left of the shallow end, toward the board (checked: every head of every scene
+// inside the frame, the depth mark whole and clear of them)
+const W_A = () => ward(still([2, 1.25, 2.6], [.6, 2, -2.8]), still([1.93, 1.26, 2.45], [.6, 2, -2.8]), 46);
+const W_B = () => ward(still([-1.6, 1.35, 3.1], [-1.4, 1.85, -2.6]), still([-1.59, 1.35, 2.98], [-1.4, 1.86, -2.6]), 44);
 // turned round: from under the board to the steps and whoever looks down from them
-const W_BACK = () => ward(still([-.55, 1.3, -2.45], [.25, 1.45, 3.3]), still([-.52, 1.3, -2.25], [.27, 1.45, 3.3]), 46, {hide:['ines']});
+const W_BACK = () => ward(still([-1.4, 1.35, -2.4], [.4, 1.6, 3.3]), still([-1.34, 1.35, -2.23], [.4, 1.6, 3.3]), 44, {hide:['ines']});
 // the porter and their cage
-const W_CAGE = () => ward(still([-.1, 1.2, 3.1], [-2.4, 1.6, -.4]), still([-.25, 1.2, 2.95], [-2.45, 1.6, -.4]), 46);
+const W_CAGE = () => ward(still([0, 1.15, 2], [-2.8, 1.6, -.6]), still([-.1, 1.16, 1.93], [-2.8, 1.6, -.6]), 46, {hide:['mara', 'teo']});
 // the plan's two: straight down from the board's tip, and her hand under a patient's
 const W_DOWN = () => ward(still([-.8, 5.2, .7], [-.85, 0, -.75]), still([-.8, 5, .55], [-.85, 0, -.8]), 38, {lantern:true});
 const W_HANDS = () => ward(still([.55, 1.2, -.62], [.6, .69, -1.4]), still([.56, 1.17, -.67], [.6, .69, -1.4]), 14, {lantern:true, hide:WARD_CAST});

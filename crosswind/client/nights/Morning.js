@@ -3,6 +3,7 @@
 // scaffolding where the face came off, and either tram 17 runs or the depot is chained.
 import * as THREE from 'three'
 import { scannedMaterial } from '../materials.js'
+import { WALL } from './Tuesday.js'
 
 export const row = {
   fog: [0xb9a58e, 30, 230], sky: [0x6488bc, 0xf2c08a], key: [0xffc182, 2.6, [13, 12, 40]], lampLevel: .04, rain: 0, exposure: .85,
@@ -60,6 +61,11 @@ function tower(group) {
     planks.push([x, 21.11 - short / 2 + (rand() - .5) * .25, -38.36 + rand() * .05, .31, half * 2 - short + rand() * .5, .06, 0, 0, (rand() - .5) * .05, .75 + rand() * .55])
   }
   for (const [y, tilt] of [[22.9, .09], [20.6, -.05], [18.9, .03]]) planks.push([0, y, -38.27, 7.4, .2, .05, 0, 0, tilt, .85])
+  // And the hole tram 9 tore on Tuesday, shut with whatever the Corporation had.
+  for (let i = 0; i < 10; i++) {
+    const long = WALL.r * (1.6 + rand() * .8)
+    planks.push([WALL.x + (rand() - .5) * .5, WALL.y - WALL.r + i * WALL.r * .22, WALL.z + .08 + (i % 3) * .03, long, .26, .06, 0, 0, (rand() - .5) * (i % 4 ? .1 : .7), .6 + rand() * .6])
+  }
   group.add(instances(new THREE.CylinderGeometry(.045, .045, 1, 6), iron(), poles, 'Morning / scaffold poles'))
   return planks
 }

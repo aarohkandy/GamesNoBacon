@@ -46,13 +46,11 @@ function sky(shared) {
         float cloud=smoothstep(.5,.95,mFbm(p)+.25*mFbm(p*3.1));
         // Ink overhead, the storm gone: only torn rags of it left, and stars.
         vec3 c=mix(haze*4.2, haze*.9, smoothstep(.0,.5,h));
-        float moon=max(0., dot(r, normalize(vec3(-.78,.4,-.48))));
         c = mix(c, haze*3., cloud*smoothstep(.02,.25,h)*.7);
         vec2 sky=vec2(atan(r.x,-r.z)*260., r.y*300.);
         vec2 cell=floor(sky); float pick=mHash(cell);
         float star=step(.984,pick)*smoothstep(.42,.08,length(fract(sky)-.5-(vec2(mHash(cell+3.),mHash(cell+7.))-.5)*.5));
         c += vec3(.55,.62,.8)*star*(.05+.7*pow(mHash(cell+11.),6.))*smoothstep(.05,.2,h)*(1.-cloud);
-        c += vec3(.5,.62,.9) * (pow(moon,900.)*.03 + pow(moon,60.)*.015); // no disc: the ring is the one thing in this sky
         // The last of the storm's light low over the open sea, so roofs, hills and the dark ring have an edge against it.
         c += vec3(.014,.017,.03)*exp(-h*9.)*smoothstep(.2,-.9,r.z);
         c = mix(c, haze*2.6, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));

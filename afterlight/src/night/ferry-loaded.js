@@ -11,7 +11,7 @@ const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 -
 const CAST = ['mara', 'sil', 'townsfolk_1', 'townsfolk_2', 'townsfolk_3'];
 const BUNK = .42; // Sil's bunk, along the starboard wall
 // from outside the front windows: Sil and the sitter face us through the rain (sets/wheelhouse.js lights them)
-const THROUGH_GLASS = [[-.45, 1.62, -3.5], [-.55, 1.38, -.5], 22];
+const THROUGH_GLASS = [[-.9, 1.5, -3.4], [-.5, 1.32, -.6], 19];
 const SEAT = .44; // the sea chests
 
 export async function loadedWheelhouse(ctx) {
@@ -68,17 +68,19 @@ export async function loadedWheelhouse(ctx) {
     // into their sitting and lying before anything is measured off them
     for (const actor of Object.values(actors)) for (let i = 0; i < 16; i++) actor.update(.05);
     set.scene.updateMatrixWorld(true);
-    // two sea chests: each sitter's hips on the lid, whatever height the pose was made for
-    for (const a of [woman, man]) {
+    // Two sea chests. The sitting poses put the hips well behind where the figure stands, so each is moved until
+    // the hips are on the lid: placed by their feet they sat in the wall.
+    for (const [a, x, z] of [[woman, -1.16, 1.4], [man, -1.24, -.68]]) {
       if (!a) continue;
       const hips = a.person.bones['Bip01 Pelvis'].getWorldPosition(V());
-      a.root.position.y += SEAT + .1 - hips.y;
+      a.root.position.add(V(x, SEAT + .1, z).sub(hips));
+      hips.set(x, SEAT + .1, z);
       const chest = new T.Group(), yaw = a.root.rotation.y;
       const box = (g, m, y) => { const o = props.mesh(g, m); o.position.y = y; chest.add(o); };
       box(new RoundedBoxGeometry(.58, SEAT - .05, .36, 2, .012), wood, (SEAT - .05) / 2);
       box(new RoundedBoxGeometry(.6, .05, .38, 2, .016), wood, SEAT - .025);
       for (const y of [.07, SEAT - .09]) box(new T.BoxGeometry(.586, .022, .366), iron, y);
-      chest.position.set(hips.x - Math.sin(yaw) * .03, 0, hips.z - Math.cos(yaw) * .03);
+      chest.position.set(x - Math.sin(yaw) * .03, 0, z - Math.cos(yaw) * .03);
       chest.rotation.y = yaw;
       props.add(chest);
     }
@@ -148,7 +150,6 @@ export async function loadedWheelhouse(ctx) {
     });
 
     rig.cam(...sleepers[0].cam);
-    globalThis.__ferry = {set, rig, actors, blankets}; // DEBUG, remove
     await warm(ctx, set, rig.camera);
     ctx.tip('They are soaked through. Hand out the blankets.');
     for (let i = 0; i < sleepers.length; i++) {

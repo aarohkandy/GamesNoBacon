@@ -1,24 +1,39 @@
-// The buildings of Cape Solis: brick bonded warehouses with their hoist doors, and the harled houses
-// between them. Every opening is cut into the wall, with its reveal, head, sill and joinery set back
+// The buildings of Cape Solis: brick bonded warehouses with their hoist doors, the harled houses
+// between them, and four that can be named from across the street. Every opening is cut into the wall, with its reveal, head, sill and joinery set back
 // from the face. All of it is above or inside the collision boxes the server has, so nothing here is cover.
 import { boxes } from '../shared/arena.js'
 
 const PI = Math.PI
 const iron = 0x3b4848, black = 0x2a2e30, rust = 0x5e4132, brass = 0xc18d52, rope = 0x8a7a58
 const stoneLight = 0xd9cfba, stoneMid = 0xc2b59e, stoneDark = 0xa89c88
-const brickTones = [0xc29a80, 0xb08c72, 0xc8a98a, 0xa88068]
-// Three houses on the main lines that are not the street's brick: limewashed, plastered and cracked, darker brick.
-/** @type {[number, number, number, string][]} */
-const variants = [[-6, -10.9, 0xe8e2d2, 'plaster'], [9, 19.3, 0xaaa292, 'plaster'], [-8, 19.5, 0x7a5848, 'brick']]
-const harl = [0xd8d2c2, 0xbcae9c, 0xc4a478, 0x96a09c, 0xc8beac]
+// The brick scan is a pale grey (public/materials/brick_pale), so these carry the colour: red-brown and
+// yellow stock. They are written strong because northern() takes half the colour out again.
+const red = 0xcc6230, deepRed = 0xaa5832, bared = 0xb4603a, yellow = 0xe8b707, greyYellow = 0xcfb475
+const brickTones = [red, greyYellow, deepRed, yellow]
+// Houses that are not left to their tone: what the wall is, and how large its bricks are drawn
+// (1 is true size, under 1 larger).
+/** @type {[number, number, {color: number, skin: string, style?: string, size?: number}][]} */
+const variants = [
+  [9, 19.25, { color: 0xfaf6ea, skin: 'plaster', style: 'limewash' }],
+  [-6, -10.9, { color: 0xc9a472, skin: 'plaster', style: 'cracked' }],
+  [-11.5, 1.35, { color: 0x5f4438, skin: 'brick', style: 'sooty', size: 1.14 }],
+  [7.55, -12.5, { color: 0xd5c5a2, skin: 'plaster', style: 'ashlar' }],
+  [-8, 19.5, { color: red, skin: 'brick', size: .86 }],
+  // The bonded store and its twin, and the houses with dark lettering panels, are yellow stock.
+  [-24.7, 1.375, { color: greyYellow, skin: 'brick' }], [-20, 1.375, { color: greyYellow, skin: 'brick' }],
+  [34, 9, { color: yellow, skin: 'brick', size: .86 }], [21.4, -22.8, { color: yellow, skin: 'brick' }],
+  [-22.35, -21.2, { color: deepRed, skin: 'brick', size: .86 }]
+]
+const harl = [0xc9a87a, 0xbcae9c, 0xc4a478, 0x96a09c, 0xb8a48a]
 const joinery = [0x2f4a42, 0x6a342c, 0x2b3a50, 0xbdb6a4, 0x4a3a2c]
 const sides = [[0, 1], [1, 0], [0, -1], [-1, 0]]
 const EAVE = .24
 
 export const warehouse = b => b.h >= 6
-// Which fronts carry a painted name: the middle of the house, the way the front faces.
+// Which fronts carry a painted name: the middle of the house, the way the front faces. None behind the
+// arches, which would cut the words.
 /** @type {[number, number, number, number, string][]} */
-const names = [[7.55, -12.5, 0, 1, 'bonded'], [-22.35, -21.2, 0, 1, 'dock'], [34, 9, -1, 0, 'bonded'], [-8, 19.5, 0, 1, 'dock'], [21.4, -22.8, 0, 1, 'bonded']]
+const names = [[7.55, -12.5, 0, 1, 'bonded'], [-22.35, -21.2, 0, 1, 'dock'], [-8, 19.5, 0, 1, 'dock'], [21.4, -22.8, 0, 1, 'bonded']]
 // The bonded store and the floor over its passage are one flat-topped block behind a parapet.
 const flat = b => b.kind !== 'house' || (b.x > -27 && b.x < -18 && b.z > -3 && b.z < 6)
 const riseOf = b => Math.min(2.1, Math.min(b.w, b.d) * .3)
@@ -36,6 +51,12 @@ export function architecture({ frame, grime, low }) {
   let seed = 15391
   const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   const pick = list => list[Math.floor(rnd() * list.length)]
+  const shade = (color, k) => {
+    const c = [(color >> 16) & 255, (color >> 8) & 255, color & 255].map(v => Math.min(255, Math.round(v * k)))
+    return c[0] << 16 | c[1] << 8 | c[2]
+  }
+  // What the front being built is made of.
+  let wall = { color: red, skin: 'brick' }
 
   const decal = (f, tile, u, y, v, w, h, flip = rnd() < .5) => {
     const [l, b, r, , , t] = grime[tile]
@@ -43,20 +64,23 @@ export function architecture({ frame, grime, low }) {
   }
   const bar = (f, u, y, v, w, h, depth, color, kind = 'metal') => f.solid(u, y, v, w, h, depth, color, kind)
 
-  function pane(f, u, y0, y1, w, v, kind) {
+  // lamp: the room is lit when the hour's share of lit windows passes it (arena-glass.js).
+  function pane(f, u, y0, y1, w, v, kind, lamp = 9) {
     const [a, b, c, d] = [f.p(u - w / 2, y0, v), f.p(u + w / 2, y0, v), f.p(u + w / 2, y1, v), f.p(u - w / 2, y1, v)]
-    panes.push({ corners: [a, b, c, d], w, h: y1 - y0, seed: rnd(), kind })
+    panes.push({ corners: [a, b, c, d], w, h: y1 - y0, seed: rnd(), kind, lamp })
   }
 
   // The wall face between the openings, in upright strips, split low down so the foot darkens evenly.
-  function shell(f, span, top, holes, color, skin) {
+  function shell(f, span, top, holes, color, skin, size = 1, side = false) {
     const cuts = [-span / 2, span / 2]
     for (const o of holes) cuts.push(o.u - o.w / 2, o.u + o.w / 2)
     cuts.sort((a, b) => a - b)
     const piece = (a, b, y0, y1) => {
       if (y1 - y0 < .001 || b - a < .001) return
       for (const [lo, hi] of y0 < .84 && y1 > .84 ? [[y0, .84], [.84, y1]] : [[y0, y1]]) {
-        f.quad(skin, color, f.p(a, lo, 0), f.p(b, lo, 0), f.p(b, hi, 0), f.p(a, hi, 0))
+        const q = [f.p(a, lo, 0), f.p(b, lo, 0), f.p(b, hi, 0), f.p(a, hi, 0)]
+        const uv = size === 1 ? null : q.flatMap(([x, y, z]) => [(side ? -z : x) * .25 * size, y * .25 * size])
+        f.quad(skin, color, ...q, uv)
       }
     }
     for (let i = 0; i + 1 < cuts.length; i++) {
@@ -72,19 +96,16 @@ export function architecture({ frame, grime, low }) {
 
   // The four inner faces of an opening, shaded as the daylight would reach them.
   function reveal(f, o, d, color, skin) {
-    const l = o.u - o.w / 2, r = o.u + o.w / 2, shade = k => {
-      const c = [(color >> 16) & 255, (color >> 8) & 255, color & 255].map(v => Math.round(v * k))
-      return c[0] << 16 | c[1] << 8 | c[2]
-    }
+    const l = o.u - o.w / 2, r = o.u + o.w / 2
     const p = f.p
-    f.quad(skin, shade(.78), p(l, o.y0, 0), p(l, o.y0, -d), p(l, o.y1, -d), p(l, o.y1, 0))
-    f.quad(skin, shade(.86), p(r, o.y0, -d), p(r, o.y0, 0), p(r, o.y1, 0), p(r, o.y1, -d))
-    f.quad(skin, shade(.6), p(l, o.y1, 0), p(l, o.y1, -d), p(r, o.y1, -d), p(r, o.y1, 0))
+    f.quad(skin, shade(color, .78), p(l, o.y0, 0), p(l, o.y0, -d), p(l, o.y1, -d), p(l, o.y1, 0))
+    f.quad(skin, shade(color, .86), p(r, o.y0, -d), p(r, o.y0, 0), p(r, o.y1, 0), p(r, o.y1, -d))
+    f.quad(skin, shade(color, .6), p(l, o.y1, 0), p(l, o.y1, -d), p(r, o.y1, -d), p(r, o.y1, 0))
     f.quad('stone', stoneMid, p(l, o.y0, 0), p(r, o.y0, 0), p(r, o.y0, -d), p(l, o.y0, -d))
   }
 
-  // A low segmental arch of headers, each brick its own shade.
-  function arch(f, o, color) {
+  // A low segmental arch of headers, each brick its own shade; limewashed over where the wall is.
+  function arch(f, o) {
     const n = Math.max(7, Math.round(o.w / .11))
     const at = (t, up) => {
       const s = 2 * t - 1
@@ -92,7 +113,8 @@ export function architecture({ frame, grime, low }) {
     }
     for (let i = 0; i < n; i++) {
       const a = i / n, b = (i + .9) / n
-      f.quad('brick', i % 3 === 1 ? 0x9a7a6c : i % 3 === 2 ? 0xc0a294 : color, at(a, 0), at(b, 0), at(b, .23), at(a, .23))
+      const tone = shade(wall.color, wall.skin === 'brick' ? [1, .78, 1.12][i % 3] : [.94, .9, .97][i % 3])
+      f.quad(wall.skin, tone, at(a, 0), at(b, 0), at(b, .23), at(a, .23))
     }
   }
 
@@ -101,11 +123,11 @@ export function architecture({ frame, grime, low }) {
     decal(f, 'streak', o.u, o.y0 - .55, .006, o.w + .25, .85)
   }
 
-  function sash(f, o, d, paint, lit) {
+  function sash(f, o, d, paint, lamp) {
     const y = (o.y0 + o.y1) / 2, h = o.y1 - o.y0, v = -d + .04
     // Now and then the lower half is pushed up for air.
-    const open = !lit && rnd() < .14
-    pane(f, o.u, o.y0, o.y1, o.w, -d + .006, lit ? 2 : open ? 4 : 0)
+    const open = lamp > .55 && rnd() < .16
+    pane(f, o.u, o.y0, o.y1, o.w, -d + .006, open ? 4 : 0, open ? 9 : lamp)
     for (const s of [-1, 1]) f.face(o.u + s * (o.w / 2 - .035), y, v, .07, h, paint, 'timber')
     f.face(o.u, o.y1 - .035, v, o.w, .07, paint, 'timber')
     bar(f, o.u, o.y0 + (open ? h * .34 : .045), v, o.w, open ? .06 : .09, .05, paint, 'timber')
@@ -115,10 +137,10 @@ export function architecture({ frame, grime, low }) {
     else bar(f, o.u, y - .09, v - .02, o.w, .05, .03, paint, 'timber')
   }
 
-  function loft(f, o, d, lit) {
+  function loft(f, o, d, lamp) {
     const y = (o.y0 + o.y1) / 2, h = o.y1 - o.y0, v = -d + .03
-    const boarded = !lit && rnd() < .13
-    pane(f, o.u, o.y0, o.y1, o.w, -d + .006, lit ? 3 : 1)
+    const boarded = lamp > .55 && rnd() < .16
+    pane(f, o.u, o.y0, o.y1, o.w, -d + .006, 1, boarded ? 9 : lamp)
     for (let i = 0; i <= 3; i++) f.face(o.u - o.w / 2 + i * o.w / 3, y, v, i % 3 ? .026 : .06, h, black, 'metal')
     for (let i = 0; i <= 3; i++) f.face(o.u, o.y0 + i * h / 3, v + .001, o.w, i % 3 ? .026 : .06, black, 'metal')
     if (boarded) {
@@ -152,7 +174,7 @@ export function architecture({ frame, grime, low }) {
   // The warehouse double door, one leaf sometimes left pushed in on the dark of the floor.
   function cargoDoor(f, o, paint, ajar) {
     const d = .42, w = o.w / 2
-    reveal(f, o, d, 0xb8a496, 'brick')
+    reveal(f, o, d, wall.color, wall.skin)
     pane(f, o.u, o.y0, o.y1, o.w, -d + .006, 1)
     leaf(f, o.u - w / 2, o.y0, o.y1, w - .02, -.2, paint, -1)
     if (ajar) {
@@ -208,8 +230,8 @@ export function architecture({ frame, grime, low }) {
 
   function loadingDoor(f, o, paint, open) {
     const d = .3, w = o.w / 2
-    reveal(f, o, d, 0xb8a496, 'brick')
-    arch(f, o, 0xb09082)
+    reveal(f, o, d, wall.color, wall.skin)
+    arch(f, o)
     pane(f, o.u, o.y0, o.y1, o.w, -d + .006, 1)
     leaf(f, o.u - w / 2, o.y0, o.y1, w - .015, -.13, paint, -1)
     if (!open) leaf(f, o.u + w / 2, o.y0, o.y1, w - .015, -.13, paint, 1)
@@ -289,6 +311,64 @@ export function architecture({ frame, grime, low }) {
     }
   }
 
+  // Where the plaster or limewash has come away: bare brick underneath, with the broken edge of the coat
+  // round it. Each patch is a few ragged blobs run together: every blob's brick lies over every edge.
+  function flake(f, u, y, rx, ry, holes) {
+    const blobs = [[u, y, rx, ry]]
+    for (let i = 0; i < 3; i++) {
+      blobs.push([u + (rnd() - .5) * rx * 1.9, y + (rnd() - .5) * ry * 1.7, rx * (.3 + rnd() * .4), ry * (.3 + rnd() * .4)])
+    }
+    for (const [x, at, w, h] of blobs) {
+      if (holes.some(o => Math.abs(x - o.u) < o.w / 2 + w * 1.2 + .08 && at + h * 1.2 > o.y0 - .2 && at - h * 1.2 < o.y1 + .28)) continue
+      const n = 18, turn = rnd() * 6
+      const edge = Array.from({ length: n }, (_, i) => {
+        const a = i * PI * 2 / n, r = .72 + .2 * Math.sin(a * 3 + turn) + (rnd() - .5) * .42
+        return [Math.cos(a) * w * r, Math.sin(a) * h * r]
+      })
+      /** @type {[string, number, number, number][]} */
+      const coats = [[wall.skin, shade(wall.color, .8), 1.1, .004], ['brick', bared, 1, .009]]
+      for (const [skin, color, grow, v] of coats) {
+        const point = i => f.p(x + edge[i % n][0] * grow, at + edge[i % n][1] * grow, v)
+        for (let i = 0; i < n; i += 2) f.quad(skin, color, f.p(x, at, v), point(i), point(i + 1), point(i + 2))
+      }
+    }
+  }
+
+  // A short jagged crack running down from the corner of an opening, forking once.
+  function crack(f, u, y, holes, lean, forks = true) {
+    for (let i = 0; i < 6 && y > .6; i++) {
+      const nu = u + lean * .09 + (rnd() - .5) * .26, ny = y - .07 - rnd() * .15
+      if (holes.some(o => Math.abs(nu - o.u) < o.w / 2 + .03 && ny > o.y0 - .1 && ny < o.y1 + .2)) return
+      const w = .024 * (1 - i / 7)
+      f.quad('flat', 0x6e5a46, f.p(nu - w / 2, ny, .011), f.p(nu + w / 2, ny, .011), f.p(u + w / 2, y, .011), f.p(u - w / 2, y, .011))
+      u = nu
+      y = ny
+      if (forks && i === 2) crack(f, u, y, holes, -lean - .4, false)
+    }
+  }
+
+  // The joints of dressed stone laid smooth, and the long and short quoins at the corners.
+  function ashlar(f, span, h, holes) {
+    const course = .44, joint = 0x6f685a
+    const open = (u, y) => !holes.some(o => Math.abs(u - o.u) < o.w / 2 + .02 && y > o.y0 - .02 && y < o.y1 + .02)
+    for (let k = 1, y = .52 + course; y < h - .34; k++, y += course) {
+      const stops = [-span / 2, span / 2]
+      for (const o of holes) if (y > o.y0 - .02 && y < o.y1 + .02) stops.push(o.u - o.w / 2, o.u + o.w / 2)
+      stops.sort((a, b) => a - b)
+      for (let i = 0; i + 1 < stops.length; i += 2) {
+        const w = stops[i + 1] - stops[i]
+        if (w > .05) f.face(stops[i] + w / 2, y, .004, w, .018, joint, 'flat')
+      }
+      for (let u = -span / 2 + (k % 2 ? .55 : 1.1); u < span / 2 - .3; u += 1.1) {
+        if (open(u, y - course / 2)) f.face(u, y - course / 2, .004, .016, course, joint, 'flat')
+      }
+    }
+    for (let k = 0, y = .52; y + course < h - .34; k++, y += course) {
+      const w = k % 2 ? .34 : .56
+      for (const s of [-1, 1]) bar(f, s * (span / 2 - w / 2), y + course / 2, .012, w, course - .03, .026, shade(wall.color, 1.14), 'plaster')
+    }
+  }
+
   // Slates laid in courses over a hipped frame, each course standing proud of the one under it.
   function roof(b) {
     const { x, z, w, d, h } = b
@@ -349,9 +429,11 @@ export function architecture({ frame, grime, low }) {
   function facade(b, f, span, nx, nz, clear, sign) {
     const big = warehouse(b), h = b.h
     const paint = pick(joinery), number = Math.floor(rnd() * 6)
-    const variant = variants.find(([x, z]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5)
-    const color = variant ? variant[2] : big ? brickTones[b.tone % brickTones.length] : b.tone === 1 ? 0xc8b0a4 : b.tone === 3 ? 0xc2c4c2 : harl[b.tone]
-    const skin = variant ? variant[3] : big || b.tone === 1 ? 'brick' : b.tone === 3 ? 'rubble' : 'plaster'
+    const variant = variants.find(([x, z]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5)?.[2]
+    wall = variant ?? (big || b.tone === 1
+      ? { color: brickTones[b.tone % brickTones.length], skin: 'brick' }
+      : { color: b.tone === 3 ? 0xc2c4c2 : harl[b.tone], skin: b.tone === 3 ? 'rubble' : 'plaster' })
+    const { color, skin, style, size = 1 } = wall
     // The sun is low in the west: the windows lit are mostly on the faces turned from it.
     const away = nx > 0 || nz < 0
     const count = Math.max(1, Math.floor(span / (big ? 2.35 : 2.55))), bay = span / count
@@ -361,18 +443,20 @@ export function architecture({ frame, grime, low }) {
     const holes = [], fittings = [], doors = []
     const cut = (o, draw) => { holes.push(o); fittings.push(() => draw(o)); return o }
     const window = (u, y0, y1, w, kind) => {
-      const lit = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2) * (away ? 1.7 : .7)
+      const lamp = rnd() * (away ? .9 : 1.8) * (kind === 'loft' ? 1.4 : 1) * (y0 < 2.4 ? .85 : 1.15)
       cut({ u, w, y0, y1 }, o => {
         const d = kind === 'sash' ? .19 : .24
-        reveal(f, o, d, kind === 'sash' && skin === 'plaster' ? 0xd6cebc : color, skin)
+        reveal(f, o, d, color, skin)
         if (kind === 'sash') {
-          sash(f, o, d, paint, lit)
-          if (skin === 'brick') arch(f, o, color)
+          sash(f, o, d, paint, lamp)
+          if (skin === 'brick') arch(f, o)
           else bar(f, o.u, o.y1 + .09, .012, o.w + .28, .18, .06, pick([stoneLight, stoneMid]), 'stone')
-          if (!low && number % 3 === 1 && nz >= 0) shutters(f, o, paint)
+          if (!low && number % 3 === 1 && nz >= 0 && !style) shutters(f, o, paint)
+          // The street windows of the sheltered side are barred.
+          else if (o.y0 < 2 && away) bars(f, o)
         } else {
-          loft(f, o, d, lit)
-          arch(f, o, color)
+          loft(f, o, d, lamp)
+          arch(f, o)
           if (o.y0 < 2) bars(f, o)
         }
         sill(f, o)
@@ -383,7 +467,7 @@ export function architecture({ frame, grime, low }) {
       const u = (i + .5) * bay - span / 2
       if (i === hoistBay) {
         if (free(u, 1.4, 1.9) && bay >= 2.2) {
-          const o = cut({ u, w: Math.min(1.9, bay - .45), y0: 0, y1: 2.55 }, o => { cargoDoor(f, o, paint, rnd() < .45); arch(f, o, color) })
+          const o = cut({ u, w: Math.min(1.9, bay - .45), y0: 0, y1: 2.55 }, o => { cargoDoor(f, o, paint, rnd() < .45); arch(f, o) })
           doors.push(o)
         }
         let topDoor = 0
@@ -417,15 +501,34 @@ export function architecture({ frame, grime, low }) {
       if (big && h > 7.6 && h < 8.6 && under < h - 1.3 && free(u, h - .7, .6)) window(u, h - .95, h - .45, .55, 'loft')
     }
 
-    shell(f, span, h, holes, color, skin)
+    shell(f, span, h, holes, color, skin, size, !!nx)
     for (const draw of fittings) draw()
+    if (style === 'limewash') {
+      // Rising damp has had the limewash off along the foot, higher than whatever stands against it.
+      for (let u = -span / 2 + .7; u < span / 2 - .6; u += 1.1 + rnd() * .9) {
+        const ry = .32 + rnd() * .5
+        flake(f, u, .55 + ry * .9 + rnd() * .35, .3 + rnd() * .34, ry, holes)
+      }
+    } else if (style === 'cracked') {
+      // Low down where the carts throw water, under the gutter, and one great fall of it in between.
+      for (let u = -span / 2 + .8; u < span / 2 - .6; u += 1.5 + rnd()) flake(f, u, .85 + rnd() * .4, .34 + rnd() * .3, .25 + rnd() * .3, holes)
+      flake(f, (rnd() - .5) * (span - 2), h - .85 - rnd() * .3, .5 + rnd() * .3, .26 + rnd() * .15, holes)
+      flake(f, (rnd() < .5 ? -1 : 1) * (span / 2 - .9), h * .5 + rnd() * .4, .42, .65, holes)
+      for (const o of holes) {
+        for (const side of [-1, 1]) if (rnd() < .6) crack(f, o.u + side * (o.w / 2 + .1), o.y0 + .05, holes, side * .8)
+      }
+    } else if (style === 'ashlar') ashlar(f, span, h, holes)
+    else if (style === 'sooty') {
+      // Black runs from under the gutter.
+      for (let u = -span / 2 + .7; u < span / 2 - .5; u += 1.3 + rnd()) decal(f, 'streak', u, h - 1.3, .008, .7 + rnd() * .5, 2.1)
+    }
     plinth(f, span, doors, big ? .52 : .4)
     moss(f, span, nz, clear)
 
     // The head of the wall: two courses of corbelled brick, then the cast gutter on its brackets.
     for (const [y, out, tall] of [[h - .3, .045, .085], [h - .2, .09, .085]]) {
       // The courses lap at the corners: a hair lower on the side walls, so they do not fight.
-      bar(f, 0, y - (nx ? .004 : 0), out / 2, span + out * 2, tall, out, skin === 'brick' ? 0xa4867a : stoneMid, skin === 'brick' ? 'brick' : 'stone')
+      bar(f, 0, y - (nx ? .004 : 0), out / 2, span + out * 2, tall, out, skin === 'brick' ? shade(color, .86) : stoneMid, skin === 'brick' ? 'brick' : 'stone')
     }
     if (flat(b)) {
       for (let u = -span / 2; u < span / 2 - .05;) {
@@ -439,8 +542,12 @@ export function architecture({ frame, grime, low }) {
       for (let u = -span / 2 + .3; u < span / 2; u += .95) bar(f, u, h - .11, EAVE - .02, .035, .07, .18, black)
     }
 
-    if (big && !low) {
+    const name = names.find(([x, z, ax, az]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5 && ax === nx && az === nz)
+    // Iron crosses on white or dressed stone read as chalked marks: those two have their ties hidden.
+    if (big && !low && style !== 'limewash' && style !== 'ashlar') {
       for (let y = 2.85; y < h - .8; y += 2.5) {
+        // No iron through the painted name.
+        if (name && Math.abs(y - 5.32) < .6) continue
         for (let i = 0; i <= count; i += 2) {
           const u = Math.max(-span / 2 + .45, Math.min(span / 2 - .45, i * bay - span / 2))
           if (clear(f, u, y)) plate(f, u, y, (b.tone + Math.round(y)) % 2 === 0)
@@ -448,12 +555,12 @@ export function architecture({ frame, grime, low }) {
       }
     }
     if (span >= 3.6 && clear(f, span / 2 - .22, 1.2)) downpipe(f, span / 2 - .22, h)
-    const name = names.find(([x, z, ax, az]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5 && ax === nx && az === nz)
     if (name && span >= 5) {
       const [l, bottom, r, , , t] = grime[name[4]], tall = name[4] === 'bonded' ? .375 : .3125
       // Painted either side of the hoist bay, never across its doors.
       const hoist = hoistBay < 0 ? null : (hoistBay + .5) * bay - span / 2
-      const sides = hoist === null ? null : [[-span / 2 + .2, hoist - .82], [hoist + .82, span / 2 - .2]]
+      // The right-hand word stops short of the downpipe.
+      const sides = hoist === null ? null : [[-span / 2 + .2, hoist - .82], [hoist + .82, span / 2 - .42]]
       const wide = sides ? Math.min(2.7, ...sides.map(([a, z]) => z - a)) : Math.min(5.6, span - 1)
       if (wide > 1.3) (sides || [[-wide / 2, wide / 2]]).forEach(([a, z], i) => {
         const u0 = sides ? l + (r - l) * i / 2 : l, u1 = sides ? l + (r - l) * (i + 1) / 2 : r
@@ -532,7 +639,7 @@ export function architecture({ frame, grime, low }) {
         const x = b.x + nx * depth / 2, z = b.z + nz * depth / 2
         const f = frame(x, z, nx, nz)
         if (Math.abs(x) < 36.2 && Math.abs(z) < 36.2) facade(b, f, span, nx, nz, clear, sign)
-        else shell(f, span, b.h, [], warehouse(b) ? brickTones[b.tone % 4] : harl[b.tone], warehouse(b) ? 'brick' : 'plaster')
+        else shell(f, span, b.h, [], warehouse(b) ? brickTones[b.tone % brickTones.length] : harl[b.tone], warehouse(b) ? 'brick' : 'plaster')
       }
       if (!flat(b)) roof(b)
       else frame(b.x, b.z).top(0, b.h + .02, 0, b.w, b.d, 0x6a6a68, 'stone')

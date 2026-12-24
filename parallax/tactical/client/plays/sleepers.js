@@ -4,9 +4,9 @@ import { LINES } from '../places.js'
 
 // x, z = the sleeper's chest; lamp = where theirs is set down (the near side of them). stand = where you go.
 export const at = [
-  { place: 'flight-deck', stop: 0, deed: false, stand: { x: 4.5, z: -1.7 }, look: { x: 4.6, z: -5.7, y: .45 },
-    sleepers: [{ x: 5.2, z: -5.45, lamp: { x: 5.55, z: -4.95 } }, { x: 3.6, z: -6.1, lamp: { x: 3.1, z: -5.6 } }] },
-  { place: 'flight-deck', stop: 1, stand: { x: -1.1, z: -7 }, look: { x: -.6, z: -11.2, y: .4 },
+  { place: 'flight-deck', stop: 0, deed: false, stand: { x: 5.4, z: -1.4 }, look: { x: 6.1, z: -5.5, y: .35 },
+    sleepers: [{ x: 5.2, z: -5.45, lamp: { x: 5.35, z: -4.75 } }, { x: 6.9, z: -5.45, lamp: { x: 6.5, z: -4.75 } }] },
+  { place: 'flight-deck', stop: 1, stand: { x: -1.4, z: -6.3 }, look: { x: -.3, z: -11, y: .3 },
     sleepers: [{ x: -2.95, z: -12.05, lamp: { x: -2.35, z: -11.85 } }, { x: 2.45, z: -10.4, lamp: { x: 1.9, z: -10.2 } }] },
 ]
 const EMBERS = 3, NEAR = 15 * Math.PI / 180, END = 45
@@ -26,7 +26,7 @@ export function create(ctx, spot) {
 
   function give(s) {
     purse.left--
-    s.lantern = ctx.lamp(s.lamp.x, .24, s.lamp.z, .72, 2.4)
+    s.lantern = ctx.lamp(s.lamp.x, .24, s.lamp.z, .72)
     glow = 3
     ctx.flash.caught?.({ x: s.x, y: .5, z: s.z })
     ctx.sound.ting?.((EMBERS - purse.left) / EMBERS)

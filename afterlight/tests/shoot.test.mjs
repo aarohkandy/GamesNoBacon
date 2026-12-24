@@ -187,3 +187,18 @@ test('a picture of only a back, or of a body without its head, fails; a face wit
   const past = frameShot(set, {kind:'ots', on:'sil', second:'mara', cast:['sil', 'mara'], scene:'x'});
   assert.equal(backsOnly(set, past, past.hide), '');
 });
+
+test('a spoken close picture is a profile with a lamp past the face, where there is a lamp to be had', () => {
+  const set = room('office', ['sil', 'mara']);
+  const eye = set.actors.sil.head(new T.Vector3()), yaw = set.actors.sil.root.rotation.y;
+  const ahead = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), across = new T.Vector3(ahead.z, 0, -ahead.x);
+  const ask = () => frameShot(set, {kind:'lamplit', on:'sil', second:'mara', cast:['sil', 'mara'], scene:'x'});
+  set.data.practicals = [];
+  assert.notEqual(ask().stage, 'lamp');
+  const lamp = eye.clone().addScaledVector(across, 1).addScaledVector(ahead, .5).setY(eye.y - .2);
+  set.data.practicals = [{p:lamp.toArray()}];
+  const shot = ask(), to = shot.pos.clone().sub(eye).setY(0).normalize(), seen = inFrame(shot, lamp);
+  assert.equal(shot.stage, 'lamp');
+  assert.ok(Math.abs(to.dot(ahead)) < .5, 'the face is near profile');
+  assert.ok(Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && seen.z > shot.pos.distanceTo(eye) - .2, 'the lamp stands past the face, in the picture');
+});

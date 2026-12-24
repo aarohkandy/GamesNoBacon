@@ -16,7 +16,10 @@ const out = d => ({ x: 4 - .16 * d, z: -28 - .987 * d })
 
 export function create(ctx) {
   // The art's boat, and its glint: this light is a copy of it, so no new shader is made.
-  let boat = null, glint = null
+  /** @type {any} */
+  let boat = null
+  /** @type {any} */
+  let glint = null
   const echoes = []
   ctx.stage?.traverse?.(o => { if (o.userData?.boat) boat = o })
   for (const o of boat?.children || []) {
@@ -114,7 +117,7 @@ export function create(ctx) {
       if (!said && t > .7) said = 1, ctx.say(LINES.b1)
       flicker = Math.max(0, flicker - dt)
       dim = Math.max(0, dim - dt)
-      let want = 0
+      let want
       if (over < 0) {
         since += dt
         clock += dt

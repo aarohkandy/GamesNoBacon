@@ -16,11 +16,11 @@ const PEOPLE = [
   {who:'striker_2', them:'him', they:'he', from:[-5.0, 1.45], stops:[.4], gives:.74, coat:0x2a2a30},
 ];
 // down over the rail, your hands at the edge of it
-const CLOSE = [[-2.48, 2.3, 1.12], [-3.85, -1.3, -.06], 36];
-// over your own shoulder: the three of them, the lamp, the rail
-const WIDE = [[-1.12, 2.5, 1.62], [-4.5, -1.35, -.22], 34];
+const CLOSE = [[-2.62, 2.3, 1.12], [-3.9, -1.3, -.06], 36];
+// from high over the rail: the three of them and the lamp, clear of whoever is already on the bench
+const WIDE = [[-2.65, 2.95, 1.9], [-4.5, -1.35, -.2], 34];
 // from the water: their heads, and the one warm light they shouted at
-const FAR = [[-6.9, -.42, 2.15], [-3.5, -.78, -.45], 36];
+const FAR = [[-7.2, -.15, 1.9], [-3.6, -.85, -.35], 40];
 const CLASP = [[-1.98, 1.62, .8], [-2.74, 1.0, .1], 27];
 
 export async function theLines(ctx) {
@@ -56,7 +56,7 @@ export async function theLines(ctx) {
     });
 
     // a door off somebody's house, that the last two cling to
-    const door = props.add(props.mesh(new T.BoxGeometry(.78, .055, 1.7), props.std({color:0x241a12, roughness:.28})));
+    const door = createDoor(props);
     door.position.set(-5.05, WATER - .004, .05);
     door.rotation.set(.015, .12, .02);
 
@@ -298,7 +298,7 @@ export async function theLines(ctx) {
       }
       put();
       if (s.gives) { // his hands
-        rig.cam([-2.56, 2.05, 1.02], [-3.62, -1.2, .1], 28, 1.4);
+        rig.cam([-2.95, 1.85, .95], [-3.55, -1.2, .05], 30, 1.4);
         await ctx.wait(.4);
         await ctx.say('f10');
         s.rope = 0;
@@ -336,7 +336,7 @@ export async function theLines(ctx) {
     }
 
     /** Over the side and onto the bench, under a blanket. */
-    const seats = [[-1.92, .66], [-1.9, 1.62], [-1.86, 2.18]];
+    const seats = [[-1.92, .7], [-1.9, 1.22], [-1.9, 1.72]];
     function aboard(s) {
       unclasp();
       s.out = true;
@@ -353,7 +353,11 @@ export async function theLines(ctx) {
       set.looks[s.who] = V(x + 1.4, .3, z - .4);
       for (let i = 0; i < 16; i++) s.actor.update(.05);
       s.actor.root.updateMatrixWorld(true);
+      // the sitting pose puts the hips well behind where the figure stands: it is the hips that go on the bench
       const hips = s.actor.person.bones['Bip01 Pelvis'].getWorldPosition(V());
+      s.actor.root.position.add(V(x, .56, z).sub(hips));
+      s.actor.root.updateMatrixWorld(true);
+      hips.set(x, .56, z);
       const blanket = createBlanket(props, saved, {x:hips.x + .3, z:hips.z, w:.66, d:.92, yaw:Math.PI / 2, floor:0, slope:3},
         bodyOf(s.actor).filter(([a, b]) => Math.max(a.y, b.y) < hips.y + .34));
       props.add(blanket);
@@ -383,21 +387,21 @@ export async function theLines(ctx) {
         const drift = ctx.frame(dt => { for (const other of swimmers) if (!other.out) other.x = Math.max(-7.2, other.x - dt * .42); });
         await ctx.wait(1.1);
         await ctx.say('f12');
-        rig.cam([-1.4, 2.1, 1.1], [-6.2, -1.2, .1], 36, 4);
+        rig.cam([-2.65, 2.6, 1.7], [-6.2, -1.2, .1], 36, 4);
         await ctx.wait(3);
         drift();
         return {marks:[]};
       }
       aboard(s);
       if (s.i < swimmers.length - 1) {
-        rig.cam([-.45, 1.62, -.4], [-1.95, .72, 1.25], 36);
+        rig.cam([-.45, 1.66, -.4], [-1.9, .92, 1.16], 38);
         await ctx.wait(1.5);
       }
     }
     holding = 0;
     ctx.tip('');
-    rig.cam([-.2, 1.5, -.55], [-1.95, .74, 1.45], 34);
-    rig.cam([-.55, 1.32, -.1], [-1.95, .8, 1.45], 31, 4);
+    rig.cam([-.12, 1.46, -.4], [-1.9, .94, 1.2], 36);
+    rig.cam([-.45, 1.36, -.06], [-1.9, .97, 1.22], 33, 4);
     await ctx.wait(3.2); // three of them, breathing
     return {marks:saved === PEOPLE.length ? ['three'] : []};
   } finally {
@@ -412,4 +416,20 @@ export async function theLines(ctx) {
     for (const other of theirs) other?.dispose();
     props.dispose();
   }
+}
+
+/** A house door lying in the water: stiles, rails, four sunk panels and its knob. */
+function createDoor(props) {
+  const door = new T.Group();
+  const paint = props.std({color:0x1d2a24, roughness:.62, envMapIntensity:.3});
+  const sunk = props.std({color:0x131b18, roughness:.7, envMapIntensity:.3});
+  const brass = props.std({color:0x7a5c22, roughness:.35, metalness:.8});
+  const part = (w, h, d, m, x, y, z) => { const o = props.mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); door.add(o); };
+  part(.76, .03, 1.68, sunk, 0, 0, 0);
+  for (const x of [-.335, 0, .335]) part(x ? .11 : .08, .052, 1.68, paint, x, 0, 0);
+  for (const z of [-.79, -.09, .79]) part(.76, .05, z === -.09 ? .14 : .11, paint, 0, 0, z);
+  const knob = props.mesh(new T.SphereGeometry(.032, 16, 10), brass);
+  knob.position.set(.33, .048, -.09);
+  door.add(knob);
+  return props.add(door);
 }

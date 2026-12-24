@@ -100,7 +100,7 @@ function breach(group, ground, floor) {
   }
   // A spill on the setts under the hole: flat, nothing to hide behind.
   for (let i = 0; i < 26; i++) {
-    const x = WALL.x + .4 + (rand() - .5) * rand() * 4.2, z = WALL.z + 1.4 + (rand() - .5) * rand() * 3.4
+    const x = WALL.x + 2.1 + (rand() - .5) * rand() * 4.2, z = WALL.z + 3.2 + (rand() - .5) * rand() * 5
     at.position.set(x, floor(x, z) + .04 + rand() * .03, z)
     at.rotation.set(rand() < .3 ? Math.PI / 2 : 0, rand() * 6.3, (rand() - .5) * .25)
     at.scale.setScalar(.6 + rand() * .6)
@@ -109,7 +109,7 @@ function breach(group, ground, floor) {
     bricks.setColorAt(n++, tone.set(fired()).multiplyScalar(.75 + rand() * .5))
   }
   // The last places are the stream: chips and grit, each on its own round.
-  const from = { x: WALL.x + .7, y: WALL.y - WALL.r * .8, z: WALL.z + .4 }, deck = floor(from.x, from.z + .3)
+  const from = { x: WALL.x + 1.7, y: WALL.y - WALL.r * .5, z: WALL.z + .6 }, deck = floor(from.x, from.z + .3)
   const first = n, chips = Array.from({ length: 44 }, (_, i) => ({ phase: i / 44 + rand() * .02, x: (rand() - .5) * .34, z: rand() * .5, size: .12 + rand() * rand() * .4 }))
   while (n < first + chips.length) bricks.setColorAt(n++, tone.set(fired()).multiplyScalar(1 + rand() * .4))
   bricks.count = n
@@ -206,14 +206,15 @@ function tram(group, blot) {
   }
   const flat = hex => c => c.set(hex)
   const drop = -.62
+  const down = geometry => geometry.translate(0, -drop, 0).rotateX(.35).translate(0, drop, 0)
   const lamp = new THREE.Mesh(mergeGeometries([
     paint(new THREE.CylinderGeometry(.022, .022, .45, 5).translate(0, -.22, 0), flat(0x000000)),
-    paint(new THREE.CylinderGeometry(.2, .12, .24, 16, 1, true).rotateX(Math.PI / 2).translate(0, drop, -.1), flat(0x1c150a)),
-    paint(new THREE.SphereGeometry(.12, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).translate(0, drop, -.22), flat(0x161008)),
-    paint(new THREE.TorusGeometry(.2, .028, 6, 20).translate(0, drop, .02), flat(0x4a3718)),
+    down(paint(new THREE.CylinderGeometry(.23, .14, .2, 16, 1, true).rotateX(Math.PI / 2).translate(0, drop, -.08), flat(0x1c150a))),
+    down(paint(new THREE.SphereGeometry(.14, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).translate(0, drop, -.18), flat(0x161008))),
+    down(paint(new THREE.TorusGeometry(.23, .024, 6, 20).translate(0, drop, .02), flat(0x4a3718))),
     // The glass: white at the filament, amber out at the rim.
-    paint(new THREE.SphereGeometry(.19, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, .45).translate(0, drop, .02),
-      (c, x, y) => c.set(0xfff6dc).lerp(new THREE.Color(0x8a4a0c), Math.min(1, Math.hypot(x, y - drop) / .19) ** 1.4))
+    down(paint(new THREE.SphereGeometry(.22, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, .45).translate(0, drop, .02),
+      (c, x, y) => c.set(0xfff6dc).lerp(new THREE.Color(0x8a4a0c), Math.min(1, Math.hypot(x, y - drop) / .22) ** 1.4)))
   ]), new THREE.MeshBasicMaterial({ color: 0xffd596, vertexColors: true, fog: false, side: THREE.DoubleSide }))
   lamp.position.set(.7, -.62, CAR.length / 2 + .05)
   lamp.name = 'No. 9 / headlamp'
@@ -327,7 +328,7 @@ export function build(ctx) {
       const lit = Math.sin(time * 23) + Math.sin(time * 7.3) > 1.6 ? .3 : 1
       headlamp.material.color.set(0xffd596).multiplyScalar(2.4 * lit)
       halo.material.opacity = .55 * lit
-      lean.set(.07 * Math.sin(time * 1.3), 0, .2 * Math.sin(time * 2.1))
+      lean.set(.07 * Math.sin(time * 1.3), 1.75, .2 * Math.sin(time * 2.1), 'YXZ')
       headlamp.quaternion.copy(upright).multiply(sway.setFromEuler(lean))
       headlamp.updateWorldMatrix(true, false)
       headlamp.localToWorld(halo.position.copy(glass))

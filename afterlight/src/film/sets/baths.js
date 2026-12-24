@@ -129,7 +129,7 @@ function shell(kit, batch, r) {
     if (side === 1 && p[0] > SA - .4 && p[0] < SB + .4) p = [p[0] - 2.2, p[1], p[2]];
     batch.add('runoff', new T.PlaneGeometry(w, h), { p, r: [0, [0, PI, PI / 2, -PI / 2][side], 0] });
   }
-  batch.add('depthMark', new T.PlaneGeometry(1.5, .5), { p: [.85, 2.02, Z0 + .008] });
+  batch.add('depthMark', new T.PlaneGeometry(1.4, .46), { p: [1.85, 2.07, Z0 + .008] });
   // lane lines on the floor, each ending in its T
   for (const x of [-2.4, .1]) {
     batch.add('lane', box(.2, .006, DEEP - 1.3), { p: [x, .002, MID + .05] });
@@ -181,8 +181,8 @@ function shell(kit, batch, r) {
   for (let j = 0; j <= 3; j++) batch.add('iron', box(WIDE, j % 3 ? .035 : .09, .08), { p: [CX, 3.6 + 2 / 3 * j, Z + .035] });
 
   // ladder out of the deep end, over the nose
-  for (const x of [1.75, 2.15]) batch.add('chrome', tube([[x, .15, Z0 + .09], [x, 2.15, Z0 + .09], [x, 2.42, Z0 + .39], [x, 3.05, Z0 + .39], [x, 3.25, Z0 + .2], [x, 3.1, Z0 - .15], [x, DECK, Z0 - .2]], .024, 48, 8));
-  for (let y = .35; y < 2.2; y += .3) batch.add('chrome', box(.4, .03, .07), { p: [1.95, y, Z0 + .09] });
+  for (const x of [-1.95, -1.55]) batch.add('chrome', tube([[x, .15, Z0 + .09], [x, 2.15, Z0 + .09], [x, 2.42, Z0 + .39], [x, 3.05, Z0 + .39], [x, 3.25, Z0 + .2], [x, 3.1, Z0 - .15], [x, DECK, Z0 - .2]], .024, 48, 8));
+  for (let y = .35; y < 2.2; y += .3) batch.add('chrome', box(.4, .03, .07), { p: [-1.75, y, Z0 + .09] });
 
   // the board: a box pier on the deck, the plank out over the beds, two rails
   batch.add('coping', box(.95, .36, .75), { p: [BOARD, DECK + .18, Z0 - .28], tint: 0xc8c4b8 });

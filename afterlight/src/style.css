@@ -194,3 +194,11 @@ nav:not(:has(.menu-item:is(:hover,:focus-visible))) .menu-item:first-child .sele
 .world-loading.cover.held::before, .world-loading.cover.held::after { display: none; }
 /* one verb, beside the thing */
 .walk-use.at { position: absolute; left: 0; top: 0; right: auto; bottom: auto; margin: 0; transform: translate(-50%, -50%); white-space: nowrap; }
+
+/* The title's stored picture of the quay: there with the first paint, gone when the live quay is built
+   (scripts/title-still.mjs renders it). The film's canvas is put before it in #stage, so this lies on top. */
+#title-still {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none;transition:opacity 1.4s ease}
+#game:not([data-view]) #title-still,#game[data-view=title] #title-still {animation:title-drift 36s ease-in-out infinite alternate}
+#game[data-view=title]:has(canvas.film[data-ready=quay]) #title-still {opacity:0}
+#game[data-view]:not([data-view=title]) #title-still {visibility:hidden;transition:none}
+@keyframes title-drift {to {transform:scale(1.03) translate(-.6%,-.3%)}}

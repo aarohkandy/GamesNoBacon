@@ -100,7 +100,7 @@ export function build({ T, add, rod, rand, group, sheet, card }) {
     } else for (const [g, tint] of head) add('skin', place(g.translate(hx, hy, 0)), tint)
     if (kind === 'sit') {
       // A hood pulled up, a scarf, and the duffel at the back.
-      add('wool', place(new T.SphereGeometry(.17, 20, 14, 0, Math.PI*2, 0, Math.PI*.62).rotateX(-.75).rotateZ(.2).translate(hx - .02, hy + .012, -.02)), BANDS[i % BANDS.length][0])
+      add('wool', place(new T.SphereGeometry(.17, 20, 14, 0, Math.PI*2, 0, Math.PI*.5).rotateX(-1.15).rotateZ(.2).translate(hx - .02, hy + .012, -.02)), BANDS[i % BANDS.length][0])
       add('wool', place(new T.TorusGeometry(.1, .045, 8, 16).rotateX(Math.PI/2).translate(hx, hy - .11, 0)), 0x7a3a2a)
       add('wool', place(new T.CapsuleGeometry(.24, .42, 6, 14).rotateZ(.25).translate(-.68, .4, 0)), 0x4c5040)
     } else {
@@ -169,6 +169,9 @@ export function build({ T, add, rod, rand, group, sheet, card }) {
     for (const [dx, dy, long, up] of [[0, h/2, w, 0], [0, -h/2, w, 0], [-w/2, 0, h, 1], [w/2, 0, h, 1]])
       for (let k = -long/2 + .03; k < long/2; k += .055) add('skin', new T.BoxGeometry(up ? .03 : .008, up ? .008 : .03, .006).translate(dx + (up ? 0 : k), dy + (up ? k : 0), 0).rotateZ(turn).translate(x, y, WALL + .085), 0x2a1c12)
   }
+  // The night draws shadows only when asked (render.js): ask while the sleepers breathe, a few times a second.
+  let drawn = 0
+  wind.onBeforeRender = renderer => { if (drawn++ % 5 === 0) /** @type {any} */ (renderer).shadowMap.needsUpdate = true }
   rod('steel', [3.9, 3.52, WALL - .03], [10.95, 3.52, WALL - .03], .045, 0x6a6258, 8)
   for (let x = 4.05; x < 10.9; x += .62) {
     add('skin', new T.TorusGeometry(.05, .011, 6, 10).translate(x, 3.49, WALL + .02), 0x6a5a44)

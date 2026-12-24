@@ -8,11 +8,11 @@ const objects = [
     action: 'Take the notebook', choice: 'seam',
   },
   {
-    id: 'key', x: 31, y: 58, name: 'Post key', title: 'Number fourteen',
+    id: 'key', x: 69, y: 58, name: 'Post key', title: 'Number fourteen',
     note: 'Your own key to the night bag. It stuck in the lock again. One more winter of salt and it will break off in your hand.',
   },
   {
-    id: 'lamp', x: 69, y: 45, name: 'Lantern', title: 'Oda Venn',
+    id: 'lamp', x: 30, y: 45, name: 'Lantern', title: 'Oda Venn',
     note: 'Your mother’s name is pressed into the brass. Take her now and the bag goes back, lining and all.',
     action: 'Take her. Send the bag back', choice: 'brass',
   },

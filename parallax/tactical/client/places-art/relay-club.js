@@ -932,6 +932,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   let shown = null
   // Only the fruit and the club's front throw shadows: every other piece would be drawn a second time for little.
   for (const g of [stall, dance]) g.traverse(o => { if (!keep.includes(o)) o.castShadow = false })
+  // Two-sided see-through cards are drawn once, not once for each face.
+  for (const g of [stall, dance]) g.traverse(/** @param {any} o */ o => { if (o.material) o.material.forceSinglePass = true })
 
   return {
     show(place) {

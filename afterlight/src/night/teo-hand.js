@@ -8,13 +8,13 @@ const CSS = `
 .night-meter.teo {width:clamp(170px,22vw,300px);gap:6px;top:calc(var(--bar) + 7vh);transition:opacity .4s}
 .night-meter.teo canvas {width:100%;aspect-ratio:3/2;scale:1 -1;border-radius:2px;background:radial-gradient(ellipse at 40% 42%,#16201f,#06090a 70%);
   -webkit-mask-image:radial-gradient(ellipse closest-side,#000 68%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 68%,transparent 100%)}
-.night-meter.teo .where {font:italic 400 clamp(13px,1vw,17px)/1.3 var(--serif);letter-spacing:.02em;text-transform:none;color:#c9d2cd}
-.night-meter.teo[data-near] .where,.night-meter.teo[data-near] .name {color:#ff8a68}
+.night-meter.teo .t-how {font:italic 400 clamp(13px,1vw,17px)/1.3 var(--serif);letter-spacing:.02em;text-transform:none;color:#c9d2cd}
+.night-meter.teo[data-near] .t-how,.night-meter.teo[data-near] .t-name {color:#ff8a68}
 .night-meter.teo::after {transition:none}
 .night-meter.teo[hidden] {display:none}
 @media(max-height:590px) {
   .night-meter.teo {width:132px;top:48px;gap:3px;font-size:9px}
-  .night-meter.teo .where {font-size:11px}
+  .night-meter.teo .t-how {font-size:11px}
 }
 `;
 const WHERE = v => v >= 1 ? 'On the wheel' : v > .68 ? 'Almost on the wheel' : v > .34 ? 'Coming up to it' : 'Off the wheel';
@@ -76,15 +76,15 @@ export function createTeoHand(ctx, value = 0) {
   root.setAttribute('aria-label', 'Teo’s hand, how near the wheel');
   root.setAttribute('aria-valuemin', '0');
   root.setAttribute('aria-valuemax', '100');
-  root.innerHTML = `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas><span class="name">Teo’s hand</span><span class="where"></span>`;
+  root.innerHTML = `<canvas width="${W}" height="${H}" aria-hidden="true"></canvas><span class="t-name">Teo’s hand</span><span class="t-how"></span>`;
   ctx.root.append(root);
-  const canvas = root.querySelector('canvas'), where = root.querySelector('.where');
+  const canvas = root.querySelector('canvas'), how = root.querySelector('.t-how');
   let v = Math.min(1, Math.max(0, value)), shown = v, reached = v >= 1;
   const paintLabel = () => {
     root.style.setProperty('--v', String(v));
     root.toggleAttribute('data-near', v > .68);
     root.setAttribute('aria-valuenow', String(Math.round(v * 100)));
-    if (where.textContent !== WHERE(v)) where.textContent = WHERE(v);
+    if (how.textContent !== WHERE(v)) how.textContent = WHERE(v);
   };
   paintLabel();
 

@@ -393,7 +393,7 @@ function flatCap(head, colour, bind) {
   return [piece(crown, colour, bind), piece(band, dark, bind), piece(brim, dark, bind)]
 }
 
-const PALE = 0xb3a983, BRASS = 0xd9a843
+const PALE = 0x9b9270, BRASS = 0xd9a843
 // Where the band lies: the cap cut level, the cut's reach taken bearing by bearing.
 function capBand(person) {
   const triangles = []
@@ -531,13 +531,13 @@ function watchKit(person, bones, look) {
   const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil, lamp))
   // A pale webbing belt with a brass buckle, over the dark greatcoat: flat, and drawn tight.
   const belt = ring.slice(0, around)
-  const strapping = [0.03, -0.028].map(lift => ring.map(p => {
+  const strapping = [0.021, -0.019].map(lift => ring.map(p => {
     const d = Math.hypot(p.x - pelvis.x, p.z - pelvis.z), x = (p.x - pelvis.x) / d, z = (p.z - pelvis.z) / d
     const r = Math.max(d, out(waist + Math.max(0, lift), x, z) + 0.02) + 0.006
     return V(pelvis.x + x * r, waist + lift, pelvis.z + z * r)
   }))
   kit.push(piece(sheet(strapping), PALE, hips, undefined, lamp))
-  kit.push(piece(new THREE.BoxGeometry(0.062, 0.066, 0.012).translate(belt[0].x, belt[0].y, strapping[0][0].z - 0.006), BRASS, hips, undefined, brass))
+  kit.push(piece(new THREE.BoxGeometry(0.052, 0.05, 0.012).translate(belt[0].x, belt[0].y, strapping[0][0].z - 0.006), BRASS, hips, undefined, brass))
   // Two rows of brass buttons, down to the belt.
   const chest = where('Spine2')
   const nearest = point => {

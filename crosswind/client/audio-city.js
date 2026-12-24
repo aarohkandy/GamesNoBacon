@@ -191,6 +191,14 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
     }
   }
 
+  /** Once, for the opening shot: whatever tonight's landmark does, heard now. A looping one already is. */
+  function opening(key) {
+    for (const mark of MARKS[key === 'quick' || !key ? arena : key] ?? []) {
+      if (mark.sprite) space.play(mark.sprite, { at: mark.at, gain: mark.gain * 1.6, rate: mark.rate, delay: between(0.1, 0.5) })
+      else if (mark.file) hear(bank.get(mark.file), air, 0.3, { rate: mark.rate, delay: 0.2 })
+    }
+  }
+
   // Sunday won: the station is heard out, through a set's narrow voice. Ends when the match is left.
   let set_ = null
   function broadcast(delay) {
@@ -269,5 +277,5 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
     for (const mark of marks) mark.source?.stop()
   }
 
-  return { start, night, update, ring, hush, broadcast, silence, dispose }
+  return { start, night, update, ring, hush, broadcast, silence, opening, dispose }
 }

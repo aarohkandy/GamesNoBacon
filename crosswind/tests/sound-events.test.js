@@ -308,3 +308,18 @@ test('a badly hurt player hears his own breath every 2.4 s, and it stops once he
   state(100)
   assert.equal(breaths() - before, 2)
 })
+
+test('the story cues: a tram with its bell when the week was won, a chain when lost, and a skip stops it all', async t => {
+  const { audio, starts, names } = await mixer(t)
+  audio.play('morning', { won: true, seconds: 29.5 })
+  assert.equal(names().filter(n => n === 'city_tram_pass').length, 1)
+  assert.equal(names().filter(n => n === 'city_tram_bell').length, 4)
+  audio.play('morningEnd', {})
+  assert.ok(starts.filter(s => /city_tram/.test(s.name)).every(s => s.node.stopped))
+  starts.length = 0
+  audio.play('morning', { won: false, seconds: 29.5 })
+  assert.equal(names().filter(n => /city_tram/.test(n)).length, 0)
+  assert.equal(names().filter(n => n.startsWith('impact_metal')).length, 4)
+  audio.play('morningEnd', {})
+  audio.play('opening', { night: 'Saturday', seconds: 4 })
+})

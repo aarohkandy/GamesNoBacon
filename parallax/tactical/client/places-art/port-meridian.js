@@ -482,10 +482,10 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
   // ---- the answer, far out ----
   const answer = [
-    card({ at: [85, 23, -47], size: [2.2, 2.2], colour: [6, 3.8, 1.5], face: true, additive: true }),
-    card({ at: [85, 23, -47], size: [9, .38], colour: [4, 2.4, .9], face: true, additive: true }),
-    card({ at: [85, 23, -47], size: [.38, 9], colour: [4, 2.4, .9], face: true, additive: true }),
-    card({ at: [85, 23, -47], size: [9, 9], colour: [1, .55, .2], face: true, additive: true, alpha: .3 }),
+    card({ at: [92, 23, -30], size: [2.2, 2.2], colour: [6, 3.8, 1.5], face: true, additive: true }),
+    card({ at: [92, 23, -30], size: [9, .38], colour: [4, 2.4, .9], face: true, additive: true }),
+    card({ at: [92, 23, -30], size: [.38, 9], colour: [4, 2.4, .9], face: true, additive: true }),
+    card({ at: [92, 23, -30], size: [9, 9], colour: [1, .55, .2], face: true, additive: true, alpha: .3 }),
   ]
   for (const c of answer) c.visible = false
   // None of these is worth drawing a second time for the wet deck's mirror.

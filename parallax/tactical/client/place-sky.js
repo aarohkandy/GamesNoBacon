@@ -17,12 +17,12 @@ export const SKIES = {
   'orchid-row': {
     sky: { zenith: 0x03100e, horizon: 0x1d5142, glow: 0x6fbf98, glowDir: dir(-.96, .12, -.25), stars: 0, cloud: .7, scroll: .8 },
     // Three quarters on, so it is plainly a wheel: edge-on it read as a tower.
-    ring: { at: [-418, 10, 37], radius: 300, tilt: [0, .78, -.12], edge: 0x8fe0b4, gap: .1, haze: .2 },
+    ring: { at: [-380, 100, 190], radius: 300, tilt: [0, 1.5, -.1], edge: 0x8fe0b4, gap: .1, haze: .15 },
     moon: { colour: 0x9fe0c0, intensity: .55, dir: dir(-.8, .55, .2) }, fog: 0x0c201c, density: .024,
   },
   'needle-lane': {
-    sky: { zenith: 0x07080a, horizon: 0x1a2233, glow: 0x3a2a20, glowDir: dir(.96, .06, .28), stars: 0, cloud: .75, scroll: .7 },
-    ring: { at: [420, 0, 130], radius: 200, tilt: [0, -1.55, 0], edge: 0xb9785a, gap: .1 },
+    sky: { zenith: 0x0a0c12, horizon: 0x253048, glow: 0x6a4632, glowDir: dir(.96, .2, .2), stars: 0, cloud: .7, scroll: .9 },
+    ring: { at: [420, 160, 60], radius: 230, tilt: [0, -1.45, .2], edge: 0xd8a27c, gap: .1, haze: .08 },
     moon: { colour: 0xc4d6ff, intensity: .35, dir: dir(.7, .65, .3) }, fog: 0x0b0c10, density: .014,
   },
   'north-quay': {
@@ -38,14 +38,14 @@ export const SKIES = {
     moon: { colour: 0x6c8cff, intensity: .3, dir: dir(.3, .7, -.65) }, fog: 0x151222, density: .018,
   },
   club: {
-    sky: { zenith: 0x07040b, horizon: 0x241026, glow: 0x6a2a62, glowDir: dir(.2, .1, 1), stars: 0, cloud: .85, scroll: .6 },
+    sky: { zenith: 0x08060b, horizon: 0x2a1a2c, glow: 0x553052, glowDir: dir(.2, .35, 1), stars: 0, cloud: .8, scroll: 2.2, soft: 2.4 },
     ring: { at: [100, 60, 380], radius: 240, tilt: [0, 2.9, 0], edge: 0xb060a0, gap: .2, haze: .82 },
     moon: { colour: 0xb060a0, intensity: .2, dir: dir(.3, .7, .65) }, fog: 0x1a0d1c, density: .022,
   },
   concourse: {
     sky: { zenith: 0x070818, horizon: 0x1b1f52, glow: 0x39418a, glowDir: dir(.93, .2, .12), stars: 1, cloud: .12, scroll: .15 },
     // A halo round the clock dial as the first stop sees it.
-    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .5, haze: .06, bold: 2.6 },
+    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .08, haze: .12, bold: 2 },
     moon: { colour: 0x9aa4ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x10122e, density: .016,
   },
   turbine: {
@@ -58,7 +58,8 @@ export const SKIES = {
   // A low moon in the gap left of the deckhouse, and one leg of the ring rising out of the cloud
   // (never the whole arch: that is the finale's).
   'flight-deck': {
-    sky: { zenith: 0x0a1230, mid: 0x24406e, horizon: 0x7d9ccc, glow: 0xb8ccff, glowDir: dir(-.442, .225, -.868), stars: .8, cloud: 0, scroll: .5, land: 0, sea: 0x9fb4dc, disc: 3 },
+    // A few torn high veils: a clear gradient from rim to zenith reads as a gradient.
+    sky: { zenith: 0x070d24, mid: 0x192c52, horizon: 0x506c9c, glow: 0x93abe0, glowDir: dir(-.442, .225, -.868), stars: .8, cloud: .28, scroll: 1.2, land: 0, sea: 0x9fb4dc, disc: 3 },
     ring: { at: [-330, -60, -265], radius: 230, tilt: [0, 0, 0], edge: 0xdbe6ff, gap: .1, haze: .12 },
     moon: { colour: 0xb8ccff, intensity: 1.4, dir: dir(-.442, .45, -.868) }, fog: 0x16233f, density: .004,
   },
@@ -141,7 +142,7 @@ function deckMap() {
       const wu = tap(r, 512, u + .37, v + .61) - .5, wv = tap(g, 512, u + .13, v + .29) - .5
       const body = tap(r, 512, u + wu * .16, v + wv * .16), tear = tap(g, 512, u * 3 + wv * .5, v * 3 + wu * .5)
       fine[i] = tap(b, 512, u * 7, v * 7)
-      height[i] = body * .62 + tear * .3 + fine[i] * .16 - .04
+      height[i] = body * .65 + tear * .28 + fine[i] * .1 - .015
     }
   }
   return reliefMap(size, height, fine, 16)
@@ -231,26 +232,31 @@ function starField() {
 // Shared by the dome, the ring and the stars, so all stand in the same air and behind the same cloud.
 const SKY = `
 uniform vec3 zenith, mid, horizon, glow, glowDir, seaColour;
-uniform float stars, cover, drift, land, sea, disc, flash;
+uniform float stars, cover, drift, land, sea, disc, flash, soft;
 uniform sampler2D deck;
 float h21(vec2 p){ p = fract(p*vec2(234.34, 435.35)); p += dot(p, p + 34.23); return fract(p.x*p.y); }
+#ifdef STARS
+#define LOOK(uv) texture2D(deck, uv)
+#else
+#define LOOK(uv) texture2D(deck, uv, soft)
+#endif
 vec4 weather(vec3 d){
   float up = max(d.y, 0.);
   vec2 q = d.xz/(up + .16);
   vec2 wind = vec2(drift*.0004, drift*.00011);
-  vec4 body = texture2D(deck, q*.19 + wind);
+  vec4 body = LOOK(q*.19 + wind);
   // A second, broader sheet sliding the other way, so the weather changes shape and not only place.
-  float roll = texture2D(deck, q.yx*.071 - wind*.45 + .5).r;
-  float t = body.r + (roll - .5)*.34;
+  float roll = LOOK(q.yx*.071 - wind*.45 + .5).r;
+  float t = body.r + (roll - .5)*.46;
   float edge = .82 - cover*.56;
-  float a = smoothstep(edge, edge + .22, t) * smoothstep(.005, .09, up) * step(.001, cover);
+  float a = smoothstep(edge - .03, edge + .27, t) * smoothstep(.005, .09, up) * step(.001, cover);
   // The side of a cloud towards the glow is lit: it falls away that way.
   vec2 to = normalize(glowDir.xz/(max(glowDir.y, 0.) + .16) - q + 1e-4);
   float lit = clamp(dot((.5 - body.gb)/1.2, to)*5.5, 0., 1.);
   float near = pow(max(dot(d, glowDir), 0.), 3.);
   float deep = smoothstep(edge + .1, edge + .42, t);
   vec3 body3 = mix(mix(zenith, horizon, .5), zenith*.55, deep);
-  body3 += glow*(lit*(.1 + .75*near) + (1. - deep)*.5*pow(near, 3.)) + flash*vec3(.4, .46, .6)*(1. - deep*.7)*(.55 + .9*body.a);
+  body3 += glow*(lit*(.07 + .66*near) + (1. - deep)*.5*pow(near, 3.)) + flash*vec3(.4, .46, .6)*(1. - deep*.7)*(.55 + .9*body.a);
   return vec4(body3, a);
 }
 vec3 clearSky(vec3 d){
@@ -262,11 +268,13 @@ vec3 clearSky(vec3 d){
   c += glow*(pow(g, 6.)*.3 + pow(g, 40.)*.35 + pow(side, 4.)*exp(-up*9.)*.45);
   return c + flash*vec3(.42, .5, .66);
 }
+`
 // Under one step of the screen in light and dark alike, so no gradient ever bands.
+const DITHER = `
 vec3 dithered(vec3 c){ return max(c + (h21(gl_FragCoord.xy + fract(drift)) - .5)*(.0004 + .007*sqrt(max(c, 0.))), 0.); }
 `
 
-const DOME = SKY + `
+const DOME = SKY + DITHER + `
 uniform sampler2D swell, skyline;
 uniform vec3 moonDir, smokeFire;
 uniform vec2 smokeTo;
@@ -306,20 +314,21 @@ void main(){
     float most = smoothstep(-.15, .8, side)*smoke;
     if (most > 0.) {
       float a = atan(h.x*smokeTo.y - h.y*smokeTo.x, side);
-      // Rolling up and leaning downwind, two sizes of billow.
-      vec2 uv = vec2(a*.34 - up*.16, up*.62 - drift*.0032);
-      vec4 s1 = texture2D(deck, uv);
-      vec4 s2 = texture2D(deck, uv*2.6 + vec2(.4, -drift*.004) + (s1.gb - .5)*.22);
-      float stacks = texture2D(deck, vec2(a*.62 + .2, .37)).r;
-      float body = s1.r*.72 + s2.r*.42 + (stacks - .5)*.5*(1. - up) - .07;
-      float thickness = smoothstep(.4, .7, body + (.22 - up*.6))*most;
+      // Rising and leaning downwind: broad heads, and smaller ones turning inside them.
+      vec2 uv = vec2(a*.2 - up*.1, up*.34 - drift*.0021);
+      vec4 s1 = texture2D(deck, uv, 1.6);
+      vec4 s2 = texture2D(deck, uv*2.7 + vec2(.4, -drift*.0026) + (s1.gb - .5)*.3, 1.4);
+      // Columns: taller over some stacks than over others, narrow at the foot and spreading.
+      float stacks = texture2D(deck, vec2(a*.37 + .2 - up*.12, .37), 3.).r;
+      float body = s1.r*.75 + (s2.r - .5)*.45 + (stacks - .5)*1.1;
+      float thickness = smoothstep(.32, .78, body + (.3 - up*.75))*most;
       // The furnaces behind: low, unevenly, and only between the billows.
-      float fire = exp(-max(up, 0.)*11.)*smoothstep(.3, .75, stacks)*most;
-      c += smokeFire*(fire*.85 + exp(-max(up, 0.)*3.5)*.1*most);
-      // Each billow catches the fire on its underside and is black on its top.
-      float under = clamp((s2.b - .5)*2.2 + (s1.b - .5)*1.6, 0., 1.);
-      vec3 dirty = mix(zenith, horizon, .35)*(.35 + .9*s2.a) + smokeFire*under*(.12 + 1.1*exp(-max(up, 0.)*6.)*(.3 + stacks));
-      c = mix(c, dirty, thickness*.94);
+      float fire = exp(-max(up, 0.)*9.)*smoothstep(.35, .78, stacks)*most;
+      c += smokeFire*(fire*.9 + exp(-max(up, 0.)*2.6)*.16*most);
+      // Each head catches the fire on its underside (where it thickens upwards) and is black on top.
+      float under = clamp((s2.b - .5)*3. + (s1.b - .5)*2.5, 0., 1.);
+      vec3 dirty = mix(zenith, horizon, .3)*(.3 + .7*s2.r) + smokeFire*under*(.1 + .9*exp(-max(up, 0.)*4.5)*(.35 + stacks));
+      c = mix(c, dirty, thickness*.93);
     }
   }
   if (land > 0. && up < .12) {
@@ -330,6 +339,29 @@ void main(){
     float w = fwidth(up) + 1e-5;
     c = mix(c, mix(air, zenith, .5)*.82, land*smoothstep(top.r + w, top.r - w, up));
     c = mix(c, mix(air, zenith, .72)*.55, land*smoothstep(top.g + w, top.g - w, up));
+  }
+  if (sea > 0. && up > -.05 && up < .13) {
+    // Past the rail only the far edge of the floor shows, so it must stand up: two ranks of cumulus heads,
+    // moonlit on their crowns and shoulders, dark in the clefts, sliding by at two speeds.
+    float a = atan(d.x, -d.z)/6.28318;
+    float towards = pow(max(dot(normalize(d.xz), normalize(moonDir.xz)), 0.), 3.);
+    for (int k = 0; k < 2; k++) {
+      float near = float(k);
+      float u = a*(7. - near*3.) + drift*(.0004 + near*.0008) + near*.37;
+      float ridge = texture2D(swell, vec2(u*.5, .17 + near*.43)).a;
+      vec4 puff = texture2D(swell, vec2(u, up*(9. - near*3.5) + near*.2));
+      float crest = -.012 - near*.012 + (ridge - .3)*(.11 - near*.045) + (puff.r - .5)*.028;
+      float w = fwidth(up) + .0015;
+      float body = smoothstep(crest + w, crest - w, up);
+      float deepIn = clamp((crest - up)/.028, 0., 1.);
+      vec3 nn = normalize(vec3((.5 - puff.g)*6., (.5 - puff.b)*6. + .35, 1.));
+      float sun = max(dot(nn, normalize(vec3(-.55, .7, .45))), 0.);
+      vec3 heap = seaColour*(.05 + .035*near) + zenith*.2
+        + seaColour*sun*sun*(.34 - .2*deepIn)*(.7 + .7*towards)*(.4 + puff.r)
+        + glow*(1. - deepIn)*(1. - deepIn)*(.05 + .22*towards);
+      heap = mix(heap, horizon, .34 - near*.24);
+      c = mix(c, heap, body);
+    }
   }
   if (up < 0.) {
     if (sea > 0.) {
@@ -350,8 +382,7 @@ void main(){
         + glow*towards*pow(high, 3.)*.16;
       // Distance takes the form away into one silver haze.
       under = mix(under, mix(horizon, seaColour*.34, .5), exp(-down*11.)*.85);
-      c = mix(c, under, smoothstep(0., .05, down));
-      c = mix(c, horizon, exp(up*60.)*.6);
+      c = mix(c, under, smoothstep(.012, .06, down));
     } else c = mix(c, mix(horizon, zenith, .6)*.5, smoothstep(0., .07, -up)*.85);
   }
   gl_FragColor = vec4(dithered(c), 1.);
@@ -360,7 +391,7 @@ void main(){
 }
 `
 
-const STARS = SKY + `
+const STARS = '#define STARS\n' + SKY + `
 uniform float px;
 attribute vec3 tint;
 attribute float wide;
@@ -389,7 +420,7 @@ void main(){
 }
 `
 
-const RING = SKY + `
+const RING = SKY + DITHER + `
 uniform vec3 edge, moonDir, spin;
 uniform float gap, haze, face, bold, clock;
 uniform vec2 litAt;
@@ -418,7 +449,7 @@ void main(){
   float plate = .45 + .55*panel;
   plate *= 1. - .35*step(.9, fract(angle*170.)) - .2*step(.93, fract(length(at3.xy)*.21 + at3.z*.17));
   vec3 air = clearSky(d);
-  vec3 c = mix(zenith, horizon, .2)*(.2 + .2*max(nn.y, 0.))*plate;
+  vec3 c = mix(zenith, horizon, .2)*(.13 + .17*max(nn.y, 0.))*plate;
   c += edge*plate*(diff*(.035 + .5*day) + pow(1. - abs(dot(nn, d)), 3.)*.09*day + face*abs(dot(nn, d))*(.12 + .5*panel*panel));
   c *= 1. - .55*back;
   vec3 lamp = vec3(0.);
@@ -461,7 +492,7 @@ export const skyUniforms = {
   glowDir: { value: new T.Vector3(0, 1, 0) }, seaColour: { value: new T.Color() }, edge: { value: new T.Color() },
   moonDir: { value: new T.Vector3(0, 1, 0) }, spin: { value: new T.Vector3(0, 0, 1) }, litAt: { value: new T.Vector2() },
   smokeFire: { value: new T.Color() }, smokeTo: { value: new T.Vector2(-1, 0) }, smoke: { value: 0 },
-  stars: { value: 0 }, cover: { value: .5 }, drift: { value: 0 }, clock: { value: 0 }, land: { value: 1 }, sea: { value: 0 }, disc: { value: 0 }, flash: { value: 0 },
+  stars: { value: 0 }, cover: { value: .5 }, soft: { value: .7 }, drift: { value: 0 }, clock: { value: 0 }, land: { value: 1 }, sea: { value: 0 }, disc: { value: 0 }, flash: { value: 0 },
   gap: { value: 0 }, haze: { value: .3 }, face: { value: 0 }, bold: { value: 1 }, px: { value: 1 },
   deck: { value: /** @type {T.Texture|null} */ (null) }, swell: { value: /** @type {T.Texture|null} */ (null) }, skyline: { value: /** @type {T.Texture|null} */ (null) },
 }
@@ -609,6 +640,7 @@ export function createPlaceSky(scene) {
     uniforms.glowDir.value.fromArray(sky.glowDir).normalize()
     uniforms.stars.value = sky.stars ?? 0
     uniforms.cover.value = sky.cloud ?? .5
+    uniforms.soft.value = sky.soft ?? own.sky.soft ?? .7
     uniforms.land.value = sky.land ?? 1
     uniforms.sea.value = sky.sea ? 1 : 0
     if (sky.sea) GAIN(uniforms.seaColour.value, sky.sea)
@@ -638,7 +670,7 @@ export function createPlaceSky(scene) {
       uniforms.gap.value = hoop.gap ?? 0
       uniforms.haze.value = hoop.haze ?? .3
       uniforms.face.value = hoop.face ?? 0
-      uniforms.bold.value = hoop.bold ?? (hoop.radius < 110 ? 2.4 : 1)
+      uniforms.bold.value = hoop.bold ?? (hoop.radius < 110 ? 2 : 1.3)
       place()
     }
     // Fog: the mood's own once the place file has written its sky, else the plan's.
