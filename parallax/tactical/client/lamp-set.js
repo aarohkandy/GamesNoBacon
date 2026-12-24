@@ -3,10 +3,10 @@
 import * as THREE from 'three'
 import { createHarbour, LAMP } from './meridian.js'
 import { horn, BROW } from './meridian-ferry.js'
-import { createFolk, glows } from './meridian-folk.js'
+import { glows } from './meridian-folk.js'
 import { catchSun } from './meridian-dawn.js'
 import { rand } from './meridian-stone.js'
-import { createBody } from './crew-body.js'
+import { coldLamp, createBody } from './crew-body.js'
 import { flame } from './crew.js'
 import { makeLantern } from './lamps.js'
 import { textured } from './blackout-textures.js'
@@ -33,7 +33,7 @@ export const PEOPLE = {
 }
 
 /** `glow` is a light the caller already has in the scene: adding one mid-fight would recompile every shader. */
-export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true, far = false, spec = /** @type {any} */ (undefined) } = {}) {
+export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true, far = false, spec = /** @type {any} */ (undefined), lantern = makeLantern } = {}) {
   const body = createBody(look, spec)
   if (body.tool) body.group.remove(body.tool)
   body.group.traverse(node => {
@@ -46,7 +46,7 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   stage.add(body.group)
   // Pia keeps hers in the tin she came with: a small flame standing up out of it.
   const tin = look === 'child' && pose !== 'stand'
-  const lamp = pose === 'stand' ? null : tin ? flame() : makeLantern()
+  const lamp = pose === 'stand' ? null : tin ? flame() : lantern()
   if (lamp) { if (!tin) lamp.scale.setScalar(.75); stage.add(lamp) }
   const cup = tin ? body.group.getObjectByName('held') : null
   // Pia's flame is a hand from her chin: a third as strong as a lantern, or her face is a white blot.
@@ -402,6 +402,69 @@ function behind(count) {
     x, y: 0, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (random() - .5) * .6, scale: random() < .12 ? .72 : .95 + random() * .11 }))
 }
 
+// Everyone else: real people of the shared cast, so no head turned to you is blank: the faces of those coming home, who are never
+// in the picture with them. Posed once and left so (bones sent again only while the lamps go up): no shadows, not in
+// the water, and culled once everything of theirs has been drawn behind the first black.
+function createTown(set, harbour, seats, eyes) {
+  const group = new THREE.Group()
+  group.name = 'the great lamp / behind'
+  set.add(group)
+  const halos = glows(seats.flatMap(() => [0, -9, 0]), .15, 0xffb060)
+  if (seats.length) group.add(halos)
+  const clips = ['idle_1', 'idle_weight', 'idle_2', 'idle_3', 'idle_breathe']
+  const people = seats.map(({ x, z, face, scale }, i) => {
+    const person = createPerson(group, 'torch', { x, z, face, spec: { who: HOMEWARD[i % HOMEWARD.length][0] }, shadow: false, far: z > 17.5, lantern: coldLamp }) // crew-body's one-draw lantern, warm until chilled
+    person.group.scale.multiplyScalar(scale)
+    person.body.person?.play(clips[i % clips.length], { fade: 0 })
+    person.body.expression.look = eyes
+    for (let n = 0; n < 10; n++) person.update(.1)
+    harbour.dry(person.group)
+    if (person.lamp) harbour.dry(person.lamp)
+    return person
+  })
+  let version = 0, up = 0, frames = 0
+  const skinned = []
+  set.updateWorldMatrix(true, true)
+  group.traverse((/** @type {any} */ mesh) => {
+    if (!mesh.isSkinnedMesh) return
+    skinned.push(mesh)
+    mesh.computeBoundingSphere()
+    mesh.boundingSphere.radius *= 1.15
+    mesh.userData.still = true // frame.js: no motion to draw
+    const skeleton = mesh.skeleton, send = skeleton.update.bind(skeleton)
+    let sent = -1
+    skeleton.update = () => { if (sent !== version) { sent = version; send() } }
+  })
+  const flames = () => {
+    const at = halos.geometry.attributes.position
+    people.forEach(({ lamp }, i) => { if (lamp) at.setXYZ(i, lamp.position.x, lamp.position.y - .15, lamp.position.z) })
+    at.needsUpdate = true
+  }
+  flames()
+  return {
+    update() { if (frames < 8 && ++frames === 8) for (const mesh of skinned) mesh.frustumCulled = true },
+    raise(k) {
+      k = clamp(k, 0, 1)
+      if (k === up) return
+      up = k
+      people.forEach((person, i) => {
+        const own = ease(k * 1.6 - i % 5 * .12)
+        person.pose.armR = POSE.lantern.armR.map((part, n) => part.map((v, a) => lerp(v, RAISED[n][a], own)))
+        person.update(.033)
+      })
+      version++
+      flames()
+    },
+    dispose() {
+      for (const person of people) person.dispose()
+      people.length = 0
+      halos.geometry.dispose()
+      halos.material.dispose()
+      group.removeFromParent()
+    }
+  }
+}
+
 // A light thrown when it should have been given: it leaves your hands, falls across the harbour and drowns.
 function createEmber(set) {
   const core = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.4, 1), fog: false }))
@@ -512,8 +575,8 @@ export function createEnding(stage, { save, say }) {
   })
   // Behind those, the rest of the town that came: more of them the more windows are lit. None, if nobody was helped.
   const homeward = createHomeward(harbour)
-  const outline = createFolk(behind(waiting.length ? clamp(Math.round(4 + earnedWindows(save.windows) * .85), 4, 27) : 0), 'the great lamp / behind', 58)
-  set.add(outline.group)
+  const town = createTown(set, harbour, behind(waiting.length ? clamp(Math.round(3 + earnedWindows(save.windows) * .4), 4, 12) : 0),
+    new THREE.Vector3(LAMP.x, 1.6, Z + LAMP.z))
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
   let reunion = null, cast = null, gone = false
   const aboard = new Map()
@@ -594,7 +657,7 @@ export function createEnding(stage, { save, say }) {
   function board() {
     for (const person of crowd) person.dispose()
     crowd.length = 0
-    outline.dispose()
+    town.dispose()
     homeward.dispose()
     const kept = [harbour.group, sky, moon, moon.target, ...lanterns, ...spares, deck]
     set.children.filter(o => !kept.includes(o)).forEach(o => set.remove(o))
@@ -678,10 +741,10 @@ export function createEnding(stage, { save, say }) {
     prompt.show(act && words(act, camera), held / WIDE_AT)
   }
 
-  // Lamps go up: those at the front with their arms, the outlines behind them after.
+  // Lamps go up with the arms that hold them, at the front and behind.
   const rest = waiting.map((_, i) => crowd[i].pose.armR)
   function raise(k) {
-    outline.raise(k)
+    town.raise(k)
     crowd.forEach((person, i) => {
       if (waiting[i][0] === 'Pia' || !rest[i]) return
       const own = ease(k * 1.6 - i * .08)
@@ -842,6 +905,7 @@ export function createEnding(stage, { save, say }) {
       stage.fog.density = .0135 - level * (wide ? .005 : .003)
     }
     ember.update(dt)
+    if (!boarded) town.update()
     harbour.update(dt, pose)
     if (!boarded) {
       if (phase === 'arrive' || phase === 'behind') watched.set(pose.x, pose.y, pose.z)
@@ -877,7 +941,7 @@ export function createEnding(stage, { save, say }) {
     dispose() {
       for (const person of crowd) person.dispose()
       crowd.length = 0
-      outline.dispose()
+      town.dispose()
       homeward.dispose()
       reunion?.dispose()
       prompt?.remove()

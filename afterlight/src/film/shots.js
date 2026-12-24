@@ -106,7 +106,7 @@ export function shotFor({set, art = '', speaker = '', line = 0, prev = '', choos
 
 // ---- the script's own shots (node.stage), line by line ----
 /** speaker or stage word -> the person who has the body and the lips */
-export const speakerId = name => ({fishwife:'woman', 'market porter':'porter', 'hill keeper':'keeper'})[name.toLowerCase()] ?? castId(name);
+export const speakerId = name => ({fishwife:'woman', 'bram, market porter':'porter', 'hill keeper':'keeper'})[name.toLowerCase()] ?? castId(name);
 const CROWD = new Set(['townsfolk', 'families', 'guests', 'householders']);
 const PERSON = new Set([...STAGE_PEOPLE.filter(who => !CROWD.has(who)).map(castId), 'oda', 'ines', 'old_man']);
 export const isPerson = id => PERSON.has(id);

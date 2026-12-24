@@ -530,8 +530,21 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
     stage.person('queue', 'townsfolk_6', { p: [2.45, 0, 2.05], yaw: 2.6, clip: 'wait_1', ids: ['pump-backward'], anchor: false }),
   ]);
 
+  // ---------- Teo's talk (sump.js view): the dial with him behind it, the water, his hand on her red wheel ----------
+  const look = (p, q, at, fov, secs = 8) => ({ from: { p, at }, to: { p: q, at }, fov, secs, hold: true });
+  const TALK = {
+    'little:open': look([1.86, 1.3, -.02], [1.8, 1.3, -.1], [1.38, 1.34, -.8], 31),
+    'little:0': look([2.9, 1.55, 1.25], [2.7, 1.5, 1.05], [-.2, .75, -2.2], 36),
+    'little:1': look([-2.55, 1.5, -.25], [-2.45, 1.47, -.33], [-1.5, 1.33, -.95], 30),
+  };
+
   // the drop that falls from the mug when the needle jumps
   return {
+    /** the first note of each name only: the second on line 1 is left to the camera (his face) */
+    view(beat, node) {
+      const name = beat && node + ':' + beat.when;
+      return name && (beat.when !== 1 || beat.kind === 'medium') ? (globalThis.__talk ?? TALK)[name] ?? null : null;
+    },
     setClock,
     choose,
     tick(t, needle) {

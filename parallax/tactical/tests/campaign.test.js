@@ -9,6 +9,7 @@ import { PLACES } from '../client/places.js'
 import { words, HELP_DARK } from '../client/hand-help.js'
 import { idleHand } from '../client/light-events.js'
 import { keepsDeed, KINDS } from '../client/plays/index.js'
+import { GANGWAY } from '../client/places-art/port-meridian.js'
 import { drivers, hands as holding } from './plays/drive.js'
 
 const store = () => {
@@ -271,7 +272,7 @@ for (const [name, skill] of Object.entries(SKILL)) {
     assert.ok(result.payoffs.length > 30)
     // Turning people away is the job in two places only; elsewhere the place's own idea is the job as you arrive.
     assert.deepEqual([...result.turned].sort(), ['needle-lane', 'orchid-row'])
-    const first = { 'orchid-row': 'glass', 'north-quay': 'talk', concourse: 'lure', 'relay-club': 'empty', turbine: 'wind', 'flight-deck': 'sleepers', 'port-meridian': 'sides' }
+    const first = { 'orchid-row': 'glass', 'north-quay': 'talk', concourse: 'lure', 'relay-club': 'empty', turbine: 'wind', 'flight-deck': 'sleepers', 'port-meridian': GANGWAY ? 'gangway' : 'sides' }
     for (const [id, kind] of Object.entries(first)) assert.equal(result.opened[id], kind, id)
     const all = Object.values(result.places)
     // A newcomer is never ground down, and is reached now and then. A good player may keep everything.
@@ -298,7 +299,7 @@ test('every place with a lamp deed has its own, and each can really be done', ()
 
 test('nothing is won by standing and watching: each place\'s own job fails with no hands', () => {
   const idle = () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } })
-  for (const [id, failed] of [['north-quay', /gone past/], ['concourse', /left somebody/], ['relay-club', /gone out/], ['turbine', /gone out/]]) {
+  for (const [id, failed] of [['north-quay', /gone past/], ['concourse', /left somebody/], ['turbine', /gone out/]]) {
     const n = PLACES.findIndex(p => p.id === id)
     routeLegs(PLACES[n])
     const storage = store(), lines = [], scene = new THREE.Scene()

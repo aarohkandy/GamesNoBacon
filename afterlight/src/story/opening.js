@@ -313,7 +313,6 @@ export const opening = [
 
   scene('little', 3, 'Little brother', 'Pump house · sea gate', '01:22', 'teo', 'machine', [
     ['Teo', 'The pumps have one start left. If it fails, Voss wants our street flooded.', 'teo'],
-    ['Mara', s => played(s) ? 'I heard her, Teo. I heard what Voss said.' : 'I have Mum’s lantern. It’s still shut.', 'light'],
     ['Teo', 'Did you ever believe it? That she did it on her own?', 'teo'],
   ], [
     go('doubt', '“Yes. For a long time.”', 'truth', { bond: { teo: 1 }, hint: 'Tell him what you believed.' }),
@@ -323,20 +322,19 @@ export const opening = [
     writing: ['CLOCK above the red wheel: 1:22', 'GAUGE: one start left, chalked'],
     stage: [
       'open | medium:teo | teo: hook-tea-mug-on-gauge, nervous, >gauge | the mug spills each time the needle jumps',
-      '0 | ots:teo | teo: reach-to-red-wheel, fear, >order',
-      '1 | medium:mara | mara: phone-hand-on-coat, grief, >lantern',
-      '2 | cu:teo | teo: take-hand-back-from-red-wheel, grief, >phone | cut: held on his face until the player chooses',
+      '0 | wide:teo | teo: reach-to-red-wheel, fear, >order',
+      '1 | medium:teo | teo: reach-to-red-wheel, fear, >order | cut: his hand going to the red wheel',
+      '1 | cu:teo | teo: take-hand-back-from-red-wheel, grief, >phone | cut: held on his face until the player chooses',
     ],
   }),
 
   scene('truth', 3, 'The other side of the wall', 'Pump house · sea gate', '01:23', 'teo', 'hush', [
-    ['Teo', 'Good. I thought it was just me.'],
     ['Mara', 'We slept with a wall between us. We could have knocked.', 'mara'],
   ], step('tunnel', 'Go into the lantern store', 'archive'), {
     goal: 'Make Voss explain Teo’s order.',
     stage: [
-      '0 | cu:teo | teo: sit-on-crate-with-phone, grief, >floor',
-      '1 | medium:mara | mara: phone-and-knock, warm, >wall | three knocks; then three small taps come back down the line',
+      '0 | medium:mara | mara: phone-and-knock, warm, >wall | three knocks; then three small taps come back down the line',
+      '0 | cu:teo | teo: sit-on-crate-with-phone, grief, >floor | cut: he hears her knock',
     ],
   }),
 

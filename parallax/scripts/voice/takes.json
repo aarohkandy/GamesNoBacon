@@ -209,20 +209,6 @@
   "peak": 0.598,
   "similarity": null
  },
- "1d5357df": {
-  "who": "Osei",
-  "text": "Right. Go on, then. Get your boat in.",
-  "seconds": 3.45,
-  "take": "c0-1",
-  "takes": 6,
-  "heard": "Right? Go on then. Get your boat in.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 3.952,
-  "pitch_hz": 139,
-  "peak": 0.537,
-  "similarity": 0.884
- },
  "1dc07096": {
   "who": "Lio",
   "text": "I'll follow you down. Go and get her in.",
@@ -559,6 +545,20 @@
   "peak": 0.65,
   "similarity": 0.918
  },
+ "49169dd5": {
+  "who": "Osei",
+  "text": "Is your light for my sixty children, or for the ferry?",
+  "seconds": 3.31,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Is your light for my 60 children or for the fairy?",
+  "wer": 0.091,
+  "letters": 0.864,
+  "mos": 4.155,
+  "pitch_hz": 105,
+  "peak": 0.736,
+  "similarity": 0.94
+ },
  "4a732f19": {
   "who": "Iri",
   "text": "See that window? Somebody woke up because of you.",
@@ -712,20 +712,6 @@
   "pitch_hz": 275,
   "peak": 0.661,
   "similarity": 0.872
- },
- "5cb690cc": {
-  "who": "Osei",
-  "text": "I'll carry it up myself. I won't drop it.",
-  "seconds": 4.07,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "I'll carry it up myself. I won't drop it.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.275,
-  "pitch_hz": 93,
-  "peak": 0.728,
-  "similarity": 0.9
  },
  "5eab90e8": {
   "who": "Toma",
@@ -1076,6 +1062,20 @@
   "pitch_hz": 173,
   "peak": 0.659,
   "similarity": 0.772
+ },
+ "87ba2da8": {
+  "who": "Osei",
+  "text": "Then the children wait for dawn. I'll sit with them.",
+  "seconds": 3.9,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Then the children wait for dawn. I'll sit with them",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.307,
+  "pitch_hz": 114,
+  "peak": 0.602,
+  "similarity": 0.941
  },
  "8930cb9c": {
   "who": "Iri",
@@ -1707,20 +1707,6 @@
   "peak": 0.728,
   "similarity": null
  },
- "d4500fc8": {
-  "who": "Osei",
-  "text": "I had nine lamps for sixty children. Will you light mine?",
-  "seconds": 3.82,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "I had nine lambs for sixty children. Will you light mine?",
-  "wer": 0.091,
-  "letters": 0.978,
-  "mos": 4.289,
-  "pitch_hz": 129,
-  "peak": 0.538,
-  "similarity": 0.936
- },
  "d4750a51": {
   "who": "Iri",
   "text": "Toma won't be coming down to the boat now.",
@@ -1902,6 +1888,20 @@
   "pitch_hz": 314,
   "peak": 0.561,
   "similarity": 0.851
+ },
+ "e68c6540": {
+  "who": "Iri",
+  "text": "Our neighbours are out taking lamps, and in this dark your light dazzles them.",
+  "seconds": 4.76,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Our neighbors are out taking lamps, and in this dark your light dazzles them.",
+  "wer": 0.071,
+  "letters": 0.992,
+  "mos": 4.547,
+  "pitch_hz": 194,
+  "peak": 0.55,
+  "similarity": 0.926
  },
  "e936d772": {
   "who": "Iri",
@@ -2112,6 +2112,20 @@
   "pitch_hz": 180,
   "peak": 0.526,
   "similarity": 0.891
+ },
+ "f6278726": {
+  "who": "Osei",
+  "text": "Sixty children get light tonight. I won't drop it.",
+  "seconds": 2.93,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "60 children get light tonight, I won't drop it.",
+  "wer": 0,
+  "letters": 0.907,
+  "mos": 4.469,
+  "pitch_hz": 109,
+  "peak": 0.511,
+  "similarity": 0.903
  },
  "f6696cb5": {
   "who": "Iri",

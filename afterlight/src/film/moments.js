@@ -48,7 +48,7 @@ export const MOMENTS = {
   // ---- the market stairs ----
   'undertow:0':[clasp('Take', 'sil', {from:[-.5, 1.9]})],
   // ---- the pump room ----
-  'truth:1':[{...hold('Knock', 'hand', {move:'knock', wall:true, grip:'fist'}), kind:'knock'}],
+  'truth:0':[{...hold('Knock', 'hand', {move:'knock', wall:true, grip:'fist'}), kind:'knock'}],
   // ---- the store ----
   'archive:0':[shown(turn('Unlock', 'key', {move:'turn'}))],
   'advance-tag:0':[shown(sheet('Slam', ['T. VENN', 'PUMPS', 'DUTY TONIGHT'], {move:'slam'}))],
@@ -154,7 +154,7 @@ export const MOMENTS = {
   'spire-missing-bell:3':[clasp('Pull', 'sil', {from:[-.6, -1.9]})],
   'spire-chain:2':[hold('Grip', 'chain')],
   'spire-salt:2':[turn('Sweep', 'broom')],
-  'spire-aprons:2':[sheet('Take', ['FAMILIES', 'to tell tonight', 'porter', 'and seven'], {move:'take'})],
+  'spire-aprons:2':[sheet('Take', ['TO TELL TONIGHT', 'Bram Hale, porter', 'Ada Crane', 'Tom Hesk', 'Rose Abbot', 'Sunny Rahman', 'Peg Dunn', 'Wilf Carr', 'Joan Teale'], {move:'take'})],
   'spire-paper:2':[write('Write', 'No. 1', 'sworn for', 'by a neighbour')],
   'spire-orchard:2':[clasp('Take', 'sil')],
   'spire-eleven-yards:2':[hold('Take', 'key', {move:'take'})],

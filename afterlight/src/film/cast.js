@@ -29,7 +29,7 @@ export const useRenderer = renderer => people().then(k => k.setRenderer(renderer
 const ALIAS = {voss:'ines', mum:'oda', oldman:'old_man', spare:'company_2',
   // the people the story names by their work wear townsfolk and crew bodies
   porter:'townsfolk_3', clerk:'townsfolk_5', nurse:'townsfolk_6', watchman:'townsfolk_4', woman:'townsfolk_2', girl:'townsfolk_1',
-  boy:'townsfolk_3', bride:'townsfolk_1', keeper:'striker_2', attendant:'townsfolk_6', trader:'striker_4', courier:'striker_1',
+  boy:'townsfolk_3', bride:'townsfolk_1', keeper:'striker_2', attendant:'townsfolk_6', trader:'townsfolk_2', courier:'striker_1',
   gatekeeper:'company_1', magistrate:'company_2', operator:'striker_3', mayor:'townsfolk_4'};
 // people far off are townsfolk, never a second Mara on the stairs
 const FAR = {spare:'townsfolk_3', sil:'townsfolk_1', ines:'townsfolk_2', teo:'townsfolk_4', mara:'townsfolk_6', oda:'townsfolk_5'};
@@ -174,6 +174,15 @@ export async function createActor(name, options = {}) {
       const dim = m => { const c = m.clone(); c.color?.multiplyScalar(.4); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; owned.push(c); return c; };
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dim) : dim(mesh.material);
     }
+  }
+  // the trader (spire-aprons only) has been in the water: her own copies of cloth and hair, darker and glossier
+  if (name === 'trader' && !options.silhouette) for (const mesh of person.meshes) {
+    const soak = m => {
+      if (m.name !== 'body' && m.name !== 'hair') return m;
+      const c = m.clone(); c.color.multiplyScalar(.62); c.roughness *= .5;
+      c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; owned.push(c); return c;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(soak) : soak(mesh.material);
   }
   if (!options.silhouette && !options.far) dress(root); // what they may hold, hidden, so it is compiled now
   const bone = key => person.bones['Bip01 ' + key];

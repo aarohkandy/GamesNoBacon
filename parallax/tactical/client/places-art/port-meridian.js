@@ -5,6 +5,15 @@
 import { flares, glints, since as ending } from './finale.js'
 
 const PALE = 0xffd6a8
+
+// The gangway (plays/gangway.js): hinged at the roof edge towards the great lamp, its free end hung in the air over
+// your side of the deck until two palms push it down. GANGWAY false: the place plays as it did before.
+export const GANGWAY = true
+const HINGE = [31.2, 5.32, -6.2], FOOT = [23.9, .06, 1.2], RUN = Math.hypot(FOOT[0] - HINGE[0], FOOT[2] - HINGE[2])
+export const GANG = Object.freeze({
+  hinge: HINGE, foot: FOOT, width: 2.6, run: RUN, long: Math.hypot(RUN, HINGE[1] - FOOT[1]),
+  along: [(FOOT[0] - HINGE[0])/RUN, (FOOT[2] - HINGE[2])/RUN], up: .05, down: -Math.atan2(HINGE[1] - FOOT[1], RUN),
+})
 // The two flares: the nearer one carries the casting place lamp, the further one the walk's key lamp.
 const FLARES = [[21.2, .1, .4], [24.7, .1, -1.5]]
 const TOWER = [46, -20]
@@ -706,6 +715,181 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     }
   }
 
+  // ---- the gangway, its two masts and chains, and the sparks off them ----
+  let gangStep = null
+  if (GANGWAY) {
+    const { long: L, width: W, up, down, along } = GANG, [hx, hy, hz] = GANG.hinge, yaw = Math.atan2(along[0], along[1])
+    const side = [Math.cos(yaw), -Math.sin(yaw)], color = new T.Color(), up3 = new T.Vector3(0, 1, 0)
+    // parts of one moving or still body, merged by material
+    const body = (parent, name, make) => {
+      const bins = {}
+      const put = (key, geometry, tint) => {
+        const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
+        for (let i = 0; i < p.count; i++) {
+          const flat = Math.abs(n.getY(i)) > .7
+          uv.setXY(i, (flat || Math.abs(n.getZ(i)) > .7 ? p.getX(i) : p.getZ(i))/1.4, (flat ? p.getZ(i) : p.getY(i))/1.4)
+        }
+        color.set(tint)
+        ;(bins[key] ||= []).push([g, color.toArray()])
+      }
+      make(put)
+      for (const [key, list] of Object.entries(bins)) {
+        const size = list.reduce((sum, [g]) => sum + g.attributes.position.count, 0)
+        const position = new Float32Array(size*3), normal = new Float32Array(size*3), uv = new Float32Array(size*2), tints = new Float32Array(size*3)
+        let at = 0
+        for (const [g, c] of list) {
+          position.set(g.attributes.position.array, at*3)
+          normal.set(g.attributes.normal.array, at*3)
+          uv.set(g.attributes.uv.array, at*2)
+          for (let i = 0; i < g.attributes.position.count; i++) tints.set(c, (at + i)*3)
+          at += g.attributes.position.count
+          g.dispose()
+        }
+        const g = new T.BufferGeometry()
+        for (const [attr, data, n] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', tints, 3]]) g.setAttribute(attr, new T.BufferAttribute(data, n))
+        const mesh = new T.Mesh(g, materials[key])
+        mesh.name = name + ' ' + key
+        mesh.receiveShadow = true
+        parent.add(mesh)
+      }
+    }
+    const box = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z)
+    const bar = (a, b, r, n = 8) => {
+      const from = new T.Vector3(...a), way = new T.Vector3(...b).sub(from)
+      return new T.CylinderGeometry(r, r, way.length(), n).applyQuaternion(new T.Quaternion().setFromUnitVectors(up3, way.clone().normalize()))
+        .translate(a[0] + way.x/2, a[1] + way.y/2, a[2] + way.z/2)
+    }
+    const whole = new T.Group(), turned = new T.Group(), leaf = new T.Group()
+    whole.name = 'port gangway'
+    turned.position.set(hx, hy, hz)
+    turned.rotation.y = yaw
+    turned.add(leaf)
+    whole.add(turned)
+    group.add(whole)
+
+    // The leaf: plates and treads above, ribs below (what you see while it hangs), rails, a striped lip.
+    body(leaf, 'gangway', put => {
+      put('iron', box(W - .1, .09, L, 0, -.045, L/2), 0x6a625a)
+      for (let z = .3; z < L; z += .42) put('steel', box(W - .3, .045, .08, 0, .02, z), 0x9a948a)
+      for (let z = .2; z < L; z += .98) put('paint', box(W + .06, .2, .14, 0, -.2, z), 0x8a5a2a)
+      for (let z = .2, i = 0; z + .98 < L; z += .98, i++) put('paint', bar([(i % 2 ? 1 : -1)*(W/2 - .16), -.22, z], [(i % 2 ? -1 : 1)*(W/2 - .16), -.22, z + .98], .04, 5), 0x6a4422)
+      for (const x of [-W/2, W/2]) {
+        put('paint', box(.16, .42, L, x, -.11, L/2), 0x9a3a22)
+        for (let z = .15; z <= L; z += (L - .25)/8) {
+          put('steel', bar([x, .05, z], [x, 1.08, z], .038), 0xc8c0ae)
+          put('paint', box(.13, .13, .05, x, -.11, z + .1), 0xd8c8a0)
+        }
+        put('steel', bar([x, 1.08, .1], [x, 1.08, L - .08], .055), 0xd8d0bc)
+        put('steel', bar([x, .58, .1], [x, .58, L - .08], .03), 0xb0a894)
+      }
+      for (let i = 0; i < 9; i++) put('paint', box((W + .16)/9, .34, .16, -W/2 - .08 + (i + .5)*(W + .16)/9, -.13, L - .02), i % 2 ? 0x1a1610 : 0xf0b428)
+      put('steel', bar([-W/2 - .14, -.3, L - .1], [W/2 + .14, -.3, L - .1], .1, 12), 0x8a8478)
+      for (const x of [-W/2 - .12, W/2 + .12]) put('steel', new T.TorusGeometry(.13, .035, 6, 14).rotateY(Math.PI/2).translate(x, .1, L - .14), 0xd0c8b4)
+    })
+
+    // What holds it: the hinge drum, two masts with their wheels, and the sill it comes down on.
+    const HIGH = 4.9, OUT = W/2 + .3
+    const still = new T.Group()
+    still.position.copy(turned.position)
+    still.rotation.y = yaw
+    whole.add(still)
+    body(still, 'gangway mast', put => {
+      put('steel', bar([-OUT - .1, -.16, 0], [OUT + .1, -.16, 0], .2, 14), 0x5a544a)
+      for (const x of [-OUT, OUT]) {
+        put('paint', box(.24, HIGH + .3, .24, x, HIGH/2 - .1, -.12), 0x8a3a22)
+        put('paint', bar([x, .05, -1.9], [x, HIGH*.8, -.16], .07), 0x6a3020)
+        put('steel', new T.TorusGeometry(.3, .07, 8, 20).rotateY(Math.PI/2).translate(x, HIGH + .1, .04), 0xb0a48c)
+        for (let y = .6; y < HIGH; y += .9) put('steel', box(.3, .07, .3, x, y, -.12), 0x8a8274)
+      }
+      put('paint', box(OUT*2 + .4, .24, .24, 0, HIGH + .5, -.16), 0x8a3a22)
+    })
+    const sill = new T.Group()
+    sill.position.set(FOOT[0], 0, FOOT[2])
+    sill.rotation.y = yaw
+    whole.add(sill)
+    body(sill, 'gangway sill', put => {
+      put('steel', box(W + .5, .03, .9, 0, .015, .15), 0x4a463e)
+      for (let i = 0; i < 12; i++) put('paint', box((W + .5)/12, .012, .16, -W/2 - .25 + (i + .5)*(W + .5)/12, .037, .52), i % 2 ? 0x1a1610 : 0xe0a420)
+    })
+
+    // Two chains from the wheels to the free end, paid out as it sinks.
+    const LINKS = 84
+    const chains = new T.InstancedMesh(new T.TorusGeometry(.085, .027, 5, 10).scale(.72, 1.28, 1), new T.MeshStandardMaterial({ color: 0x9a9284, roughness: .42, metalness: .75 }), LINKS*2)
+    chains.name = 'gangway chains'
+    chains.frustumCulled = false
+    chains.userData.skipDeckReflection = true
+    whole.add(chains)
+    const link = new T.Object3D(), from = new T.Vector3(), to = new T.Vector3(), way = new T.Vector3(), at = new T.Vector3()
+    const spin = new T.Quaternion()
+    let angle = up
+    const set = (a, sag = .2, time = 0) => {
+      angle = a
+      leaf.rotation.x = -a
+      const flat = Math.cos(a)*(L - .14), high = hy + Math.sin(a)*(L - .14) + .12
+      let n = 0
+      for (const s of [-OUT, OUT]) {
+        from.set(hx + side[0]*s, hy + HIGH + .1, hz + side[1]*s)
+        to.set(hx + along[0]*flat + side[0]*s*(W/2 + .12)/OUT, high, hz + along[1]*flat + side[1]*s*(W/2 + .12)/OUT)
+        way.copy(to).sub(from).normalize()
+        for (let i = 0; i < LINKS; i++, n++) {
+          const u = (i + .5)/LINKS
+          at.copy(from).lerp(to, u)
+          at.y -= Math.sin(u*Math.PI)*sag
+          at.x += Math.sin(u*9 + time*31)*Math.sin(u*Math.PI)*sag*.12
+          link.position.copy(at)
+          link.quaternion.setFromUnitVectors(up3, way).multiply(spin.setFromAxisAngle(up3, i % 2 ? Math.PI/2 : 0))
+          link.updateMatrix()
+          chains.setMatrixAt(n, link.matrix)
+        }
+      }
+      chains.instanceMatrix.needsUpdate = true
+    }
+    set(up)
+
+    // Sparks: short hot slivers that fall.
+    const SPARKS = 90
+    const hot = new T.InstancedMesh(new T.BoxGeometry(.018, .018, .16), new T.MeshBasicMaterial({ color: new T.Color(7, 3.2, .9), fog: false }), SPARKS)
+    hot.name = 'gangway sparks'
+    hot.frustumCulled = false
+    hot.userData.skipDeckReflection = true
+    whole.add(hot)
+    const bits = Array.from({ length: SPARKS }, () => ({ p: new T.Vector3(), v: new T.Vector3(), life: 0 }))
+    const ahead = new T.Vector3(0, 0, 1), none = new T.Matrix4().makeScale(0, 0, 0)
+    for (let i = 0; i < SPARKS; i++) hot.setMatrixAt(i, none)
+    let nextBit = 0, seed = 7
+    const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0)/4294967296
+    gangStep = dt => {
+      let moved = false
+      for (const [i, b] of bits.entries()) {
+        if (b.life <= 0) continue
+        moved = true
+        if ((b.life -= dt) <= 0) { hot.setMatrixAt(i, none); continue }
+        b.v.y -= 7*dt
+        b.p.addScaledVector(b.v, dt)
+        link.position.copy(b.p)
+        link.quaternion.setFromUnitVectors(ahead, way.copy(b.v).normalize())
+        link.scale.setScalar(Math.min(1, b.life*3))
+        link.updateMatrix()
+        link.scale.setScalar(1)
+        hot.setMatrixAt(i, link.matrix)
+      }
+      if (moved) hot.instanceMatrix.needsUpdate = true
+    }
+    whole.userData.gangway = {
+      set,
+      /** n sparks at a place: 'hinge', 'wheel' or 'lip', left or right chosen by chance. */
+      spark(where, n = 1, force = 1) {
+        for (let i = 0; i < n; i++) {
+          const b = bits[nextBit = (nextBit + 1) % SPARKS], s = (r() < .5 ? -1 : 1)*(where === 'lip' ? r()*W/2 : OUT)
+          const out = where === 'lip' ? Math.cos(angle)*L : 0, y = where === 'lip' ? hy + Math.sin(angle)*L : where === 'wheel' ? hy + HIGH + .1 : hy
+          b.p.set(hx + along[0]*out + side[0]*s, y, hz + along[1]*out + side[1]*s)
+          b.v.set((r() - .5)*3 + along[0]*1.4, (r()*2.4 - .4)*force, (r() - .5)*3 + along[1]*1.4)
+          b.life = .35 + r()*.6
+        }
+      },
+    }
+  }
+
   let here = 0, next = 1, asked = -1, thrown = false, struck = 0, which = 0, thunder = -1, stopWas = -1
   const sky = () => {
     let top = root
@@ -741,6 +925,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     },
     frame(dt, time, state) {
       here += dt
+      gangStep?.(dt)
       const end = ending('port-meridian', dt)
       sendoff.update(end)
       lamps_.update(end)

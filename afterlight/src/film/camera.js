@@ -27,7 +27,7 @@ const SIGNATURE = {
 };
 // The tight close-up, kept for the strongest lines only. false puts them back on the normal close-up.
 const TIGHT = false; // never fov 10 held on a face (facetest/FRAMING.md)
-const STRONG = ['wake:2', 'home:1', 'little:2', 'advance-tag:0', 'spire-needle:0'];
+const STRONG = ['wake:2', 'home:1', 'little:1', 'advance-tag:0', 'spire-needle:0'];
 // His wife's memory of the kitchen by day, through her own eyes.
 const hand = (from, to, at, fov) => ({from:{p:from, at}, to:{p:to, at}, fov, secs:9});
 const MEMORY = {...hand([.1, 1.55, .72], [0, 1.5, .3], [-.3, 1.1, -1.2], 46), lantern:true};

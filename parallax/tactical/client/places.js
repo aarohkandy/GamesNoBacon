@@ -6,6 +6,7 @@
 // Optional extras the director may use: `card` (title card before the place loads),
 // `choice` (after the last stop: Osei, and light given or not),
 // `calm` on a stop (crew stops by itself after that many seconds and only watches).
+import { GANGWAY } from './places-art/port-meridian.js'
 
 const at = (x, z) => ({ x, z })
 const say = (who, text) => ({ who, text })
@@ -158,6 +159,8 @@ const WAYS = {
   'relay-club': { stops: [1, 2], from: at(19.3, 12.5), say: 0, fight: { 2: [] } },
   // Wind her.
   turbine: { stops: [2], from: at(-28.5, -4.7), say: 0 },
+  // One thing to do: push the gangway down (plays/gangway.js). Nobody to fight here.
+  ...(GANGWAY && { 'port-meridian': { stops: [0] } }),
 }
 for (const place of PLACES) place.way = WAYS[place.id]
 

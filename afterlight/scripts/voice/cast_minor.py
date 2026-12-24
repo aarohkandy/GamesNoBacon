@@ -15,7 +15,7 @@ MINOR = {
  'Night clerk': ("Man, 45, English. Precise, thin tenor, a careful official who has been up all night.", "If you would just sign here, and here, and once more at the bottom. I'm afraid the form has three copies."),
  'Nurse': ("Woman, 29, northern English. Quick, capable, warm mezzo.", "Right, you take that end and I'll take this one. On three. Don't look at the water, look at me."),
  'Pilot station': ("Man, 40, English. Flat calm radio voice of a harbour pilot.", "Pilot station to all boats. Visibility is poor at the bridge. Come in one at a time and keep talking."),
- 'Market porter': ("Man, 35, broad northern English. Loud, blunt, good humoured market worker.", "Mind your backs, coming through. That crate's heavier than it looks and I'm not stopping twice."),
+ 'Bram, market porter': ("Man, 35, broad northern English. Loud, blunt, good humoured market worker.", "Mind your backs, coming through. That crate's heavier than it looks and I'm not stopping twice."),
  'Gatekeeper': ("Man, 65, northern English. Deep gruff bass, slow, weathered.", "This wheel was stiff when I started and it's stiffer now. You put your weight on it and you don't let go."),
  'Magistrate': ("Man, 70, received pronunciation. Dry, thin, exacting old judge.", "The court has read your submission with some care. It does not, I am bound to say, improve on a second reading."),
  'Hill keeper': ("Man, 50, refined English. Polite, fussy, guarded keeper of a rich estate.", "I'm sorry, miss, but there are procedures. The residents would be most upset to find anyone on the lawns."),

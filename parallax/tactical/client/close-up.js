@@ -14,7 +14,7 @@ const ease = (t, a = 0, b = 1) => smoothstep(clamp((t - a) / (b - a), 0, 1), 0, 
 // Where their hands meet, and the line from Iri to her mum: nearly across the view, mum a little nearer to us.
 export const MEET = new THREE.Vector3(1.5, 1.1, -.1)
 const ALONG = new THREE.Vector3(.62, 0, .78).normalize()
-const IRI = MEET.clone().addScaledVector(ALONG, -.37).setY(0)
+const IRI = MEET.clone().addScaledVector(ALONG, -.43).setY(0) // far enough that her forearms clear her coat
 const MUM = MEET.clone().addScaledVector(ALONG, .37).setY(0)
 const FROM = MUM.clone().add(new THREE.Vector3(1.15, 0, .5))
 const OUT = Math.atan2(.75, -.66) // the way to the sunrise
@@ -49,6 +49,7 @@ function line() {
 }
 
 export const LINE_AT = 4.6
+const ELBOW = .8 // radians
 
 // A soft puff of breath in the cold.
 function puffTexture() {
@@ -143,6 +144,25 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
   }
   const toMum = new THREE.Vector3().crossVectors(UP, ALONG), toIri = toMum.clone().negate()
 
+  // The rig's elbows hang close, so hands held before her chest put a forearm inside her coat and the sleeve ended at
+  // the elbow. Each elbow is swung out about the line from shoulder to wrist: the hand stays where it was.
+  const shoulder = new THREE.Vector3(), elbow = new THREE.Vector3(), wrist = new THREE.Vector3(), axis = new THREE.Vector3()
+  const outward = new THREE.Vector3(), held_ = new THREE.Quaternion()
+  function elbowOut(p, side_, angle) {
+    const s = side_ === 'left' ? 'L ' : 'R ', fore = p.bones['Bip01 ' + s + 'Forearm'], palm = p.bones['Bip01 ' + s + 'Hand']
+    p.bones['Bip01 ' + s + 'UpperArm'].getWorldPosition(shoulder)
+    fore.getWorldPosition(elbow)
+    palm.getWorldPosition(wrist)
+    palm.getWorldQuaternion(held_)
+    axis.subVectors(wrist, shoulder).normalize()
+    outward.copy(side).multiplyScalar(side_ === 'left' ? 1 : -1)
+    elbow.sub(shoulder)
+    lean(p, s + 'UpperArm', axis, angle * Math.sign(outward.dot(wrist.crossVectors(axis, elbow))))
+    palm.parent.getWorldQuaternion(parentTurn)
+    palm.quaternion.copy(parentTurn.invert().multiply(held_))
+    palm.updateWorldMatrix(false, true)
+  }
+
   let clock = 0, done = new Set()
   const once = (name, when, fn) => { if (clock >= when && !done.has(name)) { done.add(name); fn() } }
 
@@ -185,6 +205,7 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
     }
 
     for (const p of people) p.update(dt)
+    for (const hand of ['left', 'right']) elbowOut(iri, hand, ELBOW * ease(t, 3.2, 4.2))
     // Foreheads nearly touching over their hands.
     const close = ease(t, 12.6, 15.2)
     const bow = ease(t, 7.4, 9) * (1 - ease(t, 10.4, 11.2)) * .13

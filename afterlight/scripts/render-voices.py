@@ -35,7 +35,7 @@ CAST = {
     'Clerk': ('af_amber', 'af_quartz', .27, 1.026),
     'Nurse': ('af_amber', 'af_mica', .37, .971),
     'Pilot station': ('am_slate', 'am_granite', .18, 1.057),
-    'Market porter': ('am_ash', 'am_granite', .36, .978),
+    'Bram, market porter': ('am_ash', 'am_granite', .36, .978),
     'Gatekeeper': ('am_granite', 'am_slate', .27, 1.024),
     'Magistrate': ('am_granite', 'am_ash', .44, .941),
     'Hill keeper': ('af_mica', 'am_slate', .18, .949),

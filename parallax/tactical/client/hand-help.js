@@ -42,6 +42,10 @@ export const ACTS = {
   pilot: ['Hold your hand up to relight the foundry.', 'Keep clicking the lamp to relight the foundry.', 'throw', 'left click'],
   read: ['Hold your hand on the lamp for Neri.', 'Click the lamp so Neri can read.', 'throw', 'left click'],
   thrice: ['Hold your hand on the lamp to light it.', 'Click the lamp three times to light it.', 'throw', 'left click'],
+  band: ['Hold your hand on a player. Raise: louder.', 'Hold on a player. Move up: louder.', 'rest', 'left'],
+  // Port Meridian's gangway, and the line when nobody has pushed for a while
+  push: ['Push the gangway down with both palms.', 'Hold both buttons to push the gangway down.', 'push', 'left right'],
+  pushHelp: ['Show both palms flat and push them forward.', 'Keep the left and right buttons held down.', 'push', 'left right'],
   catch: ['Reach for her lamp before it breaks.', 'Click her lamp before it breaks.', 'rest', 'left'],
   lamps: ['Hold your hand on each lamp in turn.', 'Hold the button on each lamp in turn.', 'rest', 'left']
 }
@@ -78,6 +82,8 @@ export function picture(act, camera) {
   if (camera) {
     let inside = path(hand === 'fist' || hand === 'two' ? FIST : hand === 'palm' ? PALM : OPEN), box = '0 0 48 62'
     if (hand === 'block') inside = BLOCK, box = '0 0 90 62'
+    // two palms forward, pressing something down
+    if (hand === 'push') inside = `<path d="${PALM}"/><path d="${PALM}" transform="translate(90 0) scale(-1 1)"/><path d="M45 14v36M35 40l10 11 10-11" stroke-width="4"/>`, box = '0 0 90 62'
     if (hand === 'two') inside += `<g transform="translate(90 0) scale(-1 1)">${path(FIST)}</g>`, box = '0 0 90 62'
     if (hand === 'throw') inside = `<g transform="translate(0 8)">${inside}</g>` + path(RAYS), box = '0 0 48 70'
     // slowly: the fingers coming apart, drawn as three small steps beside the hand

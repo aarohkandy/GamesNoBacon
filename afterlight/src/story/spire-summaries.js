@@ -12,7 +12,7 @@ export const spireSummaries = {
   'spire-missing-bell': 'Mara tried to guide the crossing with too few boats. Eleven stuck in the mud, two rolled over, and survivors dug each other out.',
   'spire-chain': 'Mara raised the harbour chain. Every drifting boat was saved, but no ships could dock and the city faced a hungry winter.',
   'spire-salt': 'Mara flooded an empty market to drain twelve streets. Everyone lived, and the city lost its awnings and its winter food.',
-  'spire-aprons': 'Mara sent the sea through a full market. Twelve streets drained, and the porter and seven traders went out with the water.',
+  'spire-aprons': 'Mara sent the sea through a full market. Twelve streets drained, and Bram the porter and seven traders went out with the water.',
   'spire-paper': 'Mara gave up the records hall to drain her street. Every deed was lost, and neighbours swore one another’s homes back.',
   'spire-orchard': 'Sil made her boat into a bridge. Every patient walked across, her home became scrap, and her trees took root beside the ward.',
   'spire-eleven-yards': 'Mara asked for Sil’s boat before earning her trust. Sil kept her home, nine patients were lost, and she returned Mara’s things.',

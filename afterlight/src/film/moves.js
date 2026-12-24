@@ -37,7 +37,6 @@ const WHEEL_GLASS = () => move(still([1.1, 1.72, -4.1], [.3, 1.45, .4]), still([
 // the wheel under their hands; her mouth at the radio
 // The pump house: the wheel over a small dark back; his hand on her red iron; the telephone, lamp behind the ear.
 const PUMP_WHEEL = () => move(still([-.3, .7, 4.2], [0, 2, -4]), still([-.28, .72, 3.7], [0, 2, -4]), 40, 11, {through:true, turn:{teo:Math.PI}});
-const PUMP_HAND = () => move(still([-2.16, 1.42, .12], [-1.7, 1.17, -1.12]), still([-2.12, 1.4, .02], [-1.7, 1.17, -1.12]), 19, 9, {through:true});
 const TOWER = () => move(still([.55, 2.4, 2.1], [-.2, .5, -5]), still([.5, 2.34, 1.75], [-.2, .45, -5]), 46, 10, {through:true});
 // The wheelhouse (PLACES.md 5): backs, hands and profiles against the storm sky. beam = seconds until the
 // searchlight stands on beamAt. p, a drift to q, at, fov.
@@ -79,8 +78,7 @@ export const moves = {
   archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9)},
   wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 2:WH_MARA(3), choice:WH_HANDS(2)},
   'ferry-entry':{open:DECK_PAIR()},
-  little:{open:PUMP_WHEEL(), 0:PUMP_HAND(), 2:PUMP_HAND()},
-  truth:{0:PUMP_WHEEL()}, silence:{0:PUMP_WHEEL()}, 'pump-wheel':{open:PUMP_WHEEL()},
+  silence:{0:PUMP_WHEEL()}, 'pump-wheel':{open:PUMP_WHEEL()},
   // the wheelhouse; wick's first two lines are on the quay (above, merged)
   sealed:{0:WH_ENGINE(), 1:WHEEL_GLASS()},
   home:{0:WH_HANDS(1.5), 1:WHEEL_GLASS()},
@@ -120,7 +118,7 @@ export const about = {
   'spire-needle':{0:not('ines'), choice:'ines'},
   'spire-case':{1:not('ines')},
   'advance-tag':{2:not('ines')},
-  little:{2:'teo'},
+  little:{1:'teo'},
   'pump-breath':{1:not('teo'), 2:'teo', 3:not('teo'), choice:'teo'},
   'pump-blue':{0:'teo'},
 };

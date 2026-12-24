@@ -16,8 +16,8 @@ import { nodes } from '../story/index.js';
 const BEATS = {
   returns: {2: {seconds:3, knocks:3, flame:.2}},
   recording: {4: {seconds:4}},
-  little: {2: {seconds:3}},
-  truth: {1: {seconds:3, knocks:3}},
+  little: {1: {seconds:3}},
+  truth: {0: {seconds:3, knocks:3}},
   number: {1: {seconds:3}},
   name: {2: {seconds:3}},
   sealed: {1: {seconds:2.5}},

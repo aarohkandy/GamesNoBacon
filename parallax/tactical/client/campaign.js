@@ -29,7 +29,7 @@ const HITSTOP = .07, BREATH = .3, DEED_WAIT = 45
 const STUCK = 10
 // Osei's two lamps: how far to each side of straight ahead, how near your aim must be, when a throw starts to
 // count, and when he asks again. He never answers for you.
-const SIDE = 20 * Math.PI / 180, AIM = 13, READY = 3.5, REMIND = 20
+const SIDE = 20 * Math.PI / 180, AIM = 13, READY = 1.8, REMIND = 20
 // A camera hand answers by staying: this many seconds open on one lamp, the ring closing on it all the while.
 // (It cannot be taken back.)
 const OSEI_STAY = 2

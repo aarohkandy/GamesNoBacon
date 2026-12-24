@@ -3,6 +3,7 @@
 // a dead mirror ball turns the player's own light into a hundred moving spots over smoke, walls, ground
 // and people. Imports nothing from the game: everything comes through kit (ART-KIT.md).
 import { since } from './finale.js'
+import { build as buildBand, spot as bandSpot } from '../band-stage.js'
 
 const COBALT = 0x7c9cff, GOLD = 0xffc65a, CLUB_WHITE = 0xffe2b0
 
@@ -640,6 +641,11 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     stall.add(piece)
   }
 
+  // The band on the forecourt (plays/band.js): its players, lanterns, dancers and the doors behind them.
+  const band = buildBand(T, dance, lit)
+  /** @type {any[]} */
+  const leaves = []
+
   // ---- The club's front, behind the man ----
   const front = pile()
   let timber
@@ -651,13 +657,18 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     slab(31.15, 3.38, 6.95, 3.55, .55, .45, 0x241a20)
     slab(31.15, 3.7, 6.85, 3.8, .09, .7, 0x3a2a30)
     // Both leaves swung out, panelled, with brass rails.
+    // (each on its hinge, ajar until the band plays)
     for (const [hinge, side] of [[29.72, 1], [32.58, -1]]) {
-      const m = new T.Matrix4().makeRotationY(side*1.15).setPosition(hinge, 0, 6.8)
-      const leaf = (x, y, z, w, h, d, tint) => front.put(new T.BoxGeometry(w, h, d).translate(side*x, y, z).applyMatrix4(m), tint)
+      const panels = pile()
+      const leaf = (x, y, z, w, h, d, tint) => panels.put(new T.BoxGeometry(w, h, d).translate(side*x, y, z), tint)
       leaf(.66, 1.52, 0, 1.3, 3.0, .08, 0x3a1218)
       for (const [y, h] of [[.55, .7], [1.62, 1.05], [2.62, .55]]) leaf(.66, y, -.05, 1.0, h, .03, 0x4a1a20)
       leaf(.66, 1.05, -.085, 1.14, .05, .05, 0x9a7a3a)
       leaf(1.18, 1.4, -.09, .05, .4, .06, 0x9a7a3a)
+      const door = mesh(dance, panels.done(), painted(.55, /** @type {any} */ (grain)))
+      door.position.set(hinge, 0, 6.8)
+      door.rotation.y = side*.14
+      leaves.push([door, side])
     }
     // Speaker stacks either side, cones and dust caps and corner irons.
     for (const x of [29.3, 33.0]) {
@@ -697,7 +708,9 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     dot('CLUB', 30.3)
     timber = grain
     // Dark red inside: a heavy curtain the red lamp shows through.
-    dance.add(cloth({ at: [31.15, 3.15, 7.55], width: 3.2, height: 3.15, yaw: Math.PI, colour: 0x6a0c18, folds: .14, sway: .02, sag: .01, through: .8 }))
+    const curtain = cloth({ at: [31.15, 3.15, 7.55], width: 3.2, height: 3.15, yaw: Math.PI, colour: 0x6a0c18, folds: .14, sway: .02, sag: .01, through: .8 })
+    dance.add(curtain)
+    band.doors(leaves, curtain)
   }
 
   // ---- The mirror ball ----
@@ -850,15 +863,17 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   const tint = (i, r, g, bl) => { for (let k = 0; k < 4; k++) sc.set([r, g, bl], i*12 + k*3) }
   const facetColours = mirror.geometry.attributes.color.array
 
-  let energy = 0, flash = 0, turn = 0
+  let energy = 0, flash = 0, turn = 0, playing = { party: 0, beat: 0, loud: 0 }
   function mirrorBall(dt, time, state) {
     const near = Math.max(0, Math.min(1, (16 - state.burst.at.distanceTo(centre))/6))
     const struck = state.burst.k*near
     // Any light near enough fills it; it lets go slowly. flash is the white moment itself.
     // The ending (finale.js): the ball takes everything, spins up and fills the yard with four colours.
-    const end = since('relay-club', dt), rise = Math.min(1, end/2.6)
-    energy = Math.max(struck > .12 ? 1 : struck, energy*Math.exp(-dt/4), state.woken ? .34 : 0, rise)
-    flash = Math.max(Math.min(1, struck*2), flash*Math.exp(-dt/.7), end ? .6*Math.max(0, Math.sin(end*13))**8*rise : 0)
+    const end = since('relay-club', dt), rise = Math.max(Math.min(1, end/2.6), .8*playing.party)
+    energy = Math.max(struck > .12 ? 1 : struck, energy*Math.exp(-dt/4), state.woken ? .34 : 0, rise, .7*playing.loud)
+    flash = Math.max(Math.min(1, struck*2), flash*Math.exp(-dt/.7), end ? .6*Math.max(0, Math.sin(end*13))**8*rise : 0,
+      // once all four play, a flash on every beat
+      .3*playing.party*Math.exp(-5*(playing.beat % 1)))
     // Still until somebody gives it light, then it turns, and keeps turning a while.
     turn += dt*(.035 + .3*energy + .5*rise)
     // From the market side nothing of the club is drawn: no rays, no mirrors to work out.
@@ -891,7 +906,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       const gain = k*(1.1 - Math.min(.6, hit.t*.045))
       // White-gold, a few turned amber or rose by their own mirror.
       if (rise > 0 && (i*7 + Math.floor(end*3)) % 8 < rise*8) {
-        const [cr, cg, cb] = PARTY[i % 4], loud = gain*(1 + 1.6*rise)
+        const [cr, cg, cb] = PARTY[(i + Math.floor(playing.beat)) % 4], loud = gain*(1 + 1.6*rise)
         tint(i, loud*cr, loud*cg, loud*cb)
       } else tint(i, gain*1.15, gain*(r.heat > .85 ? .45 : .72), gain*(r.heat > .93 ? .65 : .27))
     }
@@ -973,7 +988,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       shown = place
       stall.visible = dance.visible = place === 'relay-club'
       // The night is new again the next time you come.
-      if (place && place !== 'relay-club') river.reset()
+      if (place && place !== 'relay-club') river.reset(), bandSpot.reset()
     },
     frame(dt, time, state) {
       if (shown !== 'relay-club') return
@@ -985,7 +1000,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       umbrella.rotation.set(1.9 + .09*Math.sin(time*1.7), .6, .25*Math.sin(time*1.1) + .1*state.wind)
       streaks.offset.y = (time*2.4) % 1
       streaks.updateMatrix()
-      if (dance.visible) billow(time, state.eye)
+      if (dance.visible) billow(time, state.eye), playing = band.frame(dt, time)
       mirrorBall(dt, time, state)
     },
   }

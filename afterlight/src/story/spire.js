@@ -125,11 +125,11 @@ export const spire = [
       ? 'You missed the roll call. Fine. Listen to us instead.'
       : nurseAboard(s) ? 'Nurse has her hand on my shoulder, talking me down the long channel.' : 'The lad’s giving me headings in inches. I could kiss him.', s => s.flags.spirePatch === 'calls' ? 'spire' : 'ferry'],
     ['Pilot station', 'Nothing. Every light on the crossing just went out.'],
-    ['Market porter', 'Tide’s backing up behind the market shutters.', 'market'],
+    ['Bram, market porter', 'Tide’s backing up behind the market shutters.', 'market'],
     ['Sil', 'Mara. There’s people on the hospital stairs. More every time I look.', 'spire-stairs'],
   ], [
     wire('channel', 'Mark a way across the bay', 'bells', { ...caller('Sil, on the bay', 'sil', 0), hint: 'Boats need a way across in the dark.' }),
-    wire('market', 'Get the water out of the streets', 'shutters', { ...caller('The market porter', 'porter', 2), hint: 'Open the market shutters to the tide.' }),
+    wire('market', 'Get the water out of the streets', 'shutters', { ...caller('Bram, market porter', 'porter', 2), hint: 'Open the market shutters to the tide.' }),
     wire('stairs', 'Bring the patients down', 'bridge', { ...caller('The hospital stairs', 'sil', 3), hint: 'Get the ward off the hospital stairs.' }),
   ], { patch: true, stage: [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
@@ -223,7 +223,7 @@ export const spire = [
   }),
 
   decision('shutters', 'The arcade', '01:54', 'market', 'storm', [
-    ['Market porter', 'Lift both shutters and the tide goes through the arcade to the salt pans.'],
+    ['Bram, market porter', 'Lift both shutters and the tide goes through the arcade to the salt pans.'],
     ['Voss', 'Or open the records hall. Your office. Every deed on your street is in it.', 'vault'],
   ], [
     ...split('arcade', 'Send the water through the market', s => s.flags.evacuated, 'salt', 'aprons', 'The arcade fills to the roof.'),
@@ -473,8 +473,8 @@ export const spire = [
 
   // The market
   end('salt', 'A white line on the tile', 'Night market', '07:10', 'market', 'dawn', [
-    ['Market porter', 'Out on the pans it went. Twelve streets dry, and the hill.'],
-    ['Market porter', 'Every awning gone. Here’s the front key. I’m off to bed.', 'dawn'],
+    ['Bram, market porter', 'Out on the pans it went. Twelve streets dry, and the hill.'],
+    ['Bram, market porter', 'Every awning gone. Here’s the front key. I’m off to bed.', 'dawn'],
     ['Sil', 'Start at the high end, love. Or you’ll be here forever.', 'sil'],
   ], {
     writing: ['WHITE SALT LINE along the tiles'],
@@ -486,15 +486,15 @@ export const spire = [
   }),
 
   end('aprons', 'Blue aprons', 'Old salt pans', '06:55', 'grief', 'grief', [
-    ['Trader', 'Twelve streets drained, hill’s dry. The porter and seven of us went under.'],
+    ['Trader', 'Twelve streets drained, hill’s dry. Bram and seven of us went under.'],
     ['Trader', 'Now go and tell the other families. Then come back and do the rest with me.'],
     ['Mara', 'I’m going.'],
   ], {
     writing: ['LIST OF NAMES, two crossed out'],
     stage: [
       'open | insert:arcade | people climb the stalls; then the shutters are gone',
-      '0 | two:trader:mara | trader: hold-list-in-blue-apron, grief, >mara ; mara: cover-mouth, grief, >trader',
-      '1 | two:trader:mara | trader: offer-the-list, warm, >mara ; mara: take-envelope, grief, >trader',
+      '0 | cu:trader | trader: hold-list-in-blue-apron, fear, >mara ; mara: cover-mouth, grief, >trader',
+      '1 | medium:trader | trader: offer-the-list, grief, >mara ; mara: take-envelope, grief, >trader',
       '2 | wide:pans | mara: walk-toward-houses, grief, >houses ; trader: sit-down-on-crate, tired, >mara',
     ],
   }),

@@ -2,8 +2,7 @@
 // camera positions. The same performance is never flipped for a reverse shot.
 // For a voice on the phone, show the person at their own end of the wire.
 export const coverage = {
-  little: {1:'mara-phone'},
-  truth: {1:'mara-phone'},
+  truth: {0:'mara-phone'},
   silence: {0:'teo-phone'},
   rent: {0:'ines-office'},
   name: {0:'ines-office',1:'mara-office'},

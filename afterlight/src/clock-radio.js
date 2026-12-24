@@ -9,7 +9,7 @@ export const radioLines = [
   [40, 60, 'Gatekeeper', 'I can feel the sea on the other side of this wheel. Who’s giving the orders tonight?'],
   [40, 60, 'Pilot station', 'The crossing’s full of little boats, going round by the sound of engines.', 'spire-bells'],
   [40, 60, 'Bridge watchman', 'Two boats tore loose. There’s a hole in the bridge and people are jumping.'],
-  [25, 60, 'Market porter', 'Tide’s backing up behind the market shutters.', 'spire-calls'],
+  [25, 60, 'Bram, market porter', 'Tide’s backing up behind the market shutters.', 'spire-calls'],
   [25, 55, 'Nurse', 'Thirty on the fever ward. Every bed’s on wheels. I know the way.', 'spire-jack'],
   [0, 55, 'Hospital porter', 'The lift’s stuck between floors. I’ve got twelve beds up here. Can you get underneath us?'],
   [0, 40, 'Nurse', 'There’s a whole ward up there. If I can just get to them before the stairs go.'],

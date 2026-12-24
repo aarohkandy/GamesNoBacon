@@ -447,6 +447,9 @@ export default async function sump(kit) {
   // ---------- what a shot or a story piece may change (round2/leads/afterlight/places/HOOKS.md) ----------
   let port = 0, held = null, node = '', since = null, rate = SPEED, goal = SPEED, angle = 0, night = true, graded = false;
   const nearHome = near.light.position.clone();
+  // The dial climbs while Teo talks, in lb: [at the start, what it makes for] by scene and line; red from 76.
+  const PRESSURE = { little: [[42, 68], [68, 84]], truth: [[84, 92]], silence: [[84, 90], [90, 96]] };
+  let line = 0, psi = 69;
   const apply = metres => {
     const y = WATER + Math.max(0, Math.min(.9, metres)) * RISE;
     water.position.y = mirror.height = falling.level.value = y;
@@ -512,11 +515,16 @@ export default async function sump(kit) {
     },
     write(entries, current) {
       stage.write(entries, current);
-      if ((current?.id ?? '') !== node) { node = current?.id ?? ''; held = since = null; goal = SPEED; apply(port); }
+      if ((current?.id ?? '') !== node) { node = current?.id ?? ''; held = since = null; goal = SPEED; line = 0; psi = PRESSURE[node]?.[0][0] ?? 69; apply(port); }
       grade();
     },
     choose: staged.choose,
     clock: staged.setClock,
+    /** the camera for a note of Teo's talk (sump-stage.js); the note's line also drives the dial */
+    view(beat) {
+      if (typeof beat?.when === 'number') line = beat.when;
+      return staged.view(beat, node);
+    },
     tick(t, dt = .016, camera) {
       rate += (goal - rate) * Math.min(1, dt * 1.6);
       angle -= rate * dt;
@@ -530,7 +538,10 @@ export default async function sump(kit) {
         since ??= t;
         apply(Math.max(port, Math.min(STEP_AT[3], port + (t - since) * .006)));
       }
-      needle.rotation.z = -.9 + .05 * Math.sin(t * 1.3) + .018 * Math.sin(t * 8.1);
+      const to = PRESSURE[node]?.[Math.min(line, PRESSURE[node].length - 1)][1];
+      // five pounds a second to the line's mark, then it goes on creeping: never at rest while they talk
+      if (to) psi = Math.min(97, psi + dt * (psi < to ? 5 : .3));
+      needle.rotation.z = (.75 - psi * .015) * PI + .05 * Math.sin(t * 1.3) + .018 * Math.sin(t * 8.1);
       staged.tick(t, needle);
       stage.tick(dt, camera);
     },

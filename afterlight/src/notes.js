@@ -63,7 +63,7 @@ function profiles(entries, state) {
   });
   if (reached('little')) cast.push({
     key: 'teo', name: 'Teo Venn', role: 'My little brother', caption: 'Pump house',
-    bio: reached('truth', 2) ? 'We had seven years on opposite sides of the same wall. Neither of us thought to knock.'
+    bio: reached('truth') ? 'We had seven years on opposite sides of the same wall. Neither of us thought to knock.'
       : 'He was eighteen when we lost Mum. We agreed we’d listen to her light together.',
     note: flags.teoCarries === true ? 'I put her light in his hands. He’s carried enough of the rest by himself.'
       : flags.teoCarries === false ? 'I kept her close. I’m still making decisions for both of us.'
