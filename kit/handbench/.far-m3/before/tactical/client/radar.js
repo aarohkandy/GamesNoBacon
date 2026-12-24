@@ -1,0 +1,353 @@
+import { powerSites } from '../shared/power.js'
+import { extensions } from '../shared/extensions.js'
+import { boxes, bounds, sites, mapId, isShutterOpen, relayShutter } from '../shared/arena.js'
+import { eyeHeight, visible } from '../shared/physics.js'
+
+const ink = '#10191d'
+const bone = '#f8f6e8'
+const accent = '#dfff45'
+const colors = { a: '#ff864f', b: '#49d8d6' }
+const size = 360
+const margin = 18
+const span = size - margin * 2
+const scale = span / Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+const mapX = x => size / 2 + (x - (bounds.minX + bounds.maxX) / 2) * scale
+const mapZ = z => size / 2 + (z - (bounds.minZ + bounds.maxZ) / 2) * scale
+const tau = Math.PI * 2
+const memory = 1.25
+
+function circle(ctx, x, y, r) {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, tau)
+}
+
+function paintMap(canvas) {
+  const floor = canvas.ownerDocument.createElement('canvas')
+  floor.width = floor.height = size
+  const ctx = floor.getContext('2d')
+  ctx.fillStyle = 'rgba(10, 20, 24, 0.90)'
+  ctx.fillRect(0, 0, size, size)
+  ctx.fillStyle = 'rgba(90, 110, 114, 0.72)'
+  ctx.fillRect(margin, margin, span, span)
+  ctx.strokeStyle = '#d6f0ec24'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  for (let i = 1; i < 6; i++) {
+    const mark = margin + i * span / 6 + 0.5
+    ctx.moveTo(mark, margin)
+    ctx.lineTo(mark, size - margin)
+    ctx.moveTo(margin, mark)
+    ctx.lineTo(size - margin, mark)
+  }
+  ctx.stroke()
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(margin, margin, span, span)
+  ctx.clip()
+  for (const b of boxes) {
+    const x = mapX(b.x - b.w / 2)
+    const y = mapZ(b.z - b.d / 2)
+    const w = b.w * scale
+    const h = b.d * scale
+    if (b.y > 1.55) {
+      // Overhead passages should still read as walkable.
+      ctx.setLineDash([3, 3])
+      ctx.strokeStyle = '#e0ece35c'
+      ctx.strokeRect(x, y, w, h)
+      ctx.setLineDash([])
+      continue
+    }
+    ctx.fillStyle = b.h < 1.55 ? '#344348' : '#18272d'
+    ctx.fillRect(x, y, w, h)
+    ctx.strokeStyle = b.h < 1.55 ? '#a8b8b254' : '#d0e0d983'
+    ctx.lineWidth = 1.35
+    ctx.strokeRect(x, y, w, h)
+  }
+  paintUpperDeck(ctx,mapId)
+  for (const site of sites) {
+    const x = mapX(site.x)
+    const y = mapZ(site.z)
+    circle(ctx, x, y, site.r * scale)
+    ctx.fillStyle = '#dfff4535'
+    ctx.fill()
+    ctx.strokeStyle = '#dfff45c9'
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  ctx.strokeStyle = '#dbe9e47a'
+  ctx.strokeRect(margin + 0.5, margin + 0.5, span - 1, span - 1)
+  ctx.fillStyle = '#c3cfca'
+  for (let i = 0; i <= 6; i++) {
+    const pos = margin + i * span / 6
+    ctx.fillRect(10, pos - 1, 5, 2)
+    ctx.fillRect(size - 15, pos - 1, 5, 2)
+    if (i !== 3) ctx.fillRect(pos - 1, 10, 2, 5)
+    ctx.fillRect(pos - 1, size - 15, 2, 5)
+  }
+  ctx.textAlign = 'center'
+  ctx.fillStyle = bone
+  ctx.font = 'bold 15px sans-serif'
+  ctx.fillText('N', size / 2, 14)
+  return floor
+}
+
+// The map is drawn once, so the treads and balcony edges do not cost a
+// geometry pass each frame. The ground route remains visible through the fill.
+export function paintUpperDeck(ctx,arena){
+  let step=0
+  ctx.save()
+  for(const b of extensions[arena]){
+    const x=mapX(b.x-b.w/2),y=mapZ(b.z-b.d/2)
+    if(b.role==='deck'){
+      ctx.fillStyle='#51cbda59'
+      ctx.fillRect(x,y,b.w*scale,b.d*scale)
+      ctx.strokeStyle='#95eced'
+      ctx.lineWidth=1.6
+      ctx.strokeRect(x,y,b.w*scale,b.d*scale)
+    }else if(b.step){
+      ctx.fillStyle=step++%2===0?'#b0f1f2':'#2e7782'
+      ctx.fillRect(x,y,b.w*scale,b.d*scale+.35)
+    }
+  }
+  ctx.restore()
+}
+
+function eye(p) {
+  return (p.y ?? 0) + eyeHeight(p)
+}
+
+function spotted(observer, target) {
+  const dx = target.x - observer.x
+  const dz = target.z - observer.z
+  const distance = Math.hypot(dx, dz)
+  const dot = -Math.sin(observer.yaw) * dx - Math.cos(observer.yaw) * dz
+  if (dot < distance * Math.cos(Math.PI / 4)) return false
+  const from = eye(observer)
+  const to = eye(target)
+  if (Math.abs(Math.atan2(to - from, distance) - observer.pitch) > 0.61) return false
+  return visible(observer.x, observer.z, target.x, target.z, from, to)
+}
+
+function drawHeading(ctx, p) {
+  ctx.save()
+  ctx.translate(mapX(p.x), mapZ(p.z))
+  ctx.rotate(-p.yaw)
+  const light = ctx.createRadialGradient(0, 0, 5, 0, 0, 76)
+  light.addColorStop(0, '#dfff4580')
+  light.addColorStop(1, '#dfff4500')
+  ctx.fillStyle = light
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.arc(0, 0, 76, -Math.PI * 0.75, -Math.PI * 0.25)
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawPlayer(ctx, p, self, time) {
+  ctx.save()
+  ctx.translate(mapX(p.x), mapZ(p.z))
+  ctx.rotate(-p.yaw)
+  ctx.strokeStyle = ink
+  ctx.lineJoin = 'round'
+  if (self) {
+    ctx.beginPath()
+    ctx.moveTo(0, -14)
+    ctx.lineTo(10, 10)
+    ctx.lineTo(0, 6)
+    ctx.lineTo(-10, 10)
+    ctx.closePath()
+    ctx.lineWidth = 5
+    ctx.fillStyle = accent
+  } else {
+    const age = time - p.lastShot
+    if (age >= 0 && age < 0.22) {
+      circle(ctx, 0, 0, 8 + age * 24)
+      ctx.lineWidth = 1.8
+      ctx.strokeStyle = colors[p.team]
+      ctx.stroke()
+      ctx.strokeStyle = ink
+    }
+    ctx.beginPath()
+    ctx.moveTo(0, -10)
+    ctx.lineTo(4, -4)
+    ctx.arc(0, 0, 5.5, -Math.PI / 4, Math.PI * 1.25)
+    ctx.closePath()
+    ctx.lineWidth = 3.5
+    ctx.fillStyle = colors[p.team]
+  }
+  ctx.stroke()
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawContact(ctx, contact, time) {
+  const age = time - contact.time
+  ctx.save()
+  ctx.translate(mapX(contact.x), mapZ(contact.z))
+  ctx.rotate(Math.PI / 4)
+  ctx.globalAlpha = Math.min(1, (memory - age) * 1.6)
+  ctx.lineWidth = 5
+  ctx.strokeStyle = ink
+  ctx.strokeRect(-5.5, -5.5, 11, 11)
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = colors[contact.team]
+  ctx.strokeRect(-5.5, -5.5, 11, 11)
+  if (age < 0.16) {
+    ctx.fillStyle = colors[contact.team]
+    ctx.fillRect(-5, -5, 10, 10)
+  }
+  ctx.restore()
+}
+
+function drawSites(ctx, device, time) {
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const site of sites) {
+    const linked = device?.site === site.id
+    const x = mapX(linked ? device.x : site.x)
+    const y = mapZ(linked ? device.z : site.z)
+    if (linked) {
+      const urgent = device.remaining < 8
+      const pulse = (time * (urgent ? 2.5 : 1.25)) % 1
+      ctx.lineWidth = 3
+      ctx.strokeStyle = bone
+      ctx.globalAlpha = 1 - pulse
+      circle(ctx, x, y, 16 + pulse * 20)
+      ctx.stroke()
+      ctx.globalAlpha = 1
+      ctx.fillStyle = urgent ? colors.a : bone
+      ctx.strokeStyle = ink
+      ctx.strokeRect(x - 13, y - 13, 26, 26)
+      ctx.fillRect(x - 13, y - 13, 26, 26)
+      ctx.fillStyle = ink
+      ctx.font = '900 22px sans-serif'
+    } else {
+      ctx.font = '900 26px sans-serif'
+      ctx.lineWidth = 5
+      ctx.strokeStyle = ink
+      ctx.strokeText(site.id, x, y + 1)
+      ctx.fillStyle = accent
+    }
+    ctx.fillText(site.id, x, y + 1)
+  }
+  ctx.restore()
+}
+
+// The static floor shows a sealed gate. Expose its true opening on the same
+// snapshot as collision and the 3D shutter, even after the reload field fades.
+export function drawPassage(ctx, arena, power) {
+  if (!isShutterOpen(arena,power)) return
+  const gate=relayShutter
+  const w=gate.w*scale, h=gate.d*scale
+  ctx.save()
+  ctx.translate(mapX(gate.x),mapZ(gate.z))
+  ctx.fillStyle='#674a69'
+  ctx.fillRect(-w/2-1,-h/2,w+2,h)
+  ctx.lineWidth=2.2
+  ctx.strokeStyle='#ffb7ed'
+  ctx.beginPath()
+  for (const sign of [-1,1]) {
+    ctx.moveTo(-w/2,sign*h/2)
+    ctx.lineTo(w/2,sign*h/2)
+    ctx.moveTo(sign*3,-3.5)
+    ctx.lineTo(sign*7,0)
+    ctx.lineTo(sign*3,3.5)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
+// Keep the public switch visible until spent, without disclosing its user.
+export function drawPower(ctx, arena, power) {
+  if (!power || (power.used && !power.active)) return
+  const site = powerSites[arena]
+  const glow = power.active ? '#adfef5' : '#ffe7a1'
+  ctx.save()
+  ctx.translate(mapX(site.x), mapZ(site.z))
+  if (power.active) {
+    circle(ctx, 0, 0, site.radius * scale)
+    ctx.fillStyle = '#66fdee42'
+    ctx.fill()
+    ctx.strokeStyle = glow
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+  circle(ctx, 0, 0, 10.5)
+  ctx.fillStyle = ink
+  ctx.fill()
+  ctx.strokeStyle = glow
+  ctx.lineWidth = 1.65
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(2, -8)
+  ctx.lineTo(-5, 1)
+  ctx.lineTo(-1, 1)
+  ctx.lineTo(-2, 8)
+  ctx.lineTo(5, -1)
+  ctx.lineTo(1, -1)
+  ctx.closePath()
+  ctx.fillStyle = glow
+  ctx.fill()
+  ctx.restore()
+}
+
+export function createRadar(canvas) {
+  const ctx = canvas.getContext('2d')
+  const floor = paintMap(canvas)
+  const contacts = new Map()
+  let lastScan = -Infinity
+  let round
+  let team
+  return function draw(game, view) {
+    const { time, players } = game
+    if (round !== game.round || team !== view.team || time < lastScan) {
+      contacts.clear()
+      lastScan = -Infinity
+      round = game.round
+      team = view.team
+    }
+    if (game.phase !== 'live') {
+      contacts.clear()
+    } else if (time - lastScan >= 0.09) {
+      // Freeze sightings at the last observed position, never the enemy's live position.
+      lastScan = time
+      const allies = players.filter(p => p.alive && p.team === team)
+      for (const p of players) {
+        if (!p.alive || p.team === team) {
+          contacts.delete(p.id)
+        } else if (!p.hidden && allies.some(ally => spotted(ally, p))) {
+          contacts.set(p.id, { x: p.x, z: p.z, team: p.team, time })
+        }
+      }
+    }
+
+    ctx.save()
+    ctx.setTransform(canvas.width / size, 0, 0, canvas.height / size, 0, 0)
+    ctx.clearRect(0, 0, size, size)
+    ctx.drawImage(floor, 0, 0)
+    drawPassage(ctx,mapId,game.power)
+    if (view.alive) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(margin, margin, span, span)
+      ctx.clip()
+      drawHeading(ctx, view)
+      ctx.restore()
+    }
+    drawPower(ctx, mapId, game.power)
+    drawSites(ctx, game.device, time)
+    for (const [id, contact] of contacts) {
+      if (time - contact.time >= memory) contacts.delete(id)
+      else drawContact(ctx, contact, time)
+    }
+    for (const p of players) {
+      if (p.alive && p.team === team && p.id !== view.id) drawPlayer(ctx, p, false, time)
+    }
+    if (view.alive) drawPlayer(ctx, view, true, time)
+    ctx.restore()
+  }
+}

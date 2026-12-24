@@ -6,6 +6,7 @@ D=/dev/shm/parallax-far
 PY=$HOME/gamesnobacon/handbench/venv/bin/python; [ -x $PY ] || PY=/dev/shm/parallax-hands/venv/bin/python
 [ "$POSTED" ] || $PY far.py post $D/hb
 names=$(cd $D/hb/videos && ls far-*.json | sed 's/\.json//')
+[ "$ONLY" ] && names=$(for n in $names; do case " $ONLY " in *" $n "*) echo $n;; esac; done)
 for L in ${APPS:-before now}; do
   V=$D/hb/videos; [ $L = before ] && V=$D/hb/videos-before
   rm -rf $D/far-$L

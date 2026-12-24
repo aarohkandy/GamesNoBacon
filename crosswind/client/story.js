@@ -103,7 +103,7 @@ export const MORNING = {
     { ...WIDE, from: [-1.5, 3.4, 13], to: [-1, 3.2, 10.5], at: [2.6, 3.4, -20] },
     { t: 5, from: [1.9, 1.5, 16.6], to: [1.4, 1.35, 17.6], at: [-1.2, .95, 21.8], fov: 48, sun: [8, 30, -20] },
     { t: 10, from: [2.2, 1.6, 6.6], to: [3.2, 1.5, 5.2], at: [9, 1.2, .2], fov: 44, sun: [-10, 34, 18] },
-    { t: 14.8, from: [-3.4, 1.8, 20.6], to: [-3.9, 2, 19.6], at: [-8.6, 3.6, 15.6], fov: 46, sun: [20, 30, 24] }
+    UP
   ],
   length: 24.6,
   // When each line of the letter appears, then the name under it. The recorded lines (sound plays
@@ -154,7 +154,10 @@ export const CAST = {
     { side: 'a', at: [-5.6, 9.4], yaw: 3.14, walk: [-5.4, 16.4, 2, 16], home: true },
     { side: 'b', at: [7.95, -.15], yaw: -1.57, work: true },
     { side: 'b', at: [6.6, 2.3], yaw: .6 },
-    { side: 'a', at: [-7.3, 15.3], yaw: 1.9, home: true }
+    // Then the men going in at the old rate, for the last picture (appear: not there before it).
+    { side: 'a', at: [1.2, 17.6], yaw: 0, walk: [1.2, 4, 14.8, 12], home: true, appear: 14.8 },
+    { side: 'a', at: [-.3, 16], yaw: 0, walk: [-.3, 3, 14.8, 12], home: true, appear: 14.8 },
+    { side: 'a', at: [-1.7, 18.4], yaw: 0, walk: [-1.7, 6, 14.8, 12], home: true, appear: 14.8 }
   ]
 }
 
@@ -277,7 +280,8 @@ function morningPose(m) {
 
 function people(m) {
   return CAST[m.verdict].map((c, i) => {
-    const p = m.players[i] ??= { id: 101 + i, name: '', team: c.side, gun: 'pulse', hp: 100, armor: 0, alive: true, grounded: true, reload: 0, lastShot: -9, pitch: 0 }
+    // Every fourth number: the others have habits of the minute before a round (crouching, blowing on hands).
+    const p = m.players[i] ??= { id: 101 + 4 * i, name: '', team: c.side, gun: 'pulse', hp: 100, armor: 0, alive: true, grounded: true, reload: 0, lastShot: -9, pitch: 0 }
     let [x, z] = c.at, vx = 0, vz = 0, yaw = c.yaw
     if (c.walk) {
       const [tx, tz, from, seconds] = c.walk, k = clamp((m.t - from) / seconds, 0, 1)
@@ -291,9 +295,10 @@ function people(m) {
     }
     if (c.ride) z += tramAt(m.t)
     return Object.assign(p, {
-      x, y: c.lift ?? 0, z, vx, vz, yaw, walk: true, crouch: !!c.crouch, interact: c.work ? .5 : 0,
-      // A man 'Going home' carries his gun at the ground; here it is put away altogether (after).
-      action: c.work ? '' : 'Going home'
+      x, y: c.appear > m.t ? -30 : c.lift ?? 0, z, vx, vz, yaw, walk: true, crouch: !!c.crouch, interact: c.work ? .5 : 0,
+      // 'Going home' is head down, looking at the road: only for those with nothing to cheer. Guns are put
+      // away altogether (after).
+      action: c.home ? 'Going home' : ''
     })
   })
 }
@@ -397,7 +402,7 @@ export const story = {
     const week = storage()
     storeSave(week, { ...loadSave(week), morning: true })
     const judged = verdict(save), won = judged !== 'lost'
-    run.morning = { t: 0, verdict: judged, won, settled: judged === 'settled', done, mask: (save.maskByMap?.storm || 0) & ~8,   // the avenue's fuses (bit 8) are back in by morning
+    run.morning = { t: 0, verdict: judged, won, settled: judged === 'settled', done, mask: (save.maskByMap?.storm || 0) & ~9,   // by morning the Corporation has shut its standpipe (1) and put back its fuses (8)
       lines: ending(save), players: [], typed: 0, shot: 0 }
     setNight('Morning')
     dress()
@@ -483,7 +488,7 @@ export const story = {
         hidden.add(gun)
       }
       if (c.home && !c.walk) bow(group)
-      const k = c.wave == null ? -1 : m.t - c.wave
+      const k = c.wave == null || m.t < c.wave ? -1 : (m.t - c.wave) % 6.5
       if (k > 0 && k < 3.4) raise(group, smooth(clamp(Math.min(k / .5, (3.4 - k) / .7), 0, 1)), .28 * Math.sin(k * 6))
     }
   },

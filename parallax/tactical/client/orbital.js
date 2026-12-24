@@ -70,6 +70,20 @@ function building(dock,b,id){
   core.box(0,h/2,0,b.w,h,b.d,graphite,'hull',true)
   core.box(0,h-.09,0,b.w+.25,.21,b.d+.25,iron,'hull',true)
   faces(dock,b,(f,w,face)=>{
+    // Port Meridian's first stop stands 1.8 m off the north-west corner of one house. Whatever stands proud there is
+    // seen end-on and unlit, a black bar down the right of the view: its dressing stops short of that corner, and
+    // the strip left bare is painted flat (seen from the north, back-facing from the stop).
+    if(b.x-b.w/2===20.25&&b.z-b.d/2===4.75){
+      if(face===2){
+        f.panel(w/2-1,h/2,.004,2,h,coal)
+        f.panel(w/2-1,1.82,.006,1.9,2.61,palette)
+        f=dock.frame(b.x+1,b.z-b.d/2,0,-1);w-=2
+      }
+      if(face===3){
+        f.panel(.25-w/2,h/2,.004,.5,h,coal)
+        f=dock.frame(b.x-b.w/2,b.z+.25,-1,0);w-=.5
+      }
+    }
     const seed=id*7+face,accent=b.tone===2?rust:b.tone===4?steel:blueGrey
     const span=w-.34,n=Math.max(1,Math.round(span/3.38)),step=span/n
     f.box(0,.25,.04,w,.5,.125,coal)

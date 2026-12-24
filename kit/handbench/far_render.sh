@@ -7,7 +7,7 @@ mkdir -p $H/logs $H/frames $H/truth $H/videos
 cp render.py clips.py $H/
 [ -e $H/assets ] || cp -r /dev/shm/parallax-hands-throw/hb/assets $H/assets
 cd $H
-export OMP_NUM_THREADS=4 OMP_WAIT_POLICY=PASSIVE
+export OMP_NUM_THREADS=${THREADS:-4} OMP_WAIT_POLICY=PASSIVE
 python3 - "${2:-25}" <<'P' > todo.txt
 import sys, os, clips
 chunk = int(sys.argv[1])
@@ -20,5 +20,5 @@ for c in clips.FAR:
         print(c['name'], ','.join(map(str, missing[a:a + chunk])))
 P
 wc -l todo.txt
-nice -n 5 xargs -P $1 -n 2 sh -c '$HOME/blender-5.3.1-linux-x64/blender -b --python-exit-code 1 --python render.py -- "$0" --frames "$1" --samples 2 --threads 4 > logs/$0-${1%%,*}.log 2>&1 || echo FAIL $0 ${1%%,*}' < todo.txt
+THREADS=${THREADS:-4} nice -n 5 xargs -P $1 -n 2 sh -c '$HOME/blender-5.3.1-linux-x64/blender -b --python-exit-code 1 --python render.py -- "$0" --frames "$1" --samples 2 --threads ${THREADS:-4} > logs/$0-${1%%,*}.log 2>&1 || echo FAIL $0 ${1%%,*}' < todo.txt
 echo ALL RENDERED

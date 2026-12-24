@@ -418,6 +418,12 @@ function begin() {
     'This replaces your current autosave. Your discovered scenes and endings stay on the story chart.', 'Start over', startNew);
 }
 function take(choiceId) {
+  // what a hand has done (the bag, the rope) is said once: behind a loading picture it waits, it is not dropped
+  if (covered() && view !== 'choices') {
+    const token = renderCount;
+    setTimeout(() => { if (token === renderCount) take(choiceId); }, 200);
+    return;
+  }
   if (suspended() || covered() || committing || !atChoices()) return;
   const choice = game.choices.find(c => c.id === choiceId);
   if (!choice) return;

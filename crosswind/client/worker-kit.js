@@ -622,7 +622,14 @@ function watchKit(person, bones, look) {
   const inverses = bones.map(bone => bone.matrixWorld.clone().invert())
   // Where the flame is, in the bones' own terms: a light can be hung there as he moves.
   const flame = at.clone().applyMatrix4(inverses[legs[0]])
-  return { cap: null, kit: mergeGeometries(kit), inverses, flame }
+  // Lying down, the stiff tube of the skirt stood over his hips like a crate. A second shape, pressed
+  // flat front to back below the belt, is drawn in as he goes down (avatars.js).
+  const merged = mergeGeometries(kit), at0 = merged.attributes.position, press = new Float32Array(at0.count * 3)
+  for (let i = 0, skirt = kit[0].attributes.position.count + kit[1].attributes.position.count; i < skirt; i++)
+    press[i * 3 + 2] = -0.65 * (at0.getZ(i) - pelvis.z) * THREE.MathUtils.smoothstep(waist - at0.getY(i), 0, 0.2)
+  merged.morphAttributes.position = [new THREE.BufferAttribute(press, 3)]
+  merged.morphTargetsRelative = true
+  return { cap: null, kit: merged, inverses, flame }
 }
 
 // A short work jacket hanging open: from the shoulders to over the hips, so neither the waist nor

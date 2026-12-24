@@ -682,7 +682,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       }
     }
     // What the right hand carries swings with it (holdTool).
-    body.swing = h * step * (look.tool === 'hammer' ? 0 : look.tool === 'snuffer' || look.tool === 'lantern' ? .2 : .75)
+    body.swing = h * step * (look.tool === 'hammer' ? 0 : look.tool === 'snuffer' || look.tool === 'lantern' ? .2 : .45)
   }
 
   // pose: { speed, hurry, drop (metres), spine, head, armR:[upper,lower], armL, legs:[thigh,calf], wR, wL, body, hands, fist }

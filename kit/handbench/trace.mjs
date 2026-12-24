@@ -78,7 +78,8 @@ function probe({ K, speed }) {
       // On a server without a graphics card the hand model must run on the processor.
       super(url, !speed && options?.name === 'hands-gpu' ? { ...options, name: 'hands' } : options)
       this.addEventListener('message', ({ data }) => {
-        if (data?.type !== 'frame') return
+        // the body model's own results carry no hands: counted as frames they would read as hands not seen
+        if (data?.type !== 'frame' || options?.name === 'body') return
         const r = v => Math.round(v * 1e4) / 1e4
         trace.raw.push({ t: data.frame.time, age: performance.now() - data.frame.time, hands: data.frame.hands.map(h => h.map(p => [r(p.x), r(p.y), r(p.z ?? 0)])), world: data.frame.world?.map(h => h.map(p => [r(p.x), r(p.y), r(p.z ?? 0)])), size: [data.frame.sourceWidth, data.frame.sourceHeight], seen: data.frame.seen?.map(q => ({ x: r(q.x), y: r(q.y), size: r(q.size), p: q.p.map(r), c: q.c?.map(r) })), looks: data.frame.looks?.map(k => k.map(r)) })
       })

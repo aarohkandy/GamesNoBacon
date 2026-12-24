@@ -259,7 +259,7 @@ function createBody(side, variant) {
     }
   }
   return {
-    near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, band: worn?.band, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern,
+    near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, band: worn?.band, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern, skirt: worn?.kit?.morphTargetInfluences,
     dispose() {
       band.removeFromParent();
       // The person frees the skeletons it was made with, not those of what was put on him.
@@ -566,11 +566,12 @@ export function createAthlete(team, createTagger, side) {
     const at = group.position, clear = (dir, d) => clearPath(at.x, at.z, at.x + dir.x * d, at.z + dir.z * d, 0.35);
     slide.copy(push).applyAxisAngle(up, 0.55 * way);
     far = [1.15, 0.8, 0.45].find(d => clear(slide, d + 0.5)) ?? 0;
-    loose.crossVectors(up, push).multiplyScalar(-way * 1.9);
+    loose.crossVectors(up, push).multiplyScalar(way * 1.6);
     if (!clear(over.copy(loose).normalize(), 1.6)) loose.multiplyScalar(0.25);
-    loose.addScaledVector(push, 0.35);
+    // A little back towards whoever shot him, so that it lands in front of him, in sight.
+    loose.addScaledVector(push, -0.9);
     // From here on in the group's own space, which no longer turns.
-    loose.applyAxisAngle(up, -group.rotation.y).y = 2.9;
+    loose.applyAxisAngle(up, -group.rotation.y).y = 2.2;
     over.set(loose.z, 0, -loose.x).normalize();
     whirl = 8;
     dead = flinch = 0;
@@ -968,6 +969,8 @@ export function createAthlete(team, createTagger, side) {
       if (alive && !kneeling) buckle(body, push, a, facing);
       knock(near, push, way, alive ? a : 1.4 * a, alive && held ? socket : null);
     }
+    // Down, his coat lies flat over him.
+    if (body.skirt) body.skirt[0] = fall;
     body.range(range);
     body.mirror();
     if (shadow.visible) {

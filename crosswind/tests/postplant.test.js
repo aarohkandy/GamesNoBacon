@@ -95,8 +95,14 @@ test('the company answers the man in the seat round by round, in Strike Night on
   }
   assert.ok(night.foeLevel > 4, 'harder for a man who is winning: ' + night.foeLevel)
   assert.equal(quick.foeLevel, 4)
-  Object.assign(night, { phase: 'end', remaining: 0, score: { a: 0, b: 2 } })
-  night.players[0].kills = 0
+  // Mercy is only for a man who took part in the round his side lost.
+  const before = night.foeLevel
+  Object.assign(night, { phase: 'end', remaining: 0, score: { a: 0, b: 2 }, winner: 'b' })
+  Object.assign(night.players[0], { kills: 0, acted: false })
+  step(night)
+  assert.equal(night.foeLevel, before, 'no easier for a man who sat out')
+  Object.assign(night, { phase: 'end', remaining: 0, score: { a: 0, b: 2 }, winner: 'b' })
+  night.players[0].acted = true
   step(night)
   assert.ok(night.foeLevel < 4, 'easier for a man who is losing: ' + night.foeLevel)
 })

@@ -323,7 +323,9 @@ function watch(g) {
   // They keep coming to where he is now, not to where he was.
   if (g.hunt) Object.assign(g.hunt, { x: man.x, z: man.z })
   if (contact || g.time < (g.order?.until ?? 0)) g.fair.quiet = Math.max(g.fair.quiet, g.time)
-  else if (g.time - g.fair.quiet >= NIGHT.dull) send(g, man)
+  // A seat nobody has stirred from is left to itself: guards sent to it would walk into the
+  // squad's guns and win the night for him.
+  else if (man.acted && g.time - g.fair.quiet >= NIGHT.dull) send(g, man)
 }
 
 function send(g, man) {

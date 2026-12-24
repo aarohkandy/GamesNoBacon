@@ -59,16 +59,20 @@ test('a body shot never kills from full health, and death waits for the grace ti
 
 test('a long quiet brings an order that says where and why, and two guards with it', () => {
   const { g, man } = night()
-  man.yaw = Math.PI   // nothing in front of him but the wall of his own start
-  for (const p of g.players) if (p !== man) p.level = null
-  const start = g.time
-  while (!g.order && g.time - start < 30) {
+  // The company is held far up the street, behind him, and nobody can be worn down.
+  const tick = () => {
+    for (const p of g.players) p.hp = 100
     for (const p of g.players) if (p.team !== man.team) p.x = 0, p.z = -30
-    man.yaw = Math.PI
     step(g, new Map([[man.id, { yaw: Math.PI, pitch: 0, forward: 0, strafe: 0 }]]), 1 / 30)
   }
+  man.yaw = Math.PI
+  const start = g.time
+  // Nothing comes for a seat nobody has stirred from.
+  while (g.time - start < 12) tick()
+  assert.equal(g.order, null)
+  man.acted = true
+  while (!g.order && g.time - start < 30) tick()
   assert.ok(g.order, 'an order came')
-  assert.ok(g.time - start >= NIGHT.dull - .1)
   assert.match(g.order.text, /coming .+ from .+: .+Site [AB]/)
   assert.equal(g.hunt.ids.length, 2)
   assert.ok(g.events.some(e => e.type === 'say' && e.line === 'party'))

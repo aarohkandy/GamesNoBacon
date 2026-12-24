@@ -15,6 +15,8 @@ if [ $LABEL != before ]; then
   P=$HERE/../../GamesNoBacon/parallax
   cp -r $P/src $P/hands.html $P/package.json $APP/
   cp -r $P/tactical/client $P/tactical/shared $APP/tactical/
+  # a label like w32 tries a window 3.2 shoulder widths wide
+  case $LABEL in w[0-9][0-9]) n=${LABEL#w}; sed -i "s/^  wide: 4.5,/  wide: ${n%?}.${n#?},/" $APP/src/follow.ts; grep -q "wide: ${n%?}.${n#?}," $APP/src/follow.ts ;; esac
 fi
 cd $APP
 ln -sfn $L/node_modules node_modules; ln -sfn $L/public public

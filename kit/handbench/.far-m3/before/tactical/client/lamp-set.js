@@ -1,0 +1,729 @@
+// The story's own things: named people, the windows the player earns, and the ending at the great lamp.
+// The director (campaign.js) owns time and input; this file only builds and moves what is seen.
+import * as THREE from 'three'
+import { createHarbour, LAMP } from './meridian.js'
+import { horn } from './meridian-ferry.js'
+import { createFolk } from './meridian-folk.js'
+import { catchSun } from './meridian-dawn.js'
+import { rand } from './meridian-stone.js'
+import { createBody } from './crew-body.js'
+import { makeLantern } from './lamps.js'
+import { textured } from './blackout-textures.js'
+import { loadDeckCast, createReunion, LINE_AT } from './close-up.js'
+import { visible } from '../shared/physics.js'
+import { ENDING, OSEI } from './places.js'
+
+const { clamp, lerp, smoothstep } = THREE.MathUtils
+const ease = t => smoothstep(clamp(t, 0, 1), 0, 1)
+
+// ---- people ----
+// Friendly people wear no tape and carry a lantern or nothing.
+const POSE = {
+  stand: {},
+  lantern: { armR: [[-.22, -.95, .2], [-.05, .05, 1]], wR: 1 },
+  // Waiting a long while with a lamp: let hang by the leg, or held up to see by.
+  low: { armR: [[-.17, -.98, .08], [-.1, -.93, .36]], wR: 1 },
+  high: { armR: [[-.24, -.84, .48], [.12, .42, .9]], wR: 1 },
+  cup: { armR: [[-.2, -.9, .45], [.55, .1, .85]], armL: [[.2, -.9, .45], [-.55, .1, .85]], wR: 1, wL: 1 },
+}
+export const PEOPLE = {
+  Pia: 'child', Aurel: 'oldman', Sena: 'nurse', Toma: 'stripped', Neri: 'thrower', Osei: 'visor', Marek: 'prybar', Lio: 'torch',
+}
+
+/** `glow` is a light the caller already has in the scene: adding one mid-fight would recompile every shader. */
+export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true, far = false, spec = /** @type {any} */ (undefined) } = {}) {
+  const body = createBody(look, spec)
+  if (body.tool) body.group.remove(body.tool)
+  body.group.traverse(node => {
+    // Back rows drop what cannot be seen at that distance: it halves their draw calls.
+    if (/tape/.test(node.name) || far && /teeth|tongue|lashes|brows|eye_|boot_shaft|cap_badge|belt_|coat_buttons/.test(node.name)) node.visible = false
+    if (node.isMesh && !shadow) node.castShadow = node.receiveShadow = false
+  })
+  body.group.position.set(x, y, z)
+  body.group.rotation.y = face
+  stage.add(body.group)
+  // Pia keeps hers in the tin she came with: a coal of light above her cupped hands.
+  const tin = look === 'child' && pose !== 'stand'
+  const lamp = pose === 'stand' ? null : tin ? new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(.8, .38, .13) })) : makeLantern()
+  if (lamp) { if (!tin) lamp.scale.setScalar(.75); stage.add(lamp) }
+  // Pia's coal sits on bare tin: a third as strong, or the cup is a white blot.
+  const shine = tin ? 1.7 : 5
+  if (glow) { glow.intensity = shine; glow.color.setRGB(1, tin ? .52 : .29, tin ? .22 : .05) }
+  const at = new THREE.Vector3()
+  stage.updateWorldMatrix(true, false)
+  const state = { speed: 0, drop: 0, body: 0, ...POSE[pose] }
+  function update(dt, speed = 0) {
+    state.speed = speed
+    body.apply(state, dt)
+    if (!lamp) return
+    // The hand is found in the world; the lamp and its light are children of `stage`, which may sit far from it.
+    stage.worldToLocal(body.hand(at))
+    if (tin) {
+      const turn = body.group.rotation.y
+      at.x += Math.cos(turn) * .08 + Math.sin(turn) * .06
+      at.y += .07
+      at.z += -Math.sin(turn) * .08 + Math.cos(turn) * .06
+    }
+    lamp.position.copy(at)
+    glow?.position.set(at.x + Math.sin(body.group.rotation.y) * .15, at.y + (tin ? .14 : 0), at.z + Math.cos(body.group.rotation.y) * .15)
+  }
+  update(0)
+  return {
+    group: body.group, body, lamp, update, pose: state,
+    move(px, pz, facing) { body.group.position.x = px; body.group.position.z = pz; body.group.rotation.y = facing },
+    fade(opacity) { body.fade(opacity); if (glow) glow.intensity = shine * opacity; if (lamp) lamp.visible = opacity > .4 },
+    dispose() {
+      stage.remove(body.group)
+      if (lamp) stage.remove(lamp)
+      if (glow) glow.intensity = 0
+      body.dispose()
+    }
+  }
+}
+
+// ---- windows the player has earned ----
+// A lit room behind a sash: warm cloth, two dark mullions. Laid over real glass in the street.
+function roomTexture() {
+  const w = 32, h = 48, data = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = x / w - .5, v = y / h
+    const bar = Math.abs(u) < .025 || Math.abs(v - .62) < .02 || Math.abs(u) > .45 || v < .04 || v > .96
+    const fold = .82 + .18 * Math.sin(x * 1.1) * Math.sin(x * .37)
+    const e = bar ? .04 : Math.max(.25, 1 - Math.hypot(u * 1.1, (v - .42) * .9)) * (u < -.18 ? .45 * fold : 1)
+    data.set([255 * e, 178 * e, 96 * e, 255], (y * w + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, w, h)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+let room = null
+
+// Every pane in the merged glass mesh is a thin box of 36 vertices; read the upright ones once.
+const panes = new WeakMap()
+function panesOf(mesh) {
+  let list = panes.get(mesh)
+  if (list) return list
+  const p = mesh.geometry.attributes.position, box = new THREE.Box3(), v = new THREE.Vector3()
+  panes.set(mesh, list = [])
+  for (let i = 0; i + 36 <= p.count; i += 36) {
+    box.makeEmpty()
+    for (let k = i; k < i + 36; k++) box.expandByPoint(v.fromBufferAttribute(p, k))
+    const s = box.getSize(new THREE.Vector3())
+    const thin = s.x < s.z ? 'x' : 'z', wide = thin === 'x' ? s.z : s.x
+    if (s[thin] < .05 && s.y > .5 && wide > .45 && wide < 1.7) list.push({ at: box.getCenter(new THREE.Vector3()), thin, wide, tall: s.y })
+  }
+  return list
+}
+
+/** Up to `count` windows in sight of `eye` around heading `yaw`, lit warm, most central first. Returns [{position, mesh}]. */
+export function lightWindows(stage, eye, yaw, count = 1, spread = .5) {
+  let glass = null
+  stage.traverse(node => { if (node.name === 'Rain District / glass') glass = node })
+  if (!glass) return []
+  room ||= new THREE.MeshBasicMaterial({ map: roomTexture(), color: new THREE.Color(1.7, 1.5, 1.2) })
+  const found = []
+  for (const pane of panesOf(glass)) {
+    const dx = pane.at.x - eye.x, dz = pane.at.z - eye.z, far = Math.hypot(dx, dz)
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(-dx, -dz) - yaw), Math.cos(Math.atan2(-dx, -dz) - yaw)))
+    const up = Math.atan2(pane.at.y - eye.y, far)
+    if (pane.at.y < 2.4 || far > 34 || off > spread || up > .55) continue
+    // The face turned towards us, if nothing stands in the way.
+    const side = pane.thin === 'x' ? Math.sign(eye.x - pane.at.x) : Math.sign(eye.z - pane.at.z)
+    const normal = new THREE.Vector3(pane.thin === 'x' ? side : 0, 0, pane.thin === 'z' ? side : 0)
+    const front = pane.at.clone().addScaledVector(normal, .35)
+    if (!visible(eye.x, eye.z, front.x, front.z, eye.y, front.y)) continue
+    found.push({ pane, normal, score: off + Math.abs(up - .2) + far * .012 })
+  }
+  const out = []
+  for (const { pane, normal } of found.sort((a, b) => a.score - b.score)) {
+    if (out.length >= count) break
+    if (out.some(o => o.position.distanceTo(pane.at) < 1.2)) continue
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pane.wide * .96, pane.tall * .96), room)
+    mesh.name = 'earned window'
+    mesh.position.copy(pane.at).addScaledVector(normal, .03)
+    mesh.lookAt(mesh.position.clone().add(normal))
+    stage.add(mesh)
+    out.push({ position: mesh.position, mesh })
+  }
+  return out
+}
+
+/** How many windows the night has earned: one per flag, three per place. */
+export const earnedWindows = windows => windows.reduce((n, bits) => n + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
+
+/** For the title screen: light the earned windows in the Rain District as seen from the title camera. */
+export function titleWindows(stage, windows) {
+  for (const old of stage.children.filter(o => o.name === 'earned window')) stage.remove(old)
+  const eye = { x: 2.5, y: 3.1, z: 32.8 }
+  return lightWindows(stage, eye, Math.atan2(eye.x + 7, eye.z - 14), earnedWindows(windows), .95).length
+}
+
+// ---- the ending ----
+const Z = -600 // far from either map, so nothing of it can leak in
+const LANTERN = { x: .62, z: .52 } // on her deck
+// Everyone close-up.js puts on it, made before they are needed; whoever is missing here is simply made then.
+const ABOARD = save => [['mara', 'hero'], ['ines', 'hero'], ['old_man', 'near'], ['townsfolk_6', 'near'], [save.osei === 'give' ? 'striker_2' : 'striker_1', 'near']]
+
+const std = (name, tile, options) => {
+  const { map, normalMap, roughnessMap } = textured(name)
+  const copy = m => { const c = m.clone(); c.repeat.set(tile[0], tile[1]); c.needsUpdate = true; return c }
+  return new THREE.MeshStandardMaterial({ map: copy(map), normalMap: copy(normalMap), roughnessMap: copy(roughnessMap), ...options })
+}
+function box(group, material, x, y, z, w, h, d) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+  mesh.position.set(x, y, z)
+  mesh.castShadow = mesh.receiveShadow = true
+  group.add(mesh)
+  return mesh
+}
+const rod = (group, material, a, b, radius) => {
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), d = to.clone().sub(from)
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, d.length(), 6), material)
+  mesh.position.copy(from).addScaledVector(d, .5)
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())
+  group.add(mesh)
+  return mesh
+}
+// What to do at the lamp, and how far along you are: the one thing on screen while it waits for you.
+function createPrompt() {
+  const root = typeof document !== 'undefined' && document.getElementById('story')
+  if (!root) return null
+  const make = (tag, css) => Object.assign(document.createElement(tag), { style: css })
+  const node = make('div', 'position:absolute;left:50%;top:13vh;transform:translateX(-50%);width:max-content;max-width:90vw;display:grid;justify-items:center;gap:.7rem;text-align:center;font-weight:600;font-size:clamp(1.25rem,2.1vw,1.8rem);letter-spacing:.04em;color:#fff3df;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 22px #000')
+  node.setAttribute('role', 'status')
+  const text = make('p', 'margin:0')
+  const rail = make('div', 'width:16rem;height:5px;border-radius:3px;background:rgb(255 243 223 / .25);box-shadow:0 0 12px #000;overflow:hidden')
+  const fill = make('div', 'height:100%;background:#ffb454;transform-origin:left')
+  rail.append(fill)
+  node.append(text, rail)
+  // Under the pause sheet, over everything else.
+  const pause = root.querySelector(':scope > #story-pause')
+  if (pause) root.insertBefore(node, pause)
+  else root.append(node)
+  return {
+    /** No words hides it. */
+    show(words, progress = 0) {
+      node.hidden = !words
+      node.style.display = words ? 'grid' : 'none'
+      if (text.textContent !== words) text.textContent = words
+      fill.style.transform = `scaleX(${clamp(progress, 0, 1)})`
+    },
+    remove: () => node.remove()
+  }
+}
+const WORDS = {
+  mouse: {
+    ready: 'Hold the button and Space', one: 'Both: button and Space', holding: 'Hold it\u2026',
+    open: 'Now let go, or press E', opening: 'Gently\u2026',
+    wait: 'The lamp is waiting for both your hands', waitOpen: 'Let go. Give it to her.'
+  },
+  hands: {
+    ready: 'Close both hands, and hold them', one: 'Both hands', holding: 'Hold it\u2026',
+    open: 'Now open your hands', opening: 'Gently\u2026',
+    wait: 'The lamp is waiting for both your hands', waitOpen: 'Open your hands to her'
+  }
+}
+// Seconds of both fists closed before letting go opens the lamp, and before it is full.
+const ENOUGH = 1, FULL = 3
+// The Morrow's way in, [seconds after the lamp opens, x, z, heading]: a light out past the harbour mouth, head on,
+// then her side in the beam as she turns, and to rest along the pier.
+const COURSE = [[0, -1, -136, 0], [8, -4, -74, .06], [12.5, -10, -42, .7], [16, -12, -25, .62], [20.5, -9.4, -9.5, .3]]
+const way = new THREE.CatmullRomCurve3(COURSE.map(([, x, z]) => new THREE.Vector3(x, -1.5, z)), false, 'centripetal')
+function course(ship, k) {
+  let i = 0
+  while (i < COURSE.length - 2 && k > COURSE[i + 1][0]) i++
+  let f = clamp((k - COURSE[i][0]) / (COURSE[i + 1][0] - COURSE[i][0]), 0, 1)
+  if (i === COURSE.length - 2) f = Math.sin(f * Math.PI / 2) // she takes the way off her
+  way.getPoint((i + f) / (COURSE.length - 1), ship.position)
+  ship.rotation.y = lerp(COURSE[i][3], COURSE[i + 1][3], f)
+}
+// Everyone else who came down: places further back on the pier, the nearer rows filled first.
+function behind(count) {
+  const random = rand(58), seats = []
+  for (let row = 0; row < 7; row++) for (let col = 0; col < 7; col++) {
+    const x = (col - 3) * 1.08 + (random() - .5) * .5, z = 16.9 + row * 1.3 + (random() - .5) * .8
+    seats.push({ x: clamp(x, -3.45, 3.45), z })
+  }
+  for (const side of [-1, 1]) for (const z of [13.6, 15.1]) seats.push({ x: side * (3.3 + random() * .2), z })
+  return seats.map(seat => ({ ...seat, order: seat.z + random() * 4 })).sort((a, b) => a.order - b.order).slice(0, count).map(({ x, z }) => ({
+    x, y: 0, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (random() - .5) * .6, scale: random() < .12 ? .72 : .95 + random() * .11 }))
+}
+
+// A light thrown when it should have been given: it leaves your hands, falls across the harbour and drowns.
+function createEmber(set) {
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.4, 1), fog: false }))
+  const light = new THREE.PointLight(0xff9440, 0, 12, 1.6)
+  const velocity = new THREE.Vector3()
+  let age = 9
+  core.visible = false
+  set.add(core, light)
+  return {
+    throw(pose, aim) {
+      const yaw = pose.yaw - aim.yaw, pitch = pose.pitch + aim.pitch
+      velocity.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .22, -Math.cos(yaw) * Math.cos(pitch))
+      core.position.set(pose.x, pose.y - .35, pose.z - set.position.z).addScaledVector(velocity, .7)
+      velocity.multiplyScalar(11)
+      age = 0
+    },
+    update(dt) {
+      age += dt
+      velocity.y -= 7 * dt
+      core.position.addScaledVector(velocity, dt)
+      const left = core.position.y < -1.5 ? 0 : Math.max(0, 1 - age / 1.8)
+      core.visible = left > 0
+      core.scale.set(1, 1, 1).multiplyScalar(.3 + left)
+      light.position.copy(core.position)
+      light.intensity = 22 * left
+    }
+  }
+}
+
+/** The great lamp, the Morrow and her deck. `stage` is the render scene; everything else in it is hidden until dispose. */
+export function createEnding(stage, { save, say }) {
+  const set = new THREE.Group()
+  set.name = 'the great lamp'
+  set.position.z = Z
+  const hidden = stage.children.filter(o => o.visible && o !== set)
+  hidden.forEach(o => { o.visible = false })
+  const before = { fog: stage.fog, background: stage.background, env: stage.environmentIntensity }
+  const night = new THREE.Color(0x070b12)
+  stage.background = night.clone()
+  stage.fog = new THREE.FogExp2(night.getHex(), .0135)
+  stage.environmentIntensity = .15
+  stage.add(set)
+
+  const sky = new THREE.HemisphereLight(0x52648a, 0x14100c, .12)
+  const moon = new THREE.DirectionalLight(0x93a9d0, .4)
+  moon.position.set(-20, 30, -40)
+  moon.target.position.set(0, 0, 0)
+  set.add(sky, moon, moon.target)
+  // The lights in the picture stay the same in number from the pier to her deck (how many, and how many cast
+  // shadows, is part of every shader): the moon and one lantern cast, and on deck they are only moved about.
+  moon.castShadow = true
+  moon.shadow.mapSize.set(2048, 2048)
+  moon.shadow.bias = -.0005
+  moon.shadow.normalBias = .02
+  Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 16, bottom: -16, near: .5, far: 100 })
+
+  // Pier, lamp, sea, town and the Morrow (meridian.js); this file stages the people.
+  const harbour = createHarbour(set)
+  const ship = harbour.ship, houses = harbour.houses
+  const earned = Math.max(1, earnedWindows(save.windows))
+  houses.keepDark(earned, earnedWindows(save.dark || []))
+
+  // Only the people you helped tonight have come down to meet the boat (save.kept): each with their lamp, watching
+  // you, then the great lamp, then her. [name, how the lamp is held, what the body does meanwhile]
+  /** @type {[string, string, string][]} */
+  const everyone = [['Pia', 'cup', 'idle_look_1'], ['Aurel', 'high', 'idle_weight'], ['Sena', 'low', 'idle_1'], ['Toma', 'low', 'idle_look_2'],
+    ['Neri', 'high', 'idle_breathe'], ['Marek', 'high', 'idle_3'], ['Lio', 'low', 'idle_2'], ['Osei', 'low', 'idle_weight']]
+  const waiting = everyone.filter(([name]) => save.kept?.[name.toLowerCase()])
+  // Where they stand, filled in this order, so a few still make a group: two in front, one behind between them, then
+  // beside them. [x, z, turn toward a neighbour (+ = toward -x), which spot that neighbour has]
+  const SPOTS = [[-1.45, 12.2, .5, 3], [1.15, 11.9, -.45, 4], [.05, 14.1, -.5, 6], [-2.1, 12.4, -.55, 0], [1.9, 12.3, .6, 1],
+    [-2.7, 15.2, -.4, 7], [.75, 14.4, .5, 2], [-2, 15.45, .45, 5]]
+  // Five real lamps among them, there whether or not anyone is (how many lights is part of every shader); one of
+  // them throws shadows. A lamp nobody holds stays dark.
+  const lanterns = Array.from({ length: 5 }, (_, i) => {
+    const light = new THREE.PointLight(0xff9440, 0, 8, 1.6)
+    light.castShadow = i === 1
+    light.shadow.mapSize.set(512, 512)
+    light.shadow.bias = -.006
+    light.shadow.camera.near = .12
+    return light
+  })
+  set.add(...lanterns)
+  const crowd = waiting.map(([name, pose, clip], i) => {
+    const [x, z, turn, mate] = SPOTS[i]
+    // Half to their neighbour, as people waiting do; alone, nearly square to you.
+    const face = Math.atan2(LAMP.x - x, LAMP.z - z) + (mate < waiting.length ? turn : turn * .2)
+    const person = createPerson(set, PEOPLE[name], { x, z, face, pose, glow: lanterns[i] })
+    person.body.person?.play(clip, { fade: 0 })
+    if (lanterns[i]) lanterns[i].intensity *= .6
+    return person
+  })
+  // Nobody came: the pier still has one lamp burning on its stones, between you and the dark town.
+  if (!waiting.length) {
+    const alone = makeLantern()
+    alone.scale.setScalar(1.6)
+    // Far enough to stand clear above your cupped hands, in the middle of the turned-round view.
+    alone.position.set(0, .53, 14.2)
+    set.add(alone)
+    Object.assign(lanterns[1], { intensity: 4.5, distance: 9 })
+    lanterns[1].position.set(0, .23, 14.2)
+  }
+  // What their eyes are on. While you walk up, not all of them stare at you: the later ones are with their neighbour.
+  const watched = new THREE.Vector3()
+  const gaze = waiting.map((_, i) => {
+    const mate = SPOTS[i][3]
+    return i > 1 && mate < i ? new THREE.Vector3(SPOTS[mate][0], 1.5, Z + SPOTS[mate][1]) : null
+  })
+  // Behind those, the rest of the town that came: more of them the more windows are lit. None, if nobody was helped.
+  const outline = createFolk(behind(waiting.length ? clamp(Math.round(4 + earnedWindows(save.windows) * .85), 4, 27) : 0), 'the great lamp / behind', 58)
+  set.add(outline.group)
+  // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
+  let reunion = null, cast = null, gone = false
+  const aboard = new Map()
+  const loading = typeof document === 'undefined' ? Promise.resolve() : loadDeckCast().then(kit => { if (!gone) cast = kit })
+    .catch(error => console.warn('nobody on deck', error))
+  let arrived = typeof document === 'undefined'
+  loading.finally(() => { arrived = true })
+  const prompt = createPrompt()
+  const ember = createEmber(set)
+  // A crate: under someone who sits, or under the lantern.
+  function crate(x, z, face, top, foot = 0) {
+    const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x, (top + foot) / 2, z, .46, top - foot, .4)
+    seat.rotation.y = face
+  }
+  // Her deck at dawn, where you stand at the rail and they stand beside you. It is all made now and kept hidden,
+  // so the night is not stopped for it when you go aboard: the set's first black builds its shaders.
+  const deck = new THREE.Group()
+  deck.name = 'the great lamp / deck'
+  deck.visible = false
+  set.add(deck)
+  // Two dark spares stand for the ferry's saloon lamp and the thrown ember, neither in the picture from her deck:
+  // how many lamps are lit is part of every shader.
+  const spares = [new THREE.PointLight(0, 0, 1), new THREE.PointLight(0, 0, 1)]
+  for (const spare of spares) spare.visible = false
+  set.add(...spares)
+  buildDeck()
+  function buildDeck() {
+    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.85, 0], [.3, -1], [3.4, -1]]
+    const shape = new THREE.Shape([...edge, [3.4, 8], [-4, 8]].map(([x, z]) => new THREE.Vector2(x, -z)))
+    const planks = std('planks', [.45, .45], { color: 0xa18a72, roughness: .42, metalness: .05 })
+    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.6, 0), planks)
+    hull.receiveShadow = true
+    deck.add(hull)
+    const rail = std('iron', [1, 1], { color: 0x6a625a, metalness: .6, roughness: .32 })
+    const cap = std('planks', [1, 4], { color: 0x8a6844, roughness: .3 })
+    for (let i = 1; i < edge.length; i++) {
+      const [ax, az] = edge[i - 1], [bx, bz] = edge[i], length = Math.hypot(bx - ax, bz - az), posts = Math.ceil(length / 1.1)
+      for (let k = 0; k <= posts; k++) {
+        const x = lerp(ax, bx, k / posts), z = lerp(az, bz, k / posts)
+        rod(deck, rail, [x, 0, z], [x, 1.02, z], .024).castShadow = true
+      }
+      rod(deck, cap, [ax, 1.045, az], [bx, 1.045, bz], .042).castShadow = true
+      rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
+    }
+    // The sun is behind them as it comes. What lights their faces until then is a storm lantern on a crate by the
+    // rail, low enough that no view catches only its handle.
+    crate(LANTERN.x, LANTERN.z, .3, .62)
+    const lantern = makeLantern()
+    lantern.position.set(LANTERN.x, .95, LANTERN.z)
+    deck.add(lantern)
+    // The renderer only redraws shadows when it is told to (render.js); these people move.
+    hull.onBeforeRender = renderer => { renderer.shadowMap.needsUpdate = true }
+  }
+  // Her people, one a frame, then the whole deck drawn a few times while the screen is still black: every
+  // texture and shadow of hers goes up then, and nothing is left to build when you step aboard.
+  let ready = false, seated = false, shownFor = 0
+  function prepare() {
+    if (ready || !arrived) return
+    const who = cast && !seated && ABOARD(save).find(([name]) => !aboard.has(name))
+    if (who) return void aboard.set(who[0], cast.createPerson(who[0], { lod: who[1] }))
+    if (cast && !seated) {
+      // Iri and her mother a step along the rail, the neighbours on crates behind you.
+      seated = true
+      try { reunion = createReunion({ ...cast, createPerson: (name, options) => aboard.get(name) ?? cast.createPerson(name, options) }, deck, { osei: save.osei === 'give', seat: crate }) }
+      catch (error) { console.warn('nobody on deck', error) } // an empty deck beats a game that cannot end
+      // The sunrise's warm edge, on the people only (as meridian.js would at the first light), patched now.
+      for (const thing of deck.children) {
+        let person = /** @type {any} */ (thing).geometry?.type === 'LatheGeometry'
+        thing.traverse((/** @type {any} */ node) => { person ||= node.isSkinnedMesh })
+        if (person) catchSun(thing)
+      }
+      return
+    }
+    deck.visible = true
+    deck.traverse(o => { o.frustumCulled = false })
+    if (++shownFor > 5) { deck.visible = false; ready = true }
+  }
+  function board() {
+    for (const person of crowd) person.dispose()
+    crowd.length = 0
+    outline.dispose()
+    const kept = [harbour.group, sky, moon, moon.target, ...lanterns, ...spares, deck]
+    set.children.filter(o => !kept.includes(o)).forEach(o => set.remove(o))
+    for (const light of lanterns) light.intensity = 0
+    harbour.reach(0)
+    harbour.board()
+    houses.group.visible = true
+    houses.light(choice === 'wide' ? houses.total : earned)
+    // The great lamp, small on its pier across the water, still burning.
+    for (const part of harbour.group.children.flatMap(o => o.name === 'Meridian' ? o.children : [o])) {
+      if (part.name !== 'Great lamp' && part.name !== 'Meridian / pier') continue
+      part.visible = true
+      part.position.x += -17
+      part.position.z += -44
+    }
+    harbour.lamp(.6, 0, 0)
+    deck.visible = true
+    for (const spare of spares) spare.visible = true
+    const flame = lanterns[1]
+    flame.color.set(0xff9a48)
+    Object.assign(flame, { distance: 6, decay: 1.8, intensity: 3.4 })
+    flame.position.set(LANTERN.x, 1.17, LANTERN.z)
+    // The moon's shadow closes in on the deck while the screen is black; its light comes up where you can see it.
+    Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 60 })
+    moon.shadow.camera.updateProjectionMatrix()
+    moon.target.position.set(0, .7, 0)
+    sunrise(0)
+  }
+  // Night to first sun, 0..1: the moon swings down into a low warm sun from ahead and to the right,
+  // so the deck is striped with long shadows. The harbour's sky and sea follow the fog.
+  const from = new THREE.Color(), moonAt = new THREE.Vector3(-20, 30, -40), sunAt = new THREE.Vector3(8, 2.5, -7)
+  function sunrise(k) {
+    const blend = (colour, a, b) => colour.set(a).lerp(from.set(b), k)
+    blend(sky.color, 0x52648a, 0x8197bb)
+    blend(sky.groundColor, 0x14100c, 0x4a3728)
+    sky.intensity = lerp(.12, .55, k)
+    blend(moon.color, 0x93a9d0, 0xff9a4c)
+    moon.intensity = lerp(.5, 5.5, k)
+    moon.position.copy(moonAt).lerp(sunAt, ease(k * 1.6))
+    blend(stage.background, 0x070b12, 0x7d7480)
+    stage.fog.color.copy(stage.background)
+    stage.fog.density = lerp(.0135, .0085, k)
+    stage.environmentIntensity = lerp(.18, .42, k)
+    harbour.sunrise?.(k)
+  }
+  let t = 0, phase = 'arrive', held = 0, open = 0, choice = null, since = 0, said = {}, holding = 0
+  // When both fists were last closed; seconds without getting further; seconds with both hands put down.
+  let closedAt = -9, stall = 0, down = 0, level = 0, lastAim = 0, camera = false, boarded = false
+  const pose = { x: 0, y: 1.55, z: Z + 11, yaw: 0, pitch: 0, roll: 0 }
+  const white = new THREE.Color(1.04, 1.1, 1.16), warm = new THREE.Color(1.08, .78, .5), tint = new THREE.Color(1, 1, 1)
+  const lens = new THREE.Vector3(LAMP.x, LAMP.y, LAMP.z), toHands = new THREE.Vector3(), struck = new THREE.Vector3()
+  const once = (key, line) => { if (!said[key]) { said[key] = true; say(line) } }
+  const next = to => { phase = to; since = 0 }
+
+  // Her deck, seen three ways: the sunrise over your own hands, then the two of them, then both together.
+  const OUT = { x: .12, y: 1.95, z: 1.1, yaw: -.24, pitch: -.14 }
+  const NEAR = { x: .84, y: 1.56, z: .96, yaw: -.6, pitch: -.15 }
+  const CLOSE = { x: 1.02, y: 1.5, z: .64, yaw: -.57, pitch: -.12 }
+  // Back far enough to take in the neighbours on their crates, the two of them, the lantern and the sun.
+  const WIDE = { x: .9, y: 1.95, z: 2.05, yaw: -.12, pitch: -.13 }
+  const mix = (a, b, k) => { for (const key of Object.keys(a)) pose[key] = lerp(a[key], b[key], k) }
+  const eye = new THREE.Vector3()
+
+  // What the two hands are doing this frame.
+  function hands(events, light) {
+    const { left, right } = light
+    camera ||= !left.present || !right.present || !!(left.landmarks || right.landmarks)
+    const fists = left.charge > 0 && right.charge > 0
+    if (fists) closedAt = t
+    const burst = events.find(e => e.type === 'burst')
+    let give = 0
+    for (const e of events) if (e.type === 'give') give = Math.max(give, e.open)
+    // Camera hands that are simply open again count as let go, gently.
+    const apart = camera && !burst && !give && left.present && right.present && !left.charge && !right.charge && left.open > .8 && right.open > .8
+    return { fists, burst, give, apart }
+  }
+  // A light thrown at the harbour: it flies, and the water, the house fronts and the ring answer at once.
+  function throwIt(burst) {
+    ember.throw(pose, burst.aim)
+    const yaw = pose.yaw - burst.aim.yaw
+    harbour.flash(struck.set(pose.x - Math.sin(yaw) * 32, 1.5, pose.z - Z - Math.cos(yaw) * 32), 1.25)
+  }
+  function ask() {
+    if (!prompt) return
+    const words = WORDS[camera ? 'hands' : 'mouse']
+    if (phase === 'join') {
+      if (since < .8) prompt.show('')
+      else prompt.show(t - closedAt < .1 ? words.holding : stall > 10 ? words.wait : words.ready, held / FULL)
+    } else if (phase === 'open') {
+      prompt.show(open > 0 ? words.opening : stall > 10 ? words.waitOpen : words.open, open > 0 ? open / .9 : 1)
+    } else prompt.show('')
+  }
+
+  // Lamps go up: those at the front with their arms, the outlines behind them after.
+  const RAISED = [[-.55, .12, .82], [-.12, .98, .14]]
+  const rest = waiting.map((_, i) => crowd[i].pose.armR)
+  function raise(k) {
+    outline.raise(k)
+    crowd.forEach((person, i) => {
+      if (waiting[i][0] === 'Pia' || !rest[i]) return
+      const own = ease(k * 1.6 - i * .08)
+      person.pose.armR = rest[i].map((part, n) => part.map((v, a) => lerp(v, RAISED[n][a], own)))
+    })
+  }
+
+  function update(dt, { events, light }) {
+    t += dt
+    since += dt
+    let dim = 0, shown = light, done = false, hint = 0
+    let camZ = pose.z - Z, yaw = 0, pitch = .02, target = 0
+
+    if (phase === 'arrive') {
+      // Black a moment longer while her deck is made ready (never for good: a slow load finishes it later).
+      if (!ready && (holding += dt) < 12) { prepare(); since = 0 }
+      dim = 1 - ease(since / 2)
+      camZ = lerp(11, 8.5, ease(since / 9))
+      pitch = .05
+      if (since > 1.5) once('before', ENDING.before)
+      if (since > 9) next('behind')
+    } else if (phase === 'behind') {
+      // Turn round to see who came.
+      camZ = 8.5
+      yaw = Math.PI * (ease(since / 2) - ease((since - 5.2) / 2))
+      pitch = -.06
+      if (since > 7.4) next('join')
+    } else if (phase === 'join' || phase === 'open') {
+      // The lamp waits as long as it takes. Nothing here moves on without the hands.
+      const act = hands(events, light)
+      if (phase === 'join') {
+        once('ask', ENDING.ask)
+        held = act.fists ? Math.min(FULL, held + dt) : Math.max(0, held - dt * .12)
+        const letGo = held >= ENOUGH && t - closedAt < .7 && (act.burst || act.give > 0 || act.apart)
+        if (letGo || held >= FULL) next('open')
+        else if (act.burst) throwIt(act.burst)
+      }
+      if (phase === 'open') {
+        // Any letting go opens it: quickly, wide and bright; slowly, narrow and warm.
+        // (One hand thrown and one opened in the same breath is wide, unless you lean in to her: D.)
+        if (act.burst && !(act.give && light.lean > 0)) { choice = 'wide'; open = 1 }
+        else {
+          if (act.give) open = Math.max(open, act.give)
+          else if (act.apart) open = Math.min(1, open + dt / 1.5)
+          if (open >= .9) choice = 'narrow'
+        }
+        if (choice) {
+          harbour.flash(struck.copy(lens), choice === 'wide' ? 1.1 : .35)
+          next('come')
+        }
+      }
+      stall = act.fists || act.give > 0 || act.apart || choice ? 0 : stall + dt
+      // Both hands put down for minutes on end dims the night. It never wins it.
+      const aim = light.left.aim.yaw + light.right.aim.yaw + light.left.aim.pitch
+      const busy = events.length || light.left.charge || light.right.charge || light.left.shield || light.right.shield || Math.abs(aim - lastAim) > .03
+      lastAim = aim
+      down = busy ? 0 : down + dt
+      dim = .6 * ease((down - 150) / 40)
+      camZ = phase === 'join' ? lerp(8.5, 4.6, ease(since / 4)) : lerp(4.6, 4, ease(open))
+      if (choice) camZ = 4
+      pitch = .06
+      target = choice ? 1 : phase === 'open' ? .45 + open * .4 : held / FULL * .42
+      hint = choice ? 0 : ease((stall - 10) / 2)
+    } else if (phase === 'come') {
+      const k = since, wide = choice === 'wide'
+      // Over your shoulder while she crosses the harbour: the pier lifts its lamps. Then round to meet her.
+      const back = waiting.length ? ease((k - 3) / 1.8) - ease((k - 6.8) / 1.8) : 0
+      const ahead = (wide ? Math.sin(Math.PI * ease(k / 9)) * .42 : 0) + .58 * ease((k - 10) / 7)
+      yaw = lerp(ahead, Math.PI, back)
+      camZ = lerp(lerp(4, 1.4, ease(k / 16)), 8.3, back)
+      pitch = lerp(.07 + .04 * ease((k - 15) / 5), -.05, back)
+      raise(ease((k - 3.6) / 2.6))
+      harbour.ferry.raise(ease((k - 15) / 3.5))
+      once('choice', ENDING[choice])
+      if (k > .8 && !said.horn1) { said.horn1 = true; horn(.45) }
+      if (k > 11 && !said.horn2) { said.horn2 = true; horn(.75) }
+      if (k > 18.2 && !said.horn3) { said.horn3 = true; horn(1) }
+      target = wide ? 1 : .92
+      dim = ease((k - 22.4) / 1.1)
+      // A load too slow for the first black is finished in this one: nothing of hers is ever built in sight.
+      if (k > 23.5) prepare()
+      if (k > 23.6 && (ready || k > 36)) { board(); boarded = true; next('deck') }
+      // As she draws close your hands come down, so nothing stands between you and her.
+      shown = k > 12 ? lowered(light) : quiet(light, 0)
+    } else if (phase === 'deck') {
+      dim = 1 - ease((since - .1) / 1.7)
+      sunrise(ease(since / 14))
+      // The windows go out one by one as the sun comes up.
+      const lit = choice === 'wide' ? houses.total : earned
+      houses.light(lit * (1 - .8 * ease((since - 4) / 17)))
+      lanterns[1].intensity = 3.4 + Math.sin(t * 9) * .15 + Math.sin(t * 23) * .1
+      if (since > LINE_AT) once('after', ENDING.after)
+      if (since > 15.6 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
+      if (since > 21) dim = ease((since - 21) / 1.8)
+      done = since > 23
+    }
+
+    if (phase === 'deck') {
+      // Walk the eye from the rail to the two of them, lean in, and step back for the sun.
+      if (since < 2.4) mix(OUT, OUT, 0)
+      else if (since < 6) mix(OUT, NEAR, ease((since - 2.4) / 3.6))
+      else if (since < 15.4) mix(NEAR, CLOSE, ease((since - 6) / 8))
+      else mix(CLOSE, WIDE, ease((since - 15.4) / 5.5))
+      pose.z += Z
+      pose.y += Math.sin(since * 1.1) * .008
+      // Your work is done: your hands are down, out of the picture, and nothing stands between you and her face.
+      shown = lowered(light)
+    } else {
+      pose.x = 0
+      pose.y = 1.55
+      pose.z = Z + camZ
+      pose.yaw = yaw
+      pose.pitch = pitch
+    }
+
+    // The lamp and the Morrow.
+    level += (target - level) * Math.min(1, dt * 5)
+    if (!boarded) {
+      const coming = phase === 'come' ? since : 0, wide = choice === 'wide'
+      // The Morrow comes: straight home for a narrow lamp; a wide one wakes the town first and she follows.
+      course(ship, wide ? Math.max(0, coming - 1) * 1.05 : coming)
+      ship.position.y += Math.sin(t * .7) * .12
+      ship.rotation.x = Math.sin(t * .5) * .008
+      ship.rotation.z = Math.sin(t * .62) * .014
+      const on = !choice ? 0 : wide ? ease((coming - 6.5) / 3) : ease(coming / 2.5)
+      const at = Math.atan2(LAMP.x - ship.position.x, LAMP.z - ship.position.z)
+      const spreadOut = wide ? lerp(.95, .05, on) * ease(coming / 1.2) : 0
+      tint.setRGB(1, 1, 1).lerp(wide ? white : warm, choice ? ease(coming / 2) : open)
+      harbour.aim(on, Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
+      // Waiting, it breathes toward you, and its rings fill and empty.
+      harbour.lamp(level + hint * (.05 + .04 * Math.sin(t * 2.2)), spreadOut, at * on)
+      harbour.fill(phase === 'join' ? Math.max(held / FULL, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)
+      toHands.set(pose.x - Math.sin(pose.yaw) * .9, pose.y - .32, pose.z - Z - Math.cos(pose.yaw) * .9)
+      harbour.reach(hint, lens, toHands)
+      harbour.shipLit(.3 + .7 * ease(coming / 13))
+      harbour.ferry.flare(clamp((-ship.position.z - 40) / 60, 0, 1))
+      houses.light(wide ? earned + ease(coming / 8) * houses.total : earned)
+      stage.fog.density = .0135 - level * (wide ? .005 : .003)
+    }
+    ember.update(dt)
+    harbour.update(dt, pose)
+    if (!boarded) {
+      if (phase === 'arrive' || phase === 'behind') watched.set(pose.x, pose.y, pose.z)
+      else if (phase === 'come') ship.getWorldPosition(watched).setY(3)
+      else watched.set(LAMP.x, LAMP.y, Z + LAMP.z)
+    }
+    crowd.forEach((person, i) => {
+      person.body.expression.look = (phase === 'arrive' || phase === 'behind') && gaze[i] || watched
+      person.update(dt)
+    })
+    if (boarded) reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
+    ask()
+    return { pose, light: shown, dim, done, phase, choice, ghost: hint > 0 && (phase === 'join' || phase === 'open') ? 'join' : null }
+  }
+  // Unlit and lowered: a palm asked to sit far under the screen (models.js puts it where `at` says).
+  function lowered(light) {
+    const rest = (hand, x) => ({ ...hand, present: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: { x, y: 3, size: .1 } })
+    return { ...light, left: rest(light.left, .2), right: rest(light.right, .8), lean: 0 }
+  }
+  // The hands stop being a weapon: whatever they do, show them open and unlit.
+  function quiet(light, rest) {
+    const still = hand => ({ ...hand, charge: 0, shield: false, open: rest ? 1 : hand.open, landmarks: hand.landmarks })
+    return { ...light, left: still(light.left), right: still(light.right), lean: 0 }
+  }
+
+  return {
+    update,
+    /** Who is on the pier tonight. */
+    who: waiting.map(([name]) => name),
+    get phase() { return phase },
+    get choice() { return choice },
+    dispose() {
+      for (const person of crowd) person.dispose()
+      crowd.length = 0
+      outline.dispose()
+      reunion?.dispose()
+      prompt?.remove()
+      harbour.dispose()
+      gone = true
+      stage.remove(set)
+      hidden.forEach(o => { o.visible = true })
+      stage.fog = before.fog
+      stage.background = before.background
+      stage.environmentIntensity = before.env
+    }
+  }
+}

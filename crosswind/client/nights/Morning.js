@@ -94,30 +94,6 @@ function gate(group) {
   group.add(rails, chain)
 }
 
-// The one window of the strike hall with its lamp still burning.
-function hall(group, ctx) {
-  const data = new Uint8Array(64 * 64 * 4)
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const bar = Math.abs(x - 32) < 2 || Math.abs(y - 40) < 2 || x < 4 || x > 59 || y < 4 || y > 59
-    const glow = Math.max(0, 1 - Math.hypot((x - 24) / 52, (y - 26) / 60))
-    const k = bar ? .06 : .35 + .65 * glow * glow
-    data.set([255 * k, 205 * k, 130 * k, 255].map(v => Math.min(255, v)), (y * 64 + x) * 4)
-  }
-  const map = new THREE.DataTexture(data, 64, 64)
-  map.colorSpace = THREE.SRGBColorSpace
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.55), new THREE.MeshBasicMaterial({ map }))
-  pane.material.color.setScalar(2.1)
-  pane.rotation.y = Math.PI / 2
-  pane.position.set(-8.36, 5.6, 16)
-  pane.name = 'Morning / strike hall lamp'
-  const halo = ctx.card(3.4, 3.4, { color: 0xffb066, opacity: .16, texture: map, fog: false })
-  halo.rotation.y = Math.PI / 2
-  halo.position.set(-8.3, 5.6, 16)
-  group.add(pane, halo)
-}
-
 // Tram 17 lit and full: a saloon card just inside each wall (the windows of the scanned tram are
 // open), people's heads and shoulders against the lamps, and the headlamp.
 function saloon(ctx) {
@@ -168,7 +144,6 @@ export function build(ctx) {
   group.add(instances(new THREE.BoxGeometry(1, 1, 1), timber(), planks, 'Morning / boards'))
   const shut = new THREE.Group()   // only when the strike is lost
   gate(shut)
-  hall(shut, ctx)
   group.add(shut)
 
   let tram = null, face = null, prompts = null   // the switch's HOLD sign is for a match

@@ -70,7 +70,10 @@ void main(){
   if (v > .956 && torn + pNoise(vec2(u*7., v*400.))*.4 < .66 + (v - .956)*19.) discard;
   float line = smoothstep(.04, .012, abs(v - .962 - (fbm(vec2(u*.3, uTime*.5)) - .5)*.05));
   float spume = smoothstep(.3, .75, fbm(vec2(u*1.1, v*60. + uTime*2.)));
-  vec3 dark = vec3(.016,.03,.035) + vec3(.02,.05,.056)*body + vec3(.03,.06,.066)*(thread*web + curtain) + vec3(.0,.03,.034)*lip;
+  vec3 dark = vec3(.0084,.016,.019) + vec3(.01,.027,.03)*body + vec3(.018,.037,.042)*(thread*web + curtain) + vec3(.0,.017,.019)*lip;
+  // Depth without the lightning: black at its foot and under the overhang, the lip catching the moon.
+  dark *= mix(.3, 1.2, smoothstep(.25, .85, v))*(1. - hollow*.55);
+  dark += vec3(.014,.052,.058)*smoothstep(.86, .955, v)*(.25 + chop + web*.8);
   vec3 lit = vec3(.003,.016,.023) + vec3(.008,.055,.058)*body*(.25 + 1.3*chop)*(.6 + .6*swell)
            + vec3(.02,.21,.17)*smoothstep(.82, .95, v)*(.3 + heave)
            + vec3(.14,.25,.27)*(web*.45 + thread*.45)*(.25 + .75*v)*(.3 + ripple)
