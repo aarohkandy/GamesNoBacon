@@ -454,6 +454,7 @@ function footShade(list) {
   const at = new THREE.Matrix4()
   list.forEach((b, i) => patch.setMatrixAt(i, at.makeScale(b.w + reach * 2, 1, b.d + reach * 2).setPosition(b.x, (b.y || 0) + .012, b.z)))
   patch.name = 'Cargo stacks / foot shade'
+  patch.layers.set(1) // flat on the street: the puddle mirror never sees it
   return patch
 }
 

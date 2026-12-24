@@ -45,7 +45,7 @@ export const CREW = {
 }
 const FRIGHTENED = ['child', 'oldman', 'nurse']
 // The first one you meet in each place is somebody else: man and woman by turns, never the same clothes.
-export const FIRST_FOE = { lesson: 'crew_3', 'south-quay': 'crew_4', 'orchid-row': 'company_4', 'needle-lane': 'striker_4', concourse: 'teo', 'relay-club': 'oda', turbine: 'company_3', 'port-meridian': 'sil' }
+export const FIRST_FOE = { lesson: 'crew_3', 'south-quay': 'crew_4', 'orchid-row': 'company_4', 'needle-lane': 'striker_4', concourse: 'teo', 'relay-club': 'oda', turbine: 'company_3', 'port-meridian': 'townsfolk_6' }
 
 // Poses, body space: +x left, +z forward; the right arm is on -x.
 // A foe's cold lamp, held out at the chest where it is seen from across the street.

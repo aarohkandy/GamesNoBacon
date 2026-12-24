@@ -605,14 +605,15 @@ export function build(ctx) {
         })
         gondola.updateMatrixWorld(true)
         if (held) gondola.worldToLocal(man.leftHand.getWorldPosition(hand)).y -= .17
-        lamp.position.copy(held ? hand : hung)
+        // It stays by his face through the snap, then goes to his hand, never down behind the rim.
+        lamp.position.copy(hung)
+        if (held) lamp.position.lerp(hand, smooth((since - 1.3) / 1)).setY(Math.max(lamp.position.y, .52))
         lamp.rotation.z = -gondola.rotation.z + .08 * Math.sin(time * 2.1)
         lamp.updateMatrixWorld()
-        // Far off it is one small warm light among the cold ones.
         // Far off the lamp itself is drawn larger, one small hard flame with no bloom of colour round it.
         const far = smooth((rise - 4) / 14)
         lamp.scale.setScalar(1 + 1.6 * far)
-        glow.material.size = 34 - 20 * far
+        glow.material.size = 34 - 8 * far
         // And no floor of wicker puts it out.
         glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)

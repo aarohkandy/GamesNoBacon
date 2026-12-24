@@ -365,6 +365,9 @@ dialog.panel { overflow: auto }
 #banner.lost strong { color: var(--ember) }
 #banner.alone strong { font-size: clamp(2rem,4.6vh,3.4rem); letter-spacing: .06em }
 #banner.final { top: calc(var(--top) + var(--height) + 8px); max-height: calc(98vh - var(--top) - var(--height) - 40px) }
+/* While a round or match result card is up it owns the middle of the screen: the other centre captions
+   (last of, bulletin, the night sign, the radio and objective lines) are hidden outright, never faded. */
+body:has(#banner:not([hidden])) :is(.fx-last, .fx-bulletin, .fx-radio, .fx-goal, .night-sign, .night-lesson) { display: none !important }
 .fx-tally { font: 800 1.9rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .1em }
 .fx-city { margin-top: .4rem; padding: .5rem 1.2rem .6rem; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 26px #7a552050 }
 .fx-city h3 { font: 800 1.2rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--oxide) }

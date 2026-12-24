@@ -6,6 +6,7 @@ import { WINCH, FLARE, CRATE } from '../shared/night-rules.js'
 import { sites as stormSites } from '../shared/storm.js'
 import { cableTop } from './nights/Wednesday.js'
 import * as rules from '../shared/night-rules.js'
+import { boyHands } from './boy-sound.js'
 
 // A soft round glow, made once.
 function glowTexture(size = 64) {
@@ -55,19 +56,40 @@ function winch(map, ground) {
   const foot = new THREE.Vector3(WINCH.x, y + .95, WINCH.z)
   const bend = points => new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
   const tail = new THREE.TubeGeometry(bend([[0, 0, 0], [.02, .2, 0], [.12, .34, .02], [.24, .32, .04], [.27, .2, .03], [.2, .14, .02]]), 20, .014, 5)
-  // One metre high and one `thick` wide: a helix, so the three lie round each other.
-  const lay = phase => MAN ? new THREE.TubeGeometry(bend(Array.from({ length: 97 }, (_, k) => {
-    const turn = phase + k / 96 * Math.PI * 2 * 11
-    return [Math.cos(turn) * .9, k / 96, Math.sin(turn) * .9]
-  })), 192, .85, 5) : new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, .5, 0)
+  // One metre high and one `thick` wide: a helix, so the three lie round each other. Its rings lie
+  // flat, for the mesh is stretched many metres upward and a ring on edge would be stretched with it.
+  const lay = phase => {
+    if (!MAN) return new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, .5, 0)
+    const rings = 160, sides = 5, position = [], normal = [], index = []
+    for (let k = 0; k <= rings; k++) {
+      const turn = phase + k / rings * Math.PI * 2 * 11
+      for (let j = 0; j <= sides; j++) {
+        const a = j / sides * Math.PI * 2, x = Math.cos(a), z = Math.sin(a)
+        position.push(Math.cos(turn) * .9 + x * .85, k / rings, Math.sin(turn) * .9 + z * .85)
+        normal.push(x, 0, z)
+      }
+    }
+    for (let k = 0; k < rings; k++) for (let j = 0; j < sides; j++) {
+      const a = k * (sides + 1) + j, b = a + sides + 1
+      index.push(a, b, a + 1, a + 1, b, b + 1)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+    geometry.setIndex(index)
+    return geometry
+  }
+  // The eye the street is drawn for (not the puddles', which is under the road).
+  let eye = null
   const strands = [0, 1, 2].map(i => {
     const geometry = lay(i / 3 * Math.PI * 2), line = new THREE.Mesh(geometry, steel)
     line.frustumCulled = false
-    const curl = new THREE.Mesh(tail, steel), loose = new THREE.Mesh(tail, steel)
+    line.onBeforeRender = (_, __, camera) => { if (camera.matrixWorld.elements[13] > 0) eye = camera }
+    const curl = new THREE.Mesh(tail, steel)
     curl.position.set(foot.x + (i - 1) * .22, foot.y - .05, foot.z)
     curl.rotation.y = i * 2.1
-    here.add(line, curl, loose)
-    return { line, curl, loose, base: geometry.attributes.position.array.slice(), waved: false }
+    here.add(line, curl)
+    return { line, curl, base: geometry.attributes.position.array.slice(), moved: false }
   })
   // Broken wires standing out of it, more with each strand gone.
   const wires = Array.from({ length: 10 }, (_, i) => {
@@ -82,6 +104,23 @@ function winch(map, ground) {
   here.add(frame, lamp)
   const up = new THREE.Vector3(0, 1, 0), from = new THREE.Vector3(), to = new THREE.Vector3(), along = new THREE.Vector3(), side = new THREE.Vector3()
   let count = 0, partedAt = -1e9
+  const kink = new THREE.Vector3(), ray = new THREE.Vector3(), span = new THREE.Vector3(), rel = new THREE.Vector3()
+  const local = new THREE.Vector3(), back = new THREE.Quaternion()
+  // How far along the cable the cutters' jaws lie, and `kink` set to what brings it between them as
+  // the man holding them sees it; 0 when nobody here holds them to it.
+  function jawsAt() {
+    const jaws = boyHands.jaws
+    if (!eye || performance.now() - jaws.at > 200) return 0
+    const from_ = ray.set(jaws.x, jaws.y, .5).unproject(eye).sub(eye.position).normalize()
+    span.copy(cableTop).sub(foot)
+    rel.copy(eye.position).sub(foot)
+    const b = from_.dot(span), c = span.lengthSq(), d = from_.dot(rel)
+    const t = THREE.MathUtils.clamp((span.dot(rel) - b * d) / (c - b * b), .08, .7)
+    const k = t * b - d
+    if (k < .3) return 0
+    kink.copy(eye.position).addScaledVector(from_, k).sub(foot).addScaledVector(span, -t)
+    return t
+  }
   return {
     group: here,
     update(time, game) {
@@ -90,19 +129,13 @@ function winch(map, ground) {
       const jolt = time - partedAt
       // Cut, the loose end whips up after her.
       const whip = cut == null ? 0 : game.time - cut
+      const held = !plain && cut == null ? jawsAt() : 0
       strands.forEach((strand, i) => {
-        const { line, curl, loose } = strand
+        const { line, curl } = strand
         // Without him it is one cable: the middle strand, thick, gone at the cut.
         const whole = plain ? i === 1 : i >= parted
         line.visible = cut == null ? whole : !plain && whip < .55
         curl.visible = !plain && (cut != null || !whole)
-        loose.visible = !plain && cut == null && !whole
-        if (loose.visible) {
-          loose.position.copy(cableTop)
-          const fling = 1.4 * Math.exp(-jolt * 1.1) * Math.sin(jolt * 13 + i)
-          loose.rotation.set(Math.PI + .25 * i - .2 + fling, i * 2.1, .2 * Math.sin(time * 2.3 + i) + fling * .6)
-          loose.scale.setScalar(2.6)
-        }
         if (!line.visible) return
         from.copy(foot)
         to.copy(cableTop)
@@ -123,14 +156,17 @@ function winch(map, ground) {
         line.scale.set(thick, length, thick)
         // A wave runs up it when a strand goes, and again, harder, as the last one does.
         const wave = !plain && jolt < 2 ? .22 * Math.exp(-jolt * 2.6) : 0
-        if (wave > .002 || strand.waved) {
+        if (MAN && (wave > .002 || held || strand.moved)) {
           const at = line.geometry.attributes.position, was = strand.base
+          if (held) local.copy(kink).applyQuaternion(back.copy(line.quaternion).invert()), local.set(local.x / thick, local.y / length, local.z / thick)
           for (let k = 0; k < at.count; k++) {
             const h = was[k * 3 + 1]
-            at.setX(k, was[k * 3] + wave / thick * Math.sin(Math.PI * h) * Math.sin(9 * h - 34 * jolt + i))
+            const w = held ? h < held ? h / held : (1 - h) / (1 - held) : 0
+            at.setXYZ(k, was[k * 3] + wave / thick * Math.sin(Math.PI * h) * Math.sin(9 * h - 34 * jolt + i) + (held ? local.x * w : 0),
+              h + (held ? local.y * w : 0), was[k * 3 + 2] + (held ? local.z * w : 0))
           }
           at.needsUpdate = true
-          strand.waved = wave > .002
+          strand.moved = wave > .002 || !!held
         }
       })
       along.copy(cableTop).sub(foot)

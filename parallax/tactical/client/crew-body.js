@@ -289,10 +289,11 @@ const looks = {
 // street never holds Marek twice. crew_1 (a printed skull mask), crew_2 and townsfolk_3 and _4 (knitted-wig kit
 // faults) are out.
 const GENERIC = ['crew_3', 'crew_4', 'striker_4', 'teo', 'sil', 'oda', 'company_3', 'company_4']
-const STORY = ['striker_1', 'striker_2', 'striker_3', 'townsfolk_1', 'townsfolk_5']
+// (townsfolk_6 is nobody in the story; she is listed here so that the plain faces go first)
+const STORY = ['striker_1', 'striker_2', 'striker_3', 'townsfolk_1', 'townsfolk_5', 'townsfolk_6']
 // The knitted scarves over the mouth read as tubes: faces stay open under hood and cap.
 const HIDDEN = /scarf/i
-const CAST = [...new Set([...GENERIC, ...Object.values(looks).flatMap(l => [l.who, ...l.pool || []])])]
+const CAST = [...new Set([...GENERIC, 'townsfolk_6', ...Object.values(looks).flatMap(l => [l.who, ...l.pool || []])])]
 
 // What the coals in people's hands light: their own face, chest and fingers from below, and a neighbour
 // close by. xyz world, w power. Only people's shaders carry it, so six coals cost the street nothing.
@@ -415,13 +416,14 @@ function street(material) {
 // body so that it hangs like cloth. Marked once on the shared geometry, by which bone each point follows.
 // A jacket in their own colour (over their own trousers and shoes) for those who come against you in too little for
 // the night. The constable's is near his own coat's black: it only hides the tie.
-const COATS = { teo: [.062, .043, .022], sil: [.095, .03, .016], oda: [.058, .026, .042], crew_4: [.07, .036, .018], company_3: [.012, .011, .01] }
-function coat(person, dye) {
+const COATS = { teo: [.062, .043, .022], oda: [.058, .026, .042], crew_4: [.07, .036, .018], company_3: [.012, .011, .01], townsfolk_6: [.095, .03, .016] }
+// `long`: down over the legs too, for the one in a short dress.
+function coat(person, dye, long = !dye) {
   for (const { geometry, skeleton, bindMatrix, material } of person.meshes) {
     if (!/^(body|head)$/.test(material.name) || geometry.attributes.aCoat) continue // never the hair, eyes or teeth
     const { position, normal, skinIndex, skinWeight } = geometry.attributes
     const units = new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().multiplyMatrices(skeleton.bones[0].matrixWorld, skeleton.boneInverses[0]).multiply(bindMatrix), 0).length()
-    const part = skeleton.bones.map(({ name }) => /Neck/.test(name) ? 1 : dye && /Thigh|Calf|Foot|Toe/.test(name) ? -1 : /Calf|Foot|Toe/.test(name) ? 2 : /Pelvis|Spine|Thigh|Clavicle|UpperArm|Fore/.test(name) ? 0 : -1)
+    const part = skeleton.bones.map(({ name }) => /Neck/.test(name) ? 1 : !long && /Thigh|Calf|Foot|Toe/.test(name) ? -1 : /Calf|Foot|Toe/.test(name) ? 2 : /Pelvis|Spine|Thigh|Clavicle|UpperArm|Fore/.test(name) ? 0 : -1)
     const cloth = new Float32Array(position.count * 3), at = new Float32Array(position.count * 3)
     for (let i = 0; i < position.count; i++) {
       for (let k = 0; k < 4; k++) {
@@ -475,7 +477,7 @@ export function loadBodies() {
         coatPia(pia)
         pia.dispose()
       }
-      if (COATS[name]) coat(p, COATS[name])
+      if (COATS[name]) coat(p, COATS[name], name === 'townsfolk_6')
       p.dispose()
     }
     loaded = true

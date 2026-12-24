@@ -12,7 +12,8 @@ export const BOY_SOUNDS = BOY ? ['creak', 'wind_howl', 'voice_man_effort_1', 'vo
 /** A player's `action` while his hands are on her cable (shared/night-rules.js). */
 export const CABLE = 'Cut the balloon cable'
 /** What his hands need to know (main.js writes it, weapon-view.js reads it). */
-export const boyHands = { boy: false, strands: 0, cut: false }
+// jaws: where on the screen the cutters' jaws are (boy-hands.js), and when that was last drawn.
+export const boyHands = { boy: false, strands: 0, cut: false, jaws: { x: 0, y: 0, at: -1e9 } }
 
 // creak: eight ship and timber creaks in 2 s slots. breath: 1.9 s slots, of which 3 and 5 are low voices.
 const CREAK = 2, BREATH = 1.9, BOY_BREATHS = [3, 5]

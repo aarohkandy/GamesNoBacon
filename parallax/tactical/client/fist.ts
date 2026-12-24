@@ -69,6 +69,10 @@ export const FIST = {
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
   netBlock: .35,               // two shapes the net is this sure of, before the face, are two hands: enough for the block
   netFist: .45, netOpen: .3,  // this sure, and it is a fist, or an open hand
+  // While the game is teaching (a target says `easy`) a raised open hand near it is enough: within easyReach hand
+  // sizes, turned as far as backFrom. What those first shots read is how this player's hand reads to this camera,
+  // and afterwards that much (less ownSlack, never under ownLeast) faces the camera squarely enough.
+  easyReach: 4, ownLeast: .7, ownSlack: .05,
   netShut: .6,                 // this sure before a gathering hand MediaPipe lost counts as closed
   netOpenBirth: .35,           // a raised open hand only the net sees, on a target, is a hand (a dark room)
   netKeep: 1000,               // ms after MediaPipe last saw a hand that the net's open reading still follows it
@@ -94,8 +98,9 @@ export const FIST = {
 export type FistConfig = typeof FIST
 
 export type Tier = 'spark' | 'lance' | 'full' | 'big'
-/** `gather`: seconds an open palm must rest on this target before it sends, where the usual is lockMs. */
-export type Aim = { yaw: number; pitch: number; gather?: number }
+/** `gather`: seconds an open palm must rest on this target before it sends, where the usual is lockMs.
+ *  `easy`: the player is being taught on it, so ask less of the hand. */
+export type Aim = { yaw: number; pitch: number; gather?: number; easy?: boolean }
 /** An open palm gathering at a target: which hand, how far along, and the object targets() listed. */
 export type Gathering = { hand: Side; k: number; target: Aim }
 export type Side = 'left' | 'right'
@@ -337,21 +342,27 @@ export function createFistDetector(options: FistOptions = {}) {
   }
   /** The listed thing nearest under a hand, within `most` hand sizes. */
   function under(x: number, y: number, size: number, aspect: number, most: number) {
-    let on: Aim | null = null, best = most
+    let on: Aim | null = null, best = Infinity
     for (const target of options.targets?.() ?? []) {
       const d = reach(target, x, y, size, aspect)
-      if (d <= best) { best = d; on = target }
+      if (d <= best && d <= (target.easy ? Math.max(most, cfg.easyReach) : most)) { best = d; on = target }
     }
     return on
   }
   // May anything at all be given to here? Then "give here" says nothing about where the hand is.
   const anywhere = () => !!options.receiver?.({ yaw: 1.4, pitch: -1.2 })
 
+  // the facing of each shot sent at an easy target: this player's open hand, as this camera reads it
+  const shown: number[] = []
+  const squareEnough = () => shown.length
+    ? Math.max(cfg.ownLeast, Math.min(cfg.lockFacing, [...shown].sort()[shown.length >> 1] - cfg.ownSlack)) : cfg.lockFacing
+
   /** The palm's shot: the usual one by 'lock', or the big one a squeeze left waiting. */
   function shoot(track: Track, charge: number, aim: Aim, t: number) {
     const big = track.big && t <= track.big.until ? track.big : null
     track.big = null
     const at = { yaw: aim.yaw, pitch: aim.pitch }
+    if (aim.easy && !track.seen!.blind && shown.length < 40) shown.push(track.seen!.facing)
     out.push(big ? { type: 'burst', hand: track.side, tier: big.held * 1000 >= cfg.bigMs ? 'big' : 'full', charge: big.held, aim: at, t }
       : { type: 'burst', hand: track.side, tier: 'lance', charge, aim: at, t, by: 'lock' })
     track.spent = { x: track.spot.x, y: track.spot.y, t, on: aim }
@@ -426,8 +437,8 @@ export function createFistDetector(options: FistOptions = {}) {
     // more than a hand has in a dim room.
     const long = track.lockFrom >= 0 && !!track.lockOn?.gather
     // how much this frame counts: all of it square and upright, part of it turned or leaning
-    const q = (long || square ? 1 : cfg.tiltRate) *
-      (seen.facing >= cfg.lockFacing || seen.facing >= cfg.backFrom && seen.netOpen! >= cfg.backSure ? 1 : track.lockFrom >= 0 && seen.facing >= cfg.stickFacing ? cfg.stickRate : 0)
+    const q = (long || square || on?.easy ? 1 : cfg.tiltRate) *
+      (seen.facing >= (on?.easy ? cfg.backFrom : squareEnough()) || seen.facing >= cfg.backFrom && seen.netOpen! >= cfg.backSure ? 1 : track.lockFrom >= 0 && seen.facing >= cfg.stickFacing ? cfg.stickRate : 0)
     if (on && (long || resting && upright) && !done && !track.held && q > 0) {
       if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = track.lockBad = 0 }
       else track.lockFrom += dt * (1 - q)

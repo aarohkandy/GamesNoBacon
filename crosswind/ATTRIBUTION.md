@@ -32,6 +32,12 @@ The surfaces that go by their Poly Haven names (`client/materials.js`), also CC0
 | green_metal_rust | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) | Rob Tuytel | 1.00 m |
 | hessian_230 | [Hessian 230](https://polyhaven.com/a/hessian_230) | colormass, Rico Cilliers | 0.27 m |
 
+## Files the project made from credited sources
+
+`public/materials/brick_pale-color.jpg` is our own colour map made from the colour map of [Brick Wall 10](https://polyhaven.com/a/brick_wall_10) (CC0, Dimitrios Savva, above), washed to grey (`client/materials.js`).
+`client/wire-set.jpg` is our own render of the game's wire set (`client/wire-set.js`), made from the CC0 models in `public/fp/wire.glb` (Vintage Radio Transceiver, Mateusz Sadek, above).
+`public/dress/cover/cover.glb` is our own Blender export of the CC0 models Wooden Military Crate, Cement Bag, Old Military Crate, Wooden Crate 01 and Wooden Crate 02 (all above, 1k textures), each scaled to a unit box.
+
 ## The screens
 
 `client/skin/` (printed paper, enamel glaze, brass, and the chipped rim with its screws) is composed from the Poly Haven CC0 scans listed in this file: Painted Plaster Wall (Amal Kumar), Hessian 230 (colormass, Rico Cilliers), Cracked Concrete 02 (Charlotte Baglioni) and Rusty Metal 04 (Amal Kumar). The loading screen's planks are Dark Wood (Dario Barresi, Dimitrios Savva, Rico Cilliers).

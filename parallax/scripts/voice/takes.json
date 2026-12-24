@@ -405,20 +405,6 @@
   "peak": 0.475,
   "similarity": null
  },
- "3dd504be": {
-  "who": "Iri",
-  "text": "Close one hand. Tight.",
-  "seconds": 2.1,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "Close one hand, tight.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.494,
-  "pitch_hz": 189,
-  "peak": 0.633,
-  "similarity": 0.87
- },
  "3f208612": {
   "who": "Pia",
   "text": "You can have mine too. For the sixty.",
@@ -783,34 +769,6 @@
   "peak": 0.615,
   "similarity": 0.835
  },
- "63333b4b": {
-  "who": "Iri",
-  "text": "Both hands. Hold it. Then open them slowly, for her.",
-  "seconds": 4.21,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "Both hands, hold it, then open them slowly for her.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.456,
-  "pitch_hz": 191,
-  "peak": 0.604,
-  "similarity": 0.936
- },
- "64a440ec": {
-  "who": "Iri",
-  "text": "There you are. Close one. Tight.",
-  "seconds": 2.69,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "There you are. Close one. Tight.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.123,
-  "pitch_hz": 176,
-  "peak": 0.586,
-  "similarity": 0.919
- },
  "6d241fa0": {
   "who": "Docker",
   "text": "I heard the bell and could not find the water.",
@@ -838,6 +796,20 @@
   "pitch_hz": 205,
   "peak": 0.428,
   "similarity": 0.867
+ },
+ "728ec432": {
+  "who": "Iri",
+  "text": "Both hands up. Hold them there, for her.",
+  "seconds": 2.64,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Both hands up. Hold them there for her.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.13,
+  "pitch_hz": 188,
+  "peak": 0.705,
+  "similarity": 0.926
  },
  "731f11bb": {
   "who": "Iri",
@@ -908,20 +880,6 @@
   "pitch_hz": 195,
   "peak": 0.547,
   "similarity": null
- },
- "7568f3da": {
-  "who": "Iri",
-  "text": "Lamp coming. Hand flat, palm out. Hold it there.",
-  "seconds": 4.58,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "Lamp coming. Hand flat, palm out. Hold it there.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.352,
-  "pitch_hz": 187,
-  "peak": 0.729,
-  "similarity": 0.919
  },
  "75a74e08": {
   "who": "Stowaway",
@@ -1454,20 +1412,6 @@
   "pitch_hz": 120,
   "peak": 0.54,
   "similarity": 0.863
- },
- "ac38259d": {
-  "who": "Iri",
-  "text": "Now open it, all at once.",
-  "seconds": 1.89,
-  "take": "c0-1",
-  "takes": 6,
-  "heard": "Now open it, all at once.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.281,
-  "pitch_hz": 186,
-  "peak": 0.585,
-  "similarity": 0.844
  },
  "ad1277e8": {
   "who": "Iri",

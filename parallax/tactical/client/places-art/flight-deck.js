@@ -319,7 +319,7 @@ export function build({ T, add, rod, rand, group, card }) {
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i)/HALF, v = Math.max(-1, Math.min(1, p.getZ(i)))
       p.setXYZ(i, ...skin(u, v))
-      cream.set(Math.abs(Math.abs(v) - .74 - .02*(n % 3)) < .07 + .02*(n % 2) ? [0x6a5638, 0x6a3a2a, 0x3a4a5a][n % 3] : 0x9a8c70)
+      cream.set(Math.abs(Math.abs(v) - .74 - .02*(n % 3)) < .07 + .02*(n % 2) ? [0x55442c, 0x5a3024, 0x2e3a48][n % 3] : 0x7a6c54)
       // stained in the belly where people have lain, black along the edge where they climb in
       cream.multiplyScalar(own*(.86 + .2*lumpy(u*6 + n, v*4)) * (1 - .28*Math.max(0, lumpy(u*3 - n*4, v*2.5))) * (1 - .35*v**8) * (1 - .2*Math.abs(u)**4)
         * (1 - .14*Math.abs(Math.sin(v*17 + n + u*3))*Math.abs(u)**3)).toArray(tints, i*3)
@@ -331,14 +331,14 @@ export function build({ T, add, rod, rand, group, card }) {
     // the rope sewn into both edges
     for (const v of [-1, 1]) for (let i = 0; i < 20; i++) {
       const a = skin(i/10 - 1, v), c = skin((i + 1)/10 - 1, v)
-      line(out(a[0], a[1], a[2]), out(c[0], c[1], c[2]), .011, 0x6a5a40, 5)
+      line(out(a[0], a[1], a[2]), out(c[0], c[1], c[2]), .011, 0x4a3c28, 5)
     }
     for (const s of [-1, 1]) {
       const ring = out(s*(HALF + .2), RISE + .1, 0), post = out(s*(HALF + .34), 0, 0)
       post[1] = 0
       const top = [post[0], 1.9, post[2]]
-      for (let k = -3; k <= 3; k++) line(out(s*HALF*.985, bed(.985, k/3), k/3*broad(.985)), ring, .0045, 0x8a7656, 4)
-      line(ring, [top[0], top[1] - .12, top[2]], .011, 0x8a7656)
+      for (let k = -3; k <= 3; k++) line(out(s*HALF*.985, bed(.985, k/3), k/3*broad(.985)), ring, .0045, 0x55452e, 4)
+      line(ring, [top[0], top[1] - .12, top[2]], .011, 0x55452e)
       paint(new T.TorusGeometry(.03, .008, 6, 10).translate(...ring), 0x3a3430)
       // a ship's stanchion, black iron, with the hook the hammock hangs from
       line(post, top, .05, 0x1c1a1a, 10)

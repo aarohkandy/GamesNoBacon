@@ -53,7 +53,12 @@ export function createCableWork() {
     cutters.add(half)
     return { half, side }
   })
-  mesh(new THREE.CylinderGeometry(.009, .009, .022, 14).rotateX(Math.PI / 2), steel, cutters)
+  const pin = mesh(new THREE.CylinderGeometry(.009, .009, .022, 14).rotateX(Math.PI / 2), steel, cutters), bite_ = v(0, 0, 0)
+  // Where the jaws are on the screen, for the cable in the street to pass between them (night-things.js).
+  pin.onBeforeRender = (_, __, camera) => {
+    bite_.set(0, .034, 0).applyMatrix4(cutters.matrixWorld).project(camera)
+    Object.assign(boyHands.jaws, { x: bite_.x, y: bite_.y, at: performance.now() })
+  }
   group.add(cutters)
 
   // Where each hand has moved from its pose, as the handles close and the tool jumps.

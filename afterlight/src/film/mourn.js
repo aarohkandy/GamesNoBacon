@@ -98,10 +98,15 @@ async function teoSequence(set, renderer) {
       }
     });
   };
-  /** the water, the air and the fog gone to black, for a boat with nothing else */
-  const dark = [water.material.uniforms.skyLow?.value, water.material.uniforms.skyHigh?.value, set.scene.fog?.color, set.scene.background]
-    .filter(c => c?.isColor).map(c => [c, c.clone()]);
-  const night = on => { for (const [c, was] of dark) on ? c.setRGB(.001, .0016, .0022) : c.copy(was); };
+  /** the water gone to black, for a boat with nothing else: only its uniforms, so no lamp is touched */
+  const surface = water.material.uniforms, fogWas = surface.fogColor.value, thickWas = surface.fogDensity.value;
+  const black = new T.Color(0, 0, 0), dimmed = ['skyLow', 'skyHigh'].map(k => surface[k].value).concat(surface.lampCol?.value ?? []);
+  const lit = dimmed.map(c => c.clone());
+  const night = on => {
+    dimmed.forEach((c, i) => { c.copy(lit[i]); if (on) c.multiplyScalar(i < 2 ? .04 : .3); });
+    surface.fogColor.value = on ? black : fogWas;
+    surface.fogDensity.value = on ? .42 : thickWas;
+  };
   const small = new T.Box3(), middle = new T.Vector3(), span = new T.Vector3();
   /** the bench cleared of the set's own things, so that there is one lantern and it is Mum's */
   const clear = () => {
@@ -115,13 +120,13 @@ async function teoSequence(set, renderer) {
         && Math.hypot(middle.x - table.x, middle.z - table.z) < .7) { o.visible = false; hidden.push(o); }
     });
   };
-  const met = {from:v(-.98, 1.55, 2.95), to:v(-1, 1.55, 2.75), look:v(-1.34, 1.36, -.55), fov:17};
+  const met = {from:v(-.98, 1.55, 2.95), to:v(-1, 1.55, 2.75), look:v(-1.34, 1.4, -.55), fov:15.5};
   const shots = [
     met, met,
     {from:v(table.x + .34, table.y + .36, table.z + .9), to:v(table.x + .28, table.y + .31, table.z + .76), look:v(table.x, table.y + .17, table.z), fov:25},
     {from:at(.1, .62, 1.06), to:at(.08, .56, .98), look:at(.03, .1, 0), fov:30},
     {from:at(.3, .36, 1.5), to:at(.26, .34, 1.36), look:at(-.3, .42, -.9), fov:40},
-    {from:at(.04, .62, 1.12), to:at(.04, .76, 1.4), look:at(0, .05, 0), fov:27},
+    {from:at(.05, .56, .98), to:at(.06, .62, 1.1), look:at(0, .09, 0), fov:28},
   ];
   const lines = [['Teo', 'Tell me that water on the stairs is from a tap.'], ['Mara', 'You’re my little brother. You don’t touch that wheel.']];
   const eye = new T.PerspectiveCamera(30, 2.39, .08, 600);
@@ -137,8 +142,8 @@ async function teoSequence(set, renderer) {
       hand.root.visible = i === 3;
       only(i === 3 ? [water, toy, hand.root] : i === 4 ? [water, toy, wheelMesh].filter(Boolean) : i === 5 ? [water, toy] : null);
       if (i === 2) clear();
-      night(i > 2);
-      data.exposure = (exposure ?? 1) * (i > 2 ? 1.3 : 1);
+      night(i === 3 || i === 5);
+      data.exposure = (exposure ?? 1) * (i < 2 ? 1.4 : i > 2 ? 1.2 : 1);
       if (i === 3) {
         eye.fov = shot.fov;
         eye.position.copy(shot.from);

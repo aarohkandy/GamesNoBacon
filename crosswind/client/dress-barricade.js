@@ -313,7 +313,7 @@ function cask(b, world, matrix) {
  */
 function heap(b, k, world, w, h, gaps = []) {
   // How far the heap stands back to leave a named thing its place.
-  const back = (u, y) => gaps.some(([from, to, top]) => u > from && u < to && y < top) ? .24 : 0
+  const back = (u, y) => gaps.some(([from, to, top]) => u > from && u < to && y < top) ? .15 : 0
   const { rand, pick, scan } = b
   const phase = rand() * 6.3, mound = u => .62 + .36 * Math.sin(u * 2.1 + phase) + .2 * Math.sin(u * 4.7 + phase * 2)
   for (let course = 0, y = 0; course < 5; course++, y += .24) {
@@ -495,7 +495,7 @@ export function buildBarricade(boxes, atlas) {
     // Dark mass behind it all, well back from every face, in uneven lengths so no edge of it rules a line.
     for (let x = -box.w / 2 + (i === 0 ? .5 : .01); x < box.w / 2 - (i === 2 ? .5 : .02);) {
       const wide = Math.min(.25 + rand() * .3, box.w / 2 - (i === 2 ? .49 : .01) - x), tall = h - .45 - rand() * .2
-      add('wood', new THREE.BoxGeometry(wide + .004, tall, box.d - .6), centre, at(x + wide / 2, tall / 2, 0), 0x241f1a, { flat: 1 })
+      add('wood', new THREE.BoxGeometry(wide + .004, tall, box.d - .95), centre, at(x + wide / 2, tall / 2, 0), 0x241f1a, { flat: 1 })
       x += wide
     }
     // Over it, boards stood on end and nailed where they met: no two tops level.
@@ -503,8 +503,9 @@ export function buildBarricade(boxes, atlas) {
       const wide = Math.min(.09 + rand() * .11, box.w / 2 - .01 - x)
       for (const side of [-1, 1]) {
         const tall = h - .012 + rand() * rand() * .17
-        add('wood', new THREE.BoxGeometry(wide + .006, tall, .035), centre, at(x + wide / 2, tall / 2, side * (box.d / 2 - .405 - rand() * .006)),
-          new THREE.Color(pick(timber)).multiplyScalar(.34 + rand() * .3), { flat: 1 })
+        // Laid out flat and then stood up, so the grain runs with the board.
+        add('wood', new THREE.BoxGeometry(tall, wide + .006, .035), centre, at(x + wide / 2, tall / 2, side * (box.d / 2 - .405 - rand() * .006), 0, 0, PI / 2),
+          new THREE.Color(pick(timber)).multiplyScalar(.2 + rand() * .5), { flat: 1 })
       }
       x += wide
     }

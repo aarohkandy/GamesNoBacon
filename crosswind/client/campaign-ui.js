@@ -3,7 +3,7 @@
 import { mapId } from '../shared/arena.js'
 import {
   MATCHES, SAVE_KEY, VERDICTS, newSave, loadSave, storeSave, matchOptions, replayOptions, finishMatch, nightRecord,
-  letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo, didNothing, bigLine
+  letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo, didNothing, bigLine, remembered
 } from '../shared/campaign.js'
 import { RULES } from '../shared/game.js'
 import { LANDMARKS } from '../shared/landmarks.js'
@@ -15,7 +15,7 @@ import { paintPlan } from './radar.js'
 import { createTutorial } from './tutorial.js'
 import { story } from './story.js'
 import { press } from './front-page.js'
-import { foretold } from './remembers.js'
+import { foretold, SEEN, BOY_SEEN } from './remembers.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 // What a night leaves standing in the city, as the papers name it.
@@ -189,6 +189,30 @@ function damage(heading, rows) {
   for (const row of rows) list.append(element('li', '', row))
   plate.append(list)
   return plate
+}
+
+// Tomorrow's street, shown: what tonight has put in it (remembers.js), rendered once from the game's own
+// objects (public/tomorrow), under its sentence. After Sunday it is Monday's own photograph.
+function tomorrow(save, index) {
+  const said = foretold(save, index)
+  if (!said) return null
+  const [title, what] = said
+  const day = MATCHES[index + 1]?.day, id = day && remembered(save, day)
+  const boy = day === 'Thursday' && BOY_SEEN[save.boy]
+  const picture = (src, alt, className) => {
+    const img = element('img', className)
+    img.src = src
+    img.alt = alt
+    return img
+  }
+  const figure = element('figure', 'tomorrow'), view = element('div', 'tomorrow-view')
+  const morning = () => verdict(save.match > index ? save : letGo(save)) === 'lost' ? 'lost' : 'won'
+  view.append(picture(id ? '/tomorrow/' + id + '.webp' : '/press/last-' + morning() + '.webp', id ? SEEN[id] : what, 'street'))
+  // Wednesday's balloon: what was done with the boy has its own picture and words.
+  if (boy) view.append(picture('/tomorrow/boy_' + save.boy + '.webp', boy, 'boy'))
+  figure.append(element('h3', '', title), view, element('strong', '', id ? SEEN[id] : what))
+  if (boy) figure.append(element('span', '', boy))
+  return figure
 }
 
 // What the night is about, shown: the thing itself, who carries it and what to do with it.
@@ -434,26 +458,28 @@ export function createCampaign({ start, leave }) {
     columns.append(city, mine)
     const parts = [heading(match.day + '  ·  ' + match.title, title, us + ' : ' + them), columns]
     city.append(wire(bigLine(index, night), press.clipping(match.day, '')), ...folded(telegram(letter(index, night))))
+    // What this night has put in front of him next takes the other half; the rest goes under both.
+    const next = !replay && !stale && tomorrow(save, index)
+    const under = next ? element('div', 'debrief-under') : mine
+    if (next) mine.append(next)
     // What he did first; what the city did with it under that.
     const did = deedLines(deeds, false)
-    if (did.length) mine.append(damage('What you did', did))
-    // What this night has put in front of him next (remembers.js).
-    const next = !replay && !stale && foretold(save, index)
-    if (next) mine.append(damage(next[0], [next[1]]))
+    if (did.length) under.append(damage('What you did', did))
     // Any marks the night left. A plate with nothing on it is not shown: the city never answers 'nothing'.
     const ledger = state.ledger || []
     if (won || replay || stale) {
-      if (ledger.length) mine.append(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
+      if (ledger.length) under.append(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
     } else {
       // A lost night is put right by morning, all but its last mark.
       const mark = save.changes.at(-1)
-      if (mark?.match === index) mine.append(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
+      if (mark?.match === index) under.append(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
         [ledgerLine({ ...mark, change: mark.id })]))
     }
     const leaves = won && !replay && !stale && named(LANDMARKS.filter(l => l.from === index).map(l => l.id))
-    if (leaves) mine.append(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
+    if (leaves) under.append(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
     if (replay) mine.append(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
     if (stale) mine.append(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
+    if (next && under.childElementCount) parts.push(under)
     screen(parts, [
       [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
       ...(won || stale || replay ? [] : [giveUp(save)]),

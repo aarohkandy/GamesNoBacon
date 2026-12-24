@@ -217,7 +217,7 @@ export const LINES = Object.freeze({
 // while the Morrow comes in, `after` on her deck.
 export const ENDING = Object.freeze({
   before: iri('My mum is on that boat.'),
-  ask: iri('Both hands. Hold it. Then open them slowly, for her.'),
+  ask: iri('Both hands up. Hold them there, for her.'),
   wide: iri('Look. Every window. The whole town is waking up.'),
   narrow: iri("She's coming straight in. Don't move. Don't you move."),
   after: say('Mum', 'Oh, love. Your hands are freezing.'),

@@ -218,3 +218,37 @@ export function weaponMaterials() {
   for (const [name, material] of Object.entries(cache)) material.name = 'period-' + name
   return cache
 }
+
+// The service pistol in the hand: its scan's steel dulled to worn grey with a broad highlight and
+// its grip panels oiled walnut, warm enough to read as wood under a street lamp. One program for all
+// its parts, built with the rest of the first-person view behind the loading screen.
+const dressed = new Map()
+function pistolMaterial(source) {
+  let material = dressed.get(source)
+  if (material) return material
+  dressed.set(source, material = source.clone())
+  material.name = 'pistol-1947'
+  material.envMapIntensity = 1.5
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+float grey = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+float steely = smoothstep(.3, .7, metalnessFactor);
+// steel: the scan's own wear carried on a dull gunmetal; wood: its own grain, redder and lifted
+vec3 gunmetal = vec3(.92, .96, 1.04) * (.07 + .55 * grey);
+vec3 walnut = pow(diffuseColor.rgb, vec3(.85)) * vec3(1.75, 1.2, .8);
+diffuseColor.rgb = mix(walnut, gunmetal, steely);
+roughnessFactor = mix(.5, clamp(roughnessFactor * .7 + .12, .28, .46), steely);
+metalnessFactor = steely * .9;`)
+  }
+  material.customProgramCacheKey = () => 'pistol-1947'
+  return material
+}
+/** `size` scales the pistol against the hands that hold it; its parts carry no offsets of their own. */
+export function dressPistol(model, size) {
+  model.traverse(o => {
+    if (!o.isMesh || o.userData.dressed || o.name === 'muzzleFlash' || !o.name.startsWith('pulse')) return
+    o.userData.dressed = true
+    o.geometry = o.geometry.clone().scale(size, size, size)
+    o.material = pistolMaterial(o.material)
+  })
+}

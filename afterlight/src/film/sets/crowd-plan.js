@@ -100,7 +100,7 @@ export function poseAt(spot, t) {
 // Far-off climbers (hill.js) and other extras: index -> a mix of coat, head and load that no near neighbour has.
 const EXTRA_COATS = Object.keys(COATS), EXTRA_TONES = Object.keys(HOODS);
 const EXTRA_HEADS = ['hood', 'scarf', 'hat', 'shawl', 'cap'];
-const EXTRA_LOADS = ['none', 'roll', 'none', 'sack', 'case', 'none'];
+const EXTRA_LOADS = ['none', 'none', 'none', 'sack', 'case', 'none']; // no bedroll on a back: it read as a prop stuck beside the shoulder
 export const mixFor = i => ({
   coat:EXTRA_COATS[(i * 5 + 3) % EXTRA_COATS.length],
   head:EXTRA_HEADS[i % EXTRA_HEADS.length],

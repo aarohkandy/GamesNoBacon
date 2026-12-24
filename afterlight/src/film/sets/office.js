@@ -497,7 +497,7 @@ function desk(kit, batch, group, r, lamp, black, racks = false) {
   // in her office it sits under the shade on her side, so one cheek and the chin are always drawn
   bounce.position.set(.../** @type {[number, number, number]} */ (black ? [lx + .12, DESK + .42, lz - .2] : [lx + .25, DESK + .6, lz + .45]));
   // among the racks there is nothing on the lens side to light anyone: it is their glow, from behind and to one side
-  if (racks) { bounce.color.set(0xff9a48); bounce.intensity = 6; bounce.distance = 5; bounce.position.set(-2.5, 2.1, -.2); }
+  if (racks) { bounce.color.set(0xffb474); bounce.intensity = 4.5; bounce.distance = 5; bounce.position.set(-2.5, 2.1, -.2); }
   group.add(bounce);
   lamp({ p: racks ? bounce.position.toArray() : [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
 

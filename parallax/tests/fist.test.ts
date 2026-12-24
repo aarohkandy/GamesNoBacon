@@ -112,6 +112,17 @@ describe('the open palm', () => {
     expect(bursts(run(turned, 900, { ...there(), world: true, seen: net(.2) }).events)).toEqual([])
     expect(bursts(run(turned, 900, { ...there(), world: true, seen: net(.9) }).events)).toHaveLength(1)
   })
+  it('asks little of the hand while teaching, then takes that hand as it reads', () => {
+    const turned: Script = () => [hand({ x: .66, y: .45 }).map(p => ({ ...p, z: (p.x - .34) * .9 }))]
+    let taught = false // two hand sizes off the palm while teaching, under it afterwards
+    const detector = createFistDetector({ targets: () => taught ? [aimAt(.66, .45)] : [{ ...aimAt(.84, .45), easy: true }] })
+    const strict = createFistDetector({ targets: () => [aimAt(.66, .45)] })
+    expect(bursts(run(turned, 900, { detector: strict, world: true }).events)).toEqual([])
+    expect(bursts(run(turned, 900, { detector, world: true }).events)).toHaveLength(1)
+    taught = true
+    run(() => [], 1000, { detector, world: true, start: 2000 })
+    expect(bursts(run(turned, 900, { detector, world: true, start: 7000 }).events)).toHaveLength(1)
+  })
   it('stops when the hand closes or drops', () => {
     for (const after of [{ o: 1.0 }, { y: .9 }]) {
       const shots = bursts(run(t => [hand({ x: .66, y: .45, ...(t > 700 ? after : {}) })], 3000, there()).events)

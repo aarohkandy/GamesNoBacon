@@ -159,7 +159,8 @@ function heldRain() {
         vec3 away = normalize(handAt - cameraPosition);
         vec3 heart = handAt + away * .22;
         vec3 box = vec3(1.25), mid = heart;
-        if (large > .5) { box = vec3(.34, .3, .26); mid = handAt + away * .1; }
+        // (round the hand and a little before it: set behind, your own palm hides them)
+        if (large > .5) { box = vec3(.46, .36, .16); mid = handAt - away * .02; }
         else if (kind > .97) { box = vec3(8., 4., 8.); mid = centre; }
         else if (kind > .91) {
           int i = int(min(2., (kind - .91) / .02));
@@ -177,7 +178,7 @@ function heldRain() {
 
         float d = distance(p, heart);
         float byHand = (4. + 2. * handK) / (1. + 20. * d * d) * (1. - smoothstep(.4, .68, d));
-        if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.24, .38, distance(p, mid)));
+        if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.26, .4, distance(p, mid)));
         vec3 light = mix(vec3(1., .74, .46), vec3(1., .64, .36), smoothstep(.12, .55, d)) * byHand;
         for (int i = 0; i < 3; i++) {
           float far = distance(p, lampAt[i].xyz);
@@ -202,7 +203,7 @@ function heldRain() {
         float r, shine = max(light.r, max(light.g, light.b));
         if (large > .5) {
           r = .006 + .006 * fract(w * 7.31);
-          fade = stilled * exp(-since * 2.2) * smoothstep(.38, .55, eye) * min(1., byHand * 1.6) * step(.02, p.y);
+          fade = stilled * exp(-since * 2.2) * smoothstep(.28, .42, eye) * min(1., byHand * 1.6) * step(.02, p.y);
           tone = vec3(.72) + .08 * light;
         } else {
           float each = fract(w * 3.7);

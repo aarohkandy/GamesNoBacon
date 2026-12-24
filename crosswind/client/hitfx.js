@@ -57,6 +57,27 @@ export function fallPose(ms, { height = 1.55, low = .68, side = 1, turn = 0, pit
   }
 }
 
+// The first time Chrome paints a kind of gradient, mask or shadow it builds a graphics pipeline for it:
+// on a Mac that froze the first wound for 0.2 s and more. So each is painted once, all but invisibly,
+// while the game loads (the HUD itself is hidden then, and hidden things are not painted).
+function warmPaint(page) {
+  if (!page?.body || typeof requestAnimationFrame !== 'function') return
+  const box = page.createElement('div')
+  box.setAttribute('aria-hidden', 'true')
+  box.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647'
+  const faint = (className, inner = '', style = '') => `<div class="${className}" style="opacity:.01;--weight:1;${style}">${inner}</div>`
+  const cross = '<i></i><i></i><i></i><i></i>'
+  box.innerHTML = faint('fx-mark head', cross) + faint('fx-mark kill', cross) + faint('fx-smear', '', 'left:50%;top:50%') +
+    faint('fx-wound') + faint('fx-flinch') + faint('fx-low') + faint('fx-dying') +
+    faint('fx-stubs', '<div class="fx-stub"><small>.</small><b>.</b><p><em>.</em></p><span class="serial">.</span></div>') +
+    faint('fx-last', '.') + faint('feed-row involved', '.')
+  page.body.append(box)
+  // Two frames painted, and some to spare for a busy load.
+  let frames = 8
+  const wait = () => --frames ? requestAnimationFrame(wait) : box.remove()
+  requestAnimationFrame(wait)
+}
+
 export function createHitFX(root = document.getElementById('hud')) {
   const add = (className, html = '') => {
     const el = document.createElement('div')
@@ -74,6 +95,7 @@ export function createHitFX(root = document.getElementById('hud')) {
   plate.removeAttribute('aria-hidden')
   stubs.setAttribute('role', 'status')
   plate.setAttribute('role', 'status')
+  warmPaint(root.ownerDocument)
   const flinch = add('fx-flinch')
   const faint = add('fx-low')
   let weak = 0

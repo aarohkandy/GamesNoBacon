@@ -11,7 +11,7 @@ const GAITS = [['walk_slow', .891, .7], ['walk', 1.222, .95], ['walk_fast', 1.53
 const TURN = 75 * Math.PI / 180 // from facing you to facing down the road
 const STEP = .3
 // her candle's light, metres from her head bone, and how strong while she waits and while she points
-const CHIN = { ahead: .25, below: .2, still: 1.3, pointing: 1.8 }
+const CHIN = { ahead: .23, below: .2, still: 2.4, pointing: 2.6 }
 // the arm: a little left of her chest and up at the lamps, the forefinger out
 const AIM = 40 * Math.PI / 180, UP = 15 * Math.PI / 180, FINGERS = [.5, 0, .85, .95, .95]
 
@@ -29,16 +29,23 @@ export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @ty
   const [upper] = p.pose.armL || [[.2, -.9, .45]], cupped = [-.55, .4, .73], lifted = [-.5, .5, .7]
   p.pose.armL = [upper, cupped]
   p.pose.armR = [[-.2, -.9, .45], [.55, .4, .73]]
-  // Her candle lights her from under the chin: the flame's own light, kept there wherever the tin goes.
-  const under = new Vector3(), move = p.update
+  // Her candle lights her from under the chin: the flame's own light, kept there on the side her face is turned to
+  // wherever the tin goes, so the warm is on her chin and in her eyes when she looks round at you.
+  const under = new Vector3(), side = new Vector3(), to = new Vector3(), move = p.update
   p.update = (dt, moving) => {
     move(dt, moving)
     if (!glow) return
     p.body.head(under)
-    const turn = root.rotation.y
-    under.x += Math.sin(turn) * CHIN.ahead
-    under.z += Math.cos(turn) * CHIN.ahead
-    under.y -= CHIN.below
+    const turn = root.rotation.y, at = face.look
+    to.set(Math.sin(turn), 0, Math.cos(turn))
+    if (at) {
+      const x = at.x - under.x, z = at.z - under.z, d = Math.hypot(x, z) || 1
+      to.set(to.x * .2 + x / d, 0, to.z * .2 + z / d).normalize()
+    }
+    // (her head turns at its own pace, and the light with it)
+    if (side.lengthSq()) side.lerp(to, 1 - Math.exp(-dt / .25)).normalize()
+    else side.copy(to)
+    under.addScaledVector(side, CHIN.ahead).y -= CHIN.below
     glow.position.copy(root.parent.worldToLocal(under))
   }
   const [clip, made, most] = GAITS.find(g => speed <= g[2]) || GAITS.at(-1)

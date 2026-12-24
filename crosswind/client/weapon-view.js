@@ -10,6 +10,7 @@ import { createArms, createPose, surface, packPose, unpackPose } from './weapon-
 import grips from './weapon-grips.js'
 import { sideOf } from './avatars.js'
 import { createCableWork } from './boy-hands.js'
+import { dressPistol } from './weapon-surfaces.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
 const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
@@ -20,7 +21,9 @@ const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d
 // lies, [fingers x, fingers y, palm y, knuckle x, y, z], searched per gun so the last three
 // fingers close round it; laid along the stock they stuck out in the air beside it.
 const poses = {
-  pulse: { hip: [0.13, -0.135, -0.5], eye: 0.52, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032] },
+  // the pistol is held in two hands, near the eye; `size` is its scale against the hands, and the
+  // shoulders sit higher than under a long gun, so that both sleeves run off the screen thick
+  pulse: { hip: [0.098, -0.084, -0.41], eye: 0.4, size: 1.2, pistol: true, turn: 0.15, shoulders: [[0.27, -0.37, -0.02], [-0.2, -0.43, -0.08]], kick: [0.035, 0.17, 15], travel: 0.04, grip: [-0.085, 0.098], trigger: [-0.043, 0.052], wrap: [-0.35, -0.1, -0.05, 0.028, 0.026, -0.012] },
   gust: { hip: [0.17, -0.16, -0.57], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032], front: [-0.058, -0.152] },
   vector: { hip: [0.18, -0.17, -0.55], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.024], fore: -0.2 },
   prism: { hip: [0.18, -0.17, -0.57], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032], fore: -0.23 },
@@ -28,7 +31,7 @@ const poses = {
 }
 // Where each gun's working parts are, measured on the models.
 const guns = {
-  pulse: { muzzle: [0, 0.003, -0.078], sight: 0.0196, rear: 0.1, port: [0.014, 0.008, 0.01] },
+  pulse: { muzzle: [0, 0.0036, -0.094], sight: 0.0235, rear: 0.12, port: [0.017, 0.01, 0.012] },
   gust: { muzzle: [0, 0.0245, -0.39], sight: 0.055, rear: 0.085, port: [0.024, 0.02, -0.01] },
   vector: { muzzle: [0, 0.0045, -0.514], sight: 0.031, rear: 0.052, port: [0.022, 0.012, -0.01] },
   prism: { muzzle: [0, 0.0065, -0.758], sight: 0.048, rear: -0.06, port: [0.024, 0.012, -0.02] },
@@ -44,12 +47,19 @@ const mirror = list => list.map(([x, y, z]) => [-x, y, z])
 const hold = (arms, kind, id) => Object.fromEntries(Object.entries(grips[kind][id])
   .map(([name, numbers]) => [name, unpackPose(arms.sides[name === 'right' ? 'R' : 'L'], numbers)]))
 
+// A gun as the player holds it: the pistol scaled up in the hand, its grain and steel brought out.
+function makeGun(id) {
+  const gun = createRealGun(id, guns[id]), size = poses[id].size
+  if (size) whenLoaded(() => dressPistol(gun.model, size))
+  return gun
+}
+
 /** Searches out every grip, for scripts/bake-grips.js and the test that keeps its table honest. */
 export function solveGrips() {
   return Object.fromEntries(['striker', 'company'].map(kind => {
     const arms = createArms(kind, new THREE.Group())
     return [kind, Object.fromEntries(Object.keys(poses).map(id => [id, Object.fromEntries(
-      Object.entries(solveHold(arms, id, createRealGun(id, guns[id]))).map(([name, pose]) => [name, packPose(pose)]))]))]
+      Object.entries(solveHold(arms, id, makeGun(id))).map(([name, pose]) => [name, packPose(pose)]))]))]
   }))
 }
 
@@ -65,10 +75,16 @@ function solveHold(arms, id, gun) {
   const [fx, fy, py, kx, ky, kz] = spec.wrap
   const right = createPose(arms.sides.R, {
     knuckle: [kx, gy + ky, gz + kz], forward: [fx, fy, -1], palm: [-1, py, 0.1],
-    thumb: spec.oneHand ? PISTOL_THUMB : THUMB, touch, trigger: [0, ty + 0.002, tz - 0.004], press: 7
+    thumb: spec.pistol ? PISTOL_THUMB : THUMB, touch, trigger: [0, ty + 0.002, tz - 0.004], press: 7
   })
   let left
-  if (spec.front) {
+  if (spec.pistol) {
+    // The support hand closes over the firing hand's fingers from the near side, thumb forward.
+    left = createPose(arms.sides.L, {
+      knuckle: [-0.021, gy + 0.004, gz - 0.034], forward: [0.62, -0.3, -0.72], palm: [0.75, 0.45, 0.45],
+      thumb: [[0.55, 0.2, -0.8], [0.3, -0.02, -0.95], [0.15, -0.05, -1]], curl: [[34, 46, 30], [42, 52, 34], [46, 56, 36], [50, 58, 38]]
+    })
+  } else if (spec.front) {
     const [fy, fz] = spec.front
     left = createPose(arms.sides.L, {
       knuckle: [-0.03, fy + 0.012, fz - 0.028], forward: [0.3, 0.1, -1], palm: [1, -0.05, 0.1], thumb: mirror(THUMB), touch
@@ -89,9 +105,9 @@ function solveHold(arms, id, gun) {
   const mz = (box.min.z + box.max.z) / 2
   const magazine = createPose(arms.sides.L, {
     knuckle: [0.018, box.min.y - 0.012, mz - 0.01], forward: [0.75, 0.25, -0.6], palm: [-0.15, 1, 0.05],
-    thumb: spec.oneHand ? [[0.1, 0.55, -0.83], [0.55, 0.4, -0.73], [0.8, 0.25, -0.55]] : [[-0.3, 0.8, -0.5], [0, 0.9, -0.45], [0.1, 0.9, -0.4]],
+    thumb: spec.pistol ? [[0.1, 0.55, -0.83], [0.55, 0.4, -0.73], [0.8, 0.25, -0.55]] : [[-0.3, 0.8, -0.5], [0, 0.9, -0.45], [0.1, 0.9, -0.4]],
     // a pistol's magazine is a small thing: the hand closes round it, or it hangs open beside the gun
-    curl: spec.oneHand ? [[30, 46, 34], [52, 70, 50], [60, 76, 54], [64, 80, 56]] : [[24, 34, 30]]
+    curl: spec.pistol ? [[30, 46, 34], [52, 70, 50], [60, 76, 54], [64, 80, 56]] : [[24, 34, 30]]
   })
   return { right, left, magazine }
 }
@@ -309,7 +325,7 @@ export function createPeriodView(camera) {
   })
   function take(id) {
     if (!rack.has(id)) {
-      const gun = createRealGun(id, guns[id])
+      const gun = makeGun(id)
       gun.model.visible = false
       mount.add(gun.model)
       rack.set(id, { gun, pose: poses[id] })
@@ -500,7 +516,7 @@ export function createPeriodView(camera) {
     mount.rotation.set(
       0.01 * surge + jolt.rise * (1 - focus * 0.62) + free * (0.03 + vertical * 0.7 + 0.006 * breath) + 0.009 * bob
         + 0.3 * tilt - 0.6 * lowering - 0.55 * link + seat * 0.05 + 0.12 * gaze,
-      free * (0.085 * span + horizontal * 0.9) + 0.012 * roll + jolt.side * (1 - focus * 0.6) + 0.2 * tilt - 0.15 * lowering + 0.75 * gaze - 1.1 * flip,
+      free * ((pose.turn ?? 0.085) * span + horizontal * 0.9) + 0.012 * roll + jolt.side * (1 - focus * 0.6) + 0.2 * tilt - 0.15 * lowering + 0.75 * gaze - 1.1 * flip,
       free * -0.035 - 0.004 * lateral * free - 0.026 * roll + jolt.roll * (1 - focus * 0.6) - 0.55 * tilt + 0.3 * lowering - 0.5 * gaze + 0.9 * flip,
       'YXZ'
     )
@@ -546,9 +562,6 @@ export function createPeriodView(camera) {
         lp.lerp(mp, reach)
         lq.slerp(mq, reach)
       }
-      // A one-handed hold keeps the free hand low until it has work to do.
-      const away = pose.oneHand ? 1 - reach : 0
-      lp.y -= 0.3 * away
       // At the wire both hands leave the gun and work in front of the chest.
       const twiddle = cable.active ? 0 : Math.sin(time * 6.5) * link
       let squeeze = age < 0.14 ? window4(age, 0, 0.02, 0.07, 0.14) : 0
@@ -570,10 +583,15 @@ export function createPeriodView(camera) {
         lp.lerp(person.limp.position, gone); lq.slerp(person.limp.quaternion, gone)
         rp.x += 0.09 * gone; rp.y -= 0.2 * gone
       }
+      // Each gun may carry its own shoulders; hands at the wire go back to the usual ones.
+      for (const [i, side] of ['R', 'L'].entries()) {
+        const arm = arms.sides[side]
+        arm.home ??= arm.shoulder.clone()
+        arm.shoulder.copy(arm.home)
+        if (pose.shoulders) arm.shoulder.lerp(wp.fromArray(pose.shoulders[i]), 1 - link)
+      }
       arms.place('R', rp, rq, grip.right, link > 0.001 ? work.right : grip.right, link, squeeze)
       arms.place('L', lp, lq, grip.left, gone ? person.limp : link > 0.001 ? work.left : reach > 0 ? grip.magazine : grip.left, gone || (link > 0.001 ? link : reach))
-      const supportShown = gone > 0 || !pose.oneHand || reload > 0.03 || link > 0.03
-      arms.show('L', supportShown)
     }
 
     // The gun drops out of them and knocks once on the stones.

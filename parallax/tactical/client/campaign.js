@@ -1580,6 +1580,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     })
     // Raised anywhere near the ferry lamp, and the light takes its time to gather.
     if (phase === 'deed' && deed.ferry) return marks().length ? around(aims.at(-1)) : []
+    // The opening lesson: a hand raised anywhere near is taken (fist.ts `easy`), so the first try works.
+    if (phase === 'intro') for (const aim of aims) Object.assign(aim, { easy: true })
     return anywhere() ? aims.concat(WIDE) : aims
   }
 

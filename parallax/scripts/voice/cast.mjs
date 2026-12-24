@@ -96,7 +96,7 @@ export const DIRECTION = [
   ['Leave one burning for when they wake. Gently.', 'q', 'Very soft.'],
   ['Take your time. Which lamp?', 'q', 'A very tired man waiting for your answer; gentle, not pressing.'],
   ['My mum is on that boat.', 'q', 'The thing she has not said all night. Bare, almost breaking.'],
-  ['Both hands. Hold it. Then open them slowly, for her.', 'q', 'Steadying herself and you; pleading softly.'],
+  ['Both hands up. Hold them there, for her.', 'q', 'Steadying herself and you; pleading softly.'],
   ['Look. Every window. The whole town is waking up.', 'n', 'Overwhelmed, a tearful laugh in it.'],
   ["She's coming straight in. Don't move. Don't you move.", 'u', 'Fierce, shaking with hope.'],
   ['If you can hear me, lift your hands.', 'n', 'First words to a stranger on the radio; unsure anyone is there.'],
