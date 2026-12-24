@@ -22,6 +22,7 @@ const sets = {
   heights: () => import('./heights.js'),
   tower: () => import('./tower.js'),
   market: () => import('./market.js'),
+  bay: () => import('./bay.js'),
 };
 
 export async function createSet(name, { renderer, quality = 'medium', bake = true }) {

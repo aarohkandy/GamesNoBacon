@@ -871,7 +871,7 @@ function door(parts) {
 // A soldier's greatcoat hung over a rail by its shoulders: skirts in folds, sleeves dangling, buttons.
 function greatcoat(parts, x, rail, z, seed) {
   const rand = dice(seed * 131 + 7), phase = rand() * 6, turn = (rand() - .5) * .08
-  const khaki = new THREE.Color(0x58532f).multiplyScalar(.85 + rand() * .35)
+  const khaki = new THREE.Color(0x66746a).multiplyScalar(.85 + rand() * .3)
   const front = .48 + rand() * .2, back = .36 + rand() * .18   // how far each side hangs below the rail
   const place = g => g.rotateY(turn).translate(x, rail, z)
   // One length of heavy cloth: up from the front hem, over the rail, down behind.
@@ -885,7 +885,8 @@ function greatcoat(parts, x, rail, z, seed) {
       const y = drop < .05 ? .035 - drop * drop * 14 : -drop + .035 * Math.sin(u * PI * 2 + phase) * hang
       const zz = (t > 0 ? 1 : -1) * (Math.min(.042, drop * 1.1) + .05 * hang) + fold
       position.push((u - .5) * wide + .025 * Math.sin(drop * 8 + phase) * hang, y, zz)
-      const k = .92 + fold * 5.5 - (i === 0 || i === nx ? .18 : 0)
+      // The front closes over: a dark seam down the middle, and the skirts part at the foot.
+      const k = .96 + fold * 5 - (i === 0 || i === nx ? .3 : 0) - (t > 0 && i === nx / 2 ? .55 : 0)
       colour.push(k, k, k)
     }
   }
@@ -900,13 +901,13 @@ function greatcoat(parts, x, rail, z, seed) {
   cloth.computeVertexNormals()
   parts.add(wool(), place(cloth), { tint: khaki, metres: .5, under: .75 })
   const add = (g, tint, material = wool(), metres = .5) => parts.add(material, place(g), { tint, metres, under: .75 })
-  // Both sleeves hanging loose, the cuffs turned back.
-  for (const s of [-1, 1]) {
-    const long = .56 + rand() * .2
-    const path = new THREE.CatmullRomCurve3([V(s * .16, .03, .05), V(s * .25, -.08, .14), V(s * (.24 + rand() * .04), -long * .6, .16), V(s * (.21 + rand() * .08), -long, .15)])
-    add(new THREE.TubeGeometry(path, 14, .062, 8), khaki.clone().multiplyScalar(.86))
+  // One sleeve hanging loose past the skirts, the other tucked under; the cuff turned back.
+  for (const s of [seed % 2 ? 1 : -1]) {
+    const long = front + .08 + rand() * .12
+    const path = new THREE.CatmullRomCurve3([V(s * .2, .02, .05), V(s * .27, -.1, .14), V(s * (.29 + rand() * .03), -long * .6, .16), V(s * (.3 + rand() * .06), -long, .14)])
+    add(new THREE.TubeGeometry(path, 14, .055, 8), khaki.clone().multiplyScalar(.7))
     const end = path.getPoint(1), way = path.getTangent(1)
-    add(rod([end.x - way.x * .1, end.y - way.y * .1, end.z - way.z * .1], [end.x, end.y, end.z], .07, 10), khaki.clone().multiplyScalar(.7))
+    add(rod([end.x - way.x * .1, end.y - way.y * .1, end.z - way.z * .1], [end.x, end.y, end.z], .07, 10), khaki.clone().multiplyScalar(.5))
   }
   // The collar lying over the top, two rows of brass buttons down the front, the belt hanging.
   for (const s of [-1, 1]) add(box(.17, .05, .2, s * .09, .055, .02, s * .35), khaki.clone().multiplyScalar(1.2))

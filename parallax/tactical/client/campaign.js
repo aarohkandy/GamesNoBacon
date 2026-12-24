@@ -42,7 +42,7 @@ const FOR = { 'south-quay': 'pia', 'orchid-row': 'aurel', 'needle-lane': 'toma',
 const ORDER = Object.keys(FOR).concat('port-meridian')
 const nobody = () => Object.fromEntries(KEPT.map(name => [name, false]))
 // The gesture each of the lesson's asks is teaching.
-const ASKS = { call: 'raise', fist: 'fist', release: 'open', prybars: 'open', lamp: 'palm', pia: 'give' }
+const ASKS = { call: 'raise', prybars: 'open', lamp: 'palm', pia: 'give' }
 // The gesture a deed asks of the hand (view.ghost).
 const SHOW = { far: 'open', shield: 'palm', hold: 'open', thrice: 'open', big: 'open', relay: 'fist', wind: 'open', give: 'open', carry: 'fist' }
 const iri = text => ({ who: 'Iri', text })
@@ -55,7 +55,7 @@ const NOT_COMING = {
 }
 const ONE_DARK = iri('One window back there stayed dark.'), SOME_DARK = iri('Some windows back there stayed dark.')
 // The act (hand-help.js) each of the lesson's asks is teaching.
-const ASK_ACTS = { call: 'raise', fist: 'fist', release: 'open', prybars: 'atThem', lamp: 'shield', pia: 'give' }
+const ASK_ACTS = { call: 'raise', prybars: 'atThem', lamp: 'shield', pia: 'give' }
 // Said when a deed runs out of time: it ends worse, and somebody says so.
 const FAILED = {
   'south-quay': iri("That lamp's gone out. The ferry road stays dark."),
@@ -429,8 +429,6 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       goal = null
       phase = 'intro'
       pose.yaw = heading(body, QUAY)
-      // A mouse player arrives with the fist already lit: one click throws it.
-      if (!camera) source.fill?.('right')
       intro = createIntro({ crew, say, warm: !camera })
       // Why you are here, before anything else can bury it.
       say(iri('We have to light the great lamp before the ferry comes in.'))
@@ -581,6 +579,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     })
     path = botRoute(body, STAND)
     if (!path.length) path = [{ ...STAND }]
+    // about seven seconds of walking from wherever the lesson left you, a brisk walk at most
+    const far = path.reduce((n, to, i) => n + dist(to, i ? path[i - 1] : body), 0)
+    ferry.pace = Math.min(1.4, Math.max(WALK, far / 7 / SPEED))
     phase = 'walk'
     clock = 0
     guide?.dispose()
@@ -1265,9 +1266,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       else if (phase === 'walk') {
         pose.pitch -= pose.pitch * Math.min(1, dt * 2)
         const road = ferry && !deed
-        move(road ? dt * WALK : dt)
+        move(road ? dt * ferry.pace : dt)
         if (road) leadOn(dt)
-        speed = road ? SPEED * WALK : SPEED
+        speed = road ? SPEED * ferry.pace : SPEED
         turn(dt, path[0] || (road ? LOOK : place.stops[stop].look))
         // Hidden people and dark windows still answer a burst on the way.
         step(dt, 1)
@@ -1500,9 +1501,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // more strictly with nothing listed near the fist, and a resting hand fires at what is listed. receiver(): may a
   // slow opening give here? Where it says yes a resting hand never fires (fist.ts), which is what keeps the lock
   // off the listed things that only a real throw may do.
-  // No one thing to aim at, any throw counts: the lesson's fist and its letting go, and the harbour at the end.
+  // No one thing to aim at, any throw counts: the harbour at the end.
   const WIDE = [{ yaw: 0, pitch: 0 }, { yaw: -.4, pitch: -.2 }, { yaw: .4, pitch: -.2 }]
-  const anywhere = () => intro?.beat === 'fist' || intro?.beat === 'release' || phase === 'lamp' && (ending.phase === 'join' || ending.phase === 'open')
+  const anywhere = () => phase === 'lamp' && (ending.phase === 'join' || ending.phase === 'open')
   function receiver(aim) {
     if (phase === 'lamp' || anywhere()) return true
     const theirs = phase === 'play' ? playing.receiver?.(aim) : undefined
@@ -1543,6 +1544,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     get state() { return { place: index, id: place?.id || 'great-lamp', stop, phase: phase === 'lamp' ? 'lamp-' + ending.phase : phase, wave, hits, restarts, done, pose, choosing: choosing?.at, answers: choosing && { give: choosing.his, pass: choosing.boat }, deed, play: playing?.kind || null, playing } },
     get save() { return save },
     dispose() {
+      mouseTargets(() => [])
       dismiss()
       ending?.dispose()
       // Both of theatre()'s lamps: one left behind is one too many for the next night's shaders.

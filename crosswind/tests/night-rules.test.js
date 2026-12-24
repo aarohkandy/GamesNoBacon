@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, joinGame, step } from '../shared/game.js'
 import { matchOptions, newSave } from '../shared/campaign.js'
-import { FLARE, WINCH, BOYS, CRATE, CLOCK, deedView } from '../shared/night-rules.js'
+import { BOY, STRANDS, LET_GO, HUSH, FLARE, WINCH, BOYS, CRATE, CLOCK, deedView, deedStart, deedIgnores } from '../shared/night-rules.js'
 
 // A story night, live, with the man in the seat.
 function night(match, seed = 3) {
@@ -53,19 +53,171 @@ test('our men stand still under the flare', () => {
   assert.equal(moving.length, 0, moving.map(p => p.name).join())
 })
 
-test('the balloon lights the avenue until its cable is cut at the winch', () => {
-  const { g, man } = night(2)
-  run(g, man, .2)
-  assert.equal(g.city.lamps.lit, true)
+// The balloon's night with the man in the seat standing at the winch. `seen` is every event since.
+function winch() {
+  const made = night(2)
+  const { g, man } = made
+  let last = g.eventId
+  const seen = []
+  const hold = (seconds, interact = true) => {
+    for (let t = 0; t < seconds - 1e-6; t += 1 / 30) {
+      run(g, man, 1 / 30, { interact })
+      seen.push(...g.events.filter(e => e.n > last && ['strand', 'spared', 'cable'].includes(e.type)))
+      last = g.eventId
+    }
+  }
   Object.assign(man, { x: WINCH.x, z: WINCH.z, y: 0 })
-  run(g, man, .1)
+  return { g, man, seen, hold, types: () => seen.map(e => e.type + (e.part ?? '')).join() }
+}
+// End this round and stand at the winch in the next.
+function again({ g, man }) {
+  const round = g.round
+  for (const p of g.players) if (p.team !== man.team) p.alive = false
+  while (g.round === round || g.phase !== 'live') step(g, new Map(), 1 / 30)
+  Object.assign(man, { x: WINCH.x, z: WINCH.z, y: 0 })
+}
+
+test('the balloon lights the avenue until its cable is cut, a strand at 1, 2 and 5 seconds', () => {
+  assert.equal(BOY, true)
+  const at = winch(), { g, man, hold } = at
+  hold(.2, false)
+  assert.equal(g.city.lamps.lit, true)
   assert.equal(man.action, 'Cut the balloon cable')
-  run(g, man, WINCH.seconds + .3, { interact: true })
-  assert.ok(g.deed.cut != null, 'cut')
+  assert.deepEqual([g.deed.boy, g.deed.strands, g.deed.strandAt, g.deed.spared, g.deed.cut], [true, 0, null, null, null])
+  for (const [n, seconds] of STRANDS.entries()) {
+    // .2 s with the hands still off, then up to .1 short of this strand and .1 past it.
+    hold(seconds - (n ? STRANDS[n - 1] + .1 : 0) - .1)
+    assert.equal(g.deed.strands, n)
+    hold(.2)
+    assert.equal(g.deed.strands, n + 1)
+    assert.ok(Math.abs(g.deed.strandAt - g.liveAt - .2 - seconds) < .15)
+    assert.equal(deedView(g, 'a').marks.length, 0)
+    assert.equal(deedView(g, 'a').line, null, 'no words while he is there')
+  }
+  assert.equal(at.types(), 'strand1,strand2,strand3,cable')
+  assert.equal(at.seen.at(-1).boy, true)
+  assert.ok(at.seen.every((e, i) => !i || e.n > at.seen[i - 1].n), 'events stay numbered')
+  assert.ok(g.deed.cut != null)
+  assert.equal(g.boyGone, true)
+  assert.equal(g.boySpared, undefined)
   assert.equal(g.city.lamps.lit, false)
-  run(g, man, WINCH.period)
+  hold(WINCH.period, false)
   assert.equal(g.city.lamps.lit, false)
-  assert.equal(deedView(g, 'a').marks.length, 0)
+})
+
+test('both sides hold their fire while he goes up', () => {
+  const { g, man, hold } = winch()
+  hold(STRANDS.at(-1) + .1)
+  const foe = g.players.find(p => p.team !== man.team && p.alive)
+  assert.ok(deedIgnores(g, man, foe) && deedIgnores(g, foe, man))
+  const shots = () => g.events.filter(e => e.type === 'shot' && e.id !== man.id && e.time > g.deed.cut + .1).length
+  for (let t = 0; t < HUSH - .5; t += 1 / 30) step(g, new Map(), 1 / 30)
+  assert.equal(shots(), 0)
+  for (let t = 0; t < 1; t += 1 / 30) step(g, new Map(), 1 / 30)
+  assert.ok(!deedIgnores(g, man, foe))
+})
+
+test('cut once, and later rounds fly an empty basket', () => {
+  const at = winch(), { g, hold } = at
+  hold(STRANDS.at(-1) + .1)
+  again(at)
+  assert.deepEqual([g.deed.boy, g.deed.strands, g.deed.cut, g.boyGone], [false, 0, null, true])
+  at.seen.length = 0
+  hold(WINCH.seconds + .1)
+  assert.equal(at.types(), 'cable')
+  assert.equal(at.seen[0].boy, false)
+  assert.ok(!deedIgnores(g, at.man, g.players.find(p => p.team !== at.man.team)))
+  assert.equal(deedView(g, 'a').line, 'THE BALLOON IS AWAY. THE AVENUE IS DARK')
+})
+
+test('let go and he stays: spared once, the strands stay parted, and he is there next round', () => {
+  const at = winch(), { g, hold } = at
+  hold(3)
+  hold(LET_GO.asked - .2, false)
+  assert.equal(g.deed.spared, null, 'a slip of the thumb')
+  hold(.4, false)
+  assert.ok(g.deed.spared != null)
+  assert.equal(g.boySpared, true)
+  assert.equal(g.deed.strands, 2)
+  assert.equal(deedView(g, 'a').hand, undefined)
+  // Back on it: the last strand takes its full three seconds.
+  hold(STRANDS[2] - STRANDS[1] - .2)
+  assert.equal(g.deed.cut, null)
+  hold(.3)
+  assert.ok(g.deed.cut != null)
+  assert.equal(at.types(), 'strand1,strand2,spared,strand3,cable')
+  assert.deepEqual([g.boyGone, g.boySpared], [true, undefined])
+})
+
+test('a spared boy is aboard again, and a tap on the cable spares nobody', () => {
+  const at = winch(), { g, hold } = at
+  hold(2.5)
+  hold(1, false)
+  again(at)
+  assert.deepEqual([g.deed.boy, g.deed.strands, g.deed.spared, g.boySpared], [true, 0, null, true])
+  at.seen.length = 0
+  hold(.5)
+  hold(LET_GO.early + .5, false)
+  assert.equal(at.types(), '')
+  hold(1.2)
+  hold(LET_GO.early - .5, false)
+  assert.equal(g.deed.spared, null, 'he has not asked yet')
+  hold(1, false)
+  assert.ok(g.deed.spared != null, 'walked away from him')
+})
+
+test('a man shot off the cable chose nothing', () => {
+  const at = winch(), { g, man, hold } = at
+  hold(2.5)
+  man.alive = false
+  for (let t = 0; t < 1; t += 1 / 30) step(g, new Map(), 1 / 30)
+  assert.equal(g.deed.spared, null)
+  assert.equal(g.boySpared, undefined)
+  assert.equal(g.deed.strands, 2)
+})
+
+test('no bot of ours cuts him loose for the man in the seat', () => {
+  const { g, man } = night(2)
+  Object.assign(man, { x: 30, z: 30 })
+  run(g, man, 45)
+  assert.equal(g.deed.cut, null)
+  assert.equal(g.deed.strands, 0)
+})
+
+test('the balance script, who is the man in the seat, does cut', () => {
+  const { g, man } = night(2)
+  Object.assign(man, { bot: true, level: 4, x: WINCH.x, z: WINCH.z, y: 0 })
+  run(g, man, 60)
+  assert.equal(g.boyGone, true)
+})
+
+test('without the boy it is the night as it was: 3 seconds, bots that cut, nothing new', () => {
+  const at = winch(), { g, man, hold } = at
+  g.boy = false
+  deedStart(g)
+  assert.deepEqual(Object.keys(g.deed), ['rule', 'line', 'marks', 'cut'])
+  hold(.2, false)
+  hold(WINCH.seconds - .2)
+  assert.equal(g.deed.cut, null)
+  hold(.4)
+  assert.equal(at.types(), 'cable')
+  assert.equal('boy' in at.seen[0], false)
+  assert.deepEqual([g.boyGone, g.boySpared], [undefined, undefined])
+  assert.equal(deedView(g, 'a').line, 'THE BALLOON IS AWAY. THE AVENUE IS DARK')
+  assert.equal(deedView(g, 'a').strands, undefined)
+  assert.ok(!deedIgnores(g, man, g.players.find(p => p.team !== man.team)))
+  // One of ours is sent to it because the man in the seat leaves it standing. Not with him aboard.
+  for (const boy of [false, true]) {
+    const bots = night(2)
+    bots.g.boy = boy
+    deedStart(bots.g)
+    Object.assign(bots.man, { x: 30, z: 30 })
+    for (let t = 0; t < 20; t += 1 / 30) {
+      for (const p of bots.g.players) if (p.bot && p.team === bots.man.team) Object.assign(p, { x: WINCH.x, z: WINCH.z - 1, y: 0 })
+      run(bots.g, bots.man, 1 / 30)
+    }
+    assert.equal(bots.g.deed.cut != null, !boy, 'boy ' + boy)
+  }
 })
 
 test('a boy sent home walks, is out of the round and is not dead', () => {

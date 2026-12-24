@@ -153,6 +153,11 @@ export function lampGrid(lights, rooms, seen) {
           lamp.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
           lamp.color = b.rgb * e.z * cone * window * window / (d2 + c.w);
           lamp.visible = true;
+          // The guard's edges, where this lamp stands behind him (worker-kit.js).
+          #ifdef GUARD
+            if (lampDetail < .5 || (material.roughness > .62 && metalnessFactor < .3))
+              reflectedLight.directDiffuse += lamp.color * guardRim(geometryNormal, lamp.direction, geometryViewDir);
+          #endif
           #ifdef STANDARD
             if (lampWrap > 0.) {
               float facing = dot(geometryNormal, lamp.direction);

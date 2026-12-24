@@ -7,7 +7,8 @@
 //   shield(on, dir)                          flat palm up, facing dir
 //   receiver(origin, dir) -> boolean         someone to GIVE to within 10 degrees
 //   give({origin, dir}, open /*0..1*/) -> boolean
-//   spawn(type, x, z, {look, now})   look: a crew-body look by name ('child'|'oldman'|'nurse'...) instead of the dealt one
+//   spawn(type, x, z, {look, now, stand, face})   look: a crew-body look by name ('child'|'oldman'|'nurse'...) instead of the dealt one
+//                                    stand: seconds longer he waits, turned to you · face: a thrower with an aim looks at you between throws
 //   tune(id, {aim /*[x,y,z]*/, tag, untouchable})   aim: throws there and keeps their ground; untouchable: light passes them
 //   lure(id, x, z, speed)            call every frame they should walk; scared ones get up again after 4 s
 //   ember(id)                        lit, kneeling with a coal
@@ -213,6 +214,8 @@ export function createCrew(scene, flash) {
       // They notice one after another, never together.
       m.notice = clock + Math.min(4.6, (type === 'stripped' ? .5 : 1.3) + members.filter(o => o.act).length + h * .7)
       m.yaw += (m.id % 2 ? 1 : -1) * (.9 + h * .7)
+      // `stand`: the first one you meet stands close, turned to you, that much longer before he comes.
+      if (opts.stand !== undefined) { m.notice += opts.stand; m.yaw = heading(eye.x - x, eye.z - z) + .25 }
     }
     if (type !== 'frightened' && type !== 'torch') {
       // A thrower's own lantern is the cold one, and the three under the sheet keep theirs; the rest are given one.
@@ -227,10 +230,11 @@ export function createCrew(scene, flash) {
     animate(m, 0)
   }
   // Only what a play may set; anything else in opts is left out.
-  function tuned(/** @type {any} */ { aim, tag, untouchable }) {
+  function tuned(/** @type {any} */ { aim, tag, untouchable, face }) {
     const set = /** @type {any} */ ({})
     if (aim) set.aim = Array.isArray(aim) ? new THREE.Vector3(...aim) : new THREE.Vector3().copy(aim)
     if (tag) set.tag = tag
+    if (face) set.face = true
     if (untouchable !== undefined) set.untouchable = untouchable
     return set
   }
@@ -638,7 +642,7 @@ export function createCrew(scene, flash) {
       m.state = 'walk'
     }
     if (m.kind === 'line') return
-    if (m.state !== 'windup' || m.t < WINDUP * k * .8) m.yaw = turnTo(m.yaw, m.aim ? heading(m.aim.x - m.x, m.aim.z - m.z) : heading(dx, dz), dt * 3)
+    if (m.state !== 'windup' || m.t < WINDUP * k * .8) m.yaw = turnTo(m.yaw, m.aim && !(m.face && m.state === 'walk') ? heading(m.aim.x - m.x, m.aim.z - m.z) : heading(dx, dz), dt * 3)
     if (m.kind === 'frightened' || m.state === 'lit') return
     if (m.state === 'windup') {
       // The glint off the steel, a set time ahead of the blow or the throw.

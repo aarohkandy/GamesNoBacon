@@ -1,5 +1,5 @@
 // The mouse mirror of the camera: the same events and LightState (light-events.js).
-// Position = aim. Left button held = the open palm: a shot after .35 s and one every .8 s after it (a quick click
+// Position = aim. Left button held = the open palm: a shot after .45 s and one every .8 s after it (a quick click
 // is one small shot). Held 1.5 s or more, letting go is the big one as well (2.5 s: the widest). Right button = block
 // (press as a lamp arrives = catch; the next left click throws it). A place that takes the held light for itself
 // (a flame carried) stops the beat. Space = a second held hand; both for 300 ms = joined. E = open slowly, whatever
@@ -8,7 +8,7 @@ import { TIERS, tierFor, idleHand } from './light-events.js'
 
 const HALF = Math.tan(36 * Math.PI / 180) // the walking camera's 72 degree vertical fov
 const JOIN = 300, GIVE = 1.2, GATHER = 350
-const BEAT_FIRST = 350, BEAT = 800, BIG = 1.5, WIDEST = 2.5
+const BEAT_FIRST = 450, BEAT = 800, BIG = 1.5, WIDEST = 2.5
 const ON = 8 * Math.PI / 180 // how near the aim a listed target is for the held palm to be gathering at it
 
 // What a throw is meant for, for the mouse's gathering(): the director hands its targets() over, once.
@@ -146,6 +146,9 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
         if (giving[hand] >= 1) giving[hand] = null
       }
     }
+    // two held hands are being joined, not aimed: no beat while the second one is down
+    const both = joining && since.left !== null && since.right !== null
+    if (press && since[press.hand] !== null && both) press.next = nowMs + press.wait
     if (press && since[press.hand] !== null) {
       // the listed thing under the aim, and whether it asks for a longer gather than the usual
       let on = null, best = ON
@@ -166,7 +169,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       press.from = press.next
       press.next = nowMs + BEAT
       press.wait = BEAT
-      if (!taken) {
+      if (!taken && !both) {
         press.shot = true
         events.push({ type: 'burst', hand: press.hand, tier: 'lance', charge: TIERS.lance.min, aim, t: nowMs, by: 'lock' })
       }

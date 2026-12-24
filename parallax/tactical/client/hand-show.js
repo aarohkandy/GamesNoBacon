@@ -267,7 +267,7 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
     get praising() { return performance.now() < yesUntil },
     /** act: of ACTS, or '' for nothing. state: what the camera has of the player, for the help sentence.
      *  side: the hand it has seen. camera: false shows the drawn mouse instead. */
-    show(act, { camera = true, side = 'right', state = {}, now = performance.now(), words: said = '', help: better = '', helpNow = '' } = {}) {
+    show(act, { camera = true, side = 'right', state = /** @type {{ seen?: boolean; both?: boolean; open?: boolean; dark?: boolean }} */ ({}), now = performance.now(), words: said = '', help: better = '', helpNow = '' } = {}) {
       if (now < yesUntil) return paint(now)
       box.classList.remove('yes')
       if (!act) return coach.hide()

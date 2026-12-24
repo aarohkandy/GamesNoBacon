@@ -423,6 +423,8 @@ dialog.panel { overflow: auto }
 #hud .fx-pins div { font: 700 13px/1.2 var(--text) }
 #hud .fx-pins b { background: var(--glaze), #13302699; background-blend-mode: overlay; font: 800 1.1rem var(--display) }
 #hud .fx-pins small { opacity: .92; font-size: 13px }
+/* How far off he was is said once, on the death card, not again over his head. */
+#hud .fx-pins .killer small { display: none }
 #hud .fx-last { font: 800 1.3rem/1.3 var(--display); background: var(--glaze), var(--enamel); background-blend-mode: overlay }
 #hud .fx-stubs .fx-stub { width: 14rem; font-family: var(--text); background: var(--paper) }
 #hud .fx-stub small,#hud .fx-stub em,#hud .fx-stub .serial { font-size: 13px; letter-spacing: .02em }

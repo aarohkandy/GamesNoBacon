@@ -5,7 +5,7 @@
 //   const light  = d.state(nowMs)  // once per render frame
 // createCameraSource() in camera-source.ts wraps it around the webcam; it is re-exported here.
 // Contract: light-events.js. Landmarks are MediaPipe image coords (unmirrored); mirroring happens here.
-import { TIERS, idleHand, tierFor } from './light-events.js'
+import { TIERS, idleHand } from './light-events.js'
 import type { Landmark } from '../../src/tracking'
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -30,7 +30,7 @@ export const FIST = {
   // The palm: an open hand resting on something it can hit (options.targets) sends its light there, and goes on
   // sending it, one shot a beat, until the hand closes, drops or leaves. Lengths are the player's own hand sizes
   // (wrist to knuckle), so it is the same near and far.
-  lockMs: 450, beatMs: 800, lockReach: .85, lockSpeed: .8,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
+  lockMs: 450, beatMs: 800, lockReach: .85, lockSpeed: 1.2,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
   lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
   lockY: .8,                                 // palm height it may rest at
@@ -40,7 +40,9 @@ export const FIST = {
   // How squarely the palm (or back) must face the camera, 0..1. Talking hands are seen mostly sideways or flat:
   // on real footage of people gesturing this one number is what keeps a shot from being an accident.
   lockFacing: .85,
-  lockMisses: 4,                             // this many frames in a row off it and the gather starts over
+  speedWindow: 200,                          // ms over which a palm's speed is taken
+  riseMs: 250,                               // how far ahead a fast hand is looked for after a short loss
+  lockMisses: 8,                             // this many frames in a row off it and the gather starts over
   // The squeeze: a fist held this long and opened again makes the palm's next shot the big one; longer, wider.
   squeezeMs: 450, bigMs: 1300, squeezeKeep: 1800,
   // The reach: where a thing wants giving, an open hand resting on it gives: nothing for reachMs, then open
@@ -52,14 +54,14 @@ export const FIST = {
   // The block: both hands up in front of the face, open or not, blurred or not.
   blockX: .24, blockTop: .1, blockY: .55,    // within this far of the middle (picture widths) and between these heights
   blockApart: 4,                             // no further apart than this many hand sizes
-  blockMs: 300, blockHold: 350,              // ms to raise it · ms it outlives a hand lost or strayed
+  blockMs: 450, blockHold: 350,              // ms to raise it · ms it outlives a hand lost or strayed
   zWeight: 1,           // how much of MediaPipe's depth to use in distances. 0 = flat picture only
   minCharge: .15,       // s
   limbo: 900,           // ms allowed between closed and open before the charge drains
   // optional per-player calibration: closed = F + kClosed (O-F), open = F + kOpen (O-F)
   kClosed: .25, kOpen: .55, spread: .4, holdMs: 250,
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
-  netFist: .45, netOpen: .45,  // this sure, and it is a fist, or an open hand
+  netFist: .45, netOpen: .3,  // this sure, and it is a fist, or an open hand
   netBirth: .45,               // this sure of a fist (and twice as sure as of anything else) starts a hand MediaPipe never saw
   netSpeck: .075,              // MediaPipe hands smaller than this that the net sees nothing at are not hands
   netOver: .5,                // this sure of a fist, it outvotes a half-open reading of the same hand
@@ -356,6 +358,8 @@ export function createFistDetector(options: FistOptions = {}) {
     if (held * 1000 < cfg.squeezeMs) return
     track.big = { held, until: t + cfg.squeezeKeep }
     track.spent = null
+    // where anything may be given to (the harbour at the end), a slow gift would answer first: it leaves at once
+    if (anywhere() && !blocking) shoot(track, held, track.aim, t)
   }
 
   /** The open palm. Raised and open it holds light; resting on somebody it shoots them, and again every beat;

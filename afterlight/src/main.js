@@ -294,9 +294,9 @@ function streetAct() {
     dry:false, // only iron from here: no rain, no rush
     progress(p) {
       app.dataset.street = p > .2 && !nudged ? 'deep' : 'near';
-      const water = film.street?.()?.p ?? p;
-      if (!quiet && water >= .5) { quiet = true; sound.music(false, {hold:false}); }
-      if (!this.dry && water >= .91) { this.dry = true; sound.hush(1); }
+      const out = film.street?.()?.lamps ?? 0; // how many of her three lamps the water has put out
+      if (!quiet && out > 0) { quiet = true; sound.music(false, {hold:false}); }
+      if (!this.dry && out > 2) { this.dry = true; sound.hush(1); }
     },
     event(name) { if (name === 'nudge' || name === 'press') nudged = name === 'nudge'; },
   };
@@ -608,13 +608,13 @@ function decision(art) {
   screen.dataset.art = art;
   screen.innerHTML = `<section class="dilemma${node.patch ? ' patch' : ''}" aria-label="Decide">
     <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
-    <p class="choice-how">${node.patch ? `One line. Who gets it? Drag the plug to them and hold, or hold ${choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1')}` : howToChoose(choices)}</p>
+    <p class="choice-how">${node.patch ? `Drag the plug into a jack and hold it, or hold ${choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1')}` : howToChoose(choices)}</p>
     ${node.patch ? patchBoard(choices, c => hintFor(node,c)) : `<div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
       <span class="number">${i+1}</span>
       <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div>`}</section>`;
   if (node.patch) {
     holds.push(mountPatch(screen.querySelector('.dilemma'), choices, {
-      reducedMotion:reduced(), onCommit:take,
+      node, film, reducedMotion:reduced(), onCommit:take,
       // whoever the plug is in is the one we see, where they are
       onPlug(c) {
         const [on, line] = c.caller.see;
@@ -738,6 +738,10 @@ function remember(shots, done) {
 // between them, Mara seeing it. A press goes to the next picture.
 function mourn(done, failed) {
   const who = lossFor(game.node, game.state.flags, stagings[game.node.id].teoAlive);
+  // a skipped "what you kept" still has its next face waiting: it would take the picture back
+  clearTimeout(keptTimer);
+  voice.stop();
+  film.black();
   screenMode('kept');
   header();
   auto = false;

@@ -504,12 +504,12 @@ test('the mouse speaks the camera events', () => {
   send('mousemove', { clientX: 800, clientY: 450 })
   send('mousedown', { button: 0, clientX: 800, clientY: 450 })
   let frame = step(900)
-  assert.equal(frame.events[0].type, 'close')
+  // held, it is the open palm: the shot leaves while the button is down, and letting go adds nothing
+  assert.deepEqual(frame.events.map(e => e.type + ':' + (e.tier || '')), ['close:', 'burst:lance'])
   assert.ok(frame.light.right.charge > .89 && frame.light.right.open === 0)
+  assert.ok(Math.abs(frame.events[1].aim.yaw) < 1e-6 && Math.abs(frame.events[1].aim.pitch) < 1e-6)
   send('mouseup', { button: 0 })
-  frame = step(16)
-  assert.deepEqual([frame.events[0].type, frame.events[0].tier], ['burst', 'lance'])
-  assert.ok(Math.abs(frame.events[0].aim.yaw) < 1e-6 && Math.abs(frame.events[0].aim.pitch) < 1e-6)
+  assert.deepEqual(step(16).events, [])
   // both fists
   send('mousedown', { button: 0, clientX: 800, clientY: 450 })
   send('keydown', { code: 'Space' })
@@ -604,23 +604,21 @@ test('the play lamps are targets only when a throw at them is what is asked', ()
   assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), false)
 })
 
-test('the throw lesson lists somewhere to throw, and a resting hand cannot pass it', () => {
+test('the lesson asks for no squeeze, and an idle open hand passes nothing that is asked', () => {
   routeLegs(PLACES[0])
-  const crew = { spawn() {}, burst: () => 0, reset() {}, calm() {}, alive: () => 0, members: () => [], update: () => [] }
+  const crew = { spawn() {}, burst: () => 0, reset() {}, calm() {}, alive: () => 2, members: () => [], update: () => [] }
   const run = createCampaign({
     places: PLACES, storage: store(), crew, flash: {}, camera: true, scene: new THREE.Scene(),
     source: { update: () => ({ events: [], light: { left: idleHand(), right: { ...idleHand(), present: true }, lean: 0, lostMs: 0 } }) }
   })
   const asked = new Set()
-  for (let i = 0; i < 20 * 14; i++) {
-    const view = run.update(.05, i * 50)
-    if (view.ask !== 'fist' && view.ask !== 'release') continue
-    asked.add(view.ask)
-    assert.equal(view.teach, '')
-    assert.equal(run.targets().length, 3)
-    assert.ok(run.targets().every(aim => run.receiver(aim)), 'a resting hand could fire during ' + view.ask)
+  let ask = null
+  for (let n = 0; n < 20 * 90; n++) {
+    ask = run.update(.05, n * 50).ask
+    if (ask) asked.add(ask)
   }
-  assert.deepEqual([...asked], ['fist', 'release'])
+  assert.ok(!asked.has('fist') && !asked.has('release'), [...asked].join())
+  assert.equal(ask, 'prybars')
 })
 
 test('a huddled child waits 12 s after the last attacker falls, not 12 s into the fight', () => {

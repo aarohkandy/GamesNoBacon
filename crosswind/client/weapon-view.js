@@ -8,6 +8,7 @@ import { createRealGun, whenLoaded, COACH_HINGE } from './weapon-assets.js'
 import { createArms, createPose, surface, packPose, unpackPose } from './weapon-arms.js'
 import grips from './weapon-grips.js'
 import { sideOf } from './avatars.js'
+import { createCableWork } from './boy-hands.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
 const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
@@ -290,7 +291,8 @@ export function createPeriodView(camera) {
   const scope = scopeView()
   group.add(scope)
   const tools = wireTools()
-  group.add(tools.group)
+  const cable = createCableWork()
+  group.add(tools.group, cable.group)
   const rack = new Map()
   // Every gun and both pairs of arms are built at load, never mid-match.
   const people = {}
@@ -300,7 +302,7 @@ export function createPeriodView(camera) {
       const holds = {}
       for (const id in poses) holds[id] = hold(arms, kind, id)
       arms.group.visible = side === 'strikers'
-      people[side] = { arms, holds, work: wireWork(arms), limp: limpHand(arms) }
+      people[side] = { arms, holds, work: wireWork(arms), cut: cable.poses(arms), limp: limpHand(arms) }
     }
   })
   function take(id) {
@@ -423,8 +425,12 @@ export function createPeriodView(camera) {
     heat = Math.max(0, heat - step * 2.2)
 
     draw = Math.max(0, draw - step * 3.2)
-    link = damp(link, progress > 0 ? 1 : 0, 12, step)
-    tools.group.visible = link > .25
+    const shown = cable.update(state, progress, link, step)
+    link = damp(link, shown > 0 ? 1 : 0, 12, step)
+    // The boy's cable has its own tools; every other wire keeps the leads.
+    cable.group.visible = cable.active && link > .25
+    cable.group.position.y = -.2 * (1 - link)
+    tools.group.visible = !cable.active && link > .25
     tools.group.position.y = -.2 * (1 - link)
     tools.cutters.visible = team === 'b'
     // The jaws close as the cut goes through.
@@ -525,7 +531,8 @@ export function createPeriodView(camera) {
     const person = people[sideOf(team, state.side)]
     for (const other of Object.values(people)) other.arms.group.visible = other === person && scoped < 0.6
     if (person) {
-      const { arms, holds, work } = person
+      const { arms, holds } = person
+      const work = cable.active ? person.cut : person.work
       const grip = holds[id]
       carried(grip.right, 0.02 * handOn + 0.01 * lift, 0.06 * handOn + 0.02 * lift, -0.02 * handOn + stroke * handOn, rp, rq)
       carried(grip.left, 0, 0, 0, lp, lq)
@@ -538,17 +545,19 @@ export function createPeriodView(camera) {
       const away = pose.oneHand ? 1 - reach : 0
       lp.y -= 0.3 * away
       // At the wire both hands leave the gun and work in front of the chest.
-      const twiddle = Math.sin(time * 6.5) * link
+      const twiddle = cable.active ? 0 : Math.sin(time * 6.5) * link
       let squeeze = age < 0.14 ? window4(age, 0, 0.02, 0.07, 0.14) : 0
       if (link > 0.001) {
         rp.lerp(wp.copy(work.right.position), link)
+        if (cable.active) rp.addScaledVector(cable.right, link)
+        else rp.y += 0.006 * Math.sin(time * 9) * link
         rp.x += 0.008 * twiddle
-        rp.y += 0.006 * Math.sin(time * 9) * link
         rq.slerp(work.right.quaternion, link)
         lp.lerp(wp.copy(work.left.position), link)
+        if (cable.active) lp.addScaledVector(cable.left, link)
         lp.y += 0.004 * twiddle
         lq.slerp(work.left.quaternion, link)
-        squeeze = link * (0.5 + 0.5 * twiddle) * 3
+        squeeze = cable.active ? link * cable.squeeze : link * (0.5 + 0.5 * twiddle) * 3
       }
       // Dead: the hands let go.
       const gone = smoothstep(state.fallen ?? 0, 250, 550)
@@ -630,7 +639,7 @@ export function createPeriodView(camera) {
     // does not stop to compile its shaders.
     if (warm > 0 && state.id !== undefined) {
       warm--
-      flash.visible = scope.visible = wisps[0].sprite.visible = true
+      flash.visible = scope.visible = wisps[0].sprite.visible = cable.group.visible = true
       flash.scale.setScalar(1e-4)
       wisps[0].sprite.material.opacity = 0
       dummy.scale.setScalar(0)

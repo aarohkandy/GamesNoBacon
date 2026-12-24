@@ -1,21 +1,23 @@
 // "Hold the rain, light the ferry road": South Quay's lamp after the lesson. Its timeline and its switch;
 // campaign.js owns the world and calls in. `?ferry=0` is the lamp as it was before.
 // The act is the open palm raised to the lamp (mouse: hold left). Rain hangs while the light gathers and falls
-// when the hand goes down. It cannot fail: two plain shots, twelve seconds of trying, or a long wait light it too.
+// when the hand goes down. It cannot fail: two plain shots, or twelve seconds of trying, light it too. Nothing passes
+// for a player who does nothing.
 import { ember } from './flash.js'
 import { words } from './hand-help.js'
 
 export const FERRY_MOMENT = true
 export const ferryOn = (search = globalThis.location?.search || '') => FERRY_MOMENT && !/[?&]ferry=0\b/.test(search)
 
-/** Where you stand, what you face, where the dead ferry lamp hangs (six metres down the road) and where Pia waits. */
-export const STAND = Object.freeze({ x: -10, z: 13 }), LOOK = Object.freeze({ x: -24, z: 8.5 })
-export const LAMP = Object.freeze({ x: -15.9, z: 12.35 }), PIA_STAND = Object.freeze({ x: -12.4, z: 10.3 })
-export const WALK = .6 // of the walking pace
+/** Where you stand, what you face (the line of dead posts going away), where the dead ferry lamp hangs (six metres
+ *  down the road) and where Pia waits, to the left of the posts. */
+export const STAND = Object.freeze({ x: -17.5, z: 14.8 }), LOOK = Object.freeze({ x: -30, z: 6 })
+export const LAMP = Object.freeze({ x: -22.98, z: 12.35 }), PIA_STAND = Object.freeze({ x: -22.4, z: 14 })
+export const WALK = .6 // the slowest you are walked there, of the walking pace
 export const GATHER = 1.5, FLIGHT = 1.5
 // seconds after the light leaves the hand
 export const WINDOWS = 4, EACH = .17, RAIN = 5, END = 9.5
-const TRYING = 12, TRIES = 2, ALONE = 45
+const TRYING = 12, TRIES = 2
 
 // A palm or pointer anywhere near the lamp, or as low as a hand rests, is "raised to the lamp" (radians off it).
 const NEAR = [[0, 0], [.14, 0], [-.14, 0], [0, .14], [0, -.14], [-.2, -.22], [.1, -.22], [.4, -.22]]
@@ -27,20 +29,16 @@ const raised = light => [light.left, light.right].some(h => h?.present && (h.cha
 /** miss(hand): a small throw that falls short, so a try is answered. launch(hand): throw at the lamp. land(): it takes; returns the windows now lit. answer(): the road is lit.
  *  end(): on with the night. sound(stage): 'hold' | 'drop' | 'throw' | 'land' | 'rain'. */
 export function createFerry({ miss, launch, land, answer, end, sound = _stage => {} }) {
-  let k = 0, hand = 'right', flown = -1, hang = 0, waited = 0, trying = -1, tries = 0, quiet = 0, still = false
+  let k = 0, hand = 'right', flown = -1, hang = 0, trying = -1, tries = 0, quiet = 0, still = false
   let landed = false, fell = false, told = false, over = false, windows = []
 
   function hold(on) {
     if (on === still) return
     still = on
-    // impact.js's own stop when it has one; until then the big one's held breath
-    if ('still' in ember) ember.still = on ? .3 : 0
-    else ember.hang = on ? .3 : 0
-    sound(on ? 'hold' : 'drop')
-  }
-  function keep() {
-    if ('still' in ember) ember.still = .3
-    else ember.hang = .3
+    if (!on) ember.still = 0
+    // once the light has left, the rain's fall is its own moment ('rain')
+    if (on) sound('hold')
+    else if (flown < 0) sound('drop')
   }
   function go(by = hand) {
     if (flown >= 0) return
@@ -58,6 +56,7 @@ export function createFerry({ miss, launch, land, answer, end, sound = _stage =>
   }
 
   return {
+    pace: WALK,
     get flying() { return flown >= 0 },
     get gathering() { return flown < 0 ? k : 0 },
     get since() { return flown },
@@ -75,7 +74,8 @@ export function createFerry({ miss, launch, land, answer, end, sound = _stage =>
     /** The one line on screen. */
     line(camera) {
       if (flown >= 0) return ''
-      if (k > 0) return words('keep', camera)
+      // said of the palm where hands play; the mouse's line names its button, never a hand
+      if (k > 0) return camera ? words('again', true) : words('keep', false)
       return camera ? words('rest', true) : words('fist', false)
     },
     update(dt, light) {
@@ -95,14 +95,13 @@ export function createFerry({ miss, launch, land, answer, end, sound = _stage =>
           if (far && !raised(light) && !tried(hand)) miss(hand)
         }
         if (!g && !raised(light)) hang -= dt
-        waited += dt
         if (trying >= 0) trying += dt
-        if (trying >= TRYING || waited >= ALONE) go()
+        if (trying >= TRYING) go()
       } else flown += dt
       if (flown >= 0 && !raised(light)) hang -= dt
       const held = hang > 0 && !fell && flown < RAIN
       hold(held)
-      if (held) keep()
+      if (held) ember.still = .3
       if (flown < 0) return
       // once let go it stays let go
       if (!held && !fell) {

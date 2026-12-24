@@ -503,7 +503,9 @@ export function createCamera({camera, lens, canvas, fit}) {
       api.shotKey = key;
     };
     // the action and the face that speaks are both in the picture: one that loses either gives way to a waist-up one
-    const work = spoken && voice ? atWork(loaded, beat ? {...node, stage:node.stage?.slice(0, beat.i + 1)} : node, spec.line, voice, cast) : [];
+    const noted = beat ? {...node, stage:node.stage?.slice(0, beat.i + 1)} : node;
+    const work = spoken && voice ? atWork(loaded, noted, spec.line, voice, cast) : [];
+    const down = work.filter(who => /^(sit|kneel|crouch)/.test(beatsFor(noted, spec.line).get(who)?.do ?? ''));
     const lost = look => work.length > 0 && !/^(wide|long|crane|dawn|underwater|insert)$/.test(look.kind)
       && Boolean(actionLost(loaded, look.move ? ends(look.move)[1] : look, work, look.move ? look.move.hide : look.hide));
     const waistUp = () => {
@@ -512,8 +514,8 @@ export function createCamera({camera, lens, canvas, fit}) {
       // both of them and all they do; then what she does in answer and only the face that speaks; then the speaker alone
       const wants = [other && [other, work], other === 'mara' && [other, [other]], work.includes(voice) && [null, [voice]]];
       for (const [second, show] of wants.filter(Boolean)) {
-        const next = frame({kind:'doing', on:voice, second, people:[]});
-        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, show, next.hide)) return next;
+        const next = frame({kind:'doing', on:voice, second, people:[], down});
+        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, show, next.hide, .86)) return next;
       }
       return null;
     };
@@ -566,6 +568,19 @@ export function createCamera({camera, lens, canvas, fit}) {
       return;
     }
     if (last) { const next = stageEnding(loaded, row, cast); done(next, 'ending'); cut(loaded, next); return; }
+    // a set with its own pictures of what a caller says (sets/bay.js): it knows where everything is
+    const own = loaded.data.view?.(beat);
+    if (own) {
+      const next = stageMove(loaded, own), who = loaded.actors[beat.on];
+      // or a gesture with a stance of its own turns them straight back on the next frame
+      const stand = who?.staged?.business?.stand;
+      if (stand && own.turn?.[beat.on] !== undefined) stand.yaw = own.turn[beat.on];
+      Object.assign(next, {kind:beat.kind, on:beat.on, hide:own.hide,
+        fill:own.face && who ? {at:who.head(new T.Vector3()), from:vec(own.to.p)} : undefined});
+      done(next, 'own:' + beat.on);
+      cut(loaded, next);
+      return;
+    }
     if (spec.insert) {
       if (spec.insert === 'bag' && loaded.props) {
         // the whole table: the open bag behind, what can be taken in a row before it, clear of the words below

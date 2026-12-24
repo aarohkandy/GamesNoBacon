@@ -42,7 +42,7 @@ test('rain hangs while the light gathers, the gathered shot lights the road, and
   assert.ok(RAIN < END)
 })
 
-test('it cannot fail: two plain shots, two clicks, or a long wait still light it', () => {
+test('it cannot fail a try: two plain shots or two clicks still light it, and doing nothing does not', () => {
   const two = moment()
   assert.equal(two.ferry.takes(shot(), false), false)
   assert.equal(two.ferry.takes(shot()), false) // the first one is thrown as any throw is
@@ -54,10 +54,8 @@ test('it cannot fail: two plain shots, two clicks, or a long wait still light it
   assert.deepEqual(clicks.said, ['miss', 'launch'])
 
   const idle = moment()
-  idle.step(44)
+  idle.step(120)
   assert.deepEqual(idle.said, [])
-  idle.step(2)
-  assert.equal(idle.said[0], 'launch')
 })
 
 test('the switch and the targets', () => {

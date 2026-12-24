@@ -388,20 +388,20 @@ function orchids(T, rand) {
   const eye = new T.Vector3(-21.8, 1.55, 12), o = new T.Object3D()
   const blooms = [], leaves = [], vine = [], lanterns = []
   // paper lanterns first: everything else is lit by where they hang
+  /** @type {[number[], number[], number, number[], number][]} from, to, sag, lanterns along it, clumps */
   const swags = [
-    // from, to, sag, lanterns along it, clumps
     [[-16.55, 3.95, 10.85], [-19.9, 4.2, 17.55], .75, [.2, .52, .84], 24],
     [[-16.5, 3.4, 11.1], [-17.3, 3.7, 17.55], .5, [.36, .7], 18],
     [[-16.45, 5.2, 10.8], [-16.45, 4.9, 17.6], .7, [.28, .74], 17],
     [[-14, 3.2, 11], [-14.4, 3.2, 17.5], .55, [.3, .62], 15],
     [[-19.6, 4.7, 17.55], [-16.45, 5.7, 14.2], .4, [.45], 9],
   ]
-  const along = ([a, b, drop], u) => [a[0] + (b[0] - a[0])*u, a[1] + (b[1] - a[1])*u - drop*4*u*(1 - u), a[2] + (b[2] - a[2])*u]
+  const along = (/** @type {typeof swags[number]} */ [a, b, drop], u) => [a[0] + (b[0] - a[0])*u, a[1] + (b[1] - a[1])*u - drop*4*u*(1 - u), a[2] + (b[2] - a[2])*u]
   for (const s of swags) for (const u of s[3]) {
     const p = along(s, u), long = .12 + rand()*.3
-    lanterns.push({ at: [p[0], p[1] - long - .2, p[2]], hang: p, scale: .72 + rand()*.42 })
+    lanterns.push({ at: [p[0], p[1] - long - .2, p[2]], hang: p, scale: .72 + rand()*.42, delay: 0 })
   }
-  const when = p => .2 + Math.max(0, eye.distanceTo(o.position.set(...p)) - 4.5)*.4 + rand()*.25
+  const when = p => .2 + Math.max(0, eye.distanceTo(o.position.set(p[0], p[1], p[2])) - 4.5)*.4 + rand()*.25
   // candlelight from the nearest lanterns, and a little of the green night
   const lit = (p, tone) => {
     let warm = 0
@@ -410,7 +410,7 @@ function orchids(T, rand) {
     return [tone[0]*(.035 + warm), tone[1]*(.06 + warm*.72), tone[2]*(.075 + warm*.5)]
   }
   const turned = (p, spread, roll = rand()*6.3) => {
-    o.position.set(...p)
+    o.position.set(p[0], p[1], p[2])
     o.lookAt(eye)
     o.rotateY((rand() - .5)*spread); o.rotateX((rand() - .5)*spread); o.rotateZ(roll)
     return o.quaternion.clone()
@@ -463,10 +463,10 @@ function orchids(T, rand) {
   }
   for (const s of swags) run(u => along(s, u), 20, s[4], { trail: .32 })
   // under the lintels: along the tea house front and along the foot of the bridge
-  run(u => [-20.35 + 3.7*u, 3.22 + .12*Math.sin(u*9), 17.55], 20, 24, { radius: .17, count: 8, trail: .3, long: .55 })
+  run(u => [-20.35 + 3.7*u, 3.22 + .12*Math.sin(u*9), 17.4], 20, 24, { radius: .17, count: 8, trail: .3, long: .55 })
   run(u => [-16.42, 3.32 + .08*Math.sin(u*14), 10.9 + 6.6*u], 24, 27, { radius: .15, trail: .4, long: .9 })
   // climbers from the foot of the walls, thin below and heavy where they reach the lintel
-  for (const [x, z, top, lean] of [[-20.3, 17.56, 3.2, .1], [-16.85, 17.56, 3.3, -.25], [-16.45, 10.95, 3.3, .2]]) {
+  for (const [x, z, top, lean] of [[-20.3, 17.4, 3.2, .1], [-16.85, 17.4, 3.3, -.25], [-16.45, 10.95, 3.3, .2]]) {
     const f = u => [x + lean*u + .13*Math.sin(u*11 + x), .1 + (top - .1)*u, z + (z < 14 ? .12*Math.sin(u*7) : 0)]
     run(f, 18, 7, { radius: .1, count: 4, trail: 0 })
     run(u => f(.62 + .38*u), 6, 5, { radius: .2, count: 8, trail: .3, long: .5 })
@@ -520,7 +520,7 @@ function orchids(T, rand) {
   ]
   // and their light lying on the fronts, the bridge and the wet setts
   for (const [at, turn, size] of [
-    [[-18.4, 2.7, 17.6], [0, Math.PI, 0], [5, 3.6]],
+    [[-18.4, 2.7, 17.45], [0, Math.PI, 0], [5, 3.6]],
     [[-16.43, 4, 14.2], [0, -Math.PI/2, 0], [7.5, 3.4]],
     [[-18, .03, 14.2], [-Math.PI/2, 0, 0], [5, 7]],
   ]) {

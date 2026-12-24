@@ -55,8 +55,15 @@ export function judgeTake(data) {
   const throwing = prompts.filter(p => /throw|big one/i.test(p.prompt) && !/^REST/.test(p.prompt) && p.end > p.t + 2000)
   const resting = prompts.filter(p => /^REST/.test(p.prompt))
   const readings = []
+  // The palm shoots only what it rests on, so the replay has something everywhere. What is counted is the big
+  // one (a fist held and opened, what the take asks for), not the palm's own shots.
+  const aspect = data.screen[0] / data.screen[1], tan = Math.tan(36 * Math.PI / 180), everywhere = []
+  for (let i = 0; i <= 16; i++) for (let j = 0; j <= 10; j++) {
+    const yaw = Math.atan((i / 8 - 1) * tan * aspect)
+    everywhere.push({ yaw, pitch: Math.atan((1 - j / 5) * tan * Math.cos(yaw)) })
+  }
   function replay(profile) {
-    const detector = createFistDetector({ profile, screenAspect: () => data.screen[0] / data.screen[1] })
+    const detector = createFistDetector({ profile, screenAspect: () => aspect, targets: () => everywhere })
     const events = []
     let next = 0
     for (const f of data.frames) {
@@ -64,7 +71,7 @@ export function judgeTake(data) {
       while (throwing[next] && f.time > throwing[next].end) next++
       if (!profile && throwing[next] && f.time >= throwing[next].t) readings.push(...Object.values(detector.openness()).filter(o => o !== null))
     }
-    const shots = events.filter(e => e.type === 'burst')
+    const shots = events.filter(e => e.type === 'burst' && e.by !== 'lock')
     const during = (p, extra) => shots.filter(e => e.t >= p.t && e.t < p.end + extra)
     return {
       caught: throwing.filter(p => during(p, 500).length).length,

@@ -4,12 +4,12 @@ import { eyeHeight } from '../shared/physics.js'
 import { GEAR, shotSpread, recoil } from '../shared/gear.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { shadePlace } from './baked-places.js'
-import { footShade } from './foot-shade.js'
 import { createAvatar, createViewModel } from './models.js'
 import { loadHumans, sideOf } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
+import { createKick } from './shot-kick.js'
 import { sideName } from './ui.js'
 import { buildNights } from './nights.js'
 import { story } from './story.js'
@@ -98,8 +98,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     lights.configure(configureCapeLighting)
     await materialsReady()
   }
-  if (!storm) await shadePlace(scene, mapId, renderer) // Blackwater shades itself (storm-scene.js)
-  footShade(scene, mapId)
+  if (!storm) await shadePlace(scene, mapId) // Blackwater shades itself (storm-scene.js)
   progress(.3, 'calling the squads')
   await humans
   lights.complete(district)
@@ -138,7 +137,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const aim = createAimFeedback(baseFov)
   // The player's own field of view, about the map's: 70 on the slider is the map as built.
   let wide = baseFov
-  const state = { time: 0, viewId: -1, height: 1.55, kick: 0, recover: 30, roll: 0, stride: 0, bob: 0 }
+  const state = { time: 0, viewId: -1, height: 1.55, roll: 0, stride: 0, bob: 0 }
+  // The eye is thrown by each round and comes back past rest (shot-kick.js).
+  const punched = createKick()
   const scaled = createScaled(renderer)
   let preset, currentQuality, viewportHeight = 1
   function resize() {
@@ -273,7 +274,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   function aimCamera(view, dt, look, age) {
     const direct = state.viewId !== view.id
     if (direct) {
-      state.kick = state.roll = 0
+      state.roll = 0
+      punched.reset()
       blow.t = 1
       state.height = eyeHeight(view)
       state.viewId = view.id
@@ -283,7 +285,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     state.stride += speed * dt * 1.92
     state.bob = damp(state.bob, view.grounded ? speed * .0028 : 0, 14, dt)
     state.height = damp(state.height, eyeHeight(view), 18, dt)
-    state.kick = damp(state.kick, 0, state.recover, dt)
+    const jar = punched.step(dt)
     state.roll = damp(state.roll, -side * .00165, 13, dt)
     const focused = view.aim && !view.reload && !view.interact
     // Going under, the eye narrows onto the man who did it.
@@ -299,8 +301,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     blow.t += dt
     const jolt = blow.t < .05 ? blow.t / .05 : Math.max(0, 1 - (blow.t - .05) / .17) ** 2
     const reach = jolt * blow.size
-    camera.rotation.set(view.pitch + rise + state.kick * aim.info.sensitivity + Math.cos(blow.from) * reach * .6,
-      view.yaw + aim.info.turn + Math.sin(blow.from) * reach, state.roll + Math.sin(blow.from) * reach * .7 + (view.roll || 0), 'YXZ')
+    camera.rotation.set(view.pitch + rise + jar.rise * aim.info.sensitivity + Math.cos(blow.from) * reach * .6,
+      view.yaw + aim.info.turn + jar.side * .5 * aim.info.sensitivity + Math.sin(blow.from) * reach,
+      state.roll + jar.roll * .6 * aim.info.sensitivity + Math.sin(blow.from) * reach * .7 + (view.roll || 0), 'YXZ')
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     // Falling, his own arm and gun go down with him and lie across the bottom of the frame,
@@ -408,8 +411,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     if (e.head && e.kill && e.hit && caps.spin(e, camera.position, wears.get(e.hit) === 'company')) bared.set(e.hit, false)
     if (local) {
       const [punch, recover] = PUNCH[e.gun] ?? PUNCH.pulse
-      state.kick = Math.min(.07, state.kick + punch)
-      state.recover = recover
+      punched.fire([0, punch, recover])
     }
   }
   // from: where the attacker stands, as an angle to the left of where I look.

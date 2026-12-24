@@ -119,7 +119,7 @@ describe('follow window', () => {
 /** Frames of a player at `scale` times arm's length size: a fist held, pushed up and thrown, seen through a window. */
 function play(scale: number, step: (t: number) => Box, opens = true) {
   const reach = { x: .5 - .375 * scale, y: .5 - .5 * scale, w: .75 * scale, h: scale }
-  const detector = createFistDetector({ config: { lockMs: 1e9 }, targets: () => [{ yaw: 0, pitch: 0 }] })
+  const detector = createFistDetector()
   const events: LightEvent[] = []
   const places: { x: number; y: number }[] = []
   for (let i = 0, t = 1000; i < 60; i++, t += 33) {
@@ -147,15 +147,13 @@ describe('a window step and a far player', () => {
     for (let i = 1; i < places.length; i++) expect(Math.hypot(places[i].x - places[i - 1].x, places[i].y - places[i - 1].y)).toBeLessThan(.005)
   })
 
-  it('the same movement aims and throws the same at arm length and three times as far', () => {
+  it('the same movement reads and aims the same at arm length and three times as far', () => {
     const near = play(1, still), far = play(1 / 3, still)
-    for (const r of [near, far]) expect(r.events.map(e => e.type).filter(k => k !== 'shield')).toEqual(['close', 'burst'])
-    const aim = (r: typeof near) => (r.events.find(e => e.type === 'burst') as Extract<LightEvent, { type: 'burst' }>).aim
-    expect(aim(far).yaw).toBeCloseTo(aim(near).yaw, 6)
-    expect(aim(far).pitch).toBeCloseTo(aim(near).pitch, 6)
+    for (const r of [near, far]) expect(r.events.map(e => e.type).filter(k => k !== 'shield')).toEqual(['close'])
     // on the picture the far hand is where it really is, a third as far from the middle
     expect(.5 - far.state.right.cam!.x).toBeCloseTo((.5 - near.state.right.cam!.x) / 3, 6)
     expect(far.state.right.at!.x).toBeCloseTo(near.state.right.at!.x, 6)
+    expect(far.state.right.at!.y).toBeCloseTo(near.state.right.at!.y, 6)
   })
 })
 

@@ -19,6 +19,7 @@ import { surfaceAt } from './footing.js'
 import { night } from './nights.js'
 import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
+import { createBoySound, BOY_SOUNDS } from './boy-sound.js'
 
 /** What a call may say about where and how; every field has a sensible absence.
  * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number, line?:any, side?:string, name?:string, any?:boolean, text?:string, cut?:boolean, settled?:boolean, file?:string, shout?:boolean}} Cue */
@@ -94,7 +95,7 @@ function roomImpulse(ctx) {
 
 export function createAudio(arena = 'cape') {
   let ctx, master, dulled, dulledGain, self, world, beds, musicOut, voiceBus, roomSend, echo
-  let space, score, bank, city, speech, port
+  let space, score, bank, city, speech, port, boy
   let volume = 0.8, music = 1, voiceLevel = 1
   let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
   let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = '', breath = null, breathe = 0
@@ -143,9 +144,12 @@ export function createAudio(arena = 'cape') {
     dulled = lowPass(ctx, 20000)
     dulled.connect(dulledGain)
     world = gain(1, dulled)
-    beds = gain(1, dulled)
+    // Two gates for the hush round the boy's cable (boy-sound.js): the city's air, and the music in it.
+    const airGate = gain(1, dulled), musicGate = gain(1)
+    beds = gain(1, airGate)
+    musicGate.connect(beds)
     voiceBus = gain(voiceLevel, dulled)
-    musicOut = gain(musicTarget * music, beds)
+    musicOut = gain(musicTarget * music, musicGate)
     if (ctx.createConvolver) {
       const verb = ctx.createConvolver()
       verb.buffer = roomImpulse(ctx)
@@ -171,9 +175,10 @@ export function createAudio(arena = 'cape') {
       loaded = Promise.all([
         space.load(),
         speech.load(),
-        bank.load(SOUND_FILES).then(() => city.start()),
+        bank.load([...SOUND_FILES, ...BOY_SOUNDS]).then(() => city.start()),
         score.load([...new Set([...Object.values(STEMS), 'won', 'lost', 'matchwon', 'matchlost'])])
       ]).then(() => {}, err => console.warn('Some sounds could not be loaded.', err))
+      boy = createBoySound({ ctx, bank, hear, out: world, music: musicGate.gain, air: airGate.gain, speech })
     }
   }
 
@@ -691,6 +696,9 @@ export function createAudio(arena = 'cape') {
         city?.ring(pan)
         return
       case 'change': return change(opts)
+      case 'strand':
+      case 'spared':
+      case 'boyCut': return boy?.play(name, opts)
       case 'banner': return banner()
       // The shot of the night's landmark: its own sound once, close.
       case 'opening': return city?.opening(opts.night)
@@ -767,6 +775,7 @@ export function createAudio(arena = 'cape') {
       round = phase
     }
     city?.update(state, now)
+    boy?.update(state, dt)
     if (alive && grounded && speed > 0.55 && phase === 'live') {
       travel += speed * Math.min(dt, 0.12)
       const stride = (walk ? 1.36 : 1.88) * (1 + 0.023 * side)
@@ -843,6 +852,7 @@ export function createAudio(arena = 'cape') {
   function dispose() {
     closed = true
     clearTimeout(sceneMusic)
+    boy?.dispose()
     city?.dispose()
     space?.dispose()
     score?.stop(0.1)

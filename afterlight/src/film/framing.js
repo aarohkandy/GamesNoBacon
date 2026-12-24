@@ -591,26 +591,28 @@ const waistHigh = (hand, eye) => hand.clone().setY(Math.max(hand.y, eye.y - .7))
 
 /** Does this camera lose what one of `doers` is doing: their face, or their hands (under the frame, or behind
  *  them)? -> who, or ''. */
-export function actionLost(set, cam, doers, hide = []) {
+export function actionLost(set, cam, doers, hide = [], inner = .95) {
   const there = Object.entries(set.actors).filter(([name, actor]) => actor.root.visible && !hide.includes(name)).map(([, a]) => a);
   return doers.find(name => {
     const actor = set.actors[name];
     if (!actor?.root.visible || hide.includes(name)) return true;
     const eye = actor.head(new T.Vector3()), out = (p, x, y) => { const s = inFrame(cam, p); return s.z <= 0 || Math.abs(s.x) > x || Math.abs(s.y) > y; };
-    if (out(eye, .95, .95) || forward(actor.root.rotation.y).dot(flat(cam.pos.clone().sub(eye))) < -.25) return true;
+    // (`inner`: a new picture leaves room for the push-in and for what has not moved yet)
+    if (out(eye, inner, inner) || forward(actor.root.rotation.y).dot(flat(cam.pos.clone().sub(eye))) < -.25) return true;
     const hands = handsOf(actor);
     return hands.some(hand => out(waistHigh(hand, eye), .97, .99)) || hands.every(hand => covered(set.solid ?? OPEN, cam.pos, actor, hand, there));
   }) ?? '';
 }
 
 /** Waist up: the one speaking, whoever acts or answers with them, and all their hands. */
-function doing(ctx, people) {
+function doing(ctx, people, down = []) {
   const [who, other] = people;
   const eyes = people.map(a => a.head(new T.Vector3()));
   const hands = people.flatMap((a, i) => handsOf(a).map(hand => ({owner:a, hand, low:waistHigh(hand, eyes[i])})));
-  const points = [...eyes, ...hands.map(h => h.low)];
+  // somebody about to sit or kneel is still standing when the picture is chosen: room below for where they end up
+  const points = [...eyes, ...hands.map(h => h.low), ...people.flatMap((a, i) => down.includes(a.name) ? [eyes[i].clone().setY(eyes[i].y - .65)] : [])];
   const box = new T.Box3().setFromPoints(points);
-  box.max.y += .2;
+  box.max.y += .26;
   box.min.y -= .07;
   const middle = box.getCenter(new T.Vector3());
   const along = other ? flat(eyes[1].clone().sub(eyes[0])) : forward(who.root.rotation.y);
@@ -634,7 +636,7 @@ function doing(ctx, people) {
     const d = away(high * crop, lens);
     const pos = middle.clone().addScaledVector(dir, d).addScaledVector(UP, .14);
     const cam = {pos, target:middle.clone(), fov:lens, cost:extra + cost + (dir.dot(ctx.side) < 0 ? 3 : 0) + Math.abs(angle) * (other ? .8 : .3)};
-    if (points.some(p => { const s = inFrame(cam, p); return s.z <= 0 || Math.abs(s.x) > .9 || Math.abs(s.y) > .95; })) cam.cost += 10;
+    if (points.some(p => { const s = inFrame(cam, p); return s.z <= 0 || Math.abs(s.x) > .82 || Math.abs(s.y) > .9; })) cam.cost += 10;
     people.forEach((a, i) => {
       const toward = forward(a.root.rotation.y).dot(flat(pos.clone().sub(eyes[i])));
       if (toward < -.2 || gazes[i].dot(flat(pos.clone().sub(eyes[i]))) < -.15) cam.cost += 20; else if (toward < .1) cam.cost += 1.5;
@@ -691,7 +693,7 @@ export function frameShot(set, req) {
 
   if (kind === 'doing' && actor(on)) {
     const both = [actor(on), actor(second)].filter(Boolean);
-    return done(doing(ctx, both), both.length > 1 ? 'two' : 'medium', on);
+    return done(doing(ctx, both, req.down), both.length > 1 ? 'two' : 'medium', on);
   }
 
   let person = isPerson(on) ? actor(on) : null;

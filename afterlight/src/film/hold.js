@@ -248,7 +248,7 @@ export function mountAct(screen, {kind, verb:short, what = '', steady = 0, slow 
     } else if (kind === 'heavy' && steady) { // it goes while both of you pull, and then it will not
       // `slow`: that many seconds of holding, all the way; circling adds little, so nobody spins past it
       if (pressed) p += slow ? dt / slow : dt * (p < steady ? .22 : .13);
-      p += slow ? turned * .15 : turned;
+      p += slow ? turned * .06 : turned;
       turned = 0;
       if (!lost && p >= steady) { lost = true; onEvent('lost'); }
     } else if (kind === 'heavy') {

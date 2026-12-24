@@ -160,26 +160,30 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 #game:has(.act:not(.done)) .subtitle {bottom:calc(max(var(--bar),72px) + 2.4vh)}
 #game:has(.act) .dialogue .next {visibility:hidden}
 
-/* The tower's line (patch.js): the callers in a row over the bottom bar, the live cord coming up out of the dark. */
-.dilemma.patch::before {background:linear-gradient(0deg,#030507e6,#030507b0 22%,#03050700 45%),linear-gradient(180deg,#030507d0,#03050700 26%)}
-.dilemma.patch .decision-line {bottom:auto;top:calc(var(--bar) + 2vh);animation:fade-in .6s both}
-.dilemma.patch .choice-how {right:auto;left:0;width:100%;text-align:center;bottom:auto;top:calc(var(--bar) + 9vh);font-weight:600;color:#ffdcab;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 16px #000}
-.dilemma.patch .answers {position:absolute;left:0;right:0;bottom:calc(var(--bar) + 3.4vh);display:flex;justify-content:center;align-items:flex-end;gap:3vw}
-.dilemma.patch .answer {position:relative;left:auto;top:auto;visibility:visible;opacity:1;width:27vw;max-width:400px;padding:6px 10px 14px;touch-action:none}
-.dilemma.patch .socket {display:block;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#05070a 36%,#c99a4e 40%,#6b4a1e 62%,#1b1410 66%);box-shadow:0 0 0 2px #000a;margin-top:4px}
-.dilemma.patch .answer:is(:hover,:focus-visible) .socket {box-shadow:0 0 0 3px var(--gold),0 0 18px #ffca86}
-.dilemma.patch .option em {font:italic 400 clamp(15px,1.1vw,22px)/1.35 var(--serif);text-wrap:balance}
-.dilemma.patch .answer::after {bottom:auto;top:0}
-.patch-cord {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke-linecap:round}
-.patch-cord .rubber {stroke:#7d2019;stroke-width:9;filter:drop-shadow(0 3px 3px #000a)}
-.patch-cord .sheen {stroke:#e0786a;stroke-width:2;opacity:.6}
-.patch-plug {position:absolute;width:30px;height:44px;margin:-22px 0 0 -15px;border-radius:9px 9px 6px 6px;pointer-events:auto;cursor:grab;touch-action:none;
-  background:linear-gradient(90deg,#4a3414,#f0c36e 45%,#6b4a1e);box-shadow:0 3px 10px #000c,0 0 14px #ffca8690;animation:plug-call 1.4s ease-in-out infinite}
+/* The tower's line (patch.js): the board is in the picture (film/sets/board.js) and no word is. One name and one sentence
+   stand on the dark strip under it, the one instruction on the strip above; the buttons are unseen, over the jacks. */
+.dilemma.patch::before {content:none}
+.dilemma.patch .decision-line,.dilemma.patch .answer>:is(.option,.number) {position:absolute;left:0;top:0;translate:none;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;animation:none}
+.dilemma.patch .choice-how {right:auto;left:0;width:100%;text-align:center;bottom:auto;top:max(12px,calc(var(--bar) / 2 - .7em));color:#e9d9b8}
+.patch-say {position:absolute;left:0;right:0;bottom:0;height:max(var(--bar),88px);margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 16px;text-align:center;color:#f6efdf;text-shadow:0 1px 4px #000,0 0 14px #000}
+.patch-say strong {font:500 clamp(25px,2.3vw,44px)/1.2 var(--serif);font-variation-settings:"opsz" 30;color:#ffd9a0}
+.patch-say span {font:400 clamp(18px,1.5vw,29px)/1.35 var(--serif);text-wrap:balance}
+.patch-say i {width:220px;height:2px;margin-top:3px;background:var(--gold);scale:var(--held,0) 1}
+.dilemma.patch .answer {position:absolute;translate:-50% -50%;width:150px;height:130px;max-width:none;margin:0;padding:0;border:0;background:none;visibility:hidden;opacity:1;outline:none;cursor:pointer;touch-action:none}
+.dilemma.patch .answer::after {content:none}
+.dilemma.patch .answer:is(:hover,:focus-visible,:focus,.chosen) {background:none}
+.dilemma.patch .socket {position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px}
+.patch-plug {position:absolute;translate:-50% -50%;width:80px;height:60px;cursor:grab;visibility:hidden;touch-action:none}
 .patch-plug:active {cursor:grabbing}
-.patch-plug.in {animation:none;height:30px;margin-top:-15px;border-radius:50%;pointer-events:auto}
-@keyframes plug-call {50% {box-shadow:0 3px 10px #000c,0 0 26px 5px #ffca86d0}}
-.dilemma.patch .answers,.dilemma.patch .patch-cord,.dilemma.patch .patch-plug {transition:opacity .4s .5s}
-.dilemma.patch.decided .patch-cord,.dilemma.patch.decided .patch-plug,.dilemma.patch.decided .answer:not(.chosen) {opacity:0;pointer-events:none}
+.dilemma.patch.ready :is(.answer,.patch-plug) {visibility:visible;pointer-events:none}
+.dilemma.patch.desk :is(.answer,.patch-plug) {pointer-events:auto}
+.dilemma.patch.decided .answer,.dilemma.patch.decided .patch-plug {pointer-events:none}
+.dilemma.patch ~ .decision-timer {bottom:calc(var(--bar) - 6px)}
+/* without 3D: the jacks are three plain names over the strip */
+.dilemma.patch.flat .answers {position:absolute;left:0;right:0;bottom:calc(max(var(--bar),88px) + 3vh);display:flex;justify-content:center;gap:4vw}
+.dilemma.patch.flat .answer {position:static;translate:none;width:auto;height:auto;padding:10px 18px;visibility:visible;pointer-events:auto}
+.dilemma.patch.flat .answer>.option {position:static;width:auto;height:auto;clip-path:none;white-space:normal}
+.dilemma.patch.flat .option :is(em,small),.dilemma.patch.flat .socket {display:none}
 /* The night street (recording:3, main.js): past the first fifth the ring and the words leave the picture; a nudge brings them back. */
 #game[data-street] :is(#screen .act,#screen .dialogue,.where) {transition:opacity 1.6s}
 #game:is([data-street=deep],[data-street=wake]) :is(#screen .act,#screen .dialogue,.where) {opacity:0}

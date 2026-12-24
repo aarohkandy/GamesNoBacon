@@ -30,8 +30,8 @@ export const VOICES = {
   'pump-winter':{ines:phone('heights')},
   // ---- the tower: everyone who is not up there is a voice ----
   'spire-needle':{teo:phone('sump')},
-  'spire-jack':{sil:jack('deck'), nurse:jack('deck')},
-  'spire-calls':{sil:phone('deck'), porter:phone('market')},
+  'spire-jack':{sil:jack('bay'), nurse:jack('deck')},
+  'spire-calls':{sil:phone('bay'), porter:phone('market')},
   'spire-orders':{gatekeeper:radio(), teo:phone('sump')},
   'spire-stay':{magistrate:phone('office')},
   'spire-brother':{teo:phone('sump')},

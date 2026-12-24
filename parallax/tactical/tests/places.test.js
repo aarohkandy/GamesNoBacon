@@ -50,7 +50,7 @@ test('nine places, three stops, every walk and every wave is clear', () => {
 
 test('every line is short', () => {
   const lines = [
-    ...PLACES.flatMap(p => [...p.stops.map(s => s.line), p.end]), ...BEATS.map(b => b.line),
+    ...PLACES.flatMap(p => [...p.stops.map(s => s.line), p.end]), ...BEATS.flatMap(b => b.line ? [b.line] : []),
     OSEI.wait, OSEI.give, OSEI.pass, ...Object.values(OSEI.epilogue),
     ...Object.values(ENDING), ...Object.values(LINES),
   ].map(l => typeof l === 'string' ? l : l.text)
@@ -71,8 +71,6 @@ function play(react) {
     held += dt
     if (held > react) {
       light.right.present = true
-      if (beat === 'fist') light.right.charge = held - react
-      if (beat === 'release') events.push({ type: 'burst' })
       if (beat === 'prybars') alive = 0
       if (beat === 'lamp') light.right.shield = true
       if (beat === 'pia') {
@@ -94,16 +92,16 @@ test('crowbars walk in within seconds, and the intro never gets stuck', () => {
   activateMap('ridge')
   const quick = play(3)
   assert.ok(quick.out.done && quick.out.window && !quick.out.offerMouse && !quick.ghosted)
-  assert.ok(quick.time > 40 && quick.time < 90, 'took ' + quick.time.toFixed(0))
-  // A mouse player starts lit, and crowbars come within seconds even if they sit still.
+  assert.ok(quick.time > 30 && quick.time < 90, 'took ' + quick.time.toFixed(0))
+  // A mouse player starts with the crowbars, even if they sit still.
   let spawned = 0, t = 0
   const warm = createIntro({ crew: { spawn: () => spawned++, reset() {} }, say: () => {}, warm: true })
   const still = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }
   for (; !spawned && t < 30; t += 1 / 30) warm.update(1 / 30, { events: [], light: still, pose: { x: -3, z: 29, yaw: 0 }, alive: 0 })
   assert.ok(t < 8, 'crowbars at ' + t.toFixed(1))
   const idle = play(1e9)
-  assert.ok(idle.out.done && idle.out.window && idle.out.offerMouse && idle.ghosted)
-  assert.ok(idle.time < 200, 'idle took ' + idle.time.toFixed(0))
+  // Nothing asked for passes by idling: the lesson waits at its first ask, shows the hand and offers the mouse.
+  assert.ok(!idle.out.done && idle.out.beat === 'call' && idle.out.offerMouse && idle.ghosted)
   // Pia and the spawns stand where the player can see them.
   walk({ x: -3, z: 29 }, PIA, 'to Pia')
   for (const b of BEATS) for (const [, x, z] of b.spawn || []) assert.ok(clearPath(x, z, -3, 29), b.id)

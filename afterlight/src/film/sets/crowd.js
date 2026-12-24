@@ -168,7 +168,8 @@ function tint(kit, person, coat, legs) {
           diffuseColor.rgb = mix(diffuseColor.rgb, coatTone * cloth, .92 * smoothstep(.35, .7, vCoat.x));
           diffuseColor.rgb = mix(diffuseColor.rgb, legTone * cloth, .85 * smoothstep(.35, .7, vCoat.y));
         }
-        #include <roughnessmap_fragment>`);
+        #include <roughnessmap_fragment>
+        roughnessFactor *= 1.0 - .4 * clamp(max(vCoat.x, vCoat.y), 0.0, 1.0); // soaked through`);
     };
     own.customProgramCacheKey = () => key.call(m) + 'coat';
     mesh.material = own;
@@ -245,6 +246,21 @@ export function outfit(kit, person, mix, {busy = '', hang = false, seed = 0} = {
 }
 
 // ---------- the market ----------
+/** How much light somebody gets: everything on them darkened, their own shaders kept. */
+function shade(kit, person, k) {
+  if (k >= 1) return;
+  const dark = m => {
+    if (!m.color) return m;
+    const own = kit.own(m.clone());
+    own.onBeforeCompile = m.onBeforeCompile;
+    own.customProgramCacheKey = m.customProgramCacheKey;
+    own.color.multiplyScalar(k);
+    return own;
+  };
+  person.root.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(dark) : dark(o.material); });
+}
+const HEAVE = 3.6, HOIST = 7; // seconds: one push at the gate, one lift of the child
+const eased = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 const UP = new T.Vector3(0, 1, 0);
 const WALKON = {rush:'townsfolk_1', 'spire-salt':'townsfolk_3', 'spire-aprons':'townsfolk_2'};
 const quiet = person => {
@@ -267,6 +283,8 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       const root = person.root;
       quiet(person);
       const dressed = outfit(kit, person, spec, {hang:true, seed:i});
+      shade(kit, person, spec.shade ?? .4);
+      if (spec.head === 'none' && 'on' in spec) person.bones['Bip01 Head'].scale.setScalar(1.3); // a child's head is large for its body
       root.name = 'crowd';
       group.add(root);
       root.scale.setScalar(spec.size);
@@ -335,6 +353,23 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
     group.add(crate);
   }
 
+  // the bundle that is hauled: rolled bedding, carried low across both arms
+  let bundle = null;
+  const hauler = figures.find(f => f.spec.job === 'haul');
+  if (hauler) {
+    bundle = wear(kit, 'roll', LOADS.roll, 0x77716a, {vertexColors:true});
+    bundle.scale.set(1.05, 1.3, 1.3);
+    const chest = hauler.person.bones['Bip01 Spine2'];
+    hauler.root.updateMatrixWorld(true);
+    const at = hauler.root.worldToLocal(chest.getWorldPosition(new T.Vector3()));
+    pin({root:hauler.root}, bundle, chest, at.x, at.y - .1, at.z + .29);
+    for (const [hand, x] of /** @type {const} */ ([['left', .2], ['right', -.2]])) {
+      const grip = hauler[hand + 'Grip'] = new T.Object3D();
+      grip.position.set(x, -.085, .02);
+      bundle.add(grip);
+    }
+  }
+
   let node = '', since = null, frame = 0;
   const at = new T.Vector3(), aim = new T.Vector3(), axis = new T.Vector3(), q = new T.Quaternion(), pq = new T.Quaternion(), wq = new T.Quaternion();
   const m = new T.Matrix4(), size = new T.Vector3(), level = new T.Quaternion();
@@ -352,6 +387,11 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
 
   /** Who does what with their hands in this spot. */
   function hands(f) {
+    if (f === hauler) {
+      f.person.reach('left', f.leftGrip, 1);
+      f.person.reach('right', f.rightGrip, 1);
+      return;
+    }
     const reach = f.spot.reach ?? {};
     for (const hand of ['left', 'right']) {
       const target = reach[hand];
@@ -388,7 +428,9 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
 
   function start(f) {
     f.walking = false;
+    f.clock = 0;
     f.person.stop?.(.02); // never 0: the kit divides by it
+    f.root.rotation.order = 'YXZ';
     if (f.child) {
       f.spot = f.spec[modeOf(node)];
       f.person.play('sit', {root:false, fade:0});
@@ -401,11 +443,53 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
     hands(f);
   }
 
+  const working = f => !f.walking && f.spot?.job;
+
+  /** Where the lifted child's seat is, in the lifter's own frame: up from the chest, held there, down again. */
+  function seatOf(f, on) {
+    const [x, y, z] = f.spot.seat;
+    if (on?.spot?.job !== 'lift') return [x, y, z];
+    const u = on.clock % HOIST / HOIST;
+    on.hoist = eased(u / .3) - eased((u - .62) / .3);
+    return [x, y + on.spot.rise * on.hoist, z];
+  }
+
+  /** Before the body plays: how somebody at work holds themselves, and where their hands go. */
+  function work(f) {
+    const job = working(f);
+    if (job === 'push') { // the whole weight from the feet into the bars, and off again
+      const u = f.clock % HEAVE / HEAVE, heave = eased(u / .45) - eased((u - .65) / .35);
+      place(f, poseAt(f.spot, 0));
+      f.root.rotation.x = .17 + .11 * heave;
+      f.root.position.z -= .035 * heave;
+      f.root.position.y = -.03 - .02 * heave; // knees give under it
+      f.heave = heave;
+    } else if (job === 'lift') {
+      const child = figures.find(c => c.spec.on === f.spec.id);
+      if (!child?.spot) return;
+      const [x, y, z] = seatOf(child, f);
+      f.root.updateMatrixWorld(true);
+      // under the arms, a hand each side
+      for (const [hand, side] of [['left', 1], ['right', -1]]) {
+        f.targets[hand].position.copy(group.worldToLocal(f.root.localToWorld(at.set(x + side * .125, y + .11, z - .07))));
+        f.person.reach(hand, f.targets[hand], 1);
+      }
+      f.person.look(f.root.localToWorld(aim.set(x, y + .38, z)), 1);
+    }
+  }
+
   /** One step of one person: the body plays on, then an old back bends and what is in the hand follows. */
   function step(f, dt) {
+    if (!f.child) { f.clock += dt; work(f); }
     f.person.update(dt);
+    if (working(f) === 'push') { // one foot forward, the other braced behind
+      f.root.updateMatrixWorld(true);
+      axis.set(1, 0, 0).applyQuaternion(f.root.quaternion);
+      for (const [name, by] of /** @type {const} */ ([['L Thigh', -.5], ['L Calf', .55], ['R Thigh', .16]])) turnWorld(f.person.bones['Bip01 ' + name], q.setFromAxisAngle(axis, by));
+      turnWorld(f.person.bones['Bip01 Head'], q.setFromAxisAngle(axis, -.16 - .06 * f.heave));
+    }
     // the weight goes from one foot to the other: the back and shoulders follow, never in step with a neighbour
-    if (!f.walking && !f.child) {
+    if (!f.walking && !f.child && !f.spot.job) {
       f.shift = (f.shift ?? f.i * 2.1) + dt * (.55 + (f.i % 4) * .08);
       f.root.updateMatrixWorld(true);
       axis.set(0, 0, 1).applyQuaternion(f.root.quaternion);
@@ -434,8 +518,9 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
     const on = byId.get(f.spec.on);
     if (!on) return;
     on.root.updateMatrixWorld(true);
-    group.worldToLocal(on.root.localToWorld(at.fromArray(f.spot.seat)));
-    f.root.rotation.y = on.root.rotation.y + .35;
+    const seat = seatOf(f, on);
+    group.worldToLocal(on.root.localToWorld(at.fromArray(seat)));
+    f.root.rotation.y = on.root.rotation.y + (on.spot.job === 'lift' ? .15 : .35);
     // sat by their own seat, not by their feet
     f.root.position.copy(at).sub(aim.copy(f.seat).applyAxisAngle(UP, f.root.rotation.y));
     if (dt) f.person.update(dt);
@@ -497,10 +582,10 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
             }
           }
           place(f, pose);
-          if (street && leg < 12) street.legs[leg++]?.set(pose.x, pose.z);
         }
         // look at whom the scene names; else, with the water coming, back over a shoulder now and then
-        if (f.spot.look) f.person.look(aim.fromArray(f.spot.look), 1);
+        if (working(f) === 'lift') { /* at the child (work) */ }
+        else if (f.spot.look) f.person.look(aim.fromArray(f.spot.look), 1);
         else if (flood && Math.sin(now * .55 + f.i * 1.9) > .45) f.person.look(aim.set(6, 1.4, 3), 1);
         else f.person.look(null);
         f.owed += dt;
@@ -513,22 +598,25 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       if (close || taken || f.away) {
         if (f.root.visible) { f.root.visible = false; f.hidden = true; }
       } else if (f.hidden) { f.root.visible = true; f.hidden = false; }
+      // the water rings round the shins of whoever stands in it
+      if (!f.child && f.root.visible && street && leg < 12) street.legs[leg++]?.set(f.root.position.x, f.root.position.z);
     }
     for (const f of figures) if (f.child) {
       const on = byId.get(f.spec.on);
       if (on && !on.root.visible && f.root.visible) { f.root.visible = false; f.hidden = true; }
       carried(f, frame % 2 === f.odd ? dt * 2 : 0);
+      if (on?.hidden && !on.root.visible) f.root.visible = false;
     }
     for (const [k, f] of figures.entries()) {
       if (f.dressed.hanging) f.dressed.hanging.object.visible = f.root.visible;
-      shades.setMatrixAt(k, m.compose(at.set(f.root.position.x, f.root.position.y + .012, f.root.position.z), level,
+      shades.setMatrixAt(k, m.compose(at.set(f.root.position.x, Math.max(0, f.root.position.y) + .012, f.root.position.z), level,
         size.set(.72, 1, .72).multiplyScalar(f.root.visible && !f.child ? f.spec.size : 0)));
     }
     shades.instanceMatrix.needsUpdate = true;
   }
 
   // breath in the cold, from those nearest the middle
-  const mouths = ['gate', 'mother', 'saver', 'calls', 'waits'].map(id => byId.get(id)).filter(Boolean)
+  const mouths = ['gate', 'lifts', 'haul', 'calls'].map(id => byId.get(id)).filter(Boolean)
     .map(f => ({head:f.person.bones['Bip01 Head'], person:f.root}));
   // figures: for tests and tools
   return {mouths, mode, sway, figures};

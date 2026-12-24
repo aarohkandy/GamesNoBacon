@@ -16,9 +16,9 @@ const PI = Math.PI;
 // The night street at recording:3 (STREET): the water outside goes from DEEP to the sill of the window with the
 // paper boat, as the wheel goes. Road, fronts and her window stand this far from where they used to.
 const DEEP = -2.2, SILL = .95, TOWN = [-2.7, 3.62, 6], ROAD = -6.4 + TOWN[1];
-const level = p => DEEP + (SILL - DEEP) * p;
+const streetAt = p => DEEP + (SILL - DEEP) * p; // the street water's height
 // its three lamps: x, z, and the height of the bulb, which is where the water puts it out (p .5, .67, .92)
-const LAMPS = [[8.5, -10.6, level(.5)], [2.6, -8.3, level(.67)], [6.3, -9.4, level(.92)]];
+const LAMPS = [[8.5, -10.6, streetAt(.5)], [2.6, -8.3, streetAt(.67)], [6.3, -9.4, streetAt(.92)]];
 
 export default async function memory(kit) {
   L.commonMaterials(kit);
@@ -318,7 +318,7 @@ export default async function memory(kit) {
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
     /** STREET: {p: how far the water has come, lamps: how many of the three are out} */
-    street: () => STREET ? { p: turned, lamps: LAMPS.filter(l => level(turned) >= l[2] - .02).length } : null,
+    street: () => STREET ? { p: turned, lamps: LAMPS.filter(l => streetAt(turned) >= l[2] - .02).length } : null,
     /** STREET: a new line of the script; the water is back down before the wheel, and stays where it got to after */
     calm(line) { if (STREET && line < 4) { turned = 0; woken = false; } },
     /** the window lights full, on the water */
@@ -336,7 +336,7 @@ export default async function memory(kit) {
       if (!STREET) { flooded = .5 + .5 * p; return; }
       turned = Math.min(1, Math.max(0, p));
       // the room floods too, never below the street: that is what hides the street's water from underneath
-      flooded = Math.max(.25 + .2 * turned, level(turned));
+      flooded = Math.max(.25 + .2 * turned, streetAt(turned));
     },
     hold: angle => { held = angle; }, // a close shot through the spokes stops them clear of the face
     hide: [water, rain, splashes, haze, ...shafts, ...(street ? [street] : [])],
@@ -354,7 +354,7 @@ export default async function memory(kit) {
       bell.rotation.z = .05 * swing * Math.sin(t * 9); // a long rope: a small swing at the top is a big one at the hand
       bell.position.y = 3.55 - .12 * swing;
       if (!street) return;
-      const y = level(turned);
+      const y = streetAt(turned);
       street.position.y = y + .012 * Math.sin(t * 1.3);
       lamps.forEach((lamp, i) => {
         const under = y >= lamp.y - .02;

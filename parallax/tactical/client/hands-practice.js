@@ -118,7 +118,8 @@ function guide(light, events, dt, now) {
   const act = stepName()
   // the answer is read before the next thing is asked
   if (praised) {
-    if (!coachCard.praising) next()
+    if (coachCard.praising) coachCard.show(act, { camera, side: handSide, now }) // the card plays the pay-off
+    else next()
     return
   }
   held = act === 'raise' && there.length || act === 'shield' && (light.left.shield || light.right.shield) ? held + dt : 0

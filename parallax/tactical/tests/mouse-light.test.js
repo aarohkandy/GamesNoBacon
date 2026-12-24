@@ -45,10 +45,10 @@ test('Shift and release still gives, a plain click still throws', () => {
   assert.deepEqual(bursts(run(.2)).map(e => e.tier), ['spark'])
 })
 
-test('The held left button is the palm: a shot after .35 s, then a steady beat, and quiet when let go', () => {
+test('The held left button is the palm: a shot after .45 s, then a steady beat, and quiet when let go', () => {
   const { send, run } = rig()
   send('mousedown', { button: 0, clientX: 500, clientY: 250 })
-  assert.equal(bursts(run(.3)).length, 0)
+  assert.equal(bursts(run(.4)).length, 0)
   assert.deepEqual(bursts(run(.1)).map(e => [e.tier, e.by]), [['lance', 'lock']])
   assert.equal(bursts(run(.8)).length, 1)
   send('mouseup', { button: 0 })

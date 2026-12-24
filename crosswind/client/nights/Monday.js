@@ -413,11 +413,11 @@ export function build(ctx) {
     spot.userData.beam = 0
     pools.forEach((_, i) => ctx.night.level('monday-pool-' + i, .35 + .65 * Math.max(0, Math.sin(time * .55 + i * 2.1)) ** 3))
     for (const man of men) man.update(step)
-    // They arrive once the people are loaded. Up there their shadows fall on nothing a player sees,
-    // and a shoulder bag at forty metres is nobody's loss: fewer draws.
+    // They arrive once the people are loaded. Up there their shadows fall on nothing a player sees:
+    // fewer draws. Their white belts and cap covers stay, or they do not read as the Company.
     if (!trimmed && men.every(m => m.group.children.length)) {
       trimmed = true
-      for (const man of men) man.group.traverse(o => { o.castShadow = false; if (o.name === 'worker-kit') o.visible = false })
+      for (const man of men) man.group.traverse(o => { o.castShadow = false })
     }
     // The clock creeps from five to nine up to nine over the first round (blackwater's hands).
     hands ??= { minute: ctx.b.find('Blackwater / clock minute'), hour: ctx.b.find('Blackwater / clock hour') }

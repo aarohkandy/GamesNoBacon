@@ -8,6 +8,8 @@
 // flight(x, y, z): crew.js says whom the burst just fired will reach; the light flies there.
 // ember: the hand rig writes the gather and both palms here (camera space) every frame, and reads
 //   ember.flash (0..1, the palm's white), ember.side (-1 left, 1 right, 0 both), ember.hang and ember.boost.
+//   ember.still = seconds: the rain stops and hangs lit round the raised hand, falling when it runs out. Unlike
+//   ember.hang it gathers nothing in the fist. flight(x, y, z, seconds): seconds >= 1 is the one slow throw.
 // update(dt, camera, renderer): call once per frame before the world draw.
 // imprint(): afterimage strength (0..1) for this frame's picture, else 0.
 // retroShader(shader, maskGLSL): make part of a material retroreflective.
@@ -59,7 +61,8 @@ if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lig
 export const ember = {
   // hang: seconds the rain stands still before the big one. boost: a caught flame in the fist. tape: its blaze.
   // guard: how far a palm is raised as a shield, 0..1.
-  hang: 0, boost: 0, tape: 0, guard: 0,
+  // still: seconds the raised hand holds the rain (ferry.js): no light of its own.
+  hang: 0, boost: 0, tape: 0, guard: 0, still: 0,
   charge: 0, at: new THREE.Vector3(.17, -.14, -.5), flash: 0, side: 1,
   // Lock and go, by hand (left, right): how far along, and at what. kick: that hand has just thrown.
   lock: [0, 0], aim: [{ yaw: 0, pitch: 0 }, { yaw: 0, pitch: 0 }], kick: [0, 0],
@@ -128,7 +131,9 @@ const KINDS = {
   lance: { life: 1.2, peak: 18, angle: .17, reach: 46, after: .02 },
   full: { life: 1.35, peak: 80, angle: .92, reach: 32, after: .3 },
   big: { life: 1.5, peak: 62, angle: 1.25, reach: 30, after: 1.1 },
-  other: { life: 1, peak: 30, angle: .6, reach: 24, after: .1 }
+  other: { life: 1, peak: 30, angle: .6, reach: 24, after: .1 },
+  // one tongue of light that takes its time (ferry.js): no flash down the street, the travelling lamp does it
+  slow: { life: 2, peak: 5, angle: .3, reach: 12, after: .02, slow: true }
 }
 // How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
 const LOCK_LIGHT = 26
@@ -314,19 +319,22 @@ export function createFlash(scene, overlay) {
     if (hand) palm.copy(ember.palm[hand < 0 ? 0 : 1])
     else palm.copy(ember.palm[0]).add(ember.palm[1]).multiplyScalar(.5)
     mouth.copy(palm).applyMatrix4(camera.matrixWorld)
-    const kind = shot.big ? KINDS.big : shot.range <= 12 ? KINDS.spark : shot.cone <= 5 ? KINDS.full : KINDS.lance
+    const kind = aimed.some(p => p.seconds >= 1) ? KINDS.slow : shot.big ? KINDS.big : shot.range <= 12 ? KINDS.spark : shot.cone <= 5 ? KINDS.full : KINDS.lance
     if (shot.big && shot.full && !reduced) impact.ring(mouth)
     carrier = launch(hand, kind, camera)
     ember.hang = 0
     if (hand <= 0) ember.kick[0] = 1
     if (hand >= 0) ember.kick[1] = 1
     begin(kind, shot.full, true, kind === KINDS.spark || kind === KINDS.lance ? [] : hand ? [hand] : [-1, 1],
-      kind === KINDS.big ? .75 : kind === KINDS.full ? .45 : 1, renderer, now, camera)
+      kind === KINDS.big ? .75 : kind === KINDS.full || kind === KINDS.slow ? .45 : 1, renderer, now, camera)
   }
 
   // Out of the palm and away: to whoever it reaches (the three nearest), else as far as the street is open.
   function launch(hand, kind, camera) {
-    let ends = aimed.map(p => new THREE.Vector3(p.x, p.y, p.z)).sort((a, b) => a.distanceToSquared(mouth) - b.distanceToSquared(mouth)).slice(0, 3)
+    // a slow one goes to that alone
+    const timed = aimed.find(p => p.seconds)
+    let ends = (kind.slow ? aimed.filter(p => p.seconds >= 1).slice(0, 1) : aimed).map(p => new THREE.Vector3(p.x, p.y, p.z))
+      .sort((a, b) => a.distanceToSquared(mouth) - b.distanceToSquared(mouth)).slice(0, 3)
     aimed = []
     if (!ends.length) {
       let far = Math.min(kind.reach, 22)
@@ -336,7 +344,7 @@ export function createFlash(scene, overlay) {
       ends = [end]
     }
     const bend = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(hand)
-    return impact.throwTo(ends.map(to => ({ from: mouth, to, bend, seconds: flightTime(Math.hypot(to.x - camera.position.x, to.z - camera.position.z)) })))
+    return impact.throwTo(ends.map(to => ({ from: mouth, to, bend, seconds: timed?.seconds || flightTime(Math.hypot(to.x - camera.position.x, to.z - camera.position.z)) })))
   }
 
   // The source starts in the hand and swings out to its side, so what stands in the street throws a moving shadow.
@@ -384,7 +392,7 @@ export function createFlash(scene, overlay) {
     // tape answers the eye, not the arm
     retro.retroPos.value.copy(camera ? camera.position : from)
     retro.retroDir.value.copy(dir)
-    burnAt = local && full && kind !== KINDS.spark ? .1 : -1
+    burnAt = local && full && kind !== KINDS.spark && !kind.slow ? .1 : -1
     if (!full && now - lastShadow < .2) return
     lastShadow = now
     shadow(renderer)
@@ -453,7 +461,7 @@ export function createFlash(scene, overlay) {
       if (drawn++ % 2 === 0) shadow(renderer)
     } else drawn = 0
     // the palm: white hot for a frame or two, gone by a tenth of a second
-    level = !alive ? 0 : gain * (age < .05 ? 1 : Math.exp(-(age - .05) / .025))
+    level = !alive ? 0 : gain * (age < .05 ? 1 : Math.exp(-(age - .05) / .025)) * (shape.slow ? .3 : 1)
     // what the street remembers for a moment (lampLit reads this, and rolls bright walls off by it)
     const after = alive ? Math.exp(-Math.max(0, age - .1) / .35) * gain * shape.after : 0
     burstLight.burst.value.set(tone.r * after, tone.g * after, tone.b * after, age * THROW_SPEED)
@@ -473,11 +481,12 @@ export function createFlash(scene, overlay) {
       spill.position.copy(carrier.head)
       // (short of them and a little above, so it is their front and the ground before them that take it)
       if (since >= 0) spill.position.lerp(camera.position, Math.min(.3, .8 / Math.max(1, spill.position.distanceTo(camera.position))))
-      spill.position.y += since < 0 ? 0 : .3
+      // (the slow one hangs its lamp a little under itself, close over the wet stones)
+      spill.position.y += since < 0 ? shape.slow ? -.3 * Math.sin(Math.PI * carrier.t / carrier.seconds) : 0 : .3
       spill.color.setRGB(1, .6, .27)
-      spill.distance = 10
+      spill.distance = shape.slow ? 12 : 10
       spill.decay = 1.6
-      const power = since < 0 ? 24 * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / .14)
+      const power = since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / (shape.slow ? .3 : .14))
       spill.intensity = Math.max(spill.intensity, power * (full ? 1 : .35) * (reduced ? .4 : 1))
     }
 
@@ -533,7 +542,7 @@ export function createFlash(scene, overlay) {
 
   return {
     fire(e, local) { if (queue.length < 24) queue.push({ e, local }) },
-    flight(x, y, z) { if (aimed.length < 8) aimed.push({ x, y, z }) },
+    flight(x, y, z, seconds = 0) { if (aimed.length < 8) aimed.push({ x, y, z, seconds }) },
     get busy() { return !!pending || age < shape.life },
     burst({ origin, dir: toward, cone = TIERS.spark.cone, range = TIERS.spark.range, big = false }) {
       const ok = gate(performance.now() / 1000)
@@ -550,6 +559,8 @@ export function createFlash(scene, overlay) {
       age += dt
       gutter = Math.max(0, gutter - dt)
       ember.hang = Math.max(0, ember.hang - dt)
+      const still = ember.still > 0
+      ember.still = Math.max(0, ember.still - dt)
       ember.boost = Math.max(0, ember.boost - dt / 2.5)
       ember.tape *= Math.exp(-dt / .14)
       // (the big one's held breath is campaign.js's BREATH: this is only called when it is over)
@@ -571,7 +582,7 @@ export function createFlash(scene, overlay) {
       animate(dt, camera, renderer)
       const charge = ember.charge
       ember.charge = 0
-      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1], ember.hang > 0 ? 1 : ember.guard * .94)
+      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1], ember.hang > 0 || still ? 1 : ember.guard * .94, still)
       if (warm || dt === 0) {
         impact.warm()
         // drawn behind the loading screen (render.warm draws at dt 0)
@@ -579,7 +590,7 @@ export function createFlash(scene, overlay) {
       }
       // Never while the light is up. After it the eye has not opened again: the night is darker than it was,
       // for a moment.
-      const dark = own && full && !reduced
+      const dark = own && full && !reduced && !shape.slow
         ? THREE.MathUtils.smoothstep(age, .9, 1.2) * (1 - THREE.MathUtils.smoothstep(age, 1.35, 2.2)) * (shape === KINDS.spark ? .35 : 1) : 0
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
@@ -613,7 +624,7 @@ export function createFlash(scene, overlay) {
       pending = null
       aimed = []
       carrier = null
-      ember.charge = ember.flash = ember.hang = ember.boost = ember.tape = ember.guard = struckPalm = 0
+      ember.charge = ember.flash = ember.hang = ember.still = ember.boost = ember.tape = ember.guard = struckPalm = 0
       guarding = false
       lockK = 0
       ember.lock.fill(0)

@@ -178,7 +178,7 @@ export function planShots(node, line, {set, cast, choosing = false}) {
     }
     return {...beat, kind, on, second, set:at, cast:who};
   });
-  return choosing || about[node.id]?.[line]?.hold ? shots : withSpeaker(shots, caller, {away, set, cast, line});
+  return choosing || about[node.id]?.[line]?.hold ? shots : told(node.id + ':' + line, withSpeaker(shots, caller, {away, set, cast, line}));
 }
 
 /** A caller looked at while the line is theirs for the taking (patch.js): [who, the line of theirs], in their own
@@ -186,7 +186,17 @@ export function planShots(node, line, {set, cast, choosing = false}) {
 export function peekShot(node, [who, line]) {
   const i = beatList(node).filter(b => b.when === 'open' || (typeof b.when === 'number' && b.when <= line)).at(-1)?.i ?? -1;
   const set = VOICES[node.id][who].set;
-  return [{i, when:line, kind:'medium', on:who, second:undefined, people:[], note:'', secs:0, set, cast:[who]}];
+  return told(node.id + ':' + line, [{i, when:line, kind:'medium', on:who, second:undefined, people:[], note:'', secs:0, set, cast:[who]}]);
+}
+
+// ---- what a caller's words are about, shown from where they are (sets/bay.js) ----
+const TELLS = {'spire-calls:0':'boat', 'spire-calls:3':'stairs', 'spire-jack:0':'boat', 'spire-jack:1':'water'};
+/** The thing, then their face with it still behind them, in place of the switchboard's own lamp for that line. */
+function told(key, shots) {
+  const thing = TELLS[key], face = shots.find(shot => shot.set === 'bay' && shot.on === 'sil');
+  if (!thing || !face) return shots;
+  return [...shots.filter(shot => shot.set !== 'bay' && !shot.auto && shot.on !== 'boat' && shot.on !== 'jetty'),
+    {...face, kind:'insert', on:thing}, {...face, behind:thing}];
 }
 
 // ---- the speaker is in the picture ----

@@ -8,6 +8,7 @@ import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.j
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
+import { boyHands } from './boy-sound.js'
 import { createInput } from './input.js'
 import { createInfoReader } from './lobby-info.js'
 import { createConnection } from './network.js'
@@ -370,7 +371,10 @@ function cue(e, view) {
   } else if (e.type === 'flare') {
     if (e.phase !== 'dark') audio.play(e.phase === 'warn' ? 'lastBell' : 'lamps', { lit: true, wall: 0 })
   } else if (e.type === 'cable') {
-    audio.play('tramBell')
+    // With him in the basket the cable says it all itself: no bell.
+    audio.play(e.boy ? 'boyCut' : 'tramBell')
+  } else if (e.type === 'strand' || e.type === 'spared') {
+    audio.play(e.type, e)
   } else if (e.type === 'whistle') {
     audio.play('whistle')
   } else if (e.type === 'clock') {
@@ -399,6 +403,8 @@ function cue(e, view) {
     ui.notify('Their horn. They are all coming at once.')
     audio.play('horn')
   } else if (e.type === 'lamps') {
+    // His cable going takes the lamps with it: one crack, not a fuse box on top.
+    if (!e.lit && game.events.some(h => h.type === 'cable' && h.boy)) return
     const fuses = { lit: e.lit, wall: 0 }
     audio.play('lamps', fuses)
   } else if (e.type === 'refused') ui.notify('The city has had enough from you tonight')
@@ -430,7 +436,7 @@ function killerMark(state) {
   if (by?.x == null) return []
   const man = state.players.find(p => p.id === by.id), here = man?.alive && man.x != null
   return [{ x: here ? man.x : by.x, y: here ? man.y + eyeHeight(man) + .3 : by.y + .3, z: here ? man.z : by.z,
-    tag: '!', label: (man?.name ?? 'He') + ' shot you', kind: 'killer' }]
+    tag: '!', label: man?.name ?? 'He', kind: 'killer' }]
 }
 
 // My shot (or falling load) found someone.
@@ -560,6 +566,9 @@ function frame(now) {
   hitfx.update(view.yaw)
   hitfx.health(player.alive && game.phase === 'live' ? player.hp : 100)
   dying(now)
+  boyHands.boy = !!state.deed?.boy
+  boyHands.strands = state.deed?.strands ?? 0
+  boyHands.cut = state.deed?.cut != null && boyHands.strands === 3
   if (marked !== game) {
     marked = game
     pins = objectiveMarks(game)
@@ -583,7 +592,7 @@ function frame(now) {
     ...renderer.weather, surface: inChange(state, view, 'flood') ? 'puddle' : surfaceAt(mapId,view.x,view.z), tram: state.tram, tramPan: tramSound?.pan, tramDist: tramSound?.distance, phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
     ear: view, last: allies.length > 1 && allies.filter(p => p.alive).length === 1,
     hp: player.alive && state.phase === 'live' ? player.hp : 100,
-    alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining
+    alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining, round: state.round, deed: state.deed
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)
 }

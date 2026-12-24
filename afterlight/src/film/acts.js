@@ -342,11 +342,10 @@ export function createActs({camera, lens, motion}) {
     if (act.story) set.hand.root.visible = since(act.story) < .5;
   }
 
-  // The gate wheel's cameras, from the hub: the close one; (`street`, moments.js) over the rim at the gate window
-  // with all four hands along the bottom; and at the sill, past the wheel, when the water reaches the paper boat.
+  // The gate wheel's cameras, from the hub: the close one, and (`street`, moments.js) over the rim at the gate
+  // window: all four hands along the bottom, the three street lamps and her window behind them.
   const CLOSE = {p:new T.Vector3(.25, .22, 1.15), at:new T.Vector3(0, -.02, 0), fov:37};
-  const RIM = {p:new T.Vector3(.3, 1.5, 4), at:new T.Vector3(1.6, .68, -3.8), fov:26};
-  const SILL = {p:new T.Vector3(1.5, 1.48, .5), at:new T.Vector3(2.98, 1.18, -3.8), fov:37};
+  const RIM = {p:new T.Vector3(.1, 1.35, 3.8), at:new T.Vector3(1.6, .53, -3.8), fov:26};
   // Per hand of set.wheelHands, over the street: where on the rim, and its elbow from the hand (screen units).
   // Hers (0, 1) and the other woman's across them (2, 3), turn about along the top.
   const ON_RIM = [[.85, .45, -2.4], [1.9, .25, -2.4], [1.38, -.7, -2], [2.45, .9, -1.9]];
@@ -355,13 +354,13 @@ export function createActs({camera, lens, motion}) {
   function gate(set) {
     const hub = set.anchor('wheel').p, k = act.shown, street = Boolean(act.street);
     const gone = act.lost ? smooth(since(act.lost) / .7) : 0;
-    const lift = street ? smooth(k / .25) : 0, sill = street ? smooth((k - .88) / .12) : 0;
+    const lift = street ? smooth(k / .25) : 0; // over the first quarter of the turn; then it holds still
     // drowning.js takes the set away for her daughter's face: from then on the picture is its own
     if (act.free && set.data.group?.visible === false) act.sunk = true;
     if (!act.free || street && !act.sunk) { // until the water takes over the camera
-      camera.position.copy(hub).add(tmp.copy(CLOSE.p).lerp(RIM.p, lift).lerp(SILL.p, sill));
-      camera.lookAt(lookAt.copy(hub).add(tmp.copy(CLOSE.at).lerp(RIM.at, lift).lerp(SILL.at, sill)));
-      camera.fov = T.MathUtils.lerp(T.MathUtils.lerp(CLOSE.fov, RIM.fov, lift), SILL.fov, sill) * (1 - .035 * act.grip);
+      camera.position.copy(hub).add(tmp.copy(CLOSE.p).lerp(RIM.p, lift));
+      camera.lookAt(lookAt.copy(hub).add(tmp.copy(CLOSE.at).lerp(RIM.at, lift)));
+      camera.fov = T.MathUtils.lerp(CLOSE.fov, RIM.fov, lift) * (1 - .035 * act.grip * (1 - lift));
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       if (street) focus({focus:camera.position.distanceTo(goal.copy(hub).lerp(tmp.set(2.9, 2.3, -4.7), lift)),
@@ -398,8 +397,6 @@ export function createActs({camera, lens, motion}) {
       let from = hand.from;
       if (over) {
         ndc.copy(mine).project(cam);
-        // below the picture (the eye has gone past it): no hand, so no elbow above it either
-        if (ndc.z > 1 || ndc.y < -1.25) { hand.root.visible = false; continue; }
         elbow[0] = T.MathUtils.lerp(from[0], ndc.x + ex, over);
         elbow[1] = T.MathUtils.lerp(from[1], ey, over);
         from = elbow;

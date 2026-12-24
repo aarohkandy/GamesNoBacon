@@ -62,6 +62,24 @@ const creased = `
     normal = normalize(abs(det) * normal - sign(det) * (dFdx(height) * r1 + dFdy(height) * r2));
   }`
 
+// The guard is picked out by his own surfaces, with no outline and no light of his own: a paler face
+// and hands, and a rim where a lamp that is really there stands behind him. `GUARD` is set on his
+// materials alone; lamp-grid.js calls guardRim for the street's lamps.
+const FACE = 1.9, HANDS = 1.4, RIM = 1.1
+const guardGlsl = `
+  #ifdef GUARD
+    float guardRim(vec3 n, vec3 l, vec3 v) {
+      float edge = 1.0 - saturate(dot(n, v));
+      return edge * edge * smoothstep(-0.3, 0.55, -dot(l, v)) * saturate(dot(n, l) + 0.6) * ${(RIM / Math.PI).toFixed(3)};
+    }
+    void RE_Direct_Guard(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+      RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      reflectedLight.directDiffuse += directLight.color * guardRim(geometryNormal, directLight.direction, geometryViewDir);
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Guard
+  #endif`
+
 /**
  * Rain on whatever faces the sky: shoulders, the crown of a cap. With `lamplit`, the surface also
  * reads the attribute `lit`: x is a lantern's burning glass, y is -1 where it is no cloth, -2 on
@@ -82,7 +100,17 @@ export function weathered(material, lamplit = false) {
         diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? creased + `
         roughnessFactor = mix(roughnessFactor, 0.28, vLit.z);
         metalnessFactor = mix(metalnessFactor, 0.85, vLit.z);` : ''))
-    if (lamplit) {
+    fragment = fragment.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + guardGlsl)
+    if (!lamplit) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nattribute float pale;\nvarying float vPale;\n#endif')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef GUARD_HANDS\nvPale = pale;\n#endif')
+      fragment = fragment.replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nvarying float vPale;\n#endif')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        #ifdef GUARD_HANDS
+          diffuseColor.rgb *= 1.0 + vPale * ${HANDS.toFixed(2)};
+        #endif`)
+    } else {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;\nvarying vec3 vCloth;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvCloth = position;')
@@ -100,10 +128,16 @@ export function weathered(material, lamplit = false) {
   return material
 }
 
-// A woven wool, worn by everything here; the colour comes from each piece.
-let cloth
-function wool() {
-  if (cloth) return cloth
+// A woven wool, worn by everything here; the colour comes from each piece. The guard's is the same
+// cloth with his rim on it.
+const cloths = []
+function wool(guard = false) {
+  if (cloths[+guard]) return cloths[+guard]
+  if (guard) {
+    const worn = wool().clone()
+    worn.defines = { ...worn.defines, GUARD: '' }
+    return cloths[1] = weathered(worn, true)
+  }
   const N = 128, height = new Float32Array(N * N), colour = new Uint8Array(N * N * 4), normal = new Uint8Array(N * N * 4)
   let seed = 7
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
@@ -131,9 +165,42 @@ function wool() {
   }
   const map = texture(colour)
   map.colorSpace = THREE.SRGBColorSpace
-  cloth = new THREE.MeshStandardMaterial({ map, normalMap: texture(normal), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide })
+  const cloth = new THREE.MeshStandardMaterial({ map, normalMap: texture(normal), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide })
   cloth.name = 'worker-wool'
-  return weathered(cloth, true)
+  return cloths[0] = weathered(cloth, true)
+}
+
+// The people kit, for the far figure's materials (shared by everyone of a name): beyond 18 m the
+// guard is drawn with those. Loaded by avatars.js anyway; in a browser only.
+let people
+if (globalThis.document) import('../../kit/people/people.js').then(module => { people = module })
+const guarded = new Set()
+
+// How much of each vertex goes with a hand.
+function paleHands(mesh) {
+  const g = mesh.geometry
+  if (!mesh.skeleton || g.attributes.pale) return
+  const hand = mesh.skeleton.bones.map(bone => /Hand|Finger/.test(bone.userData.name ?? bone.name))
+  const { skinIndex, skinWeight, position } = g.attributes, pale = new Float32Array(position.count)
+  for (let i = 0; i < position.count; i++) for (let j = 0; j < 4; j++)
+    if (hand[skinIndex.getComponent(i, j)]) pale[i] += skinWeight.getComponent(i, j)
+  g.setAttribute('pale', new THREE.BufferAttribute(pale, 1))
+}
+
+function guardSkin(meshes) {
+  const skin = meshes.find(mesh => materialName(mesh) === 'head')
+  const face = skin && /** @type {any} */ (skin.material).map
+  for (const mesh of meshes) {
+    const material = /** @type {any} */ (mesh.material), name = material.name
+    const isFace = face && material.map === face
+    if (!isFace && !['body', 'cap', 'hair'].includes(name)) continue
+    if (name === 'body') paleHands(mesh)
+    if (isFace) material.color.setScalar(FACE)
+    if (material.defines?.GUARD != null) continue
+    material.defines = { ...material.defines, GUARD: '', ...(name === 'body' && { GUARD_HANDS: '' }) }
+    weathered(material)
+    material.needsUpdate = true
+  }
 }
 
 // The person's own surface in the standing pose, with the weights that move each point.
@@ -990,6 +1057,7 @@ export function dressWorker(person) {
   if (!Object.hasOwn(outfits, person.name)) return null
   const skinned = person.meshes.find(mesh => mesh instanceof THREE.SkinnedMesh && materialName(mesh) === 'body')
   if (!skinned) return null
+  const guard = !!outfits[person.name].coat
   // one more bone on the head, for what must be able to leave it
   const band = new THREE.Bone()
   person.bones['Bip01 Head'].add(band)
@@ -1000,7 +1068,7 @@ export function dressWorker(person) {
   if (!worn) wardrobe.set(person.name, worn = build(person, person.name, bones))
   const [cap, kit] = [worn.cap, worn.kit].map((geometry, i) => {
     if (!geometry) return null
-    const mesh = new THREE.SkinnedMesh(geometry, wool())
+    const mesh = new THREE.SkinnedMesh(geometry, wool(guard))
     mesh.name = i ? 'worker-kit' : 'worker-cap'
     mesh.castShadow = mesh.receiveShadow = true
     mesh.frustumCulled = false
@@ -1016,6 +1084,15 @@ export function dressWorker(person) {
     if (name === 'cap') { material.roughness = 0.94; material.envMapIntensity = 0.6 }
     if (name === 'head') { material.roughness = 1.15; material.specularIntensity = 0.4 }
     if (name === 'body' || name === 'cap') weathered(material)
+  }
+  if (guard) {
+    guardSkin(person.meshes)
+    if (people && !guarded.has(person.name)) {
+      guarded.add(person.name)
+      const far = people.createPerson(person.name, { lod: 'far' })
+      guardSkin(far.meshes)
+      far.dispose()
+    }
   }
   const lantern = worn.flame && { bone: person.bones['Bip01 Pelvis'], at: worn.flame }
   return { cap, kit, lantern, band }

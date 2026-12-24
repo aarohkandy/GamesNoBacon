@@ -15,6 +15,19 @@ export const DEEDS = Object.freeze(['wade', 'cable', 'flare', 'crate', 'boys', '
 export const FLARE = Object.freeze({ first: 2.5, every: 9, warn: 1.2, lit: 2.2, grace: .45, speed: 1.1, bite: 16, gap: .55, floor: 14 })
 // Wednesday: the balloon lights the avenue until its cable is cut at the winch.
 export const WINCH = Object.freeze({ x: 4.5, z: 9, reach: 1.9, seconds: 3, lit: 8, period: 20 })
+// Wednesday again: a young soldier is in her basket, and whoever cuts decides what becomes of him.
+// A strand parts at each of STRANDS seconds of hands on the cable and stays parted when they come
+// off; the third is the cut. Hands off after he has shown himself lets him stay.
+//   game.deed: boy (aboard this round), strands 0-3, strandAt, spared (time or null), cut (time or null)
+//   events:    strand {part: 1-3} (not `n`, which numbers every event), spared, cable {boy}
+//   the match: g.boyGone (cut loose) or g.boySpared (let stay). All times are game.time.
+// BOY = false: an empty basket, the 3 s cut, bots that cut for him, and none of the above.
+export const BOY = true
+export const STRANDS = Object.freeze([1, 2, 5])
+// Seconds off the cable that mean it: once he has asked, and (walking away) before that.
+export const LET_GO = Object.freeze({ asked: .5, early: 3 })
+// Seconds after he is cut loose in which neither side fires.
+export const HUSH = 6
 // Saturday: two boys who will not shoot first, until the whistle.
 export const BOYS = Object.freeze({ at: [[10, -20], [13.5, -18]], reach: 2.8, seconds: 1.4, patience: 13, walk: 9 })
 
@@ -199,13 +212,33 @@ const RULES = {
   },
 
   cable: {
-    start() {
+    start(g) {
+      // A rematch starts with him aboard again.
+      if (g.round === 1) g.boyGone = g.boySpared = undefined
       return { line: { a: 'Their balloon lights the avenue. CUT ITS CABLE at the winch', b: 'The balloon is your light. Keep them off the winch' },
-        marks: [{ x: WINCH.x, y: 1.9, z: WINCH.z, tag: '!', label: 'Cut the cable', kind: 'change' }], cut: null }
+        marks: [{ x: WINCH.x, y: 1.9, z: WINCH.z, tag: '!', label: 'Cut the cable', kind: 'change' }], cut: null,
+        // g.boy is for the tests only.
+        ...((g.boy ?? BOY) && { boy: !g.boyGone, strands: 0, strandAt: null, spared: null }) }
     },
     tick(g, d) {
       if (d.cut != null) {
-        d.line = both(g.time - d.cut < 6 ? 'THE BALLOON IS AWAY. THE AVENUE IS DARK' : null)
+        // With him going up there is nothing to say.
+        d.line = both(!d.boy && g.time - d.cut < 6 ? 'THE BALLOON IS AWAY. THE AVENUE IS DARK' : null)
+        return
+      }
+      const hand = d.hand
+      if (hand && g.time - hand.at > (d.strands > 1 ? LET_GO.asked : LET_GO.early)) {
+        d.hand = null
+        // A man who was shot off the cable chose nothing.
+        const man = g.players.find(q => q.id === hand.id)
+        if (man?.alive && d.spared == null) {
+          d.spared = g.time
+          g.boySpared = true
+          tell(g, { type: 'spared', id: man.id, team: man.team })
+        }
+      }
+      if (d.boy && d.strands) {
+        d.line = both(null)
         return
       }
       const t = g.time - g.liveAt, lit = !!g.city.lamps?.lit
@@ -215,28 +248,48 @@ const RULES = {
     hold(g, p, d, input, dt) {
       if (d.cut != null || p.team !== 'a' || p.y > .08 || distance(p, WINCH) > WINCH.reach) return false
       const before = p.interact
-      if (!hands(p, input, dt, WINCH.seconds, 'Cut the balloon cable')) {
-        if (!before && p.interact) speak(g, p, 'cutting', 'Cutting it. Cover me.')
-        return true
+      const seconds = d.boy ? STRANDS.at(-1) : WINCH.seconds
+      // Parted strands stay parted: his hands start from the last one.
+      if (d.strands && input.interact) p.interact = Math.max(p.interact, STRANDS[d.strands - 1] / seconds)
+      const done = hands(p, input, dt, seconds, 'Cut the balloon cable')
+      if (!before && p.interact && !d.strands) speak(g, p, 'cutting', 'Cutting it. Cover me.')
+      if (d.boy) {
+        const held = done ? seconds : p.interact * seconds
+        while (d.strands < STRANDS.length && held >= STRANDS[d.strands] - 1e-6) {
+          d.strandAt = g.time
+          d.marks = []
+          tell(g, { type: 'strand', part: ++d.strands, id: p.id, team: p.team })
+        }
+        if (d.strands && p.interact) d.hand = { id: p.id, at: g.time }
       }
+      if (!done) return true
       d.cut = g.time
+      d.hand = null
       d.marks = []
+      if (d.boy) {
+        g.boyGone = true
+        g.boySpared = undefined
+      }
       const dark = CHANGES[g.map].findIndex(c => c.kind === 'dark')
       g.city.mask |= 1 << dark
       g.city.lamps = { lit: false, soon: false }
-      tell(g, { type: 'cable', id: p.id, team: p.team })
+      tell(g, { type: 'cable', id: p.id, team: p.team, ...(d.boy !== undefined && { boy: d.boy }) })
       tell(g, { type: 'lamps', lit: false })
       return true
     },
-    // Their one man at the winch, and ours sent to it if the man in the seat leaves it standing.
+    // Their one man at the winch. Ours is sent to it if the man in the seat leaves it standing, but
+    // never with him aboard: then only the balance script (p.level), who is that man, cuts.
     bot(g, p, d) {
-      if (d.cut != null) return null
+      if (d.cut != null) return hushed(g, d) ? { wait: true } : null
       const bots = g.players.filter(q => q.alive && q.bot && q.team === p.team)
       if (p.team === 'b') return bots[0] === p ? { goal: { x: WINCH.x - 1, z: WINCH.z - 9 }, soft: true } : null
+      if (d.boy && p.level == null) return null
       if (g.time - g.liveAt < 13 || g.players.some(q => q.alive && !q.bot && q.team === 'a' && distance(q, WINCH) < 9)) return null
-      const hand = bots.reduce((a, b) => distance(a, WINCH) <= distance(b, WINCH) ? a : b, bots[0])
+      const hand = d.boy ? p : bots.reduce((a, b) => distance(a, WINCH) <= distance(b, WINCH) ? a : b, bots[0])
       return hand !== p ? null : { goal: WINCH, interact: distance(p, WINCH) < WINCH.reach - .3 }
-    }
+    },
+    // Both sides look up at him.
+    ignores: (g, p, foe, d) => hushed(g, d)
   },
 
   boys: {
@@ -341,6 +394,8 @@ function arm(g, p, id) {
   p.hp = Math.max(p.hp, 100)
 }
 
+const hushed = (g, d) => !!d.boy && d.cut != null && g.time - d.cut < HUSH
+
 function both(text) {
   return { a: text, b: text }
 }
@@ -372,6 +427,6 @@ export function deedView(g, team) {
   if (!d) return undefined
   const own = p => p.team === team
   // What he may hear: his own rings and theirs; who heard whom stays with the server.
-  return { ...d, caught: undefined, run: undefined, rung: undefined, heard: undefined,
+  return { ...d, caught: undefined, run: undefined, rung: undefined, heard: undefined, hand: undefined,
     rings: d.rings?.map(r => ({ x: r.x, z: r.z, at: r.at, mine: own(r) })), line: d.line?.[team] ?? null, marks: team === ours(g) ? d.marks : [] }
 }

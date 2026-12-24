@@ -14,7 +14,8 @@ const PLACE = {
 /** Where the loss is staged, and how Mara stands there (a stage note, as the scripts write them). */
 export function mournScene(who) {
   const place = PLACE[who];
-  return {set:place.set, node:{id:'mourn-' + who, time:'05:30', writing:place.writing, lines:[['Mara', LOSSES[who][0]]],
+  // the lane hangs the old woman's tag on its lantern, and not her mother's, only for the delivery itself
+  return {set:place.set, node:{id:who === 'oldman' ? 'returns' : 'mourn-' + who, time:'05:30', writing:place.writing, lines:[['Mara', LOSSES[who][0]]],
     stage:[`0 | medium:mara | mara: stand-still, grief, >${place.at}`]}};
 }
 
@@ -76,7 +77,7 @@ export async function dressLoss(set, who, saw = false) {
     shots = [
       {from:v(0, 1.5, end + 3), to:v(0, 1.42, end + 2.6), look:v(0, .62, end), fov:32},
       {from:v(.95, 1.05, end + 1.75), to:v(.72, .86, end + 1.35), look:v(.34, .46, end + .42), fov:28},
-      {stand:v(-.42, 0, end + 1.25), face:lamp, from:v(1.05, 1.25, end + .75), to:v(.9, 1.22, end + .72), look:v(-.2, 1.22, end + 1.05), fov:36},
+      {stand:v(-.42, 0, end + 1.25), face:lamp, from:v(1.05, 1.25, end + .75), to:v(.9, 1.22, end + .72), look:v(-.18, 1.05, end + .95), fov:41},
     ];
   } else if (who === 'watchman') {
     const booth = anchor('watchman'), bell = anchor('bell'), out = v(Math.sin(.32), 0, Math.cos(.32));

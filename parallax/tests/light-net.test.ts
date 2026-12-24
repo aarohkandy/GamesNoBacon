@@ -7,7 +7,9 @@ const hand = (fist: number, open: number, x = .3): Glimpse => ({ x, y: .5, size:
 
 /** Frames at 30 a second in which MediaPipe sees nothing and only the net speaks. */
 function play(script: [ms: number, seen: Glimpse[]][]) {
-  const detector = createFistDetector({})
+  // something to shoot, where the hand is (mirrored: .7 across)
+  const TAN = Math.tan(36 * Math.PI / 180), yaw = Math.atan(.4 * TAN * 16 / 9)
+  const detector = createFistDetector({ targets: () => [{ yaw, pitch: 0 }] })
   const events: string[] = []
   let t = 1000
   for (const [ms, seen] of script) for (const end = t + ms; t < end; t += 33.3) {
@@ -17,8 +19,8 @@ function play(script: [ms: number, seen: Glimpse[]][]) {
 }
 
 describe('a hand only the light net sees', () => {
-  it('gathers in a held fist and bursts when it opens', () => {
-    expect(play([[500, [hand(.8, .05)]], [200, [hand(.05, .8)]]])).toEqual(['close', 'burst'])
+  it('gathers in a held fist and shoots from the palm it opens into', () => {
+    expect(play([[700, [hand(.8, .05)]], [800, [hand(.05, .8)]]])).toEqual(['close', 'burst'])
   })
   it('does nothing for an open hand, a faint shape or a passing fist', () => {
     expect(play([[900, [hand(.05, .8)]]])).toEqual([])

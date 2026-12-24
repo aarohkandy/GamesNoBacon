@@ -441,13 +441,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const broken = new Set();
   const unready = needed => listed.filter(({place, people}) => !needed.has(place) && !given.has(place) && !broken.has(place) && !there(place, people));
   /** `needed` ([place, people] each) for the picture that waits, and `others` with them; resolves with what was needed. */
+  // The card waits for the rest of the chapter no more than CARD_MOST from the start; what is left builds behind.
+  const CARD_MOST = 6000;
   function gather(needed, others) {
     let got = null;
+    const begun = performance.now();
+    const enough = () => new Promise(done => setTimeout(done, Math.max(0, CARD_MOST - (performance.now() - begun))));
     const mine = Promise.all(needed.map(([name, who]) => stage(name, who))).then(built => got = built);
     // the rest of the chapter is a kindness: its failures are its own
     const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
     const all = [...needed, ...others.map(one => [one.place, one.people])];
-    return jumpQueue(all.map(([name]) => name), within(all, mine.then(() => extra)).then(() => got, error => got ?? Promise.reject(error)));
+    return jumpQueue(all.map(([name]) => name), within(all, mine.then(() => Promise.race([extra, enough()]))).then(() => got, error => got ?? Promise.reject(error)));
   }
   const raising = new Map(); // place -> the people its running build is for
   function stage(name, cast) {

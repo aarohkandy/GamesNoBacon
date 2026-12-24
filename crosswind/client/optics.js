@@ -163,9 +163,10 @@ export function createOptics(renderer) {
     depthWrite: false, depthTest: false, blending: THREE.NoBlending
   }))
   const blur = quad(glare, false), output = quad(develop, true)
-  function resize(quality, scale = 1) {
-    const width = Math.round(renderer.domElement.width * scale), height = Math.round(renderer.domElement.height * scale)
-    uniforms.sharpen.value = scale < 1 ? 1 : 0
+  // share: how much of the screen's width the street is drawn at (render-scale.js).
+  function resize(quality, share = 1) {
+    const width = Math.round(renderer.domElement.width * share), height = Math.round(renderer.domElement.height * share)
+    uniforms.sharpen.value = share < 1 ? 1 : 0
     uniforms.pixel.value.set(1 / width, 1 / height)
     uniforms.quality.value = quality === 'low' ? 0 : 1
     // At 1× pixel density two presets can have the same dimensions. Changing

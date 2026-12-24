@@ -466,13 +466,20 @@ const fade = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a)/(b - a)));
 function harbourLamps({ T, card, group }) {
   const N = POSTS.length, H = .44
   const far = i => i/(N - 1)
-  const tall = i => 3.2 + .3*hash(i, 7)
+  const tall = i => 3.2 + .24*far(i) + .06*hash(i, 7)
   // the head is a little smaller down the road, the post is not
-  const size = i => 1 - .2*far(i)
+  const size = i => 1 - .1*far(i)
   const glassAt = i => tall(i) - (H + .34)*size(i)
+  // The lantern stands on a swan neck out over the road (the south side). The road runs almost straight away
+  // from whoever looks down it: with the lanterns on top of the posts they would hide one behind another.
+  const arm = i => .75 + .55*far(i)
+  const out = POSTS.map((_, i) => {
+    const a = POSTS[Math.max(0, i - 1)], b = POSTS[Math.min(N - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz)
+    return [dz/d, -dx/d]
+  })
   const heart = stubs.map(([x, z, h, lx, lz], i) => {
     const y = glassAt(i) + .5*H*size(i)
-    return [x + lx*y/h, y, z + lz*y/h]
+    return [x + lx*y/h + out[i][0]*arm(i), y, z + lz*y/h + out[i][1]*arm(i)]
   })
 
   // All the iron in one draw. road: which lamp a corner belongs to; catchIt: how much of that lamp's light it gets.
@@ -498,32 +505,35 @@ function harbourLamps({ T, card, group }) {
       put(new T.CylinderGeometry(r, r, d.length(), sides, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d.clone().normalize()))
         .translate(a[0] + d.x/2, a[1] + d.y/2, a[2] + d.z/2), takes)
     }
-    // plinth, fluted base (the old stub stands inside it), shoulder, column, neck
-    put(new T.LatheGeometry([[.001, 0], [.22, 0], [.22, .1], [.185, .14], [.175, .3], [.158, .36], [.138, 1.74], [.172, 1.77], [.172, 1.84], [.1, 1.9], [.075, 2.02],
-      [.055, yg - .42], [.085, yg - .38], [.052, yg - .33], [.046, yg - .1], [.001, yg - .1]].map(([r, y]) => new T.Vector2(r, y)), 8))
+    // plinth, fluted base (the old stub stands inside it), shoulder, column, finial
+    const top = yg - .34
+    put(new T.LatheGeometry([[.001, 0], [.22, 0], [.22, .1], [.185, .14], [.175, .3], [.158, .36], [.138, 1.74], [.172, 1.77], [.172, 1.84], [.095, 1.9], [.07, 2.02],
+      [.05, top - .2], [.08, top - .16], [.048, top - .1], [.043, top], [.07, top + .04], [.001, top + .17]].map(([r, y]) => new T.Vector2(r, y)), 10))
     // the collar the ropes are tied to
     put(new T.TorusGeometry(.15, .022, 5, 14).rotateX(Math.PI/2).translate(0, h - .1, 0))
-    // the ladder bar, across the road
-    const road = [POSTS[Math.min(N - 1, i + 1)][0] - POSTS[Math.max(0, i - 1)][0], POSTS[Math.min(N - 1, i + 1)][1] - POSTS[Math.max(0, i - 1)][1]]
-    const len = Math.hypot(...road), cx = -road[1]/len*.34, cz = road[0]/len*.34, yb = yg - .36
-    bar([-cx, yb, -cz], [cx, yb, cz], .02)
-    for (const e of [-1, 1]) {
-      put(new T.IcosahedronGeometry(.038, 0).translate(e*cx, yb, e*cz))
-      bar([e*cx*.6, yb, e*cz*.6], [e*cx*.12, yb - .24, e*cz*.12], .012)
-    }
+    const [ox, oz] = out[i], at = (r, y) => [ox*r, y, oz*r], reach = arm(i)
+    // the swan neck, its brace and curl, and the ladder bar behind
+    const sweep = (points, r, takes) => put(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(([d, y]) => new T.Vector3(...at(d, y)))), 14, r, 5), takes)
+    sweep([[0, yg - .72], [.19*reach, yg - .47], [.56*reach, yg - .42], [.88*reach, yg - .31], [reach, yg - .1]], .028)
+    sweep([[0, yg - 1.08], [.2, yg - .82], [.4, yg - .46]], .014)
+    put(new T.TorusGeometry(.085, .011, 4, 12).rotateY(Math.atan2(-oz, ox)).translate(...at(.16, yg - .62)))
+    const yb = yg - .72
+    bar(at(0, yb), at(-.3, yb), .018)
+    put(new T.IcosahedronGeometry(.036, 0).translate(...at(-.3, yb)))
     // the lantern: cup, six bars, rim, roof, vent, cap and knob
     const rb = .15*s, rt = .25*s, gh = H*s
-    put(new T.CylinderGeometry(rb + .02, .06*s, .1*s, 6).translate(0, yg - .05*s, 0), .9)
+    const head = (geometry, takes) => put(geometry.translate(ox*reach, 0, oz*reach), takes)
+    head(new T.CylinderGeometry(rb + .025, .05*s, .1*s, 6).translate(0, yg - .05*s, 0), .9)
     for (let k = 0; k < 6; k++) {
       const a = k*Math.PI/3, sn = Math.sin(a), cs = Math.cos(a)
-      bar([sn*rb, yg, cs*rb], [sn*rt, yg + gh, cs*rt], .014*s, .55, 4)
+      bar([ox*reach + sn*rb, yg, oz*reach + cs*rb], [ox*reach + sn*rt, yg + gh, oz*reach + cs*rt], .017*s, .4, 4)
     }
-    put(new T.CylinderGeometry(rt + .025, rt + .012, .035*s, 6, 1, true).translate(0, yg + gh, 0), .75)
-    put(new T.CylinderGeometry(.09*s, rt + .09*s, .15*s, 6, 1, true).translate(0, yg + gh + .09*s, 0), .16)
-    put(new T.CircleGeometry(rt + .09*s, 6).rotateX(Math.PI/2).rotateY(-Math.PI/2).translate(0, yg + gh + .015*s, 0), 1)
-    put(new T.CylinderGeometry(.075*s, .075*s, .08*s, 6).translate(0, yg + gh + .2*s, 0), .12)
-    put(new T.ConeGeometry(.13*s, .08*s, 6).translate(0, yg + gh + .28*s, 0), .1)
-    put(new T.IcosahedronGeometry(.032*s, 0).translate(0, yg + gh + .34*s - .015, 0), .1)
+    head(new T.CylinderGeometry(rt + .025, rt + .012, .04*s, 6, 1, true).translate(0, yg + gh, 0), .6)
+    head(new T.CylinderGeometry(.09*s, rt + .09*s, .15*s, 6, 1, true).translate(0, yg + gh + .095*s, 0), .14)
+    head(new T.CircleGeometry(rt + .09*s, 6).rotateX(Math.PI/2).rotateY(-Math.PI/2).translate(0, yg + gh + .02*s, 0), 1)
+    head(new T.CylinderGeometry(.075*s, .075*s, .08*s, 6).translate(0, yg + gh + .2*s, 0), .1)
+    head(new T.ConeGeometry(.13*s, .08*s, 6).translate(0, yg + gh + .28*s, 0), .08)
+    head(new T.IcosahedronGeometry(.032*s, 0).translate(0, yg + gh + .34*s - .015, 0), .08)
   })
   const geometry = new T.BufferGeometry()
   for (const [name, n] of [['position', 3], ['normal', 3], ['road', 1], ['catchIt', 1]]) geometry.setAttribute(name, new T.Float32BufferAttribute(data[name], n))
@@ -534,21 +544,32 @@ function harbourLamps({ T, card, group }) {
   iron.transparent = false
   iron.depthWrite = true
   iron.side = T.DoubleSide
-  iron.color.set(0x1c2124)
-  iron.roughness = .42
-  iron.metalness = .5
+  iron.color.set(0x06090b)
+  iron.roughness = .46
+  iron.metalness = .35
   const roadLit = { value: new Float32Array(N) }
   const before = iron.onBeforeCompile, key = iron.customProgramCacheKey()
   iron.onBeforeCompile = (shader, renderer) => {
     before.call(iron, shader, renderer)
     shader.uniforms.roadLit = roadLit
     shader.vertexShader = `attribute float road, catchIt; uniform float roadLit[${N}]; varying float vRoad;\n` + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n      vRoad = catchIt*roadLit[int(road + .5)];')
-    shader.fragmentShader = 'varying float vRoad;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n      vRoad = catchIt*roadLit[int(road + .5)];\n      vIron = position;')
+    shader.vertexShader = 'varying vec3 vIron;\n' + shader.vertexShader
+    shader.fragmentShader = `varying float vRoad; varying vec3 vIron;
+      float ironHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+      float ironNoise(vec2 p){
+        vec2 i = floor(p), f = fract(p), u = f*f*(3. - 2.*f);
+        return mix(mix(ironHash(i), ironHash(i + vec2(1, 0)), u.x), mix(ironHash(i + vec2(0, 1)), ironHash(i + 1.), u.x), u.y);
+      }\n` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      // old paint: rain runs down it, rust shows low down and in soft patches
+      float runs = ironNoise(vec2((vIron.x + vIron.z)*34., vIron.y*1.6));
+      float patchy = ironNoise(vec2((vIron.x - vIron.z)*13., vIron.y*6.)) * .65 + ironNoise(vec2(vIron.x*47. + vIron.z*31., vIron.y*23.)) * .35;
+      diffuseColor.rgb *= .7 + .6*runs;
+      diffuseColor.rgb += vec3(.014, .006, .002)*smoothstep(.56, .8, patchy)*(1. - .7*smoothstep(.1, 1.9, vIron.y));`).replace('#include <opaque_fragment>', `
       {
         // wet iron: a cold edge of sky so the dead road reads, and warm from its own lantern
         float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
-        outgoingLight += vec3(.012, .018, .034)*edge*edge*edge + vec3(1., .5, .17)*vRoad*(.055 + .2*edge*edge);
+        outgoingLight += vec3(.014, .021, .04)*edge*edge*edge + vec3(1., .5, .17)*vRoad*(.045 + .2*edge*edge);
       }
       #include <opaque_fragment>`)
   }
@@ -561,8 +582,8 @@ function harbourLamps({ T, card, group }) {
   // The glass: six panes, the mantle seen through them, soot above, rain on them, a streak of sky.
   const pane = picture(T, 64, (u, v) => {
     const d = Math.hypot((u - .5)*1.5, (v - .36)*1.15)
-    let k = .2 + .3*(1 - fade(.05, .75, d)) + .75*(1 - fade(.04, .24, Math.hypot((u - .5)*2.1, v - .34)))
-    k *= (.55 + .45*fade(0, .13, Math.min(u, 1 - u)))*(1 - .55*fade(.62, 1, v))
+    let k = .09 + .24*(1 - fade(.05, .75, d)) + .9*(1 - fade(.05, .22, Math.hypot((u - .5)*2, (v - .36)*.9)))
+    k *= (.45 + .55*fade(0, .16, Math.min(u, 1 - u)))*(1 - .6*fade(.62, 1, v))
     k *= .84 + .32*noise(u*7, v*5)
     if (noise(u*26, v*9) > .77) k *= 1.35
     const streak = Math.max(0, 1 - Math.abs(u - .18 - v*.22)/.045)*fade(.2, .5, v)
@@ -579,7 +600,7 @@ function harbourLamps({ T, card, group }) {
     o.scale.setScalar(size(i))
     o.updateMatrix()
     glass.setMatrixAt(i, o.matrix)
-    glass.setColorAt(i, tint.setRGB(.03, .045, .08))
+    glass.setColorAt(i, tint.setRGB(.016, .026, .048))
   })
   glass.name = 'ferry glass'
   glass.frustumCulled = false
@@ -638,7 +659,7 @@ function harbourLamps({ T, card, group }) {
   // where the lesson leaves you standing: the reflections run toward it
   const EYE_AT = [-10, 13]
   heart.forEach(([x, , z], i) => {
-    const wide = 5.2 - 1.4*far(i)
+    const wide = 3.6 - .8*far(i)
     for (const [mesh, k, y] of /** @type {[any, number, number][]} */ ([[pools, 1, .022], [sheen, .62, .024]])) {
       o.position.set(x, y, z)
       o.rotation.set(0, i*2.4, 0)
@@ -648,7 +669,7 @@ function harbourLamps({ T, card, group }) {
       mesh.setColorAt(i, tint.setRGB(0, 0, 0))
     }
     const dx = EYE_AT[0] - x, dz = EYE_AT[1] - z, d = Math.hypot(dx, dz)
-    const long = Math.max(1.6, Math.min(7, d*.55))
+    const long = Math.max(1.4, Math.min(3.6, d*.4))
     o.position.set(x + dx/d*long*.5, .027, z + dz/d*long*.5)
     o.rotation.set(0, Math.atan2(-dz, dx), 0)
     o.scale.set(long, 1, 1.1 - .35*far(i))
@@ -662,7 +683,7 @@ function harbourLamps({ T, card, group }) {
     const { burst } = state
     heart.forEach(([x, y, z], i) => {
       // the first as the thrown light lands, then away down the road
-      const at = .3 + i*.18, k = catching(lit, at)
+      const at = .3 + Math.max(0, i - 1)*.18, k = catching(lit, at)
       // a flare as the gas takes, then it burns with a small life of its own
       const burn = k*(1 + .8*Math.max(0, 1 - Math.abs(lit - at - .5)/.45))*(.94 + .06*Math.sin(time*7.3 + i*2.4)*Math.sin(time*3.1 + i))
       const haze = 1 - .5*far(i)
@@ -670,12 +691,12 @@ function harbourLamps({ T, card, group }) {
       // your own light passing takes the cold glass
       const reach = Math.hypot(x - burst.at.x, y - burst.at.y, z - burst.at.z)
       const glint = burst.k*Math.max(0, 1 - Math.abs(reach - Math.min(burst.front, 12))/6)*(1 - k)
-      glass.setColorAt(i, tint.setRGB(.03 + burn*4.2*haze + glint*.9, .045 + burn*2.25*haze*haze + glint*.55, .08 + burn*.75*haze*haze + glint*.25))
-      colours.setXYZ(i, burn*.34*haze, burn*.17*haze, burn*.055*haze)
+      glass.setColorAt(i, tint.setRGB(.016 + burn*3.6*haze + glint*.9, .026 + burn*1.65*haze*haze + glint*.55, .048 + burn*.45*haze*haze + glint*.25))
+      colours.setXYZ(i, burn*.55*haze, burn*.25*haze, burn*.065*haze)
       const pool = Math.min(1.25, burn)*(1 - .42*far(i))
-      pools.setColorAt(i, tint.setRGB(pool*26, pool*12, pool*3.6))
-      sheen.setColorAt(i, tint.setRGB(pool*.05, pool*.023, pool*.006))
-      runs.setColorAt(i, tint.setRGB(pool*.5, pool*.26, pool*.085))
+      pools.setColorAt(i, tint.setRGB(pool*17, pool*6.8, pool*1.5))
+      sheen.setColorAt(i, tint.setRGB(pool*.16, pool*.066, pool*.014))
+      runs.setColorAt(i, tint.setRGB(pool*.15, pool*.072, pool*.02))
     })
     glass.instanceColor.needsUpdate = colours.needsUpdate = true
     for (const mesh of [pools, sheen, runs]) mesh.instanceColor.needsUpdate = true

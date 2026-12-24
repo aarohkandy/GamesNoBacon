@@ -294,7 +294,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   await breathe()
   // Path-traced contact shadow on what never moves or burns: it only occludes indirect light. Applied before the
   // first render, so those materials compile once.
-  await shadePlace(scene, 'storm', renderer, bakeFiles)
+  await shadePlace(scene, 'storm', bakeFiles)
   await skyReady
   update(0, camera)
   progress(.08, 'mixing the paint')

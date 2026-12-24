@@ -45,8 +45,9 @@ export function create(ctx) {
     dispose() { deck.held = deck.face = null },
     look: { x: LIO.x, z: LIO.z, y: .75 },
     get sitting() { return !!stayed },
-    // A throw at him is how you go, so it is listed; a resting hand must not say goodbye for you.
-    receiver: aim => !!(asked && !went && toLio(aim)),
+    // "Hand down: stay. Palm: go." So a palm on him says goodbye (the camera's hand shoots what it rests on, and
+    // nothing that receiver() takes). Only once you have sat with him may a hand on him give instead.
+    receiver: aim => !!(stayed && !went && toLio(aim)),
     targets: () => asked && !stayed && !went ? [{ x: LIO.x, y: .75, z: LIO.z }] : [],
     filter(event) {
       if (event.type === 'give') return true

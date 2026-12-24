@@ -21,6 +21,7 @@
 //   sound.muffle(s)   struck: ears dull and ring           sound.ting(0..1) / sound.wake()  a place's lamp taking
 //   sound.radio(text, who) -> seconds    the hand radio keying up and dropping; the words are voice.js's job
 //   sound.hush(seconds=2)                drop the drips for a quiet moment (GIVE)
+// The ferry road: sound.ferry('hold' | 'drop' | 'throw' | 'land' | 'rain'), called on the object you hold (client/ferry.js).
 // The throw is answered by the street: sound.room() names the echo from the walls round the listener.
 import { boxes, mapId } from '../shared/arena.js'
 import { visible } from '../shared/physics.js'
@@ -63,6 +64,8 @@ export function createSound({ context, base } = {}) {
   let ctx, out, ears, master, buses = null, duck, world, thrown, loading, held, gathering, dripAt = 0, dripping = true
   let rising = null, volume = .8, place = 'rain', charge = 0, closed = false, echoRoom = null
   const mix = { ambience: 1, voices: 1, effects: 1 }
+  // the ferry road: the street held silent by the raised hand, and what is different about its throw and bells
+  let hushed = null, passing = false, ferrying = false, softThrow = false, hiss = null, heldAt = 0, wasHeld = false
   const ear = { x: 0, z: 0, yaw: 0 }
   const clips = new Map(), rooms = new Map(), backwards = new Map()
 
@@ -244,6 +247,9 @@ export function createSound({ context, base } = {}) {
 
   // drips false: soundscape.js places the ship's water and groans itself.
   function scene(name, drips = true) {
+    // leaving in the middle of the ferry road must not leave the street silent
+    release()
+    if (name === 'off') ferrying = softThrow = wasHeld = false
     place = name
     dripping = drips
   }
@@ -262,6 +268,15 @@ export function createSound({ context, base } = {}) {
 
   function burst(tier = 'spark') {
     if (!ctx) return
+    // the ferry road's one tongue of light leaves with a breath of gas, not a flashbulb
+    if (softThrow) {
+      softThrow = false
+      stopGather()
+      echo(.35)
+      play('air1', { level: .3, rate: .7, to: thrown.send })
+      play('ignite', { level: .26, rate: .8, to: thrown.send })
+      return
+    }
     const { crack, thump, air, echo: wet } = BURST[tier] || BURST.spark
     const to = thrown.send, rate = between(.96, 1.04), big = tier === 'big'
     dip(duck, DUCK, .4, .6)
@@ -407,11 +422,68 @@ export function createSound({ context, base } = {}) {
   }
   // Every sound out of the street for a moment.
   function cut(seconds = .3) {
-    if (!ctx) return
+    // (while the ferry road holds the rain the street is what goes: this side keeps the flame)
+    if (!ctx || hushed || passing) return
     const t = ctx.currentTime, g = master.gain
     g.cancelScheduledValues(t)
     g.setTargetAtTime(0, t, .012)
     g.setTargetAtTime(level(), t + seconds, .006)
+  }
+  // The rain coming down all at once: a short roar of noise and a clatter of drops, gone in three seconds.
+  function downpour(level) {
+    if (!hiss) {
+      hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 3.4), ctx.sampleRate)
+      const d = hiss.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    }
+    const t = ctx.currentTime, g = gain(0, buses.effects)
+    const source = node('createBufferSource', { buffer: hiss }, filter('highpass', 500, .5, filter('lowpass', 6500, .5, g)))
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(level, t + .1)
+    g.gain.setTargetAtTime(level * .55, t + .1, .35)
+    g.gain.setTargetAtTime(0, t + .9, .6)
+    source.start(t)
+    source.stop(t + 3.3)
+    for (let i = 0; i < 22; i++) play('drop_stone', { delay: i * .05 + between(0, .05), level: level * between(1.2, 3), rate: between(.8, 1.3), to: panner(between(-1, 1), buses.effects) })
+    play('spray', { level: level * 2.2, rate: .8, to: buses.effects })
+  }
+  // Take the street's sound away, or give it back. `from` is the object the game holds (soundscape.js wraps this
+  // one, and its cut() is what reaches the rain bed, the gutter and the music).
+  function hushStreet(from) {
+    hushed = from
+    wasHeld = true
+    heldAt = ctx.currentTime
+    passing = true
+    from.cut?.(30)
+    passing = false
+  }
+  function release() {
+    if (!hushed) return
+    const from = hushed
+    hushed = null
+    passing = true
+    from.cut?.(.02)
+    passing = false
+  }
+  function ferry(stage) {
+    if (!ctx) return
+    ferrying = true
+    if (stage === 'hold') hushStreet(this ?? { cut })
+    else if (stage === 'drop') {
+      if (!hushed) return
+      release()
+      downpour(.09)
+    } else if (stage === 'throw') {
+      softThrow = true
+      // a second and a half of flame going away from you
+      play('airbig', { level: .2, rate: .55, to: buses.effects })
+      play('flame', { level: .4, rate: 1.15, dur: 1.55, attack: .15, release: .7, to: buses.effects })?.playbackRate.linearRampToValueAtTime(.7, ctx.currentTime + 1.5)
+    } else if (stage === 'rain') {
+      release()
+      // (two plain shots never held it: nothing comes back that had not stopped)
+      if (wasHeld) downpour(.15)
+      wasHeld = false
+    }
   }
   function muffle(seconds = 1) {
     if (!ctx) return
@@ -542,6 +614,7 @@ export function createSound({ context, base } = {}) {
 
   function frame(light, dt) {
     if (!ctx || !light) return
+    if (hushed && ctx.currentTime - heldAt > 30) release()
     const { left = {}, right = {} } = light
     const lead = (left.charge || 0) > (right.charge || 0) ? left : right
     // the resting hand takes the same gas flame as a fist, and the tone climbs over it
@@ -596,8 +669,14 @@ export function createSound({ context, base } = {}) {
   const horn = (hz, at, long, level, pan = 0) => [1, 1.26].forEach(k => voice(hz * k, at, long, level, { type: 'sawtooth', attack: .25, cut: hz * 6, pan }))
   const struck = (hz, at, level, pan = 0) => [[1, 1], [2.76, .45], [5.4, .2]].forEach(([k, l]) => voice(hz * k, at, 2.4 / k + .5, level * l, { attack: .005, pan }))
   const FINALES = {
-    // the ferry answers
-    'south-quay': () => { horn(92, 1.3, 2.8, .09); [0, 1, 2, 3, 4, 5].forEach(i => struck(523 * 2 ** (i / 6), .3 + i * .35, .035, -.5 + i * .2)) },
+    // the ferry answers. After the ferry road's throw: one small bell to a post, twelve deep and going away,
+    // in step with them (places-art/south-quay.js), and the horn from the far end.
+    'south-quay': () => {
+      if (!ferrying) { horn(92, 1.3, 2.8, .09); [0, 1, 2, 3, 4, 5].forEach(i => struck(523 * 2 ** (i / 6), .3 + i * .35, .035, -.5 + i * .2)); return }
+      ferrying = false
+      ;[0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26].forEach((n, i) => struck(587 * 2 ** (n / 24), .3 + i * .18, .04 * (1 - .06 * i), .35 * Math.sin(i * 2.4) * (1 - i / 14)))
+      horn(92, 2.5, 2.8, .09)
+    },
     'orchid-row': () => [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24].forEach((n, i) => struck(392 * 2 ** (n / 12), .2 + i * .29, .05, Math.sin(i * 2.1) * .7)),
     // the furnace takes
     'needle-lane': () => {
@@ -649,7 +728,7 @@ export function createSound({ context, base } = {}) {
 
   return {
     prepare, unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
-    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake, finale, room,
+    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake, finale, room, ferry,
     get ready() { return loading ?? Promise.resolve() }
   }
 }
