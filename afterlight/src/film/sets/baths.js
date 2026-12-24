@@ -14,6 +14,9 @@ const PI = Math.PI;
 const X0 = -4.6, X1 = 2.6, Z0 = -2.8, Z1 = 3.3, WIDE = X1 - X0, CX = (X0 + X1) / 2, DEEP = Z1 - Z0, MID = (Z0 + Z1) / 2;
 const RIM = 2.4, DECK = 2.52, TOP = 6, OUT = 1; // tile height, deck floor, brick height, how far the deck goes back
 const BOARD = -.3; // the diving board's x
+const SA = .7, SB = 2.1, RUN = 2.7; // the steps out at the shallow end: between these x, this far back
+// a stretch of the shallow wall, in the two pieces either side of the steps
+const shallow = (a, b) => [[a, Math.min(b, SA)], [Math.max(a, SB), b]].map(([from, to]) => [to - from, (from + to) / 2]);
 const round = (w, h, d, r = .012) => new RoundedBoxGeometry(w, h, d, 2, r);
 
 // where the camera stands for her hand under a patient's (moves.js has the same point)
@@ -76,6 +79,12 @@ function surfaces(kit) {
       g.fillText('3.0 m', w / 2, h / 2 + 8);
     })) });
   depth.userData.noShadow = true;
+  const low = kit.std('depthMark10', { transparent: true, depthWrite: false, roughness: .3, polygonOffset: true, polygonOffsetFactor: -2,
+    map: kit.own(L.canvasTexture(768, 256, (g, w, h) => {
+      g.fillStyle = '#141e2c'; g.font = '700 210px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('1.0 m', w / 2, h / 2 + 8);
+    })) });
+  low.userData.noShadow = true;
   // roof panes: old glass, sooted along the bottom of each, rain run down it
   const glass = kit.own(L.canvasTexture(256, 256, (g, w, h) => {
     const r = rng(77);
@@ -93,15 +102,31 @@ function shell(kit, batch, r) {
   // tile in three courses, darker where the water stood longest
   for (const [y, h, tint] of [[.3, .6, 0xa8a896], [1.1, 1, 0xdcdccc], [2, .8, 0xffffff]]) {
     for (const x of [X0 - .08, X1 + .08]) batch.add('poolTile', box(.16, h, DEEP), { p: [x, y, MID], tint });
-    for (const z of [Z0 - .08, Z1 + .08]) batch.add('poolTile', box(WIDE + .32, h, .16), { p: [CX, y, z], tint });
+    batch.add('poolTile', box(WIDE + .32, h, .16), { p: [CX, y, Z0 - .08], tint });
+    for (const [w, x] of shallow(X0 - .16, X1 + .16)) batch.add('poolTile', box(w, h, .16), { p: [x, y, Z1 + .08], tint });
+    for (const x of [SA - .08, SB + .08]) batch.add('poolTile', box(.16, h, RUN), { p: [x, y, Z1 + RUN / 2 + .16], tint });
   }
   // the black tide line at 1.6, and what ran down from the deck
   for (const x of [X0 + .004, X1 - .004]) batch.add('tar', box(.008, .075, DEEP), { p: [x, 1.6, MID] });
-  for (const z of [Z0 + .004, Z1 - .004]) batch.add('tar', box(WIDE, .075, .008), { p: [CX, 1.6, z] });
+  batch.add('tar', box(WIDE, .075, .008), { p: [CX, 1.6, Z0 + .004] });
+  for (const [w, x] of shallow(X0, X1)) batch.add('tar', box(w, .075, .008), { p: [x, 1.6, Z1 - .004] });
+  // wide stone steps cut up through the shallow end, a brass-bright rail either side
+  const step = RIM / 9 + .013;
+  for (let i = 0; i < 9; i++) {
+    const z = Z1 + i * RUN / 9;
+    batch.add('poolTile', box(SB - SA, step * (i + 1), RUN / 9), { p: [(SA + SB) / 2, step * (i + 1) / 2, z + RUN / 18], tint: 0xb8c4b8 });
+    batch.add('coping', round(SB - SA, .06, RUN / 9 + .03, .02), { p: [(SA + SB) / 2, step * (i + 1) + .005, z + RUN / 18 - .015], tint: new T.Color().setScalar(.85 + r() * .25) });
+  }
+  for (const x of [SA + .08, (SA + SB) / 2, SB - .08]) {
+    rod(batch, 'chrome', [x, .9, Z1 - .15], [x, DECK + 1.05, Z1 + RUN], .026, { seg: 8 });
+    for (let i = 0; i <= 3; i++) rod(batch, 'chrome', [x, i * RIM / 3, Z1 - .15 + i * RUN / 3.1], [x, .9 + i * (DECK + .15) / 3, Z1 - .15 + i * (RUN + .15) / 3], .018, { seg: 6 });
+  }
+  batch.add('depthMark10', new T.PlaneGeometry(1.5, .5), { p: [-2.35, 2.02, Z1 - .008], r: [0, PI, 0] });
   for (let i = 0; i < 16; i++) {
     const h = .7 + r() * 1.3, w = .25 + r() * .5;
     const side = i % 4;
-    const p = side < 2 ? [X0 + .3 + r() * (WIDE - .6), RIM - h / 2, side ? Z1 - .006 : Z0 + .006] : [side === 2 ? X0 + .006 : X1 - .006, RIM - h / 2, Z0 + .3 + r() * (DEEP - .6)];
+    let p = side < 2 ? [X0 + .3 + r() * (WIDE - .6), RIM - h / 2, side ? Z1 - .006 : Z0 + .006] : [side === 2 ? X0 + .006 : X1 - .006, RIM - h / 2, Z0 + .3 + r() * (DEEP - .6)];
+    if (side === 1 && p[0] > SA - .4 && p[0] < SB + .4) p = [p[0] - 2.2, p[1], p[2]];
     batch.add('runoff', new T.PlaneGeometry(w, h), { p, r: [0, [0, PI, PI / 2, -PI / 2][side], 0] });
   }
   batch.add('depthMark', new T.PlaneGeometry(1.8, .6), { p: [BOARD + .05, 2.02, Z0 + .008] });
@@ -114,8 +139,9 @@ function shell(kit, batch, r) {
   for (let i = -3; i <= 3; i++) batch.add('tar', box(.025, .006, .3), { p: [-1.15 + i * .045, .01, -.2] });
 
   // the deck: a pale stone nose standing .3 out over the tile
-  const copes = [[WIDE + 2 * OUT, OUT + .3, CX, Z0 + .3 - (OUT + .3) / 2], [WIDE + 2 * OUT, .7, CX, Z1 + .05], [OUT + .3, DEEP, X0 + .3 - (OUT + .3) / 2, MID], [OUT + .3, DEEP, X1 - .3 + (OUT + .3) / 2, MID]];
+  const copes = [[WIDE + 2 * OUT, OUT + .3, CX, Z0 + .3 - (OUT + .3) / 2],  [OUT + .3, DEEP, X0 + .3 - (OUT + .3) / 2, MID], [OUT + .3, DEEP, X1 - .3 + (OUT + .3) / 2, MID]];
   for (const [w, d, x, z] of copes) batch.add('coping', box(w, .12, d), { p: [x, RIM + .06, z] });
+  for (const [w, x] of shallow(X0 - OUT, X1 + OUT)) batch.add('coping', box(w, .12, RUN + .5), { p: [x, RIM + .06, Z1 - .3 + (RUN + .5) / 2] });
   // its rounded edge, stone by stone
   const nose = (ax, at, from, to) => {
     for (let a = from; a < to - .01; a += .82) {
@@ -123,7 +149,7 @@ function shell(kit, batch, r) {
       batch.add('coping', round(ax ? n : .09, .15, ax ? .09 : n, .03), { p: ax ? [c, RIM + .05, at] : [at, RIM + .05, c], tint: new T.Color().setScalar(.9 + r() * .2) });
     }
   };
-  nose(true, Z0 + .3, X0 + .3, X1 - .3); nose(true, Z1 - .3, X0 + .3, X1 - .3);
+  nose(true, Z0 + .3, X0 + .3, X1 - .3); nose(true, Z1 - .3, X0 + .3, SA); nose(true, Z1 - .3, SB, X1 - .3);
   nose(false, X0 + .3, Z0 + .3, Z1 - .3); nose(false, X1 - .3, Z0 + .3, Z1 - .3);
 
   // chrome rail on the edge: open where the board leaves it
@@ -138,11 +164,12 @@ function shell(kit, batch, r) {
   };
   const e = .22; // back from the nose
   rail([X0 + e, Z0 + e], [BOARD - .62, Z0 + e]); rail([BOARD + .62, Z0 + e], [X1 - e, Z0 + e]);
+  rail([X0 + e, Z1 - e], [SA - .1, Z1 - e]); rail([SB + .1, Z1 - e], [X1 - e, Z1 - e]);
   rail([X0 + e, Z0 + e], [X0 + e, Z1 - e]); rail([X1 - e, Z0 + e], [X1 - e, Z1 - e]);
 
   // brick above the deck, no ceiling
   for (const x of [X0 - OUT - .1, X1 + OUT + .1]) batch.add('brick', box(.2, TOP - RIM, DEEP + 2 * OUT), { p: [x, (TOP + RIM) / 2, MID], tint: 0x8a8684 });
-  for (const z of [Z0 - OUT - .1, Z1 + .5]) batch.add('brick', box(WIDE + 2 * OUT, TOP - RIM, .2), { p: [CX, (TOP + RIM) / 2, z], tint: 0x8a8684 });
+  for (const z of [Z0 - OUT - .1, Z1 + RUN + .4]) batch.add('brick', box(WIDE + 2 * OUT, TOP - RIM, .2), { p: [CX, (TOP + RIM) / 2, z], tint: 0x8a8684 });
 
   // the roof panes behind the board, 3.6 to 5.6, in iron glazing bars
   const Z = Z0 - OUT + .012;
@@ -250,7 +277,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
   blankets(kit, group, time);
 
   // the floodlight on the baths roof, straight down: the board lies across the blankets
-  const flood = L.createSpotKey({ color: 0xcfe6f4, intensity: 85, distance: 12, angle: .8 });
+  const flood = L.createSpotKey({ color: 0xcfe6f4, intensity: 95, distance: 13, angle: .94 });
   flood.position.set(BOARD + .1, 5.8, -1.7);
   flood.target.position.set(BOARD + .1, 0, -1.3);
   flood.shadow.bias = -.001;
@@ -319,7 +346,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
   });
 
   // three on the rim, black against the panes; one of them turns and goes
-  const rim = await Promise.all([['spare', -2.45, -3.02, .25], ['ines', -1.85, -3.12, -.1], ['teo', 1.15, -3.05, -.2]].map(async ([who, x, z, yaw]) => {
+  const rim = await Promise.all([['spare', -2.45, -3.02, .25], ['ines', -1.85, -3.12, -.1], ['teo', 1.15, -3.05, -.2], ['spare', -2.2, Z1 + .02, PI + .2], ['ines', 1.2, Z1 + 2.45, PI - .15]].map(async ([who, x, z, yaw]) => {
     const actor = await createActor(who, { silhouette: true }).catch(error => (console.warn('Afterlight rim figure', error), null));
     if (!actor) return null;
     actor.root.name = 'rim';

@@ -394,6 +394,27 @@ export default async function sump(kit) {
   pool.rotation.x = -PI / 2;
   pool.position.set(W.x, WATER + .006, -4.1);
 
+  // The same light thrown forward through the wheel: its shadow, huge and turning, on whatever the camera faces
+  // (bench, stairs, the wall behind the camera, people's backs). No shadow map: a picture of the wheel as cookie.
+  const thrown = new T.SpotLight(GREEN, 0, 0, 1.3, .6, 1);
+  thrown.position.set(W.x, 1.7, -5.45);
+  thrown.target.position.set(W.x, .9, 3);
+  thrown.map = kit.own(L.canvasTexture(256, 256, (g, S) => {
+    const c = S / 2;
+    g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(c, c, c * .62, 0, 7); g.fill();
+    g.filter = 'blur(2px)';
+    g.strokeStyle = g.fillStyle = '#000';
+    for (const [rad, wide] of [[.62, 11], [.4, 5], [.11, 16]]) { g.lineWidth = wide; g.beginPath(); g.arc(c, c, c * rad, 0, 7); g.stroke(); }
+    for (let i = 0; i < 16; i++) {
+      const a = i * PI / 8, x = Math.cos(a), y = Math.sin(a);
+      g.lineWidth = 9; g.beginPath(); g.moveTo(c + x * c * .6, c + y * c * .6); g.lineTo(c + x * c * .72, c + y * c * .72); g.stroke();
+      if (i % 2) continue;
+      g.lineWidth = 8; g.beginPath(); g.moveTo(c, c); g.lineTo(c + x * c * .62, c + y * c * .62); g.stroke();
+    }
+  }));
+  group.add(thrown, thrown.target);
+
   const falling = createFalling(kit, W, R, time);
   group.add(falling.mesh);
   lampSet.lampPos.value[practicals.length].copy(green.position).setY(WATER + .3);
@@ -430,6 +451,7 @@ export default async function sump(kit) {
   const grade = () => {
     const on = graded = night && node !== 'pump-entry';
     green.intensity = on ? 9 : 0;
+    thrown.intensity = on ? 7 : 0;
     glowing.value = on ? 1 : 0;
     lampSet.lampCol.value[practicals.length].setFromColor(new T.Color(GREEN)).multiplyScalar(on ? 1.6 : 0);
     if (night) { hemi.intensity = on ? .1 : .22; lampTo(practicals[0], on ? .3 : 1); lampTo(near, on ? .6 : 1); }
@@ -493,6 +515,7 @@ export default async function sump(kit) {
       wheel.rotation.z = angle - .015 * Math.sin(t * 2.3) * Math.min(1, rate / SPEED);
       falling.angle.value = wheel.rotation.z + (wheel.parent !== group ? wheel.parent.rotation.z : 0);   // pumps.js jolts it
       falling.rate.value = rate;
+      thrown.shadow.camera.up.set(Math.sin(falling.angle.value), Math.cos(falling.angle.value), 0);   // turns the cookie
       // the second call: the water climbs from the first step to the third while he talks
       if (node === 'little' && held === null) {
         since ??= t;

@@ -8,6 +8,9 @@
 // Imports nothing from storm-scene.js, which imports this.
 import * as THREE from 'three'
 import { streetHeight } from './rainstreet-height.js'
+import { boxes as stormSolids } from '../shared/storm.js'
+import { boxes as capeSolids } from '../shared/cape.js'
+import { boxes as ridgeSolids } from '../shared/ridge.js'
 import * as Monday from './nights/Monday.js'
 import * as Tuesday from './nights/Tuesday.js'
 import * as Wednesday from './nights/Wednesday.js'
@@ -23,6 +26,50 @@ const NIGHTS = { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday 
 const MAPS = { Monday: 'storm', Tuesday: 'storm', Wednesday: 'storm', Thursday: 'cape', Friday: 'cape', Saturday: 'ridge', Sunday: 'storm' }
 const QUICK = { storm: quick, cape: quickCape, ridge: quickRidge }
 export const KEYS = [...Object.keys(NIGHTS), 'quick']
+const SOLIDS = { storm: stormSolids, cape: capeSolids, ridge: ridgeSolids }
+
+const dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
+
+/** A night must reach every street, not only the one that sees its landmark. These are points on the
+ *  walls, or on the gutters, that face open ground, the same on every load: { x, y, z, nx, nz } with n
+ *  pointing out of the wall. `boxes` is ctx.boxes. About one point per `every` metres of face, kept
+ *  with `chance`; on walls the height is drawn from `height`. */
+export function perches(boxes, { height = [3.4, 5], gutters = false, every = 5, chance = 1, seed = 1 } = {}) {
+  const rand = dice(seed), points = []
+  const solid = (x, y, z) => boxes.some(b => y > b.y && y < b.y + b.h && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)
+  for (const b of boxes) {
+    const top = b.y + b.h
+    if (top < 3.9) continue   // kerbs, cover and parapets
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const long = nx ? b.d : b.w, count = Math.max(1, Math.round(long / every))
+      for (let i = 0; long >= 1.5 && i < count; i++) {
+        const along = ((i + .2 + .6 * rand()) / count - .5) * long, keep = rand() < chance, share = rand()
+        const x = b.x + (nx ? nx * b.w / 2 : along), z = b.z + (nz ? nz * b.d / 2 : along)
+        const y = gutters ? top : height[0] + share * (Math.min(height[1], top - .3) - height[0])
+        if (!keep || y < b.y || Math.abs(x) > 35.5 || Math.abs(z) > 35.5) continue
+        if (!solid(x + nx * .4, gutters ? top - .3 : y, z + nz * .4)) points.push({ x, y, z, nx, nz })
+      }
+    }
+  }
+  return points
+}
+
+/** One instanced piece on each of those points: one draw however many. Author the piece with its
+ *  origin on the wall face and +z out of the wall (hanging pieces go down -y). Decoration only, with
+ *  no collision: keep it within 15 cm of the wall, or above 3.2 m, and nothing that looks like cover. */
+export function strew(parent, points, geometry, material, { lift = .03, tilt = 0, size = [1, 1], seed = 2 } = {}) {
+  const rand = dice(seed), mesh = new THREE.InstancedMesh(geometry, material, points.length), one = new THREE.Object3D()
+  points.forEach((p, i) => {
+    one.position.set(p.x + p.nx * lift, p.y, p.z + p.nz * lift)
+    one.rotation.set(0, Math.atan2(p.nx, p.nz), (rand() - .5) * 2 * tilt, 'YXZ')
+    one.scale.setScalar(size[0] + rand() * (size[1] - size[0]))
+    one.updateMatrix()
+    mesh.setMatrixAt(i, one.matrix)
+  })
+  mesh.computeBoundingSphere()
+  parent.add(mesh)
+  return mesh
+}
 
 /** The night that is on.
  *  row: see the night's own file; a field left out keeps today's value. rain is 0 (dry) to 1.6.
@@ -102,7 +149,7 @@ export function buildNights(scene, mapName, quality = 'medium') {
   for (const key of KEYS) {
     const module = key === 'quick' ? QUICK[map] : NIGHTS[key]
     if (!module || key !== 'quick' && MAPS[key] !== map) continue
-    const made = module.build({ scene, map, quality, b, lights: night.pool, row: module.row, night, card, cone })
+    const made = module.build({ scene, map, quality, b, lights: night.pool, row: module.row, night, card, cone, boxes: SOLIDS[map] })
     made.group.name = 'Night / ' + key
     scene.add(made.group)
     nights[key] = { group: made.group, update: made.update, shown: made.shown, row: module.row }
