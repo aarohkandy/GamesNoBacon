@@ -130,7 +130,7 @@ const brief = d => [
 export const weekDeeds = save => MATCHES.map((m, i) => {
   const d = save.deeds?.[i], won = save.won[i], boy = m.day === 'Wednesday' && BOY[save.boy]
   if (typeof won !== 'boolean') return m.day + '. ' + (boy || 'Not fought.')
-  if (!boy && didNothing(d)) return m.day + '. ' + (won ? 'Held' : 'Lost') + ' without you.'
+  if (!boy && didNothing(d)) return m.day + '. ' + (won ? m.side === 'hold' ? 'Held' : 'Won' : 'Lost') + ' without you.'
   // No entry (an old save): who held it, and no claim either way.
   const rest = d && brief(d)
   return m.day + (won ? ', held.' : ', lost.') + (boy ? ' ' + boy : '') + (rest ? ' You ' + rest + '.' : '')
@@ -451,7 +451,8 @@ export function createCampaign({ start, leave }) {
     const us = state.score[team], them = state.score[team === 'a' ? 'b' : 'a']
     // A night he did nothing in is not called his.
     const idle = didNothing(deeds)
-    const title = idle ? (won ? 'They held it without you' : 'Lost without you') : (won ? 'You held the night' : 'The night went to them')
+    const verb = match.side === 'hold' ? 'held' : 'won'
+    const title = idle ? (won ? 'They ' + verb + ' it without you' : 'Lost without you') : (won ? 'You ' + verb + ' the night' : 'The night went to them')
     // The telegram on the left, his own part and the city on the right.
     const mine = element('div', 'debrief-side'), city = element('div', 'debrief-side')
     const columns = element('div', 'debrief')

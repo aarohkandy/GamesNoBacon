@@ -428,7 +428,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     place = places[i]
     if (place.map !== map) {
       done = true
-      phase = 'reload' // main.js still draws a few frames before the new page, and its readers want a phase
+      phase = 'walk' // main.js still draws a few frames before the new page, and its readers want a phase
       onReload(place)
       return false
     }

@@ -1035,8 +1035,8 @@ export function createAthlete(team, createTagger, side) {
       sight.position.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
         .multiplyScalar(30).add(group.getWorldPosition(_b));
       sight.position.y += state.crouch ? 1.02 : 1.55;
-      // No aim before the round: the kit then carries the gun low across the body.
-      if (held) near.aim(lowered ? null : sight);
+      // No aim before the round, or while render.js says `low`: the kit then carries the gun low across the body.
+      if (held) near.aim(lowered || state.low ? null : sight);
       // Not all in one instant: each takes his own moment to hear it.
       aloft = skyward.on && !(fireAge < 1) ? aloft + step : 0;
       const eyes = leaving ? 'road' : kneeling ? 'wire' : aloft > (rhythm % 1) * 0.9 ? 'sky' : habit >= 0 ? 'wait' : '';

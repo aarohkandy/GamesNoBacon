@@ -60,7 +60,7 @@ test('a night of nothing is nobody\u2019s credit, and the deeds survive a reload
   assert.deepEqual(back.deeds, save.deeds)
   const rows = weekDeeds(back)
   assert.equal(rows.length, MATCHES.length)
-  assert.equal(rows[0], 'Monday. Held without you.')
+  assert.equal(rows[0], 'Monday. Won without you.')
   assert.equal(rows[1], 'Tuesday, lost. You dropped 2, set the wire at A, covered Davy Rue.')
   // An old save has no deeds: it says who held, and claims nothing either way.
   const old = loadSave({ getItem: () => JSON.stringify({ match: 1, won: [true] }) })

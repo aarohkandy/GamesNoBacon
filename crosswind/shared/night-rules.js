@@ -99,7 +99,7 @@ const RULES = {
         if (p.team === ours(g) && (!p.bot || p.level != null)) me = true
       }
       d.line = { a: null, b: null }
-      d.line[ours(g)] = me ? 'THEY HEAR YOU SPLASHING. HOLD SHIFT' : g.time - g.liveAt < 20 ? 'Walk: hold Shift. Red rings are their men running' : null
+      d.line[ours(g)] = me ? 'THEY HEAR YOU SPLASHING. HOLD SHIFT' : g.time - g.liveAt < 20 ? 'Walk: hold Shift. Thin red ring: one of them runs' : null
     },
     bot(g, p, d) {
       // Ears first: go to where the other side was last heard splashing.

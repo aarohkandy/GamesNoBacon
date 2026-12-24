@@ -1146,7 +1146,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       setText('outcome', sideName(game.winner, me.team) + '  ·  ' + reason)
       // A campaign night he did nothing in is not called his.
       const idle = match && didNothing(nightSoFar())
-      setText('result', idle ? (won ? 'They held it without you' : 'Lost without you') : (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
+      setText('result', idle ? (won ? tonight()?.side === 'attack' ? 'They won it without you' : 'They held it without you' : 'Lost without you') : (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
       byId('banner').classList.toggle('alone', idle)
       if (idle) show('personal-result', false)
       if (personal && !idle) {

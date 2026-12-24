@@ -92,17 +92,18 @@ function face(set, who, other, size, inside) {
   const side = other ? sideOf(set, who, other) : new T.Vector3().crossVectors(UP, toward);
   // whoever is turned to their work (the wheel) is seen from nearer their front
   const facing = new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y));
-  if (facing.dot(toward) < .7) flat(toward.add(facing));
+  if (inside) toward.copy(facing); // round their own front, not the line to the other, who may stand behind them
+  else if (facing.dot(toward) < .7) flat(toward.add(facing));
   side.addScaledVector(toward, -side.dot(toward)).normalize();
   const high = .25 / SIZES[size], list = [];
-  for (const [fov, wide] of [[17, 0], [24, 1], [34, 3]]) for (const sign of [1, -1]) for (const angle of [.62, .8, .48, 1.05]) {
+  for (const [fov, wide] of [[17, 0], [24, 1], [34, 3]]) for (const sign of [1, -1]) for (const angle of inside ? [1.1, .9, 1.35, 1.5] : [.62, .8, .48, 1.05]) {
     const dir = toward.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle) * sign);
     const pos = eye.clone().addScaledVector(dir, high / (2 * tan(fov))).addScaledVector(UP, .02);
     const ahead = eye.clone().sub(pos).normalize(), right = new T.Vector3().crossVectors(ahead, UP).normalize();
     // room before the nose
     const target = eye.clone().addScaledVector(right, (Math.sign(toward.dot(right)) || 1) * .2 * high).addScaledVector(UP, -.165 * high);
     const out = inside && (Math.abs(pos.x) > 1.5 || Math.abs(pos.z) > 1.6) ? 30 : 0; // the wheelhouse walls
-    list.push({pos, target, fov, cost:out + wide + (sign < 0 ? 6 : 0) + Math.abs(angle - .62)});
+    list.push({pos, target, fov, cost:out + wide + (sign < 0 ? 6 : 0) + Math.abs(angle - (inside ? 1.1 : .62))});
   }
   const cam = clearest(set, eye, list);
   // the other stays only where they are no part of the face nor a wall beside it

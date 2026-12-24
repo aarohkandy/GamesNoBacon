@@ -219,9 +219,6 @@ function wetSheet(T, key) {
         vec3 objectNormal = normalize(cross(cloth(vCloth.x + .004, vCloth.y) - here, cloth(vCloth.x, vCloth.y - .004) - here));`)
       .replace('#include <begin_vertex>', 'vec3 transformed = here;')
     shader.fragmentShader = 'uniform float uGlow, uPart, uTime; uniform sampler2D uShadow; varying vec2 vCloth;\n' + shader.fragmentShader
-      // once aside, the gathered cloth thins away as you walk past it instead of filling your view
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (uPart > .99 && fract(52.98*fract(dot(gl_FragCoord.xy, vec2(.0671, .0058)))) >= smoothstep(1.8, 2.5, length(vViewPosition))) discard;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec4 behind = texture2D(uShadow, vec2(vCloth.x, 1. - vCloth.y));
@@ -392,13 +389,15 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   }
   dress('needle-lane', () => {
     for (const [x0, x1, z] of [[-6.2, 5.8, 8.05], [-7.2, 1.4, 17.85]]) {
-      for (const x of [x0, (x0 + x1)/2, x1]) {
+      const west = z < 9 ? -2.6 : x0
+      for (const x of [west, (west + x1)/2, x1]) {
         rod('planks', [x, 0, z - .22], [x, 2.12, z], .035, 0x5a4632, 6)
         rod('planks', [x, 0, z + .22], [x, 2.12, z], .035, 0x5a4632, 6)
       }
-      rod('planks', [x0 - .2, 2.1, z], [x1 + .2, 2.1, z], .035, 0x6a5238, 8)
+      rod('planks', [west - .2, 2.1, z], [x1 + .2, 2.1, z], .035, 0x6a5238, 8)
       for (let x = x0 + .2, i = 0; x < x1 - .1; x += rand() < .14 ? .65 : .17 + rand()*.12, i++)
-        hank(x, 2.11, z + (rand() - .5)*.06, DYES[Math.floor(i/4 + z) % 4], 1.25 + rand()*.95)
+        // (the walk from the first sheet crosses the south rack's west end: hung east of x -2.6, out of your face)
+        hank(z < 9 ? -2.6 + (x - x0)*(x1 + 2.6)/(x1 - x0) : x, 2.11, z + (rand() - .5)*.06, DYES[Math.floor(i/4 + z) % 4], 1.25 + rand()*.95)
     }
 
     // ---- The wringer: two iron rollers in an oak frame, a red length half through. ----

@@ -840,11 +840,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     consider(set, want, cast) {
       // the picture stays with the one who asks: it leaves them only for the thing, or the other person, decided over
       const thing = want.kind === 'insert';
-      // whoever is already in the picture the choice opened on answers there: a recut slides a head under the words
-      const head = asked?.pos && !asked.hide?.includes(want.on) && set.actors[want.on]?.head(new T.Vector3());
-      const at = head && inFrame(asked, head);
-      const seen = Boolean(at) && at.z > 0 && Math.abs(at.x) < .8 && Math.abs(at.y) < .8;
-      if (!thing && (seen || want.on === 'mara' || want.on === asked?.on || !cast.includes(want.on) || !set.actors[want.on])) {
+      if (!thing && (want.on === 'mara' || want.on === asked?.on || !cast.includes(want.on) || !set.actors[want.on])) {
         if (!asked || shot === asked) return;
         for (const who of asked.keep ?? []) if (set.actors[who]) set.actors[who].root.visible = true;
         show(set, asked);

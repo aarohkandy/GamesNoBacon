@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { clearPath } from '../shared/physics.js'
+import { activateMap } from '../shared/arena.js'
 import { createCampaign, routeLegs, vantage, speakerSpot, loadSave, writeSave, freshSave, SAVE_KEY } from '../client/campaign.js'
 import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
@@ -410,6 +411,7 @@ test('Osei is never answered by idling: not by waiting, a resting pointer or a r
 test('a director that only reloads the page still names its phase', () => {
   const storage = store(), scene = new THREE.Scene()
   writeSave(storage, { ...freshSave(), place: PLACES.findIndex(p => p.map === 'cape') })
+  activateMap('ridge') // the title's town: the saved place is on the other map
   let reloads = 0
   const run = createCampaign({
     places: PLACES, storage, crew: createCrew(scene), scene, flash: {}, onReload: () => reloads++,
@@ -417,7 +419,7 @@ test('a director that only reloads the page still names its phase', () => {
   })
   run.update(.05, 50)
   assert.equal(reloads, 1)
-  assert.equal(run.state.phase, 'reload') // soundscape.js reads state.phase.startsWith on every frame
+  assert.equal(run.state.phase, 'walk') // soundscape.js reads state.phase.startsWith on every frame
 })
 
 test('reload keeps the place', () => {

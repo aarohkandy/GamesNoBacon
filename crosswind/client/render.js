@@ -318,7 +318,10 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       time: state.time, swayX: look.x, swayY: look.y
     }, dt)
   }
+  // When the stores last stood open: for a few seconds after, mates still have their guns down.
+  let boughtAt = -Infinity
   function drawPlayers(game, view, dt) {
+    if (game.phase === 'buy') boughtAt = game.time
     for (const [i, p] of game.players.entries()) {
       const avatar = avatars[i] ??= createAvatar(p.team)
       const group = avatar.group
@@ -341,8 +344,12 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       const speed = Math.hypot(p.vx, p.vz)
       group.position.set(p.x, p.y <= .001 && district ? district.streetHeight(p.x,p.z) : p.y, p.z)
       group.rotation.y = p.yaw
+      // A mate who is not firing also lowers a gun that would be laid on you. Looks only.
+      const dx = view.x - p.x, dz = view.z - p.z
+      const low = p.team === view.team && !(game.time - p.lastShot < 1) &&
+        (game.time - boughtAt < 6 || -Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz > .82 * Math.hypot(dx, dz))
       avatar.update({
-        ...p, blow: shove, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        ...p, low, blow: shove, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
         side, bared: bared.has(p.id), phase: game.phase,
         // The soldier walking home carries his gun at the ground.
         pitch: p.action === 'Going home' ? -.9 : p.pitch,

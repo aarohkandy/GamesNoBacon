@@ -468,16 +468,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return jumpQueue(all.map(([name]) => name), within(all, mine.then(() => Promise.race([extra, enough()]))).then(() => got, error => got ?? Promise.reject(error)));
   }
   const raising = new Map(); // place -> the people its running build is for
-  function stage(name, cast, wanted) {
+  function stage(name, cast) {
     const run = (building.get(name) ?? Promise.resolve())
-      .then(() => { raising.set(name, cast); return build(name, cast, wanted).finally(() => raising.delete(name)); });
+      .then(() => { raising.set(name, cast); return build(name, cast).finally(() => raising.delete(name)); });
     building.set(name, run.then(() => { broken.delete(name); }, () => { broken.add(name); }));
     return run;
   }
-  async function build(name, cast, wanted) {
+  async function build(name, cast) {
     await stepAside(name);
-    // the title's own picture, left before its place was begun: the next card would only wake it under the story
-    if (wanted && !wanted()) return null;
     const set = await loadSet(name);
     await stepAside(name);
     if (name === 'market') flooding.stock(set); // compiled with the place: its morning after the water, hidden
@@ -938,7 +936,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const others = spec.title || inScene ? [] : unready(needed);
       const midway = Boolean(!spec.title && current && (unbuilt || others.length));
       let going = null, covered = null, staged = null;
-      const build = () => going ??= spec.title ? Promise.all([...needed].map(([name, who]) => stage(name, who, () => request === token))) : gather([...needed], others);
+      const build = () => going ??= spec.title ? Promise.all([...needed].map(([name, who]) => stage(name, who))) : gather([...needed], others);
       curtain = midway;
       if (midway || !spec.title && unbuilt) {
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));

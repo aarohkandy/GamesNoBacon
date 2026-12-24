@@ -39,18 +39,21 @@ function canvasCanopy(lorry) {
   // such pixel in the puddle mirror spreads down its mips into a patch of black dots on the road.
   const normal = geometry.getAttribute('normal')
   for (let i = 0; i < normal.count; i++) if (Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < .5) normal.setXYZ(i, 0, 1, 0)
+  // Waxed canvas, not sheet plastic: softer folds, the hessian already loaded as its weave, tinted olive.
+  // The load's own top sheet and the sides pressed out of the ribbed one are the same cloth.
   const material = cloth.material.clone()
   material.name = 'Lorry canopy'
-  // The canvas fills the lower left of its sheet; stay inside it.
-  if (material.normalMap) (material.normalMap = material.normalMap.clone()).repeat.set(.76, .8)
-  // Waxed canvas, not sheet plastic: softer folds, the hessian already loaded as its weave, tinted olive.
   material.normalScale.multiplyScalar(.6)
   ;(material.map = dressMaterial('hessian_230').map.clone()).repeat.set(4, 4)
   material.color.setRGB(.55, .66, .8)
   // Its roughness sheet reads .74; this carries it to matt, rain and all.
   material.roughness = 1.3
+  cloth.material = material
+  const sides = material.clone()
+  // The canvas fills the lower left of its sheet; stay inside it.
+  if (sides.normalMap) (sides.normalMap = sides.normalMap.clone()).repeat.set(.76, .8)
   cover.geometry = geometry
-  cover.material = material
+  cover.material = sides
 }
 
 function stand(parent, source, v) {
