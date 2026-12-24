@@ -57,42 +57,81 @@ const HALF = 1, WIDE = .36, RISE = .3, DEEP = .19
 const broad = u => WIDE*(1 - .84*u**4)
 const bed = (u, v) => RISE*u*u + DEEP*v*v*(1 - .5*u*u)
 
-// A blanket over whoever lies there: it rests on them, spans the hollows, and one edge hangs over the side.
+// Smooth lumps of no particular size, -1..1: what makes one fold, hem or head unlike the next.
+const lumpy = (a, b) => (Math.sin(a*1.7 + 2.3*Math.sin(b*1.3)) + Math.sin(b*2.9 - a*.8 + 1.9*Math.sin(a*2.1)))*.5
+
+// A blanket over whoever lies there: it rests on them, spans the hollows, creases where it is pulled, and hangs
+// over the sides by more here and less there, with a thick rolled edge.
 function drape(T, body, seed, colour, band, side) {
-  const nx = 30, nz = 22, from = -.95, to = .4
+  const nx = 48, nz = 40, from = -.95, to = .4
   const g = new T.PlaneGeometry(1, 1, nx, nz), p = g.attributes.position, row = nx + 1
   const h = new Float32Array(p.count), at = []
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const n = j*row + i, x = from + (to - from)*i/nx, v = -1.12 + 2.24*j/nz + (side > 0 ? .24*(j/nz)**6 : -.24*(1 - j/nz)**6)
+    const n = j*row + i, s = i/nx, t = j/nz
+    // neither end is cut square: the foot is bunched and the top turned back at a slant
+    const head = to + .09*lumpy(t*5 + seed, seed) - .07*side*(t - .5), foot = from + .08*lumpy(t*7 - seed, 2)*(1 - t*.5)
+    const x = foot + (head - foot)*s
+    // each long edge wanders: a corner slips off and hangs low, the next stretch is tucked in
+    const hang = Math.max(.02, .17 + .16*lumpy(x*3.4 + seed*1.9, t < .5 ? 1 : 4) + ((t > .5) === (side > 0) ? .3*Math.max(0, lumpy(x*2.1 - seed, 7)) : 0))
+    const v = (t*2 - 1)*(1 + hang)
     const over = Math.max(0, Math.abs(v) - 1), inside = Math.max(-1, Math.min(1, v))
-    const z = inside*broad(x/HALF) + Math.sign(v)*over*.07
+    const z = inside*broad(x/HALF) + Math.sign(v)*over*(.1 + .12*lumpy(x*11 + seed, t*3))
     let y = bed(x/HALF, inside) + .025
     for (const [ax, ay, az, bx, by, bz, r] of body) {
-      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax)*dx + (z - az)*dz)/(dx*dx + dz*dz || 1)))
-      const d = Math.hypot(x - ax - dx*t, z - az - dz*t)/(r*1.75)
-      if (d < 1) y = Math.max(y, ay + (by - ay)*t + r*Math.sqrt(1 - d*d) + .012)
+      const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax)*dx + (z - az)*dz)/(dx*dx + dz*dz || 1)))
+      const d = Math.hypot(x - ax - dx*k, z - az - dz*k)/(r*1.75)
+      if (d < 1) y = Math.max(y, ay + (by - ay)*k + r*Math.sqrt(1 - d*d) + .012)
     }
-    h[n] = over ? bed(x/HALF, 1) + .02 - over*.75 : y
-    at[n] = [x, v, z, over]
+    h[n] = over ? bed(x/HALF, 1) + .02 - over*.72 : y
+    at[n] = [x, v, z, over, head - x]
   }
   const lift = new Float32Array(h)
-  for (let pass = 0; pass < 9; pass++) for (let j = 1; j < nz; j++) for (let i = 1; i < nx; i++) {
+  for (let pass = 0; pass < 14; pass++) for (let j = 1; j < nz; j++) for (let i = 1; i < nx; i++) {
     const n = j*row + i
     if (!at[n][3]) lift[n] = Math.max(h[n], (lift[n - 1] + lift[n + 1] + lift[n - row] + lift[n + row])/4 - .004)
   }
-  const tints = new Float32Array(p.count*3), base = new T.Color(colour), stripe = new T.Color(band), c = new T.Color()
+  const tints = new Float32Array(p.count*3), base = new T.Color(colour), c = new T.Color()
+  const grey = base.r*.25 + base.g*.6 + base.b*.15
+  // washed many times: most of the dye is gone, and no two have lost as much
+  base.lerp(new T.Color(grey, grey*.94, grey*.85), .28 + .16*lumpy(seed*3, 1)).multiplyScalar(.82)
+  const stripe = new T.Color(band).multiplyScalar(.7), sheet = new T.Color(0x8d8674)
   for (let n = 0; n < p.count; n++) {
-    const [x, v, z, over] = at[n]
-    const fold = .016*Math.sin(x*11 + 2.6*Math.sin(v*4 + seed))*Math.sin(v*7 + x*5 + seed) + .006*Math.sin(x*31 - v*17 + seed*3) + over*.05*Math.sin(x*14 + seed)
-    p.setXYZ(n, x, lift[n] + fold, z + .012*Math.sin(x*13 + seed))
+    const [x, v, z, over, end] = at[n]
+    // creases: sharp ridges run slantwise from where it is held, soft heaps lie between
+    const crease = (1 - Math.abs(Math.sin(x*9.5 - v*4.2 + 2.1*lumpy(x*2.2 + seed, v*1.7))))**2
+    const heap = lumpy(x*7 + seed*2, v*5 - seed)
+    const fold = .024*crease + .019*heap + .006*lumpy(x*27 + seed, v*19) - .012 + over*.11*Math.sin(x*17 + seed + 2*Math.sin(x*6))
+    p.setXYZ(n, x, lift[n] + (over ? fold*.3 : fold), z + (over ? fold*Math.sign(v)*.7 : .012*lumpy(x*13 + seed, v*3)))
     c.copy(base)
-    // two bands near the foot, and a turned-down edge at the top
-    if (Math.abs(x + .66) < .035 || Math.abs(x + .56) < .018 || x > to - .05) c.copy(stripe)
-    c.multiplyScalar(.86 + .14*Math.sin(x*47 + seed)*Math.sin(v*29) + fold*4).toArray(tints, n*3)
+    const band1 = x + .63 + .012*lumpy(v*4, seed)
+    if (Math.abs(band1) < .032 || Math.abs(band1 - .085) < .012) c.lerp(stripe, .7 + .25*heap)
+    // the pale sheet turned down over the top edge, against which a face can be seen
+    if (end < .1 + .03*lumpy(v*3 + seed, 5) && Math.abs(v) < 1.05) c.copy(sheet).multiplyScalar(.9 + .1*heap)
+    // the hollows hold the dark; worn pale on the ridges; dirty where hands take hold of the edge
+    c.multiplyScalar(.82 + .3*crease + .14*heap)
+    if (over > .12) c.multiplyScalar(.72)
+    c.multiplyScalar(.9 + .14*lumpy(x*5 - v*2 + seed, v*6)).toArray(tints, n*3)
   }
   g.setAttribute('color', new T.BufferAttribute(tints, 3))
   g.computeVertexNormals()
-  return g
+  // the rolled hem, down both sides and across the top
+  const rim = [], point = n => new T.Vector3().fromBufferAttribute(p, n)
+  for (let i = 0; i <= nx; i += 2) rim.push(point(i))
+  for (let j = 2; j <= nz; j += 2) rim.push(point(j*row + nx))
+  for (let i = nx - 2; i >= 0; i -= 2) rim.push(point(nz*row + i))
+  const hem = new T.TubeGeometry(new T.CatmullRomCurve3(rim), 120, .0095, 5, false)
+  const edge = base.clone().multiplyScalar(.62), edges = new Float32Array(hem.attributes.position.count*3)
+  for (let i = 0; i < hem.attributes.position.count; i++) edge.toArray(edges, i*3)
+  hem.setAttribute('color', new T.BufferAttribute(edges, 3))
+  const whole = new T.BufferGeometry()
+  const a = g.toNonIndexed(), b = hem.toNonIndexed()
+  for (const [name, size] of /** @type {[string, number][]} */ ([['position', 3], ['normal', 3], ['uv', 2], ['color', 3]])) {
+    const data = new Float32Array(a.attributes[name].array.length + b.attributes[name].array.length)
+    data.set(a.attributes[name].array); data.set(b.attributes[name].array, a.attributes[name].array.length)
+    whole.setAttribute(name, new T.BufferAttribute(data, size))
+  }
+  for (const o of [g, hem, a, b]) o.dispose()
+  return whole
 }
 // Where a body is assumed to be when there is none to measure: chest, hips, knees, feet.
 const ASSUMED = [[.34, .17, 0, -.02, .12, 0, .14], [-.02, .12, .07, -.42, .2, .09, .085], [-.02, .12, -.07, -.42, .2, -.09, .085], [-.42, .2, .09, -.78, .2, .08, .06], [-.42, .2, -.09, -.78, .2, -.08, .06]]
@@ -184,6 +223,17 @@ export function build({ T, add, rod, rand, group, card }) {
           reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1., .45, .13)*(bedLamp[i].w*wrap/(.12 + d2))*smoothstep(3.2, .4, d2);
         }
       }
+      // wool and canvas: a weave and old stains of their own, and the fuzz that catches the sky at the edges
+      {
+        vec3 fp = bedAt*170.;
+        float thread = sin(fp.x + fp.z*.3)*sin(fp.z - fp.y*.7) + sin(fp.y*1.3 + fp.x*.5)*.5;
+        float near = 1. - smoothstep(1.5, 4.5, length(vViewPosition));
+        float blot = sin(bedAt.x*19. + 2.*sin(bedAt.z*13.))*sin(bedAt.z*23. + 2.*sin(bedAt.y*17.));
+        float wear = (1. + .2*thread*near)*(1. + .14*blot);
+        reflectedLight.directDiffuse *= wear; reflectedLight.indirectDiffuse *= wear;
+        float graze = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+        reflectedLight.indirectDiffuse += (diffuseColor.rgb*.5 + .035)*vec3(.22, .34, .62)*graze*.5;
+      }
       // the moon's cold share, so that nothing of theirs is a black hole
       reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.05, .085, .17);`)
   }
@@ -201,6 +251,17 @@ export function build({ T, add, rod, rand, group, card }) {
     for (let i = 0; i < n; i++) c.toArray(data, i*3)
     g.setAttribute('color', new T.BufferAttribute(data, 3))
     if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n*2), 2))
+    return g
+  }
+  // A soft thing that has been lain on: a ball pushed into lumps (cloth), or into locks (hair), then sized.
+  const heaped = (g, seed, deep, size, fine = 1) => {
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      const k = 1 + deep*lumpy((x*2.1 + z*1.3)*fine + seed, (y*2.4 - z)*fine - seed) + deep*.35*lumpy(x*9*fine + seed, (z + y)*8*fine)
+      p.setXYZ(i, x*k*size[0], y*k*size[1], z*k*size[2])
+    }
+    g.computeVertexNormals()
     return g
   }
   const still = []
@@ -234,19 +295,34 @@ export function build({ T, add, rod, rand, group, card }) {
     const [x, y, z] = b.at, [hx, hz] = b.head, yaw = Math.atan2(-hz, hx)
     // a point of the bed's own space, in the world
     const out = (u, up, v) => [x + hx*u - hz*v, y + up, z + hz*u + hx*v]
-    const canvas = new T.PlaneGeometry(2*HALF, 2, 28, 10).rotateX(-Math.PI/2), p = canvas.attributes.position
+    const canvas = new T.PlaneGeometry(2*HALF, 2, 56, 20).rotateX(-Math.PI/2), p = canvas.attributes.position
     const tints = new Float32Array(p.count*3), cream = new T.Color()
     // the side of the bed that faces the way through
     const side = -(b.arm || -1)
+    // a point of the canvas: it gathers into pleats towards the rings, and its edges are slack and wavy
+    const skin = (u, v) => {
+      const end = Math.abs(u)**3, edge = Math.abs(v)**5
+      return [u*HALF, bed(u, v) + .024*end*Math.sin(v*17 + n + u*3) + .011*lumpy(u*9 + n, v*5) + edge*.022*lumpy(u*13 - n, v > 0 ? 3 : 8),
+        v*broad(u) + edge*Math.sign(v)*.022*lumpy(u*8 + n*2, v > 0 ? 1 : 6)]
+    }
+    const own = .8 + .2*lumpy(n*2.3, 1)
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i)/HALF, v = Math.max(-1, Math.min(1, p.getZ(i)))
-      p.setXYZ(i, u*HALF, bed(u, v) + .006*Math.sin(u*23 + v*9 + n), v*broad(u))
-      cream.set(Math.abs(Math.abs(v) - .82) < .09 ? 0x6a5638 : 0xa89878).multiplyScalar(.85 + .15*Math.sin(u*19 + n)*Math.sin(v*13)).toArray(tints, i*3)
+      p.setXYZ(i, ...skin(u, v))
+      cream.set(Math.abs(Math.abs(v) - .74 - .02*(n % 3)) < .07 + .02*(n % 2) ? [0x6a5638, 0x6a3a2a, 0x3a4a5a][n % 3] : 0x9a8c70)
+      // stained in the belly where people have lain, black along the edge where they climb in
+      cream.multiplyScalar(own*(.86 + .2*lumpy(u*6 + n, v*4)) * (1 - .28*Math.max(0, lumpy(u*3 - n*4, v*2.5))) * (1 - .35*v**8) * (1 - .2*Math.abs(u)**4)
+        * (1 - .14*Math.abs(Math.sin(v*17 + n + u*3))*Math.abs(u)**3)).toArray(tints, i*3)
     }
     canvas.setAttribute('color', new T.BufferAttribute(tints, 3))
     canvas.computeVertexNormals()
     canvas.rotateY(yaw).translate(x, y, z)
     still.push(canvas.toNonIndexed())
+    // the rope sewn into both edges
+    for (const v of [-1, 1]) for (let i = 0; i < 20; i++) {
+      const a = skin(i/10 - 1, v), c = skin((i + 1)/10 - 1, v)
+      line(out(a[0], a[1], a[2]), out(c[0], c[1], c[2]), .011, 0x6a5a40, 5)
+    }
     for (const s of [-1, 1]) {
       const ring = out(s*(HALF + .2), RISE + .1, 0), post = out(s*(HALF + .34), 0, 0)
       post[1] = 0
@@ -269,10 +345,10 @@ export function build({ T, add, rod, rand, group, card }) {
     const cover = mesh(drape(T, ASSUMED, n*2.3 + 1, b.blanket, b.band, side), cradle)
     if (b.who) cover.userData.live = true // takes the sleeper's shape once they load: no bake can fit it
     // A rolled coat under the head.
-    paint(new T.CapsuleGeometry(.075, .24, 6, 14).rotateX(Math.PI/2).scale(1.15, .8, 1).translate(.72, bed(.72, 0) + .055, 0).rotateY(yaw).translate(x, y, z), [0x4a4438, 0x5a4a3a, 0x38404a][n % 3])
+    paint(heaped(new T.SphereGeometry(1, 22, 16), n*3.7, .17, [.15, .065, .24]).rotateY((n % 3 - 1)*.18).translate(.73, bed(.72, 0) + .062, .012*(n % 5 - 2)).rotateY(yaw).translate(x, y, z), [0xbdb6a4, 0xa8a898, 0xc4b496][n % 3])
     if (!b.who) {
       // Turned away: only the hair over the edge of the blanket.
-      paint(new T.SphereGeometry(.115, 16, 12).scale(1.1, .92, 1).translate(.56, bed(.56, 0) + .14, 0).rotateY(yaw).translate(x, y, z), [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4])
+      paint(heaped(new T.SphereGeometry(1, 30, 22), n*5.1, .14, [.127, .106, .115], 4).translate(.56, bed(.56, 0) + .14, 0).rotateY(yaw).translate(x, y, z), [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4])
       if (b.arm) paint(new T.CapsuleGeometry(.03, .24, 4, 8).rotateZ(.25).translate(.1, .12, (b.arm || 1)*(WIDE + .02)).rotateY(yaw).translate(x, y, z), 0xb08060)
     }
     if (b.boots) {

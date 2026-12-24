@@ -862,8 +862,8 @@ export function buildBlackout(group, quality = 'medium') {
     version = lampState.version
     const each = bulbVerts/bulbs.length
     bulbs.forEach((l, i) => {
-      const c = lampColor(l)
-      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, l.lit ? c.r*3 : .004, l.lit ? c.g*3 : .002, l.lit ? c.b*3 : .001)
+      const c = lampColor(l), on = l.lit ? 3*(l.dim ?? 1) : 0
+      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, Math.max(.004, c.r*on), Math.max(.002, c.g*on), Math.max(.001, c.b*on))
     })
     for (const g of glows) {
       const [r, gr, b] = lampState.woken && lampState.place === g.place ? g.lit : g.asleep
@@ -924,7 +924,7 @@ export function buildBlackout(group, quality = 'medium') {
         light.color.copy(lampColor(l))
         light.distance = l === key ? l.range : 9
         // Fade to nothing where the next lamp would take over, so none pops.
-        light.intensity = l === key ? 14 * l.power * (lampState.woken ? 1.2 : 1) : 14 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
+        light.intensity = (l === key ? 14 * l.power * (lampState.woken ? 1.2 : 1) : 14 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))) * (l.dim ?? 1)
       })
     }
     rain.time(time)

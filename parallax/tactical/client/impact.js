@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 16000
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 9500, BIG = 70
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -107,9 +107,9 @@ function nearRain(fallen, stilled, surge) {
         vec3 p = drop.xyz * box + vec3(1.95, -9. - drop.w * 4., -.83) * fallen;
         p = mod(p - cameraPosition + box * .5, box) - box * .5 + cameraPosition;
         float dist = distance(p, cameraPosition);
-        shine = p.y < 0. ? 0. : (flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * (1. - .75 * stilled)
+        shine = p.y < 0. ? 0. : (flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * (1. - stilled)
           + .2 * surge * drop.w * (1. - smoothstep(4., 8., dist))) * smoothstep(.3, .9, dist);
-        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist)) * (1. - .65 * stilled) * (1. + 2.5 * surge);
+        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist)) * (1. + 2.5 * surge);
         vec3 across = normalize(cross(along, cameraPosition - p)) * clamp(.0006 * dist, .0005, .006);
         q = position.xy * 2.;
         gl_Position = shine > .01 ? projectionMatrix * viewMatrix * vec4(p + across * q.x + along * position.y, 1.) : vec4(2., 2., 2., 1.);
@@ -123,10 +123,10 @@ function nearRain(fallen, stilled, surge) {
   return mesh
 }
 
-// The rain that stopped, caught as by a camera flash: thousands of short streaks of water, all leaning the way
-// they fell, most of them tiny. A drop is only as bright as the light that reaches it: the raised hand lights a
-// ball of them round itself, the lit lamps theirs, and out in the dark there is hardly anything. Each is a clear
-// body with a small hot point low down on the side the light comes through. Let go, they draw out and fall.
+// The rain that stopped: round drops of water hanging where they were, trembling. Most are a few pixels of clear
+// water, a bright point and a thin lit underside; a few big ones by the hand are little lenses that show the street
+// upside down, sky below and houses hanging, with the lamps and the hand's light in them. Hardly any far off. Only
+// when they are let go do they draw out into streaks.
 function heldRain() {
   const geometry = new THREE.InstancedBufferGeometry()
   const quad = new THREE.PlaneGeometry(1, 1)
@@ -135,6 +135,8 @@ function heldRain() {
   let seed = 4111
   const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   geometry.setAttribute('drop', new THREE.InstancedBufferAttribute(Float32Array.from({ length: HELD * 4 }, rand), 4))
+  // the first of them are the big ones, so they are drawn over the small
+  geometry.setAttribute('large', new THREE.InstancedBufferAttribute(Float32Array.from({ length: HELD }, (_, i) => i >= HELD - BIG ? 1 : 0), 1))
   geometry.instanceCount = HELD
   const uniforms = {
     handAt: shellUniforms.handAt, handK: shellUniforms.handK,
@@ -143,79 +145,118 @@ function heldRain() {
     lampAt: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, lampTone: { value: [0, 1, 2].map(() => new THREE.Color()) }
   }
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 drop;
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    // premultiplied: the small ones only add light, the big ones also stand in front of what is behind them
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec4 drop; attribute float large;
       uniform vec3 handAt, centre, headAt, swing, lampTone[3]; uniform vec4 lampAt[3];
       uniform float handK, headK, stilled, since, clock;
-      varying vec3 body, hot; varying vec2 q; varying float side, soft;
+      varying vec3 tone; varying vec4 bulbs; varying vec2 q, toward; varying float big, fall, seed, fade;
       void main() {
         float kind = fract(drop.x * 91.7 + drop.z * 47.3), w = drop.w;
-        // over half keep about the hand, one in seven hang under the lit lamps, the rest fill the street ahead
-        vec3 box = vec3(9., 4.4, 9.), mid = centre;
-        // (a little past the palm: centred on it, the ball takes in your own eye and fills the whole picture)
-        vec3 heart = handAt + normalize(handAt - cameraPosition) * .35;
-        if (kind < .55) { box = vec3(1.6, 1.6, 1.6); mid = heart; }
-        else if (kind < .7) {
-          int i = int((kind - .55) / .05);
-          box = vec3(3.6, 3.8, 3.6); mid = lampAt[i].xyz - vec3(0., 1.1, 0.);
+        big = large; seed = w;
+        // a little past the palm: centred on it, the ball takes in your own eye and fills the whole picture
+        vec3 away = normalize(handAt - cameraPosition);
+        vec3 heart = handAt + away * .3;
+        vec3 box = vec3(1.8), mid = heart;
+        if (large > .5) { box = vec3(1.3, .95, 1.); mid = handAt + away * .2; }
+        else if (kind > .93) { box = vec3(8., 4., 8.); mid = centre; }
+        else if (kind > .84) {
+          int i = int(min(2., (kind - .84) / .03));
+          box = vec3(3., 3., 3.); mid = lampAt[i].xyz - vec3(0., .9, 0.);
         }
         vec3 p = mod(drop.xyz * box - mid + box * .5, box) - box * .5 + mid;
-        // they tremble where they hang, and the whole field sways a little with the view, so near slides over far
-        p += swing + .0022 * vec3(sin(clock * 21. + w * 390.), sin(clock * 27. + drop.x * 500.), sin(clock * 17. + drop.y * 450.));
+        // they hang, and only tremble; a turn of the view leaves them a moment behind
+        p += swing + .0016 * vec3(sin(clock * 19. + w * 390.), sin(clock * 23. + drop.x * 500.), sin(clock * 15. + drop.y * 450.));
         // all of it falls at once, each a little after its own moment
         float t = max(0., since - fract(w * 31.3) * .09);
+        fall = smoothstep(0., .1, t);
         p += vec3(.16, -1., -.07) * (5. * t + 9. * t * t);
         float eye = distance(p, cameraPosition);
         vec3 see = (p - cameraPosition) / max(eye, .01);
 
         float d = distance(p, heart);
-        // a ball of lit water round the hand: hot inside, gone a metre out
-        float byHand = (3.6 + 2. * handK) / (1. + 34. * d * d) * (1. - smoothstep(.55, .8, d));
-        vec3 gold = mix(vec3(1., .54, .17), vec3(1., .28, .03), smoothstep(.12, .55, d)) * byHand;
-        vec3 light = gold, from = (handAt - p) * byHand;
+        float byHand = (4. + 2. * handK) / (1. + 13. * d * d) * (1. - smoothstep(.62, .9, d));
+        if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.4, .65, distance(p, mid)));
+        vec3 light = mix(vec3(1., .6, .22), vec3(1., .36, .07), smoothstep(.12, .55, d)) * byHand;
         for (int i = 0; i < 3; i++) {
-          vec3 to = lampAt[i].xyz - p; float far = length(to);
-          // water between the eye and a lamp throws its light on toward you
-          float through = pow(max(dot(see, to / max(far, .01)), 0.), 6.);
-          float k = lampAt[i].w * (1. + 1.8 * through) / (1. + .45 * far * far) * (1. - smoothstep(1.4, 2.8, far));
-          light += lampTone[i] * k;
-          from += to * k;
+          float far = distance(p, lampAt[i].xyz);
+          light += lampTone[i] * lampAt[i].w / (1. + .6 * far * far) * (1. - smoothstep(1.2, 2.4, far));
         }
         float h = distance(p, headAt), byHead = headK * 3.5 / (1. + 3. * h * h) * (1. - smoothstep(1.4, 2.4, h));
         light += vec3(1., .66, .34) * byHead;
-        from += (headAt - p) * byHead;
-        // the sky, barely: fine cold threads in the depth
-        light += vec3(.045, .065, .11) * (1. - smoothstep(3.5, 6.5, eye));
+        light += vec3(.05, .07, .12) * (1. - smoothstep(3., 5., eye));
 
-        float big = pow(fract(w * 7.31), 5.);
-        float each = fract(w * 3.7), size = .12 + .7 * each * each + 1.1 * big;
-        light *= size * stilled * exp(-since * 2.2) * smoothstep(.45, 1., eye) * step(.02, p.y);
-        float shine = max(light.r, light.b);
-        // close to the eye it is out of focus: wider, softer, no brighter
-        soft = 1. - smoothstep(.55, 1.5, eye);
-        float thin = .0011 + .0027 * big, r = max(thin, eye * .00095) * (1. + .5 * soft);
-        float tall = max(r * 2.4, .004 + .011 * fract(w * 13.7) + .009 * big) + 26. * min(t, .4) * .009;
-        light *= 1. - .45 * soft;
-        vec3 up = normalize(vec3(-.16, 1., .07));
-        vec3 across = normalize(cross(up, -see));
+        // what the drop shows of each lamp: a lens turns it over, so it sits on the far side from where it is
+        vec3 look = mat3(viewMatrix) * see;
+        for (int i = 0; i < 2; i++) {
+          vec3 l = mat3(viewMatrix) * normalize(lampAt[i].xyz - p);
+          vec2 at = -(l.xy - look.xy) * .55;
+          at *= min(1., .66 / max(length(at), .001));
+          if (lampAt[i].w <= 0.) at = vec2(9.);
+          if (i == 0) bulbs.xy = at; else bulbs.zw = at;
+        }
+        vec3 hand = mat3(viewMatrix) * normalize(handAt - p);
+        toward = hand.xy / max(length(hand.xy), .35);
+
+        float r, shine = max(light.r, max(light.g, light.b));
+        if (large > .5) {
+          r = .008 + .017 * fract(w * 7.31) * fract(w * 3.3);
+          fade = stilled * exp(-since * 2.2) * smoothstep(.38, .55, eye) * min(1., byHand * 1.6) * step(.02, p.y);
+          tone = vec3(.8) + .2 * light;
+        } else {
+          float each = fract(w * 3.7);
+          r = max(.002 + .004 * pow(fract(w * 7.31), 3.), eye * .0022);
+          fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * step(.02, p.y);
+          light *= fade * (.25 + .85 * each * each);
+          float roll = max(light.r, light.b) > 1. ? (1. + .3 * (1. - exp(1. - max(light.r, light.b)))) / max(light.r, light.b) : 1.;
+          tone = light * roll;
+          fade *= shine;
+        }
+        vec3 across = normalize(cross(vec3(0., 1., 0.), -see)), up = cross(-see, across);
+        vec3 lean = normalize(vec3(-.16, 1., .07));
+        up = normalize(mix(up, lean, fall));
+        float tall = r * 1.08 + fall * (.012 + .1 * min(t, .4)), wide = r * mix(1., .55, fall);
         q = position.xy * 2.;
-        side = dot(from, across) >= 0. ? 1. : -1.;
-        float roll = shine > 1. ? (1. + .25 * (1. - exp(1. - shine))) / shine : 1.; // never a white blot by the palm
-        body = light * roll;
-        hot = mix(body, vec3(max(body.r, body.g)), .35);
-        vec3 at = p + across * q.x * r + up * q.y * tall;
-        gl_Position = shine > .014 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
+        vec3 at = p + across * q.x * wide + up * q.y * tall;
+        gl_Position = fade > .014 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
       }`,
-    fragmentShader: `varying vec3 body, hot; varying vec2 q; varying float side, soft;
+    fragmentShader: `varying vec3 tone; varying vec4 bulbs; varying vec2 q, toward; varying float big, fall, seed, fade;
       void main() {
-        float x = q.x, y = q.y;
-        float across = max(0., 1. - x * x), ends = 1. - smoothstep(.45, 1., abs(y));
-        // clear water: a faint thread, fuller low down where the drop is, one small hot point in it
-        float clear = across * ends * mix(.48, .08, smoothstep(-.6, .7, y));
-        float a = x - .25 * side, b = y + .5;
-        float glint = exp(-a * a * 3.5 - b * b * 30.) * (1. - .7 * soft);
-        float back = exp(-(x + .3 * side) * (x + .3 * side) * 8. - (y - .34) * (y - .34) * 90.);
-        gl_FragColor = vec4(body * clear + hot * across * (1.8 * glint + .4 * back), 1.);
+        float rr = dot(q, q);
+        // falling: a streak with its weight low down
+        float streak = max(0., 1. - q.x * q.x) * (1. - smoothstep(.4, 1., abs(q.y))) * mix(.8, .15, smoothstep(-.7, .7, q.y));
+        if (rr >= 1. && fall <= 0.) discard;
+        float edge = 1. - smoothstep(.8, 1., rr);
+        vec2 l = toward;
+        float glint = exp(-dot(q - .5 * l, q - .5 * l) * 26.);
+        // the light the drop gathers comes out low on the side away from it, a bright crescent
+        float crescent = smoothstep(.22, .72, rr) * smoothstep(.05, .9, dot(q, normalize(vec2(-l.x, -l.y - 1.2))));
+        if (big < .5) {
+          vec3 drop = tone * edge * (.07 + .85 * crescent + 1.5 * glint + .16 * smoothstep(.45, .85, rr));
+          gl_FragColor = vec4(mix(drop, tone * streak, fall), 0.);
+          return;
+        }
+        // the street in it, upside down and bulged: cold sky below, dark houses hanging into it, wet stones above
+        vec2 v = q * (.75 + .45 * rr);
+        float house = floor((v.x + seed * 7.) * 4.5), hang = -.08 - .42 * fract(sin(house * 78.23 + seed * 5.) * 4375.5);
+        vec3 sky = mix(vec3(.3, .38, .52), vec3(.09, .12, .19), smoothstep(-.9, .1, v.y));
+        vec3 stones = vec3(.045, .032, .024) + vec3(.2, .11, .045) * smoothstep(.72, 1., sin(v.x * 23. + seed * 9.) * sin(v.y * 31.)) * step(.05, v.y);
+        float houses = max(smoothstep(hang - .03, hang + .03, v.y), 0.);
+        vec3 scene = mix(sky, vec3(.02, .022, .028), houses);
+        scene = mix(scene, stones, smoothstep(.02, .1, v.y));
+        // a lit window or two
+        vec2 cell = vec2((v.x + seed * 7.) * 9., v.y * 11.);
+        scene += vec3(1., .62, .24) * step(.83, fract(sin(dot(floor(cell), vec2(12.9, 4.1))) * 951.3)) * houses * step(v.y, .03)
+          * step(.3, fract(cell.x)) * step(.35, fract(cell.y));
+        vec2 a = v - bulbs.xy, b = v - bulbs.zw;
+        scene += vec3(1., .72, .36) * (1.5 * exp(-dot(a, a) * 90.) + .25 * exp(-dot(a, a) * 9.) + 1.2 * exp(-dot(b, b) * 110.) + .2 * exp(-dot(b, b) * 10.));
+        scene *= tone * (1. - .75 * smoothstep(.55, .95, rr));
+        vec3 warm = vec3(1., .5, .16);
+        vec3 light = warm * (.95 * crescent + .12 * smoothstep(.75, .9, rr)) + vec3(1., .84, .6) * (1.6 * glint
+          + .5 * exp(-dot(q + .42 * vec2(l.x, l.y - .9), q + .42 * vec2(l.x, l.y - .9)) * 60.));
+        float cover = edge * .9 * fade * (1. - fall);
+        gl_FragColor = vec4((scene + light) * cover + tone * warm * streak * fall * fade, cover);
       }`
   }))
   mesh.name = 'Held rain'
@@ -333,10 +374,10 @@ export function createImpact(scene) {
     Object.assign(material.uniforms, shellUniforms, { time: city.own, stilled, surge })
     material.vertexShader = LIT + 'uniform float stilled, surge; varying float flare;\n' + material.vertexShader
       .replace('vec3 velocity=', `flare=min(1.,flashed(p))*smoothstep(roof,roof+.33,y)*smoothstep(.3,1.,dist);
-        intensity=max(intensity,flare*(.25+1.3*rainSeed.w*rainSeed.w))*(1.+1.6*surge);
+        intensity=max(intensity,flare*(.25+1.3*rainSeed.w*rainSeed.w))*(1.+1.6*surge)*(1.-stilled);
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
-      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*(1.-.6*stilled)*(1.+1.8*surge)*position.y')
+      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*(1.+1.8*surge)*position.y')
     material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
       .replace('warmth),max(', 'warmth)+vec3(.95,.7,.42)*flare,max(')
     material.needsUpdate = true
@@ -521,10 +562,9 @@ export function createImpact(scene) {
         }
         clock += dt
         u.clock.value = clock
-        // left behind a moment when the view turns, and a slow sway of a few centimetres
+        // left behind a moment when the view turns
         lag.lerp(ahead, 1 - Math.exp(-dt / .35))
         u.swing.value.copy(lag).sub(ahead).multiplyScalar(.5).clampLength(0, .12)
-        u.swing.value.addScaledVector(across.setFromMatrixColumn(camera.matrixWorld, 0), .022 * Math.sin(clock * 1.15))
         u.centre.value.copy(camera.position).addScaledVector(ahead, 3)
         u.stilled.value = still ? stilled.value : 1
         u.since.value = still ? 0 : letGo

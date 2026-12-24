@@ -21,7 +21,7 @@ const PI = Math.PI;
 // (job: 'push' at the gate, 'lift' a child out of the water, 'haul' the bedding). Heads are their own: no hoods.
 export const FOLK = [
   {id:'gate', body:'striker_1', lod:'near', size:1, coat:'slate', head:'none', load:'none', job:'push', shade:.8,
-    flood:{at:[-.62, -2.98], yaw:PI, cue:'nervous', reach:{left:[-.82, 1.3, -3.69], right:[-.42, 1.34, -3.69]}},
+    flood:{at:[-.95, -3], yaw:PI, cue:'nervous', reach:{left:[-1.15, 1.3, -3.69], right:[-.75, 1.34, -3.69]}},
     open:{at:[-1.05, -2.9], yaw:PI - .3, cue:'nervous'},
     wedged:{at:[-1.05, -2.56], yaw:2.5, cue:'nervous'},
     calm:{at:[-.2, -2.7], yaw:PI / 2, cue:'listen', reach:{left:[.12, .86, -2.82], right:[.12, .86, -2.6]}}},
@@ -30,7 +30,7 @@ export const FOLK = [
     calm:{at:[.82, -2.7], yaw:-PI / 2, cue:'talk', reach:{left:[.48, .86, -2.58], right:[.48, .86, -2.84]}}},
   // the child is swung up out of the water onto her chest
   {id:'lifts', body:'townsfolk_6', lod:'near', size:1, coat:'bottle', head:'none', load:'none', job:'lift', shade:.85,
-    flood:{at:[.1, -2.6], yaw:.5, cue:'wait', rise:.3},
+    flood:{at:[.3, -1.9], yaw:-.9, cue:'wait', rise:.3},
     wedged:{at:[.45, -1.85], yaw:.5, cue:'wait', rise:.3},
     calm:{at:[-.75, -3.3], yaw:PI, cue:'wait'}},
   {id:'old', body:'striker_4', size:.9, bent:.32, coat:'brown', head:'none', load:'basket', shade:.4,
@@ -42,7 +42,7 @@ export const FOLK = [
     calm:{route:[[2.5, -.1, 9, PI], [2.3, -1.6, 0], [1.95, -1.95, 11, -2.2], [2.3, -1.6, 0]], speed:.5, cue:'wait'}},
   // hauling the bedding toward the stairs and back for more
   {id:'past', body:'townsfolk_5', lod:'near', size:1, bent:.14, coat:'navy', head:'none', load:'none', job:'haul', shade:.85,
-    flood:{route:[[-1.9, -1.2, 1.5], [-.4, -2.0, 1.2]], speed:.5, cue:'nervous'},
+    flood:{route:[[1.25, -2.65, 1.2], [1.6, -2.3, 1.5]], speed:.5, cue:'nervous'},
     calm:{route:[[2.42, 1.15, 8, -PI / 2], [2.42, 4.4, 6, PI]], speed:.6, cue:'wait'}},
   // seen at the edge: looking back over the market toward the water
   {id:'calls', body:'townsfolk_2', lod:'near', size:.99, coat:'teal', head:'none', load:'basket', shade:.45,
@@ -56,7 +56,7 @@ export const FOLK = [
 // Children are carried: `on` is who has them.
 export const CHILDREN = [
   {id:'handed', on:'lifts', body:'townsfolk_1', size:.5, coat:'tan', head:'none', load:'none', shade:.8,
-    flood:{seat:[0, 1.08, .36]}, calm:{seat:[.2, 1.02, .2]}},
+    flood:{seat:[0, 1.15, .34]}, calm:{seat:[.2, 1.02, .2]}},
 ];
 
 /** Scenes where the watchman has folded the gates back: nobody can push at them. */

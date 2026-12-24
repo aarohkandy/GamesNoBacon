@@ -9,7 +9,7 @@ import { LINES } from '../places.js'
 export const at = { place: 'orchid-row', stop: 0, deed: false }
 
 // The first stands 5 m off against the lit glasshouse, and looks at you between throws.
-const MEN = [[-32.15, 23.12], [-34.8, 19.3]]
+const MEN = [[-31.82, 23.11], [-34.8, 19.3]]
 // The street wall of the glasshouse (places-art/orchid-row.js): panes .7333 wide from z 16, 1.1 tall from y 1.15.
 const WALL = -37.11, WIDE = 11 / 15, TALL = 1.1
 const pane = (column, row) => ({ z: 16 + (column + .5) * WIDE, y: 1.15 + (row + .5) * TALL })

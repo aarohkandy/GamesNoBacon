@@ -211,7 +211,7 @@ float broken(vec2 p, float seed, float age, float px, out float line, out float 
   float thin = clamp(.014/px, .6, 1.);
   line = (1. - smoothstep(px*.25, px*1.05, near_))*(.3 + .9*glint*glint)*(1. - .35*smoothstep(.35, .7, r))*thin;
   // the broken edge itself catches in places only: no line goes all the way round
-  line += (1. - smoothstep(px*.25, px*1.1, abs(r - open)))*smoothstep(.55, .85, noise(vec2(turn*9., seed)))*.8;
+  line += (1. - smoothstep(px*.25, px*1.1, abs(r - open)))*smoothstep(.62, .9, noise(vec2(turn*9., seed)))*.6;
   line *= step(r, age*4.);
   return 1. - smoothstep(open - px*.7, open + px*.7, r);
 }
@@ -319,11 +319,23 @@ void main(){
       float line, facet;
       float open = broken(p, id.x*7.13 + id.y*3.7, s.w, px, line, facet);
       vec3 shard = colour*(.2 + 1.3*facet*facet) + vec3(.07, .17, .14)*smoothstep(.75, 1., facet)*light;
-      vec3 inside = vec3(.0006, .0018, .0016) + fire*.1;
+      // through the hole there is no fog on anything: the house itself, clear and warm, its leaves sharp at
+      // their own depth, sliding past the frame as you move
+      vec3 deeper = world + view*(.75/max(abs(view.x), .25));
+      vec4 bed = texture2D(garden, onHouse(deeper), -1.5);
+      vec3 back_ = world + view*(1.9/max(abs(view.x), .25));
+      float farLeaf = texture2D(garden, onHouse(back_) + vec2(.21, .04), -1.).r;
+      vec3 inside = mix(vec3(.03, .17, .09), vec3(.3, .42, .13), clamp(light - .25, 0., 1.))*(.35 + .5*min(light, 1.5));
+      inside *= 1. - .6*smoothstep(.1, .6, farLeaf);
+      inside = mix(inside, vec3(.006, .02, .009)*(.5 + light), smoothstep(.15, .55, bed.g));
+      inside = mix(inside, vec3(.55, .1, .22)*(.3 + .4*light), smoothstep(.1, .35, bed.b)*.8);
+      inside += fire*.55;
+      // the glass has thickness and the bars stand in front: shade under the top of the opening
+      inside *= .45 + .55*smoothstep(0., .2, min(1.1 - p.y, min(p.x, .7333 - p.x) + .08));
       colour = mix(shard, inside, open);
-      colour += vec3(.55, 1., .85)*line*(.3 + .5*min(light, 1.4))*(1. - open);
+      colour += vec3(.55, 1., .85)*line*(.16 + .3*min(light, 1.4))*(1. - open);
       colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line*(1. - open));
-      solid = mix(solid, .96, max(open, min(line, 1.)));
+      solid = mix(solid, 1., max(open, min(line, 1.)));
     }
   }
   gl_FragColor = vec4(colour, mix(solid, solid*.8, side));

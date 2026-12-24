@@ -368,7 +368,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   // Wet and dark until your light comes near or a throw runs over them; then each one glows, and stays.
   const feet = { value: new T.Vector2(0, 999) }
   const river = (() => {
-    const base = new T.SphereGeometry(1, 8, 6), bp = base.attributes.position, bi = base.index.array, V = bp.count
+    const base = new T.SphereGeometry(1, 11, 9), bp = base.attributes.position, bi = base.index.array, V = bp.count
     const position = [], normal = [], uv = [], colour = [], home = [], index = [], fruit = []
     const c = new T.Color(), v = new T.Vector3(), turn = new T.Euler()
     const put = (x, y, z, r0) => {
@@ -383,16 +383,34 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       // Its own glow when lit: a quarter more or less than the next.
       const gain = .875 + .25*rand()
       turn.set(rand()*3, rand()*6, 0)
-      const squat = .86 + rand()*.1
+      // No two the same shape: flat or tall, a shoulder here, a slack side there, the hollow round the stalk.
+      const squat = .76 + rand()*.22, a1 = rand()*7, a2 = rand()*7, lump = .04 + rand()*.07, neck = rand() < .2 ? .14 : -.13
+      const slack = rand() < .25 ? .2 : .05
       for (let i = 0; i < V; i++) {
-        v.fromBufferAttribute(bp, i).applyEuler(turn)
-        position.push(x + v.x*r, y + v.y*r*squat, z + v.z*r)
+        v.fromBufferAttribute(bp, i)
+        const up = v.y, round = 1 + lump*Math.sin(v.x*2.7 + a1)*Math.sin(v.z*3.1 + v.y*2 + a2) + .025*Math.sin(v.x*7 + v.z*6 + a2)*(1 - up*up)
+        const k = round*(1 + neck*Math.max(0, up)**7)
+        v.multiplyScalar(k)
+        v.y *= squat
+        // soft where it has rested
+        v.y += slack*Math.max(0, -v.y - .5)
+        v.applyEuler(turn)
+        position.push(x + v.x*r, y + v.y*r, z + v.z*r)
+        v.normalize()
         normal.push(v.x, v.y, v.z)
         uv.push(base.attributes.uv.getX(i), base.attributes.uv.getY(i))
-        colour.push(c.r, c.g, c.b)
+        // the stalk: a small dry green-brown button, and the peel puckered paler round it
+        if (up > .985) colour.push(.05, .075, .012)
+        else if (up > .88) colour.push(c.r*.78, c.g*.95, c.b)
+        else colour.push(c.r, c.g, c.b)
         home.push(x, z)
       }
       for (const i of bi) index.push(from + i)
+      // Whatever shape it came out, it rests on its underside: nothing floats.
+      let low = Infinity
+      for (let k = from*3 + 1; k < position.length; k += 3) low = Math.min(low, position[k])
+      const drop = low - (y - r0*.86 - (r - r0)*.9)
+      if (drop > 0) { for (let k = from*3 + 1; k < position.length; k += 3) position[k] -= drop; y -= drop }
       // The stretch nearest the barrow is awake from the start: the first thing to look at.
       const awake = Math.hypot(x - 21.2, z - 8.6) < 1.55 ? 1 : 0
       fruit.push({ x, y, z, r, gain, awake, glow: awake, shown: -1 })
@@ -453,7 +471,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     g.setIndex(index)
     const peel = noise(128, 128, () => 226 + 29*rand() - (rand() < .08 ? 30 : 0))
     peel.repeat.set(3, 2)
-    const material = painted(.42, peel)
+    const material = painted(.56, peel)
     const before = material.onBeforeCompile, key = material.customProgramCacheKey()
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer)
@@ -483,6 +501,22 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     keep.push(whole)
     whole.frustumCulled = false
     whole.name = 'tangerines'
+
+    // Weight: each one that lies on the stones or on a stall has its own dark under it.
+    {
+      const soles = pile()
+      for (const f of fruit) {
+        const ground = f.y < .1, stallTop = Math.abs(f.y - .93) < .035
+        if (!ground && !stallTop) continue
+        soles.put(new T.PlaneGeometry(f.r*3.5, f.r*3.5).rotateX(-Math.PI/2).translate(f.x, ground ? .016 + Math.abs(f.x*7.3 % 1)*.002 : f.y - f.r*.8, f.z), 0x000000)
+      }
+      const under = card({ at: [0, 0, 0], colour: 0x000000, alpha: .82 })
+      under.geometry.dispose()
+      under.geometry = soles.done()
+      under.frustumCulled = false
+      under.renderOrder = -1
+      stall.add(under)
+    }
 
     // The light woken fruit gives the stones, pooled by where it lies.
     const cells = new Map()

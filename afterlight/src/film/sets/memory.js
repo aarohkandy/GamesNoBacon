@@ -17,6 +17,8 @@ const PI = Math.PI;
 // paper boat, as the wheel goes. Road, fronts and her window stand this far from where they used to.
 const DEEP = -1.7, SILL = .95, TOWN = [-2.7, 3.62, 6], ROAD = -6.4 + TOWN[1];
 const streetAt = p => DEEP + (SILL - DEEP) * p; // the street water's height
+const FLICKER = 1.1; // seconds a lamp takes to die once the water is at it
+const ROOM = { w: 1.5, h: 1.9, d: .55 }; // what is behind her window
 // its three lamps: x, z, and the height of the bulb, which is where the water puts it out (p .5, .67, .92). They go
 // out from the far side of the street in toward her window, and all stand clear of the wheel's rim (acts.js).
 const LAMPS = [[8.05, -9, streetAt(.5)], [7.6, -10.6, streetAt(.67)], [5.9, -9.4, streetAt(.92)]];
@@ -171,7 +173,7 @@ export default async function memory(kit) {
     const light = new T.PointLight(0xffb266, 17, 10, 2);
     light.position.set(x - .1, y + .1, z - .45);
     outside.add(bulb, light);
-    return { x, y, z, skin, light, died: null, lit: 1 };
+    return { x, y, z, skin, light, died: null, dark: false };
   });
   if (STREET) {
     wall.build(group, { shadows: false });
@@ -182,23 +184,22 @@ export default async function memory(kit) {
   // the window with the paper boat: hers
   const home = new T.Group();
   home.position.set(10.7, -1.5, -19.3);
-  if (STREET) { home.position.set(8.9, -1.5, -19.2); home.scale.setScalar(1.5); }
-  const roomGlass = kit.own(new T.MeshBasicMaterial({ color: new T.Color(.012, .016, .022), map: STREET ? kit.own(nightRoom()) : null }));
-  const pane = new T.Mesh(kit.own(new T.PlaneGeometry(1.2, 1.5)), roomGlass);
-  const paperBoat = L.createBatch(kit), folded = STREET ? 'shade' : 'paper';
-  if (STREET) kit.std('shade', { color: 0x5a5244, roughness: .95, side: T.DoubleSide });
-  const by = STREET ? -.57 : -.45; // STREET: it stands on the sill, and no glazing bar behind it
-  paperBoat.add(folded, new T.CylinderGeometry(...(STREET ? [.52, .24, .26] : [.34, .2, .2]), 4, 1).scale(1, 1, .35), { p: [0, by, .08] });
-  paperBoat.add(folded, new T.ConeGeometry(...(STREET ? [.21, .42] : [.17, .38]), 4).scale(1, 1, .25), { p: [0, by + (STREET ? .34 : .28), .08] });
-  paperBoat.add('timber', box(1.34, .08, .1), { p: [0, -.78, .06] });
-  paperBoat.add('timber', box(1.34, .08, .1), { p: [0, .78, .06] });
-  for (const x of STREET ? [-.63, .63] : [-.63, 0, .63]) paperBoat.add('timber', box(.05, 1.56, .06), { p: [x, 0, x ? .06 : -.01] });
-  if (STREET) { // a stone sill and lintel: a window of a house, not a lit card
-    paperBoat.add('stone', box(1.56, .14, .24), { p: [0, -.86, .08], tint: 0x9aa09a });
-    paperBoat.add('stone', box(1.5, .17, .18), { p: [0, .9, .05], tint: 0x7d827e });
+  const room = STREET ? herRoom(kit) : null;
+  const roomGlass = kit.own(new T.MeshBasicMaterial({ color: new T.Color(.012, .016, .022) }));
+  const paperBoat = L.createBatch(kit);
+  if (room) {
+    // the water stops just under its sill
+    home.position.set(8.9, SILL + .07 + ROOM.h / 2 - TOWN[1], -18.65);
+    home.add(room.group);
+  } else {
+    home.add(new T.Mesh(kit.own(new T.PlaneGeometry(1.2, 1.5)), roomGlass));
+    paperBoat.add('paper', new T.CylinderGeometry(.34, .2, .2, 4, 1).scale(1, 1, .35), { p: [0, -.45, .08] });
+    paperBoat.add('paper', new T.ConeGeometry(.17, .38, 4).scale(1, 1, .25), { p: [0, -.17, .08] });
+    paperBoat.add('timber', box(1.34, .08, .1), { p: [0, -.78, .06] });
+    paperBoat.add('timber', box(1.34, .08, .1), { p: [0, .78, .06] });
+    for (const x of [-.63, 0, .63]) paperBoat.add('timber', box(.05, 1.56, .06), { p: [x, 0, x ? .06 : -.01] });
+    paperBoat.build(home);
   }
-  paperBoat.build(home);
-  home.add(pane);
   town.add(home);
   const hers = home.position.clone().add(town.position);
   // STREET: the black water in it
@@ -325,9 +326,9 @@ export default async function memory(kit) {
   };
   /** her window over the street: a night light, and full once the bell wakes it */
   const lightHome = on => {
-    const k = STREET ? Math.max(.08, on * 1.45) : on; // STREET: a weak night light, and then the whole room
-    roomGlass.color.setRGB(.012 + 1.6 * k, .016 + .9 * k, .022 + .4 * k);
-    street?.material.uniforms.winCol.value.copy(roomGlass.color).multiplyScalar(k > .5 ? .9 : 1.1);
+    if (!room) return void roomGlass.color.setRGB(.012 + 1.6 * on, .016 + .9 * on, .022 + .4 * on);
+    room.light(on); // a child's night lamp, and then the whole room
+    street.material.uniforms.winCol.value.setRGB(.17 + 1.9 * on, .1 + 1.08 * on, .06 + .48 * on);
   };
   return {
     group, fog, time, practicals,
@@ -337,11 +338,15 @@ export default async function memory(kit) {
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
     /** STREET: {p: how far the water has come, lamps: how many of the three are out} */
-    street: () => STREET ? { p: turned, lamps: LAMPS.filter(l => streetAt(turned) >= l[2] - .02).length } : null,
+    street: () => STREET ? { p: turned, lamps: lamps.filter(l => l.dark).length } : null,
     /** STREET: a new line of the script; the water is back down before the wheel, and stays where it got to after */
     calm(line) {
       if (!STREET) return;
-      if (line < 4) { turned = 0; woken = false; }
+      if (line < 4) {
+        turned = 0;
+        woken = false;
+        for (const lamp of lamps) Object.assign(lamp, { died: null, dark: false });
+      }
       sink(line < 3 ? -4.6 : 0);
       this.anchors.street.p[1] = anchorY + outside.position.y;
     },
@@ -380,17 +385,18 @@ export default async function memory(kit) {
       if (!street) return;
       // as the water comes the gate room sinks into the dark, and the eye goes out to the street
       const dim = 1 - .6 * Math.min(1, turned * 4);
-      gateLight.intensity = 1.6 * dim;
+      gateLight.intensity = outside.position.y ? 1.6 : 0; // over the street there is no cold pool from nowhere
       spill.intensity = 11 * (.45 + .55 * dim);
       shaftMaterial.uniforms.strength.value = .13 * dim;
       const y = streetAt(turned);
       street.position.y = y + .012 * Math.sin(t * 1.3);
+      room.sway(t);
       lamps.forEach((lamp, i) => {
-        const under = y >= lamp.y - .02;
-        lamp.died = under ? lamp.died ?? t : null;
-        const age = under ? t - lamp.died : 0;
-        // it spits twice and is gone
-        const k = !under ? 1 : age > .7 ? 0 : (Math.sin(age * 38) > .25 ? .75 : .06) * (1 - age / .7);
+        const reached = y >= lamp.y - .14; // the water is at its globe
+        lamp.died = reached ? lamp.died ?? t : null;
+        const age = reached ? t - lamp.died : 0;
+        lamp.dark = age >= FLICKER;
+        const k = !reached ? 1 : lamp.dark ? 0 : (Math.sin(age * 31) + Math.sin(age * 73) > .2 ? .9 : .07) * (1 - .6 * age / FLICKER);
         lamp.light.intensity = 17 * k;
         lamp.skin.color.copy(glow).multiplyScalar(k).addScalar(.004);
         street.material.uniforms.lampCol.value[i].set(1, .55, .2).multiplyScalar(k);
@@ -412,17 +418,96 @@ export default async function memory(kit) {
   };
 }
 
-// A room with one small lamp left burning low for two children.
+// Behind her window, at a child's size: a paper boat on the sill, a lamp left burning low, a bear, and a curtain
+// that moves in the draught. All of it is drawn with its own light: light(0) is the night, light(1) the room woken.
+function herRoom(kit) {
+  const { w, h, d } = ROOM, floor = -h / 2, group = new T.Group(), shades = [];
+  const paint = (night, full, extra = {}) => {
+    const material = kit.own(new T.MeshBasicMaterial({ fog: false, ...extra }));
+    shades.push([material, new T.Color(...night), new T.Color(...full)]);
+    return material;
+  };
+  const put = (geometry, material, x, y, z) => {
+    const mesh = new T.Mesh(kit.own(geometry), material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  const map = kit.own(nightRoom());
+  put(new T.PlaneGeometry(w, h), paint([.3, .17, .085], [1.6, .97, .47], { map }), 0, 0, -d);
+  const side = paint([.04, .022, .012], [.55, .3, .13]);
+  put(new T.PlaneGeometry(d, h).rotateY(PI / 2), side, -w / 2, 0, -d / 2);
+  put(new T.PlaneGeometry(d, h).rotateY(-PI / 2), side, w / 2, 0, -d / 2);
+  put(new T.PlaneGeometry(w, d).rotateX(PI / 2), paint([.022, .012, .007], [.35, .2, .09]), 0, h / 2, -d / 2);
+  put(new T.PlaneGeometry(w, d).rotateX(-PI / 2), paint([.09, .05, .025], [.8, .46, .2]), 0, floor + .003, -d / 2);
+  // the lamp on a little table at the back
+  const wood = paint([.012, .007, .004], [.26, .14, .065]);
+  put(box(.34, .34, .26), wood, .56, floor + .17, -.35);
+  put(cyl(.05, .075, .05, 16), wood, .56, floor + .365, -.35);
+  put(cyl(.014, .014, .18, 8), wood, .56, floor + .47, -.35);
+  put(new T.CylinderGeometry(.1, .18, .22, 24, 1, true), paint([1.25, .66, .24], [1.9, 1.2, .55], { side: T.DoubleSide }), .52, floor + .64, -.35);
+  // the bear
+  const fur = paint([.02, .01, .006], [.24, .115, .05]), bear = [-.37, floor, -.2];
+  const lump = (r, x, y, z, s = [1, 1, 1]) => put(new T.SphereGeometry(r, 16, 12).scale(...s), fur, bear[0] + x, bear[1] + y, bear[2] + z);
+  lump(.11, 0, .13, 0, [1, 1.15, .9]);
+  lump(.088, 0, .32, .01);
+  for (const x of [-.07, .07]) {
+    lump(.036, x, .4, 0);
+    lump(.045, x, .045, .1, [1, 1, 1.7]);
+    lump(.04, x * 1.6, .17, .05, [1, 1.6, 1]);
+  }
+  // the paper boat, folded as children fold them: a shallow hull with pointed ends and one peak
+  const folded = points => new T.ExtrudeGeometry(new T.Shape(points.map(([x, y]) => new T.Vector2(x, y))), { depth: .06, bevelEnabled: false });
+  // (pale in the dim room, and a sharp dark shape once the room is bright behind it)
+  put(folded([[-.19, 0], [.19, 0], [.34, .15], [-.34, .15]]), paint([.45, .34, .24], [.022, .012, .007]), .03, floor + .016, -.08);
+  put(folded([[-.14, .15], [0, .15], [0, .42]]), paint([.6, .46, .33], [.065, .036, .02]), .03, floor + .016, -.075);
+  put(folded([[0, .15], [.14, .15], [0, .42]]), paint([.33, .24, .16], [.02, .011, .006]), .03, floor + .016, -.075);
+  // the curtain, drawn half back on the left
+  const cloth = new T.PlaneGeometry(1, 1, 16, 20), at = cloth.attributes.position, shade = [], rest = [];
+  for (let i = 0; i < at.count; i++) {
+    const u = at.getX(i) + .5, v = at.getY(i) + .5, lit = .45 + .55 * Math.max(0, Math.sin(u * 19 + 1.2 + v * .8));
+    rest.push([u, v]);
+    shade.push(lit, lit, lit);
+  }
+  cloth.setAttribute('color', new T.Float32BufferAttribute(shade, 3));
+  const drape = put(cloth, paint([.11, .028, .018], [.7, .17, .085], { vertexColors: true, side: T.DoubleSide }), 0, 0, -.1);
+  drape.frustumCulled = false;
+  const sway = t => {
+    rest.forEach(([u, v], i) => {
+      const loose = u * u * (1 - .85 * v), gust = Math.sin(t * .9) + .6 * Math.sin(t * 2.3 + v * 3);
+      at.setXYZ(i,
+        -w / 2 + u * (.2 + .13 * (1 - v) * (1 - v)) + loose * .07 * gust,
+        floor + .02 + v * (h - .02),
+        .022 * Math.sin(u * 19 + v * .8) + loose * .06 * Math.sin(t * 1.4 + v * 5));
+    });
+    at.needsUpdate = true;
+  };
+  sway(0);
+  // the window's own frame and its stone, deep enough to stand proud of the house front
+  const frame = L.createBatch(kit);
+  for (const y of [floor - .014, -floor]) frame.add('timber', box(w + .06, .05, .06), { p: [0, y, 0] });
+  for (const x of [-w / 2, w / 2]) frame.add('timber', box(.055, h, .06), { p: [x, 0, 0] });
+  frame.add('timber', box(w, .035, .04), { p: [0, .46, 0] });
+  for (const x of [-w / 2 - .07, w / 2 + .07]) frame.add('stone', box(.13, h + .2, d + .08), { p: [x, 0, -d / 2], tint: 0x8a8e88 });
+  frame.add('stone', box(w + .38, .17, d + .14), { p: [0, h / 2 + .09, -d / 2 + .02], tint: 0x7d827e });
+  frame.add('stone', box(w + .38, .14, d + .2), { p: [0, floor - .071, -d / 2 + .06], tint: 0x9aa09a });
+  frame.build(group);
+  const light = on => { for (const [material, night, full] of shades) material.color.lerpColors(night, full, on); };
+  light(0);
+  return { group, light, sway };
+}
+
+// the back wall of it: warmest round the lamp, falling away into the corners
 function nightRoom() {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 160;
   const g = c.getContext('2d');
-  const lamp = g.createRadialGradient(36, 118, 2, 56, 96, 130);
-  lamp.addColorStop(0, '#ffffff'); lamp.addColorStop(.22, '#e8c9a0'); lamp.addColorStop(.6, '#8a6a52'); lamp.addColorStop(1, '#3a2c28');
+  const lamp = g.createRadialGradient(76, 128, 2, 72, 104, 136);
+  lamp.addColorStop(0, '#ffffff'); lamp.addColorStop(.25, '#e8c9a0'); lamp.addColorStop(.62, '#8a6a52'); lamp.addColorStop(1, '#3a2c28');
   g.fillStyle = lamp; g.fillRect(0, 0, 128, 160);
-  g.fillStyle = 'rgba(20,10,6,.6)'; // a curtain drawn half back
-  g.beginPath(); g.moveTo(128, 0); g.lineTo(82, 0); g.quadraticCurveTo(108, 70, 96, 160); g.lineTo(128, 160); g.fill();
+  g.fillStyle = 'rgba(30,16,10,.35)'; // a picture on the wall, and a shelf
+  g.fillRect(34, 46, 26, 32); g.fillRect(70, 40, 46, 4); g.fillRect(78, 26, 8, 14); g.fillRect(94, 30, 14, 10);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;
@@ -437,7 +522,7 @@ function streetWater(kit, { time, fog, lamps, window }) {
       wetTime: time, fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       lampPos: { value: lamps.map(l => new T.Vector3(l.x, l.y, l.z)) },
       lampCol: { value: lamps.map(() => new T.Vector3(1, .55, .2)) },
-      winPos: { value: window.clone() }, winHalf: { value: new T.Vector2(.9, 1.12) }, winCol: { value: new T.Color(.3, .18, .09) },
+      winPos: { value: window.clone() }, winHalf: { value: new T.Vector2(ROOM.w / 2, ROOM.h / 2) }, winCol: { value: new T.Color(.3, .18, .09) },
     },
     vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(wPos,1.); }`,
     fragmentShader: `

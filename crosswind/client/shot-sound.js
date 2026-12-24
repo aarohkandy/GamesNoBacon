@@ -6,11 +6,11 @@ import { boxes } from '../shared/arena.js'
 
 // crack, thump, how low the thump sits (1 is the pistol's), tail
 const GUNS = {
-  pulse: { crack: .55, thump: .42, weight: 1.12, tail: .5 },
-  gust: { crack: .46, thump: .38, weight: 1.04, tail: .34 },
-  vector: { crack: .62, thump: .46, weight: .94, tail: .52 },
-  prism: { crack: .75, thump: .66, weight: .76, tail: .75 },
-  coach: { crack: .62, thump: .72, weight: .7, tail: .68 }
+  pulse: { crack: .8, thump: .42, weight: 1.12, tail: .5 },
+  gust: { crack: .66, thump: .38, weight: 1.04, tail: .34 },
+  vector: { crack: .86, thump: .46, weight: .94, tail: .52 },
+  prism: { crack: 1, thump: .66, weight: .76, tail: .75 },
+  coach: { crack: .82, thump: .72, weight: .7, tail: .68 }
 }
 const SPEED = 343
 // Eight ways round the compass, and how many taps of the street are kept ringing.
@@ -69,13 +69,14 @@ function noise(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2147483648) - 1
 }
 
-const crack = (ctx, seed) => make(ctx, 'crack', .09, (data, rate) => {
+// The split second that says "gun": a few milliseconds of bright noise and a short rasp after it.
+const crack = (ctx, seed) => make(ctx, 'crack', .12, (data, rate) => {
   const random = noise(seed)
   let before = 0
   for (let i = 0; i < data.length; i++) {
     const t = i / rate, n = random()
-    const edge = Math.min(1, t / .00025) * (Math.exp(-t / .0035) + .22 * Math.exp(-t / .022))
-    data[i] = Math.tanh((n - before * .75) * edge * 2.2) * .9
+    const edge = Math.min(1, t / .00025) * (Math.exp(-t / .0055) + .3 * Math.exp(-t / .028))
+    data[i] = Math.tanh((n - before * .6) * edge * 2.6) * .95 * Math.min(1, (.12 - t) / .02)
     before = n
   }
 })

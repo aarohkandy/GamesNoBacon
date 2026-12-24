@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { box, cyl, canvasTexture } from './lib.js';
 
-export const AT = new T.Vector3(-.03, .781, -.545); // on the desk (tower.js DESK), at its near edge
+export const AT = new T.Vector3(-.27, .781, -.545); // on the desk (tower.js DESK), near edge, left of the line's telephone
 const TILT = -.52, FACE = new T.Vector3(0, .028, .02), PI = Math.PI;
 
 const plate = text => canvasTexture(512, 124, (g, w, h) => {
@@ -84,7 +84,7 @@ export function createBoard(labels) {
   for (const z of [.018, .028, .038, .048]) add(plug, new T.TorusGeometry(.0158, .0022, 6, 22), brass, 0, 0, z);
   add(plug, cyl(.007, .0135, .02, 14), grip, 0, 0, .069, -PI / 2);
 
-  const grommet = new T.Vector3(.235, .018, .057);
+  const grommet = new T.Vector3(-.235, .018, .057);
   add(group, new T.TorusGeometry(.0105, .0036, 8, 18), brass, grommet.x, grommet.y, .056);
   const map = keep(weave());
   const cloth = std({map, roughness:.92});
@@ -96,7 +96,7 @@ export function createBoard(labels) {
   const sheet = add(face, new T.PlaneGeometry(3, 1.6), std({side:T.DoubleSide}), 0, .08, .055);
   sheet.visible = false;
 
-  const rest = {p:new T.Vector3(.345, .017, .052), q:new T.Quaternion().setFromEuler(new T.Euler(0, 1.25, 0))};
+  const rest = {p:new T.Vector3(-.345, .017, .052), q:new T.Quaternion().setFromEuler(new T.Euler(0, -1.25, 0))};
   const seat = i => ({p:new T.Vector3(xs[i], .09, .03).applyQuaternion(face.quaternion).add(face.position), q:face.quaternion});
   let goal = rest, moved = true, snap = false;
   plug.position.copy(rest.p);

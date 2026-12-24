@@ -343,13 +343,19 @@ export function createActs({camera, lens, motion}) {
     if (act.story) set.hand.root.visible = since(act.story) < .5;
   }
 
-  // The gate wheel's cameras, from the hub: the close one, and (`street`, moments.js) from behind and above it:
-  // the wheel and four hands large at the bottom of the frame (2.39 wide), the street in the window above them.
+  // The gate wheel's cameras, from the hub: the close one, and (`street`, moments.js) from behind and above it: the
+  // wheel low at the left of centre, the window on the street over two thirds of the picture (2.39 wide).
   const CLOSE = {p:new T.Vector3(.25, .22, 1.15), at:new T.Vector3(0, -.02, 0), fov:37};
-  const RIM = {p:new T.Vector3(-1.2, .95, 2.8), at:new T.Vector3(2.2, .27, -3.8), fov:20};
-  // Behind the wheel, per hand of set.wheelHands (hers 0 1, the other woman's 2 3): [angle on the rim, elbow right
-  // of the hand, elbow height] in screen units. They take turns along the top, every elbow below the frame.
-  const ON_RIM = [[.75, .35, -2.4], [1.95, -.2, -2.4], [1.2, -.35, -2.2], [2.4, -.5, -2.1]];
+  const RIM = {p:new T.Vector3(-1, .75, 2.5), at:new T.Vector3(1.88, .08, -3.8), fov:16.4};
+  // Over the street, per hand of set.wheelHands (hers 0 1, the other's 2 3): close, behind the wheel, and (hers only)
+  // high on the rim with the arms straight down for the water to close over, each as [angle on the rim, elbow right of the hand, elbow height] in screen units. Hers come up from below, one each side,
+  // so they read as the player's own; the other's one comes in from the left edge (height counted from the hand) and
+  // the second stays out of it.
+  const OVER = [
+    [[-.25, .5, -2.4], [.7, .35, -2.4], [.35, .45, -2.4]],
+    [[Math.PI + .25, -.5, -2.4], [1.85, -.3, -2.4], [Math.PI - .5, -.45, -2.4]],
+    [[Math.PI - .45, -1.2, .2], [2.52, -1.2, -.15]],
+  ];
   const near0 = new T.PerspectiveCamera(), goal = new T.Vector3(), elbow = [0, 0];
   /** The gate wheel, from her side: it goes while two pull, and then there is only one. */
   function gate(set) {
@@ -391,19 +397,18 @@ export function createActs({camera, lens, motion}) {
     const ride = street ? (turn < .75 ? turn / .75 : 1 - smooth((turn - .75) / .25)) * .4 - .2 : ((q * 2.4) % .5) - .25;
     const shake = act.lost && act.down ? Math.sin(act.age * 57) * .006 : 0;
     for (const [i, hand] of (set.wheelHands ?? []).entries()) {
-      const slack = hand.far ? gone : 0;
-      hand.root.visible = slack < 1;
+      const slack = hand.far ? gone : 0, place = street ? OVER[i] : null;
+      hand.root.visible = slack < 1 && (!street || Boolean(place) && !(act.free && hand.far));
       if (!hand.root.visible) continue;
-      const [rim, rx, ry] = ON_RIM[i];
+      const to = (n) => act.free ? place[2][n] : T.MathUtils.lerp(place[0][n], place[1][n], over);
       // over the street a hand that lets go drops out of the bottom of the picture, never up across the window
-      const a = T.MathUtils.lerp(hand.at, rim, over * over) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
+      const a = (place ? to(0) : hand.at) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
       mine.set(hub.x + Math.cos(a) * r + shake - slack * .2 * over, hub.y + Math.sin(a) * r - slack * T.MathUtils.lerp(.28, .6, over), hub.z + .05);
       let from = hand.from;
       if (street) {
         ndc.copy(mine).project(cam);
-        const swing = over ** .25; // the elbow drops ahead of the camera, or the sleeve stops short on the way back
-        elbow[0] = T.MathUtils.lerp(hand.from[0], ndc.x + rx, swing);
-        elbow[1] = T.MathUtils.lerp(hand.from[1], ry, swing);
+        elbow[0] = ndc.x + to(1);
+        elbow[1] = (hand.far ? ndc.y : 0) + to(2);
         from = elbow;
         // a left hand is measured through its mirror as that stands: it has to stand nowhere, or the hand goes astray
         hand.glass?.matrix.identity();

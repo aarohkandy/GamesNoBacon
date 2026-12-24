@@ -214,11 +214,15 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   // ---- The candles, the shoes and the flowers on the wet stones. ----
   // Wax, wicks, shoes and stems: one mesh of this place's own, lit by the baked lamps like the street.
   const pieces = []
-  function small(geometry, tint) {
+  // glow [foot, top, strength]: wax and glass lit from inside by their own flame, brightest at the top
+  function small(geometry, tint, glow) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry, c = new T.Color(tint)
     const colour = new Float32Array(g.attributes.position.count*3)
     for (let i = 0; i < colour.length; i += 3) c.toArray(colour, i)
     g.setAttribute('color', new T.BufferAttribute(colour, 3))
+    const at = g.attributes.position, wick = new Float32Array(at.count)
+    if (glow) for (let i = 0; i < at.count; i++) wick[i] = glow[2]*Math.max(0, Math.min(1, (at.getY(i) - glow[0])/(glow[1] - glow[0])))**2
+    g.setAttribute('wick', new T.BufferAttribute(wick, 1))
     pieces.push(g)
   }
   const flames = []
@@ -228,19 +232,22 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     && x < 19.05 && z > -31.8 && x > 8.6
   const WAX = [0xd8ceb6, 0xe8e0cc, 0xc8b894, 0xb8463a, 0xa8907a, 0xdcd4c4]
   const flame = (x, y, z, size = 1) => flames.push({ x, y, z, size, seed: rand(), flat: 0, order: Math.hypot(x - face, z - mid) })
+  const seedAt = (x, z) => { const q = Math.sin(x*91.7 + z*47.3)*4375.85; return q - Math.floor(q) }
   function candle(x, z, y = 0, scale = 1) {
     const kind = rand()
     if (kind < .16) {
       // A glass jar with the flame down inside it.
       const r = (.042 + rand()*.018)*scale, h = (.09 + rand()*.05)*scale, red = rand() < .6
-      small(new T.CylinderGeometry(r*1.08, r, h, 10, 1, true).translate(x, y + h/2, z), red ? 0x8a2a1a : 0xa8701a)
+      small(new T.CylinderGeometry(r*1.08, r, h, 10, 1, true).translate(x, y + h/2, z), red ? 0x8a2a1a : 0xa8701a, [y - h*.5, y + h*.8, 1.5])
       small(new T.TorusGeometry(r*1.08, .006, 4, 10).rotateX(Math.PI/2).translate(x, y + h, z), 0x8a8070)
       small(new T.CylinderGeometry(r*.8, r*.8, h*.35, 8).translate(x, y + h*.18, z), 0xd8ceb6)
       flame(x, y + h*.75, z, .75*scale)
       return
     }
     const r = (kind > .93 ? .05 : .016 + rand()*.022)*scale, h = (.05 + rand()*rand()*.26)*scale
-    small(new T.CylinderGeometry(r*.92, r*1.05, h, 8).translate(x, y + h/2, z), pick(WAX))
+    // burnt down unevenly and leaning a little
+    const lean = (seedAt(x, z) - .5)*.14
+    small(new T.CylinderGeometry(r*.92, r*1.05, h, 8, 3).rotateZ(lean).translate(x, y + h/2, z), pick(WAX), [y + h*.25, y + h, .75])
     // Run wax round its foot.
     small(new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), 0x8a8270)
     small(new T.CylinderGeometry(.003, .003, .018, 3).translate(x, y + h + .009, z), 0x14100c)
@@ -324,7 +331,26 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     drape.computeVertexNormals()
     add('tarp', drape.translate((x0 + x1)/2, top/2, (z0 + z1)/2), 0x3c2a48)
     add('tarp', new T.PlaneGeometry(x1 - x0 + .06, .9).rotateX(-Math.PI/2).translate((x0 + x1)/2, top + .012, -26.2), 0xb0a490)
-    for (let i = 0; i < 17; i++) slip(x0 - .2 - i*.0012, .62 + (i % 3)*.27 + rand()*.14, -27.3 + rand()*2.1, -Math.PI/2, { scale: .7 + rand()*.45 })
+    for (let i = 0, z = -26.9, y = 1.05; i < 19; i++) {
+      // pinned in knots, one over another, none straight
+      if (i % 5 === 0) { z = -27.15 + (i/19)*1.85 + rand()*.25; y = .8 + rand()*.5 }
+      slip(x0 - .2 - i*.0017, y + (rand() - .5)*.42, Math.max(-27.3, Math.min(-25.15, z + (rand() - .5)*.55)), -Math.PI/2 + (rand() - .5)*.3, { tilt: (rand() - .5)*.75, scale: .55 + rand()*.8 })
+    }
+    // What was brought to stand things on: a fruit box, a drawer, a step, none level with another.
+    for (const [z, wide, high, deep, turn, tint] of [[-27.02, .62, .46, .3, .14, 0x5a4232], [-26.3, .42, .27, .34, -.22, 0x6a5440], [-25.55, .7, .6, .28, -.08, 0x4a3628], [-25.2, .3, .2, .3, .3, 0x6a5a48]]) {
+      const x = x0 - .2 - deep/2
+      small(new T.BoxGeometry(deep, high, wide).rotateY(turn).translate(x, high/2, z), tint)
+      for (let k = 1; k < 3; k++) small(new T.BoxGeometry(deep + .012, .012, wide + .012).rotateY(turn).translate(x, high*k/3, z), 0x1a120c)
+      for (let i = 0; i < 3 + wide*8; i++) candle(x + (rand() - .5)*deep*.6, z + (rand() - .5)*wide*.85, high, .55 + rand()*.55)
+    }
+    // Frames leaning there, the glass gone dull.
+    for (const [z, w, h, yaw] of [[-26.68, .3, .4, .16], [-25.98, .24, .3, -.3], [-25.9, .34, .26, .1], [-24.98, .26, .36, -.2]]) {
+      const at = g => g.rotateZ(-.2).rotateY(yaw).translate(x0 - .5, h/2 + .005, z)
+      small(at(new T.BoxGeometry(.025, h, w)), 0x2c1c10)
+      small(at(new T.BoxGeometry(.008, h - .07, w - .07).translate(-.016, 0, 0)), 0x8a7a66)
+      small(at(new T.SphereGeometry(w*.17, 10, 8).scale(.1, 1.25, 1).translate(-.022, h*.08, 0)), 0x4a3024)
+      small(at(new T.SphereGeometry(w*.3, 10, 6).scale(.1, .7, 1).translate(-.022, -h*.24, 0)), 0x1c1a20)
+    }
     // and at its foot, more, against the cloth
     for (let i = 0; i < 30; i++) candle(x0 - .12 - rand()*.3, -27.35 + rand()*2.2)
     for (let i = 0; i < 6; i++) bunch(x0 - .3 - rand()*.15, -27.2 + i*.38, -Math.PI/2 + rand() - .5)
@@ -336,16 +362,75 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     const material = /** @type {any} */ (mesh.material)
     Object.assign(material, { vertexColors: true, transparent: false, depthWrite: true, side: T.FrontSide, roughness: .75 })
     const all = new T.BufferGeometry()
-    for (const name of ['position', 'normal', 'color']) {
+    for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['wick', 1]]) {
       const data = new Float32Array(pieces.reduce((n, g) => n + g.attributes[name].array.length, 0))
       let from = 0
       for (const g of pieces) { data.set(g.attributes[name].array, from); from += g.attributes[name].array.length }
-      all.setAttribute(name, new T.BufferAttribute(data, 3))
+      all.setAttribute(name, new T.BufferAttribute(data, size))
     }
+    const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer)
+      shader.vertexShader = 'attribute float wick; varying float vWick;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWick = wick;')
+      shader.fragmentShader = 'varying float vWick;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb*vec3(1.5, .62, .2)*vWick;\n#include <opaque_fragment>')
+    }
+    material.customProgramCacheKey = () => key + '-wick' 
     for (const g of pieces) g.dispose()
     mesh.geometry = all
     mesh.name = 'candles'
   }
+
+  // ---- What the candles light. Their own light, worked out once for the stones, the front of the shrine and the
+  // board, and laid over what is there by multiplying it up: wet stones and cloth keep their grain. ----
+  const spills = (() => {
+    const awake = { value: 0 }, flick = { value: 1 }
+    // a sheet from `from`, `across` and `up` wide, facing `out`; texels per metre
+    const spill = (from, across, up, out, per, reach, gain, sink = 0) => {
+      const A = new T.Vector3(...across), B = new T.Vector3(...up), N = new T.Vector3(...out), O = new T.Vector3(...from)
+      const w = Math.ceil(A.length()*per), h = Math.ceil(B.length()*per), light = new Float32Array(w*h*2)
+      const ua = A.clone().normalize(), ub = B.clone().normalize(), d = new T.Vector3()
+      for (const f of flames) {
+        d.set(f.x, f.y, f.z).sub(O)
+        const lift = d.dot(N) + sink, u = d.dot(ua)*per, v = d.dot(ub)*per, far = reach*3
+        if (lift < .02 || lift > far) continue
+        const channel = f.seed < .42 ? 0 : 1
+        for (let j = Math.max(0, Math.floor(v - far*per)); j < Math.min(h, v + far*per); j++) for (let i = Math.max(0, Math.floor(u - far*per)); i < Math.min(w, u + far*per); i++) {
+          const q = ((i + .5 - u)**2 + (j + .5 - v)**2)/per/per + lift*lift
+          // a small flame on a surface: falls with the square of the way and with how flat it arrives
+          light[(j*w + i)*2 + channel] += f.size*(lift/Math.sqrt(q))**.6/(1 + q/reach/reach)**2.2
+        }
+      }
+      const data = new Uint8Array(w*h*4)
+      for (let i = 0; i < w*h; i++) {
+        const x = i % w, y = i/w | 0, edge = Math.min(1, Math.min(x, w - 1 - x, y, h - 1 - y)/(per*.25))
+        for (let c = 0; c < 2; c++) data[i*4 + c] = 255*edge*(1 - Math.exp(-light[i*2 + c]*.34))
+      }
+      const map = new T.DataTexture(data, w, h)
+      map.magFilter = map.minFilter = T.LinearFilter
+      map.needsUpdate = true
+      const g = new T.BufferGeometry(), P = [], U = []
+      for (const [s, t] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push(...O.clone().addScaledVector(A, s).addScaledVector(B, t).toArray()); U.push(s, t) }
+      g.setAttribute('position', new T.Float32BufferAttribute(P, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(U, 2))
+      const mesh = new T.Mesh(g, new T.ShaderMaterial({
+        uniforms: { map: { value: map }, awake, flick, gain: { value: gain } },
+        transparent: true, depthWrite: false, side: T.DoubleSide,
+        blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.OneFactor,
+        vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+        fragmentShader: `uniform sampler2D map; uniform float awake, flick, gain; varying vec2 q;
+          void main(){
+            vec2 l = texture2D(map, q).rg;
+            float k = (l.r + l.g*awake)*flick;
+            gl_FragColor = vec4(vec3(1., .5, .17)*k*gain + vec3(.25, .2, .05)*k*k*gain, 1.);
+          }`,
+      }))
+      mesh.name = 'candle light'
+      mesh.userData.skipDeckReflection = true
+      mesh.renderOrder = -1
+      group.add(mesh)
+    }
+    return { spill, awake, flick }
+  })()
 
   // ---- The names quilt: what the night readers sew while they read. Under the shelter, behind the crates. ----
   // Meshes of its own with names of their own (baked light untouched), and its own run of numbers.
@@ -538,6 +623,10 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     return out
   }
 
+  spills.spill([8, .022, -7], [12, 0, 0], [0, 0, -26], [0, 1, 0], 11, .34, 4.2)
+  spills.spill([12.29, .02, -27.55], [0, 0, 2.65], [0, 1.6, 0], [-1, 0, 0], 40, .42, 2.6, .22)
+  spills.spill([face - .14, .9, mid - 2.45], [0, 0, 4.9], [0, 2.5, 0], [-1, 0, 0], 24, .55, 2.2)
+
   // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----
   const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 }, seen: { value: 0 }, ending: { value: 0 } }
   {
@@ -710,6 +799,8 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
       shared.seen.value = Math.max(shared.seen.value*Math.exp(-dt/1.4), Math.min(1, state.burst.k*3))
       shared.wave.value = state.woken ? shared.wave.value + dt*5 : 0
       shared.ending.value = since('concourse', dt)
+      spills.awake.value = Math.min(1, shared.wave.value/12)
+      spills.flick.value = .93 + .05*Math.sin(time*8.3)*Math.sin(time*2.9) + .03*Math.sin(time*17)
       for (const part of garlands) part.update(shared.ending.value)
       const k = shared.awake.value
       dial.material.color.setRGB(.62 + .75*k, .58 + .55*k, .5 + .25*k)

@@ -175,12 +175,13 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
       strain += dt
       const k = clamp(strain / 3, 0, 1)
       if (time >= tick) {
-        creak([3, 4, 5, 7][Math.floor(strain * 3) % 4], .35 + .55 * k, 1.35 + .75 * k, { length: .55, offset: CREAK * [3, 4, 5, 7][Math.floor(strain * 3) % 4] + .25, pan: .15 })
-        tick = time + .72 - .4 * k
+        const slot = [3, 4, 5, 7][Math.floor(strain * 3) % 4]
+        creak(slot, .7 + .75 * k, 1.3 + .75 * k, { length: .6, offset: CREAK * slot + .25, pan: .15 })
+        tick = time + .62 - .32 * k
       }
       if (time >= ping) {
-        hear(take('metal'), bus, .1 + .3 * k, { rate: between(2.3, 3.1), length: .07, pan: between(-.3, .3) })
-        ping = time + between(.18, .5) * (1.2 - k)
+        hear(take('metal'), bus, .24 + .42 * k, { rate: between(2.2, 3), length: .1, pan: between(-.3, .3) })
+        ping = time + between(.14, .36) * (1.2 - k)
       }
     } else tick = ping = 0
 

@@ -207,7 +207,7 @@ const SCENES = {
       const charge = i || told ? 1 : .35 + .65 * span(k, .35, 1.4)
       // after: on its way, then there
       const fly = i && told ? span(k, 1.7, 2.25) : 1, struck = i ? (told ? span(k, 2.2, 2.4) : 1) : 0
-      const tx = 318, ty = 100
+      const tx = 302, ty = 100
       person(pen, CX, arm(CX, -1), [ex, ey, hx, hy])
       if (target === 'lamp') lantern(pen, tx, ty, 42, struck)
       else man(pen, tx + 12 * struck, ty, 58, struck)
@@ -241,17 +241,17 @@ const SCENES = {
         hand(pen, hx, hy, 74, side < 0)
       }
       // the lamp: coming from them, nearer and bigger all the time
-      const x = i ? 212 - 72 * (told ? span(k, 1.6, 2.15) : 1) : 232 - 70 * (told ? 1 : span(k, 0, 1.4))
+      const x = i ? 228 - 72 * (told ? span(k, 1.6, 2.15) : 1) : 232 - 70 * (told ? 1 : span(k, 0, 1.4))
       const hit = i && (!told || k >= 2.15)
       if (!hit) {
         streak(pen, x + 84, 46, x + 8, 62, 16, '255,120,60')
         glow(pen, x, 62, 44, .95, '255,120,60')
         lantern(pen, x, 62, i ? 24 : 20, 1)
       } else {
-        burst(pen, 136, 60, 36, told ? 1 - .35 * span(k, 3, 3.9) : 1)
+        burst(pen, 156, 58, 34, told ? 1 - .35 * span(k, 3, 3.9) : 1)
         for (let n = 0; n < 7; n++) {
           const a = -1.2 + n * .4, far = 46 + 70 * (told ? span(k, 2.15, 2.9) : .7)
-          glow(pen, 136 + Math.cos(a) * far, 60 + Math.sin(a) * far, 10, .95, '255,140,70')
+          glow(pen, 156 + Math.cos(a) * far, 58 + Math.sin(a) * far, 10, .95, '255,140,70')
         }
       }
     })
@@ -291,7 +291,7 @@ const SCENES = {
     pen.scale(1.78, 1.78)
     const [ex, ey, hx, hy] = arm(CX, 1, up, PALM_UP), [, , lx, ly] = PALM_UP
     person(pen, CX, arm(CX, -1), [ex, ey, hx, hy], 230)
-    lantern(pen, lx, ly, 30, lit)
+    lantern(pen, lx, ly, 30, .4 + .6 * lit)
     hand(pen, hx, hy, 70, false, .5)
     glow(pen, lx, ly, 74, Math.max(fill * .45, lit))
     for (const [colour, width, part] of /** @type {const} */ ([['rgba(10,8,6,.55)', 9, 1], ['#ffe6c4', 5.5, Math.max(.06, fill)]])) {

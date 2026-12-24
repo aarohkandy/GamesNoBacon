@@ -26,7 +26,7 @@ const placed = [
   // Candles behind glass: baked glow only, no fixture.
   [-20.4,4.5,32-.45,.16,4,0xffc084,false], [12.1,4.6,24.4,.14,4,0xffc084,false],
 ]
-/** @type {{ x: number, y: number, z: number, power: number, range: number, color: T.Color, fixture: boolean, stage: string, pole: boolean, lit: boolean, own?: boolean, key?: boolean, wake?: boolean, open?: boolean, stops?: number[] | null }[]} */
+/** @type {{ x: number, y: number, z: number, power: number, range: number, color: T.Color, fixture: boolean, stage: string, pole: boolean, lit: boolean, own?: boolean, key?: boolean, wake?: boolean, open?: boolean, dim?: number, stops?: number[] | null }[]} */
 export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, stage: '', pole: false, lit: !fixture || i%2 === 0 }))
 
 // One lamp behind each stop's crew, so they stand as silhouettes against its pool.
@@ -192,11 +192,11 @@ function compose() {
   const acc = new Float32Array(sky.length*7)
   lamps.forEach((l, lamp) => {
     if (!l.lit) return
-    const h = hits[lamp], c = lampColor(l), boost = l.key && lampState.woken ? 1.3 : 1
+    const h = hits[lamp], c = lampColor(l), boost = l.key && lampState.woken ? 1.3 : 1, k = l.dim ?? 1
     for (let i = 0; i < h.length; i += 5) {
-      const v = h[i]*7, e = h[i+1]*boost
+      const v = h[i]*7, e = h[i+1]*boost*k
       acc[v] += c.r*e; acc[v+1] += c.g*e; acc[v+2] += c.b*e
-      acc[v+3] += h[i+2]; acc[v+4] += h[i+3]; acc[v+5] += h[i+4]; acc[v+6] += e
+      acc[v+3] += h[i+2]*k; acc[v+4] += h[i+3]*k; acc[v+5] += h[i+4]*k; acc[v+6] += e
     }
   })
   const color = bakeUniforms.bakeColor.value.image.data, dir = bakeUniforms.bakeDir.value.image.data
@@ -244,6 +244,15 @@ export function setLampMask(mask) {
     if (l.own) l.lit = mask && !mask.stops ? pick(i) : l.stage === place && (!l.wake || woken) && (!l.stops || l.stops.includes(lampState.stop))
     else l.lit = mood?.map !== 'cape' && (!l.fixture || pick(i))
   })
+  apply()
+}
+
+/** A moment darker: the lamp standing at (x, z) burns at k of itself (1 = as built). Its glass, the wall it baked
+ * and the near light follow; no light is added or taken away. */
+export function dimLamp(x, z, k) {
+  const l = lamps.find(l => Math.hypot(l.x - x, l.z - z) < .5)
+  if (!l || (l.dim ?? 1) === k) return
+  l.dim = k
   apply()
 }
 

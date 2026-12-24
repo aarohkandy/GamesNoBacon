@@ -4,7 +4,7 @@
 import { flares, glints, since } from './finale.js'
 
 const WARM = 0xffc084, FIRE = 0xffa45c, FROST = 0xc4d6ff, PALE = 0xffd6a8
-const MADDER = 0xb0231d, INDIGO = 0x2b3c8c, SAFFRON = 0xd99a1e, UNDYED = 0xbfb296
+const MADDER = 0x752a22, INDIGO = 0x212c49, SAFFRON = 0x93671f, UNDYED = 0x8a8272
 const DYES = [MADDER, INDIGO, SAFFRON, UNDYED]
 // Two work lamps on the drying gantry, above the cloth: they show its colour from above.
 const HIGH = [[-2, 6.75, 12], [6, 6.75, 14]]
@@ -25,9 +25,10 @@ export const mood = {
   steam: [[11.5, .9, 12.2, 2.4, .35, .7, .09, .35], [2.6, .05, 15.6, .5, 1.8, 1.8, .06, 0]],
 }
 
-// A length out of the dye bath: taken up unevenly, streaked where it drained, darker and heavier below.
+// Lengths out of the dye bath, four side by side so no two hang alike: taken up unevenly, run down where they
+// drained, sodden and near black toward the foot with a pale salt line where the wet stops.
 function dyed(T) {
-  const n = 256, data = new Uint8Array(n*n*4)
+  const n = 256, wide = n*4, data = new Uint8Array(wide*n*4)
   let seed = 77
   const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   const grid = Float32Array.from({ length: 32*32 }, r)
@@ -36,21 +37,25 @@ function dyed(T) {
     const at = (p, q) => grid[((q % 32 + 32) % 32)*32 + (p % 32 + 32) % 32]
     return (at(i, j)*(1 - u) + at(i + 1, j)*u)*(1 - v) + (at(i, j + 1)*(1 - u) + at(i + 1, j + 1)*u)*v
   }
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const u = x/(n - 1), v = y/(n - 1)
-    let k = .82 + .34*(noise(u*4, v*5) - .5) + .16*(noise(u*17, v*19) - .5)
-    k += (noise(u*31, v*2.2) - .5)*.3 + (x % 3 === 0 ? -.05 : 0) + (y % 3 === 0 ? -.04 : 0) + (r() - .5)*.07
-    // gathered at the wire, soaked at the foot, the tide lines of the bath
+  for (let y = 0; y < n; y++) for (let x = 0; x < wide; x++) {
+    const which = Math.floor(x/n), u = (x % n)/(n - 1), v = y/(n - 1), o = which*9.7
+    // the dye took in clouds
+    let k = .84 + .62*(noise(u*3 + o, v*4) - .5) + .28*(noise(u*11 + o, v*13) - .5) + (x % 3 === 0 ? -.05 : 0) + (y % 3 === 0 ? -.04 : 0) + (r() - .5)*.08
+    // long runs where it drained
+    const run = noise(u*27 + o, v*1.3 + o)
+    k *= 1 - .55*Math.max(0, run - .58)/.42*(1 - .6*v)
+    // gathered at the wire
     k *= 1 - .35*Math.max(0, v - .93)/.07
-    const soak = .3 + .2*noise(u*3.5, 8.1) - v
-    if (soak > 0) k *= .68 - (soak < .016 ? .14 : 0)
-    if (Math.abs(v - .62 - .05*noise(u*7, 2.2)) < .006) k *= .8
+    // soaked: the water has wicked up unevenly
+    const line = .26 + .12*which/3 + .34*(noise(u*2.6 + o, 8.1) - .5) + .07*(noise(u*13, 3.3 + o) - .5), soak = line - v
+    if (soak > 0) k *= .56 - .2*Math.min(1, soak/.2)
+    else if (soak > -.022) k *= 1.34
     const edge = Math.min(u, 1 - u)
-    if (edge < .025) k *= .72
+    if (edge < .03) k *= .66
     const c = Math.max(0, Math.min(255, k*255))
-    data.set([c, c, c, 255], (y*n + x)*4)
+    data.set([c, c, c, 255], (y*wide + x)*4)
   }
-  const map = new T.DataTexture(data, n, n)
+  const map = new T.DataTexture(data, wide, n)
   map.magFilter = T.LinearFilter
   map.minFilter = T.LinearMipmapLinearFilter
   map.generateMipmaps = true
@@ -59,16 +64,52 @@ function dyed(T) {
   return map
 }
 
+// One length hanging wet over its wire: held at two pegs, gathered into pleats by its own weight, one corner
+// dragged lower by the water in it, the hem uneven and here and there torn. u across, h down, both 0 to 1.
+function drape(T, width, height, key) {
+  const nx = Math.ceil(width*30), ny = Math.ceil(height*11)
+  const g = new T.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position, uv = g.attributes.uv
+  const hang = new Float32Array(p.count), shade = new Float32Array(p.count)
+  const any = i => { const q = Math.sin(key*12.9898 + i*78.233)*43758.5453; return q - Math.floor(q) }
+  const folds = 2.2 + any(1)*2.4, pinch = .12 + any(2)*.24, low = .15 + any(3)*.7, sagged = .1 + any(4)*.28
+  const variant = Math.floor(any(5)*4), flip = any(6) > .5
+  for (let i = 0; i < p.count; i++) {
+    const u = uv.getX(i), h = 1 - uv.getY(i), down = Math.min(1, h/.55), grown = down*down*(3 - 2*down)
+    const warped = u + .07*Math.sin(u*7 + any(7)*6) + .03*Math.sin(u*17 + any(8)*6)
+    const phase = warped*folds*Math.PI*2 + any(9)*6 + 1.1*h*Math.sin(h*2.3 + u*3 + any(10)*6)
+    const wave = Math.sin(phase) + .34*Math.sin(2.3*phase + any(11)*6)
+    const deep = width*(.022 + .085*grown)*(.55 + .7*(.5 + .5*Math.sin(u*5.3 + any(12)*6)))
+    const gathered = 1 - pinch*Math.sin(Math.min(1, h*1.2)*Math.PI*.78) - .05*h
+    const x = (u - .5)*width*gathered + deep*.45*Math.cos(phase) + .07*Math.sin(h*4 + any(13)*6)*h
+    const y = -h*height - .08*Math.sin(u*Math.PI)*(1 - h)*(1 - h)
+      - h*h*h*(sagged*Math.exp(-(((u - low)/.24)**2)) + (any(14) - .5)*.34*(u - .5))
+      + (h > .985 ? .05*Math.sin(u*37 + key) + .03*Math.sin(u*89) + (Math.sin(u*11 + any(15)*6) > .93 ? .13 : 0) : 0)
+    const z = deep*wave*Math.min(1, h*14)
+    const twist = (any(16) - .5)*1.3*h*h
+    p.setXYZ(i, x*Math.cos(twist) - z*Math.sin(twist), y, x*Math.sin(twist) + z*Math.cos(twist))
+    uv.setXY(i, (variant + .004 + .992*(flip ? 1 - u : u))/4, 1 - h)
+    hang[i] = h
+    // the inside of a pleat sees little of the sky
+    shade[i] = (1 + .34*Math.max(-1.1, Math.min(.8, wave))*(.35 + .65*grown))*(.82 + .36*any(17))
+  }
+  g.setAttribute('hang', new T.BufferAttribute(hang, 1))
+  g.setAttribute('shade', new T.BufferAttribute(shade, 1))
+  g.computeVertexNormals()
+  return g
+}
+
 // What this place asks of the kit's cloth (blackout-places.js sheet()), changed on the way to the shader.
 function mend(material) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     // Unlit it is nearly black; your light gives it its colour.
-    shader.fragmentShader = shader.fragmentShader.replace('hit*.55', 'min(hit*9., 2.6)')
+    shader.fragmentShader = shader.fragmentShader.replace('hit*.55', 'min(hit*6., 1.5)')
       // The street's own lamps barely touch the dye; what you throw meets all of it.
       .replace('lampE * shade * facing * diffuseColor.rgb', 'lampE * shade * facing * diffuseColor.rgb * .28')
-      .replace('lampE * .32', 'lampE * .05').replace('transformed.z += hang', 'transformed += objectNormal*hang')
+      .replace('lampE * .32', 'lampE * .16')
+      // light comes through the dry upper cloth, hardly through the sodden foot
+      .replace('float thin = ', 'float thin = mix(1.5, .25, smoothstep(.3, .85, vHang)) * ').replace('transformed.z += hang', 'transformed += objectNormal*hang')
   }
   material.customProgramCacheKey = () => key + '-dyed'
 }
@@ -112,16 +153,14 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   // All the cloth that lets the same light through is one mesh: one draw.
   function stitch(meshes) {
     const parts = meshes.map(mesh => {
-      const { width, height, flip } = mesh.userData, uv = mesh.geometry.attributes.uv
-      for (let i = 0; i < uv.count; i++) {
-        const u = uv.getX(i)*1.2/width + .5
-        uv.setXY(i, flip ? 1 - u : u, uv.getY(i)*1.2/height + 1)
-      }
       const g = mesh.geometry.toNonIndexed()
       mesh.updateMatrix()
       g.applyMatrix4(mesh.matrix)
       const colour = new Float32Array(g.attributes.position.count*3)
-      for (let i = 0; i < colour.length; i += 3) mesh.material.color.toArray(colour, i)
+      for (let i = 0; i < colour.length; i += 3) {
+        mesh.material.color.toArray(colour, i)
+        for (let k = 0; k < 3; k++) colour[i + k] *= g.attributes.shade.getX(i/3)
+      }
       g.setAttribute('color', new T.BufferAttribute(colour, 3))
       mesh.removeFromParent()
       return g
@@ -137,6 +176,7 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
     material.color.set(0xffffff)
     material.vertexColors = true
     material.normalMap = null
+    material.roughness = .66
     material.map = cloth
     mend(material)
     const whole = new T.Mesh(all, material)
@@ -147,28 +187,19 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   // One length over a wire: top middle, facing yaw.
   function length(x, top, z, width, high, dye, yaw, key) {
     const height = Math.min(high, top - 3.2), facing = yaw + (rand() - .5)*.34
-    const tint = () => new T.Color(DYES[dye]).multiplyScalar(.62).getHex()
-    const mesh = sheet({ at: [x, top, z], width, height, yaw: facing, colour: tint(), sag: .09, folds: .12, sway: .12, through: .25 })
-    const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
-    // Each hangs its own way: twisted by its own weight, gathered, the hem in points.
-    const twist = Math.sin(key*5.3)*.75, waist = Math.abs(Math.sin(key*2.7))*.2
-    for (let i = 0; i < p.count; i++) {
-      const low = -uv.getY(i)*1.2/height, px = p.getX(i)*(1 - .12*low*low - waist*Math.sin(low*Math.PI)) + .03*Math.sin(low*7 + key)*low
-      const a = twist*low*low, pz = p.getZ(i)
-      if (low > .9) p.setY(i, p.getY(i) + (low - .9)*(1.1*Math.abs(Math.sin(px*4.3 + key)) + .35*Math.sin(px*23 + x) - .3))
-      p.setX(i, px*Math.cos(a) - pz*Math.sin(a))
-      p.setZ(i, px*Math.sin(a) + pz*Math.cos(a))
+    const tint = () => new T.Color(DYES[dye]).multiplyScalar(.8).getHex()
+    const hung = (at, wide, long, turned, seed, sway) => {
+      const mesh = sheet({ at, width: wide, height: long, yaw: turned, colour: tint(), sway, through: .34 })
+      mesh.geometry.dispose()
+      mesh.geometry = drape(T, wide, long, seed)
+      sheets.push(mesh)
     }
-    g.computeVertexNormals()
-    mesh.userData = { width, height, flip: Math.sin(key*9) > 0 }
-    sheets.push(mesh)
+    hung([x, top, z], width, height, facing, key, .1)
     const c = Math.cos(yaw), s = Math.sin(yaw)
     for (const side of [-.42, .42]) rod('planks', [x + c*side*width, top + .05, z - s*side*width], [x + c*side*width, top - .06, z - s*side*width], .016, 0x9a7c50, 4)
     // Thrown over the wire: on some the short end shows behind.
     if (Math.abs(Math.sin(key*3.1)) > .8) {
-      const short = sheet({ at: [x - s*.09, top, z - c*.09], width: width*.8, height: height*.42, yaw: facing + Math.PI, colour: tint(), sag: .06, folds: .09, sway: .14, through: .25 })
-      short.userData = { width: width*.8, height: height*.42 }
-      sheets.push(short)
+      hung([x - s*.09, top, z - c*.09], width*.8, height*(.3 + .25*Math.abs(Math.sin(key*4.7))), facing + Math.PI, key + 31, .12)
     }
   }
   for (const [wire, z, width, high, dye] of HUNG) length(WIRES[wire], wireY(WIRES[wire], z) - .02, z, width, high, dye, -Math.PI/2, z + wire*3.7)

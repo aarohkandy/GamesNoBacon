@@ -50,7 +50,7 @@ const WORDS = {
   frozen: ['Wake your camera.', 'The picture stopped. Close other video apps.'],
   failed: ['Try that once more.', 'Hand tracking did not load. The mouse works.'],
   // what is missing, in one plain sentence
-  dark: ["It's dark.", 'Turn on a lamp near you.'],
+  dark: ["It's dark.", 'Turn on a room light.'],
   nohands: ["I can't see your hand.", 'Lift it up.'],
   turned: ['Open your fingers.', 'Show your flat palm.'],
   near: ['Move back a little.', ''],

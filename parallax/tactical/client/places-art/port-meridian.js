@@ -33,62 +33,59 @@ float pNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
   return mix(mix(pHash(i), pHash(i + vec2(1,0)), f.x), mix(pHash(i + vec2(0,1)), pHash(i + vec2(1,1)), f.x), f.y); }
 `
 
-// The sea all round, standing up: a flat swell near the hull that climbs into one curling wall.
-const WAVE_VERTEX = `
+// The sea all round, standing up: a flat swell near the hull that climbs into a mountain range of water,
+// peaks and saddles, torn into spray along the top, and far enough off that the night air greys it.
+const WAVE_VERTEX = NOISE + `
 attribute vec3 aWave; uniform float uTime;
-varying vec3 vW; varying vec3 vA;
+varying vec3 vW; varying vec3 vA; varying float vPeak;
 void main(){
   vec3 p = position;
   float t = aWave.x, v = aWave.y;
-  // It rolls slowly and never arrives.
-  float crest = .97 + .13*sin(t*6. + 1. + uTime*.3) + .07*sin(t*15. - uTime*.5) + .025*sin(t*37. + uTime*.8);
-  if (p.y > 0.) p.y *= crest;
-  p.y += sin(t*27. + uTime*1.3)*1.1*aWave.z;
+  float u = t*100. + uTime*.11;
+  // Sharp summits of several sizes: no two the same, and they roll slowly along without arriving.
+  float a = 1. - abs(pNoise(vec2(u*.024, 3.))*2. - 1.), b = 1. - abs(pNoise(vec2(u*.061 - uTime*.05, 9.))*2. - 1.);
+  float c = pNoise(vec2(u*.15 + uTime*.12, 17.)), d = pNoise(vec2(u*.6 - uTime*.3, 23.));
+  float peak = a*a*.7 + b*b*.24 + c*.07 + d*.012;
+  float high = smoothstep(.1, .9, v);
+  if (p.y > 0.) p.y *= mix(1., .42 + peak*.82, high);
+  p.y += sin(t*27. + uTime*1.3)*1.1*aWave.z + (d - .5)*.7*smoothstep(.8, 1., v);
+  // the water is not a wall: it bellies in and out, more near the top
+  p.xz *= 1. + (pNoise(vec2(u*.31, v*6. - uTime*.1)) - .5)*.12*high + (c - .5)*.012;
+  vPeak = peak;
   vW = (modelMatrix*vec4(p, 1.)).xyz; vA = aWave;
   gl_Position = projectionMatrix*viewMatrix*vec4(vW, 1.);
 }`
 const WAVE_FRAGMENT = NOISE + `
 uniform float uTime, uFlash, uDawn;
-varying vec3 vW; varying vec3 vA;
+varying vec3 vW; varying vec3 vA; varying float vPeak;
 float fbm(vec2 p){ return pNoise(p)*.55 + pNoise(p*2.31 + 4.)*.28 + pNoise(p*5.3 + 11.)*.17; }
 void main(){
-  float u = vA.x*100., v = vA.y, lip = smoothstep(.7, 1., v);
+  float u = vA.x*100., v = vA.y, flash = clamp(uFlash, 0., 1.);
   vec2 warp = vec2(fbm(vec2(u*.07, v*3. - uTime*.2)), fbm(vec2(u*.07 + 7., v*3. - uTime*.25))) - .5;
-  // A heaving body; chop and wind-torn streaks small enough to show how far off and how huge it is.
-  float heave = fbm(vec2(u*.055, v*4.5 - uTime*.3) + warp*1.3);
-  float body = smoothstep(.3, .75, heave);
-  float swell = .5 + .5*sin(v*38. + u*.07 + warp.x*6. + warp.y*4. - uTime*1.1);
-  float chop = pNoise(vec2(u*1.3 + warp.x*4., v*120. - uTime*3.))*.6 + pNoise(vec2(u*3.4, v*290. - uTime*6.))*.4;
-  float thread = smoothstep(.58, .82, fbm(vec2(u*1.1 + v*14. + warp.x*3., v*5. - uTime*1.1)));
-  float web = 1. - smoothstep(.0, .07, abs(fbm(vec2(u*.6, v*34. - uTime*1.2) + warp*.9) - .5));
-  float fleck = smoothstep(.72, .92, pNoise(vec2(u*3.9 + warp.x*6., v*210. - uTime*7.))*.7 + chop*.35);
-  float ripple = chop;
-  // Foam that rolls over the lip and hangs in fingers.
-  float finger = smoothstep(.45, .72, pNoise(vec2(u*.75 + warp.x*3., v*5. + uTime*.2))*.5 + pNoise(vec2(u*2.4, v*24. + uTime*2.4))*.3 + chop*.25);
-  float curtain = finger*smoothstep(.86, .97, v + (heave - .5)*.12);
-  float hollow = smoothstep(.62, .8, v)*(1. - smoothstep(.86, .93, v));
-  // The ragged edge where it breaks.
-  float torn = fbm(vec2(u*.45, uTime*1.4)) + fbm(vec2(u*1.7, uTime*3.));
-  if (v > .956 && torn + pNoise(vec2(u*7., v*400.))*.4 < .66 + (v - .956)*19.) discard;
-  float line = smoothstep(.04, .012, abs(v - .962 - (fbm(vec2(u*.3, uTime*.5)) - .5)*.05));
-  float spume = smoothstep(.3, .75, fbm(vec2(u*1.1, v*60. + uTime*2.)));
-  vec3 dark = vec3(.0084,.016,.019) + vec3(.01,.027,.03)*body + vec3(.018,.037,.042)*(thread*web + curtain) + vec3(.0,.017,.019)*lip;
-  // Depth without the lightning: black at its foot and under the overhang, the lip catching the moon.
-  dark *= mix(.3, 1.2, smoothstep(.25, .85, v))*(1. - hollow*.55);
-  dark += vec3(.014,.052,.058)*smoothstep(.86, .955, v)*(.25 + chop + web*.8);
-  vec3 lit = vec3(.003,.016,.023) + vec3(.008,.055,.058)*body*(.25 + 1.3*chop)*(.6 + .6*swell)
-           + vec3(.02,.21,.17)*smoothstep(.82, .95, v)*(.3 + heave)
-           + vec3(.14,.25,.27)*(web*.45 + thread*.45)*(.25 + .75*v)*(.3 + ripple)
-           + vec3(.3,.42,.43)*fleck*(.2 + v)
-           + vec3(.62,.84,.82)*curtain*(.45 + spume*.8);
-  lit *= 1. - hollow*.5;
-  vec3 c = mix(dark, lit, clamp(uFlash, 0., 1.));
-  // Always just visible: the broken white along its top.
-  c += mix(vec3(.04,.066,.078), vec3(.8,1.05,1.02), uFlash)*line*(.4 + spume);
-  c += vec3(.05,.02,.014)*uDawn*smoothstep(.3,.75,heave);
-  // Spray hanging in front of its foot.
-  c = mix(c, mix(vec3(.008,.014,.02), vec3(.09,.13,.16), uFlash), smoothstep(.45, .0, v)*.75);
-  c += (pHash(gl_FragCoord.xy) - .5)*.0025;
+  // Water running down the face in gullies, and swells crossing it.
+  float gully = fbm(vec2(u*.085 + warp.x*2.5 + v*2.4, v*11. - uTime*.35 + warp.y*3.));
+  float fine = fbm(vec2(u*.8 + warp.y*6. + v*14., v*46. - uTime*1.6));
+  float swell = fbm(vec2(u*.11, v*9. - uTime*.3) + warp*2.);
+  // Where it breaks: ragged patches on the summits only, trailing down in broken threads.
+  float broke = smoothstep(.45, .8, vPeak + (fbm(vec2(u*.33, uTime*.25)) - .5)*.55);
+  float foam = broke*smoothstep(.8, .98, v + (fine - .5)*.22 + (gully - .5)*.12)*smoothstep(.38, .72, fine*.6 + gully*.4);
+  float trail = broke*smoothstep(.45, .93, v)*smoothstep(.56, .74, fbm(vec2(u*.45 + warp.x*3. + v*6., v*13. - uTime*.7)))*smoothstep(.4, .7, fine);
+  // Spray: the top is not an edge, it thins out into flying drops.
+  float thin = smoothstep(.83, 1., v + (fbm(vec2(u*.9, v*25. - uTime*2.)) - .5)*.26);
+  float grain = pHash(floor(gl_FragCoord.xy*.7) + floor(uTime*9.)*7.);
+  if (grain*.55 + fbm(vec2(u*2.2 + v*40., v*170. - uTime*5.))*.75 - .1 < thin) discard;
+  vec3 dark = vec3(.0042,.0072,.0105) + vec3(.004,.011,.014)*smoothstep(.35, .8, gully)*(.4 + swell) + vec3(.005,.012,.015)*smoothstep(.55, .8, fine)*smoothstep(.3, .9, v);
+  dark += vec3(.07,.096,.112)*(foam + trail*.3);
+  vec3 lit = vec3(.004,.012,.018) + vec3(.02,.075,.082)*smoothstep(.35, .8, gully)*(.3 + swell) + vec3(.05,.11,.12)*smoothstep(.55, .8, fine)*v
+           + vec3(.5,.66,.68)*foam + vec3(.16,.26,.28)*trail;
+  vec3 c = mix(dark, lit, flash);
+  // Spindrift and rain between you and it: the foot and the far shoulders go into the night.
+  vec3 air = mix(vec3(.0075,.0115,.019), vec3(.075,.105,.14), flash);
+  float veil = fbm(vec2(u*.05 - uTime*.12, v*5.));
+  c = mix(c, air, max(smoothstep(.55, .0, v)*.85, .18 + .3*smoothstep(.35, .75, veil)));
+  c = mix(c, air*1.25, thin*.7);
+  c += vec3(.05,.02,.014)*uDawn*smoothstep(.3,.75,swell);
+  c += (pHash(gl_FragCoord.xy) - .5)*.0022;
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -431,11 +428,11 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     // [radius, height, how much the top moves]: flat swell from the hull out to the foot, then up and over.
     const profile = [[30, -9, 0], [52, -8, .5], [74, -7.4, .7], [94, -6.6, 1], [112, -4.4, 1], [126, -1, .4], [119, 9, .3], [114, 21, .3], [109, 34, .4], [104, 45, .5], [98, 50, .7], [93.5, 48.5, .8], [91, 45, 1]]
     const face = [0, .02, .05, .08, .13, .2, .38, .56, .74, .88, .955, .985, 1]
-    const around = 240, position = [], wave = [], index = []
+    const around = 720, position = [], wave = [], index = []
     for (let i = 0; i <= around; i++) {
       const a = i/around*Math.PI*2
       for (const [j, [r, h, loose]] of profile.entries()) {
-        const wide = r + (j > 4 ? Math.sin(a*9 + j*.3)*2.2 : 0)
+        const wide = r + (j > 4 ? Math.sin(a*9 + j*.3)*2.2 + Math.sin(a*23 - j*.5)*.9 : 0)
         position.push(Math.sin(a)*wide, h, -Math.cos(a)*wide)
         wave.push(Math.atan2(Math.sin(a - .7), Math.cos(a - .7)), face[j], loose)
       }

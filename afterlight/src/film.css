@@ -164,7 +164,7 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
    stand on the dark strip under it, the one instruction on the strip above; the buttons are unseen, over the jacks. */
 .dilemma.patch::before {content:none}
 .dilemma.patch .decision-line,.dilemma.patch .answer>:is(.option,.number) {position:absolute;left:0;top:0;translate:none;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;animation:none}
-.dilemma.patch .choice-how {right:auto;left:0;width:100%;text-align:center;bottom:auto;top:max(12px,calc(var(--bar) / 2 - .7em));color:#e9d9b8}
+.dilemma.patch .choice-how {right:auto;left:0;width:100%;text-align:center;bottom:auto;top:max(12px,calc(var(--bar) / 2 - .7em));font-size:clamp(18px,1.45vw,26px);color:#f0dfbc}
 .patch-say {position:absolute;left:0;right:0;bottom:0;height:max(var(--bar),88px);margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 16px;text-align:center;color:#f6efdf;text-shadow:0 1px 4px #000,0 0 14px #000}
 .patch-say strong {font:500 clamp(25px,2.3vw,44px)/1.2 var(--serif);font-variation-settings:"opsz" 30;color:#ffd9a0}
 .patch-say span {font:400 clamp(18px,1.5vw,29px)/1.35 var(--serif);text-wrap:balance}
@@ -187,3 +187,6 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 /* The night street (recording:3, main.js): past the first fifth the ring and the words leave the picture; a nudge brings them back. */
 #game[data-street] :is(#screen .act,#screen .dialogue,.where) {transition:opacity 1.6s}
 #game:is([data-street=deep],[data-street=wake]) :is(#screen .act,#screen .dialogue,.where) {opacity:0}
+/* her window on the water, and nothing else: no pause mark, no toast, no cursor (Esc still pauses) */
+#game[data-street=wake] :is(.pause-mark,#echo) {opacity:0;animation:none;transition:opacity .8s}
+#game[data-street=wake],#game[data-street=wake] * {cursor:none}

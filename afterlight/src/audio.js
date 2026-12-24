@@ -86,6 +86,18 @@ function paperTexture(ctx) {
   return buffer;
 }
 
+const rainLevel = k => k < 0 ? 1 - 1.6 * k : 1 - .92 * k;
+
+// Water in a live lamp: hiss, sharp little arcs and the mains under them.
+function crackle(ctx) {
+  const buffer = ctx.createBuffer(1, 19200, 24000);
+  const pcm = buffer.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) {
+    pcm[i] = (Math.random() * 2 - 1) * (Math.random() < .015 ? 1 : .22) + Math.sign(Math.sin(i / 24000 * Math.PI * 200)) * .09;
+  }
+  return buffer;
+}
+
 /** Call start from a pointer or keyboard gesture. Settings may be applied first. */
 export class Soundscape {
   #ctx;
@@ -117,6 +129,7 @@ export class Soundscape {
   #outgoing;
   #lastHover = -1;
   #paper;
+  #crackle;
   #inkUntil = 0;
   #noMusic = false;
   #nextBeat = 0;
@@ -146,7 +159,7 @@ export class Soundscape {
         }
         try {
           this.#rain = ctx.createGain();
-          this.#rain.gain.value = 1 - .92 * this.#hushed;
+          this.#rain.gain.value = rainLevel(this.#hushed);
           this.#rain.connect(this.#bed);
           this.space = createSpace(ctx, this.#rain);
           this.#spaceLevels();
@@ -261,10 +274,16 @@ export class Soundscape {
     this.#fadeScore();
   }
 
-  /** The rain steps back, 0 (as made) to 1 (all but gone), over a second. The player's sliders are not touched. */
+  /** The rain steps back, 0 (as made) to 1 (all but gone), or comes forward, to -1, over a second. The player's
+      sliders are not touched. */
   hush(k) {
-    this.#hushed = Math.min(1, Math.max(0, k));
-    if (this.#rain) ramp(this.#rain.gain, 1 - .92 * this.#hushed, this.#ctx.currentTime, 1.2);
+    this.#hushed = Math.min(1, Math.max(-1, k));
+    if (this.#rain) ramp(this.#rain.gain, rainLevel(this.#hushed), this.#ctx.currentTime, 1.2);
+  }
+
+  /** One slow breath, close by: somebody waiting. */
+  breath() {
+    if (!this.#paused && this.#volume) this.space?.play('breath', { gain: .45 });
   }
 
   /** A player slider, 0..1: 'ambience', 'music' or 'effects'. 1 is the mix as made. Voices are the game's. */
@@ -352,6 +371,38 @@ export class Soundscape {
       tone.disconnect();
       gain.disconnect();
     };
+  }
+
+  /** A lamp going under: it spits as its light does (sets/memory.js, .7 s), and the water closes over it. */
+  fizz() {
+    const ctx = this.#ctx;
+    if (!ctx || this.#paused || this.#volume === 0) return;
+    this.#crackle ??= crackle(ctx);
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    const top = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = this.#crackle;
+    top.type = 'lowpass';
+    top.frequency.setValueAtTime(6000, now);
+    top.frequency.exponentialRampToValueAtTime(350, now + .8);
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, now);
+    // the same stutter as the light: on while sin(38 t) is up, weaker each time
+    for (let i = 0; i < 35; i++) {
+      const t = i * .02;
+      gain.gain.linearRampToValueAtTime((Math.sin(t * 38) > .25 || !i ? .42 : .03) * (1 - t / .75), now + t + .02);
+    }
+    gain.gain.linearRampToValueAtTime(0, now + .76);
+    source.connect(top).connect(gain).connect(this.#buses.effects);
+    source.start(now);
+    source.stop(now + .8);
+    source.onended = () => {
+      source.disconnect();
+      top.disconnect();
+      gain.disconnect();
+    };
+    this.#thud(now + .55, 310, 70, .2, .4);
   }
 
   /** A normalized speed of zero idles. Pass null on leaving the ferry. */

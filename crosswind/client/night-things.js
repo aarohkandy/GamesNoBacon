@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { WINCH, FLARE, CRATE } from '../shared/night-rules.js'
 import { sites as stormSites } from '../shared/storm.js'
 import { cableTop } from './nights/Wednesday.js'
+import * as rules from '../shared/night-rules.js'
 
 // A soft round glow, made once.
 function glowTexture(size = 64) {
@@ -47,43 +48,66 @@ function winch(map, ground) {
   drum.position.y = .68
   frame.add(base, drum)
   frame.position.set(WINCH.x, y, WINCH.z)
-  // Up to her (nights/Wednesday.js says where): three strands laid together, thick enough to follow by
-  // eye from either start, each with the curled end it leaves at the drum when it parts.
+  // Up to her (nights/Wednesday.js says where): a steel cable of three strands twisted together. Each
+  // that parts leaves a curled end at the drum and one thrashing under the basket, and shakes the rest.
+  const MAN = rules.BOY !== false
+  const steel = MAN ? new THREE.MeshStandardMaterial({ color: 0x646c76, roughness: .34, metalness: .85, emissive: 0x07090c }) : red
   const foot = new THREE.Vector3(WINCH.x, y + .95, WINCH.z)
-  const metre = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, .5, 0)
+  const bend = points => new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
+  const tail = new THREE.TubeGeometry(bend([[0, 0, 0], [.02, .2, 0], [.12, .34, .02], [.24, .32, .04], [.27, .2, .03], [.2, .14, .02]]), 20, .014, 5)
+  // One metre high and one `thick` wide: a helix, so the three lie round each other.
+  const lay = phase => MAN ? new THREE.TubeGeometry(bend(Array.from({ length: 97 }, (_, k) => {
+    const turn = phase + k / 96 * Math.PI * 2 * 11
+    return [Math.cos(turn) * .9, k / 96, Math.sin(turn) * .9]
+  })), 192, .85, 5) : new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, .5, 0)
   const strands = [0, 1, 2].map(i => {
-    const line = new THREE.Mesh(metre, red)
-    const curl = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [.02, .2, 0], [.12, .34, .02], [.24, .32, .04], [.27, .2, .03], [.2, .14, .02]]
-      .map(p => new THREE.Vector3(...p))), 20, .022, 5), red)
+    const geometry = lay(i / 3 * Math.PI * 2), line = new THREE.Mesh(geometry, steel)
+    line.frustumCulled = false
+    const curl = new THREE.Mesh(tail, steel), loose = new THREE.Mesh(tail, steel)
     curl.position.set(foot.x + (i - 1) * .22, foot.y - .05, foot.z)
     curl.rotation.y = i * 2.1
-    here.add(line, curl)
-    return { line, curl }
+    here.add(line, curl, loose)
+    return { line, curl, loose, base: geometry.attributes.position.array.slice(), waved: false }
+  })
+  // Broken wires standing out of it, more with each strand gone.
+  const wires = Array.from({ length: 10 }, (_, i) => {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1, 4).translate(0, .5, 0), steel)
+    here.add(wire)
+    return { wire, at: .16 + .08 * i + .03 * Math.sin(i * 7), turn: i * 2.4 }
   })
   const lamp = glow(map, 0xff3a22, 1.5)
   lamp.position.set(WINCH.x, y + 1.35, WINCH.z)
   here.add(frame, lamp)
   const up = new THREE.Vector3(0, 1, 0), from = new THREE.Vector3(), to = new THREE.Vector3(), along = new THREE.Vector3(), side = new THREE.Vector3()
+  let count = 0, partedAt = -1e9
   return {
     group: here,
     update(time, game) {
       const cut = game.deed.cut, parted = game.deed.strands ?? 0, plain = game.deed.boy === undefined
+      if (parted !== count) partedAt = parted > count ? time : -1e9, count = parted
+      const jolt = time - partedAt
       // Cut, the loose end whips up after her.
       const whip = cut == null ? 0 : game.time - cut
-      strands.forEach(({ line, curl }, i) => {
-        // Without him it is the one red cable it was: the middle strand, thick, gone at the cut.
+      strands.forEach((strand, i) => {
+        const { line, curl, loose } = strand
+        // Without him it is one cable: the middle strand, thick, gone at the cut.
         const whole = plain ? i === 1 : i >= parted
         line.visible = cut == null ? whole : !plain && whip < .55
         curl.visible = !plain && (cut != null || !whole)
+        loose.visible = !plain && cut == null && !whole
+        if (loose.visible) {
+          loose.position.copy(cableTop)
+          const fling = 1.4 * Math.exp(-jolt * 1.1) * Math.sin(jolt * 13 + i)
+          loose.rotation.set(Math.PI + .25 * i - .2 + fling, i * 2.1, .2 * Math.sin(time * 2.3 + i) + fling * .6)
+          loose.scale.setScalar(2.6)
+        }
         if (!line.visible) return
         from.copy(foot)
         to.copy(cableTop)
         along.copy(to).sub(from)
         side.crossVectors(along, up).normalize()
         // Thinner with each one gone, and the last sings with the strain.
-        const thick = plain ? .055 : .032, out = (i - 1) * .048
-        from.addScaledVector(side, out)
-        to.addScaledVector(side, out)
+        const thick = plain ? .055 : .024 - .003 * parted
         if (parted === 2 && cut == null) from.addScaledVector(side, .006 * Math.sin(time * 90))
         if (cut != null) {
           // What is left on the drum lashes round and drops.
@@ -95,6 +119,25 @@ function winch(map, ground) {
         line.position.copy(from)
         line.quaternion.setFromUnitVectors(up, along.divideScalar(length))
         line.scale.set(thick, length, thick)
+        // A wave runs up it when a strand goes, and again, harder, as the last one does.
+        const wave = !plain && jolt < 2 ? .22 * Math.exp(-jolt * 2.6) : 0
+        if (wave > .002 || strand.waved) {
+          const at = line.geometry.attributes.position, was = strand.base
+          for (let k = 0; k < at.count; k++) {
+            const h = was[k * 3 + 1]
+            at.setX(k, was[k * 3] + wave / thick * Math.sin(Math.PI * h) * Math.sin(9 * h - 34 * jolt + i))
+          }
+          at.needsUpdate = true
+          strand.waved = wave > .002
+        }
+      })
+      along.copy(cableTop).sub(foot)
+      wires.forEach(({ wire, at, turn }, i) => {
+        wire.visible = !plain && cut == null && i < parted * 5
+        if (!wire.visible) return
+        wire.position.copy(foot).addScaledVector(along, at)
+        wire.quaternion.setFromUnitVectors(up, side.set(Math.cos(turn), .7 + .2 * Math.sin(time * 5 + i), Math.sin(turn)).normalize())
+        wire.scale.y = .16 + .1 * (i % 3) / 2
       })
       lamp.visible = cut == null && time % 1 < .6
     }

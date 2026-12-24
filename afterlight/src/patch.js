@@ -6,7 +6,7 @@ import { bindHold } from './film/hold.js';
 import { createBoard, AT } from './film/sets/board.js';
 
 const TAG = {channel:'BAY', market:'MARKET', stairs:'STAIRS', pilot:'PILOT', nurse:'NURSE'};
-const EYE = [AT.x + .025, 1.215, .075], LOOK = [AT.x + .025, .852, -.55], FOV = 34;
+const EYE = [AT.x + .015, 1.225, .085], LOOK = [AT.x + .015, .884, -.55], FOV = 34;
 
 export function patchBoard(choices, hintFor) {
   return `<div class="answers">${choices.map((c, i) => `<button class="answer" data-choice="${c.id}">
@@ -56,7 +56,8 @@ export function mountPatch(root, choices, {node, film, reducedMotion = false, on
       if (!gone && !desk && seated < 0 && shown < 0) { console.warn('Afterlight switchboard', error); flat(); }
     }
   }
-  if (film?.ok && film.direct) Promise.resolve(film.loading).then(() => { if (!gone && seated < 0) showDesk(); });
+  // the time limit (main.js startClock) waits for film.loading, so it starts when the board can be seen
+  if (film?.ok && film.direct) film.loading = Promise.resolve(film.loading).then(() => seated < 0 ? showDesk() : undefined);
   else flat();
 
   function cut(i) {
@@ -156,7 +157,7 @@ export function mountPatch(root, choices, {node, film, reducedMotion = false, on
     if (!desk) return;
     board.group.updateMatrixWorld(true);
     buttons.forEach((button, i) => {
-      const at = film.screen(board.jack(i)), side = film.screen(board.jack(i, .08)), top = film.screen(board.jack(i, 0, .075));
+      const at = film.screen(board.jack(i)), side = film.screen(board.jack(i, .065)), top = film.screen(board.jack(i, 0, .065));
       if (at && side && top) place(button, at, Math.abs(side.x - at.x) * 2, Math.abs(at.y - top.y) * 2);
     });
     if (seated < 0) place(plug, film.screen(board.end()));

@@ -903,14 +903,16 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
 
     const held = root.getObjectByName('held')
     // Only when the arms are posed to hold it.
-    if (held) held.visible = (pose.wR || 0) > .5
+    // In either hand: Pia keeps her tin in the left one while the right points (ferry-pia.js).
+    if (held) held.visible = Math.max(pose.wR || 0, pose.wL || 0) > .5
     if (held?.visible) {
       at(bone('R Hand'), from)
       at(bone('L Hand'), to)
       // Between both hands when they are together, else in the left one (the right holds a lamp).
-      const together = from.distanceTo(to) < .35
-      root.worldToLocal(together ? from.add(to).multiplyScalar(.5) : from.copy(to))
-      held.position.set(from.x, from.y + (together ? .02 : -.05), from.z + .06)
+      // (eased, so that it does not jump across as one hand leaves the other)
+      const together = (pose.wR ?? 0) * (1 - THREE.MathUtils.smoothstep(from.distanceTo(to), .3, .45))
+      root.worldToLocal(from.add(to).multiplyScalar(.5).lerp(to, 1 - together))
+      held.position.set(from.x, from.y - .05 + .07 * together, from.z + .06)
     }
   }
 

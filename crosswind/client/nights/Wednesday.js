@@ -12,7 +12,9 @@ import { rider, skyward } from '../avatars.js'
 import * as rules from '../../shared/night-rules.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
-export const row = { fog: [0x151a44, 18, 130], sky: [0x0c0a2c, 0x3a3478], key: [0xb4c4ff, 1.15, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0, fires: ['off', 'off', true] }
+// With him up there the sky is a darker one, so that his lamp is the warmest thing in it.
+const [fogTint, skyTint] = /** @type {any} */ (rules).BOY !== false ? [0x0c0f28, [0x03040c, 0x191c38]] : [0x151a44, [0x0c0a2c, 0x3a3478]]
+export const row = { fog: [fogTint, 18, 130], sky: skyTint, key: [0xb4c4ff, 1.15, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0, fires: ['off', 'off', true] }
 
 // Over the avenue, nose south-west, fins north-east against the east roofs.
 const HOME = new THREE.Vector3(1.5, 18, -6), SCALE = 1.375, HEADING = .58
@@ -23,7 +25,7 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The young soldier in the basket (round2 WOW). BOY false in the rules builds none of him.
 const MAN = /** @type {any} */ (rules).BOY !== false
 // Where the basket swings to when the first strand parts: near enough to the winch to read his face.
-const LOW = v(3.85, 3.4, 6.5)
+const LOW = v(3.9, 2.1, 7.4)
 // The top of the cable, for the winch (night-things.js).
 const MOORED = v(2, 14.6, -4.5)
 // Where an eye at the winch is, until a frame has said.
@@ -120,6 +122,79 @@ function stars(seen) {
     if (points.position.y > 0) seen.copy(points.position)
   }
   return points
+}
+
+// Torn cloud: noise that goes round without a join, ragged where it thins, silvered along its upper
+// edges by the moon. `shape` says how much of it there may be at each point.
+function cloudTexture(wide, high, cells, shape, seed = 41) {
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
+  const octaves = Array.from({ length: 5 }, (_, o) => {
+    const nx = cells << o, ny = Math.max(2, nx >> 1)
+    return { nx, ny, at: Float32Array.from({ length: nx * (ny + 1) }, rand) }
+  })
+  const value = ({ nx, ny, at }, u, w) => {
+    const x = u * nx, y = w * (ny - 1), i = Math.floor(x), j = Math.floor(y), a = smooth(x - i), b = smooth(y - j)
+    const get = (p, q) => at[((p % nx) + nx) % nx + Math.min(ny, q) * nx]
+    return (get(i, j) * (1 - a) + get(i + 1, j) * a) * (1 - b) + (get(i, j + 1) * (1 - a) + get(i + 1, j + 1) * a) * b
+  }
+  const density = new Float32Array(wide * high)
+  for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+    const u = x / wide, w = y / high, drag = value(octaves[1], u, w) * .09
+    let sum = 0, weight = .5
+    for (let o = 0; o < 5; o++, weight *= .55) sum += weight * value(octaves[o], u + drag, w + drag * .6)
+    density[y * wide + x] = smooth((sum - .5) / .26) * shape(u, w)
+  }
+  const data = new Uint8Array(wide * high * 4), lift = Math.round(high / 40)
+  for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+    const i = y * wide + x, d = density[i], rim = Math.max(0, d - density[Math.min(high - 1, y + lift) * wide + x])
+    data.set([96 + 140 * rim, 104 + 148 * rim, 150 + 105 * rim, 255 * Math.min(1, d)], i * 4)
+  }
+  const texture = new THREE.DataTexture(data, wide, high)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
+// The cloud he goes up into: a torn deck over the roofs that comes with the eye, as the stars do, and
+// a few rags of it lying low enough across his way to take him in. After the stars, so it hides them.
+function clouds() {
+  const here = new THREE.Group()
+  const paint = (map, opacity) => ({ map, opacity, transparent: true, depthWrite: false, fog: false, color: 0x8e96c4 })
+  // v runs from the zenith (1) down to just under the roofs (0).
+  const deck = new THREE.Mesh(new THREE.SphereGeometry(250, 48, 16, 0, Math.PI * 2, 0, Math.PI * .46), new THREE.MeshBasicMaterial({
+    ...paint(cloudTexture(768, 256, 9, (u, w) => smooth((w - .02) / .2) * smooth((.97 - w) / .25) * (.55 + .6 * smooth(1 - Math.abs(w - .42) / .35))), .72), side: THREE.BackSide
+  }))
+  deck.renderOrder = 100
+  deck.frustumCulled = false
+  deck.onBeforeRender = (_, __, camera) => { deck.position.setFromMatrixPosition(camera.matrixWorld); deck.updateMatrixWorld() }
+  here.add(deck)
+  const rag = cloudTexture(256, 128, 5, (u, w) => smooth(1 - Math.hypot((u - .5) / .48, (w - .5) / .46)) * 1.5, 77)
+  const rags = [[-9, 50, -28, 30], [8, 60, -46, 36], [-2, 72, -58, 30], [14, 45, -18, 24], [-16, 66, -40, 40], [4, 86, -76, 46]].map(([x, y, z, size], i) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial(paint(rag, .6)))
+    sprite.position.set(x, y, z)
+    sprite.scale.set(size, size * .42, 1)
+    sprite.renderOrder = 100
+    here.add(sprite)
+    return { sprite, x, speed: .25 + .09 * i }
+  })
+  here.userData.tick = time => {
+    deck.rotation.y = time * .004
+    for (const { sprite, x, speed } of rags) sprite.position.x = x + 7 * Math.sin(time * speed / 7)
+  }
+  return here
+}
+
+// The avenue gone black: a shade all round the eye, over the whole street and sky. His lamp's flame is
+// drawn after it (renderOrder 102).
+function blackout() {
+  const material = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false })
+  const shade = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), material)
+  shade.renderOrder = 101
+  shade.frustumCulled = false
+  shade.onBeforeRender = (_, __, camera) => { shade.position.setFromMatrixPosition(camera.matrixWorld); shade.updateMatrixWorld() }
+  return shade
 }
 
 // A rigging band of rope along each flank, scalloped between its toggles.
@@ -275,9 +350,13 @@ function handLamp(cord) {
   const spark = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3))
   const glow = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xffa648, size: 34, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   glow.frustumCulled = false
-  glow.renderOrder = 100
-  lamp.add(new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false })), new THREE.Mesh(tin, cord), glow)
-  return { lamp, glow }
+  glow.renderOrder = 102
+  // The bloom of it in the wet air, when it is all there is of him.
+  const halo = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xff8a30, size: 150, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }))
+  halo.frustumCulled = false
+  halo.renderOrder = 102
+  lamp.add(halo, new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false })), new THREE.Mesh(tin, cord), glow)
+  return { lamp, glow, halo }
 }
 
 export function build(ctx) {
@@ -339,7 +418,7 @@ export function build(ctx) {
   // Him, crouched under the rim until a strand parts, and his lamp on the post beside his head.
   const man = MAN ? rider({ rim: .88, front: .33 }) : null
   const hung = v(.52, .66, .53)
-  const { lamp, glow } = handLamp(cord)
+  const { lamp, glow, halo } = handLamp(cord)
   lamp.position.copy(hung)
   if (man) {
     man.group.position.set(0, -.5, .17)
@@ -396,6 +475,8 @@ export function build(ctx) {
 
   const eye = v(WINCH_EYE.x, WINCH_EYE.y, WINCH_EYE.z)
   group.add(stars(eye))
+  const shade = MAN ? blackout() : null, sky = MAN ? clouds() : null
+  if (sky) group.add(sky, shade)
 
   // The lamplighter's ladder, flat against the post at (6.65, 4.9): two rails and eleven rungs.
   const rungs = []
@@ -516,6 +597,7 @@ export function build(ctx) {
         lamp.updateMatrixWorld()
         // Far off it is one small warm light among the cold ones.
         glow.material.size = 34 - 8 * smooth((rise - 10) / 40)
+        halo.material.opacity = .3 * smooth((rise - 4) / 30)
         // And no floor of wicker puts it out.
         glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)
@@ -528,6 +610,16 @@ export function build(ctx) {
         point.distance = 4.5
         point.intensity = 1.2 * (strands || cut != null ? drop : 0)
       } else point.intensity = 0, skyward.on = false
+    }
+
+    if (sky) {
+      sky.userData.tick(time)
+      // The snap, and the street is black for three seconds: only his lamp goes up.
+      const black = riding && cut != null ? Math.min(1, since / .1) * (1 - smooth((since - 3) / 1.4)) : 0
+      shade.visible = black > 0
+      shade.material.opacity = .9 * black
+      // His face keeps the lamp through it.
+      if (black) point.intensity += 5 * black
     }
 
     aim.x = 6 * Math.sin(time * .2)

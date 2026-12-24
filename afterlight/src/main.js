@@ -250,7 +250,7 @@ function play(list, i = 0) {
   const ui = mountAct(screen, {...want, reducedMotion:reduced(),
     onProgress:(p, done, state) => {
       world.progress(p, done, state);
-      if (!done) street?.progress(p);
+      if (!done) street?.progress(p, state.down);
       sound.voyage(state.down && !done && !street?.dry && want.kind !== 'knock' && want.kind !== 'catch' ? .15 + .85 * p : null);
       // a wheel creaks as it goes round
       if ((want.kind === 'turn' || want.kind === 'heavy') && Math.floor(p * 6) !== turned) { turned = Math.floor(p * 6); sound.cue('rotate'); }
@@ -275,6 +275,7 @@ function play(list, i = 0) {
       if (want.world === 'together' && film.drowning) {
         playing = true;
         const drown = () => {
+          if (street) { sound.hush(0); sound.music(true); } // the drowning is heard as ever
           world.free();
           Promise.race([film.drowning(), new Promise(done => setTimeout(done, 40000))]).then(after, after);
         };
@@ -289,23 +290,31 @@ const busy = () => Boolean(act?.ui && !act.ui.done) || playing || performance.no
 // The night street (recording:3, film/street-on.js). Past the first fifth the ring and the words leave the picture
 // (film.css), a nudge brings them back; the music goes with the first lamp, the rain with the last.
 function streetAct() {
-  let nudged = false, quiet = false;
+  let nudged = false, quiet = false, open = false, gone = 0, breathed = 0;
   return {
     dry:false, // only iron from here: no rain, no rush
-    progress(p) {
+    progress(p, down) {
+      if (p > .03 && !open) { open = true; sound.hush(-1); } // the street is open to you: its rain comes forward
+      // let go and it waits: rain, and somebody breathing
+      const now = performance.now();
+      if (down) breathed = now - 3000;
+      else if (p > .03 && now - breathed > 4300) { breathed = now; sound.breath(); }
       app.dataset.street = p > .2 && !nudged ? 'deep' : 'near';
       const out = film.street?.()?.lamps ?? 0; // how many of her three lamps the water has put out
+      if (out > gone) { gone = out; sound.fizz(); } // each lamp is heard going under
       if (!quiet && out > 0) { quiet = true; sound.music(false, {hold:false}); }
       if (!this.dry && out > 2) { this.dry = true; sound.hush(1); }
     },
     event(name) { if (name === 'nudge' || name === 'press') nudged = name === 'nudge'; },
   };
 }
-// The water is at her sill and the wheel has stopped: nothing, a bell, the window lit, two soft knocks. Then the
-// drowning, as ever. A paused game holds it.
+// The water is at her sill and the wheel has stopped: nothing, a bell, the window lit, two soft knocks, and three
+// seconds of her window on the black water with nothing else on screen. Then the drowning, as ever. A paused game
+// holds it.
 function lightWindow(token, done) {
   const steps = [[1.5, () => { app.dataset.street = 'wake'; sound.cue('bell'); film.wake?.(); }],
-    [1, () => sound.knock(2,{soft:true})], [3, done]];
+    [1, () => sound.knock(2,{soft:true})],
+    [3.6, () => { app.dataset.street = 'deep'; done(); }]]; // 3 s after the second knock
   let i = 0, left = steps[0][0];
   const tick = () => {
     if (token !== renderCount) return;

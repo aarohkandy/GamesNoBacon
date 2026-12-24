@@ -13,7 +13,8 @@ import * as blackoutLight from './blackout-light.js'
 import { choiceLines, keepsDeed, playFor } from './plays/index.js'
 import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
-import { around, createFerry, ferryOn, FLIGHT, LAMP, LOOK, PIA_STAND, STAND, WALK } from './ferry.js'
+import { around, createFerry, ferryOn, FLIGHT, HOUSE, LAMP, LOOK, PIA_STAND, STAND, WALK } from './ferry.js'
+import { createFerryPia } from './ferry-pia.js'
 import { mouseTargets } from './mouse-light.js'
 import { endFinale, startFinale } from './places-art/finale.js'
 
@@ -335,6 +336,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     for (const p of cast) p.dispose()
     lanterns.forEach(unlantern)
     ferry?.lamps?.forEach(unlantern)
+    if (ferry) blackoutLight.dimLamp?.(HOUSE.x, HOUSE.z, 1)
     if (playing) source.join?.(true)
     playing = ferry = null
     played = []; cast = []; lanterns = []; heard = []
@@ -569,7 +571,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     }
     return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
   }
+  // The beats of the ferry moment ('palm' | 'road' | 'windows', ferry.js): whoever acts them (Pia) hangs here.
+  function ferryCue(beat) {
+    ferry?.pia?.cue(beat)
+    if (beat === 'windows') blackoutLight.dimLamp?.(HOUSE.x, HOUSE.z, 1)
+  }
   function toFerry() {
+    blackoutLight.dimLamp?.(HOUSE.x, HOUSE.z, .03)
     ferry = createFerry({
       launch: ferryThrow, miss: hand => ferryThrow(hand, true), end: () => onward(),
       land() {
@@ -578,6 +586,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         return lit3.slice(before)
       },
       answer: () => say(place.deed.answer),
+      cue: ferryCue,
       sound(stage) {
         if (sound.ferry) sound.ferry(stage)
         else if (stage === 'hold' || stage === 'throw') sound.hush?.(2)
@@ -598,19 +607,15 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     guide?.dispose()
     guide = null
     const pia = meet('Pia', ahead(2.6))
-    if (pia) cast.push(Object.assign(pia, { name: 'Pia' }))
+    if (pia) {
+      cast.push(Object.assign(pia, { name: 'Pia' }))
+      // She goes ahead the way you will, a little quicker, and stops at the side of the road (ferry-pia.js).
+      let gone = 0
+      const route = path.filter((to, i) => (gone += dist(to, i ? path[i - 1] : body)) > 2.6 && dist(to, STAND) > 2.5)
+      ferry.pia = createFerryPia(pia, { route: [...route, PIA_STAND], speed: Math.max(1.2, SPEED * ferry.pace * 1.15), eye: STAND,
+        lamp: { x: LAMP.x, y: FAR_HIGH, z: LAMP.z }, far: { x: -34.1, z: 5.1 } })
+    }
     if (place.deed.line) say(place.deed.line)
-  }
-  // Pia goes ahead to stand at the side of the road.
-  function leadOn(dt) {
-    const pia = cast.find(p => p.name === 'Pia')
-    if (!pia) return
-    const to = dist(body, STAND) > 2.6 ? ahead(2.6) : PIA_STAND
-    // quicker than you, or you walk into them
-    const x = to.x - pia.x, z = to.z - pia.z, d = Math.hypot(x, z), s = Math.min(d, SPEED * 1.7 * dt)
-    if (d > .05) pia.x += x / d * s, pia.z += z / d * s
-    pia.speed = d > .05 ? Math.min(1.4, s / Math.max(dt, .001)) : 0
-    pia.move(pia.x, pia.z, d > .05 ? Math.atan2(x, z) : Math.atan2(body.x - pia.x, body.z - pia.z))
   }
   // The gathered light leaves that hand for the dead lamp, slowly enough to be watched.
   function ferryThrow(hand, short = false) {
@@ -626,7 +631,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     turn(dt, LOOK)
     pose.pitch += (.05 - pose.pitch) * Math.min(1, dt * 1.8)
-    leadOn(dt) // Pia finishes her walk to the side
+    f.pia?.update(dt) // Pia: her walk, then what she does about the road
     step(dt, 1)
     f.update(dt, light)
     if (phase !== 'deed' || f.flying) return
@@ -1306,7 +1311,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         pose.pitch -= pose.pitch * Math.min(1, dt * 2)
         const road = ferry && !deed
         move(road ? dt * ferry.pace : dt)
-        if (road) leadOn(dt)
+        if (road) ferry.pia?.update(dt)
         speed = road ? SPEED * ferry.pace : SPEED
         turn(dt, path[0] || (road ? LOOK : place.stops[stop].look))
         // Hidden people and dark windows still answer a burst on the way.

@@ -111,6 +111,14 @@ const lanternFrame = () => merge([
 // what hangs from a hand has its grip at the origin
 const LOADS = {
   roll: mattress,
+  // what is hauled: bedding tied up in canvas, lumpy, wider than whoever carries it, two ropes biting in
+  bundle: () => merge([
+    shape(new T.SphereGeometry(.17, 28, 18), (x, y, z) => {
+      const tied = 1 - .2 * Math.exp(-(((Math.abs(x) - .075) / .018) ** 2)), fold = 1 + .09 * Math.sin(x * 41 + z * 23) * Math.sin(y * 37);
+      return [x * 1.75, y * .82 * tied * fold, z * 1.05 * tied * fold];
+    }),
+    ...[-1, 1].map(s => new T.TorusGeometry(.142, .009, 5, 24).rotateY(PI / 2).scale(1, .72, .92).translate(s * .132, 0, 0)),
+  ]),
   // canvas, long across the shoulder, tied at the neck, with folds: not a ball that reads as a second head
   sack: () => shape(new T.SphereGeometry(.16, 30, 20), (x, y, z) => {
     const u = y / .16, tied = u > .6 ? 1 - (u - .6) * 1.4 : 1;
@@ -341,15 +349,14 @@ export async function marketCrowd(kit, group, street = null) {
   // the bundle that is hauled: rolled bedding, carried low across both arms
   const hauler = figures.find(f => f.spec.job === 'haul');
   if (hauler) {
-    const bundle = wear(kit, 'roll', LOADS.roll, 0x77716a, {vertexColors:true});
-    bundle.scale.set(1.05, 1.3, 1.3);
+    const bundle = wear(kit, 'bundle', LOADS.bundle, 0x4d4637, {roughness:.62});
     const chest = hauler.person.bones['Bip01 Spine2'];
     hauler.root.updateMatrixWorld(true);
     const at = hauler.root.worldToLocal(chest.getWorldPosition(new T.Vector3()));
-    pin({root:hauler.root}, bundle, chest, at.x, at.y - .1, at.z + .29);
+    pin({root:hauler.root}, bundle, chest, at.x, at.y - .08, at.z + .27);
     for (const [hand, x] of /** @type {const} */ ([['left', .2], ['right', -.2]])) {
       const grip = hauler[hand + 'Grip'] = new T.Object3D();
-      grip.position.set(x, -.085, .02);
+      grip.position.set(x * 1.25, -.1, .01);
       bundle.add(grip);
     }
   }

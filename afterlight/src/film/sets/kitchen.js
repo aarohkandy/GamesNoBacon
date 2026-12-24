@@ -118,8 +118,11 @@ export default async function kitchen(kit) {
   L.blockers(kit, group, [[5.2, 3, .3, 0, 1.4, -2.05], [.3, 3, 5, -2.65, 1.4, 0], [.3, 3, 5, 2.65, 1.4, 0]]);
   batch.build(group);
 
-  // outside the glass: pale sky and roofs, soft enough to read as daylight
-  const sky = kit.own(new T.MeshBasicMaterial({ map: kit.own(outside()), color: new T.Color(2.1, 1.9, 1.6), toneMapped: true }));
+  // outside the glass: the town's roofs, rendered from her own eye (round2/leads/afterlight/props/roofs.py),
+  // so the card must stay 4.2 x 2.8 at (-.3, 1.7, -3.1)
+  const town = kit.own(await new T.TextureLoader().loadAsync(new URL('../../../assets/art/kitchen-view.jpg', import.meta.url).href));
+  town.colorSpace = T.SRGBColorSpace;
+  const sky = kit.own(new T.MeshBasicMaterial({ map: town, color: new T.Color(1.4, 1.33, 1.22), toneMapped: true }));
   const view = new T.Mesh(kit.own(new T.PlaneGeometry(4.2, 2.8)), sky);
   view.position.set(wx + ww / 2, 1.7, -3.1);
   group.add(view);
@@ -192,23 +195,6 @@ const childDrawing = () => canvas(340, 260, g => {
     g.moveTo(x, 210 - 25 * s); g.lineTo(x + 16 * s, 222); g.moveTo(x - 24 * s, 210 - 55 * s); g.lineTo(x + 24 * s, 210 - 55 * s); g.stroke();
   }
   g.fillStyle = '#2d3f6e'; g.font = '30px "Bradley Hand", cursive'; g.fillText('MARA   TEO', 92, 40);
-});
-
-const outside = () => canvas(512, 340, g => {
-  const sky = g.createLinearGradient(0, 0, 0, 340);
-  sky.addColorStop(0, '#c9d6de'); sky.addColorStop(.7, '#f4e6c8'); sky.addColorStop(1, '#b8a58a');
-  g.fillStyle = sky; g.fillRect(0, 0, 512, 340);
-  g.filter = 'blur(5px)';
-  const r = rng(3);
-  for (let x = -20; x < 520;) {
-    const w = 50 + r() * 70, y = 205 + r() * 60;
-    g.fillStyle = `rgb(${150 + r() * 30},${118 + r() * 20},${100 + r() * 15})`;
-    g.fillRect(x, y, w, 340 - y);
-    g.fillStyle = '#7c7470';
-    g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x + w / 2, y - 30 - r() * 20); g.lineTo(x + w + 6, y); g.fill();
-    g.fillStyle = '#8a6a58'; g.fillRect(x + w * .7, y - 38, 10, 30);
-    x += w + 4;
-  }
 });
 
 function dust(kit, time) {

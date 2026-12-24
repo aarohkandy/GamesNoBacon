@@ -89,14 +89,15 @@ dialog.campaign::backdrop { background: #05090de0 }
 .campaign-actions button:focus-visible { outline-color: #e9c778 }
 
 .night-sign, .night-lesson { position: fixed; left: 50%; translate: -50% 0; z-index: 3; pointer-events: none; text-align: center; max-width: min(86vw, 560px) }
-.night-sign { top: max(27vh, 190px); padding: 0 16px; animation: sign-drop .28s ease-out }
+.night-sign { top: max(27vh, 190px); padding: 0 16px }
 .night-sign p { text-wrap: balance; margin: 2px 0 0; font: 800 1.5rem/1.15 var(--display); text-transform: uppercase; letter-spacing: .04em }
 /* Above the ammunition, away from the sights, and gone after six seconds. */
-.night-lesson { left: auto; right: clamp(18px, 2.1vw, 44px); translate: none; bottom: calc(clamp(20px, 3.6vh, 44px) + 5.5rem); max-width: min(46vw, 340px); padding: 0 8px; border-width: 10px; border-image-width: 12px; font-weight: 700; font-size: var(--small); text-align: right; animation: sign-drop .22s ease-out, lesson-fade .6s 6s forwards }
-@keyframes lesson-fade { to { opacity: 0; visibility: hidden } }
+.night-lesson { left: auto; right: clamp(18px, 2.1vw, 44px); translate: none; bottom: calc(clamp(20px, 3.6vh, 44px) + 5.5rem); max-width: min(46vw, 340px); padding: 0 8px; border-width: 10px; border-image-width: 12px; font-weight: 700; font-size: var(--small); text-align: right; animation: lesson-fade .6s 6s forwards }
+@keyframes lesson-fade { to { visibility: hidden } }
 /* Narrow screens lift the buy prompt off the bottom edge; sit above it. */
 @media (max-width: 1000px) { .night-lesson { bottom: 162px } }
-@keyframes sign-drop { from { opacity: 0; transform: translateY(-10px) } }
+/* The signs do not fade or slide in: over the 3D picture, Chrome stops it for 0.1 to 0.2 s the first
+   time it has to (round2/speed/FREEZES.md). Nothing here animates opacity or transform. */
 
 /* The campaign never rematches on its own; the debrief takes over. */
 body[data-campaign] #reason, body[data-campaign] #match-actions { display: none }

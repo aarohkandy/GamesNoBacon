@@ -10,9 +10,11 @@ export const FERRY_MOMENT = true
 export const ferryOn = (search = globalThis.location?.search || '') => FERRY_MOMENT && !/[?&]ferry=0\b/.test(search)
 
 /** Where you stand, what you face (the line of dead posts going away), where the dead ferry lamp hangs (six metres
- *  down the road) and where Pia waits, to the left of the posts. */
+ *  down the road) and where Pia waits: 2.5 m off, left of the posts, near enough for her face to read. */
 export const STAND = Object.freeze({ x: -17.5, z: 14.8 }), LOOK = Object.freeze({ x: -30, z: 6 })
-export const LAMP = Object.freeze({ x: -22.98, z: 12.35 }), PIA_STAND = Object.freeze({ x: -22.4, z: 14 })
+export const LAMP = Object.freeze({ x: -22.98, z: 12.35 }), PIA_STAND = Object.freeze({ x: -20.05, z: 14.78 })
+/** The wall lamp on the left-hand house: nearly out until the windows come, so the road is the only light. */
+export const HOUSE = Object.freeze({ x: -24.6, z: 15.4 })
 export const WALK = .6 // the slowest you are walked there, of the walking pace
 export const GATHER = 1.5, FLIGHT = 1.5
 // seconds after the light leaves the hand
@@ -27,17 +29,19 @@ export const around = aim => NEAR.map(([yaw, pitch]) => ({ yaw: aim.yaw + yaw, p
 const raised = light => [light.left, light.right].some(h => h?.present && (h.charge > 0 || !!h.landmarks && h.open > .55))
 
 /** miss(hand): a small throw that falls short, so a try is answered. launch(hand): throw at the lamp. land(): it takes; returns the windows now lit. answer(): the road is lit.
- *  end(): on with the night. sound(stage): 'hold' | 'drop' | 'throw' | 'land' | 'rain'. */
-export function createFerry({ miss, launch, land, answer, end, sound = _stage => {} }) {
+ *  end(): on with the night. sound(stage): 'hold' | 'drop' | 'throw' | 'land' | 'rain'.
+ *  cue(beat): the moment as it is acted: 'palm' (each time the palm goes up) | 'road' (the lamp takes, the posts
+ *  catch from here) | 'windows' (the first window comes on; EACH seconds apart after). */
+export function createFerry({ miss, launch, land, answer, end, sound = _stage => {}, cue = _beat => {} }) {
   let k = 0, hand = 'right', flown = -1, hang = 0, trying = -1, tries = 0, quiet = 0, still = false
-  let landed = false, fell = false, told = false, over = false, windows = []
+  let landed = false, fell = false, told = false, over = false, woke = false, windows = []
 
   function hold(on) {
     if (on === still) return
     still = on
     if (!on) ember.still = 0
     // once the light has left, the rain's fall is its own moment ('rain')
-    if (on) sound('hold')
+    if (on) sound('hold'), cue('palm')
     else if (flown < 0) sound('drop')
   }
   function go(by = hand) {
@@ -117,8 +121,13 @@ export function createFerry({ miss, launch, land, answer, end, sound = _stage =>
       if (!landed && flown >= FLIGHT) {
         landed = true
         sound('land')
+        cue('road')
         windows = land().map(w => w.mesh).sort((a, b) => Math.hypot(a.position.x - STAND.x, a.position.z - STAND.z) - Math.hypot(b.position.x - STAND.x, b.position.z - STAND.z))
         for (const mesh of windows) mesh.visible = false
+      }
+      if (!woke && flown >= WINDOWS) {
+        woke = true
+        cue('windows')
       }
       // one after another, nearest first, each catching with a blink
       windows.forEach((mesh, i) => {

@@ -25,8 +25,8 @@ export function takeKey({root, tag, ring, home}) {
     aim,
     /** The camera over the desk, then the key and the hand `k` of the way through it. */
     frame(camera, hand, pose, k, come) {
-      const reach = smooth(k / .3);
-      move(smooth((k - .3) / .7));
+      const reach = smooth(k / .25);
+      move(Math.min(1, Math.max(0, (k - .22) / .78))); // off the wood well before half
       if (written) written.visible = false;
       const far = FAR * (1.1 - .1 * come);
       camera.position.set(0, Math.sin(PITCH), Math.cos(PITCH)).multiplyScalar(far).add(aim);

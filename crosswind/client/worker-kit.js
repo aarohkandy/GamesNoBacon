@@ -66,7 +66,7 @@ const creased = `
 // and hands, and a faint rim where a lamp that is really there stands behind him. `GUARD` is set on
 // his materials alone; lamp-grid.js calls guardLight for the street's lamps. The rim is capped for
 // each lamp: at more than this he read as a ghost with a white line round him.
-const FACE = 1.45, HANDS = 0.7, RIM = 0.22, RIM_MOST = 0.018
+const FACE = 1.65, HANDS = 0.85, RIM = 0.22, RIM_MOST = 0.018
 const guardGlsl = `
   #ifdef GUARD
     vec3 guardLight(vec3 colour, vec3 n, vec3 l, vec3 v) {
@@ -600,7 +600,7 @@ function flatCap(head, colour, bind, slouch) {
   return [piece(crown, wool, bind), ...[...seams, button].map(g => piece(g, dark, bind)), piece(band, dark, bind), piece(brim, dark, bind)]
 }
 
-const PALE = 0xc9bf9f, BRASS = 0xd9a843
+const PALE = 0xd8cfae, BRASS = 0xd9a843
 // Dye stands out further than work cloth: dyed pieces are drawn this much brighter.
 const bright = () => 1.55
 const dyedStrikers = () => [0, -2, 0], dyedCompany = () => [0, -3, 0]
@@ -733,7 +733,7 @@ function watchKit(person, bones, look) {
   const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil))
   // A pale webbing belt with a brass buckle over the dark greatcoat.
   const belt = ring.slice(0, around)
-  const strapping = [0.022, -0.02].map(lift => ring.map(p => {
+  const strapping = [0.028, -0.026].map(lift => ring.map(p => {
     const d = Math.hypot(p.x - pelvis.x, p.z - pelvis.z), x = (p.x - pelvis.x) / d, z = (p.z - pelvis.z) / d
     const r = Math.max(d, out(waist + Math.max(0, lift), x, z) + 0.022) + 0.008
     return V(pelvis.x + x * r, waist + lift, pelvis.z + z * r)
@@ -749,7 +749,7 @@ function watchKit(person, bones, look) {
     const rows = high.map((p, i) => {
       const across = V().crossVectors(high[Math.min(i + 1, high.length - 1)].clone().sub(high[Math.max(i - 1, 0)]).setZ(0), out).normalize()
       return [-1, 0, 1].map(k => {
-        const q = p.clone().addScaledVector(across, k * 0.026)
+        const q = p.clone().addScaledVector(across, k * 0.033)
         if (i) q.z = onSkin(body, [], q.x, q.y, side).z
         q.z += side * 0.01
         return q
@@ -773,7 +773,7 @@ function watchKit(person, bones, look) {
   kit.push(crop(person, bones, 0x2a1d13))
   // A pale band round the peaked cap, on the bone that lets a shot take it off with the cap.
   const cap = capBand(person), onCap = { index: [bones.length - 1, 0, 0, 0], weight: [1, 0, 0, 0] }
-  if (cap) kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cap, true), 48, 0.013, 5, true), PALE, () => onCap))
+  if (cap) kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cap, true), 48, 0.016, 5, true), PALE, () => onCap))
   // The lantern itself hangs from the belt on a strap and rides on the coat under it.
   const coat = onLegs(hang), share = 0.5 * (coat.weight[1] + coat.weight[2])
   const carried = { index: coat.index, weight: [1 - share, coat.weight[1] / 2, coat.weight[2] / 2, 0] }
