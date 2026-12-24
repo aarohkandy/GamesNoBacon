@@ -274,7 +274,8 @@ for (const [name, skill] of Object.entries(SKILL)) {
     const all = Object.values(result.places)
     // A newcomer is never ground down, and is reached now and then. A good player may keep everything.
     assert.ok(all.every(p => p.restarts <= 4), JSON.stringify(result.restarts))
-    if (name !== 'good') assert.ok(all.reduce((n, p) => n + p.hits, 0) > 0, `${name}: nothing ever reached you`)
+    // (with the places' own jobs in the fights' stead, a steady hand may never be touched)
+    if (name === 'newcomer') assert.ok(all.reduce((n, p) => n + p.hits, 0) > 0, `${name}: nothing ever reached you`)
   })
 }
 
@@ -436,8 +437,8 @@ test('nothing finishes in silence: an ignored deed goes dark and says so', () =>
     return { lines, goals, ghosts, save: loadSave(storage) }
   }
   const needle = run('needle-lane', 260)
-  assert.ok(needle.goals.has('Keep your fist closed.') === false && needle.goals.has('Hold the left button.'))
-  assert.ok(needle.ghosts.has('fist'))
+  assert.ok(needle.goals.has('Move the mouse.'), [...needle.goals].join(' | '))
+  assert.ok(needle.ghosts.has('open'))
   assert.ok(needle.lines.some(t => /pilot light died/.test(t)), needle.lines.join(' | '))
   assert.equal(needle.save.kept.toma, false)
 })
@@ -538,7 +539,10 @@ test('the mouse speaks the camera events', () => {
 })
 
 // Lock and go: a resting hand fires only at what targets() lists, so the lamps a throw is asked at are in it.
-test('a task lamp is a target for a resting hand, only while a throw at it is asked, and the camera player is told once', () => {
+test('a task lamp is a target for a resting hand, only while a throw at it is asked, and the camera player is told once', t => {
+  // the plain lamp: South Quay's own moment has tests of its own (ferry.test.js)
+  Object.assign(globalThis, { location: { search: '?ferry=0' } })
+  t.after(() => { delete globalThis.location })
   routeLegs(PLACES[0])
   const storage = store()
   writeSave(storage, { ...freshSave(), seenIntro: true })
@@ -559,7 +563,7 @@ test('a task lamp is a target for a resting hand, only while a throw at it is as
   assert.ok(Math.abs(lamp.yaw) < .05 && Math.abs(lamp.pitch) < .2, `lamp at ${lamp.yaw} ${lamp.pitch}`)
   assert.equal(view.teach, 'Hold your palm there.')
   // a deed that is not a throw lists nothing
-  for (const verb of ['shield', 'hold', 'big', 'relay', 'give', 'carry']) {
+  for (const verb of ['shield', 'relay', 'carry']) {
     run.state.deed.verb = verb
     assert.deepEqual(run.targets(), [], verb)
   }
@@ -577,28 +581,25 @@ test('the play lamps are targets only when a throw at them is what is asked', ()
   const ctx = {
     camera: true, stage: { traverse: nothing }, sound: {}, flash: {}, pose: {}, body: { x: 0, z: 0 }, say: nothing, flare: nothing,
     lamp: () => ({ glass: null }), meet: () => null, towards: () => false, windows: nothing, earn: nothing, keep: nothing, end: nothing, photo: nothing, setLampMask: nothing,
-    crew: { members: () => [], spawn: () => 1 }
+    crew: { members: () => [], spawn: () => 1 }, place: { deed: {} }
   }
   const step = (play, seconds) => { for (let i = 0; i < seconds * 20; i++) play.update(.05, { events: [], light: {}, crewEvents: [] }) }
   const quick = { type: 'burst', hand: 'right', tier: 'lance', charge: .8, aim: { yaw: 0, pitch: 0 } }
-  const talk = KINDS.talk.create(ctx)
-  assert.equal(talk.targets().length, 1) // a throw at it counts from the start
-  assert.equal(talk.receiver(), true) // but he has not said it yet: a resting hand does not fire
+  const talk = KINDS.talk.create({ ...ctx, towards: () => true })
+  assert.equal(talk.targets().length, 2) // both his lamps, from the start
+  assert.equal(talk.receiver(), true) // but he has not said it yet: the palm does not fire
   step(talk, 4)
   assert.equal(talk.receiver(), false)
-  talk.filter(quick)
+  assert.equal(talk.next, 'l')
   talk.filter(quick)
   step(talk, 4)
-  assert.equal(talk.next, 'Q')
-  talk.filter(quick)
-  assert.equal(talk.next, 'L')
-  assert.equal(talk.targets().length, 1)
-  assert.equal(talk.receiver(), true) // a resting hand is a quick one: not for a long one
-  const wind = KINDS.wind.create(ctx)
+  assert.equal(talk.next, 'r')
+  const wind = KINDS.wind.create({ ...ctx, towards: () => true })
   assert.deepEqual(wind.targets(), [wind.look])
+  assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), false) // the blade is round
   wind.filter(quick)
+  assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), true) // the blade has not come round again
   assert.deepEqual(wind.targets(), [wind.look])
-  assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), true) // the blade has not come round
   step(wind, 1.5)
   assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), false)
 })

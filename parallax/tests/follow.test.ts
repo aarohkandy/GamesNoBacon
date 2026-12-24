@@ -119,7 +119,7 @@ describe('follow window', () => {
 /** Frames of a player at `scale` times arm's length size: a fist held, pushed up and thrown, seen through a window. */
 function play(scale: number, step: (t: number) => Box, opens = true) {
   const reach = { x: .5 - .375 * scale, y: .5 - .5 * scale, w: .75 * scale, h: scale }
-  const detector = createFistDetector({ config: { gate: 0, lockMs: 0 } })
+  const detector = createFistDetector({ config: { lockMs: 1e9 }, targets: () => [{ yaw: 0, pitch: 0 }] })
   const events: LightEvent[] = []
   const places: { x: number; y: number }[] = []
   for (let i = 0, t = 1000; i < 60; i++, t += 33) {

@@ -8,6 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
 import { avenueLit, lampRank } from '../lamps.js'
 import { perches, strew } from '../nights.js'
+import { rider } from '../avatars.js'
+import * as rules from '../../shared/night-rules.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
 export const row = { fog: [0x151a44, 18, 130], sky: [0x0c0a2c, 0x3a3478], key: [0xb4c4ff, 1.15, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0, fires: ['off', 'off', true] }
@@ -17,6 +19,17 @@ const HOME = new THREE.Vector3(1.5, 18, -6), SCALE = 1.375, HEADING = .58
 const LENGTH = 16, GIRTH = 6
 const BASKET = new THREE.Vector3(1.5, 12.4, -6)
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
+
+// The young soldier in the basket (round2 WOW). BOY false in the rules builds none of him.
+const MAN = /** @type {any} */ (rules).BOY !== false
+// Where the basket swings to when the first strand parts: near enough to the winch to read his face.
+const LOW = v(3.7, 3.55, 6.2)
+// The top of the cable, for the winch (night-things.js).
+const MOORED = v(2, 14.6, -4.5)
+// Where an eye at the winch is, until a frame has said.
+const WINCH_EYE = v(4.5, 1.55, 10.4)
+export const cableTop = MOORED.clone()
+const smooth = x => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 
 // Gores, hoop seams, patches, and the dirt that runs down to the belly. u goes round, w nose to tail.
 function fabric() {
@@ -83,7 +96,7 @@ function fin(angle) {
 // One metre of rope along +z from the origin: every rope is this, stretched.
 const unit = () => new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2)
 
-function stars() {
+function stars(seen) {
   const n = 600, at = new Float32Array(n * 3), colour = new Float32Array(n * 3)
   let seed = 9001
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
@@ -101,7 +114,11 @@ function stars() {
   points.renderOrder = 99
   points.frustumCulled = false
   // They come with the eye, so no walking brings them nearer.
-  points.onBeforeRender = (_, __, camera) => { points.position.setFromMatrixPosition(camera.matrixWorld); points.updateMatrixWorld() }
+  points.onBeforeRender = (_, __, camera) => {
+    points.position.setFromMatrixPosition(camera.matrixWorld); points.updateMatrixWorld()
+    // Not the puddles' eye, which is under the road.
+    if (points.position.y > 0) seen.copy(points.position)
+  }
   return points
 }
 
@@ -187,6 +204,67 @@ function wallLadder() {
   return mergeGeometries(parts)
 }
 
+// Wicker: stakes every few centimetres and the rods woven in and out of them.
+function weave() {
+  const n = 128, data = new Uint8Array(n * n * 4)
+  let seed = 5
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
+  const rod = Array.from({ length: 16 }, () => .78 + .4 * rand())
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const row = Math.floor(y / 8), over = (Math.floor(x / 16) + row) % 2
+    const round = Math.sin((y % 8 + .5) / 8 * Math.PI), bulge = Math.sin((x % 16 + .5) / 16 * Math.PI)
+    const c = rod[row] * (over ? .45 + .55 * round * (.55 + .45 * bulge) : .18 + .3 * round) * (.92 + .16 * rand())
+    data.set([Math.min(255, c * 190), Math.min(255, c * 132), Math.min(255, c * 72), 255], (y * n + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, n, n)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.repeat.set(4, 2)
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+
+// An open basket a man stands in: its floor .5 below the origin, the padded rim .56 above it.
+function openBasket() {
+  const walls = [
+    ...[-.55, .55].map(z => new THREE.BoxGeometry(1.6, 1, .05).translate(0, 0, z)),
+    ...[-.78, .78].map(x => new THREE.BoxGeometry(.05, 1, 1.1).translate(x, 0, 0)),
+    new THREE.BoxGeometry(1.62, .08, 1.15).translate(0, -.54, 0)
+  ]
+  const rim = []
+  for (const y of [.5, -.5]) {
+    for (const z of [-.56, .56]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.7, 10).rotateZ(Math.PI / 2).translate(0, y, z))
+    for (const x of [-.8, .8]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.18, 10).rotateX(Math.PI / 2).translate(x, y, 0))
+  }
+  return [mergeGeometries(walls), mergeGeometries(rim)]
+}
+
+// His hurricane lamp, origin at the flame, and the point of light it makes among the stars.
+function handLamp(cord) {
+  const lamp = new THREE.Group()
+  const glass = new THREE.CylinderGeometry(.052, .062, .13, 12)
+  const tin = mergeGeometries([new THREE.ConeGeometry(.1, .08, 12).translate(0, .105, 0), new THREE.CylinderGeometry(.075, .085, .045, 12).translate(0, -.088, 0),
+    new THREE.TorusGeometry(.075, .008, 5, 16).translate(0, .2, 0), ...[-.062, .062].map(x => new THREE.CylinderGeometry(.006, .006, .19, 5).translate(x, 0, 0))])
+  const size = 32, data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.hypot(x + .5 - size / 2, y + .5 - size / 2) / (size / 2)
+    data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 2.4], (y * size + x) * 4)
+  }
+  const soft = new THREE.DataTexture(data, size, size)
+  soft.magFilter = soft.minFilter = THREE.LinearFilter
+  soft.needsUpdate = true
+  const spark = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3))
+  const glow = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xffa648, size: 34, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+  glow.frustumCulled = false
+  glow.renderOrder = 100
+  lamp.add(new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, .9), fog: false })), new THREE.Mesh(tin, cord), glow)
+  return { lamp, glow }
+}
+
 export function build(ctx) {
   const group = new THREE.Group()
   const skin = { postLit: { value: [0, 0, 0, 0] }, redOn: { value: 0 }, redAt: { value: new THREE.Vector3() } }
@@ -209,21 +287,25 @@ export function build(ctx) {
   const patch = shade(ctx.b.ground)
   group.add(balloon, patch)
 
-  // The basket hangs still: wicker, its rim and posts, and the lamp under it.
-  const car = [
-    new THREE.BoxGeometry(1.9, .95, 1.3).translate(0, 0, 0),
-    new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, .5, 0),
-    new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, -.5, 0)
-  ]
-  // The basket goes up with her when her cable is cut, so it is a group of its own.
+  // The basket goes up with her when her cable is cut, so it is a group of its own, about its middle.
   const gondola = new THREE.Group()
+  gondola.position.copy(BASKET)
+  gondola.rotation.y = HEADING
   group.add(gondola)
-  const place = new THREE.Matrix4().makeRotationY(HEADING).setPosition(BASKET)
-  const wicker = car.map(g => g.applyMatrix4(place))
-  gondola.add(new THREE.Mesh(mergeGeometries(wicker), wood))
+  if (MAN) {
+    const [walls, rim] = openBasket()
+    gondola.add(new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: weave(), color: 0xc8b49a, roughness: .85 })),
+      new THREE.Mesh(rim, new THREE.MeshStandardMaterial({ color: 0x4a2c18, roughness: .7 })))
+  } else {
+    gondola.add(new THREE.Mesh(mergeGeometries([
+      new THREE.BoxGeometry(1.9, .95, 1.3).translate(0, 0, 0),
+      new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, .5, 0),
+      new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, -.5, 0)
+    ]), wood))
+  }
   const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
-  for (const x of [-.95, .95]) for (const z of [-.65, .65]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
-  for (const g of iron) g.applyMatrix4(place)
+  const [wide, deep] = MAN ? [.8, .56] : [.95, .65]
+  for (const x of [-wide, wide]) for (const z of [-deep, deep]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
   gondola.add(new THREE.Mesh(mergeGeometries(iron.splice(0)), cord))
   // Every flame of the night, the gondola's lens among them, is one mesh with its colour per vertex.
   const painted = (g, r, gr, b) => {
@@ -232,9 +314,20 @@ export function build(ctx) {
     return flat.setAttribute('color', new THREE.BufferAttribute(colours, 3))
   }
   const white = new THREE.Color(0xdfe8ff).multiplyScalar(5)
-  const lens = painted(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(BASKET.x, BASKET.y - .93, BASKET.z), white.r, white.g, white.b)
-  gondola.add(new THREE.Mesh(lens, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })))
+  const lens = painted(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(0, -.93, 0), white.r, white.g, white.b)
+  const glass = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })
+  gondola.add(new THREE.Mesh(lens, glass))
   const lights = []
+  // Him, crouched under the rim until a strand parts, and his lamp on the post beside his head.
+  const man = MAN ? rider({ rim: 1.06, front: .44 }) : null
+  const hung = v(.6, .9, .63)
+  const { lamp, glow } = handLamp(cord)
+  lamp.position.copy(hung)
+  if (man) {
+    man.group.position.set(0, -.5, .12)
+    man.group.visible = false
+    gondola.add(man.group, lamp)
+  }
 
   // Every rope in one batch: four mooring cables that sag and pull taut, and the basket's rigging.
   const moorings = [
@@ -275,14 +368,16 @@ export function build(ctx) {
     }
     for (const r of rigging) {
       top.copy(r.skin).applyMatrix4(balloon.matrixWorld)
-      a.copy(r.foot).applyAxisAngle(size.set(0, 1, 0), HEADING).add(BASKET).y += rise
-      span(n++, a, top, .022)
+      a.copy(r.foot)
+      if (MAN) a.x *= .84, a.z *= .86, a.y = .95
+      span(n++, a.applyMatrix4(gondola.matrixWorld), top, .022)
     }
     ropes.count = n
     ropes.instanceMatrix.needsUpdate = true
   }
 
-  group.add(stars())
+  const eye = v(WINCH_EYE.x, WINCH_EYE.y, WINCH_EYE.z)
+  group.add(stars(eye))
 
   // The lamplighter's ladder, flat against the post at (6.65, 4.9): two rails and eleven rungs.
   const rungs = []
@@ -316,23 +411,55 @@ export function build(ctx) {
   strew(group, perches(ctx.boxes, { height: [.02, .02], every: 9, chance: .17, seed: 31 }), wallLadder(), wood, { lift: .09, tilt: .012 })
   ctx.night.addLamps(doors.map(([x, z, out]) => ({ x: x + out * .1, y: 2.02, z, color: [26, 14, 5], radius: 6, soft: .3, mark: 'wednesday-doors' })))
 
-  const aim = v(0, 0, -39), at = v(0, 0, 0)
-  let last = null, litAt = -10, was = true
+  const aim = v(0, 0, -39), at = v(0, 0, 0), swept = v(0, 0, -39), hand = v(0, 0, 0)
+  let last = null, litAt = -10, was = true, dropAt = null, twoAt = null, riding = false
   function update(time, game) {
     // The cable cut (shared/night-rules.js): slowly at first, then away over the roofs.
     // The cut is on the match's clock; `time` here is the picture's own.
-    const cut = game?.deed?.cut, rise = cut == null ? 0 : Math.min(70, 2.2 * Math.max(0, game.time - cut) ** 1.6)
-    gondola.position.set(rise * .18, rise, -rise * .3)
+    const deed = game?.deed?.rule === 'cable' ? game.deed : null
+    const cut = deed?.cut ?? null, now = game?.time ?? 0
+    // A round with him in it, or after him: deed.boy is only there when the rules have him.
+    const his = !!man && deed?.boy !== undefined
+    riding = his && (!!deed.boy || riding && cut != null)
+    const strands = his ? deed.strands ?? 0 : 0, spared = his ? deed.spared ?? null : null
+    if (!strands && cut == null) dropAt = twoAt = null
+    else if (strands) {
+      dropAt ??= strands === 1 ? deed.strandAt ?? now : now - 9
+      if (strands > 1) twoAt ??= strands === 2 ? deed.strandAt ?? now : now - 9
+    }
+    const drop = dropAt == null ? 0 : smooth((now - dropAt) / 1.15)
+    // Spared, the winch takes him back up; cut after that, he goes from wherever he had got to.
+    const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
+    const low = drop * (1 - haul)
+    const since = cut == null ? 0 : Math.max(0, now - cut)
+    const rise = cut == null ? 0 : Math.min(90, (riding ? 1.1 : 2.2) * since ** 1.6)
+    // Away from the man at the winch, so he stays in front of him all the way up.
+    const driftX = riding ? -.05 : .18, driftZ = riding ? -1.05 : -.3
+    const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
+    gondola.position.lerpVectors(BASKET, LOW, low)
+    gondola.position.x += .35 * swing + driftX * rise
+    gondola.position.y += rise
+    gondola.position.z += 1.1 * swing + driftZ * rise
+    // His front is turned to whoever is looking.
+    const facing = Math.atan2(eye.x - gondola.position.x, eye.z - gondola.position.z)
+    const turned = Math.atan2(Math.sin(facing - HEADING), Math.cos(facing - HEADING))
+    gondola.rotation.y = HEADING + turned * drop + .05 * Math.sin(time * .7) * low
+    gondola.rotation.z = .09 * swing + .018 * Math.sin(time * 1.3) * low
+    gondola.updateMatrixWorld()
+    cableTop.copy(MOORED)
+    if (his) cableTop.lerp(at.set(0, -.58, 0).applyMatrix4(gondola.matrixWorld), drop)
     patch.visible = !rise
     const step = last === null ? 0 : Math.min(.1, Math.max(0, time - last))
     last = time
     // It breathes and yaws three degrees over twenty seconds.
     const yaw = Math.sin(time * Math.PI / 10)
-    balloon.position.set(HOME.x + rise * .18, HOME.y + rise + .12 * Math.sin(time * .5), HOME.z - rise * .3)
-    balloon.rotation.y = HEADING + .05 * yaw
-    balloon.rotation.z = .012 * Math.sin(time * .31)
+    balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
+    balloon.rotation.y = HEADING + .05 * yaw + .16 * low
+    balloon.rotation.z = .012 * Math.sin(time * .31) + .05 * low + .05 * swing
     balloon.scale.setScalar(SCALE * (1 + .005 * Math.sin(time * 1.3)))
     balloon.updateMatrixWorld()
+    // Going up out of the town's light it sinks into the night, and leaves his lamp.
+    silver.color.setHex(0xc6cedb).multiplyScalar(riding ? 1 - .82 * smooth(rise / 45) : 1)
     rig(time, rise)
     // Dark stays dark: the belly is warmed only by lamps that are alight, with a swell as they return.
     // Dark stays dark: only lamps that are alight warm the belly, pair by pair as they return.
@@ -348,15 +475,53 @@ export function build(ctx) {
     red.visible = on
     skin.redOn.value = on ? 1 : 0
     red.getWorldPosition(skin.redAt.value)
+
+    // Him: up as the first strand goes, his eyes on the man at the winch.
+    const spot = ctx.lights.spot1, point = ctx.lights.point
+    if (man) {
+      man.group.visible = riding
+      lamp.visible = riding
+      const held = cut != null && since > .6
+      if (riding) {
+        const two = twoAt == null || cut != null ? -1 : now - twoAt
+        man.update(step || .016, {
+          stand: strands || cut != null ? 1 : 0, look: eye, grab: strands > 0 && cut == null,
+          open: strands === 2 && cut == null && spared == null && two > 1.5, shake: spared == null ? two - .3 : -1, hold: held
+        })
+        gondola.updateMatrixWorld(true)
+        if (held) gondola.worldToLocal(man.leftHand.getWorldPosition(hand)).y -= .17
+        lamp.position.copy(held ? hand : hung)
+        lamp.rotation.z = -gondola.rotation.z + .08 * Math.sin(time * 2.1)
+        lamp.updateMatrixWorld()
+        // Far off it is one small warm light among the cold ones.
+        glow.material.size = 34 - 22 * smooth((rise - 8) / 40)
+        lamp.getWorldPosition(point.position)
+        // A little to the viewer's side of the glass, so his face takes it.
+        point.position.lerp(eye, .025).y += .04
+        point.color.setRGB(1, .6, .3)
+        point.distance = 4.5
+        point.intensity = 1.5 * (strands || cut != null ? drop : 0)
+      } else point.intensity = 0
+    }
+
     aim.x = 6 * Math.sin(time * .2)
-    at.set(BASKET.x, BASKET.y - 1.05, BASKET.z)
-    const spot = ctx.lights.spot1
+    aim.set(aim.x, 0, -39)
+    // On the man at the winch while he hangs there; spared, he swings it to the far end.
+    if (low > 0 || spared != null) {
+      if (spared != null) aim.set(gondola.position.x * .5, 0, eye.z > gondola.position.z ? -30 : 30)
+      else aim.set(eye.x - .5, 0, eye.z - .6)
+      swept.lerp(aim, step ? 1 - Math.exp(-2.5 * step) : 1)
+      aim.copy(swept)
+    } else swept.copy(aim)
+    at.set(0, -1.05, 0).applyMatrix4(gondola.matrixWorld)
     spot.position.copy(at)
-    spot.position.y += rise
     spot.target.position.copy(aim)
     spot.color.set(0xdfe8ff)
-    Object.assign(spot, { intensity: rise ? 0 : 1500, distance: 55, decay: 2, angle: .12, penumbra: .6 })
-    spot.userData.beam = rise ? 0 : .8
+    // Close to, the same lamp is turned down: it must show him, not burn the street out.
+    const near = riding ? drop : 0, reach = at.distanceTo(aim)
+    Object.assign(spot, { intensity: cut != null ? 0 : THREE.MathUtils.lerp(1500, Math.min(1500, 2.2 * reach * reach), near), distance: 55, decay: 2, angle: THREE.MathUtils.lerp(.12, .2, near), penumbra: .6 })
+    spot.userData.beam = cut != null ? 0 : THREE.MathUtils.lerp(.8, .12, near)
+    glass.color.setScalar(cut != null ? .03 : 1 - .85 * near)
   }
   const shown = on => ctx.night.level('wednesday-doors', on ? 1 : 0)
   return { group, update, shown }

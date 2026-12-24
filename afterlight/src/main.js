@@ -10,9 +10,10 @@ import { Soundscape } from './audio.js';
 import { DialogueTrack, createReplay } from './dialogue.js';
 import { voiceCatalog } from './voice-catalog.js';
 import { createFilm } from './film/film.js';
+import { STREET } from './film/street-on.js';
 import { consequence, costOf, hintFor } from './prices.js';
 import { beatAfter, knockAnswers, pressure } from './film/beats.js';
-import { bindHold, mountAct, MOMENTS, LAST } from './film/hold.js';
+import { bindHold, mountAct, MOMENTS } from './film/hold.js';
 import { montage } from './film/kept.js';
 import { createNight } from './night/play.js';
 import { endings as stagings } from './film/endings.js';
@@ -205,7 +206,7 @@ function clearView() {
   holds.splice(0).forEach(h => h.dispose());
   clearTimeout(actTimer);
   dropAct();
-  sound.music(true);
+  endStreet();
   cancelAnimationFrame(frame);
   interaction?.destroy();
   interaction = null;
@@ -237,33 +238,35 @@ function actSound(kind, name) {
   else if (name === 'help') sound.cue('brass');
 }
 // The things done in the picture at this line, one after another; the story waits for them.
-function play(list, i = 0, done = null) {
+function play(list, i = 0) {
   const want = list[i], world = want && film.act(want, () => sound.cue(want.prop === 'sheet' || want.paper ? 'ink' : want.kind === 'turn' ? 'rotate' : 'close'));
-  if (!world) { done?.(); return; }
+  if (!world) return;
   // only shown: her hand does it while the line is said, and nothing waits for it
   if (want.auto) { act = {ui:null, world}; return; }
   const token = renderCount;
   clearTimeout(nextLine);
   let turned = 0;
+  const street = STREET && want.street ? streetAct() : null; // the gate wheel with our street beyond it
   const ui = mountAct(screen, {...want, reducedMotion:reduced(),
     onProgress:(p, done, state) => {
       world.progress(p, done, state);
-      sound.voyage(state.down && !done && want.kind !== 'knock' && want.kind !== 'catch' ? .15 + .85 * p : null);
+      if (!done) street?.progress(p);
+      sound.voyage(state.down && !done && !street?.dry && want.kind !== 'knock' && want.kind !== 'catch' ? .15 + .85 * p : null);
       // a wheel creaks as it goes round
       if ((want.kind === 'turn' || want.kind === 'heavy') && Math.floor(p * 6) !== turned) { turned = Math.floor(p * 6); sound.cue('rotate'); }
     },
-    onEvent:name => { world.event(name); actSound(want.kind, name); },
+    onEvent:name => { world.event(name); street?.event(name); actSound(want.kind, name); },
     onDone:({by, slips}) => {
       acted = performance.now();
       sound.voyage(null);
-      sound.cue(want.world === 'bell' ? 'bell' : want.kind === 'catch' ? 'splash' : want.kind === 'turn' || want.kind === 'heavy' ? 'rotate' : 'select');
+      if (!street) sound.cue(want.world === 'bell' ? 'bell' : want.kind === 'catch' ? 'splash' : want.kind === 'turn' || want.kind === 'heavy' ? 'rotate' : 'select');
       const told = by === 'story' ? want.without : slips ? want.hurt : '';
       if (told) feedback(told);
       const after = () => {
         if (token !== renderCount) return;
         playing = false;
-        if (i + 1 < list.length) { dropAct(); play(list, i + 1, done); return; }
-        if (done) { done(); return; }
+        if (street) endStreet();
+        if (i + 1 < list.length) { dropAct(); play(list, i + 1); return; }
         act?.ui?.dispose();
         act = null; // the picture keeps what was done until the next shot
         scheduleAuto();
@@ -271,8 +274,11 @@ function play(list, i = 0, done = null) {
       // the gate wheel: the water takes the picture next, and nothing moves on until it has
       if (want.world === 'together' && film.drowning) {
         playing = true;
-        world.free();
-        Promise.race([film.drowning(), new Promise(done => setTimeout(done, 40000))]).then(after, after);
+        const drown = () => {
+          world.free();
+          Promise.race([film.drowning(), new Promise(done => setTimeout(done, 40000))]).then(after, after);
+        };
+        if (street) lightWindow(token, drown); else drown();
       // a breath to see what it did
       } else actTimer = window.setTimeout(after, by === 'story' || slips ? 2200 : 900);
     },
@@ -280,6 +286,47 @@ function play(list, i = 0, done = null) {
   act = {ui, world};
 }
 const busy = () => Boolean(act?.ui && !act.ui.done) || playing || performance.now() - acted < 700;
+// The night street (recording:3, film/street-on.js). Past the first fifth the ring and the words leave the picture
+// (film.css), a nudge brings them back; the music goes with the first lamp, the rain with the last.
+function streetAct() {
+  let nudged = false, quiet = false;
+  return {
+    dry:false, // only iron from here: no rain, no rush
+    progress(p) {
+      app.dataset.street = p > .2 && !nudged ? 'deep' : 'near';
+      const water = film.street?.()?.p ?? p;
+      if (!quiet && water >= .5) { quiet = true; sound.music(false, {hold:false}); }
+      if (!this.dry && water >= .91) { this.dry = true; sound.hush(1); }
+    },
+    event(name) { if (name === 'nudge' || name === 'press') nudged = name === 'nudge'; },
+  };
+}
+// The water is at her sill and the wheel has stopped: nothing, a bell, the window lit, two soft knocks. Then the
+// drowning, as ever. A paused game holds it.
+function lightWindow(token, done) {
+  const steps = [[1.5, () => { app.dataset.street = 'wake'; sound.cue('bell'); film.wake?.(); }],
+    [1, () => sound.knock(2,{soft:true})], [3, done]];
+  let i = 0, left = steps[0][0];
+  const tick = () => {
+    if (token !== renderCount) return;
+    if (!suspended()) left -= .1;
+    if (left <= 0) {
+      steps[i][1]();
+      if (++i === steps.length) return;
+      left = steps[i][0];
+    }
+    actTimer = window.setTimeout(tick,100);
+  };
+  app.dataset.street = 'deep';
+  sound.music(false, {hold:false}); // a wheel turned at one press (calm) never passed the lamps
+  actTimer = window.setTimeout(tick,100);
+}
+// the music, the rain and the words as they were
+function endStreet() {
+  delete app.dataset.street;
+  sound.hush(0);
+  sound.music(true);
+}
 function feedback(text, glyph = 'lantern') {
   if (!prefs.effects || !text) return;
   clearTimeout(eventTimer);
@@ -451,10 +498,6 @@ function take(choiceId) {
     decided(chapter, did);
   };
   const decided = (chapter, did) => {
-    if (chapter === 6 && byId.get(choice.to)?.ending) lastAct(() => chosen(chapter, did));
-    else chosen(chapter, did);
-  };
-  const chosen = (chapter, did) => {
     game.choose([choiceId, ...night.marks()].join('+'));
     save();
     // the last chapter runs straight into its ending, which has its own way back
@@ -473,23 +516,6 @@ function take(choiceId) {
     screen.querySelector(`[data-choice="${choice.id}"]`)?.classList.add('chosen');
     committing = window.setTimeout(commit,1200);
   } else commit();
-}
-// Between the last choice and any ending: words that were said to you, and your own hands (moments.js LAST).
-// The choice is saved only when it is done, so leaving here comes back to the choice.
-function lastAct(done) {
-  const node = game.node, last = LAST[node.id.split('-')[0]];
-  if (!last || app.dataset.film !== 'set') { done(); return; }
-  const [speaker, words] = last.line(game.state);
-  clearView();
-  screenMode('line'); // drawn as a spoken line is
-  view = 'last'; // and nothing but the hands goes on from it
-  header();
-  screen.dataset.scene = node.id;
-  screen.dataset.line = 'last';
-  screen.toggleAttribute('data-unvoiced', !(voiceCatalog[dialogueId(speaker,words)] && prefs.voices && !prefs.muted && prefs.volume && prefs.voiceVolume));
-  screen.innerHTML = `<button class="dialogue" type="button"><span class="subtitle" aria-live="polite">${nameTag(speaker)}<span class="spoken">${words}</span></span></button>`;
-  if (voiced && prefs.voices) voice.start(speaker, words);
-  play([last.want], 0, done);
 }
 function advance() {
   if (suspended() || covered() || view !== 'line' || busy()) return;
@@ -719,7 +745,7 @@ function mourn(done, failed) {
   screen.innerHTML = '';
   app.dataset.film = 'set';
   const token = renderCount;
-  film.mourn(who).then(pictures => {
+  film.mourn(who,game.state.flags.light === 'played').then(pictures => {
     if (token !== renderCount) { pictures.end(); return; }
     let i = -1;
     const next = () => {

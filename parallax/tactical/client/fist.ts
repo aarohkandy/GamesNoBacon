@@ -30,13 +30,19 @@ export const FIST = {
   // The palm: an open hand resting on something it can hit (options.targets) sends its light there, and goes on
   // sending it, one shot a beat, until the hand closes, drops or leaves. Lengths are the player's own hand sizes
   // (wrist to knuckle), so it is the same near and far.
-  lockMs: 350, beatMs: 800, lockReach: .85, lockSpeed: .8,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
+  lockMs: 450, beatMs: 800, lockReach: .85, lockSpeed: .8,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
   lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
   lockY: .8,                                 // palm height it may rest at
-  lockFacing: 0,                             // 0..1: how squarely the palm (or back) must face the camera. 0 = not asked
-  // The squeeze: a fist held this long and opened again is the same shot, stronger; longer, wider.
-  squeezeMs: 450, bigMs: 1300, squeezeReach: 1.6,
+  // The beat goes on only while the palm stays put. Once that is broken, the same thing is shot again from the same
+  // place only after rearmMs, or at once if the hand has moved lockLeave hand sizes, closed or dropped.
+  lockLeave: .6, rearmMs: 3000,
+  // How squarely the palm (or back) must face the camera, 0..1. Talking hands are seen mostly sideways or flat:
+  // on real footage of people gesturing this one number is what keeps a shot from being an accident.
+  lockFacing: .85,
+  lockMisses: 4,                             // this many frames in a row off it and the gather starts over
+  // The squeeze: a fist held this long and opened again makes the palm's next shot the big one; longer, wider.
+  squeezeMs: 450, bigMs: 1300, squeezeKeep: 1800,
   // The reach: where a thing wants giving, an open hand resting on it gives: nothing for reachMs, then open
   // climbs 0..1 over giveMs, and again after giveRest.
   reachMs: 200, giveMs: 800, giveRest: 600,
@@ -44,9 +50,9 @@ export const FIST = {
   // on a listed thing still sends, but only after this long: the reach has had its turn
   longMs: 1200,
   // The block: both hands up in front of the face, open or not, blurred or not.
-  blockX: .3, blockTop: .1, blockY: .64,     // within this far of the middle (picture widths) and between these heights
-  blockApart: 5.5,                           // no further apart than this many hand sizes
-  blockMs: 150, blockHold: 350,              // ms to raise it · ms it outlives a hand lost or strayed
+  blockX: .24, blockTop: .1, blockY: .55,    // within this far of the middle (picture widths) and between these heights
+  blockApart: 4,                             // no further apart than this many hand sizes
+  blockMs: 300, blockHold: 350,              // ms to raise it · ms it outlives a hand lost or strayed
   zWeight: 1,           // how much of MediaPipe's depth to use in distances. 0 = flat picture only
   minCharge: .15,       // s
   limbo: 900,           // ms allowed between closed and open before the charge drains
@@ -76,7 +82,10 @@ export const FIST = {
 export type FistConfig = typeof FIST
 
 export type Tier = 'spark' | 'lance' | 'full' | 'big'
-export type Aim = { yaw: number; pitch: number }
+/** `gather`: seconds an open palm must rest on this target before it sends, where the usual is lockMs. */
+export type Aim = { yaw: number; pitch: number; gather?: number }
+/** An open palm gathering at a target: which hand, how far along, and the object targets() listed. */
+export type Gathering = { hand: Side; k: number; target: Aim }
 export type Side = 'left' | 'right'
 export type LightEvent =
   | { type: 'close'; hand: Side; aim: Aim; t: number }
@@ -100,7 +109,7 @@ export type Hand = {
   cam?: { x: number; y: number; size: number }
   landmarks?: Landmark[]
 }
-export type LightState = { left: Hand; right: Hand; lean: -1 | 0 | 1; lostMs: number }
+export type LightState = { left: Hand; right: Hand; lean: -1 | 0 | 1; lostMs: number; gathering?: () => Gathering | null }
 export type Profile = { F: number; O: number }
 export type Glimpse = { x: number; y: number; size: number; p: number[] }
 export type Frame = {
@@ -243,11 +252,13 @@ function createTrack(side: Side, cfg: FistConfig) {
     fist: [] as number[], fistS: 0, fistSpot: { x: 0, y: 0, S: 1 }, opened: 0,  // the armed fist and its opening
     armedAt: -1, limboAt: -1,
     // the palm: when it started gathering for the next shot, and on what
-    lockFrom: -1, lockSeen: 0, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
+    lockFrom: -1, lockSeen: 0, lockOnAt: -1, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
+    spent: null as { x: number; y: number; t: number; on: Aim } | null,      // where this hand last fired from, at what
     // open and raised: holding light, since when
     upFrom: -1, shut: 0, wait: 1,
     // reaching: since when, on what, and the long answer given
     reachFrom: -1, reachSeen: 0, longAt: -1,
+    big: null as { held: number; until: number } | null,                    // a squeeze waiting for its shot
     /** A place has taken this hand's light for itself (a flame carried): it does not shoot. */
     held: false,
     shield: false,
@@ -323,24 +334,28 @@ export function createFistDetector(options: FistOptions = {}) {
   // May anything at all be given to here? Then "give here" says nothing about where the hand is.
   const anywhere = () => !!options.receiver?.({ yaw: 1.4, pitch: -1.2 })
 
-  function shoot(track: Track, tier: Tier, charge: number, aim: Aim, t: number, by?: 'lock') {
-    out.push({ type: 'burst', hand: track.side, tier, charge, aim: { yaw: aim.yaw, pitch: aim.pitch }, t, ...(by ? { by } : {}) })
+  /** The palm's shot: the usual one by 'lock', or the big one a squeeze left waiting. */
+  function shoot(track: Track, charge: number, aim: Aim, t: number) {
+    const big = track.big && t <= track.big.until ? track.big : null
+    track.big = null
+    const at = { yaw: aim.yaw, pitch: aim.pitch }
+    out.push(big ? { type: 'burst', hand: track.side, tier: big.held * 1000 >= cfg.bigMs ? 'big' : 'full', charge: big.held, aim: at, t }
+      : { type: 'burst', hand: track.side, tier: 'lance', charge, aim: at, t, by: 'lock' })
+    track.spent = { x: track.spot.x, y: track.spot.y, t, on: aim }
     // the palm gathers again for the next beat
     track.lockFrom = t + cfg.beatMs - cfg.lockMs
     track.lockSeen = 3
     track.lockMiss = 0
   }
 
-  /** The squeeze opened: the same shot, stronger, at what was under the fist or is under the palm now.
-   *  Nothing there, nothing sent. */
+  /** The squeeze opened. It sends nothing by itself (people close and open their hands all day): the palm that
+   *  follows, resting on somebody as for any shot, sends the big one instead of the usual. */
   function release(track: Track, t: number) {
-    const held = (t - track.armedAt) / 1000, { x, y, S } = track.fistSpot
-    const on = under(x, y, S, track.aspect, cfg.squeezeReach) ?? under(track.spot.x, track.spot.y, track.seen!.S, track.aspect, cfg.squeezeReach)
+    const held = (t - track.armedAt) / 1000
     disarm(track)
-    if (held * 1000 < cfg.squeezeMs || !on || blocking) return
-    if (options.receiver?.(on) && !anywhere()) return  // here one gives
-    shoot(track, held * 1000 >= cfg.bigMs ? 'big' : 'full', held, on, t)
-    track.lockOn = on
+    if (held * 1000 < cfg.squeezeMs) return
+    track.big = { held, until: t + cfg.squeezeKeep }
+    track.spent = null
   }
 
   /** The open palm. Raised and open it holds light; resting on somebody it shoots them, and again every beat;
@@ -352,7 +367,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const th = thresholds()
     // open and raised: two frames of a closed hand end it, one odd frame does not
     if (seen.o < th.closed || seen.palm.y > cfg.loweredY || track.armedAt >= 0) {
-      if (++track.shut >= 2 || track.armedAt >= 0) { track.upFrom = track.lockFrom = track.reachFrom = -1; return }
+      if (++track.shut >= 2 || track.armedAt >= 0) { track.upFrom = track.lockFrom = track.reachFrom = -1; track.spent = null; return }
     } else track.shut = 0
     if (track.upFrom < 0) {
       if (!(seen.o >= cfg.lockOpen && seen.palm.y < cfg.lockY)) return
@@ -377,16 +392,27 @@ export function createFistDetector(options: FistOptions = {}) {
 
     const on = open && (!receiving || everywhere) ? under(x, y, S, track.aspect, cfg.lockReach * (track.lockFrom >= 0 ? 1.3 : 1)) : null
     const upright = seen.blind || seen.tilt <= cfg.lockTilt
-    if (on && resting && upright && !track.held && seen.facing >= cfg.lockFacing) {
+    const was = track.spent
+    if (was && Math.hypot(x - was.x, y - was.y) > cfg.lockLeave * S) track.spent = null
+    // (a beat already running is not stopped by this)
+    const done = track.lockFrom < 0 && !!on && !!track.spent && t - track.spent.t < cfg.rearmMs && Math.hypot(on.yaw - track.spent.on.yaw, on.pitch - track.spent.on.pitch) < 6 * DEG
+    // A long gather, once begun, asks only that the open palm stays on it: stillness for a second and a half is
+    // more than a hand has in a dim room.
+    const long = track.lockFrom >= 0 && !!track.lockOn?.gather
+    if (on && (long || resting && upright) && !done && !track.held && seen.facing >= cfg.lockFacing) {
       if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = 0 }
       track.lockSeen++
       track.lockMiss = 0
+      track.lockOnAt = t
       track.lockOn = on
-    // one odd frame decides nothing, two do
-    } else if (track.lockFrom >= 0 && ++track.lockMiss >= 2) track.lockFrom = -1
-    const wait = track.wait = everywhere ? cfg.longMs : cfg.lockMs
+    // one odd frame decides nothing, two do (a long gather: lockGap of them)
+    } else if (track.lockFrom >= 0) {
+      track.lockMiss++
+      if (long ? t - track.lockOnAt > cfg.lockGap : track.lockMiss >= cfg.lockMisses) track.lockFrom = -1
+    }
+    const wait = track.wait = track.lockOn?.gather ? track.lockOn.gather * 1000 : everywhere ? cfg.longMs : cfg.lockMs
     if (track.lockFrom < 0 || track.lockMiss || track.lockSeen < 3 || t - track.lockFrom < wait) return
-    shoot(track, 'lance', everywhere ? TIERS.lance.min + .2 : TIERS.lance.min, track.lockOn!, t, 'lock')
+    shoot(track, everywhere ? TIERS.lance.min + .2 : TIERS.lance.min, track.lockOn!, t)
   }
 
   /** Both hands up in front of the face. Where they are is all it asks, so two blurs will do. */
@@ -735,7 +761,16 @@ export function createFistDetector(options: FistOptions = {}) {
         landmarks: track.seen.raw.length ? track.seen.raw : undefined,
       }
     }
-    return { left: hand('left'), right: hand('right'), lean, lostMs: lastHand < 0 ? (started < 0 ? 0 : now - started) : Math.max(0, now - lastHand) }
+    const gathering = (): Gathering | null => {
+      let most: Gathering | null = null
+      for (const track of [tracks.left, tracks.right]) {
+        if (!track || track.lockFrom < 0 || now - track.t > cfg.lockGap) continue
+        const k = clamp((now - track.lockFrom) / track.wait, 0, 1)
+        if (k > 0 && (!most || k > most.k)) most = { hand: track.side, k, target: track.lockOn! }
+      }
+      return most
+    }
+    return { left: hand('left'), right: hand('right'), gathering, lean, lostMs: lastHand < 0 ? (started < 0 ? 0 : now - started) : Math.max(0, now - lastHand) }
   }
 
   /** A caught lamp jumps that fist to FULL. */

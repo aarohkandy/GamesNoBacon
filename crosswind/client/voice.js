@@ -188,6 +188,7 @@ export function createSpeech({ ctx, out, base, place, duck }) {
 
   /** What the man beside you says about last night (remembers.js). */
   async function remember(file) {
+    if (!file) return   // a line that is only read (remembers.js)
     const buffer = await decode(file)
     if (!buffer || closed) return
     cut(call)

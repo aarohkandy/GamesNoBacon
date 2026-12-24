@@ -344,9 +344,9 @@ function street(material) {
       .replace('#include <lights_physical_fragment>', `
       if (vCoat.x + vCoat.y + vCoat.z > .5) {
         float fold = .7 + .6 * sqrt(clamp(dot(diffuseColor.rgb, vec3(.3, .6, .1)), 0., 1.));
-        diffuseColor.rgb = fold * (vCoat.y > .35 ? vec3(.23, .022, .018) : vCoat.z > vCoat.x ? vec3(.016, .013, .012) : vec3(.016, .062, .15));
+        ${skin === '0.' ? '' : 'fold *= .65 + .7 * texture2D(kitDetail, vMapUv * 26.).b; kitSkin = 0.; // felted wool'}
+        diffuseColor.rgb = fold * (vCoat.y > .35 ? vec3(.2, .022, .018) : vCoat.z > vCoat.x ? vec3(.016, .013, .012) : vec3(.018, .048, .092));
         roughnessFactor = .93;
-        ${skin === '0.' ? '' : 'kitSkin = 0.;'}
       }
       #include <lights_physical_fragment>`)
       // Little light from everywhere, and what there is has the night's colour: the side away from a flame falls into it.

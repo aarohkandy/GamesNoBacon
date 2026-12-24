@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { FIST, createPredictor } from '../tactical/client/fist'
 import { createCalibration } from '../tactical/client/hand-calibrate.js'
 import { createAdvice } from '../tactical/client/hand-help.js'
-import { throwFeatures, throwScore, type Glance } from '../tactical/client/throw-gate.js'
-import { WEIGHTS } from '../tactical/client/throw-gate-weights.js'
 
 let seed = 7
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -68,19 +66,5 @@ describe('plain help', () => {
     expect(advise({ luma: 120 }, 1100)).toBe('')
     advise({ luma: 120, light: light(4000) }, 2000)
     expect(advise({ luma: 120, light: light(5000) }, 3000)).toMatch(/cannot see/)
-  })
-})
-
-describe('the throw gate', () => {
-  const glance = (t: number, o: number): Glance => ({ t, o, ratios: [o, o, o, o], joints: null, S: .15, x: .5, y: .5, tilt: 0 })
-  it('has weights that fit its features', () => {
-    const features = throwFeatures([glance(0, 1.05), glance(33, 1.05), glance(66, 1.05), glance(100, 1.9)], .3)
-    expect(features.every(Number.isFinite)).toBe(true)
-    if (WEIGHTS) {
-      expect(WEIGHTS.mean).toHaveLength(features.length)
-      expect(WEIGHTS.layers[0][0].w[0]).toHaveLength(features.length)
-    }
-    expect(throwScore(features)).toBeGreaterThanOrEqual(0)
-    expect(throwScore(features)).toBeLessThanOrEqual(1)
   })
 })

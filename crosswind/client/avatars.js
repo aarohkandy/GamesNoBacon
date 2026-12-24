@@ -503,6 +503,76 @@ export function standing(side, pose = 'parapet', { variant = 0, rail = 1.05 } = 
   };
 }
 
+/**
+ * The young soldier in the balloon's basket (nights/Wednesday.js): a watchman bare-headed, no game logic.
+ * The group's origin is the basket floor under him and he faces +z; `rim` is the top of the basket's edge
+ * and `front` how far before him it lies. Make it after loadHumans(). `update(dt, state)`:
+ * stand 0 (crouched under the rim) or 1, look (world point), grab (hands on the rim), open (right hand
+ * lifted, empty), shake (seconds into a shake of the head, or -1), hold (left hand out with the lantern).
+ */
+export function rider({ rim = 1, front = .5 } = {}) {
+  if (!kit) return null;
+  const group = new THREE.Group(), turned = new THREE.Group();
+  group.name = 'Balloon boy';
+  turned.rotation.y = Math.PI;   // the kit's body faces -z
+  group.add(turned);
+  const body = createBody('company', 3), { near } = body;
+  turned.add(near.root);
+  // Nothing on his head: the cap, its white cover and anything knitted are off.
+  for (const mesh of near.meshes) if (['cap', 'knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
+  body.band?.scale.setScalar(0);
+  turned.traverse(object => object.layers.enable(0));
+  near.act('idle');
+  const target = curl => ({ position: new THREE.Vector3(), along: new THREE.Vector3(), palm: new THREE.Vector3(), curl });
+  const hands = { right: target(.7), left: target(.7) };
+  const shift = new THREE.Vector3(), turn = new THREE.Quaternion(), nod = new THREE.Quaternion(), gaze = new THREE.Vector3();
+  const held = { right: false, left: false };
+  let risen = 0, felt = 0;
+  // [position], fingers, palm, curl: all in the group's space.
+  const RIM = { right: [[-.27, rim + .02, front], [.1, -.35, 1], [0, -1, -.35], .75], left: [[.27, rim + .02, front], [-.1, -.35, 1], [0, -1, -.35], .75] };
+  const OPEN = [[-.36, rim + .42, front - .02], [-.08, 1, .08], [0, 0, 1], .04];
+  const HOLD = [[.36, rim + .17, front + .1], [-.1, 0, 1], [-1, 0, 0], .8];
+  function hand(name, spec, dt) {
+    if (!spec) {
+      if (held[name]) near.reach(name, null);
+      held[name] = false;
+      return;
+    }
+    const to = hands[name], [at, along, palm, curl] = spec;
+    const want = group.localToWorld(gaze.fromArray(at)).sub(shift);
+    if (held[name]) to.position.lerp(want, 1 - Math.exp(-9 * dt));
+    else to.position.copy(want);
+    to.along.fromArray(along).normalize().applyQuaternion(turn);
+    to.palm.fromArray(palm).normalize().applyQuaternion(turn);
+    to.curl = curl;
+    if (!held[name]) near.reach(name, to);
+    held[name] = true;
+  }
+  return {
+    group,
+    head: near.bones['Bip01 Head'],
+    leftHand: near.bones['Bip01 L Hand'],
+    update(dt, state) {
+      dt = Math.min(dt, .05);
+      risen += (state.stand - risen) * (1 - Math.exp(-7 * dt));
+      group.updateWorldMatrix(true, true);
+      group.getWorldQuaternion(turn);
+      hand('right', state.open ? OPEN : state.grab ? RIM.right : null, dt);
+      hand('left', state.hold ? HOLD : state.grab ? RIM.left : null, dt);
+      near.look(state.look, .95);
+      if ((felt -= dt) < 0) { near.feel(state.stand ? 'fear' : 'grief', state.open || state.shake >= 0 ? .45 : .7, 1.4); felt = .7; }
+      near.update(dt);
+      const yaw = Math.atan2(2 * (turn.w * turn.y + turn.x * turn.z), 1 - 2 * (turn.y * turn.y + turn.x * turn.x));
+      // The kit's body is turned half round inside the group, so its own heading is the group's and a half.
+      shift.copy(stoop(body, THREE.MathUtils.lerp(.72, .05, risen), THREE.MathUtils.lerp(.7, state.grab && !state.open ? .34 : .16, risen), yaw + Math.PI));
+      if (state.shake >= 0 && state.shake < 1.7) {
+        const angle = .5 * Math.sin(state.shake * Math.PI * 2 / .72) * Math.min(1, state.shake * 5, (1.7 - state.shake) * 2.5);
+        turnBone(near.bones["Bip01 Head"], nod.setFromAxisAngle(up, angle));
+      }
+    },
+  };
+}
+
 /** `side` is whose clothes are worn; `state.side` in update overrides it. */
 export function createAthlete(team, createTagger, side) {
   const group = new THREE.Group();

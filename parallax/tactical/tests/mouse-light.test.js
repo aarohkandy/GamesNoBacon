@@ -130,3 +130,22 @@ test('A lamp caught on the right button is thrown by the next left click, then t
   assert.deepEqual(click().map(e => [e.hand, e.tier]), [['left', 'full']])
   assert.deepEqual(click().map(e => e.hand), ['right'])
 })
+
+test('A target may ask for a longer gather: gathering() counts up to it, and letting go early sends nothing', () => {
+  let t = 0
+  const target = new EventTarget(), lamp = { yaw: 0, pitch: 0, gather: 1.5 }
+  const source = createMouseSource({ target, size: () => ({ w: 1000, h: 500 }), now: () => t, targets: () => [lamp] })
+  const send = (type, props = {}) => target.dispatchEvent(Object.assign(new Event(type), props))
+  const run = seconds => { const out = []; let light; for (let i = 0; i < seconds * 60; i++) { t += 1000 / 60; const u = source.update(1 / 60, t); out.push(...bursts(u.events)); light = u.light } return { out, g: light.gathering() } }
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  const half = run(.75)
+  assert.equal(half.out.length, 0)
+  assert.equal(half.g.target, lamp)
+  assert.ok(Math.abs(half.g.k - .5) < .05)
+  send('mouseup', { button: 0 })
+  assert.equal(run(.5).out.length, 0, 'lowering the hand ends it')
+  assert.equal(run(.1).g, null)
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  assert.equal(run(1.45).out.length, 0)
+  assert.deepEqual(run(.1).out.map(e => [e.tier, e.by]), [['lance', 'lock']])
+})

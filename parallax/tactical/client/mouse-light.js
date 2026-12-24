@@ -9,8 +9,13 @@ import { TIERS, tierFor, idleHand } from './light-events.js'
 const HALF = Math.tan(36 * Math.PI / 180) // the walking camera's 72 degree vertical fov
 const JOIN = 300, GIVE = 1.2, GATHER = 350
 const BEAT_FIRST = 350, BEAT = 800, BIG = 1.5, WIDEST = 2.5
+const ON = 8 * Math.PI / 180 // how near the aim a listed target is for the held palm to be gathering at it
 
-export function createMouseSource({ target = window, size = () => ({ w: innerWidth, h: innerHeight }), now = () => performance.now() } = {}) {
+// What a throw is meant for, for the mouse's gathering(): the director hands its targets() over, once.
+let listed = () => []
+export const mouseTargets = fn => { listed = fn }
+
+export function createMouseSource({ target = window, size = () => ({ w: innerWidth, h: innerHeight }), now = () => performance.now(), targets = () => listed() } = {}) {
   let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null, joining = true, caught = null
   // the left button, as a palm: which hand it holds, when the next shot leaves, whether one has
   let press = null, last = null
@@ -26,7 +31,8 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
   function open(hand, give) {
     const from = since[hand]
     if (from === null) return
-    const beaten = press?.hand === hand && press.shot
+    // the beat has spoken for it, or it was let go before a long gather was done: lowering the hand ends it
+    const beaten = press?.hand === hand && (press.shot || press.long)
     if (press?.hand === hand) press = null
     if (hand === caught) caught = null
     const t = now(), other = hand === 'left' ? 'right' : 'left'
@@ -77,7 +83,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       if (e.button === 0) {
         const hand = caught ?? 'right'
         close(hand)
-        press ??= { hand, next: now() + BEAT_FIRST, shot: false }
+        press ??= { hand, from: now(), next: now() + BEAT_FIRST, wait: BEAT_FIRST, on: null, long: false, shot: false }
       }
       else if (e.button === 2) setShield(true)
     },
@@ -140,8 +146,26 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
         if (giving[hand] >= 1) giving[hand] = null
       }
     }
+    if (press && since[press.hand] !== null) {
+      // the listed thing under the aim, and whether it asks for a longer gather than the usual
+      let on = null, best = ON
+      for (const thing of targets()) {
+        const gap = Math.hypot(thing.yaw - aim.yaw, thing.pitch - aim.pitch)
+        if (gap < best) { best = gap; on = thing }
+      }
+      const long = !!on?.gather
+      if (long !== press.long) {
+        press.long = long
+        press.wait = long ? on.gather * 1000 : BEAT_FIRST
+        press.from = long ? nowMs : Math.max(nowMs - BEAT_FIRST, press.from)
+        press.next = press.from + press.wait
+      }
+      press.on = on
+    }
     if (press && since[press.hand] !== null && nowMs >= press.next) {
+      press.from = press.next
       press.next = nowMs + BEAT
+      press.wait = BEAT
       if (!taken) {
         press.shot = true
         events.push({ type: 'burst', hand: press.hand, tier: 'lance', charge: TIERS.lance.min, aim, t: nowMs, by: 'lock' })
@@ -149,6 +173,9 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
     }
     light.left.shield = shield && since.left === null
     light.right.shield = shield && since.left !== null && since.right === null
+    const palm = press && since[press.hand] !== null && press.on && !taken ? press : null
+    const gathered = palm && { hand: palm.hand, k: Math.max(0, Math.min(1, (nowMs - palm.from) / palm.wait)), target: palm.on }
+    light.gathering = () => gathered && gathered.k > 0 ? gathered : null
     const out = events
     events = []
     last = { light, charge: { left: light.left.charge, right: light.right.charge } }

@@ -40,6 +40,9 @@ export function create(ctx) {
     get child() { const c = child && find(child); return up(c) && !leaving ? c : null },
     get warmth() { return warmth },
     get blows() { return blows },
+    // The camera's palm shoots what is listed, and gives instead wherever receiver() allows it.
+    receiver: () => false,
+    targets: () => api.child ? [{ x: api.child.x, y: .7, z: api.child.z }] : [],
     // Light sent at her warms her by a third; it never reaches the crew, to whom light thrown at her is a fright.
     filter(e) {
       if (e.type !== 'burst') return false

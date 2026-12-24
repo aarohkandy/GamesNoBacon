@@ -12,7 +12,7 @@ const mix = (a, b, k) => a + (b - a) * smooth(k);
 export function createDrowning({set, camera, lens, mara}) {
   const data = set.data, hub = set.anchor('wheel').p, oda = set.actors.oda;
   const eye = new T.Vector3(), look = new T.Vector3(), collar = new T.Vector3(), from = new T.Vector3();
-  const pencil = redPencil();
+  const pencil = set.pencil ?? redPencil(); // made with the place (film.js), so nothing is built here
   pencil.visible = false;
   set.scene.add(pencil);
   const own = set.scene.getObjectByName('oda')?.getObjectsByProperty('isMesh', true).filter(o => o.geometry.type === 'ConeGeometry') ?? [];

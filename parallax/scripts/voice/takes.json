@@ -293,20 +293,6 @@
   "peak": 0.672,
   "similarity": 0.891
  },
- "27845c63": {
-  "who": "Iri",
-  "text": "Under the clock. All of it at once.",
-  "seconds": 2.75,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "Under the clock. All of it at once.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 3.842,
-  "pitch_hz": 204,
-  "peak": 0.753,
-  "similarity": 0.898
- },
  "2e1437e4": {
   "who": "Iri",
   "text": "Their tins are empty. Now.",
@@ -460,6 +446,20 @@
   "pitch_hz": 329,
   "peak": 0.609,
   "similarity": 0.849
+ },
+ "3f62595b": {
+  "who": "Iri",
+  "text": "The lamps are out. Hold your hand up. It'll show you.",
+  "seconds": 3.71,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "The lamps are out. Hold your hand up. It'll show you.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.341,
+  "pitch_hz": 184,
+  "peak": 0.563,
+  "similarity": 0.918
  },
  "4227d17d": {
   "who": "Pia",
@@ -656,20 +656,6 @@
   "pitch_hz": 185,
   "peak": 0.545,
   "similarity": 0.929
- },
- "50a3aca9": {
-  "who": "Iri",
-  "text": "Don't throw. Just hold it where they can see.",
-  "seconds": 2.89,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "Don't throw. Just hold it where they can see.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.462,
-  "pitch_hz": 194,
-  "peak": 0.523,
-  "similarity": 0.882
  },
  "523a34b6": {
   "who": "Iri",
@@ -923,20 +909,6 @@
   "peak": 0.547,
   "similarity": null
  },
- "752b9b2b": {
-  "who": "Iri",
-  "text": "Wait. She's small. Don't throw. Open your hand slowly.",
-  "seconds": 4.94,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "Wait. She's small. Don't throw. Open your hand slowly.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.584,
-  "pitch_hz": 176,
-  "peak": 0.682,
-  "similarity": 0.943
- },
  "7568f3da": {
   "who": "Iri",
   "text": "Lamp coming. Hand flat, palm out. Hold it there.",
@@ -1175,20 +1147,6 @@
   "peak": 0.513,
   "similarity": 0.86
  },
- "8a8eada5": {
-  "who": "Iri",
-  "text": "Little ones. One hand, then the other.",
-  "seconds": 3.42,
-  "take": "c0-1",
-  "takes": 6,
-  "heard": "Little ones. One hand, then the other.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.474,
-  "pitch_hz": 188,
-  "peak": 0.65,
-  "similarity": 0.888
- },
  "8ba4709b": {
   "who": "Iri",
   "text": "Palm to the lamp. Don't waste your light on them.",
@@ -1230,6 +1188,20 @@
   "pitch_hz": 195,
   "peak": 0.515,
   "similarity": 0.925
+ },
+ "8fbe4292": {
+  "who": "Iri",
+  "text": "The foundry pilot. Hold your hand on it.",
+  "seconds": 3.34,
+  "take": "d0-1",
+  "takes": 6,
+  "heard": "The Foundry Pilot. Hold your hand on it.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.488,
+  "pitch_hz": 184,
+  "peak": 0.555,
+  "similarity": 0.885
  },
  "902b7b5e": {
   "who": "Iri",
@@ -1511,6 +1483,20 @@
   "peak": 0.413,
   "similarity": 0.846
  },
+ "b04c1154": {
+  "who": "Iri",
+  "text": "Wait. She's small, and she's cold. Hold your light on her.",
+  "seconds": 4.49,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Wait, she's small and she's cold. Hold your light on her.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.499,
+  "pitch_hz": 195,
+  "peak": 0.573,
+  "similarity": 0.93
+ },
  "b077085d": {
   "who": "Reader",
   "text": "I had got as far as the M names.",
@@ -1524,20 +1510,6 @@
   "pitch_hz": 203,
   "peak": 0.741,
   "similarity": null
- },
- "b24e2cfd": {
-  "who": "Iri",
-  "text": "The foundry pilot. Do not throw it. Just hold.",
-  "seconds": 3.96,
-  "take": "c0-1",
-  "takes": 6,
-  "heard": "The foundry pilot, do not throw it, just hold.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.382,
-  "pitch_hz": 179,
-  "peak": 0.706,
-  "similarity": 0.903
  },
  "bab734ab": {
   "who": "Pia",
@@ -1720,20 +1692,6 @@
   "pitch_hz": 174,
   "peak": 0.708,
   "similarity": 0.858
- },
- "c7dc085d": {
-  "who": "Iri",
-  "text": "The lamps are out. Shut your hand. It'll show you.",
-  "seconds": 3.88,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "The lamps are out. Shut your hand. It'll show you.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.487,
-  "pitch_hz": 191,
-  "peak": 0.604,
-  "similarity": 0.895
  },
  "ca608cb7": {
   "who": "Osei",

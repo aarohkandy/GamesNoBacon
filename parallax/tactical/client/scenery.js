@@ -59,7 +59,7 @@ export function createScenery(scene, mapId, quality, build = builders[mapId]) {
   root.name = 'Arena scenery'
   const layers = new Map()
   let disposed = false, powered = mapId === 'cape'
-  const baked = createPlaceBake(root)
+  const baked = createPlaceBake(root, mapId)
 
   function setQuality(next) {
     if (disposed) throw new Error('Cannot change disposed scenery')

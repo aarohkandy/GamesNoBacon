@@ -180,3 +180,6 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 @keyframes plug-call {50% {box-shadow:0 3px 10px #000c,0 0 26px 5px #ffca86d0}}
 .dilemma.patch .answers,.dilemma.patch .patch-cord,.dilemma.patch .patch-plug {transition:opacity .4s .5s}
 .dilemma.patch.decided .patch-cord,.dilemma.patch.decided .patch-plug,.dilemma.patch.decided .answer:not(.chosen) {opacity:0;pointer-events:none}
+/* The night street (recording:3, main.js): past the first fifth the ring and the words leave the picture; a nudge brings them back. */
+#game[data-street] :is(#screen .act,#screen .dialogue,.where) {transition:opacity 1.6s}
+#game:is([data-street=deep],[data-street=wake]) :is(#screen .act,#screen .dialogue,.where) {opacity:0}

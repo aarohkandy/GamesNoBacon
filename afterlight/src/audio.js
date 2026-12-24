@@ -91,6 +91,8 @@ export class Soundscape {
   #ctx;
   #master;
   #bed;
+  #rain; // what space.js plays (rain, room, stray sounds): hush() takes it down, never a slider
+  #hushed = 0;
   #speaking = false;
   #echo;
   #paused = false;
@@ -143,7 +145,10 @@ export class Soundscape {
           bus.connect(this.#bed);
         }
         try {
-          this.space = createSpace(ctx, this.#bed);
+          this.#rain = ctx.createGain();
+          this.#rain.gain.value = 1 - .92 * this.#hushed;
+          this.#rain.connect(this.#bed);
+          this.space = createSpace(ctx, this.#rain);
           this.#spaceLevels();
           this.space.scene(this.#place);
         } catch (error) {
@@ -249,10 +254,17 @@ export class Soundscape {
     this.#cueScore(mood, silent);
   }
 
-  music(on) {
+  /** `hold: false` takes only the score away: the rain keeps its level. */
+  music(on, { hold = true } = {}) {
     this.#noMusic = !on;
-    this.space?.hold(!on);
+    this.space?.hold(!on && hold);
     this.#fadeScore();
+  }
+
+  /** The rain steps back, 0 (as made) to 1 (all but gone), over a second. The player's sliders are not touched. */
+  hush(k) {
+    this.#hushed = Math.min(1, Math.max(0, k));
+    if (this.#rain) ramp(this.#rain.gain, 1 - .92 * this.#hushed, this.#ctx.currentTime, 1.2);
   }
 
   /** A player slider, 0..1: 'ambience', 'music' or 'effects'. 1 is the mix as made. Voices are the game's. */

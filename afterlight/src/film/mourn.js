@@ -18,6 +18,19 @@ export function mournScene(who) {
     stage:[`0 | medium:mara | mara: stand-still, grief, >${place.at}`]}};
 }
 
+/** The paper boat from our window (the shape in sets/memory.js, toy sized). */
+function boat() {
+  const group = new T.Group(), paper = new T.MeshStandardMaterial({color:0xd9d2bd, roughness:.9, flatShading:true});
+  const hull = new T.Mesh(new T.CylinderGeometry(.34, .2, .2, 4, 1).scale(1, 1, .35), paper);
+  const sail = new T.Mesh(new T.ConeGeometry(.17, .38, 4).scale(1, 1, .25), paper);
+  hull.position.y = .1;
+  sail.position.y = .38;
+  hull.castShadow = hull.receiveShadow = sail.castShadow = true;
+  group.add(hull, sail);
+  group.scale.setScalar(.36);
+  return group;
+}
+
 /** A flat thing laid down: an envelope with her name on it, or the family photograph. */
 async function flat(who) {
   let map, w = .23, h = .12;
@@ -43,10 +56,11 @@ async function flat(who) {
 }
 
 /**
- * Dresses the built set for one loss. -> {show(i), undo()}: show puts picture i (0..2) in place and returns
+ * Dresses the built set for one loss. `saw`: she has been in her mother's eyes, and seen the boat in the window.
+ * -> {show(i), undo()}: show puts picture i (0..2) in place and returns
  * its camera as {from, to, look, fov}.
  */
-export async function dressLoss(set, who) {
+export async function dressLoss(set, who, saw = false) {
   const mara = set.actors.mara, data = set.data, v = (x, y, z) => new T.Vector3(x, y, z);
   const anchor = id => set.anchor(id).p.clone();
   data.group.traverse(o => { if (o.name === 'crowd' || o.name === 'walk-on') o.visible = false; });
@@ -85,8 +99,10 @@ export async function dressLoss(set, who) {
     ];
   } else {
     const wheel = anchor('wheel'), table = anchor('table');
-    thing = await flat(who);
-    thing.position.copy(table).y += .012;
+    // whoever watched that night has seen the boat in our window: it is that, and not the photograph
+    thing = saw ? boat() : await flat(who);
+    thing.position.copy(table).y += saw ? 0 : .012;
+    if (saw) thing.rotation.y = -.35;
     set.scene.add(thing);
     shots = [
       {from:v(wheel.x - .1, wheel.y + .35, wheel.z + 2.45), to:v(wheel.x - .1, wheel.y + .3, wheel.z + 2.15), look:wheel.clone(), fov:34},
@@ -115,9 +131,7 @@ export async function dressLoss(set, who) {
       if (who === 'oldman') { thing.position.copy(rest); data.shine(1); }
       else if (thing) {
         thing.removeFromParent();
-        thing.geometry.dispose();
-        thing.material.map.dispose();
-        thing.material.dispose();
+        thing.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
       }
     },
   };

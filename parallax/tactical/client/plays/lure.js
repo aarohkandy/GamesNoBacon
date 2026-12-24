@@ -77,6 +77,7 @@ export function create(ctx) {
     get waiting() { return who.filter(p => !p.home && !p.lost) },
     get man() { return coming()[0] || null },
     get brought() { return brought },
+    targets: () => play.waiting.map(member).filter(Boolean).map(m => ({ x: m.x, y: 1.1, z: m.z })),
     // Light sent at one of them draws; it never reaches the crew, to whom it would be a fright.
     filter(event) {
       if (event.type !== 'burst') return false

@@ -181,6 +181,7 @@ const star = (g, w, h) => {
 
 // ---- materials --------------------------------------------------------------------------------------
 // `lift` is the little of its own colour that street things keep at night.
+/** @param {{ map?: any, normal?: any, scan?: string|null, bump?: number, colour?: any, lift?: number, rough?: number, metal?: number, cut?: number, side?: any }} options */
 function stuff({ map = null, normal = null, scan = null, bump = 1, colour = 0xffffff, lift = .06, rough = .9, metal = 0, cut = 0, side = THREE.FrontSide }) {
   const maps = scan ? scanMaps(scan) : null
   const material = new THREE.MeshStandardMaterial({
@@ -221,7 +222,10 @@ class Parts {
     this.lists = new Map()
   }
   /** `metres`: tile the material by size; without it the geometry's own UVs are kept.
-   *  Undersides are darker, and what is within a hand of the ground `ground` darker still. */
+   *  Undersides are darker, and what is within a hand of the ground `ground` darker still.
+   *  @param {any} material
+   *  @param {any} geometry
+   *  @param {{ tint?: any, metres?: number, ground?: boolean, under?: number, shade?: any }} [options] */
   add(material, geometry, { tint = 0xffffff, metres = 0, ground = false, under = .55, shade = null } = {}) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     if (!g.getAttribute('normal')) g.computeVertexNormals()
@@ -606,11 +610,11 @@ function lorry(parts) {
   }))
   const rand = dice(41)
   // What came off it: a wheel flat on the stones, charred boards, scraps of iron.
-  const wheel = (x, z, turn) => {
+  const wheel = (x, z) => {
     parts.add(iron(), new THREE.TorusGeometry(.38, .13, 8, 22).rotateX(PI / 2).translate(x, .13, z), { metres: 1, tint: 0x3a3430 })
     parts.add(rust(), turned([[0, .06], [.1, .2], [.16, .12], [.28, .09], [.3, .13], [0, .14]], 16).translate(x, 0, z), { metres: 1, tint: 0x8a6a58 })
   }
-  wheel(2.55, .75, 0)
+  wheel(2.55, .75)
   for (let i = 0; i < 9; i++) {
     const x = (rand() - .5) * 5.2, z = .35 + rand() * .8, a = rand() * PI
     parts.add(timber(), box(.5 + rand() * 1.1, .05, .13, 0, 0, 0).rotateY(a).rotateZ((rand() - .5) * .12).translate(x, .05 + rand() * .04, z), { metres: 1.8, tint: 0x3a2c22 })
@@ -628,7 +632,7 @@ function anchor(parts) {
   const put = (g, t = tint) => parts.add(rust(), g, { metres: 1.6, tint: t, ground: true })
   const own = new Parts('')
   const iron1 = g => own.add(rust(), g, { metres: 1.6, tint })
-  const crown = [1.05, .72, 0], eyeAt = [-1.25, .2, 0]
+  const crown = /** @type {[number, number, number]} */ ([1.05, .72, 0]), eyeAt = [-1.25, .2, 0]
   iron1(rod(eyeAt, crown, .085, 10, .13))
   iron1(new THREE.SphereGeometry(.17, 10, 8).translate(...crown))
   // Arms sweeping back from the crown, flattened palms at their ends.
@@ -650,7 +654,7 @@ function anchor(parts) {
   for (const z of [-.95, .95]) iron1(new THREE.SphereGeometry(.1, 8, 6).translate(-1.0, .24, z))
   iron1(new THREE.TorusGeometry(.19, .042, 8, 18).translate(-1.4, .22, 0))
   // Turned a little so that both the arms and the stock show.
-  own.done().children.forEach(mesh => put(mesh.geometry.clone().rotateY(-.42), 0xffffff))
+  own.done().children.forEach(mesh => put(/** @type {THREE.Mesh} */ (mesh).geometry.clone().rotateY(-.42), 0xffffff))
   const spin = (x, y, z) => V(x, y, z).applyAxisAngle(V(0, 1, 0), -.42).toArray()
   chain(parts, rust(), [spin(-1.55, .16, .02), [-1.55, .06, -.45], [-.9, .05, .55], [-.2, .05, .66], [.45, .05, .5], [.85, .05, .2], [1.15, .05, .45], [1.2, .05, .7]], .085, 0xc8a896)
   // A heap of slack chain beside it.
@@ -786,6 +790,7 @@ function bread(parts) {
     const z = Math.min(s, .82) - .41 + (fall > 0 ? .012 + .035 * Math.sin(x * 19) * Math.min(1, fall * 5) : 0)
     p.setXYZ(i, x - .66, y, z)
   }
+  cloth.getIndex().array.reverse()   // laid flat like this, its face was to the ground
   cloth.computeVertexNormals()
   parts.add(wool(), cloth, { tint: 0xe2dccb, under: .8 })
   // Loaves in rows and a heap, tins at the back.
@@ -886,7 +891,7 @@ function greatcoat(parts, x, rail, z, seed) {
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1
-    index.push(a, b, c, b, c + 1, c)
+    index.push(a, c, b, b, c, c + 1)
   }
   const cloth = new THREE.BufferGeometry()
   cloth.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
@@ -898,8 +903,8 @@ function greatcoat(parts, x, rail, z, seed) {
   // Both sleeves hanging loose, the cuffs turned back.
   for (const s of [-1, 1]) {
     const long = .56 + rand() * .2
-    const path = new THREE.CatmullRomCurve3([V(s * .17, .03, .04), V(s * .29, -.07, .14), V(s * (.3 + rand() * .06), -long * .6, .17), V(s * (.3 + rand() * .1), -long, .15)])
-    add(new THREE.TubeGeometry(path, 14, .062, 8), khaki.clone().multiplyScalar(1.08))
+    const path = new THREE.CatmullRomCurve3([V(s * .16, .03, .05), V(s * .25, -.08, .14), V(s * (.24 + rand() * .04), -long * .6, .16), V(s * (.21 + rand() * .08), -long, .15)])
+    add(new THREE.TubeGeometry(path, 14, .062, 8), khaki.clone().multiplyScalar(.86))
     const end = path.getPoint(1), way = path.getTangent(1)
     add(rod([end.x - way.x * .1, end.y - way.y * .1, end.z - way.z * .1], [end.x, end.y, end.z], .07, 10), khaki.clone().multiplyScalar(.7))
   }
@@ -1009,10 +1014,55 @@ function rifles(parts) {
 const LAID = { wed_won: lorry, fri_won: anchor, fri_lost: cargo, sat_won: bread, sat_lost: door, sun_home: coats, sun_shot: candles, sun_held: rifles }
 const NAMES = { wed_won: 'their lorry, burnt', fri_won: 'their anchor', fri_lost: 'their cargo', sat_won: 'bread', sat_lost: 'the iron door', sun_home: 'their coats', sun_shot: 'candles', sun_held: 'their rifles' }
 
+// ---- the boy in the basket --------------------------------------------------------------------------
+// Thursday, beside whatever Wednesday's score left: what the player's own hands did about him.
+// Both stand on an upturned crate a few steps from where Thursday starts.
+function crate(parts) {
+  for (let i = 0; i < 4; i++) for (const turn of [0, PI, PI / 2, -PI / 2]) {
+    parts.add(timber(), box(.6, .15, .035, 0, .09 + i * .165, 0).translate(0, 0, turn % PI ? .31 : .29).rotateY(turn), { metres: 1.2, tint: 0x9a8062 - (i % 2) * 0x0c0a08, ground: true })
+  }
+  for (let i = 0; i < 4; i++) parts.add(timber(), box(.66, .035, .155, 0, .68, -.237 + i * .158), { metres: 1.2, tint: 0xb09878 })
+  for (const x of [-.29, .29]) for (const z of [-.27, .27]) parts.add(timber(), box(.075, .68, .075, x, .34, z), { metres: 1.2, tint: 0x7a6248 })
+}
+// Spared: his lamp, still lit, and his cap beside it.
+function spared(parts) {
+  crate(parts)
+  lantern(parts, -.13, 1.06, .04, 2.4)
+  const cap = (g, tint) => parts.add(wool(), g.rotateZ(.08).rotateY(-.3).translate(.17, .7, .08), { tint, metres: .5, under: .8 })
+  cap(turned([[0, 0], [.13, 0], [.135, .05], [.18, .085], [.172, .12], [.095, .145], [0, .15]], 18), 0x7a7446)
+  cap(new THREE.CylinderGeometry(.14, .14, .035, 18, 1, true).translate(0, .028, 0), 0x2a2014)
+  cap(new THREE.CylinderGeometry(.185, .185, .012, 14, 1, false, -.8, 1.6).translate(0, .012, 0), 0x17100a)
+  parts.add(brass(), new THREE.SphereGeometry(.024, 8, 6).translate(.14, .775, .22))
+  const group = parts.done()
+  glares(group, [[-.13, 1.07, .2]], .75, 0xc98a32)
+  return group
+}
+// Cut: the basket's lamp, dark and on its side, a length of its broken cable, and a piece of its rim.
+function cutLoose(parts) {
+  crate(parts)
+  const lamp = new Parts('')
+  lantern(lamp, 0, 0, 0, 2.4)
+  lamp.done().children.forEach(o => {
+    const mesh = /** @type {THREE.Mesh} */ (o)
+    if (mesh.material === flame()) return   // out, its glass gone
+    parts.add(mesh.material, mesh.geometry.clone().rotateZ(1.72).translate(.12, .83, .05), { under: 1 })
+  })
+  // The cable: two turns lying on the crate, over its edge and down to the stones, its wires sprung apart.
+  const turns = Array.from({ length: 25 }, (_, i) => { const a = i / 12 * PI * 2; return [-.1 + Math.cos(a) * (.19 - i * .002), .715 + i * .002, Math.sin(a) * (.17 - i * .002)] })
+  const down = [...turns, [-.02, .73, .3], [-.06, .55, .38], [-.16, .12, .46], [-.34, .03, .58], [-.62, .03, .56]]
+  parts.add(iron(), tube(down, .022, 6, 110), { metres: .4, tint: 0xd8d0c8 })
+  const rand = dice(61)
+  for (let i = 0; i < 7; i++) parts.add(iron(), tube([[-.62, .03, .56], [-.72, .035 + rand() * .05, .56 + (rand() - .5) * .1], [-.8 - rand() * .08, .04 + rand() * .14, .56 + (rand() - .5) * .28]], .006, 3, 6), { metres: .3, tint: 0xf0e8e0 })
+  // A piece of the wicker rim, torn off with it.
+  for (let k = 0; k < 3; k++) parts.add(hemp(), new THREE.TorusGeometry(.3, .026 - k * .003, 6, 20, 2.1).rotateX(-PI / 2 + .18).rotateY(.5).translate(.2 + k * .012, .03 + k * .046, .42), { tint: 0xd0aa70, metres: .3 })
+  return parts.done()
+}
 /** The thing for `id`, in its own frame: what hangs takes the walls it is slung between (x to the
  *  player's right, z towards him); what lies or stands is in the map's own directions round its spot. */
 export function thing(id, walls) {
+  if (id === 'boy_spared') return spared(new Parts('his lamp'))
+  if (id === 'boy_cut') return cutLoose(new Parts('his cable'))
   return HUNG[id] ? HUNG[id](walls) : LAID[id](new Parts(NAMES[id]))
 }
-export const laid = id => id in LAID
+export const laid = id => id in LAID || id.startsWith('boy_')
 export const spot = id => LEFT[id]?.at

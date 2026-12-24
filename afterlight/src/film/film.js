@@ -28,6 +28,8 @@ import { createLookLight } from './kit/skin.js';
 import { faceLight, holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
 import { dressLoss, mournScene } from './mourn.js';
+import { redPencil } from './sets/signs.js';
+import { STREET } from './street-on.js';
 
 const damp = T.MathUtils.damp;
 // A set still being built, or one that failed, borrows its neighbour.
@@ -124,7 +126,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
       walk:() => null, pins() {}, consider() {}, cam() {}, release() {}, keep() {}, screen:() => null, pick:() => null, renderer:null,
       direct:() => Promise.reject(new Error('Afterlight film unavailable')), preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => [],
-      mourn:() => Promise.reject(new Error('Afterlight film unavailable'))};
+      wake() {}, street:() => null, mourn:() => Promise.reject(new Error('Afterlight film unavailable'))};
   }
 
   useRenderer(renderer);
@@ -142,6 +144,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // a thing that is only shown, waiting while the line's own shot is seen (act() below)
   let later = /** @type {any} */ (null);
   let carried = inFrame(), squeeze = null, flare = null;
+  let outlook = carried; // the state of the latest line asked for: places built from now on are furnished for it
   let unseen = []; // taken out of this picture by the camera (camera.js unbehead); they are still there
   // a piece of the night (src/night) holds the camera: {set, p, look, fov, from, t, secs}. stays: its things, until the next scene
   let directed = null, stays = [], mourned = null;
@@ -460,9 +463,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
     if (cast.some(who => !set.actors[who])) throw new Error('Afterlight person missing in ' + name);
-    if (fresh || !set.warmed) { await upload(renderer, set.scene); await compile(set); }
+    const figures = furnish(set, outlook);
+    await figures;
+    if (name === 'memory') set.pencil ??= (() => { const pencil = redPencil(); pencil.visible = false; set.scene.add(pencil); return pencil; })();
+    const more = fresh || Boolean(figures) || !set.warmed;
+    if (more) { await upload(renderer, set.scene); await compile(set); }
     await stepAside(name);
-    if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
+    if (more) { await warmDraw(set); set.warmed = true; }
     // what a camera can be blocked by, worked out once behind the loading picture
     if (!set.solid) {
       await slice();
@@ -516,6 +523,46 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }
   }
 
+  // What the player's state can put into a picture (state.js) is made with the place and hidden: made on the shot that
+  // first shows it, it would be built behind a running picture.
+  function furnish(set, state) {
+    const mara = set.actors.mara;
+    if (mara) {
+      set.book ??= (() => {
+        const book = new T.Mesh(new RoundedBoxGeometry(.035, .17, .12, 2, .008),
+          new T.MeshStandardMaterial({color:0x7d1f17, roughness:.6}));
+        book.position.set(.19, .95, .03);
+        book.visible = false;
+        return book;
+      })();
+      if (set.book.parent !== mara.root) mara.root.add(set.book); // she may have been freed and loaded again
+    }
+    const fleet = fleets[set.name];
+    if (fleet && !set.fleet) {
+      set.fleet = new T.Group();
+      const glass = new T.MeshBasicMaterial({color:new T.Color(0xffb266).multiplyScalar(3)});
+      const hull = new T.MeshStandardMaterial({color:0x15100c, roughness:.8});
+      const bulb = new T.SphereGeometry(.07, 10, 8), shell = new RoundedBoxGeometry(1.5, .28, .55, 2, .12);
+      for (const [x, z] of fleet.at.slice(0, 6)) {
+        const lamp = new T.Mesh(bulb, glass), boat = new T.Mesh(shell, hull);
+        lamp.position.set(x, fleet.y + .35, z);
+        boat.position.set(x + .3, fleet.y - .05, z);
+        set.fleet.add(lamp, boat);
+      }
+      set.fleet.visible = false;
+      set.scene.add(set.fleet);
+    }
+    // the figures are people to load, so only for a state that has them
+    if (!waiting[set.name] || !state.waiting || set.waiting) return null;
+    set.waiting = new T.Group();
+    set.scene.add(set.waiting);
+    return Promise.all(waiting[set.name].map((p, i) => createActor(['spare', 'sil', 'ines'][i], {silhouette:true}).then(actor => {
+      actor.place(vec(p), i * 2.3);
+      actor.update(.001, {still:true});
+      set.waiting.add(actor.root);
+    }).catch(error => console.warn('Afterlight waiting figure', error))));
+  }
+
   // What you carried stays in frame (state.js): distance, the ledger, the fleet, the ones left behind.
   function carry(set, water) {
     const mara = set.actors.mara;
@@ -527,43 +574,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       actor.root.rotation.y += turn;
     }
     set.data.ledger?.(carried.ledger);
-    if (mara) {
-      set.book ??= (() => {
-        const book = new T.Mesh(new RoundedBoxGeometry(.035, .17, .12, 2, .008),
-          new T.MeshStandardMaterial({color:0x7d1f17, roughness:.6}));
-        book.position.set(.19, .95, .03);
-        mara.root.add(book);
-        return book;
-      })();
-      mara.root.add(set.book); // she may have been freed and loaded again
-      set.book.visible = carried.ledger;
-    }
-    const fleet = fleets[set.name];
-    if (fleet && carried.boats && !set.fleet) {
-      set.fleet = new T.Group();
-      const glass = new T.MeshBasicMaterial({color:new T.Color(0xffb266).multiplyScalar(3)});
-      const hull = new T.MeshStandardMaterial({color:0x15100c, roughness:.8});
-      const bulb = new T.SphereGeometry(.07, 10, 8), shell = new RoundedBoxGeometry(1.5, .28, .55, 2, .12);
-      for (const [x, z] of fleet.at.slice(0, carried.boats)) {
-        const lamp = new T.Mesh(bulb, glass), boat = new T.Mesh(shell, hull);
-        lamp.position.set(x, fleet.y + .35, z);
-        boat.position.set(x + .3, fleet.y - .05, z);
-        set.fleet.add(lamp, boat);
-      }
-      set.scene.add(set.fleet);
-    }
+    furnish(set, carried); // made with the place (build below); this covers what the state has only now brought in
+    if (set.book) set.book.visible = carried.ledger;
     if (set.fleet) { set.fleet.visible = Boolean(carried.boats); set.fleet.position.y = set.name === 'deck' ? 0 : water; } // the deck stays put; the shore sinks
-    if (waiting[set.name] && carried.waiting && !set.waiting) {
-      set.waiting = new T.Group();
-      set.scene.add(set.waiting);
-      for (const [i, p] of waiting[set.name].entries()) {
-        createActor(['spare', 'sil', 'ines'][i], {silhouette:true}).then(actor => {
-          actor.place(vec(p), i * 2.3);
-          actor.update(.001, {still:true});
-          set.waiting.add(actor.root);
-        }).catch(error => console.warn('Afterlight waiting figure', error));
-      }
-    }
     if (set.waiting) set.waiting.visible = carried.waiting;
   }
 
@@ -820,7 +833,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   canvas.addEventListener('webglcontextlost', () => { dead = true; canvas.remove(); }, {signal:events.signal});
 
-  let lastSpec = '';
+  let lastSpec = '', calmed = ''; // calmed: the line the night street was last set for
   const api = {
     ok:true,
     motion:true,
@@ -831,6 +844,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       mourned?.(); // left in the middle of the ending's pictures: the set is given back first
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
       drowned &&= node.id === 'recording' && spec.line >= 3;
+      if (spec.title) calmed = '';
       playing = !spec.title;
       const fromTitle = titled; // from the title the picture comes up as it always did: no card
       titled = Boolean(spec.title);
@@ -845,7 +859,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // an ending's last line keeps its own shot if the script has one; its object closes under the title
       if (last && spec.line < node.lines.length && script().length) last = false;
       const plan = last ? [] : script();
-      const kept = inFrame(spec.title ? null : spec.state);
+      const kept = outlook = inFrame(spec.title ? null : spec.state);
       const who = speaker ? speakerId(speaker) : '';
       const key = speaker + '|' + text;
       if (key !== line.key) line = {key, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
@@ -947,6 +961,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
             loaded.data.lantern.position.copy(loaded.data.lantern.userData.rest ??= loaded.data.lantern.position.clone());
           }
           if (loaded.name === 'memory') {
+            if (!spec.title && calmed !== node.id + ':' + spec.line) { calmed = node.id + ':' + spec.line; loaded.data.calm?.(node.id === 'recording' ? spec.line : 0); }
             const woken = node.id === 'recording' && spec.line >= node.lines.length - 1;
             loaded.data.home?.(woken ? 1 : 0);
             loaded.data.pull?.(woken ? 1 : 0);
@@ -1118,13 +1133,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
     },
     /** The ending's three pictures (mourn.js). Everything is built and drawn under a black cover before the first;
         show(i) puts picture i up and end() gives the set back. */
-    async mourn(who) {
+    async mourn(who, saw) {
       const {set:name, node} = mournScene(who);
       const set = await api.direct(name, ['mara'], {node});
       // direct() runs the picture at once: covered again before its first frame
       const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
       try {
-        const loss = await dressLoss(set, who), mine = token;
+        const loss = await dressLoss(set, who, saw), mine = token;
         direct(set.actors, node, 0, {choosing:false, set});
         set.actors.mara.root.visible = true;
         await upload(renderer, set.scene);
@@ -1224,6 +1239,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       return [...all].map(([place, people]) => ({place, people}));
     },
+    /** The night street (recording:3): how far its water has come and how many lamps are out; null anywhere else. */
+    street: () => STREET && current?.name === 'memory' ? current.data.street?.() ?? null : null,
+    /** The wheel has stopped at her sill and the bell has rung: her window lights, on the water. */
+    wake() { if (current?.name === 'memory') current.data.wake?.(); },
     /** After the gate wheel: Mum's death (drowning.js), then two seconds of nothing. The story waits for it. */
     async drowning() {
       const set = current;

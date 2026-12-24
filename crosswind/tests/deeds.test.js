@@ -36,6 +36,19 @@ test('the night\u2019s own thing is his when his hands did it', () => {
   assert.deepEqual(deedLines(d), ['You sent a boy home.', 'You cut the balloon\u2019s cable.'])
 })
 
+test('Wednesday\u2019s boy is kept and said in one plain line', () => {
+  const wednesday = { ...newSave(), match: 2, won: [true, true] }
+  const over = extra => ({ phase: 'finished', winner: 'a', score: { a: 3, b: 0 }, players: [], ledger: [], city: { mask: 0 }, ...extra })
+  const d = tally(newDeeds(), {}, { players: [], events: [], ledger: [], boySpared: true }, { ...me, kills: 0 })
+  assert.equal(didNothing(d), false)
+  const spared = finishMatch(wednesday, over({ boySpared: true }), d)
+  assert.equal(spared.boy, 'spared')
+  assert.equal(weekDeeds(spared)[2], 'Wednesday, held. You had the cable in your hands, and let him stay.')
+  assert.equal(finishMatch(wednesday, over({ boyGone: true, boySpared: true })).boy, 'cut')
+  assert.equal(finishMatch(wednesday, over()).boy, undefined)
+  assert.equal(finishMatch(newSave(), over({ boyGone: true })).boy, undefined)
+})
+
 test('a night of nothing is nobody\u2019s credit, and the deeds survive a reload', () => {
   const idle = tally(newDeeds(), {}, { players: state.players, events: [], ledger: [] }, { ...me, kills: 0 })
   assert.ok(didNothing(idle))

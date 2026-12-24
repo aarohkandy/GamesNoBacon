@@ -63,6 +63,16 @@ export const SEEN = Object.freeze({
   sun_held: 'The soldiers\u2019 rifles, stacked on the stones.',
   sun_lost: 'The army\u2019s colours over the avenue.'
 })
+// Wednesday's other memory (save.boy): the man beside you, a little after the first thing, and the
+// night's last page. No recording says these, so they are read, not heard.
+export const BOY_SAID = Object.freeze({
+  spared: 'And you let that boy be. That is his lamp on the crate.',
+  cut: 'You cut that boy loose. That is what came down.'
+})
+export const BOY_SEEN = Object.freeze({
+  spared: 'The boy\u2019s lamp and cap, left with us.',
+  cut: 'A torn cable and a dead lamp, from the basket you cut loose.'
+})
 // After Sunday there is no next night: there is Monday morning (story.js).
 const MORNING = {
   won: 'The tram running again, and the street out to meet it.',
@@ -77,7 +87,8 @@ export function foretold(save, index) {
   const won = save.won[index]
   if (typeof won !== 'boolean') return null
   const heading = won ? 'Tomorrow, because of tonight' : 'If the week moves on, you will find'
-  if (index < MATCHES.length - 1) return [heading, SEEN[remembered(save, DAYS[index + 1])]]
+  const boy = DAYS[index + 1] === 'Thursday' && BOY_SEEN[save.boy]
+  if (index < MATCHES.length - 1) return [heading, SEEN[remembered(save, DAYS[index + 1])] + (boy ? ' ' + boy : '')]
   return [won ? 'Monday morning, because of this week' : heading, MORNING[verdict(save.match > index ? save : letGo(save))]]
 }
 
@@ -85,8 +96,8 @@ export function foretold(save, index) {
 /** Builds every thing that can stand on this map. Returns show(time, dayKey). */
 export function buildRemembers(scene, map) {
   const built = []
-  for (const id of Object.keys(SAID)) {
-    const day = DAYS.find(d => d.slice(0, 3).toLowerCase() === id.slice(0, 3))
+  for (const id of [...Object.keys(SAID), 'boy_spared', 'boy_cut']) {
+    const day = id.startsWith('boy_') ? 'Thursday' : DAYS.find(d => d.slice(0, 3).toLowerCase() === id.slice(0, 3))
     if (!day || MAPS[DAYS.indexOf(day)] !== map) continue
     const at = PLACE[day], sin = Math.sin(at.yaw), cos = Math.cos(at.yaw)
     const group = thing(id, at.walls)
@@ -95,6 +106,8 @@ export function buildRemembers(scene, map) {
       group.position.set(x, map === 'storm' ? streetHeight(x, z) : 0, z)
       // The door is let into the front of the wall it faces, which looks north.
       if (id === 'sat_lost') group.rotation.y = Math.PI
+      // The crate faces the man who starts there.
+      if (day === 'Thursday') group.rotation.y = at.yaw
     } else {
       group.position.set(at.x - sin * at.ahead + cos * at.right, at.lift ?? -.45, at.z - cos * at.ahead - sin * at.right)
       group.rotation.y = at.yaw
@@ -105,23 +118,24 @@ export function buildRemembers(scene, map) {
     scene.add(group)
     built.push(group)
   }
-  let key = null, read = 0, on = null
+  let key = null, read = 0, on = null, also = null
   return (time, day) => {
     // The week is written when a night ends; once a second is soon enough to notice.
     if (day !== key || time - read > 1 || time < read) {
       key = day
       read = time
-      const id = live ? remembered(loadSave(storage()), day) : null
+      const week = live ? loadSave(storage()) : null, id = week && remembered(week, day)
       on = built.find(g => g.userData.id === id) ?? null
+      also = id && day === 'Thursday' ? built.find(g => g.userData.id === 'boy_' + week.boy) ?? null : null
     }
-    for (const group of built) group.visible = group === on
+    for (const group of built) group.visible = group === on || group === also
     // What hangs from long ropes never quite stops moving.
     if (on?.userData.hung) on.rotation.z = Math.sin(time * .7) * .004
   }
 }
 
 // ---- the word for it ------------------------------------------------------------------------------
-let said = '', since = null, clock = 0
+let said = '', since = null, clock = 0, then = null
 
 /** Once a night, a moment into the first round: the one beside you says what hangs there.
  *  Returns { name, text, file } when it is time, else null. `quiet` while an opening shot is on. */
@@ -137,12 +151,20 @@ export function remark(game, player, day, quiet, now, save) {
   since ??= now
   if (now - since < 700) return null
   const match = game.seed + ' ' + day
-  if (said === match) return null
+  if (said === match) {
+    // The boy comes second, when the first has been heard.
+    if (then?.match !== match || now < then.at) return null
+    const { word } = then
+    then = null
+    return word
+  }
   const week = save ?? loadSave(storage())
   const id = remembered(week, day)
   if (!id) return null
   said = match
   const mate = game.players.find(p => p.mate && p.team === player.team)
+  const boy = day === 'Thursday' && BOY_SAID[week.boy]
+  then = boy ? { match, at: now + 5500, word: { name: mate?.name ?? 'Davy Rue', text: boy, file: null } } : null
   // Nan is only here because Davy was hurt last night: that comes first.
   const line = mate?.name === 'Nan Rue' ? 'nan' : id
   // These lines thank him. Say none after a night he did nothing in, nor hear a wire he never set.

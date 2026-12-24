@@ -97,153 +97,131 @@ function idle(kind: string): Script {
   }
 }
 
-describe('lock and go', () => {
-  const TAN = Math.tan(36 * Math.PI / 180)
-  const aimAt = (x: number, y: number) => { const yaw = Math.atan((x * 2 - 1) * TAN * 16 / 9); return { yaw, pitch: Math.atan((1 - y * 2) * TAN * Math.cos(yaw)) } }
-  const there = { options: { targets: () => [aimAt(.66, .45)] } }
-  const resting = (pose: object = {}) => () => [hand({ x: .66, y: .45, ...pose })]
+const TAN = Math.tan(36 * Math.PI / 180)
+const aimAt = (x: number, y: number) => { const yaw = Math.atan((x * 2 - 1) * TAN * 16 / 9); return { yaw, pitch: Math.atan((1 - y * 2) * TAN * Math.cos(yaw)) } }
+const there = () => ({ options: { targets: () => [aimAt(.66, .45)] } })
+const resting = (pose: object = {}) => () => [hand({ x: .66, y: .45, ...pose })]
+/** Palm out, a fist from 900 to `open` ms, then the palm again. */
+const squeeze = (open: number): Script => t => [hand({ x: .66, y: .45, o: t < 900 ? 1.85 : t < open ? 1.0 : 1.85 })]
 
-  it('lights what an open hand rests on, once, after about half a second', () => {
-    const { events } = run(resting(), 3000, there)
-    const shots = bursts(events)
-    expect(shots).toHaveLength(1)
+describe('the open palm', () => {
+  it('shoots what it rests on after under half a second, and goes on in a steady beat', () => {
+    const shots = bursts(run(resting(), 2900, there()).events)
+    expect(shots.length).toBe(4)
     expect(shots[0]).toMatchObject({ by: 'lock', tier: 'lance', aim: aimAt(.66, .45) })
-    expect(shots[0].at).toBeGreaterThanOrEqual(400)
-    expect(shots[0].at).toBeLessThan(800)
+    expect(shots[0].at).toBeGreaterThan(420)
+    expect(shots[0].at).toBeLessThan(600)
+    for (let i = 1; i < shots.length; i++) expect(shots[i].at - shots[i - 1].at).toBeCloseTo(800, -2)
   })
-
-  it('does nothing with nothing under the hand, with the hand closed, or with a hand on the move', () => {
-    expect(bursts(run(resting({ x: .3 }), 3000, there).events)).toHaveLength(0)
-    expect(bursts(run(resting(), 3000).events)).toHaveLength(0)
-    expect(bursts(run(resting({ o: 1.0 }), 3000, there).events)).toHaveLength(0)
-    expect(bursts(run(t => [hand({ x: .66 + .1 * Math.sin(t / 100), y: .45 })], 3000, there).events)).toHaveLength(0)
+  it('never fires with nothing under it, closed, on the move, low, or turned edge on', () => {
+    expect(run(resting(), 3000).events).toEqual([])
+    expect(bursts(run(resting(), 3000, { options: { targets: () => [aimAt(.2, .45)] } }).events)).toEqual([])
+    expect(bursts(run(resting({ o: 1.0 }), 3000, there()).events)).toEqual([])
+    expect(bursts(run(t => [hand({ x: .66 + .16 * Math.sin(t / 200), y: .45 })], 4000, there()).events)).toEqual([])
+    expect(bursts(run(resting({ y: .86 }), 3000, { options: { targets: () => [aimAt(.66, .86)] } }).events)).toEqual([])
+    const edge: Script = () => [hand({ x: .66, y: .45 }).map(p => ({ ...p, z: (p.x - .34) * 2 }))]
+    expect(bursts(run(edge, 3000, { ...there(), world: true }).events)).toEqual([])
   })
-
-  it('bridges a short loss, still puts the shield up, and fires again only after the hand has left', () => {
-    expect(bursts(run(t => t > 200 && t < 400 ? [] : resting()(), 1200, there).events)).toHaveLength(1)
-    expect(run(resting(), 1200, there).events.some(e => e.type === 'shield' && e.on)).toBe(true)
-    const there_and_back = (t: number) => [hand({ x: t > 1500 && t < 2500 ? .25 : .66, y: .45 })]
-    expect(bursts(run(there_and_back, 4000, there).events)).toHaveLength(2)
+  it('stops when the hand closes or drops', () => {
+    for (const after of [{ o: 1.0 }, { y: .9 }]) {
+      const shots = bursts(run(t => [hand({ x: .66, y: .45, ...(t > 700 ? after : {}) })], 3000, there()).events)
+      expect(shots).toHaveLength(1)
+    }
+  })
+  it('says how far it has gathered, at what, and waits longer for a target that asks', () => {
+    const lamp = { ...aimAt(.66, .45), gather: 1.5 }
+    const { events, detector } = run(resting(), 800, { options: { targets: () => [lamp] } })
+    expect(events).toEqual([])
+    const g = detector.state(1800).gathering!()!
+    expect(g.target).toBe(lamp)
+    expect(g.hand).toBe('right')
+    expect(g.k).toBeGreaterThan(.4)
+    expect(g.k).toBeLessThan(.6)
+    const shots = bursts(run(resting(), 2100, { options: { targets: () => [lamp] } }).events)
+    expect(shots).toHaveLength(1)
+    expect(shots[0].at).toBeGreaterThan(1500)
+    expect(run(resting(), 800).detector.state(1800).gathering!()).toBeNull()
+  })
+  it('holds light while it is up, never a full fist worth', () => {
+    const { detector } = run(resting(), 3000)
+    expect(detector.state(4000).right.charge).toBeCloseTo(.85, 2)
+  })
+  it('does not shoot from a hand a place has taken for its own', () => {
+    const detector = createFistDetector(there().options)
+    run(resting(), 300, { detector })
+    detector.hold('right', true)
+    expect(bursts(run(resting(), 3000, { detector, start: 1300 }).events)).toEqual([])
   })
 })
 
-describe('what a throw can hit', () => {
-  const TAN = Math.tan(36 * Math.PI / 180)
-  const aimAt = (x: number, y: number) => { const yaw = Math.atan((x * 2 - 1) * TAN * 16 / 9); return { yaw, pitch: Math.atan((1 - y * 2) * TAN * Math.cos(yaw)) } }
-  // world points so that the judge is asked; near it is switched off, far it can never be sure enough
-  const thrown = (target: number) => bursts(run(snap(900, 60, { x: .66, y: .55 }), 1500, { world: true,
-    detector: createFistDetector({ targets: () => [aimAt(target, .55)], config: { lockMs: 0, gate: 0, farGate: 2 } }) }).events)
-
-  it('asks the judge to be surer of a throw with nothing near it', () => {
-    expect(thrown(.66)).toHaveLength(1)
-    expect(thrown(.1)).toHaveLength(0)
+describe('the squeeze', () => {
+  it('sends nothing by itself, and makes the next shot of the palm the big one', () => {
+    expect(bursts(run(squeeze(1700), 2900).events)).toEqual([])
+    const shots = bursts(run(squeeze(1700), 2900, there()).events)
+    expect(shots[1]).toMatchObject({ tier: 'full' })
+    expect(shots[1].by).toBeUndefined()
+    expect(shots[2]).toMatchObject({ tier: 'lance', by: 'lock' })
+  })
+  it('is wider the longer it was held, and nothing for a blink of a fist', () => {
+    expect(bursts(run(squeeze(2600), 3400, there()).events).find(e => !e.by)).toMatchObject({ tier: 'big' })
+    expect(bursts(run(squeeze(1200), 2600, there()).events).filter(e => !e.by)).toEqual([])
+  })
+  it('says close when the fist is made, and fizzle when it is lost', () => {
+    const { events } = run(t => t < 800 ? [hand({ o: t < 300 ? 1.8 : 1.0 })] : [], 3000)
+    expect(events.map(e => e.type)).toEqual(['close', 'fizzle'])
   })
 })
 
-describe('fist bursts', () => {
-  it('fires every snap on the second open frame at 30 fps', () => {
-    const r = measureSnaps(30, 100, { jitter: 4 })
-    process.stdout.write(String(['30fps snaps', JSON.stringify(r)]) + "\n")
-    expect([r.fired, r.early, r.doubles]).toEqual([100, 0, 0])
-    expect(r.p95).toBeLessThan(100)
-  })
-  it('still fires at 15 fps, with dropped frames and heavier noise', () => {
-    const slow = measureSnaps(15, 100, { jitter: 12 })
-    const rough = measureSnaps(30, 100, { jitter: 12, drop: .2, noise: .006 })
-    process.stdout.write(String(['15fps snaps', JSON.stringify(slow), '\nrough snaps', JSON.stringify(rough)]) + "\n")
-    expect([slow.fired, slow.early, slow.doubles]).toEqual([100, 0, 0])
-    expect(slow.p95).toBeLessThan(150)
-    expect(rough.fired).toBeGreaterThanOrEqual(98)
-    expect([rough.early, rough.doubles]).toEqual([0, 0])
-  })
-  it('charges into the tiers, and a quick fist still sparks', () => {
-    for (const [hold, tier] of [[350, 'spark'], [1000, 'lance'], [1800, 'full']] as const) {
-      expect(bursts(run(snap(300 + hold), 2600).events)[0]?.tier).toBe(tier)
+describe('the block', () => {
+  const both = (y: number, o = 1.85, gap = .1): Script => t => t < 300 ? [hand({ x: .7, y: .7 }), hand({ x: .3, y: .7 })]
+    : [hand({ x: .5 + gap, y, o }), hand({ x: .5 - gap, y, o })]
+  const shields = (e: (LightEvent & { at: number })[]) => e.filter(x => x.type === 'shield') as (Extract<LightEvent, { type: 'shield' }> & { at: number })[]
+  it('goes up for both hands before the face, open or closed, and stands between them', () => {
+    for (const o of [1.85, 1.0]) {
+      const { events, detector } = run(both(.4, o), 1500, { options: { targets: () => [aimAt(.6, .4)] } })
+      expect(shields(events).map(e => [e.hand, e.on])).toEqual([['left', true], ['right', true]])
+      expect(shields(events)[0].at).toBeLessThan(800)
+      expect(shields(events)[0].aim.yaw).toBeCloseTo(0, 1)
+      expect(detector.state(2500).left.shield).toBe(true)
+      expect(bursts(events)).toEqual([])
     }
   })
-  it('keeps the charge through one finger going wrong (occlusion)', () => {
-    let fired = 0, falseShots = 0
-    for (let i = 0; i < 50; i++) {
-      seed = 500 + i
-      const script: Script = t => {
-        const o = t < 300 ? 1.8 : t < 1200 ? 1.0 : 1.85
-        const finger = Math.floor(t / 33) % 4
-        return [hand({ o: [0, 1, 2, 3].map(f => f === finger && random() < .2 ? o + (random() - .5) * .8 : o) })]
-      }
-      const shots = bursts(run(script, 1600).events)
-      if (shots.some(s => s.at >= 1200)) fired++
-      falseShots += shots.filter(s => s.at < 1200).length
+  it('rides out a hand lost for a moment, and comes down when the hands do', () => {
+    const lost: Script = t => t > 1000 && t < 1200 ? [hand({ x: .6, y: .4 })] : t < 2000 ? both(.4)(t) : [hand({ x: .7, y: .8 }), hand({ x: .3, y: .8 })]
+    expect(shields(run(lost, 3000).events).map(e => e.on)).toEqual([true, true, false, false])
+  })
+  it('is not one hand, hands apart, or hands low as in talk', () => {
+    expect(shields(run(() => [hand({ x: .5, y: .4 })], 2000).events)).toEqual([])
+    expect(shields(run(both(.4, 1.85, .3), 2000).events)).toEqual([])
+    expect(shields(run(both(.68), 2000).events)).toEqual([])
+  })
+})
+
+describe('the reach', () => {
+  const near = (a: { yaw: number }) => Math.abs(a.yaw - aimAt(.66, .45).yaw) < .2
+  const gives = (e: (LightEvent & { at: number })[]) => e.filter(x => x.type === 'give') as (Extract<LightEvent, { type: 'give' }> & { at: number })[]
+  it('gives to what asks for it, again and again, and never shoots it', () => {
+    const { events } = run(resting(), 3000, { options: { receiver: near, targets: () => [aimAt(.66, .45)] } })
+    expect(bursts(events)).toEqual([])
+    const open = gives(events).map(e => e.open)
+    expect(open[0]).toBeLessThan(.2)
+    expect(open.filter(o => o === 1).length).toBeGreaterThan(1)
+    expect(open.filter((o, i) => i && o < open[i - 1]).length).toBe(1)
+  })
+  it('sends a long one at a listed thing where anything may be given to', () => {
+    const shots = bursts(run(resting(), 2000, { options: { receiver: () => true, targets: () => [aimAt(.66, .45)] } }).events)
+    expect(shots).toHaveLength(1)
+    expect(shots[0].at).toBeGreaterThan(1200)
+    expect(shots[0].charge).toBeGreaterThanOrEqual(.95)
+  })
+})
+
+describe('the rest', () => {
+  it('does not fire, given something to fire at, in ten minutes of things that are not an open palm held to it', () => {
+    for (const kind of ['waving', 'scratching', 'relaxed two hands']) {
+      seed = 5
+      expect(bursts(run(idle(kind), 600000, there()).events), kind).toEqual([])
     }
-    process.stdout.write(String(['occlusion fired', fired, 'false', falseShots]) + "\n")
-    expect(fired).toBeGreaterThanOrEqual(48)
-    expect(falseShots).toBe(0)
-  })
-  it('does not fire in ten minutes each of things that are not the gesture', () => {
-    const result: Record<string, number> = {}
-    for (const kind of ['waving', 'pointing', 'pinching', 'scratching', 'dropouts', 'relaxed two hands', 'holding a fist']) {
-      for (const fps of [30, 15]) {
-        seed = 9
-        result[`${kind} @${fps}`] = bursts(run(idle(kind), 600000, { fps, jitter: 8, drop: .03 }).events).length
-      }
-    }
-    process.stdout.write(String(['false fires per 10 min', JSON.stringify(result)]) + "\n")
-    expect(Object.values(result).every(n => n === 0)).toBe(true)
-  })
-  it('never fires on loss, forgives a short one, fizzles a long one', () => {
-    const lost = (back: number, o: number): Script => t => t < 800 ? snap(9999)(t) : t < back ? [] : [hand({ o })]
-    expect(bursts(run(lost(99999, 1.8), 2000).events)).toEqual([])
-    expect(run(lost(99999, 1.8), 2000).events.map(e => e.type)).toEqual(['close', 'fizzle'])
-    expect(bursts(run(lost(1050, 1.85), 2000).events)).toHaveLength(1)
-    // blur may hide a charged fist for most of a second; much longer and it is gone
-    expect(bursts(run(lost(1500, 1.85), 2000).events)).toHaveLength(1)
-    expect(bursts(run(lost(2100, 1.85), 2600).events)).toEqual([])
-  })
-  it('gives to a receiver on a slow open, bursts at everyone else and on a snap', () => {
-    const slow = snap(900, 900)
-    const given = run(slow, 2400, { options: { receiver: () => true } }).events
-    expect(bursts(given)).toEqual([])
-    const open = given.filter(e => e.type === 'give').map(e => (e as { open: number }).open)
-    expect(open.length).toBeGreaterThan(8)
-    expect(open.at(-1)).toBeGreaterThan(.9)
-    expect(bursts(run(slow, 2400).events)).toEqual([])  // not a throw
-    expect(bursts(run(snap(), 1600, { options: { receiver: () => true } }).events)).toHaveLength(1)
-  })
-  it('joins two fists into one big burst, even if they then read as one hand', () => {
-    const two = (at: number, merged: boolean): Script => t => {
-      if (t < 300) return [hand({ x: .45 }), hand({ x: .55 })]
-      if (t < at) return [hand({ x: .43, o: 1.0 }), hand({ x: .57, o: 1.0 })]
-      return merged ? [hand({ x: .5, o: 1.9, size: .2 })] : [hand({ x: .4, o: 1.85 }), hand({ x: .6, o: 1.85 })]
-    }
-    for (const merged of [false, true]) {
-      const shots = bursts(run(two(1600, merged), 2200).events)
-      expect(shots.map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
-    }
-  })
-  it('still joins when tracking drops a frame or one fist now and then', () => {
-    let frame = 0
-    const { events } = run(t => {
-      if (t < 300) return [hand({ x: .45 }), hand({ x: .55 })]
-      if (t >= 1600) return [hand({ x: .4, o: 1.85 }), hand({ x: .6, o: 1.85 })]
-      const fists = [hand({ x: .43, o: 1.0 }), hand({ x: .57, o: 1.0 })]
-      return ++frame % 5 === 0 ? [] : frame % 7 === 0 ? [fists[0]] : fists
-    }, 2200)
-    expect(bursts(events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
-  })
-  it('fires the big one when two fists read as one', () => {
-    const merged = run(t => t < 300 ? [hand({ x: .5, o: 1.8 })] : t < 1600 ? [hand({ x: .5, o: 1.0, size: .09 })]
-      : [hand({ x: .27, y: .48, o: 1.85, size: .16 }), hand({ x: .72, y: .5, o: 1.85, size: .15 })], 2400)
-    expect(bursts(merged.events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
-  })
-  it('needs clear intent: a raised hand, a held fist, a real throw', () => {
-    // on the desk or lap, nothing a hand does counts
-    expect(run(snap(900, 60, { y: .85 }), 1600).events).toEqual([])
-    // closed for only a moment
-    expect(run(snap(420), 1600).events).toEqual([])
-    // a moving fist that reads as open for a single frame
-    const spike = run(t => [hand({ x: .5 + .15 * Math.sin(t / 90), o: t < 300 ? 1.8 : Math.floor(t / 33.4) === 33 ? 1.85 : 1.0 })], 2000)
-    expect(bursts(spike.events)).toEqual([])
-    // raised hands say so, lowered ones do not
-    for (const [y, ready] of [[.6, true], [.85, false]] as const) expect(run(() => [hand({ y })], 600).detector.state(1600).right.ready).toBe(ready)
   })
   it('never lets one hand be two, and calls the hand on the left the left one', () => {
     // the right hand rises from the lap while its size jumps about, then the left one joins it
@@ -256,42 +234,6 @@ describe('fist bursts', () => {
     const crossed = run(t => t < 500 ? [hand({ x: ramp(t, .3, .8, 100, 500) })] : [hand({ x: .8 }), hand({ x: .2 })], 1200).detector.state(2200)
     expect(crossed.right.at!.x).toBeCloseTo(.8, 1)
     expect(crossed.left.at!.x).toBeCloseTo(.2, 1)
-  })
-  it('counts a side throw that hides the fist for a moment, and nothing when a hand just leaves', () => {
-    // the fist sweeps outwards, is lost for 200 ms, and returns open further along its path
-    const x = (t: number) => ramp(t, .5, .92, 600, 1100)
-    const side = run(t => t > 850 && t < 1050 ? [] : [hand({ x: x(t), o: t < 300 ? 1.8 : t < 850 ? 1.0 : 1.85 })], 1600)
-    expect(bursts(side.events)).toHaveLength(1)
-    for (const gone of [1000, 1100]) {
-      expect(bursts(run(t => t > gone ? [] : [hand({ x: x(t), o: t < 300 ? 1.8 : 1.0 })], 3200).events)).toEqual([])
-    }
-  })
-  it('also shields for a palm lifted to forehead height, and ignores little shapes and passing fists on the face', () => {
-    expect(run(t => [hand({ y: ramp(t, .85, .59, 300, 800), o: 1.85 })], 2000).events.filter(e => e.type === 'shield')).toHaveLength(1)
-    // once the player's own hand is known, a much smaller shape cannot make a fist
-    const speck = run(t => t < 600 ? [hand({ size: .14 })] : t < 1100 ? [] : [hand({ x: .5, y: .7, o: 1.0, size: .065 })], 2400)
-    expect(speck.events.filter(e => e.type === 'close')).toEqual([])
-    // flickering in and out over the face never becomes a fist; staying there does
-    const flicker = run(t => Math.floor(t / 100) % 3 ? [] : [hand({ x: .5, y: .45, o: t < 300 ? 1.8 : 1.0 })], 3000)
-    expect(flicker.events.filter(e => e.type === 'close')).toEqual([])
-    expect(run(t => [hand({ x: .5, y: .45, o: t < 300 ? 1.8 : 1.0 })], 1200).events.filter(e => e.type === 'close')).toHaveLength(1)
-  })
-  it('raises a shield for a flat still upright palm and drops it on a fist', () => {
-    const { events } = run(t => [hand({ y: .35, o: t < 1500 ? 1.85 : 1.0 })], 2000)
-    const shield = events.filter(e => e.type === 'shield')
-    expect(shield.map(e => (e as { on: boolean }).on)).toEqual([true, false])
-    expect(shield[0].at).toBeLessThan(600)
-    // resting open at chest or mid height, or tipped over, is not a shield, however long it sits there
-    for (const pose of [{ y: .75 }, { y: .6 }, { y: .53 }, { roll: 60 }]) expect(run(() => [hand({ o: 1.85, y: .35, ...pose })], 6000).events).toEqual([])
-    expect(run(t => [hand({ o: 1.85, y: .35, x: .5 + .2 * Math.sin(t / 150) })], 1500).events).toEqual([])
-  })
-  it('aims where the hand was just before it opened, and snaps to a chest', () => {
-    // straight through the hand's place on a 16:9 screen
-    const at = bursts(run(snap(900, 40, { x: .77 }), 1500).events)[0].aim
-    expect(at.yaw * 180 / Math.PI).toBeCloseTo(35, -1)
-    expect(at.pitch * 180 / Math.PI).toBeCloseTo(-7, -1)
-    const chest = { yaw: at.yaw + .1, pitch: 0 }
-    expect(bursts(run(snap(900, 40, { x: .77 }), 1500, { options: { targets: () => [chest] } }).events)[0].aim).toEqual(chest)
   })
   it('leans from the shoulders and reports time since a hand was seen', () => {
     const detector = createFistDetector()
@@ -309,15 +251,5 @@ describe('fist bursts', () => {
     push(800, .5)
     expect(detector.state(1500).lean).toBe(0)
     expect(detector.state(1500).lostMs).toBeGreaterThan(900)
-  })
-})
-
-// last in the file: the noise is one shared stream, and a test added higher up would shift it under the others
-describe('both fists', () => {
-  it('joins fists held side by side, one of them read as half closed, and not fists held apart', () => {
-    const pair = (left: number, o: number): Script => t => t < 300 ? [hand({ x: left }), hand({ x: 1 - left })]
-      : t < 1600 ? [hand({ x: left, o: 1.0 }), hand({ x: 1 - left, o })] : [hand({ x: left - .03, o: 1.85 }), hand({ x: 1.03 - left, o: 1.85 })]
-    for (const o of [1.0, 1.42]) expect(bursts(run(pair(.38, o), 2200).events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
-    expect(bursts(run(pair(.27, 1.0), 2200).events).map(s => s.hand).sort()).toEqual(['left', 'right'])
   })
 })

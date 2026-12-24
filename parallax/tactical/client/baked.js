@@ -1,15 +1,17 @@
 // Path-traced light per campaign place, baked by kit/bake (kit/bake/README.md). Each place has its own maps in
 // public/light/<place>/: bounce.webp (light the place's lamps bounce; their direct light stays live), sky.webp
 // (how much sky each surface sees) and ao.webp (contact shade). Unbaked meshes keep the live light.
-// Every standard material of the scenery is patched once, before the first compile; a new place only swaps
-// textures and one vertex attribute, so no shader is built in play.
+// On a map with a baked place, every standard material of the scenery is patched once, before the first compile; a new
+// place only swaps textures and one vertex attribute, so no shader is built in play. A map with none is left alone.
 import * as T from 'three'
 import { lampState } from './blackout-light.js'
+import { PLACES } from './places.js'
 
-/** Which places use their bake: set one to false to switch it off. */
+/** Which places use their bake. A place switched on needs its maps in public/light/<place>/ (copies of all
+ * nine are in kit/bake/maps/parallax/). Off: looked the same or worse against the live light (Dec 24). */
 export const PLACE_BAKE = {
-  'south-quay': true, 'orchid-row': true, 'needle-lane': true, 'north-quay': true, concourse: true, 'relay-club': true,
-  turbine: true, 'flight-deck': true, 'port-meridian': true,
+  'south-quay': false, 'orchid-row': false, 'needle-lane': false, 'north-quay': false, concourse: false, 'relay-club': false,
+  turbine: true, 'flight-deck': true, 'port-meridian': false,
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.
@@ -79,10 +81,9 @@ async function load(id) {
   return { bake, packed, maps }
 }
 
-/** `root` is the 'Arena scenery' group. Call frame() after every scenery update. */
-export function createPlaceBake(root) {
-  // ?nobake: the game as it was, for measuring
-  if (typeof document === 'undefined' || /[?&]nobake/.test(location.search)) return { frame() {}, reset() {}, dispose() {} }
+/** `root` is the 'Arena scenery' group of `mapId`. Call frame() after every scenery update. */
+export function createPlaceBake(root, mapId) {
+  if (typeof document === 'undefined' || !PLACES.some(p => p.map === mapId && PLACE_BAKE[p.id])) return { frame() {}, reset() {}, dispose() {} }
   let place, loaded = null, worn = [], ticket = 0, gone = false
   const seenBy = () => {
     const seen = {}, list = []
@@ -126,7 +127,6 @@ export function createPlaceBake(root) {
     ;[uniforms.pbBounce.value, uniforms.pbSky.value, uniforms.pbAO.value] = maps
     uniforms.pbGain.value.set(bake.scale.lamp * STRENGTH.bounce, bake.scale.sky / Math.PI * STRENGTH.sky, STRENGTH.floor, STRENGTH.contact)
     uniforms.pbOn.value = 1
-    globalThis.__placeBake = { id: bake.set, meshes: matched, of: bake.meshes.length, on: uniforms.pbOn, gain: uniforms.pbGain }
   }
   let ready = false
   return {

@@ -160,7 +160,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   navigator.mediaDevices?.addEventListener?.('devicechange', plugged)
 
   // The mouse is always there. Pressing a button or Space hands the night to it for a few seconds.
-  const mouse = createMouseSource()
+  const mouse = createMouseSource({ targets: options.targets })
   const HAND_BACK = 4000
   let mouseUntil = -Infinity
   const take = (e: Event) => {

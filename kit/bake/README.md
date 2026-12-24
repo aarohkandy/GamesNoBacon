@@ -39,7 +39,7 @@ Lamps in a bake are lights only: glowing windows and signs light nothing in a ba
     python3 kit/bake/bake.py parallax south-quay            # a set is a place id from places.js
     cp kit/bake/maps/parallax/south-quay/{bake.json,uv.bin,lamp.webp,sky.webp,ao.webp} GamesNoBacon/parallax/public/light/south-quay/
 `tactical/client/baked.js` (its own loader, not apply.js) wears them: `PLACE_BAKE` there switches a place off, `STRENGTH`
-tunes it, `?nobake` gives the game without it. lamp.webp is the lamps' bounce only (direct light stays live), sky.webp
+tunes it. Only turbine and flight-deck are on: the other seven looked no better than the live light. lamp.webp is the lamps' bounce only (direct light stays live), sky.webp
 is how much sky a surface sees. Instanced, transparent and by-vertex-rewritten meshes stay live.
 
 ## Hook up (Afterlight: already done, film.js calls applyBake for every set)

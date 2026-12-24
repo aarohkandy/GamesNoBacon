@@ -70,6 +70,8 @@ export function create(ctx, spot) {
     look: spot.look,
     restful: false,
     get cold() { return purse.left ? asleep.filter(s => !deck.lit[s.n]) : [] },
+    receiver: () => false,
+    targets: () => !over && purse.left ? asleep.map(s => ({ x: s.x, y: s.y, z: s.z })) : [],
     filter(event) {
       if (event.type !== 'burst') return false
       const s = under(event.aim, asleep)

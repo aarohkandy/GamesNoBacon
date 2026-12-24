@@ -13,7 +13,7 @@ const images = {}
 const image = name => images[name] ??= Object.assign(new Image(), { src: `/hands/${name}.webp` })
 
 /** Which drawing an act (hand-help.js ACTS) gets. */
-const SCENE = { raise: 'show', rest: 'lamp', atIt: 'lamp', atThem: 'man', open: 'man', shield: 'block', give: 'reach' }
+const SCENE = { raise: 'show', rest: 'lamp', atIt: 'lamp', atThem: 'man', open: 'man', shield: 'block' }
 
 function glow(pen, x, y, r, alpha, colour = '255,190,110') {
   if (alpha <= .005 || r <= 0) return
@@ -39,44 +39,52 @@ function hand(pen, x, y, h, mirror = false) {
   pen.restore()
 }
 
-/** A man in a coat with a crowbar. lit 0..1: struck by light, he leans back and covers his eyes. */
+/** A man coming at you, a crowbar raised over his head, his eyes on you. lit 0..1: struck by light, he reels back and
+ *  covers them. Red, so he is nobody's neighbour. */
 function man(pen, x, y, s, lit) {
   pen.save()
   pen.translate(x, y + s)
-  pen.rotate(-.2 * lit)
+  pen.rotate(-.24 * lit)
   pen.translate(0, -s)
-  pen.fillStyle = `rgb(${54 + 200 * lit},${68 + 140 * lit},${100 + 40 * lit})`
-  pen.strokeStyle = pen.fillStyle
-  pen.lineCap = 'round'
+  pen.fillStyle = pen.strokeStyle = `rgb(${168 + 87 * lit},${78 + 140 * lit},${70 + 80 * lit})`
+  pen.lineCap = pen.lineJoin = 'round'
   pen.beginPath()
   pen.arc(0, -s * .72, s * .2, 0, 7)
   pen.fill()
+  // broad shoulders, narrow hips
   pen.beginPath()
-  pen.moveTo(-s * .3, -s * .45)
-  pen.lineTo(s * .3, -s * .45)
-  pen.lineTo(s * .38, s * .35)
-  pen.lineTo(-s * .38, s * .35)
+  pen.moveTo(-s * .4, -s * .47)
+  pen.lineTo(s * .4, -s * .47)
+  pen.lineTo(s * .22, s * .28)
+  pen.lineTo(-s * .22, s * .28)
   pen.fill()
-  pen.lineWidth = s * .14
+  pen.lineWidth = s * .17
   pen.beginPath()
   for (const side of [-1, 1]) {
-    pen.moveTo(side * s * .16, s * .3)
-    pen.lineTo(side * s * .2, s * .95)
+    pen.moveTo(side * s * .13, s * .28)
+    pen.lineTo(side * s * .34, s * .98)
   }
-  // arms: hanging, or thrown across the eyes
-  pen.moveTo(-s * .28, -s * .4)
-  pen.lineTo(-s * (.5 - .3 * lit), s * .1 - s * .85 * lit)
-  pen.moveTo(s * .28, -s * .4)
-  pen.lineTo(s * .5, s * .02)
+  // one arm swung up with the bar; the other out at you, or thrown across the eyes
+  const fist = [s * (.66 - .16 * lit), -s * (.86 - .8 * lit)]
+  pen.moveTo(s * .34, -s * .42)
+  pen.lineTo(s * .62, -s * .42 + s * .2 * lit)
+  pen.lineTo(fist[0], fist[1])
+  pen.moveTo(-s * .34, -s * .42)
+  pen.lineTo(-s * .62, -s * .12 - s * .34 * lit)
+  pen.lineTo(-s * (.66 - .6 * lit), s * .08 - s * .8 * lit)
   pen.stroke()
   // the crowbar
-  pen.strokeStyle = '#aab4c8'
-  pen.lineWidth = s * .06
+  pen.strokeStyle = '#dfe6f4'
+  pen.lineWidth = s * .09
   pen.beginPath()
-  pen.moveTo(s * .46, -s * .2 + s * .3 * lit)
-  pen.lineTo(s * .56, s * .6 + s * .2 * lit)
-  pen.lineTo(s * .68, s * .62 + s * .2 * lit)
+  pen.moveTo(fist[0] + s * .1, fist[1] + s * .22)
+  pen.lineTo(fist[0] - s * .22, fist[1] - s * .44)
+  pen.lineTo(fist[0] - s * .4, fist[1] - s * .42)
   pen.stroke()
+  if (lit < .5) {
+    pen.fillStyle = '#fff1d8'
+    for (const side of [-1, 1]) pen.fillRect(side * s * .08 - s * .025, -s * .75, s * .05, s * .035)
+  }
   pen.restore()
 }
 
@@ -110,10 +118,10 @@ const SCENES = {
   // open palm on somebody: light gathers in it and leaves, again while it stays
   palm(pen, t, target) {
     const T = 3.2, k = t % T
-    const up = span(k, 0, .7) - span(k, 2.75, 3.15)
-    const x = 262, y = 560 - 275 * up
-    const charge = span(k, .75, 1.25) * (1 - span(k, 1.25, 1.35)) + span(k, 1.65, 2.05) * (1 - span(k, 2.05, 2.15))
-    const struck = Math.max(span(k, 1.4, 1.55) - span(k, 1.85, 2.1) * .5, span(k, 2.3, 2.45)) - span(k, 2.6, 3)
+    const up = span(k, 0, .4) - span(k, 2.9, 3.2)
+    const x = 262, y = 430 - 145 * up
+    const charge = span(k, .4, .95) * (1 - span(k, 1.0, 1.1)) + span(k, 1.55, 2.05) * (1 - span(k, 2.1, 2.2))
+    const struck = Math.max(span(k, 1.3, 1.45) - span(k, 1.8, 2.05) * .5, span(k, 2.4, 2.55)) - span(k, 2.75, 3.1)
     const tx = 100, ty = 105
     if (target === 'lamp') lantern(pen, tx, ty, 52, clamp(struck))
     else man(pen, tx, ty + 10, 74, clamp(struck))
@@ -132,17 +140,17 @@ const SCENES = {
     glow(pen, x - 8, y - 14, 80 + 90 * charge, charge)
     hand(pen, x, y, 390)
     glow(pen, x - 6, y - 20, 46 * charge, charge * .5)
-    bolt(pen, x - 20, y - 40, tx, ty, span(k, 1.25, 1.45))
-    bolt(pen, x - 20, y - 40, tx, ty, span(k, 2.1, 2.3))
+    bolt(pen, x - 20, y - 40, tx, ty, span(k, 1.0, 1.4))
+    bolt(pen, x - 20, y - 40, tx, ty, span(k, 2.1, 2.5))
     glow(pen, tx, ty, 110, clamp(struck) * .5)
   },
   // both hands up in front of your face: the lamp thrown at you breaks between them
   block(pen, t) {
     const T = 3, k = t % T
-    const up = span(k, .15, .75) - span(k, 2.45, 2.95)
-    const y = 540 - 275 * up
+    const up = span(k, 0, .5) - span(k, 2.6, 3)
+    const y = 440 - 175 * up
     const fly = span(k, .1, 1.45), hit = k > 1.45 ? 1 - span(k, 1.45, 2.3) : 0
-    man(pen, 200, 62, 40, 0)
+    man(pen, 200, 76, 56, 0)
     // the wall of light between the hands
     if (up > .75) {
       glow(pen, 200, y - 36, 130, .28 + .55 * hit)
@@ -156,7 +164,7 @@ const SCENES = {
       }
     }
     if (k > .1 && k <= 1.45) {
-      const x = 200 + Math.sin(fly * 3) * 16, fy = 62 + (y - 95) * fly
+      const x = 200 + Math.sin(fly * 3) * 16, fy = 66 + (y - 99) * fly
       glow(pen, x, fy, 28 + 44 * fly, .9, '255,120,60')
     }
     hand(pen, 92, y, 330, true)
@@ -169,7 +177,7 @@ const SCENES = {
   // your open hand, into the camera's picture: it lights
   show(pen, t) {
     const T = 2.8, k = t % T
-    const up = span(k, .2, 1.1) - span(k, 2.3, 2.75), seen = span(k, 1.15, 1.4) - span(k, 2.25, 2.5)
+    const up = span(k, 0, .6) - span(k, 2.45, 2.8), seen = span(k, .65, .9) - span(k, 2.4, 2.65)
     pen.strokeStyle = `rgb(${150 + 105 * seen},${166 + 36 * seen},${200 - 80 * seen})`
     pen.lineWidth = 5
     pen.beginPath()
@@ -183,32 +191,21 @@ const SCENES = {
     pen.beginPath()
     pen.arc(200, 20, 8, 0, 7)
     pen.fill()
-    const y = 540 - 360 * up
+    const y = 430 - 250 * up
     glow(pen, 190, y - 10, 160, seen * .8)
     hand(pen, 200, y, 380)
-  },
-  // hold the open hand out to them, and it answers
-  reach(pen, t) {
-    const T = 3.6, k = t % T
-    const out = span(k, .2, 1.4) - span(k, 3.1, 3.55), lit = span(k, 1.6, 2.6) - span(k, 3.1, 3.55)
-    // a child, and the little lamp she holds
-    man(pen, 92, 150, 62, 0)
-    lantern(pen, 138, 180, 30, lit)
-    const x = 380 - 100 * out, y = 520 - 230 * out
-    for (let i = 0; i < 7 && out > .9; i++) {
-      const q = (k * .8 + i / 7) % 1
-      glow(pen, x - 30 + (150 - x + 30) * q, y - 50 + (180 - y + 50) * q, 16, (1 - q) * .8 * span(k, 1.3, 1.7))
-    }
-    glow(pen, x - 8, y - 14, 90, out * .5)
-    hand(pen, x, y, 360)
   }
 }
 
 const STYLE = `
+body:has(#story-pause:not([hidden])) .coach{display:none}
 .coach{position:fixed;z-index:97;bottom:clamp(14px,3vh,34px);width:clamp(260px,27vw,400px);display:grid;justify-items:center;gap:8px;text-align:center;font-family:Space,system-ui,sans-serif;color:#f4efe3;pointer-events:none}
 .coach[hidden],.coach [hidden]{display:none!important}
 .coach.right{right:clamp(12px,2vw,36px)}
 .coach.left{left:clamp(12px,2vw,36px)}
+body.learning #cam-mirror .why{display:none}
+body.cam-lit .coach.right{right:calc(var(--lit) + 8px)}
+body.cam-lit .coach.left{left:calc(var(--lit) + 8px)}
 .coach .stage{width:100%;aspect-ratio:400/420;border-radius:16px;background:radial-gradient(90% 90% at 50% 40%,#1a2740e8,#070a12ee);border:2px solid #ffb76555;box-shadow:0 8px 40px #000a}
 .coach canvas{display:block;width:100%;height:100%;border-radius:14px}
 .coach .drawn{display:grid;place-items:center;height:100%}
@@ -273,7 +270,7 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
     show(act, { camera = true, side = 'right', state = {}, now = performance.now(), words: said = '', help: better = '', helpNow = '' } = {}) {
       if (now < yesUntil) return paint(now)
       box.classList.remove('yes')
-      if (!act) { box.hidden = true; key = ''; return }
+      if (!act) return coach.hide()
       const next = act + camera
       if (next !== key) {
         key = next
@@ -283,6 +280,7 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
       // hand seen: answered at once, once a step
       if (camera && state.seen && !seen) { seen = true; note([660]) }
       box.hidden = false
+      document.body.classList.add('learning') // the small mirror grows while something is being learned
       box.classList.toggle('left', side === 'left')
       box.classList.toggle('right', side !== 'left')
       put(title, said || words(act, camera))
@@ -302,6 +300,8 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
     yes(now = performance.now()) {
       if (box.hidden || now < yesUntil) return
       yesUntil = now + YES_FOR
+      // the drawing jumps to the pay-off: the hit, the block, the hand lighting
+      since = now - ({ block: 1400, show: 900 }[drawing] ?? 1200)
       key = ''
       box.classList.add('yes')
       put(title, 'Yes, that.')
@@ -309,8 +309,16 @@ export function createCoach(root = document.body, { onSkip = null, onMouse = nul
       skip.hidden = true
       note([660, 990], .09)
     },
-    hide() { box.hidden = true; key = ''; yesUntil = 0 },
-    dispose() { box.remove() }
+    hide() {
+      box.hidden = true
+      key = ''
+      yesUntil = 0
+      document.body.classList.remove('learning')
+    },
+    dispose() {
+      coach.hide()
+      box.remove()
+    }
   }
 
   function paint(now) {

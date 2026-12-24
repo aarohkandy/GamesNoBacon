@@ -354,12 +354,12 @@ export function createCrew(scene, flash) {
       // A child's flame stands up out of her tin, not inside it, and lights her chin and fingers from just in front.
       const tin = m.look === 'child' && m.body.group.getObjectByName('held')
       if (tin) tin.getWorldPosition(m.coal.position).y += .072
-      const small = m.look === 'child' ? .7 : 1
+      const small = m.look === 'child' ? 1.2 : 1
       // It catches: nothing, then a flare over the steady flame, then breathing.
       m.glow = Math.min(1, m.glow + dt * 1.6)
       const flicker = 1 + .12 * Math.sin(clock * 11 + m.id) * Math.sin(clock * 7 + m.id * 3)
       const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
-      const size = m.glow * (small < 1 ? .85 : .9)
+      const size = m.glow * (tin ? .85 : .9)
       m.coal.scale.set(size, size * flicker * flare, size)
       const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .12 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
       // In front and above the hands, so it is the face that catches it, and off to one side, so the flame models it:

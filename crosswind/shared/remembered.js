@@ -4,6 +4,10 @@
 export const LEFT = Object.freeze({
   // Wednesday: their lorry, burnt out on its side across the rails.
   wed_won: { at: [-1, 27], boxes: [[0, 0, 5.9, 2.4, 2.25]] },
+  // Thursday: the boy in Wednesday's basket, by what the player did (save.boy): a crate near the start,
+  // in front of the lit Bonded Store.
+  boy_spared: { at: [-3.2, -26.3], boxes: [[0, 0, .7, .7, .75]] },
+  boy_cut: { at: [-3.2, -26.3], boxes: [[0, 0, .7, .7, .75]] },
   // Friday: the anchor on the quay, or their crates stacked there.
   fri_won: { at: [-2.6, 22], boxes: [[0, 0, 2.7, 1.3, 1.1]] },
   fri_lost: { at: [-2.4, 22], boxes: [[0, 0, 3.1, 1.3, 1.8]] },
@@ -20,7 +24,11 @@ export const LEFT = Object.freeze({
 const made = new Map()
 /** The extra solid boxes of a night, as arena.js takes them; none for a thing that hangs or a quick match. */
 export function leftBoxes(id) {
-  if (!made.has(id)) made.set(id, (LEFT[id]?.boxes ?? []).map(([east, south, w, d, h]) =>
-    ({ kind: 'left', x: LEFT[id].at[0] + east, z: LEFT[id].at[1] + south, w, d, h, y: 0, tone: 0 })))
+  if (!made.has(id)) {
+    // Thursday may carry the boy too: 'thu_won_cut' is what hangs there and 'boy_cut' on its crate.
+    const boy = id?.split('_')[2]
+    made.set(id, [id, boy && 'boy_' + boy].flatMap(key => (LEFT[key]?.boxes ?? []).map(([east, south, w, d, h]) =>
+      ({ kind: 'left', x: LEFT[key].at[0] + east, z: LEFT[key].at[1] + south, w, d, h, y: 0, tone: 0 }))))
+  }
   return made.get(id)
 }

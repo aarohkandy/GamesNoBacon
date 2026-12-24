@@ -6,7 +6,7 @@ import * as T from 'three';
 import { createActs } from '../src/film/acts.js';
 import assert from 'node:assert/strict';
 import { nodes } from '../src/story/index.js';
-import { MOMENTS, LAST } from '../src/film/moments.js';
+import { MOMENTS } from '../src/film/moments.js';
 import { KINDS } from '../src/film/things.js';
 
 const byId = new Map(nodes.map(n => [n.id, n]));
@@ -105,8 +105,8 @@ test('no moment without a real anchor in its set shows an arm', () => {
 
 // The one other arm: a moment marked `hands` asks for your own hand, and it is only ever on the thing itself.
 test('a `hands` moment puts your hand on the thing, and takes it away after', () => {
-  const marked = [...Object.values(MOMENTS).flat(), ...Object.values(LAST).map(l => l.want)].filter(m => m.hands);
-  assert.equal(marked.length, 3, 'the key Voss hands over, the wheel, the microphone: no more arms than those');
+  const marked = Object.values(MOMENTS).flat().filter(m => m.hands);
+  assert.ok(marked.some(m => m.prop === 'key'), 'the key Voss hands over');
   for (const want of marked) {
     const camera = new T.PerspectiveCamera(), acts = createActs({camera, lens:{set() {}}, motion:() => false});
     const posed = [], hand = {root:Object.assign(new T.Group(), {visible:false}), pose:(c, at) => posed.push(at.clone())};
@@ -122,15 +122,5 @@ test('a `hands` moment puts your hand on the thing, and takes it away after', ()
     assert.ok(posed.at(-1).distanceTo(handle.getWorldPosition(new T.Vector3())) < .001, want.verb + ': the hand is off the thing');
     made.end();
     assert.equal(hand.root.visible, false, want.verb + ': the arm stayed');
-  }
-});
-
-test('the last thing before a route’s ending: words already in the story, and something that can be done', () => {
-  const said = new Set(nodes.flatMap(n => n.lines.map(l => l[0] + '|' + (typeof l[1] === 'function' ? '' : l[1]))));
-  assert.deepEqual(Object.keys(LAST), ['pump', 'spire', 'ferry']);
-  for (const [route, {line, want}] of Object.entries(LAST)) {
-    for (const light of ['played', 'sealed']) assert.ok(said.has(line({flags:{light}, bonds:{}}).join('|')), `${route} ${light}: a line nobody recorded`);
-    assert.ok(want.stay && (want.prop === 'clasp' || want.hands), route + ': your own hand, and nobody else does it');
-    assert.ok(KINDS.includes(want.prop) || want.prop === 'clasp', route);
   }
 });

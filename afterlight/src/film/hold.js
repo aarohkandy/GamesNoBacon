@@ -92,7 +92,7 @@ export function bindHold(button, choice, {
 //   heavy  turn it round; let go and it turns back (with `steady`: a wheel that cannot fail, and stops)
 // Nothing finishes by itself while you play. After NUDGE seconds without a hand the people react and the
 // hint comes back; after GIVE_UP the story goes on without you, and the picture shows who did it.
-export { MOMENTS, LAST } from './moments.js';
+export { MOMENTS } from './moments.js';
 export const NUDGE = 12, GIVE_UP = 25;
 /** One throw: how long it flies, how early and late a press still catches it, when the next one comes.
     Calm is slower and wider. */
@@ -113,7 +113,7 @@ const touching = () => typeof matchMedia === 'function' && matchMedia('(pointer:
  * happens to it: press, release, throw, miss, slip, slam, help, lost, nudge, giveup. onDone({by, slips})
  * once: by 'hand' when the player did it, 'story' when somebody else had to.
  */
-export function mountAct(screen, {kind, verb:short, what = '', steady = 0, stay = false, reducedMotion = false,
+export function mountAct(screen, {kind, verb:short, what = '', steady = 0, slow = 0, stay = false, reducedMotion = false,
   onProgress = /** @type {(p:number, done:boolean, state:{down:boolean, flight:number, swell:number}) => void} */ (() => {}),
   onEvent = /** @type {(name:string) => void} */ (() => {}),
   onDone = /** @type {(result:{by:'hand'|'story', slips:number}) => void} */ (() => {})}) {
@@ -246,8 +246,9 @@ export function mountAct(screen, {kind, verb:short, what = '', steady = 0, stay 
         }
       } else if (!calm) p = Math.max(0, p - dt * .04);
     } else if (kind === 'heavy' && steady) { // it goes while both of you pull, and then it will not
-      if (pressed) p += dt * (p < steady ? .22 : .13);
-      p += turned;
+      // `slow`: that many seconds of holding, all the way; circling adds little, so nobody spins past it
+      if (pressed) p += slow ? dt / slow : dt * (p < steady ? .22 : .13);
+      p += slow ? turned * .15 : turned;
       turned = 0;
       if (!lost && p >= steady) { lost = true; onEvent('lost'); }
     } else if (kind === 'heavy') {

@@ -14,6 +14,8 @@
 //   { type:'fizzle', hand, t }                           hand lost while charged
 // LightState (every frame; drives the hand rig, the gather glow, lean and pause):
 //   { left: Hand, right: Hand, lean: -1|0|1, lostMs: number }        lostMs = time since any hand seen
+//   gathering() -> null | { hand, k: 0..1, target }  an open palm (mouse: left held) gathering at a listed target; a
+//            target may carry gather: seconds to ask for longer than the usual
 //   Hand = { present, open: 0..1, charge: seconds (0 = not gathering), shield: bool, aim, joined: bool,
 //            landmarks?: [{x,y,z}] x21 }   camera only, for posing the fingers
 // Light: renderer.world.flash.burst({ origin:{x,y,z}, dir:{x,y,z}, cone /*deg half-angle*/, range, big })

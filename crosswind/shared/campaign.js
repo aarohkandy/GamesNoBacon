@@ -113,7 +113,7 @@ export const newSave = () => ({ match: 0, maskByMap: {}, won: [], changes: [], n
 // What the man in the seat did himself on a night, as kept in save.deeds. A night with no entry
 // (an old save) is unknown, which is not the same as nothing.
 export const didNothing = d => !!d && !(d.kills || d.assists || d.hit?.length || d.set?.length || d.cut?.length || d.marks?.length ||
-  d.home || d.cable || d.crate)
+  d.home || d.cable || d.crate || d.boy)
 
 export function loadSave(storage) {
   try {
@@ -324,7 +324,7 @@ export function matchOptions(save) {
   if (mate) options.mate = mate
   if (save.match === MATCHES.length - 1) options.broadcast = broadcastFor(save)
   const left = remembered(save, m.day)
-  if (left) options.remembers = left
+  if (left) options.remembers = m.day === 'Thursday' && (save.boy === 'cut' || save.boy === 'spared') ? left + '_' + save.boy : left
   return options
 }
 
@@ -350,6 +350,9 @@ export function finishMatch(save, state, deeds) {
   next.nights[save.match] = night
   next.deeds = [...(save.deeds ?? [])]
   next.deeds[save.match] = deeds ?? null
+  // The boy in Wednesday's basket (night-rules.js). The last choice he made is the one kept:
+  // a later attempt that never reached the winch does not undo it.
+  if (m.day === 'Wednesday' && (state.boyGone || state.boySpared)) next.boy = state.boyGone ? 'cut' : 'spared'
   // A night he sat out says nothing about him and earns him no mercy.
   const tried = state.night?.tried !== false
   const skill = tried ? judged(save, state, start) : null

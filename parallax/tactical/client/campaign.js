@@ -13,6 +13,8 @@ import * as blackoutLight from './blackout-light.js'
 import { choiceLines, keepsDeed, playFor } from './plays/index.js'
 import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
+import { around, createFerry, ferryOn, FLIGHT, LAMP, LOOK, PIA_STAND, STAND, WALK } from './ferry.js'
+import { mouseTargets } from './mouse-light.js'
 import { endFinale, startFinale } from './places-art/finale.js'
 
 export const SAVE_KEY = 'parallax.blackout.v1'
@@ -193,6 +195,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // The hands this frame, for the acts that change once a fist is full; the acts already pointed at once.
   let hands = null, pressed = false, marking = '', fresh = false
   const met = new Set()
+  // South Quay's ferry road (ferry.js), while it is up.
+  let ferry = null
   // Each window is explained the moment it is won or lost, once a place.
   const tell = (key, text) => {
     if (told.has(key)) return false
@@ -327,7 +331,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     for (const p of cast) p.dispose()
     lanterns.forEach(unlantern)
     if (playing) source.join?.(true)
-    playing = null
+    playing = ferry = null
     played = []; cast = []; lanterns = []; heard = []
     lit3 = []; waking = dying = null; losses = 0; absent = new Set(); ended = held3 = 0; snapped = false
     shove.x = shove.z = 0
@@ -536,7 +540,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function beginDeed(here = place.stops[stop]) {
     // In front of where you now stand, not of where the stop was: you walked in to see them.
     const want = place.deed
-    const places = want.verb === 'carry' ? [-.55, .5, 0].map(turned => openSpot(here, [3, 2.4, 1.8], turned))
+    // The ferry road first walks you to the end of the washing, Pia ahead of you.
+    if (!ferry && want.verb === 'far' && place.id === 'south-quay' && ferryOn()) return toFerry()
+    const places = ferry ? [LAMP] : want.verb === 'carry' ? [-.55, .5, 0].map(turned => openSpot(here, [3, 2.4, 1.8], turned))
       // The far one hangs on a post, over everyone's heads.
       : [want.verb === 'far' ? openSpot(here, [10, 8.5, 7, 5.5, 4.5], 0, FAR_HIGH) : openSpot(here, want.verb === 'relay' ? [5, 4, 3, 2.6] : undefined)]
     const lamps = places.map(at => {
@@ -551,13 +557,68 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
     })
     const centre = places.at(-1)
-    deed = { ...want, x: centre.x, z: centre.z, lamps, done: 0, after: 0, toss: 1.2, short: false, who: null, best: 0, still: 0, lost: 0 }
+    deed = { ...want, x: centre.x, z: centre.z, lamps, done: 0, after: 0, toss: 1.2, short: false, who: null, best: 0, still: 0, lost: 0, ferry }
     // Pia throws you hers.
     if (want.verb === 'relay') deed.who = meet('Pia', centre, { pose: 'cup' })
     beacon?.position.set(centre.x, want.verb === 'far' ? FAR_HIGH : .6, centre.z)
     phase = 'deed'
     clock = 0
     if (want.line) say(want.line)
+  }
+  function toFerry() {
+    ferry = createFerry({
+      launch: ferryThrow, miss: hand => ferryThrow(hand, true), end: () => onward(),
+      land() {
+        const before = lit3.length
+        lit()
+        return lit3.slice(before)
+      },
+      answer: () => say(place.deed.answer),
+      sound(stage) {
+        if (sound.ferry) sound.ferry(stage)
+        else if (stage === 'hold' || stage === 'throw') sound.hush?.(2)
+      }
+    })
+    path = botRoute(body, STAND)
+    if (!path.length) path = [{ ...STAND }]
+    phase = 'walk'
+    clock = 0
+    guide?.dispose()
+    guide = null
+    const pia = meet('Pia', ahead(2.6))
+    if (pia) cast.push(Object.assign(pia, { name: 'Pia' }))
+  }
+  // Pia goes ahead to stand at the side of the road.
+  function leadOn(dt) {
+    const pia = cast.find(p => p.name === 'Pia')
+    if (!pia) return
+    const to = dist(body, STAND) > 2.6 ? ahead(2.6) : PIA_STAND
+    const x = to.x - pia.x, z = to.z - pia.z, d = Math.hypot(x, z), s = Math.min(d, SPEED * dt)
+    if (d > .05) pia.x += x / d * s, pia.z += z / d * s
+    pia.speed = d > .05 ? Math.min(1.4, s / Math.max(dt, .001)) : 0
+    pia.move(pia.x, pia.z, d > .05 ? Math.atan2(x, z) : Math.atan2(body.x - pia.x, body.z - pia.z))
+  }
+  // The gathered light leaves that hand for the dead lamp, slowly enough to be watched.
+  function ferryThrow(hand, short = false) {
+    const rule = TIERS[short ? 'spark' : 'full'], from = origin(hand), to = { x: LAMP.x, y: FAR_HIGH - .12, z: LAMP.z }
+    const d = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
+    if (!still()) kick.pitch += .014
+    flash.burst?.({ origin: from, dir: { x: (to.x - from.x) / d, y: (to.y - from.y) / d, z: (to.z - from.z) / d }, cone: rule.cone, range: rule.range, big: false })
+    flash.flight?.(to.x, to.y, to.z, short ? .5 : FLIGHT)
+    sound.event?.({ type: 'burst', hand, tier: short ? 'spark' : 'full', charge: short ? rule.min : FLIGHT, aim: { yaw: 0, pitch: 0 } })
+  }
+  function ferryFrame(dt, light) {
+    const f = deed.ferry, lamps = deed.lamps
+    clock += dt
+    turn(dt, LOOK)
+    pose.pitch += (.05 - pose.pitch) * Math.min(1, dt * 1.8)
+    step(dt, 1)
+    f.update(dt, light)
+    if (phase !== 'deed' || f.flying) return
+    // Dead, it stirs: warmer as your light gathers, a flicker asking between tries.
+    const k = f.gathering, asking = Math.max(0, Math.sin(clock * 9) * Math.sin(clock * 2.3))
+    for (const l of lamps) if (l.glass) l.glass.emissiveIntensity = .9 + k * k * .8 + (k ? 0 : asking * 1.2)
+    if (beacon) beacon.intensity = k * k * 2
   }
   function dropDeed() {
     deed.lamps.forEach(unlantern)
@@ -569,7 +630,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     deed.done = 1
     deed.after = clock
     keep(FOR[place.id])
-    earn('Window earned. You lit it.')
+    // On the ferry road the windows come on by themselves afterwards, one by one (ferry.js).
+    if (deed.ferry) flags.caught = true
+    else earn('Window earned. You lit it.')
     for (const l of deed.lamps) if (l.glass) l.glass.emissiveIntensity = 2.2
     if (beacon) beacon.intensity = 6
     for (const l of deed.lamps) l.lamp.rotation.z = 0
@@ -577,11 +640,11 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     setLampMask()
     // The last thing this place asks of your light: the whole place answers (places-art/finale.js).
     if (stop === stopsOf(place).at(-1)) startFinale(place.id, sound)
-    if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, 7, 1.1))
+    if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, deed.ferry ? 12 : 7, 1.1))
     flash.caught?.({ x: deed.x, y: deed.verb === 'far' ? FAR_HIGH : .7, z: deed.z })
     sound.wake?.()
     photos.take(place.name, 3)
-    if (deed.answer) say(deed.answer)
+    if (deed.answer && !deed.ferry) say(deed.answer)
   }
   // Out of time: the lamp dies and stays dead where you can see it, and one line says so.
   function fail() {
@@ -609,6 +672,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     crew.lamps?.launch(new Vector3(from.x, 1.3, from.z), new Vector3(body.x - Math.sin(pose.yaw) * .6, EYE - .1, body.z - Math.cos(pose.yaw) * .6), 1.8)
   }
   function deedFrame(dt, events, light) {
+    if (deed.ferry) return ferryFrame(dt, light)
     clock += dt
     const d = deed, yours = towards(d, { yaw: 0, pitch: 0 }, 179)
     turn(dt, d)
@@ -1179,6 +1243,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
           heard.push(event)
           if (playing.filter?.(event)) continue
         }
+        // The ferry road's gathered light is ferry.js's to send.
+        if (phase === 'deed' && deed.ferry?.takes(event, towards(LAMP, event.aim, 30))) continue
         // In the choice a throw is an answer (choice()), not a blow.
         if (phase !== 'choice') act(event)
       }
@@ -1198,12 +1264,15 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       if (freeze > 0 || held) freeze -= dt
       else if (phase === 'walk') {
         pose.pitch -= pose.pitch * Math.min(1, dt * 2)
-        move(dt)
-        speed = SPEED
-        turn(dt, path[0] || place.stops[stop].look)
+        const road = ferry && !deed
+        move(road ? dt * WALK : dt)
+        if (road) leadOn(dt)
+        speed = road ? SPEED * WALK : SPEED
+        turn(dt, path[0] || (road ? LOOK : place.stops[stop].look))
         // Hidden people and dark windows still answer a burst on the way.
         step(dt, 1)
-        if (!path.length) {
+        if (!path.length && road) beginDeed()
+        else if (!path.length) {
           const next = playFor(place.id, stop)
           if (next) startPlay(next)
           else {
@@ -1236,8 +1305,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         ended += dt
         step(dt, 1)
         const last = closing === undefined ? place.end : closing
-        const who = person || cast.find(p => p.name === last?.who)
-        if (who) face(dt, who)
+        // The first night ends on the road you lit.
+        const who = !ferry && (person || cast.find(p => p.name === last?.who))
+        if (ferry) turn(dt, LOOK)
+        else if (who) face(dt, who)
         // The first night ends beside Pia, sitting with what you gave her.
         else if (intro) face(dt, PIA, .9)
         else pose.pitch -= pose.pitch * Math.min(1, dt * 2)
@@ -1389,7 +1460,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (phase === 'walk') return place.goal || ''
     if (phase === 'play') return playing.goal() || ''
     if (phase === 'choice') return !choosing.told || choosing.chosen ? '' : words('lamp', camera)
-    if (phase === 'deed') return deed.done >= 1 || deed.lost ? '' : words(deedAct(), camera)
+    if (phase === 'deed') return deed.ferry ? deed.ferry.line(camera) : deed.done >= 1 || deed.lost ? '' : words(deedAct(), camera)
     if (phase !== 'fight') return ''
     // They only want to watch: there is nothing to turn away.
     if (place.stops[stop].calm) return 'Let them watch.'
@@ -1438,7 +1509,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (theirs !== undefined) return theirs
     // In the choice a resting hand never fires, anywhere: nothing is answered by leaving a hand up.
     if (phase === 'choice') return true
-    if (phase === 'deed') return deed.verb === 'give' && deed.done < 1 && towards(deed, aim, 18)
+    if (phase === 'deed') return false
     return !!(intro?.receiver(aim, pose) || crew.receiver?.(eye(), aimDir(pose, aim)))
   }
   // Chests: those light can touch.
@@ -1448,7 +1519,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function marks() {
     if (phase === 'play') return playing.targets?.() || []
     if (phase === 'choice') return choosing.chosen ? [] : [choosing.his, choosing.boat].map(l => ({ x: l.x, y: 1.1, z: l.z }))
-    if (phase !== 'deed' || deed.done >= 1 || deed.lost || !(deed.verb === 'far' || TAKES[deed.verb])) return []
+    if (phase !== 'deed' || deed.done >= 1 || deed.lost || deed.ferry?.flying || !(deed.verb === 'far' || TAKES[deed.verb])) return []
     return deed.lamps.map(({ lamp }) => ({ x: lamp.position.x, y: lamp.position.y - .19 * lamp.scale.y, z: lamp.position.z }))
   }
   function targets() {
@@ -1456,9 +1527,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       const x = p.x - pose.x, z = p.z - pose.z
       return { yaw: angle(pose.yaw - Math.atan2(-x, -z)), pitch: Math.atan2(p.y - pose.y, Math.hypot(x, z)) - pose.pitch }
     })
+    // Raised anywhere near the ferry lamp, and the light takes its time to gather.
+    if (phase === 'deed' && deed.ferry) return marks().length ? around(aims.at(-1)) : []
     return anywhere() ? aims.concat(WIDE) : aims
   }
 
+  // The mouse gathers on what is listed, as the camera's palm does.
+  mouseTargets(targets)
   crew.reset()
   // A new night starts an empty album; replaying a place keeps it.
   if (again || !save.place && !save.windows.some(Boolean)) photos.clear()

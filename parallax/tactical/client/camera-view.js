@@ -196,7 +196,7 @@ const STYLE = `
 #calibrate.cam .bar{width:min(340px,70vw);height:9px;background:#f4efe324;border-radius:5px;overflow:hidden}
 #calibrate.cam .lede{position:relative;margin:0;color:#f4efe3;font-size:clamp(18px,1.9vw,27px);text-shadow:0 2px 18px #000}
 #calibrate.cam .coach{width:clamp(240px,22vw,340px);bottom:clamp(64px,10vh,100px)}
-#calibrate.cam.stepping :is(h2,.words p){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#calibrate.cam.stepping .words :is(h2,p){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #calibrate.cam.stepping .words{min-height:clamp(30px,5vh,46px)}
 #calibrate.cam .hand{display:none}
 #calibrate.cam .bar b{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER});box-shadow:0 0 10px rgb(${AMBER})}
@@ -290,7 +290,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
     <span class="sr" role="status"></span>
     <div class="foot"><div class="ways"><span class="choices"></span><button type="button" class="mouse">Use the mouse instead</button></div><span class="cost"></span></div>`
   const q = selector => /** @type {HTMLElement} */ (box.querySelector(selector))
-  const title = q('h2'), line = q('p'), bar = q('.bar'), fill = q('.bar b'), seenText = q('.sr'), ways = q('.choices')
+  const title = q('h2'), line = q('#cam-line'), bar = q('.bar'), fill = q('.bar b'), seenText = q('.sr'), ways = q('.choices')
   const gauge = q('.fill'), filling = q('.fill span'), note = q('.note'), cost = q('.cost')
   const chips = ['left', 'right'].map(side => { const chip = q(`[data-side="${side}"]`); return { side, chip, text: /** @type {HTMLElement} */ (chip.querySelector('span')) } })
   const view = q('.view'), canvas = /** @type {HTMLCanvasElement} */ (q('.picture')), pen = canvas.getContext('2d')
@@ -342,6 +342,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       cancelAnimationFrame(timer)
       stop()
       lamp.hold(false)
+      coach.dispose()
       removeEventListener('keydown', key, true)
       // skipping leaves a saved player their own hands
       detector.profile = choice === 'hands' ? learned : profile
@@ -490,8 +491,8 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       const dim = Math.max(gathered.left, gathered.right)
       if (live && dim > .05) { pen.fillStyle = `rgba(${NIGHT},${dim * .28})`; pen.fillRect(0, 0, w, h) }
 
-      const lamped = live && (v.stage === 'throw' || v.stage === 'ready')
-      if (lamped) lantern(pen, TARGET.x * w, TARGET.y * h, h * .05, v.stage === 'ready' ? 1 : v.restP)
+      const lamped = live && (v.stage === 'palm' || v.stage === 'ready')
+      if (lamped) lantern(pen, TARGET.x * w, TARGET.y * h, h * .07, v.stage === 'ready' ? 1 : v.restP)
 
       // light only where a hand is being seen right now
       for (const [i, side] of ['left', 'right'].entries()) {
@@ -681,8 +682,9 @@ export function createMirror(source, root = document.body) {
       if (box.classList.contains('off') || !video.videoWidth) return
 
       const shape = video.videoWidth / video.videoHeight
-      let w = Math.round(clamp(innerWidth * .165, 176, 264)), h = Math.round(w / shape)
-      const tall = Math.round(innerHeight * .27)
+      const big = document.body.classList.contains('learning')
+      let w = Math.round(big ? clamp(innerWidth * .23, 230, 400) : clamp(innerWidth * .165, 176, 264)), h = Math.round(w / shape)
+      const tall = Math.round(innerHeight * (big ? .36 : .27))
       if (h > tall) { h = tall; w = Math.round(h * shape) }
       const sharp = Math.min(devicePixelRatio || 1, 1.5)
       const size = clamp(w * .17, 30, 42), strip = Math.round(size * 1.2) + 20
@@ -709,12 +711,20 @@ export function createMirror(source, root = document.body) {
         const reading = source.detector?.seen(side)
         // a source with no readings to check is taken at its word
         const here = hand.present && (!source.detector || !!fresh(side, reading, t, fps))
-        const warm = here ? held(hand) : 0
+        const warm = here ? Math.max(held(hand), hand.lock?.p ?? 0) : 0
         states[side] = flung ? 'thrown' : !here ? 'unseen' : warm > .5 ? 'closed' : 'seen'
         if (here && hand.at) {
           const on = hand.cam ?? hand.at
           thrown[side] && Object.assign(thrown[side], { x: on.x, y: on.y })
           handLight(pen, w, h, hand, warm, t, i * .37)
+          // while learning, a hand that is seen is marked as plainly as can be
+          if (big) {
+            pen.strokeStyle = `rgb(${AMBER})`
+            pen.lineWidth = 3
+            pen.beginPath()
+            pen.arc(on.x * w, on.y * h, Math.max(on.size, .06) * h * 1.2, 0, 7)
+            pen.stroke()
+          }
         }
         if (flung && thrown[side].x !== undefined) flash(pen, w, h, thrown[side].x * w, thrown[side].y * h, t - thrown[side].t)
       }

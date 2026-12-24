@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { WINCH, FLARE, CRATE } from '../shared/night-rules.js'
 import { sites as stormSites } from '../shared/storm.js'
+import { cableTop } from './nights/Wednesday.js'
 
 // A soft round glow, made once.
 function glowTexture(size = 64) {
@@ -46,17 +47,56 @@ function winch(map, ground) {
   drum.position.y = .68
   frame.add(base, drum)
   frame.position.set(WINCH.x, y, WINCH.z)
-  // To her belly (nights/Wednesday.js): thick enough to follow by eye from either start.
-  const cable = rod(new THREE.Vector3(WINCH.x, y + .95, WINCH.z), new THREE.Vector3(2, 14.6, -4.5), .055, red)
+  // Up to her (nights/Wednesday.js says where): three strands laid together, thick enough to follow by
+  // eye from either start, each with the curled end it leaves at the drum when it parts.
+  const foot = new THREE.Vector3(WINCH.x, y + .95, WINCH.z)
+  const metre = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, .5, 0)
+  const strands = [0, 1, 2].map(i => {
+    const line = new THREE.Mesh(metre, red)
+    const curl = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [.02, .2, 0], [.12, .34, .02], [.24, .32, .04], [.27, .2, .03], [.2, .14, .02]]
+      .map(p => new THREE.Vector3(...p))), 20, .022, 5), red)
+    curl.position.set(foot.x + (i - 1) * .22, foot.y - .05, foot.z)
+    curl.rotation.y = i * 2.1
+    here.add(line, curl)
+    return { line, curl }
+  })
   const lamp = glow(map, 0xff3a22, 1.5)
   lamp.position.set(WINCH.x, y + 1.35, WINCH.z)
-  here.add(frame, cable, lamp)
+  here.add(frame, lamp)
+  const up = new THREE.Vector3(0, 1, 0), from = new THREE.Vector3(), to = new THREE.Vector3(), along = new THREE.Vector3(), side = new THREE.Vector3()
   return {
     group: here,
     update(time, game) {
-      const cut = game.deed.cut
+      const cut = game.deed.cut, parted = game.deed.strands ?? 0, plain = game.deed.boy === undefined
       // Cut, the loose end whips up after her.
-      cable.visible = cut == null
+      const whip = cut == null ? 0 : game.time - cut
+      strands.forEach(({ line, curl }, i) => {
+        // Without him it is the one red cable it was: the middle strand, thick, gone at the cut.
+        const whole = plain ? i === 1 : i >= parted
+        line.visible = cut == null ? whole : !plain && whip < .55
+        curl.visible = !plain && (cut != null || !whole)
+        if (!line.visible) return
+        from.copy(foot)
+        to.copy(cableTop)
+        along.copy(to).sub(from)
+        side.crossVectors(along, up).normalize()
+        // Thinner with each one gone, and the last sings with the strain.
+        const thick = plain ? .055 : .032, out = (i - 1) * .048
+        from.addScaledVector(side, out)
+        to.addScaledVector(side, out)
+        if (parted === 2 && cut == null) from.addScaledVector(side, .006 * Math.sin(time * 90))
+        if (cut != null) {
+          // The end leaves the drum and lashes after what it held.
+          from.lerp(to, Math.min(.9, whip * 1.6))
+          from.x += Math.sin(whip * 31 + i * 2) * 1.3 * Math.sin(Math.min(1, whip / .55) * Math.PI)
+          from.z += Math.cos(whip * 23 + i) * .8 * Math.sin(Math.min(1, whip / .55) * Math.PI)
+        }
+        along.copy(to).sub(from)
+        const length = along.length()
+        line.position.copy(from)
+        line.quaternion.setFromUnitVectors(up, along.divideScalar(length))
+        line.scale.set(thick, length, thick)
+      })
       lamp.visible = cut == null && time % 1 < .6
     }
   }

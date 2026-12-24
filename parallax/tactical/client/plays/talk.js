@@ -146,7 +146,7 @@ export function create(ctx) {
     // A resting hand fires only once he has said his piece.
     receiver: () => !api.shown,
     // His lamp: every answer is light sent at it.
-    targets: () => api.spot ? [api.spot] : [],
+    targets: () => api.next ? [lampAt('l'), lampAt('r')] : [],
     filter(e) {
       if (e.type === 'burst') answer(e)
       return e.type === 'burst'

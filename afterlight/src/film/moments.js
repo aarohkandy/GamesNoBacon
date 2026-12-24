@@ -5,6 +5,7 @@
 // others work on the set itself (acts.js). An arm is drawn only where its hand touches something real: the
 // gate wheel, the rope, another hand. `without`/`hurt`: what the story says if somebody else had to
 // do it, or if it went wrong. `steady`: a wheel that cannot fail, and stops moving at that share.
+import { STREET } from './street-on.js';
 
 /** Something of your own to work on. */
 // `anchor` names the real one in the set: the hand goes to that, and the prop is only for a set without it.
@@ -41,7 +42,9 @@ export const MOMENTS = {
   'wick:6':[shown(paper('order'))],
   'recording:0':[shown({kind:'look', verb:'Look', target:'board'})],
   'recording:1':[shown({kind:'let', verb:'Hold', target:'wheel', world:'release'})],
-  'recording:3':[{kind:'heavy', verb:'Turn', target:'wheel', world:'together', steady:.75, what:'the wheel'}],
+  // over our own street (street-on.js): about twelve seconds of holding, and it waits as long as you do
+  'recording:3':[{kind:'heavy', verb:'Turn', target:'wheel', world:'together', steady:.75, what:'the wheel',
+    ...(STREET && {street:true, slow:12, stay:true})}],
   // ---- the crossing ----
   'uniform:0':[shown(sheet('Give', ['CITY REQUISITION', 'One launch, one night', 'M. VENN'], {move:'give'}))],
   'cables:0':[{kind:'haul', verb:'Haul', target:'line', world:'line', helper:'sil',
@@ -202,16 +205,4 @@ export const MOMENTS = {
   'ferry-roots:2':[sheet('Post', ['SIL', 'care of', 'the hill'], {move:'lay', wide:true})],
   'ferry-current:3':[write('Write', 'DRY HILL', 'baths open', 'no names')],
   'ferry-breach:3':[{...turn('Coil', 'rope', {coil:true}), kind:'hold'}],
-};
-
-// The last thing before a route's ending: whatever was chosen, your own hands do it, and words that were said
-// to you stand over it (main.js lastAct). Lines already in the story, so they are already voiced.
-const mum = (state, played) => state.flags.light === 'sealed' ? ['Teo', 'Is this what Mum did?'] : played;
-export const LAST = {
-  pump:{line:state => mum(state, ['Mum', 'My children are down there.']),
-    want:{...turn('Turn', 'wheel'), kind:'heavy', steady:.75, what:'the wheel', hands:true, stay:true}},
-  spire:{line:state => mum(state, ['Mum', 'Teo. Mara. Wake up.']),
-    want:{...hold('Hold', 'mic'), what:'the microphone', hands:true, stay:true}},
-  ferry:{line:() => ['Sil', 'Mara! Mara, take my hand!'],
-    want:{...clasp('Take', 'sil'), what:'her hand', stay:true}},
 };

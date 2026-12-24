@@ -8,7 +8,7 @@ import { LINES } from '../places.js'
 export const at = { place: 'port-meridian', stop: 1, deed: false }
 
 // shots of light a wick needs, and the least time between two that count; the wind takes them back
-const NEED = 7, GAP = .35, WIND = .5, LAST = 76
+const NEED = 5, GAP = .35, WIND = .25, LAST = 76
 // [who, x, z, lamps lit, seconds after]: they come for each lamp you light.
 const FOES = /** @type {[string, number, number, number, number][]} */ ([['thrower', 23, -12.7, 1, 1], ['prybar', 20.3, -10.4, 2, .5], ['thrower', 26.4, -12.9, 3, .5], ['prybar', 23, -12.7, 4, .5], ['prybar', 20.3, -10.4, 4, 2.5]])
 // where the five stand: how far round from where you look, and how far off
@@ -66,6 +66,7 @@ export function create(ctx) {
     get outs() { return outs },
     // The dark lamps are what your light is for.
     targets: () => done ? [] : lamps.filter(l => !l.lit).map(l => l.warm),
+    receiver: () => false,
     filter(event) {
       if (done || event.type !== 'burst') return false
       const within = ctx.camera ? 13 : 10

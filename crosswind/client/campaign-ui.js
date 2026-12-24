@@ -37,6 +37,8 @@ let api
 // team mate did goes in.
 export const newDeeds = () => ({ kills: 0, assists: 0, dropped: {}, hit: [], set: [], cut: [], covered: [], gun: {}, marks: [], shot: false, home: 0, cable: false, crate: false })
 const COVER = 5   // seconds: the man dropped had just been shooting a mate
+// Wednesday's choice, in the words the last page uses.
+const BOY = { cut: 'You cut him loose.', spared: 'You had the cable in your hands, and let him stay.' }
 
 /** Adds one snapshot to `deeds`. `seen` carries what has to be remembered between snapshots. */
 export function tally(deeds, seen, state, me) {
@@ -73,6 +75,8 @@ export function tally(deeds, seen, state, me) {
     }
   }
   seen.doing = me.action
+  if (state.boyGone) deeds.boy = 'cut'
+  else if (state.boySpared) deeds.boy = 'spared'
   // The server counts a boy sent home as an assist: he is told of once, as what it was.
   deeds.assists = Math.max(0, (me.assists || 0) - deeds.home)
   return deeds
@@ -94,7 +98,7 @@ export function deedLines(d, changes = true) {
   return [
     d.kills && 'You dropped ' + fallen(d) + '.',
     d.home && 'You sent ' + (d.home > 1 ? d.home + ' boys' : 'a boy') + ' home.',
-    d.cable && 'You cut the balloon\u2019s cable.',
+    BOY[d.boy] || d.cable && 'You cut the balloon\u2019s cable.',
     d.crate && 'You broke open the gun crate.',
     d.assists && 'You helped drop ' + d.assists + (d.kills ? ' more.' : '.'),
     !d.kills && !d.assists && d.hit.length && 'You wounded ' + list(d.hit.slice(0, 3)) + ', and dropped nobody.',
@@ -116,7 +120,7 @@ const brief = d => [
   d.cut.length && 'cut theirs at ' + list(d.cut),
   d.covered.length && 'covered ' + list(d.covered),
   d.home && 'sent ' + d.home + ' home',
-  d.cable && 'cut the balloon',
+  d.cable && !d.boy && 'cut the balloon',
   d.crate && 'opened the crate',
   d.shot && 'shot a man asking to go',
   d.marks.length && !d.kills && !d.set.length && !d.cut.length && changeText(d.marks[0]).replace(/\.$/, '')
@@ -124,11 +128,12 @@ const brief = d => [
 
 /** The last page: a line a night, from what was written down. */
 export const weekDeeds = save => MATCHES.map((m, i) => {
-  const d = save.deeds?.[i], won = save.won[i]
-  if (typeof won !== 'boolean') return m.day + '. Not fought.'
-  if (didNothing(d)) return m.day + '. ' + (won ? 'Held' : 'Lost') + ' without you.'
+  const d = save.deeds?.[i], won = save.won[i], boy = m.day === 'Wednesday' && BOY[save.boy]
+  if (typeof won !== 'boolean') return m.day + '. ' + (boy || 'Not fought.')
+  if (!boy && didNothing(d)) return m.day + '. ' + (won ? 'Held' : 'Lost') + ' without you.'
   // No entry (an old save): who held it, and no claim either way.
-  return m.day + (won ? ', held.' : ', lost.') + (d ? ' You ' + brief(d) + '.' : '')
+  const rest = d && brief(d)
+  return m.day + (won ? ', held.' : ', lost.') + (boy ? ' ' + boy : '') + (rest ? ' You ' + rest + '.' : '')
 })
 
 let tonight = null
