@@ -1297,10 +1297,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // Nobody is trapped (Dec 24): each thing the first night asks has a clock. At HELP_AT s without success one line
   // says how to help and the page lights the player; at GO_AT s the step is done for them, as if it had gone well.
   // The mouse counts beside the hands: while it is being used nothing freezes to wait for them.
-  let wall = null, time = 0, stuckOn = '', stuckFor = 0, auto = null, seenAt = 0, mouseAt = -Infinity, moved = false, lamped = false
+  let wall = null, time = 0, stuckOn = '', stuckFor = 0, auto = null, seenAt = 0, mouseAt = -Infinity, moved = false, lamped = false, pressed = false, pressedAt = -Infinity
   const helped = [] // the steps done for the player, for tests
   const screen = createHelpLamp()
-  const onMouse = e => { if (e.type !== 'keydown' || e.code === 'KeyE' || e.code === 'Space') moved = true }
+  const onMouse = e => {
+    if (e.type !== 'keydown' || e.code === 'KeyE' || e.code === 'Space') moved = true
+    if (e.type === 'mousedown' && e.button === 0) pressed = true
+  }
   const MOUSE = ['mousemove', 'mousedown', 'keydown']
   for (const type of MOUSE) globalThis.addEventListener?.(type, onMouse)
   // how long each step goes on being done for them after it has taken
@@ -1312,6 +1315,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     wall = now
     time += real
     if (moved) moved = false, mouseAt = time
+    if (pressed) pressed = false, pressedAt = time
     if (light.left?.present || light.right?.present) seenAt = time
     const need = phase === 'intro' ? asked || '' : phase === 'deed' && deed.ferry && !deed.ferry.flying ? 'ferry' : ''
     // one crowbar turned away is success: the clock starts again for the next
@@ -1364,6 +1368,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (done) return { pose, light, dim: 1, card, waiting: false, speed: 0 }
     if (phase === 'lamp') return lampFrame(dt, events, light)
     tend(dt, now, light)
+    // the mouse alone lights her tin: a click on her is the gentle gift, not a throw
+    if (asked === 'pia' && time - pressedAt < 3) events = events.map(e => e.type === 'burst' && intro?.receiver?.(e.aim, pose) ? { type: 'give', hand: e.hand === 'left' ? 'left' : 'right', open: 1, aim: e.aim, t: e.t } : e)
     const beside = camera && time - mouseAt < 10, mine = light
     // (in the lesson only while something is asked, and you have walked up to it: otherwise the minute goes on)
     const waiting = camera && !beside && !auto && !(phase === 'intro' && (!asked || path.length)) && light.lostMs > LOST_MS && (phase === 'play' ? !playing.restful : (phase === 'fight' || phase === 'intro') && count(crew.alive()) > 0)

@@ -92,7 +92,7 @@ export async function clockCard({time, place, scene, order = [], did = [], visit
 // A new story opens on her face: who she is and what she carries, in one line. The picture is a still the game
 // rendered of her (fetched with the page, so it is there at once); the lane is built behind it.
 const FACE = new URL('../assets/art/mara-opening.jpg', import.meta.url).href, READ = 4500
-export const OPENING = 'Mara Venn, a night courier, is carrying a dead woman\u2019s last ninety seconds to her husband.'
+export const OPENING = 'Mara Venn, night courier, carries a dead woman\u2019s last ninety seconds to her husband.'
 if (typeof Image !== 'undefined') new Image().src = FACE
 
 /** Stands until the line can be read and `until()` is done; `until` is called once the screen is covered. */

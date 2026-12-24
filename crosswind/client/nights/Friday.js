@@ -9,6 +9,7 @@ import { buildLaunch } from '../scenery-launch.js'
 import { softPuff } from '../scenery-steamer.js'
 import { setSky } from '../scenery-sky.js'
 import { perches } from '../nights.js'
+import { CRATE } from '../../shared/night-rules.js'
 import { lay, tackle } from './cape-strew.js'
 
 export const row = { fog: [0x8a5a50, 45, 200], sky: [0x34456a, 0xe08c52], key: [0xff9455, 2.8, [-46, 17, 22]], probe: [.62, 0x8ea2d0], rain: 0 }
@@ -27,19 +28,33 @@ const ANCHOR_FOOT = 10   // high enough that the guns are seen coming down under
 const DOOR = v(-22.2, 3.5, 4.98) // on the upper floor: the plug below can burn away
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 
-// Falling water as threads of different lengths, to scroll down a card.
+// Falling water as broken threads to scroll down a card: ropes and gaps across it, beads along each.
 function streaks() {
-  const W = 64, H = 256, data = new Uint8Array(W * H * 4).fill(255)
+  const W = 128, H = 256, data = new Uint8Array(W * H * 4).fill(255)
   for (let i = 3; i < data.length; i += 4) data[i] = 0
-  for (let n = 0; n < 150; n++) {
-    const x = Math.floor(hash(n, 1) * W), from = Math.floor(hash(n, 2) * H), long = 14 + Math.floor(hash(n, 3) * 90), bright = 90 + hash(n, 4) * 165
+  for (let n = 0; n < 230; n++) {
+    const x = Math.floor(hash(n, 1) * W), from = Math.floor(hash(n, 2) * H), long = 8 + Math.floor(hash(n, 3) ** 2 * 80)
+    const rope = Math.max(0, .45 + .75 * Math.sin(x * .19 + 1) * Math.sin(x * .071 + 2)), bright = (110 + hash(n, 4) * 145) * rope
     for (let s = 0; s < long; s++) {
-      const i = (((from + s) % H) * W + x) * 4 + 3
-      data[i] = Math.max(data[i], bright * Math.sin((s + .5) / long * Math.PI))
+      const y = (from + s) % H, i = (y * W + x) * 4 + 3
+      data[i] = Math.max(data[i], bright * Math.sin((s + .5) / long * Math.PI) * (.55 + .45 * Math.sin(s * .9 + n)))
     }
   }
   const map = new THREE.DataTexture(data, W, H)
   map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+// The crate's column of light: soft at both sides, nothing at its foot, fading as it climbs.
+function column() {
+  const W = 32, H = 128, data = new Uint8Array(W * H * 4).fill(255)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x + .5) / W * 2 - 1, v = (y + .5) / H
+    data[(y * W + x) * 4 + 3] = 255 * Math.exp(-((u * 2.1) ** 2)) * (1 - u * u) * THREE.MathUtils.smoothstep(v, 0, .14) * (1 - v) ** .6
+  }
+  const map = new THREE.DataTexture(data, W, H)
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
   return map
@@ -52,7 +67,9 @@ function wetPatch() {
     const r = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1), rim = Math.exp(-(((r - .82) / .08) ** 2))
     const inside = Math.max(0, 1 - r) ** .5 * (r < 1 ? 1 : 0)
     const dark = .6 * inside, bright = 0 * rim
-    data.set([Math.round(255 * (.1 * (1 - bright) + .95 * bright)), Math.round(255 * (.07 * (1 - bright) + .62 * bright)), Math.round(255 * (.06 * (1 - bright) + .38 * bright)), Math.round(255 * Math.min(1, dark + bright))], (y * size + x) * 4)
+    // broken white water in the middle of it
+    const froth = r < .7 && hash(x * 3, y * 5) > .62 + r * .4 ? 1 - r : 0
+    data.set([Math.round(255 * (.1 * (1 - bright) + .95 * bright) + 190 * froth), Math.round(255 * (.07 * (1 - bright) + .62 * bright) + 160 * froth), Math.round(255 * (.06 * (1 - bright) + .38 * bright) + 140 * froth), Math.round(255 * Math.min(1, dark + bright + .3 * froth))], (y * size + x) * 4)
   }
   const map = new THREE.DataTexture(data, size, size)
   map.magFilter = map.minFilter = THREE.LinearFilter
@@ -179,17 +196,24 @@ export function build(ctx) {
   for (const [i, x] of [-6.5, -1, 5].entries()) {
     const top = keel(x)
     lands.push(top)
-    // Two sheets crossing, so the stream reads from every side; four rows so it can break up low down.
+    // Two sheets crossing, so the stream reads from every side. Nothing at their sides and nothing
+    // below roof height, each strand of them ending at its own height: no edge and no veil on a man.
     for (const [k, half] of [BOW.clone().multiplyScalar(1.25), BOW.clone().cross(v(0, 1, 0)).multiplyScalar(1.25)].entries()) {
-      const first = at.length / 3
-      for (const [row, share] of [[0, 0], [1, .38], [2, .72], [3, 1]].map(([r, t]) => [r, t])) for (const side of [-1, 1]) {
-        const spread = 1 + (1 - share) * .9
-        at.push(top.x + half.x * side * spread, top.y * share, top.z + half.z * side * spread)
-        uv.push(side > 0 ? 1 + (i + k) * .37 : (i + k) * .37, share * top.y / 5)
-        const bright = [0, .12, .55, 1][row]
-        fade.push(bright, bright, bright)
+      const first = at.length / 3, ACROSS = 8, ROWS = [[0, 0], [.2, 0], [.34, .12], [.52, .38], [.74, .72], [1, 1]]
+      for (const [r, [share, bright]] of ROWS.entries()) for (let c = 0; c <= ACROSS; c++) {
+        const side = c / ACROSS * 2 - 1, seed = i * 20 + k * 10 + c
+        const ragged = r > 0 && r < ROWS.length - 1 ? (hash(seed, 70) - .5) * .16 : 0
+        const wide = (1 + (1 - share) * .9) * (1 + (r < ROWS.length - 1 ? (hash(seed, 71 + r) - .5) * .25 : 0))
+        const high = Math.max(0, share + ragged)
+        at.push(top.x + half.x * side * wide, top.y * high, top.z + half.z * side * wide)
+        uv.push((side + 1) / 2 + (i + k) * .37, high * top.y / 7)
+        const lit = bright * (1 - Math.abs(side) ** 1.5) * (.45 + .55 * hash(seed, 80))
+        fade.push(lit, lit, lit)
       }
-      for (let r = 0; r < 3; r++) index.push(first + r * 2, first + r * 2 + 1, first + r * 2 + 3, first + r * 2, first + r * 2 + 3, first + r * 2 + 2)
+      for (let r = 0; r < ROWS.length - 1; r++) for (let c = 0; c < ACROSS; c++) {
+        const p = first + r * (ACROSS + 1) + c, q = p + ACROSS + 1
+        index.push(p, p + 1, q + 1, p, q + 1, q)
+      }
     }
   }
   const sheet = new THREE.BufferGeometry()
@@ -206,7 +230,7 @@ export function build(ctx) {
     }
     return material
   }
-  const curtain = wet(.42)
+  const curtain = wet(.62)
   curtain.vertexColors = true
   curtain.map = water
   const curtains = new THREE.Mesh(sheet, curtain)
@@ -215,7 +239,7 @@ export function build(ctx) {
   // The tackle that dockers cut away from the launch hangs from every gutter, wet, and drips: rope, chain and weed.
   const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
   lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
-  const SPRAY = 28
+  const SPRAY = 80
   const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 650 + hangs.length * 2 + SPRAY * 3)
   drops.frustumCulled = false
   /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean, cx?: number, cz?: number }[]} */
@@ -244,6 +268,29 @@ export function build(ctx) {
   halo.scale.setScalar(.9)
   group.add(halo)
 
+  // The crate's column of light stood on the Plaza as a pale box with straight sides, over whoever
+  // was there (night-things.js). This one is soft and starts above a man's head; it blinks with hers.
+  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: column(), color: 0xffc060, opacity: .34, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+  beacon.name = 'Night / crate column'
+  beacon.center.set(.5, 0)
+  beacon.position.set(CRATE.x, 2.8, CRATE.z)
+  beacon.scale.set(2.4, 27, 1)
+  beacon.visible = false
+  group.add(beacon)
+  let theirs = null
+  function column_() {
+    if (!theirs) {
+      const thing = ctx.scene.getObjectByName('Night rule / crate')
+      const beam = thing?.children.find(o => /** @type {any} */ (o).geometry?.type === 'CylinderGeometry')
+      if (!beam) return
+      theirs = /** @type {any} */ (beam)
+      theirs.material.visible = false
+      // its lamp's glow is three and a half metres across: down on the setts it veils a man too
+      thing.traverse(o => { if (/** @type {any} */ (o).isSprite) o.scale.setScalar(.65) })
+    }
+    beacon.visible = theirs.visible && theirs.parent.visible
+  }
+
   const dummy = new THREE.Object3D(), shade = new THREE.Color(), swing = new THREE.Quaternion(), lean = new THREE.Euler()
   const wrap = (n, half) => ((n + half) % (half * 2) + half * 2) % (half * 2) - half
   let fresh = false, on = false, began = 0
@@ -261,27 +308,28 @@ export function build(ctx) {
     swing.setFromEuler(lean.set(.02 * Math.sin(time * 1.3 + 1), 0, .046 * Math.sin(time * .9)))
     plumb.quaternion.copy(pivot.quaternion).invert().multiply(swing)
 
+    column_()
     // The streams thin as she drains.
     const drained = THREE.MathUtils.smoothstep(time - began, 0, 60)
     water.offset.y = (time * 1.9) % 1
-    curtain.opacity = .42 - .2 * drained
+    curtain.opacity = .62 - .28 * drained
     for (const [i, drop] of falls.entries()) {
       const fallen = (time * (drop.slow ? 2.2 : 11) / drop.top + drop.start) % 1
-      // Threads break into spray and spread as they fall.
-      const out = drop.slow ? 1 : 1 + fallen * 2.2
+      // Threads break into spray and spread as they fall; every third holds to the stream.
+      const out = drop.slow ? 1 : 1 + fallen * (i % 3 ? 2.2 : .35)
       dummy.position.set(drop.cx === undefined ? drop.x : drop.cx + (drop.x - drop.cx) * out, drop.top * (1 - fallen * fallen), drop.cz === undefined ? drop.z : drop.cz + (drop.z - drop.cz) * out)
       dummy.rotation.set(0, 0, 0)
       dummy.scale.set(1, .35 + fallen * 1.4, 1).multiplyScalar(i % 2 && drained > (i % 10) / 10 ? 0 : 1)
       dummy.updateMatrix()
       drops.setMatrixAt(i, dummy.matrix)
     }
-    // Spray at knee height where each stream lands: short bright specks thrown out and falling back.
+    // The splash where each stream lands: short bright specks thrown out and falling back, knee high.
     let n = falls.length
     for (const [l, land] of lands.entries()) for (let k = 0; k < SPRAY; k++) {
-      const age = (time * 1.4 + hash(k, 30 + l)) % 1, angle = hash(k, 40 + l) * Math.PI * 2, reach = .2 + age * (.4 + .5 * hash(k, 50 + l))
+      const age = (time * 1.7 + hash(k, 30 + l)) % 1, angle = hash(k, 40 + l) * Math.PI * 2, reach = .15 + age * (.5 + 1.1 * hash(k, 50 + l))
       dummy.position.set(land.x + Math.cos(angle) * reach, .04 + (.55 * hash(k, 60 + l) + .2) * Math.sin(Math.PI * age), land.z + Math.sin(angle) * reach)
       dummy.rotation.set(0, angle, 0)
-      dummy.scale.set(1, .22, 1).multiplyScalar(age > .85 ? 0 : 1)
+      dummy.scale.set(1 + hash(k, 90 + l) * 1.6, .12 + .3 * hash(k, 95 + l) * (1 - age), 1).multiplyScalar(age > .85 ? 0 : 1)
       dummy.updateMatrix()
       drops.setMatrixAt(n++, dummy.matrix)
     }

@@ -90,7 +90,7 @@ export default async function lane(kit) {
   // the lamps: one over the door, one on a bracket half way, a third behind the camera
   const lampBatch = L.createBatch(kit);
   // the light in the lit end window falls out onto the setts and the step
-  const spill = new T.PointLight(0xffa955, 2.6, 4.5, 2);
+  const spill = new T.PointLight(0xffa955, 5, 7, 2);
   spill.position.set(HALF - .8, 1.7, END + .3);
   group.add(spill);
   const over = L.lantern(kit, lampBatch, group, [-.95, 2.55, END + .42], { power: 9, distance: 7, size: .9 });

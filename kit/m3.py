@@ -163,13 +163,16 @@ def take(lane, limit):
     try:
         while True:
             away(); q = waiting(); ahead = sum(l == lane and (t, p) < (round(me, 3), os.getpid()) for t, p, l in q)
-            rested = age("speed-last") > (600 if sum(l == "speed" for _, _, l in q) < 3 else 200); rested = rested or not any(l in ("short", "long") for _, _, l in q)  # nobody waits: no reason to rest
+            # emptying the machine costs up to 5 idle minutes: once in 25 minutes, then all waiting speed jobs one after the other
+            rested = age("speed-last") > 1500 or (age("speed-last") < 45 and age("speed-first") < 900); rested = rested or not any(l in ("short", "long") for _, _, l in q)  # nobody waits: no reason to rest
             due = rested and any(l == "speed" for _, _, l in q)
             fits = due and lane != "speed" and lane != "render" and time.time() + limit + 40 < busy_until()
             if (ahead and not fits) or (lane == "speed" and not rested): pass
             elif lane == "speed":
                 held = [lock(i) for i in SHORT]
-                if all(held) and roomy(16.6e9): return noted(held, limit)
+                if all(held) and roomy(16.6e9):
+                    if age("speed-last") >= 45: open(f"{STATE}/speed-first", "w").close()
+                    return noted(held, limit)
                 for f in held: f and f.close()
             elif lane == "render" or not due or fits:
                 for i in {"render": RENDER, "long": LONG, "short": SHORT}[lane]:
