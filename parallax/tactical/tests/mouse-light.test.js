@@ -55,6 +55,14 @@ test('The held left button is the palm: a shot after .45 s, then a steady beat, 
   assert.equal(bursts(run(2)).length, 0)
 })
 
+test('A held button shows an open palm with light gathering in it, not a closing fist', () => {
+  const { send, source } = rig()
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  const { light } = source.update(.3, 300)
+  assert.equal(light.right.open, 1)
+  assert.ok(light.right.charge > 0)
+})
+
 test('A long hold, let go, is the big one, and a longer one the widest', () => {
   const { send, run } = rig()
   for (const [seconds, tier] of [[1.7, 'full'], [2.7, 'big']]) {

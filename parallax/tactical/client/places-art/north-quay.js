@@ -65,8 +65,8 @@ void main(){
   runs = max(runs, step(own.y, 1.04)*exp(-(1.04 - own.y)*1.6)*smoothstep(.4, .66, noise(own.xz*7. + 9.)));
   base = mix(base, rust, runs*worn*.92);
   // paint gone to bare rusted plate, an orange edge round each place
-  float chip = noise(vec2(own.x*1.7 + own.y, own.z*1.7 - own.y*1.2) + 5.)*.72 + fine*.18 + streak*.1;
-  float bare = smoothstep(.64, .69, chip), edge = smoothstep(.57, .64, chip)*(1. - bare);
+  float chip = noise(vec2(own.x*2.6 + own.y*1.1, own.z*2.6 - own.y*3.1) + 5.)*.56 + noise(vec2(own.x - own.y, own.z + own.y)*8.)*.34 + streak*.1;
+  float bare = smoothstep(.63, .66, chip), edge = smoothstep(.58, .63, chip)*(1. - bare);
   base = mix(base, vec3(.26, .1, .022), edge*(.35 + .55*worn));
   base = mix(base, rust*.7, bare*(.4 + .55*worn));
   // the seams between her plates
@@ -84,7 +84,7 @@ void main(){
   // dark and wet just over the sea
   base = mix(base, base*.25, 1. - smoothstep(.0, .7, world.y + (blotch - .5)*.5));
   // wet paint shines, rust does not
-  float shine = gloss*(1. - .75*max(bare, runs*worn))*(1. - .5*weed)*mix(1., .35 + 1.3*streak, worn);
+  float shine = gloss*(1. - .75*max(bare, runs*worn))*(1. - .93*weed)*mix(1., .35 + 1.3*streak, worn);
   float up = nn.y*.5 + .5;
   vec3 colour = base*(vec3(.10, .17, .19) + vec3(.5, .66, .68)*up*up);
   // the white of the fog glancing off wet paint
@@ -102,6 +102,7 @@ void main(){
   float land = step(0., along)*exp(-off*off/(wide*wide))*smoothstep(-.05, .1, since)*exp(-max(since, 0.)/.8);
   vec3 lit = normalize(shellAt + shellDir*max(along - 5., 0.) + vec3(0., 2.2, 0.) - world);
   colour += land*(base*vec3(3.4, 2.1, .95)*(.12 + max(dot(nn, lit), 0.)) + vec3(2.6, 1.7, .8)*shine*(pow(max(dot(nn, normalize(lit + view)), 0.), 60.)*(.5 + fine) + fres*.25));
+  gl_FragColor = vec4(colour, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #ifdef USE_FOG
@@ -291,8 +292,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     const odd = k => { const v = Math.sin(k*91.7)*43758.5453; return v - Math.floor(v) }
     const skinAt = y => y < .2 ? 2.3 + (y + .7)*.944 : 3.15 + (y - .2)*.286
     for (let i = 0; i < 150; i++) {
-      const a = i*2.39996, top = .25 + odd(i)*.45, long = .2 + odd(i + 300)*.7
-      const at = (y, side) => [Math.cos(a + side)*(skinAt(y) + .05), y, Math.sin(a + side)*(skinAt(y) + .05)]
+      const a = i*2.39996, top = .2 + odd(i)*.36, long = .14 + odd(i + 300)*.5
+      const at = (y, side) => [Math.cos(a + side)*(skinAt(y) + .025), y, Math.sin(a + side)*(skinAt(y) + .025)]
       const mid = at(top - long*.55, (odd(i + 7) - .5)*.05)
       parts.push([tube(at(top, 0), mid, .03, 3, .018), 0x0e1a08], [tube(mid, at(top - long, (odd(i + 9) - .5)*.09), .018, 3, .004), 0x1a2a0c])
     }

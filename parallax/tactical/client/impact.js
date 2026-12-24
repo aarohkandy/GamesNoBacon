@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 2800
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 16000
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -109,7 +109,7 @@ function nearRain(fallen, stilled, surge) {
         float dist = distance(p, cameraPosition);
         shine = p.y < 0. ? 0. : (flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * (1. - .75 * stilled)
           + .2 * surge * drop.w * (1. - smoothstep(4., 8., dist))) * smoothstep(.3, .9, dist);
-        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist)) * (1. - .85 * stilled) * (1. + 2.5 * surge);
+        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.) * smoothstep(2., 5., dist)) * (1. - .55 * stilled) * (1. + 2.5 * surge);
         vec3 across = normalize(cross(along, cameraPosition - p)) * clamp(.0006 * dist, .0005, .006);
         q = position.xy * 2.;
         gl_Position = shine > .01 ? projectionMatrix * viewMatrix * vec4(p + across * q.x + along * position.y, 1.) : vec4(2., 2., 2., 1.);
@@ -123,9 +123,10 @@ function nearRain(fallen, stilled, surge) {
   return mesh
 }
 
-// The rain that stopped, close to the raised hand: drops of water hanging where they were, long as they fell, each
-// shaded as a little lens you can see through (a hard point facing the light, the light it gathers thrown out along
-// the far edge). Warm and bright by the palm, fainter with distance. Let go, they draw out and fall together.
+// The rain that stopped, caught as by a camera flash: thousands of short streaks of water, all leaning the way
+// they fell, most of them tiny. A drop is only as bright as the light that reaches it: the raised hand lights a
+// ball of them round itself, the lit lamps theirs, and out in the dark there is hardly anything. Each is a clear
+// body with a small hot point low down on the side the light comes through. Let go, they draw out and fall.
 function heldRain() {
   const geometry = new THREE.InstancedBufferGeometry()
   const quad = new THREE.PlaneGeometry(1, 1)
@@ -138,53 +139,80 @@ function heldRain() {
   const uniforms = {
     handAt: shellUniforms.handAt, handK: shellUniforms.handK,
     centre: { value: new THREE.Vector3() }, headAt: { value: new THREE.Vector3() }, headK: { value: 0 },
-    stilled: { value: 0 }, since: { value: 0 }
+    stilled: { value: 0 }, since: { value: 0 }, clock: { value: 0 }, swing: { value: new THREE.Vector3() },
+    lampAt: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, lampTone: { value: [0, 1, 2].map(() => new THREE.Color()) }
   }
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 drop;
-      uniform vec3 handAt, centre, headAt; uniform float handK, headK, stilled, since;
-      varying float shine, far; varying vec2 q; varying vec3 toLight;
+      uniform vec3 handAt, centre, headAt, swing, lampTone[3]; uniform vec4 lampAt[3];
+      uniform float handK, headK, stilled, since, clock;
+      varying vec3 body, hot; varying vec2 q; varying float side, soft;
       void main() {
-        // one in seven keeps close about the hand (round the knuckles), the rest fill the street ahead
-        bool close = fract(drop.x * 91.7 + drop.z * 47.3) < .14;
-        vec3 box = close ? vec3(2.2, 1.6, 2.2) : vec3(8., 4.4, 8.), mid = close ? handAt : centre;
+        float kind = fract(drop.x * 91.7 + drop.z * 47.3), w = drop.w;
+        // two in five keep about the hand, one in five hang under the lit lamps, the rest fill the street ahead
+        vec3 box = vec3(9., 4.4, 9.), mid = centre;
+        if (kind < .42) { box = vec3(2.6, 2.4, 2.6); mid = handAt; }
+        else if (kind < .63) {
+          int i = int((kind - .42) / .07);
+          box = vec3(3.6, 3.8, 3.6); mid = lampAt[i].xyz - vec3(0., 1.1, 0.);
+        }
         vec3 p = mod(drop.xyz * box - mid + box * .5, box) - box * .5 + mid;
+        // they tremble where they hang, and the whole field sways a little with the view, so near slides over far
+        p += swing + .0022 * vec3(sin(clock * 21. + w * 390.), sin(clock * 27. + drop.x * 500.), sin(clock * 17. + drop.y * 450.));
         // all of it falls at once, each a little after its own moment
-        float t = max(0., since - drop.w * .09);
+        float t = max(0., since - fract(w * 31.3) * .09);
         p += vec3(.16, -1., -.07) * (5. * t + 9. * t * t);
-        float d = distance(p, handAt), h = distance(p, headAt), eye = distance(p, cameraPosition);
-        float byHand = (1.8 + 1.8 * handK) * (1. - smoothstep(2.3, 3.3, d)) / (1. + .65 * d * d);
-        float byHead = headK * 4. / (1. + 2.2 * h * h) * (1. - smoothstep(1.6, 2.6, h));
-        float w = drop.w, big = w * w * w;
-        shine = p.y < .02 ? 0. : stilled * (byHand + byHead) * smoothstep(.3, .75, eye) * exp(-since * 2.2) * (.6 + .65 * fract(w * 13.7));
-        far = smoothstep(.6, 2.4, min(d, h));
-        // never under a few pixels, or nothing is there at a quarter of the size
-        float r = min(max(.0036 + .0058 * big, eye * .0025), eye * .0062);
-        float tall = 1.3 + 1.7 * fract(w * 7.3) + 26. * min(t, .4);
+        float eye = distance(p, cameraPosition);
+        vec3 see = (p - cameraPosition) / max(eye, .01);
+
+        float d = distance(p, handAt);
+        float byHand = (1.5 + 1.2 * handK) / (1. + 3.2 * d * d) * (1. - smoothstep(.8, 1.3, d));
+        vec3 gold = mix(vec3(1., .72, .42), vec3(1., .5, .18), smoothstep(.15, .9, d)) * byHand;
+        vec3 light = gold, from = (handAt - p) * byHand;
+        for (int i = 0; i < 3; i++) {
+          vec3 to = lampAt[i].xyz - p; float far = length(to);
+          // water between the eye and a lamp throws its light on toward you
+          float through = pow(max(dot(see, to / max(far, .01)), 0.), 6.);
+          float k = lampAt[i].w * (1. + 2.5 * through) / (1. + .55 * far * far) * (1. - smoothstep(1.4, 2.9, far));
+          light += lampTone[i] * k;
+          from += to * k;
+        }
+        float h = distance(p, headAt), byHead = headK * 3.5 / (1. + 3. * h * h) * (1. - smoothstep(1.4, 2.4, h));
+        light += vec3(1., .66, .34) * byHead;
+        from += (headAt - p) * byHead;
+        // the sky, barely: fine cold threads in the depth
+        light += vec3(.035, .05, .08) * (1. - smoothstep(3., 5.5, eye));
+
+        float big = pow(fract(w * 7.31), 5.);
+        float size = .3 + .5 * fract(w * 3.7) + .9 * big;
+        light *= size * stilled * exp(-since * 2.2) * smoothstep(.3, .8, eye) * step(.02, p.y);
+        float shine = max(light.r, light.b);
+        // close to the eye it is out of focus: wider, softer, no brighter
+        soft = 1. - smoothstep(.55, 1.5, eye);
+        float thin = .0012 + .0028 * big, r = max(thin, eye * .00105) * (1. + 1.2 * soft);
+        float tall = max(r * 2.6, .007 + .018 * fract(w * 13.7) + .012 * big) + 26. * min(t, .4) * .009;
+        light *= 1. - .6 * soft;
         vec3 up = normalize(vec3(-.16, 1., .07));
-        vec3 face = normalize(cameraPosition - p), across = normalize(cross(up, face));
-        vec3 along = cross(face, across);
+        vec3 across = normalize(cross(up, -see));
         q = position.xy * 2.;
-        vec3 source = byHead > byHand ? headAt : handAt;
-        vec3 l = normalize(source - p);
-        toLight = vec3(dot(l, across), dot(l, along), dot(l, face));
-        vec3 at = p + across * q.x * r + along * q.y * r * tall;
-        gl_Position = shine > .012 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
+        side = dot(from, across) >= 0. ? 1. : -1.;
+        float roll = shine > 1. ? (1. + .25 * (1. - exp(1. - shine))) / shine : 1.; // never a white blot by the palm
+        body = light * roll;
+        hot = mix(body, vec3(max(body.r, body.g)), .45);
+        vec3 at = p + across * q.x * r + up * q.y * tall;
+        gl_Position = shine > .014 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
       }`,
-    fragmentShader: `varying float shine, far; varying vec2 q; varying vec3 toLight;
+    fragmentShader: `varying vec3 body, hot; varying vec2 q; varying float side, soft;
       void main() {
-        // drawn in toward the top, as a falling drop is
-        vec2 s = vec2(q.x / (1. - .34 * max(q.y, 0.)), q.y);
-        float rr = dot(s, s);
-        if (rr >= 1.) discard;
-        vec3 n = vec3(s, sqrt(1. - rr)), l = normalize(toLight);
-        vec2 away = -l.xy / max(length(l.xy), .25);
-        float glint = pow(max(dot(n, normalize(l + vec3(0., 0., 1.4))), 0.), 34.);
-        float gathered = smoothstep(.1, .8, dot(s, away)) * smoothstep(.15, .65, rr);
-        float c = (.85 * gathered + .6 * rr * rr * rr + .07) * smoothstep(1., .82, rr);
-        vec3 tone = mix(vec3(1., .48, .15), vec3(.95, .7, .44), far);
-        gl_FragColor = vec4((tone * c + mix(vec3(1., .72, .38), vec3(1., .86, .66), far) * 1.5 * glint) * min(shine, 1.3), 1.);
+        float x = q.x, y = q.y;
+        float across = max(0., 1. - x * x), ends = 1. - smoothstep(.45, 1., abs(y));
+        // clear water: a faint thread, fuller low down where the drop is, one small hot point in it
+        float clear = across * ends * mix(.62, .16, smoothstep(-.6, .7, y));
+        float a = x - .25 * side, b = y + .5;
+        float glint = exp(-a * a * 4.5 - b * b * 38.) * (1. - .7 * soft);
+        float back = exp(-(x + .3 * side) * (x + .3 * side) * 8. - (y - .34) * (y - .34) * 90.);
+        gl_FragColor = vec4(body * clear + hot * across * (1.35 * glint + .3 * back), 1.);
       }`
   }))
   mesh.name = 'Held rain'
@@ -269,6 +297,16 @@ export function createImpact(scene) {
   scene.add(held.mesh)
   const ahead = new THREE.Vector3()
   let letGo = 9 // seconds since the held rain was let go
+  // The held rain is lit by the three lamps that count most from where you stand when it stops. Read only.
+  let bulbs = null, near = [], clock = 0
+  const lag = new THREE.Vector3(), bulbAt = new THREE.Vector3()
+  function pickLamps(camera) {
+    if (!bulbs) scene.traverse(o => { if (o.isPointLight && o !== rim && o !== tick) (bulbs ||= []).push(o) })
+    near = (bulbs || []).map(o => {
+      const d = o.getWorldPosition(bulbAt).distanceTo(camera.position)
+      return { o, score: d < 2.5 || d > 18 ? 0 : o.intensity / (1 + d * d / 40) }
+    }).filter(l => l.score > .3).sort((a, b) => b.score - a.score).slice(0, 3).map(l => l.o)
+  }
   const thrown = [tongue(), tongue(), tongue()]
   scene.add(rain, embers.mesh, flame.mesh, glints.mesh, ...thrown.map(f => f.mesh))
   const eyeAt = new THREE.Vector3(), tangent = new THREE.Vector3(), view = new THREE.Vector3(), across = new THREE.Vector3(), along = new THREE.Vector3(), p = new THREE.Vector3()
@@ -293,7 +331,7 @@ export function createImpact(scene) {
         intensity=max(intensity,flare*(.25+1.3*rainSeed.w*rainSeed.w))*(1.+1.6*surge);
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
-      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*(1.-.82*stilled)*(1.+1.8*surge)*position.y')
+      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*(1.-.45*stilled)*(1.+1.8*surge)*position.y')
     material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
       .replace('warmth),max(', 'warmth)+vec3(.95,.7,.42)*flare,max(')
     material.needsUpdate = true
@@ -460,11 +498,29 @@ export function createImpact(scene) {
       }
       surge.value = !still && letGo < 2 ? Math.min(1, letGo * 8) * Math.exp(-letGo / .5) : 0
       const falling = !still && letGo < .7
+      const stopped = still && !held.mesh.visible
       held.mesh.visible = still || falling
       if (held.mesh.visible) {
         const u = held.uniforms
         camera.getWorldDirection(ahead)
-        u.centre.value.copy(camera.position).addScaledVector(ahead, 2)
+        if (stopped) {
+          pickLamps(camera)
+          lag.copy(ahead)
+        }
+        for (let i = 0; i < 3; i++) {
+          const o = near[i]
+          if (!o) { u.lampAt.value[i].set(0, -50, 0, 0); continue }
+          o.getWorldPosition(bulbAt)
+          u.lampAt.value[i].set(bulbAt.x, bulbAt.y, bulbAt.z, Math.min(1.3, Math.sqrt(o.intensity) / 4.5))
+          u.lampTone.value[i].copy(o.color)
+        }
+        clock += dt
+        u.clock.value = clock
+        // left behind a moment when the view turns, and a slow sway of a few centimetres
+        lag.lerp(ahead, 1 - Math.exp(-dt / .35))
+        u.swing.value.copy(lag).sub(ahead).multiplyScalar(.5).clampLength(0, .12)
+        u.swing.value.addScaledVector(across.setFromMatrixColumn(camera.matrixWorld, 0), .022 * Math.sin(clock * 1.15))
+        u.centre.value.copy(camera.position).addScaledVector(ahead, 3)
         u.stilled.value = still ? stilled.value : 1
         u.since.value = still ? 0 : letGo
         // the slow throw passes through them and picks them out

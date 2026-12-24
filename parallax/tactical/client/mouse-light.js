@@ -137,7 +137,9 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       state.aim = aim
       state.joined = joined
       if (since[hand] !== null) {
-        state.open = 0
+        // held light is drawn as the camera's: an open palm with it gathering there. (E with nothing held still
+        // gathers in a closed hand first, so that there is something to open.)
+        state.open = gentleAt !== null && hand === 'right' ? 0 : 1
         state.charge = Math.max(.001, (nowMs - since[hand]) / 1000)
       } else if (giving[hand] !== null) {
         giving[hand] += dt / GIVE

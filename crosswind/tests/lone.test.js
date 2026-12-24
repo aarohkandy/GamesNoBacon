@@ -1,0 +1,61 @@
+// Monday's first minute: kit money to choose with, and one man who comes for the player alone.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { LONE, buy, createGame, inView, joinGame, step } from '../shared/game.js'
+import { newSave, matchOptions } from '../shared/campaign.js'
+import { matchOptions as fromClient } from '../server/host.js'
+
+const monday = () => {
+  const options = matchOptions(newSave())
+  const g = createGame({ ...options, seed: 7717 })
+  return { g, options, me: joinGame(g, { team: options.team, name: 'Seat' }) }
+}
+
+test('the first stores on Monday give a choice of one thing out of three', () => {
+  const { g, options, me } = monday()
+  assert.equal(fromClient(options).purse, me.money)
+  assert.equal(fromClient(options).lone, true)
+  for (const id of ['gust', 'coach', 'armor']) {
+    const trial = monday()
+    assert.ok(buy(trial.g, trial.me, id), id)
+  }
+  assert.ok(buy(g, me, 'gust'))
+  assert.ok(!buy(g, me, 'armor'), 'not two of them')
+  // Nobody else is handed it.
+  assert.ok(g.players.filter(p => p !== me).every(p => p.money === g.money))
+})
+
+test('a man who only stands still sees one foe come from in front and has time to answer', () => {
+  const { g, me } = monday()
+  let at = 0, arrived = null, first = null, others = null, shout = null, died = null, range = null
+  for (let i = 0; i < 60 * 70 && g.round === 1 && !died; i++) {
+    step(g, new Map(), 1 / 60)
+    const v = g.visit, foe = v?.id && g.players.find(p => p.id === v.id)
+    for (const e of g.events) {
+      if (e.n <= at) continue
+      at = e.n
+      if (e.type === 'say' && e.shout && e.id === v?.id) shout ??= g.time
+      if (e.type === 'shot' && e.id === v?.id) first ??= g.time
+      if (e.type === 'death' && e.id === me.id) died = { at: g.time, by: e.by }
+    }
+    if (arrived == null && v?.arrived != null) {
+      arrived = v.arrived
+      range = Math.hypot(foe.x - me.x, foe.z - me.z)
+      assert.ok(inView(me, foe), 'in front of him')
+      others = g.players.filter(q => q.team === g.foeTeam && q !== foe && q.alive && inView(me, q)).length
+    }
+  }
+  assert.ok(arrived != null && arrived - g.liveAt <= 30, 'within 45 s of the round, stores included')
+  assert.ok(range >= 8 && range <= 15, 'arrives at ' + range)
+  assert.equal(others, 0)
+  assert.ok(shout != null && shout <= arrived)
+  assert.ok(first - arrived >= LONE.aim - .05)
+  assert.ok(!died || died.at - arrived >= 4, 'not dead in under four seconds')
+})
+
+test('the lone man is Monday round one only', () => {
+  const { g } = monday()
+  assert.deepEqual(g.visit, {})
+  assert.equal(createGame({ ...matchOptions({ ...newSave(), match: 1 }) }).visit, null)
+  assert.equal(createGame({ map: 'storm' }).visit, null)
+})

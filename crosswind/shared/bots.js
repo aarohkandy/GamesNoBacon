@@ -3,7 +3,7 @@
 import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
 import { CHANGES, changed, inZone, holdAt } from './changes.js'
-import { RULES, QUIET, leader, say } from './game.js'
+import { RULES, QUIET, LONE, leader, say } from './game.js'
 import { GEAR, recoil } from './gear.js'
 import { deedBot, deedIgnores } from './night-rules.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
@@ -278,13 +278,19 @@ function acknowledge(game, p, b) {
   }
 }
 
+// The lone man is the player's to meet: his own side does not take him first.
+const leftToHim = (game, p, foe) => {
+  const v = game.visit
+  return !!v && !v.done && foe.id === v.id && p !== leader(game) && (v.arrived == null || game.time - v.arrived < LONE.spare)
+}
+
 function perceive(game, p, b, radio, skill) {
   const now = game.time
   b.scan = now + skill.scan * (.8 + .4 * b.random())
   let best = null, bestScore = Infinity
   const sourceY = eye(p)
   for (const foe of game.players) {
-    if (foe.team === p.team || !foe.alive || foe.id === game.leaving?.id || deedIgnores(game, p, foe)) continue
+    if (foe.team === p.team || !foe.alive || foe.id === game.leaving?.id || deedIgnores(game, p, foe) || leftToHim(game, p, foe)) continue
     const d = dist(p, foe)
     const previous = b.memory.get(foe.id)
     const recent = previous && now - previous.time < .55
@@ -1041,6 +1047,70 @@ export function botIdle(game, p) {
   return !b.goal ? 'nogoal' : dist(p, b.goal) > 1.2 ? 'short' : null
 }
 
+// Where the lone man of the first night may set out from: out of sight, with a way to the one in the
+// seat that comes into view ahead of him and far enough off to be watched coming. `any` loosens it.
+export function loneStart(man, any = false) {
+  const eyes = eye(man), seen = q => visible(man.x, man.z, q.x, q.z, eyes, 1.55)
+  const off = q => Math.abs(angle(heading(man, q) - man.yaw))
+  const [wide, near, far, unseen] = any ? [.85, 9, 26, 22] : [.55, 12, 21, 8]
+  let best = null, score = Infinity
+  for (const n of navigation().nodes) {
+    const d = dist(man, n)
+    if (d < 10 || d > 32 || off(n) > 1.2 || seen(n) || visible(man.x, man.z, n.x, n.z, eyes, 1.75)) continue
+    let from = n, hidden = 0
+    search: for (const to of botRoute(n, man)) {
+      const length = dist(from, to)
+      for (let s = .5; s < length; s += .5) {
+        const q = { x: from.x + (to.x - from.x) * s / length, z: from.z + (to.z - from.z) * s / length }
+        if (!seen(q)) { hidden += .5; continue }
+        // A few metres unseen first, so that boots come before the man, and far enough to be watched in.
+        const range = dist(man, q), side = off(q), cost = Math.abs(hidden - 3) * .5 + side * 5 + Math.abs(range - 17) * .35
+        if (side <= wide && range >= near && range <= far && hidden <= unseen && cost < score) { score = cost; best = n }
+        break search
+      }
+      from = to
+    }
+  }
+  return best && point(best)
+}
+
+// He runs while he is out of sight (that is the footfall), walks once he is close, stops, takes his
+// time over each shot and shifts his feet after it, and when he is hit he is put off his aim.
+function comeAt(game, p, b, u, dt) {
+  const v = game.visit, man = leader(game), now = game.time
+  const d = dist(p, man), seen = visible(p.x, p.z, man.x, man.z, eye(p), eye(man) - .2)
+  const hurt = now - p.lastHurt < .5
+  const way = seen && d <= LONE.stop ? null : nextStep(b, p, now, man)
+  const turn = 5 * dt
+  u.yaw = p.yaw + clamp(angle(heading(p, seen || !way ? man : way) - p.yaw), -turn, turn)
+  u.pitch = p.pitch + clamp(Math.atan2(eye(man) - .45 - eye(p), Math.max(1, d)) - p.pitch, -turn, turn)
+  let dx = 0, dz = 0
+  if (way) {
+    const length = Math.max(.01, dist(p, way))
+    dx = (way.x - p.x) / length
+    dz = (way.z - p.z) / length
+    u.walk = seen && d < 14
+  } else if (now < v.shift || hurt) {
+    dx = Math.cos(u.yaw) * v.side
+    dz = -Math.sin(u.yaw) * v.side
+    if (!free(p, { x: p.x + dx * .6, z: p.z + dz * .6 }, .4)) { v.side = -v.side; dx = dz = 0 }
+  }
+  u.forward = -Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz
+  u.strafe = Math.cos(u.yaw) * dx - Math.sin(u.yaw) * dz
+  b.moving = !!(dx || dz)
+  b.focus = null
+  b.goal = point(man)
+  if (hurt) v.next = Math.max(v.next ?? 0, now + .5)
+  else if (v.arrived != null && seen && now >= v.next && now >= v.shift + .25 &&
+      Math.abs(angle(heading(p, man) - u.yaw)) < .08) {
+    u.yaw += (b.random() - .5) * .07
+    u.pitch += (b.random() - .5) * .05
+    u.fire = true
+    Object.assign(v, { next: now + LONE.gap, shift: now + .45, side: b.random() < .5 ? -1 : 1 })
+  }
+  return u
+}
+
 // Gun down, straight back the way he came.
 function walkHome(game, p, b, u, dt) {
   const waypoint = nextStep(b, p, game.time, spawns[p.team][0])
@@ -1091,6 +1161,7 @@ export function botInput(game, p, dt) {
   }
   if (layout === 1 && leaveTrack(p, u)) return u
   b.waiting = false
+  if (game.visit && !game.visit.done && game.visit.id === p.id && leader(game)?.alive) return comeAt(game, p, b, u, dt)
   if (game.leaving) {
     if (game.leaving.id === p.id) return walkHome(game, p, b, u, dt)
     // Nobody shoots him for him: that is the player's to decide.

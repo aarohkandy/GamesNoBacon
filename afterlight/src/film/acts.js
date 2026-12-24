@@ -346,11 +346,9 @@ export function createActs({camera, lens, motion}) {
   // The gate wheel's cameras, from the hub: the close one, and (`street`, moments.js) from behind and above it:
   // the wheel and four hands large at the bottom of the frame (2.39 wide), the street in the window above them.
   const CLOSE = {p:new T.Vector3(.25, .22, 1.15), at:new T.Vector3(0, -.02, 0), fov:37};
-  const RIM = {p:new T.Vector3(-.75, .95, 2.4), at:new T.Vector3(1.3, .33, -3.8), fov:22};
-  // Over the street, per hand of set.wheelHands (hers 0 1, the other woman's 2 3): [angle on the rim, elbow right
-  // of the hand, elbow height] in screen units, for the close camera and behind the wheel, where they take turns
-  // along the top. Every elbow is far enough out that the sleeve leaves the frame. null: the elbow the set gave it.
-  const ON_CLOSE = [[-.6, .6, -2], [-.05, .4, -2.4], [Math.PI - .3, null], [Math.PI + .34, -.9, -1.6]];
+  const RIM = {p:new T.Vector3(-1.2, .95, 2.8), at:new T.Vector3(2.2, .27, -3.8), fov:20};
+  // Behind the wheel, per hand of set.wheelHands (hers 0 1, the other woman's 2 3): [angle on the rim, elbow right
+  // of the hand, elbow height] in screen units. They take turns along the top, every elbow below the frame.
   const ON_RIM = [[.75, .35, -2.4], [1.95, -.2, -2.4], [1.2, -.35, -2.2], [2.4, -.5, -2.1]];
   const near0 = new T.PerspectiveCamera(), goal = new T.Vector3(), elbow = [0, 0];
   /** The gate wheel, from her side: it goes while two pull, and then there is only one. */
@@ -396,21 +394,21 @@ export function createActs({camera, lens, motion}) {
       const slack = hand.far ? gone : 0;
       hand.root.visible = slack < 1;
       if (!hand.root.visible) continue;
-      const [close, cx, cy] = street ? ON_CLOSE[i] : [hand.at, null, 0], [rim, rx, ry] = ON_RIM[i];
+      const [rim, rx, ry] = ON_RIM[i];
       // over the street a hand that lets go drops out of the bottom of the picture, never up across the window
-      const a = T.MathUtils.lerp(close, rim, over) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
+      const a = T.MathUtils.lerp(hand.at, rim, over) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
       mine.set(hub.x + Math.cos(a) * r + shake - slack * .2 * over, hub.y + Math.sin(a) * r - slack * T.MathUtils.lerp(.28, .6, over), hub.z + .05);
       let from = hand.from;
       if (street) {
         ndc.copy(mine).project(cam);
-        const side = hand.glass ? -1 : 1; // poseLeft takes the elbow as seen in its mirror
-        elbow[0] = T.MathUtils.lerp(cx === null ? hand.from[0] : ndc.x + side * cx, ndc.x + side * rx, over);
-        elbow[1] = T.MathUtils.lerp(cx === null ? hand.from[1] : cy, ry, over);
+        elbow[0] = T.MathUtils.lerp(hand.from[0], ndc.x + rx, over);
+        elbow[1] = T.MathUtils.lerp(hand.from[1], ry, over);
         from = elbow;
         // a left hand is measured through its mirror as that stands: it has to stand nowhere, or the hand goes astray
         hand.glass?.matrix.identity();
+        hand.glass?.updateMatrixWorld(true);
       }
-      const opts = {grip:'grip', curl:1 - slack * .8, size:1 + .2 * over}; // further off, a hand has to read
+      const opts = {grip:'grip', curl:1 - slack * .8, size:1 + .35 * over}; // further off, a hand has to read
       if (hand.glass) poseLeft(hand, mine, opts, from, cam);
       else pose(hand, mine, opts, from, cam);
     }

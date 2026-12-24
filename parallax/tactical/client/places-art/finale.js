@@ -71,8 +71,10 @@ export function glints(T, name, items, how) {
     last = t
     items.forEach((item, i) => {
       const k = catching(t, item.delay, over), [r, g, b] = item.colour
+      // bright, but never burnt white: with no halo a lamp is told by its own colour
+      const cap = Math.min(1, 1.7/Math.max(r, g, b, .001))
       // a small flare as it catches, then it burns with a slight life of its own
-      const shine = k*(1 + .7*Math.max(0, 1 - Math.abs(t - item.delay - over)/.5)) * (.93 + .07*Math.sin(t*7 + i*2.4))
+      const shine = cap*k*(1 + .7*Math.max(0, 1 - Math.abs(t - item.delay - over)/.5)) * (.93 + .07*Math.sin(t*7 + i*2.4))
       body.setMatrixAt(i, k > 0 || dark ? whole[i] : none)
       if (k > 0) body.setColorAt(i, c.setRGB(r*shine, g*shine, b*shine))
       else body.setColorAt(i, c.setRGB(...(dark || [0, 0, 0])))

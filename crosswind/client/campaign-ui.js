@@ -177,6 +177,7 @@ function folded(...parts) {
   more.addEventListener('click', () => {
     rest.hidden = !rest.hidden
     more.textContent = 'T  \u00b7  ' + (rest.hidden ? 'read the whole telegram' : 'put it away')
+    if (!rest.hidden) more.scrollIntoView({ block: 'start' })
   })
   return [more, rest]
 }

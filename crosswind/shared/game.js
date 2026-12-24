@@ -1,5 +1,5 @@
 import { spawns, sites, callouts, activateMap } from './arena.js'
-import { botInput, botRoute } from './bots.js'
+import { botInput, botRoute, loneStart } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
@@ -31,6 +31,10 @@ export const NIGHT = Object.freeze({
 })
 const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay', 'Sora', 'Reef']
 const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
+// The first night's lone man (option `lone`): he sets out this many seconds into round one, is seen
+// within `seen` metres, plants himself at `stop`, shoots first `aim` seconds later and then every `gap`.
+// Our own side leaves him to the player for `spare` seconds. After `hold` he is one more of the company.
+export const LONE = Object.freeze({ at: 5, late: 12, latest: 35, shout: 20, seen: 15, stop: 10, aim: 2.2, gap: 1.4, spare: 10, hold: 18 })
 // Count only the balance actually credited. Purchases and money carried
 // from the previous round don't belong in the player's earnings.
 function award(g, p, amount) {
@@ -96,6 +100,8 @@ function select(p, id) {
 }
 
 const emptyRound = () => ({ tags:0, assists:0, damage:0, earned:0 })
+// What the man in the seat starts a match with, where a night hands him more than the rest.
+const stake = (g, p) => g.purse && g.foeTeam && p.team !== g.foeTeam ? g.purse : g.money
 function resetProfile(p, money) {
   p.kills = p.deaths = p.assists = 0
   p.money = money
@@ -103,7 +109,7 @@ function resetProfile(p, money) {
 
 function resetPlayer(g, p, fresh) {
   const survivor = !fresh && p.alive
-  if (fresh) resetProfile(p, g.money)
+  if (fresh) resetProfile(p, p.bot ? g.money : stake(g, p))
   if (!survivor) {
     p.primary = null
     p.armor = 0
@@ -346,6 +352,8 @@ function watch(g) {
   if (contact) g.fair.quiet = Math.max(g.fair.quiet, g.time)
   // A seat nobody has stirred from is left to itself: guards sent to it would walk into the
   // squad's guns and win the night for him.
+  // The first round is the lone man's: a party on his heels would be three at once on a newcomer.
+  else if (g.visit) return
   else if (man.acted && g.time - g.fair.quiet >= NIGHT.dull && g.time - (g.hunt?.at ?? -NIGHT.again) >= NIGHT.again) send(g, man)
 }
 
@@ -365,6 +373,36 @@ function send(g, man) {
   const mate = nearestMate(g, man)
   g.said = { ...g.said, [man.team]: g.time }
   event(g, { type: 'say', id: mate?.id ?? null, ...(!mate && { name: 'Radio' }), team: man.team, line: 'party', text: 'Company ' + side + ', by ' + from + '!' })
+}
+
+// The lone man: put out of sight ahead of him, then walked in by bots.js. No party is sent meanwhile.
+function lone(g) {
+  const v = g.visit, man = leader(g)
+  if (!v || v.done) return
+  const foe = g.players.find(p => p.id === v.id)
+  if (!man?.alive || (v.id && !foe?.alive)) { v.done = true; return }
+  const since = g.time - g.liveAt
+  if (!v.id) {
+    if (since < LONE.at || g.ticks % 15) return
+    // Somebody nobody is looking at, so that no man vanishes.
+    const who = g.players.filter(q => q.team === g.foeTeam && q.bot && q.alive && !inView(man, q)).at(-1)
+    const from = who && loneStart(man, since > LONE.late)
+    // Nose to a wall there is no ahead: wait for him to turn.
+    if (!from) { if (since > LONE.latest) v.done = true; return }
+    Object.assign(who, { x: from.x, y: 0, z: from.z, vx: 0, vy: 0, vz: 0, yaw: bearing(from, man), armor: 0 })
+    Object.assign(v, { id: who.id, set: g.time, shift: 0, side: 1 })
+    return
+  }
+  const d = distance(man, foe)
+  if (!v.shouted && d <= LONE.shout && clear(man, foe)) {
+    v.shouted = true
+    g.said = { ...g.said, [foe.team]: g.time }
+    event(g, { type: 'say', id: foe.id, team: foe.team, line: 'together', text: SAY.together, shout: true })
+  }
+  if (v.arrived == null) {
+    if (d <= LONE.seen && clear(man, foe)) Object.assign(v, { arrived: g.time, next: g.time + LONE.aim })
+    else if (g.time - v.set > 14) v.done = true
+  } else if (g.time - v.arrived > LONE.hold) v.done = true
 }
 
 // Two of the company are already out in the street when a round opens, out of sight of our start,
@@ -410,6 +448,7 @@ function beginRound(g, fresh = false) {
   }
   Object.assign(g, { leaving: null, horned: false, aired: 0, warned: -1, liveAt: g.time, order: null, hunt: null })
   g.fair = { look: {}, seen: {}, warned: {}, quiet: 0 }
+  g.visit = g.lone && g.foeTeam && g.round === 1 ? {} : null
   // A tram that was sent east stays east.
   if (g.tram?.activatedBy != null) {
     Object.assign(g.tram, { shift: TRAM_DISTANCE, transition: 1, moving: false })
@@ -442,7 +481,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   foeTeam = null, foeLevel = level,
   // Campaign nights. Every one is off unless the night asks for it.
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
-  fund = 0, surrender = false, short = false, broadcast = null, rule = null,
+  fund = 0, surrender = false, short = false, broadcast = null, rule = null, purse = 0, lone = false,
   // Scenery only: what stands in the street. A night names its own.
   landmarks = QUICK_LANDMARKS[map] ?? [],
   // What last night left by the start, solid where remembered.js says.
@@ -450,7 +489,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, landmarks: [...landmarks], remembers,
+    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, purse, lone, landmarks: [...landmarks], remembers,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -509,7 +548,9 @@ export function joinGame(g, { team = 'auto', name = '' } = {}, reserved = []) {
     resetProfile(p, g.money)
     p.roundStats = emptyRound()
   }
-  return takeSlot(g, p, id, unique)
+  takeSlot(g, p, id, unique)
+  if (g.round === 1 && g.phase === 'buy') p.money = stake(g, p)
+  return p
 }
 
 export function resumeGame(g, owner) {
@@ -627,6 +668,8 @@ function remember(g, p, change) {
 }
 
 function tag(g, p, target, head, pellets = 1) {
+  // The lone man is slow and no marksman: never the one-tap.
+  if (g.visit && !g.visit.done && p.id === g.visit.id) head = false
   const damage = Math.round(GEAR[p.gun].damage * pellets * (head ? GEAR[p.gun].head : 1))
   // A waistcoat does nothing for a head.
   const shield = head ? 0 : Math.min(target.armor, Math.ceil(damage * 0.28))
@@ -930,6 +973,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     moveTram(g, dt)
     resolveCity(g, dt)
     deedTick(g)
+    lone(g)
     if (g.horn && !g.horned && !g.device && g.remaining <= g.horn) {
       g.horned = true
       event(g, { type: 'horn' })

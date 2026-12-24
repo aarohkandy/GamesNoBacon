@@ -1,9 +1,12 @@
 // South Quay: who is behind the cloth. Two lines of washing with a lantern behind them, the ferry road's
 // dead posts, a gull on its bollard. Imports nothing from the game: everything comes through kit (ART-KIT.md).
 import { catching } from './finale.js'
+// only for the held rain (WOW.md): while the ferry's light is gathered, the drips stop too
+import { ember } from '../flash.js'
+import { ferryOn } from '../ferry.js'
 
-// ?ferry=0: the low posts and their old timing (WOW.md, the switch).
-const FERRY = !/[?&]ferry=0\b/.test(globalThis.location?.search || '')
+// Off (FERRY_MOMENT or ?ferry=0, ferry.js): the low posts and their old timing (WOW.md, the switch).
+const FERRY = ferryOn()
 
 const WARM = 0xffc084, PALE = 0xffd6a8
 // The storm lantern behind the washing: what throws the crew's shadows on it.
@@ -399,14 +402,16 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, ca
   put('/props/wooden_bucket_01.glb', -2.95, 0, 13.75, .4)
   put('/props/vintage_suitcase.glb', -.1, 0, 13.75, -.7)
 
-  let lit = 0
+  let lit = 0, dripped = 0
   const q = new T.Matrix4()
   return {
     frame(dt, time, state) {
       stand()
       const wind = uniforms.wind.value
+      // their own clock: while the rain is held they hang where they are, then go on from there
+      if (!(ember.still > 0)) dripped += dt
       fall.forEach(([x, y, z, phase, every], i) => {
-        const t = ((time + phase) % every)/.42
+        const t = ((dripped + phase) % every)/.42
         const h = y - 4.9*.42*.42*t*t
         q.makeTranslation(x, h, z)
         if (t > 1 || h < .02) q.makeScale(0, 0, 0)

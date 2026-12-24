@@ -158,13 +158,15 @@ export async function stageOffice(kit, group, stage, models, name) {
       words(g, 'LOW BELL', w * .36, h * .86, w * .28, h * .1, { color: '#f0ead8' });
     } });
     at('map', -4, 1.3, -2.6);
-    paper(/^KEY TAG:/, -.11, .27, .15, .085, { lift: .004, text: e => e.includes('blank') ? '' : e.replace(/^KEY TAG:\s*/, ''), draw: (g, w, h, value) => {
+    // the story's writing lies over the key's own card, and is put aside while the key is in your hand (lift.js)
+    const keyTag = paper(/^KEY TAG:/, -.11, .27, .15, .085, { lift: .004, text: e => e.includes('blank') ? '' : e.replace(/^KEY TAG:\s*/, ''), draw: (g, w, h, value) => {
       g.fillStyle = '#eee8d6'; g.fillRect(0, 0, w, h);
       words(g, 'WORKS · AUTHORITY', w * .06, h * .04, w * .88, h * .28);
       words(g, 'name', w * .04, h * .55, w * .22, h * .3, { weight: '400' });
       g.fillStyle = '#3a3328'; g.fillRect(w * .28, h * .83, w * .66, 3);
       if (value) words(g, value, w * .28, h * .4, w * .66, h * .44, { font: HAND });
     } });
+    keyTag.userData.keyTag = true;
     at('tag', -.1, DESK + .01, .26, ['authority', 'signature', 'refusal']);
 
     // ---------- the counter with its glass and hatch ----------

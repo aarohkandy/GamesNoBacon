@@ -23,7 +23,7 @@ const between = (a, b) => a + Math.random() * (b - a)
 
 /**
  * @param {{ctx:any, bank:any, hear:(buffer:any, to:any, amount:number, how?:any)=>any, out:any,
- *   music:any, air:any, speech?:any}} o  out: where he is heard; music and air: gains this may close
+ *   music:any, air:any, speech?:any}} o  out: where he is heard; music and air: AudioParams this may close
  */
 export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
   const bus = ctx.createGain()
@@ -154,9 +154,9 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
     }
 
     const gone = live && since != null && since < HUSH
-    musicAt = toward(music.gain, musicAt, gone || (asking && strands > 1) ? 0 : asking && holding ? .5 : 1,
+    musicAt = toward(music, musicAt, gone || (asking && strands > 1) ? 0 : asking && holding ? .5 : 1,
       gone ? .06 : asking ? .45 : live && since != null ? 1.6 : .4)
-    airAt = toward(air.gain, airAt, gone ? .12 : asking && strands > 1 ? .5 : 1, gone ? .05 : .5)
+    airAt = toward(air, airAt, gone ? .12 : asking && strands > 1 ? .5 : 1, gone ? .05 : .5)
     blow(gone ? .8 : live && since != null && since < HUSH + 4 ? .25 : asking ? strands > 1 ? .34 : .16 : 0,
       since != null ? since < HUSH ? .5 : 1.8 : 1)
 

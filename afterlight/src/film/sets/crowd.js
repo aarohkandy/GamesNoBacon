@@ -1,7 +1,7 @@
 // The people of the market and the hill: the shared cast (kit/people), each given their own coat, something on
 // the head and something carried, and something to do. Who is who and where: crowd-plan.js.
 //   outfit(kit, person, mix, {busy, hang})       dress one figure; mix is an index or {coat, head, tone, load}
-//   marketCrowd(kit, group, models, street)      the market's people: {mouths, mode(nodeId), sway(t, dt, camera)}
+//   marketCrowd(kit, group, street)              the market's people: {mouths, mode(nodeId), sway(t, dt, camera)}
 //   createCrowd(kit, group, {count, path})       a line of climbers along path(i, t) (sets/stairs.js)
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -271,7 +271,7 @@ const quiet = person => {
   }
 };
 
-export async function marketCrowd(kit, group, models = {}, street = null) {
+export async function marketCrowd(kit, group, street = null) {
   const people = await api();
   const all = [...FOLK, ...CHILDREN];
   for (const lod of /** @type {const} */ (['far', 'near'])) await people.preload([...new Set(all.filter(f => (f.lod ?? 'far') === lod).map(f => f.body))], {lod});
@@ -338,21 +338,6 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
   drum.raycast = coals.raycast = glow.raycast = () => {};
   brazier.add(drum, coals, glow);
   group.add(brazier);
-  // the crate he stands on to take the child
-  let crate = null;
-  if (models.wooden_crate_02) {
-    crate = new T.Group();
-    const box = models.wooden_crate_02.clone();
-    const size = new T.Box3().setFromObject(box).getSize(new T.Vector3());
-    const wrap = new T.Group();
-    wrap.add(box);
-    wrap.scale.set(.55 / size.x, .32 / size.y, .45 / size.z);
-    wrap.position.y = -new T.Box3().setFromObject(wrap).min.y;
-    wrap.traverse(o => { o.raycast = () => {}; });
-    crate.add(wrap);
-    group.add(crate);
-  }
-
   // the bundle that is hauled: rolled bedding, carried low across both arms
   const hauler = figures.find(f => f.spec.job === 'haul');
   if (hauler) {
@@ -532,11 +517,6 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
     since = null;
     const flood = modeOf(id) === 'flood';
     brazier.visible = !flood;
-    if (crate) {
-      const takes = spotOf(FOLK.find(f => f.id === 'takes'), id);
-      crate.visible = flood;
-      crate.position.set(takes.at[0], 0, takes.at[1]);
-    }
     // a scene's own walk-on (market-stage.js) has one of these bodies: its twin here stays away
     for (const f of figures) {
       f.away = f.spec.body === WALKON[id] && !f.child;
@@ -615,7 +595,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
   }
 
   // breath in the cold, from those nearest the middle
-  const mouths = ['gate', 'lifts', 'haul', 'calls'].map(id => byId.get(id)).filter(Boolean)
+  const mouths = ['gate', 'lifts', 'past', 'calls'].map(id => byId.get(id)).filter(Boolean)
     .map(f => ({head:f.person.bones['Bip01 Head'], person:f.root}));
   // figures: for tests and tools
   return {mouths, mode, sway, figures};

@@ -11,12 +11,18 @@ export const LOSS_LINES = Object.values(LOSSES).flatMap(lines => lines.map(text 
 // somebody who speaks in the ending is alive in it
 const VOICE_OF = {nell:'Fishwife', watchman:'Watchman', oldman:'Old man'};
 
-/** @returns {'nell'|'watchman'|'oldman'|'teo'} from the flags the story already keeps, and how this ending ends.
+// endings whose own words say everybody lived: a death after them would call the game a liar
+const NOBODY = new Set(['pump-scales', 'pump-mattresses', 'spire-salt', 'spire-carillon', 'ferry-surety', 'ferry-clock', 'ferry-breach']);
+
+/** @returns {null|'nell'|'watchman'|'oldman'|'teo'} from the flags the story already keeps, and how this ending ends.
  * `teoAlive` is the ending's own row (endings.js). */
 export function lossFor(node, flags, teoAlive = true) {
+  if (NOBODY.has(node.id)) return null;
   if (!teoAlive) return 'teo';
   // She took the fish woman's money to carry it herself. Failing that: rung at once, the roof came down on the
   // watchman; the minute given, it was the old man, left on his step, she never went back to.
-  const order = [flags.archive === 'rent' && 'nell', ...flags.evacuated ? ['watchman', 'oldman'] : ['oldman', 'watchman'], 'nell'];
+  // The sea sent through a full market takes somebody who was in it.
+  const inMarket = flags.evacuated || node.id === 'spire-aprons' && flags.evacuated !== undefined;
+  const order = [flags.archive === 'rent' && 'nell', ...inMarket ? ['watchman', 'oldman'] : ['oldman', 'watchman'], 'nell'];
   return /** @type {any} */ (order.find(who => who && !node.lines.some(line => line[0] === VOICE_OF[who])));
 }

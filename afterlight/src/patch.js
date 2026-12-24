@@ -45,7 +45,7 @@ export function mountPatch(root, choices, {node, film, reducedMotion = false, on
       const set = await film.direct('tower', [], {node});
       if (gone) return;
       board ??= createBoard(choices.map((c, i) => `${i + 1}  ${TAG[c.id] ?? c.id.toUpperCase()}`));
-      set.group.add(board.group);
+      set.data.group.add(board.group);
       set.lamp = {p:AT.clone().add({x:-.16, y:.36, z:.27}), power:.4, distance:1.3};
       film.cam(EYE, LOOK, FOV);
       desk = true;

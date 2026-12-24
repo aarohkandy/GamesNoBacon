@@ -27,7 +27,7 @@ export function create(ctx) {
   const who = LOST.map(p => ({ ...p, id: ctx.spawn('frightened', p.x, p.z, { look: p.look }), home: false, drawn: false, lost: 0 }))
   const hands = { left: { v: 0, aim: null, on: null, until: 0 }, right: { v: 0, aim: null, on: null, until: 0 } }
   let t = 0, idle = 0, shy = 0, brought = 0, alone = false, over = 0, sent = 0, warned = false
-  /** @type {{ id: any, p: any, t: number, speed: number }[]} */
+  /** @type {{ id: any, p: any, t: number, speed: number, face: number }[]} */
   let men = []
   // Candle jars set down beside the three ways in: they walk to you between them.
   const jars = []
@@ -150,7 +150,7 @@ export function create(ctx) {
         const after = [...play.waiting].sort((a, b) => +(a === hands.left.on || a === hands.right.on) - +(b === hands.left.on || b === hands.right.on)).slice(0, many)
         men = after.map(p => {
           const [x, z] = FROM[who.indexOf(p)]
-          return { id: ctx.spawn('prybar', x, z, { now: true }), p, t: 0, speed: PACE[sent] / (ctx.camera ? 1.25 : 1) }
+          return { id: ctx.spawn('prybar', x, z, { now: true }), p, t: 0, speed: PACE[sent] / (ctx.camera ? 1.25 : 1), face: sent ? 0 : 2 }
         })
         if (!sent++ && men.length) ctx.say({ who: 'Iri', text: "Crowbars. Don't hurt them. Just make them look away." })
       }
@@ -163,7 +163,9 @@ export function create(ctx) {
         man.t += dt
         if (!o || man.p.home || man.p.lost || alone) ctx.crew.ember?.(man.id)
         // (barely moving at first: a man who is not led anywhere would come for you instead)
-        else if (Math.hypot(o.x - m.x, o.z - m.z) > 1) ctx.crew.lure(man.id, o.x, o.z, man.t < STANDS ? .05 : man.speed)
+        // the first one you meet stands a moment turned to you, where you see his face
+        else if (man.t < man.face) ctx.crew.lure(man.id, ctx.pose.x, ctx.pose.z, .01)
+        else if (Math.hypot(o.x - m.x, o.z - m.z) > 1) ctx.crew.lure(man.id, o.x, o.z, man.t < man.face + STANDS ? .05 : man.speed)
         else {
           lose(man.p)
           ctx.crew.ember?.(man.id)

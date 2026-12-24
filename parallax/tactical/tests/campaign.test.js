@@ -506,7 +506,7 @@ test('the mouse speaks the camera events', () => {
   let frame = step(900)
   // held, it is the open palm: the shot leaves while the button is down, and letting go adds nothing
   assert.deepEqual(frame.events.map(e => e.type + ':' + (e.tier || '')), ['close:', 'burst:lance'])
-  assert.ok(frame.light.right.charge > .89 && frame.light.right.open === 0)
+  assert.ok(frame.light.right.charge > .89 && frame.light.right.open === 1)
   assert.ok(Math.abs(frame.events[1].aim.yaw) < 1e-6 && Math.abs(frame.events[1].aim.pitch) < 1e-6)
   send('mouseup', { button: 0 })
   assert.deepEqual(step(16).events, [])

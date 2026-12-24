@@ -124,9 +124,8 @@ export function createIntro({ crew, say, warm = false }) {
           if (stuck > GHOST) ghost = beat.need
         }
         if (stuck > STUCK) offerMouse = true
-        // A prompt leaves as soon as the hand has answered it.
-        if (beat.id === 'prybars' && ctx.events.some(e => e.type === 'burst')) told.used = true
-        done = hit || !!told.used || (beat.need === 'palm' && ready > 0)
+        // A prompt leaves when what it asks is done. Nothing passes by itself, so it stays while a crowbar is still up.
+        done = hit || (beat.need === 'palm' && ready > 0)
         if (beat.need && hit) did.add(beat.id)
         // Once done, a beat with a need holds only a breath, not its whole minimum.
         if (hit) spoke += dt

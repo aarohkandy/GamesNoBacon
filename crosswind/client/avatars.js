@@ -3,6 +3,7 @@ import { createFlash } from './taggers.js';
 import { dressWorker, rain } from './worker-kit.js';
 import { nearLamps } from './lamp-grid.js';
 import { clearPath } from '../shared/physics.js';
+import * as rules from '../shared/night-rules.js';
 
 // Players are the shared cast (kit/people): strikers against company men. The kit acts
 // (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
@@ -11,6 +12,8 @@ export const layers = { near: 1, mirror: 2, shadow: 3 };
 const farRange = 18;
 // Strikers are dockers and tram men in work clothes; the Company watch wear long coats. A side
 // is not a team letter: on a hold night the player, a striker, spawns as team b.
+// The boy in the balloon's basket (rider(), below): nobody else in the game has this face.
+const RIDER = 'teo';
 const cast = { strikers: ['striker_1', 'striker_2', 'townsfolk_5', 'crew_2'], company: [1, 2, 3, 4].map(i => 'company_' + i) };
 /** 'strikers' or 'company' from either spelling; without one, the old rule by team letter. */
 export const sideOf = (team, side) => side ? (String(side).toLowerCase() === 'company' ? 'company' : 'strikers') : team === 'b' ? 'company' : 'strikers';
@@ -48,7 +51,9 @@ export function loadHumans({ headless = typeof window === 'undefined', renderer 
     const fetch = globalThis.fetch;
     globalThis.fetch = retrying(fetch, module.assetBase());
     try {
-      await Promise.all(/** @type {const} */ (['near', 'far']).map(lod => module.preload(names, { lod })));
+      await Promise.all([...(/** @type {const} */ (['near', 'far'])).map(lod => module.preload(names, { lod })),
+        // Close up, and seen face on: the finest of him, with live eyes and brows.
+        /** @type {any} */ (rules).BOY !== false && module.preload([RIDER], { lod: 'hero' })]);
     } finally {
       globalThis.fetch = fetch;
     }
@@ -130,6 +135,8 @@ const holds = {
 // and only moved and dimmed after.
 const lanterns = new Set(), lamped = new WeakSet();
 const LAMP = 1.4;
+// What every man on his feet looks up at, while `on`: the boy going up (nights/Wednesday.js).
+export const skyward = { on: false, at: new THREE.Vector3() };
 // Where the player's own eye is, so that a mate waiting beside him can look round at him.
 const viewer = new THREE.Vector3(1e9, 0, 0);
 // The pools are one draw for all of them: a disc, bright in the middle and nothing at its edge.
@@ -504,7 +511,7 @@ export function standing(side, pose = 'parapet', { variant = 0, rail = 1.05 } = 
 }
 
 /**
- * The young soldier in the balloon's basket (nights/Wednesday.js): a watchman bare-headed, no game logic.
+ * The young soldier in the balloon's basket (nights/Wednesday.js), bare-headed, no game logic.
  * The group's origin is the basket floor under him and he faces +z; `rim` is the top of the basket's edge
  * and `front` how far before him it lies. Make it after loadHumans(). `update(dt, state)`:
  * stand 0 (crouched under the rim) or 1, look (world point), grab (hands on the rim), open (right hand
@@ -516,11 +523,19 @@ export function rider({ rim = 1, front = .5 } = {}) {
   group.name = 'Balloon boy';
   turned.rotation.y = Math.PI;   // the kit's body faces -z
   group.add(turned);
-  const body = createBody('company', 3), { near } = body;
+  const near = kit.createPerson(RIDER, { lod: 'hero' }), body = { near };
+  near.root.updateMatrixWorld(true);
+  near.root.scale.setScalar(1.52 / near.bones['Bip01 Head'].getWorldPosition(new THREE.Vector3()).y);
+  near.root.rotation.y = Math.PI;
   turned.add(near.root);
-  // Nothing of the watch's kit (from below its white gauntlets read as cups), and nothing on his head.
-  for (const mesh of near.root.children.filter(c => c.name === 'worker-kit')) mesh.removeFromParent();
-  for (const mesh of near.meshes) if (['cap', 'knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
+  for (const mesh of near.meshes) {
+    const material = /** @type {any} */ (mesh.material);
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    // Army drab on whatever he wears, and dry cloth and skin: the one hard shine makes a doll of him.
+    if (material.name === 'body') { material.color.setRGB(.66, .62, .4); material.roughness = 1.2; material.specularIntensity = 0.2; material.envMapIntensity = 0.6; }
+    if (material.name === 'head') { material.roughness = 1.1; material.specularIntensity = 0.4; }
+  }
   turned.traverse(object => object.layers.enable(0));
   near.act('idle');
   const target = curl => ({ position: new THREE.Vector3(), along: new THREE.Vector3(), palm: new THREE.Vector3(), curl });
@@ -530,7 +545,7 @@ export function rider({ rim = 1, front = .5 } = {}) {
   let risen = 0, felt = 0;
   // [position], fingers, palm, curl: all in the group's space.
   const RIM = { right: [[-.27, rim + .02, front], [.1, -.35, 1], [0, -1, -.35], .75], left: [[.27, rim + .02, front], [-.1, -.35, 1], [0, -1, -.35], .75] };
-  const OPEN = [[-.34, rim + .55, front + .03], [-.08, 1, .08], [0, 0, 1], .04];
+  const OPEN = [[-.45, rim + .62, front + .08], [-.08, 1, .08], [0, 0, 1], .04];
   const HOLD = [[.4, rim + .34, front + .3], [-.1, 0, 1], [-1, 0, 0], .8];
   function hand(name, spec, dt) {
     if (!spec) {
@@ -596,6 +611,7 @@ export function createAthlete(team, createTagger, side) {
   const along = [new THREE.Vector3(), new THREE.Vector3()], palm = [new THREE.Vector3(), new THREE.Vector3()];
   Object.assign(hand, { along: along[0], palm: palm[0], curl: 0.55 });
   Object.assign(other, { along: along[1], palm: palm[1], curl: 0.75 });
+  let aloft = 0;
   const muzzle = new THREE.Vector3(0, 0, -1);
   // Where his eyes are: on the road going home, on the wire while planting, or wherever he likes.
   let watching = '', knelt = false;
@@ -932,12 +948,16 @@ export function createAthlete(team, createTagger, side) {
       sight.position.y += state.crouch ? 1.02 : 1.55;
       // No aim before the round: the kit then carries the gun low across the body.
       if (held) near.aim(lowered ? null : sight);
-      const eyes = leaving ? 'road' : kneeling ? 'wire' : habit >= 0 ? 'wait' : '';
+      // Not all in one instant: each takes his own moment to hear it.
+      aloft = skyward.on && !(fireAge < 1) ? aloft + step : 0;
+      const eyes = leaving ? 'road' : kneeling ? 'wire' : aloft > (rhythm % 1) * 0.9 ? 'sky' : habit >= 0 ? 'wait' : '';
+      if (eyes === 'sky' && held) near.aim(null);
       if (eyes !== watching) {
         near.look(eyes ? gaze : null, 0.95);
         watching = eyes;
       }
-      if (eyes) gazeAt(eyes, habit, beat, time, yaw);
+      if (eyes === 'sky') gaze.position.copy(skyward.at);
+      else if (eyes) gazeAt(eyes, habit, beat, time, yaw);
       const reload = state.reload > 0;
       if (reload && !reloading && held) near.reload();
       reloading = reload;

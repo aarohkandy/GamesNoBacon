@@ -189,7 +189,7 @@ vec2 onHouse(vec3 p){ return vec2((p.z - ${Z0.toFixed(1)})/${(Z1 - Z0).toFixed(1
 // each lean their own way and so catch the candle differently. px is a pixel in metres, so a crack never thins away.
 // Returns how open it is here; line is the light on the cracks, facet the lean of this shard.
 float broken(vec2 p, float seed, float age, float px, out float line, out float facet){
-  vec2 c = vec2(.37, .57) + (vec2(hash(vec2(seed, 1.)), hash(vec2(seed, 2.))) - .5)*vec2(.2, .34);
+  vec2 c = vec2(.37, .55) + (vec2(hash(vec2(seed, 1.)), hash(vec2(seed, 2.))) - .5)*vec2(.34, .5);
   vec2 d = (p - c)*vec2(1.2, .92);
   float r = length(d), turn = atan(d.y, d.x)/6.2832 + .5;
   float count = 7. + floor(hash(vec2(seed, 3.))*5.);
@@ -197,7 +197,9 @@ float broken(vec2 p, float seed, float age, float px, out float line, out float 
   float u = a*count, k = mod(floor(u), count), t = fract(u);
   float r0 = .27 + .27*hash(vec2(k, seed)), r1 = .27 + .27*hash(vec2(mod(k + 1., count), seed));
   float m = .25 + .5*hash(vec2(k, seed + 5.)), rm = (r0 + r1)*.5*(.45 + .95*hash(vec2(k, seed + 9.)));
-  float open = (t < m ? mix(r0, rm, t/m) : mix(rm, r1, (t - m)/(1. - m)))*min(1., age*9.);
+  // one side of it gave way further than the other
+  float side_ = (.72 + .38*hash(vec2(seed, 4.)))*(1. + .34*sin(turn*6.2832 + seed*5.));
+  float open = (t < m ? mix(r0, rm, t/m) : mix(rm, r1, (t - m)/(1. - m)))*side_*min(1., age*9.);
   float ray = min(t, 1. - t)*6.2832*r/count;
   float chord = (max(r0, r1) + .04 + .14*hash(vec2(k, seed + 13.)))*cos(3.1416/count)/cos((t - .5)*6.2832/count);
   float far = chord + .1 + .13*hash(vec2(k, seed + 17.));
@@ -209,7 +211,7 @@ float broken(vec2 p, float seed, float age, float px, out float line, out float 
   float thin = clamp(.014/px, .6, 1.);
   line = (1. - smoothstep(px*.25, px*1.05, near_))*(.3 + .9*glint*glint)*(1. - .35*smoothstep(.35, .7, r))*thin;
   // the broken edge itself catches in places only: no line goes all the way round
-  line += (1. - smoothstep(px*.25, px*1.1, abs(r - open)))*smoothstep(.35, .75, noise(vec2(turn*26., seed)))*1.2;
+  line += (1. - smoothstep(px*.25, px*1.1, abs(r - open)))*smoothstep(.55, .85, noise(vec2(turn*9., seed)))*.8;
   line *= step(r, age*4.);
   return 1. - smoothstep(open - px*.7, open + px*.7, r);
 }
@@ -319,8 +321,8 @@ void main(){
       vec3 shard = colour*(.2 + 1.3*facet*facet) + vec3(.07, .17, .14)*smoothstep(.75, 1., facet)*light;
       vec3 inside = vec3(.0006, .0018, .0016) + fire*.1;
       colour = mix(shard, inside, open);
-      colour += vec3(.55, 1., .85)*line*(.3 + .5*min(light, 1.4))*(1. - .8*open);
-      colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line);
+      colour += vec3(.55, 1., .85)*line*(.3 + .5*min(light, 1.4))*(1. - open);
+      colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line*(1. - open));
       solid = mix(solid, .96, max(open, min(line, 1.)));
     }
   }
@@ -423,7 +425,7 @@ function orchids(T, rand) {
       const a = rand()*6.3, b = Math.acos(2*rand() - 1), r = radius*Math.cbrt(rand())*k
       return [c[0] + Math.sin(b)*Math.cos(a)*r + back, c[1] + Math.cos(b)*r*.75, c[2] + Math.sin(b)*Math.sin(a)*r]
     }
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < Math.round(count*1.35); i++) {
       const p = near(1), own = .8 + rand()*.35, size = .7 + rand()*.6
       blooms.push({ at: p, delay: delay + rand()*.35, colour: lit(p, TONES[tone]).map(v => v*own), size: [size, size, size], quat: turned(p, 1.7, rand()*1.2 - .6) })
     }
@@ -517,7 +519,7 @@ function orchids(T, rand) {
     grow(T, 'orchid vines', vine, new T.CylinderGeometry(.008, .008, 1, 4, 1, true).rotateX(Math.PI/2)),
     grow(T, 'orchid leaves', leaves, leaf),
     grow(T, 'orchid blooms', blooms, flower),
-    glints(T, 'orchid lanterns', lanterns.map(l => ({ at: l.at, scale: l.scale, delay: l.delay, colour: [1.2, .48, .13] })), { shape: paper }),
+    glints(T, 'orchid lanterns', lanterns.map(l => ({ at: l.at, scale: l.scale, delay: l.delay, colour: [1.05, .34, .07] })), { shape: paper }),
   ]
   // and their light lying on the fronts, the bridge and the wet setts
   for (const [at, turn, size] of [

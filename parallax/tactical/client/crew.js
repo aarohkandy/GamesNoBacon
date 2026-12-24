@@ -426,7 +426,7 @@ export function createCrew(scene, flash) {
     else if (m.act === 'watch') {
       // The lamp up, the head going from side to side, whatever else they carry held as ever.
       const carry = poses.carry, scan = Math.sin(clock * (.6 + h * .4) + h * 20)
-      want = { ...carry, armL: m.kind === 'thrower' ? [[.2, -.98, .06], [.1, -.85, .45]] : carry.armL, spine: [scan * .08, 1, .03], head: [scan * .55, .93, .22] }
+      want = { ...carry, armL: m.kind === 'thrower' ? [[.2, -.98, .06], [.1, -.85, .45]] : carry.armL, spine: [scan * .08, 1, .03], head: [scan * .45, .93, .22] }
       rate = 6
     }
     else if (m.act) { want = busy(m.act, clock, h); rate = 6; if (want.way) pose.way = want.way }

@@ -284,7 +284,7 @@ export default async function market(kit) {
   fill.uSky.value.copy(night);
   for (const m of /** @type {any[]} */ (group.children)) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
 
-  const people = await crowd(kit, group, models, street).catch(error => (console.warn('Afterlight market crowd missing', error), null));
+  const people = await crowd(kit, group, street).catch(error => (console.warn('Afterlight market crowd missing', error), null));
 
   // the story's signs, papers, props and walk-ons; before the pools so the lamps reach them too
   const stage = createStage(kit, group);
@@ -567,8 +567,8 @@ function wall(batch, r, [x, y, z], turn, width, height, material, tint, share = 
 
 // ---------- the crowd ----------
 // Townsfolk from the shared cast, each with their own coat, head, load and business (crowd.js, crowd-plan.js).
-async function crowd(kit, group, models, street) {
-  const people = await marketCrowd(kit, group, models, street);
+async function crowd(kit, group, street) {
+  const people = await marketCrowd(kit, group, street);
   // the boy on the slip who takes the line, in a pale apron
   const apron = new T.Mesh(kit.own(new T.PlaneGeometry(.26, .52)), kit.materials.cloth);
   apron.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(apron.geometry.attributes.position.count * 3).fill(.6), 3));

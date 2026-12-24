@@ -738,6 +738,7 @@ function remember(shots, done) {
 // between them, Mara seeing it. A press goes to the next picture.
 function mourn(done, failed) {
   const who = lossFor(game.node, game.state.flags, stagings[game.node.id].teoAlive);
+  if (!who) { failed(); return; } // everybody lived: the end as it was
   // a skipped "what you kept" still has its next face waiting: it would take the picture back
   clearTimeout(keptTimer);
   voice.stop();

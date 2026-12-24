@@ -194,7 +194,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   let darkened = [], saidDark = false, asked = null, lit3 = [], waking = null, dying = null, losses = 0, absent = new Set(), ended = 0, snapped = false, held3 = 0
   const shove = { x: 0, z: 0 }
   // The hands this frame, for the acts that change once a fist is full; the acts already pointed at once.
-  let hands = null, pressed = false, marking = '', fresh = false
+  let hands = null, marking = '', fresh = false
   const met = new Set()
   // South Quay's ferry road (ferry.js), while it is up.
   let ferry = null
@@ -553,7 +553,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     beacon?.position.set(centre.x, want.verb === 'far' ? FAR_HIGH : .6, centre.z)
     phase = 'deed'
     clock = 0
-    if (want.line) say(want.line)
+    // (the ferry lamp's line was said on the way there: a voice still talking when the palm goes up would be cut off)
+    if (want.line && !ferry) say(want.line)
   }
   function deedLamp(at, far) {
     const { lamp, glass } = lantern(at.x, far ? FAR_HIGH + .3 : .34, at.z, far ? 2.2 : 1.6, far ? .9 : .2)
@@ -595,6 +596,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     guide = null
     const pia = meet('Pia', ahead(2.6))
     if (pia) cast.push(Object.assign(pia, { name: 'Pia' }))
+    if (place.deed.line) say(place.deed.line)
   }
   // Pia goes ahead to stand at the side of the road.
   function leadOn(dt) {
@@ -1136,7 +1138,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   // The first one you meet stands 5 m off, where his face shows against the light: [x, z, seconds he stands there,
   // turned to you, about as long as the walk he was spared]. Not in places.js: lamps and walls are built from that.
-  const CLOSE = { 'south-quay:0': [-.57, 17.11, 4.4], 'needle-lane:0': [-5.1, 11.93, 1.9] }
+  const CLOSE = { 'south-quay:0': [-.5, 17.3, 4.6], 'needle-lane:0': [-5.6, 12.87, 2] }
 
   // Later places come out of the dark nearer to you. Lamp throwers and the sheet keep their ground.
   function closer(from, type, x, z) {
@@ -1241,9 +1243,6 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function update(dt, now) {
     const { events, light } = source.update(dt, now)
     hands = light
-    // A button really down: the lesson hands the mouse a fist already lit, and there is nothing to let go of then.
-    for (const e of events) if (e.type === 'close') pressed = true
-      else if (e.type === 'burst') pressed = false
     if (done) return { pose, light, dim: 1, card, waiting: false, speed: 0 }
     if (phase === 'lamp') return lampFrame(dt, events, light)
     const waiting = camera && light.lostMs > LOST_MS && (phase === 'play' ? !playing.restful : (phase === 'fight' || phase === 'intro') && count(crew.alive()) > 0)

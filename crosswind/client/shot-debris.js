@@ -13,7 +13,7 @@ function brass() {
 /** onLand({x, y, z, speed, surface}) is called for a shell the first two times it strikes. */
 export function createDebris(root, onLand) {
   const shellMesh = new THREE.InstancedMesh(brass(),
-    new THREE.MeshStandardMaterial({ color: 0xd2a44c, metalness: .75, roughness: .32, emissive: 0x3a2806, side: THREE.DoubleSide }), SHELLS)
+    new THREE.MeshStandardMaterial({ color: 0xe0b256, metalness: .7, roughness: .28, emissive: 0x5a3f0c, side: THREE.DoubleSide }), SHELLS)
   const chipMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1),
     new THREE.MeshLambertMaterial({ color: 0xffffff }), CHIPS)
   shellMesh.name = 'Spent brass'
@@ -49,7 +49,7 @@ export function createDebris(root, onLand) {
   function shell(position, velocity, floor = 0, long = 1) {
     const s = shells[nextShell++ % SHELLS]
     launch(s, position, velocity, floor, SHELL_LIFE + Math.random())
-    s.size.set(.0068, .03 * long, .0068)
+    s.size.set(.0064, .03 * long, .0064)
   }
 
   function chip(position, velocity, color, size, long = 1) {
@@ -66,8 +66,9 @@ export function createDebris(root, onLand) {
     item.r.x += item.w.x * dt
     item.r.y += item.w.y * dt
     item.r.z += item.w.z * dt
+    // The setts stand a little proud of the flat ground: a case lies on them, not between them.
     const half = shellLike ? item.size.x : item.size.y * .6
-    const floor = Math.max(item.floor, floorHeight(item.p.x, item.p.z)) + half
+    const floor = Math.max(item.floor, floorHeight(item.p.x, item.p.z)) + half + .012
     if (item.p.y > floor || item.v.y > 0) return
     item.p.y = floor
     const speed = -item.v.y

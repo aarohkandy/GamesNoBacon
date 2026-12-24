@@ -91,7 +91,8 @@ export function create(ctx) {
         }
         else if (what === 'bar') {
           const [x, z] = WALKERS[which]
-          walkers.push({ id: ctx.spawn('prybar', x, z, { now: true }), from: which })
+          // the first one goes for the far-left lantern: that way brings him to 5 m, facing you
+          walkers.push({ id: ctx.spawn('prybar', x, z, { now: true }), from: which, to: met.bar ? null : lanterns[0] })
           speak('bar', "Crowbars. Don't hurt them. Just make them look away.")
         } else sling(which, what === 'both')
       }
@@ -135,7 +136,7 @@ export function create(ctx) {
       for (const w of walkers) {
         const m = find(w.id)
         if (!up(m)) continue
-        const l = lit().sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]
+        const l = w.to && !w.to.out ? w.to : lit().sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]
         if (!l || done) { crew.ember?.(w.id); continue }
         if (Math.hypot(l.x - m.x, l.z - m.z) > 1) crew.lure(w.id, l.x, l.z, .8)
         else {

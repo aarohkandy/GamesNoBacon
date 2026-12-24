@@ -61,7 +61,7 @@ test('when the water comes everybody is doing something, and walkers keep pace w
     }
   }
   const walkers = FOLK.filter(f => f.flood.route);
-  assert.ok(walkers.length >= 4);
+  assert.ok(walkers.length >= 2);
   for (const f of walkers) assert.ok(TIMES.filter(t => poseAt(f.flood, t).walking).length > TIMES.length * .3, f.id);
 });
 

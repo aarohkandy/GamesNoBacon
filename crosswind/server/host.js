@@ -56,7 +56,7 @@ const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
 const bool = v => typeof v === 'boolean'
 const limits = {
   // A campaign night's own rules.
-  lastTram: bool, escort: bool, lamps: bool, surrender: bool, short: bool, lean: bool,
+  lastTram: bool, escort: bool, lamps: bool, surrender: bool, short: bool, lean: bool, lone: bool, purse: n => whole(n, 0, 4500),
   rule: v => DEEDS.includes(v),
   mate: v => typeof v === 'string' && /^[\p{L} .'-]{1,18}$/u.test(v),
   site: v => v === 'A' || v === 'B', horn: n => whole(n, 0, 120), fund: n => whole(n, 0, 12000),

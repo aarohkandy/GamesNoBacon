@@ -73,7 +73,8 @@ const guardGlsl = `
       return edge * edge * smoothstep(-0.3, 0.55, -dot(l, v)) * saturate(dot(n, l) + 0.6) * ${(RIM / Math.PI).toFixed(3)};
     }
     void RE_Direct_Guard(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
-      RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      // whatever lights him already (the people kit's skin has its own)
+      RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
       reflectedLight.directDiffuse += directLight.color * guardRim(geometryNormal, directLight.direction, geometryViewDir);
     }
     #undef RE_Direct
@@ -100,7 +101,8 @@ export function weathered(material, lamplit = false) {
         diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? creased + `
         roughnessFactor = mix(roughnessFactor, 0.28, vLit.z);
         metalnessFactor = mix(metalnessFactor, 0.85, vLit.z);` : ''))
-    fragment = fragment.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + guardGlsl)
+    // before main: the people kit has already written the lighting chunk out in full
+    fragment = fragment.replace('void main() {', guardGlsl + '\nvoid main() {')
     if (!lamplit) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nattribute float pale;\nvarying float vPale;\n#endif')
@@ -758,9 +760,19 @@ function watchKit(person, bones, look) {
   // Two cross-belts from the shoulders to the belt, the same from behind: a white X on a dark man.
   const nearest = closest(body)
   for (const from of [1, -1]) for (const { side, path } of crossing(person, body, [], from)) {
-    // the one stands a little proud of the other where they cross
-    if (from > 0) for (const p of path) p.z += side * 0.004
-    kit.push(piece(ribbon(path.filter(p => p.y > waist), 0.082, V(0, 0, side)), WHITE, nearest, bright))
+    // Laid on in three threads, each on the coat where it runs: a flat strap this broad sank into
+    // the chest and showed as four white patches. One belt stands a little proud of the other.
+    const high = path.filter(p => p.y > waist), out = V(0, 0, side)
+    const rows = high.map((p, i) => {
+      const across = V().crossVectors(high[Math.min(i + 1, high.length - 1)].clone().sub(high[Math.max(i - 1, 0)]).setZ(0), out).normalize()
+      return [-1, 0, 1].map(k => {
+        const q = p.clone().addScaledVector(across, k * 0.038)
+        if (i) q.z = onSkin(body, [], q.x, q.y, side).z
+        q.z += side * (from > 0 ? 0.012 : 0.008)
+        return q
+      })
+    })
+    kit.push(piece(sheet(rows), WHITE, nearest, bright))
   }
   // White gauntlets to half way up the forearm, and the company's own band on the left arm.
   for (const hand of ['L', 'R']) {

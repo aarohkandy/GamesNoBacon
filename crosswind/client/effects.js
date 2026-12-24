@@ -92,9 +92,10 @@ function createBatch(root) {
         } else if (kind < 2.5) {
           c.a *= 1. - smoothstep(0., 1., d);
         } else if (kind > 3.5) {
-          float n = .65 * noise(v * 2.6 + seed) + .35 * noise(v * 6.5 + seed * 1.7);
-          c.a *= (1. - smoothstep(.3, 1., d + (n - .5) * .9)) * min(1., .25 + 1.3 * n);
-          c.rgb *= .72 + .56 * n;
+          // Torn and grainy, never a ball: the edge goes in and out and there are holes in it.
+          float n = .5 * noise(v * 2.7 + seed) + .3 * noise(v * 6.1 + seed * 1.7) + .2 * noise(v * 14. + seed * .6);
+          c.a *= (1. - smoothstep(.2, 1., d + (n - .5) * 1.5)) * clamp(n * 2.3 - .45, 0., 1.);
+          c.rgb *= .6 + .8 * n;
         } else {
           float angle = atan(v.y, v.x);
           float rim = .52 + .09 * sin(angle * 6.) + .09 * cos(angle * 11.) + .045 * sin(angle * 17.);
@@ -142,24 +143,27 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
 // Wool dust and road dirt knocked off a coat: a shade lighter than the coat, never a white cloud.
-const CLOTH = new THREE.Color(0.15, 0.125, 0.1)
+const CLOTH = new THREE.Color(0.22, 0.175, 0.135)
 const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
-const SNAP = new THREE.Color(0.55, 0.47, 0.38)
+const SNAP = new THREE.Color(0.85, 0.72, 0.56)
 const FLASH = new THREE.Color(3.2, 1.9, 0.75)
-const THREAD = new THREE.Color(0.07, 0.055, 0.045)
+const THREAD = new THREE.Color(0.1, 0.08, 0.065)
 const colour = (r, g, b) => new THREE.Color(r, g, b)
 
 // What each thing gives up to a bullet. dust: the cloud. rim and core: the mark left.
 // chips: [how many, colour, size, long]. sparks: hot streaks. rise: how high the dust goes.
 const MATTER = {
-  brick: { dust: colour(.23, .115, .07), rim: colour(.27, .135, .085), chips: [9, colour(.42, .15, .08), .016, 1], sparks: 2, puffs: 6, big: .3, rise: .35 },
-  stone: { dust: colour(.2, .19, .17), rim: colour(.24, .23, .2), chips: [8, colour(.36, .34, .31), .015, 1], sparks: 4, puffs: 5, big: .27, rise: .3 },
-  wood: { dust: colour(.19, .12, .06), rim: colour(.42, .27, .12), chips: [10, colour(.66, .44, .2), .011, 4], sparks: 0, puffs: 4, big: .2, rise: .25 },
-  metal: { dust: colour(.13, .13, .14), rim: colour(.4, .42, .45), chips: [0], sparks: 18, puffs: 2, big: .14, rise: .3 },
-  snow: { dust: colour(.62, .68, .8), core: colour(.2, .25, .36), chips: [7, colour(.85, .89, .96), .017, 1], sparks: 0, puffs: 7, big: .36, rise: .8 },
-  water: { dust: colour(.4, .47, .58), chips: [0], sparks: 0, puffs: 3, big: .22, rise: .5 }
+  brick: { dust: colour(.23, .105, .058), rim: colour(.34, .17, .11), chips: [10, colour(.6, .23, .12), .024, 1], sparks: 2, puffs: 7, big: .34, rise: .35 },
+  stone: { dust: colour(.15, .132, .108), rim: colour(.3, .29, .26), chips: [9, colour(.5, .47, .42), .022, 1], sparks: 4, puffs: 6, big: .27, rise: .3 },
+  wood: { dust: colour(.19, .115, .052), rim: colour(.52, .34, .16), chips: [12, colour(.85, .6, .3), .015, 4], sparks: 0, puffs: 5, big: .26, rise: .25 },
+  metal: { dust: colour(.11, .11, .12), rim: colour(.48, .5, .54), chips: [0], sparks: 20, puffs: 2, big: .18, rise: .3 },
+  snow: { dust: colour(.55, .62, .76), core: colour(.2, .25, .36), chips: [8, colour(.9, .93, .99), .022, 1], sparks: 0, puffs: 8, big: .38, rise: .8 },
+  water: { dust: colour(.3, .36, .45), chips: [0], sparks: 0, puffs: 3, big: .24, rise: .5 }
 }
+// The city's fronts, carts and barricades stand proud of the solid a round stops on. What flies is
+// drawn this far back along the round's own path: the same spot to whoever fired it, and in sight.
+const PROUD = .2
 
 function createTags(root) {
   const batch = createBatch(root)
@@ -213,14 +217,16 @@ function createTags(root) {
     })
     if (shots.length > 80) shots.shift()
   }
-  // The case leaves the breech to the right and a little up. The bolt rifle's waits for the bolt.
+  // The case leaves the breech to the right and a little up. My own starts where the case in the
+  // hands' picture stops (weapon-view.js), and the bolt rifle's waits for the bolt.
   function eject(event, dir, side, up, firstPerson) {
     const at = new THREE.Vector3(event.x, event.y, event.z)
-      .addScaledVector(dir, firstPerson ? .46 : .3).addScaledVector(side, firstPerson ? .15 : .12).addScaledVector(up, firstPerson ? -.13 : -.22)
-    const velocity = side.clone().multiplyScalar(1.3 + Math.random() * .9)
-      .addScaledVector(up, 1.5 + Math.random() * .8).addScaledVector(dir, Math.random() * .7 - .45)
+      .addScaledVector(dir, firstPerson ? .5 : .3).addScaledVector(side, firstPerson ? .28 : .12).addScaledVector(up, firstPerson ? -.08 : -.22)
+    const velocity = side.clone().multiplyScalar((firstPerson ? .9 : 1.3) + Math.random() * .8)
+      .addScaledVector(up, (firstPerson ? .6 : 1.5) + Math.random() * .8).addScaledVector(dir, Math.random() * .7 - .45)
     const long = event.gun === 'pulse' ? .72 : event.gun === 'prism' ? 1.5 : 1
-    pending.push({ wait: event.gun === 'prism' ? .4 : .02, at, velocity, long, floor: event.y - 1.6 })
+    const wait = (firstPerson ? .14 : .02) + (event.gun === 'prism' ? .38 : 0)
+    pending.push({ wait, at, velocity, long, floor: event.y - 1.6 })
   }
   function puff(start, velocity, color, size, life, alpha, drag = 5) {
     particles.push({ start, velocity, color, size, life, alpha, drag, age: 0, puff: Math.random() * 40 })
@@ -245,38 +251,40 @@ function createTags(root) {
       marks.push({ start, normal, color: stuff.rim ?? stuff.core ?? HOLE, size, age: 0 })
       if (marks.length > 120) marks.shift()
     }
+    const front = start.clone().addScaledVector(s.dir, -Math.min(PROUD, s.src.distanceTo(s.dest) / 3))
+    if (met.normal.y > .5) front.y = Math.max(front.y, start.y)
     // The strike itself: one hard spot, gone at once.
-    particles.push({ start: start.clone().addScaledVector(normal, .03), velocity: new THREE.Vector3(), flash: true,
-      color: met.material === 'metal' || met.material === 'stone' ? FLASH : SNAP, age: 0, life: .05, size: met.material === 'metal' ? .16 : .1 })
+    particles.push({ start: front.clone().addScaledVector(normal, .03), velocity: new THREE.Vector3(), flash: true,
+      color: met.material === 'metal' || met.material === 'stone' ? FLASH : SNAP, age: 0, life: .06, size: met.material === 'metal' ? .24 : .15 })
     // Out along the face, and a little on the way the round bounces.
     const off = s.dir.clone().reflect(normal)
     for (let i = 0; i < stuff.puffs; i++) {
       // The first few jet straight out, the rest roll along the wall and hang.
       const jet = i < 2
-      const velocity = spread().multiplyScalar(jet ? .35 : .9).addScaledVector(normal, jet ? 2.6 - i : .7).addScaledVector(off, .4)
+      const velocity = spread().multiplyScalar(jet ? .45 : 1.7).addScaledVector(normal, jet ? 2.8 - i * 1.1 : 1).addScaledVector(off, .5)
       velocity.y += stuff.rise * (jet ? 1 : 1.6)
-      puff(start, velocity, stuff.dust, stuff.big * (jet ? .55 : .75 + Math.random() * .4), jet ? .4 : .8 + Math.random() * .7,
-        jet ? .9 : .5)
+      puff(front, velocity, stuff.dust, stuff.big * (jet ? .7 : .6 + Math.random() * .5), jet ? .4 : .7 + Math.random() * .7,
+        jet ? 1 : .8)
     }
     const [count, chipColour, size, long] = stuff.chips
     for (let i = 0; i < count; i++) {
       const velocity = spread().multiplyScalar(1.3).addScaledVector(normal, 1.2 + Math.random() * 1.8).addScaledVector(off, .5)
       velocity.y += .8 + Math.random() * 1.6
-      debris.chip(start, velocity, chipColour, size * (.6 + Math.random() * .9), long)
+      debris.chip(front, velocity, chipColour, size * (.6 + Math.random() * .9), long)
     }
     for (let i = 0; i < stuff.sparks; i++) {
       const velocity = spread().addScaledVector(off, 1.1).addScaledVector(normal, .5).multiplyScalar(2 + Math.random() * 4)
-      streak(start, velocity, SPARK, .007 + Math.random() * .007, .14 + Math.random() * .28)
+      streak(front, velocity, SPARK, .007 + Math.random() * .007, .14 + Math.random() * .28)
     }
     // A ricochet off hard things, now and then, drawn long.
     if ((met.material === 'metal' || met.material === 'stone') && Math.random() < .35) {
-      streak(start, off.clone().add(spread().multiplyScalar(.25)).normalize().multiplyScalar(26), SPARK, .006, .14, .8, 2)
+      streak(front, off.clone().add(spread().multiplyScalar(.25)).normalize().multiplyScalar(26), SPARK, .006, .14, .8, 2)
     }
     if (met.material === 'water' || met.material === 'snow') {
       for (let i = 0; i < 12; i++) {
         const velocity = spread().multiplyScalar(.8)
         velocity.y = 1.6 + Math.random() * 2.4
-        streak(start, velocity, stuff.dust, .012, .3 + Math.random() * .25, .8)
+        streak(front, velocity, stuff.dust, .012, .3 + Math.random() * .25, .8)
       }
     }
     if (particles.length > 900) particles.splice(0, particles.length - 900)
@@ -285,21 +293,21 @@ function createTags(root) {
   // the coat, its threads and the rain on it. Small in front, so that his flinch is not hidden.
   function struck(s, start) {
     const back = s.dir.clone().negate()
-    particles.push({ start: start.clone(), velocity: new THREE.Vector3(), flash: true, color: SNAP, age: 0, life: .065, size: s.head ? .17 : .13 })
-    for (let i = 0; i < 4; i++) {
-      puff(start, spread().multiplyScalar(.9).addScaledVector(back, .7), CLOTH, .1, .22 + Math.random() * .15, .8, 7)
+    particles.push({ start: start.clone(), velocity: new THREE.Vector3(), flash: true, color: SNAP, age: 0, life: .075, size: s.head ? .26 : .2 })
+    for (let i = 0; i < 5; i++) {
+      puff(start, spread().multiplyScalar(1.3).addScaledVector(back, .7), CLOTH, .17, .2 + Math.random() * .15, .95, 7)
     }
     const out = s.dest.clone().addScaledVector(s.dir, .2)
     for (let i = 0; i < (s.head ? 8 : 6); i++) {
       const velocity = spread().multiplyScalar(.7).addScaledVector(s.dir, 1 + Math.random() * 2.2)
       velocity.y += .25
-      puff(out, velocity, CLOTH, .17 + Math.random() * .1, .45 + Math.random() * .4, .6)
+      puff(out, velocity, CLOTH, .28 + Math.random() * .14, .5 + Math.random() * .4, .8)
     }
     for (let i = 0; i < (s.head ? 26 : 18); i++) {
       const thread = i % 3 !== 0
       const velocity = spread().multiplyScalar(1.1).addScaledVector(i % 4 ? s.dir : back, 1.2 + Math.random() * 2)
       velocity.y += .9
-      streak(thread ? out : start, velocity, thread ? THREAD : SPRAY, thread ? .008 : .011, .22 + Math.random() * .28, .95)
+      streak(thread ? out : start, velocity, thread ? THREAD : SPRAY, thread ? .012 : .015, .22 + Math.random() * .28, .95)
     }
   }
   function update(dt) {
@@ -334,8 +342,11 @@ function createTags(root) {
         // Thrown out fast and stopped by the air, then it swells and sags.
         a.copy(p.start).addScaledVector(p.velocity, (1 - Math.exp(-p.drag * p.age)) / p.drag)
         a.y -= .09 * p.age * p.age
+        const size = p.size * (.3 + .7 * (1 - Math.exp(-14 * p.age)) + .5 * t)
+        // Held clear of the ground, or the road cuts it off along a ruled line.
+        a.y = Math.max(a.y, floorHeight(a.x, a.z) + size * .7)
         b.set(p.puff, 0, 0)
-        batch.add(a, b, p.size * (.3 + .7 * (1 - Math.exp(-14 * p.age)) + .5 * t), 4, p.color, p.alpha * (1 - t) ** 1.6)
+        batch.add(a, b, size, 4, p.color, p.alpha * (1 - t) ** 1.6)
       } else if (p.flash) {
         batch.add(p.start, p.start, p.size * (1 - .4 * t), 1, p.color, 1 - t * t)
       } else if (p.wisp) {

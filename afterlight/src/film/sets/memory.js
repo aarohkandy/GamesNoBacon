@@ -17,8 +17,9 @@ const PI = Math.PI;
 // paper boat, as the wheel goes. Road, fronts and her window stand this far from where they used to.
 const DEEP = -1.7, SILL = .95, TOWN = [-2.7, 3.62, 6], ROAD = -6.4 + TOWN[1];
 const streetAt = p => DEEP + (SILL - DEEP) * p; // the street water's height
-// its three lamps: x, z, and the height of the bulb, which is where the water puts it out (p .5, .67, .92)
-const LAMPS = [[7.6, -10.6, streetAt(.5)], [2.75, -8.3, streetAt(.67)], [5.9, -9.4, streetAt(.92)]];
+// its three lamps: x, z, and the height of the bulb, which is where the water puts it out (p .5, .67, .92). They go
+// out from the far side of the street in toward her window, and all stand clear of the wheel's rim (acts.js).
+const LAMPS = [[8.05, -9, streetAt(.5)], [7.6, -10.6, streetAt(.67)], [5.9, -9.4, streetAt(.92)]];
 
 export default async function memory(kit) {
   L.commonMaterials(kit);
@@ -138,7 +139,11 @@ export default async function memory(kit) {
   const far = L.createBatch(kit), wall = STREET ? L.createBatch(kit) : far;
   const town = new T.Group();
   if (STREET) town.position.set(TOWN[0], TOWN[1], TOWN[2]);
-  group.add(town);
+  // STREET: everything out there, in one piece. It is this high only for the wheel (calm); before that it lies as
+  // low as it always did, so the hill and its hospital stand over the roofs.
+  const outside = new T.Group();
+  group.add(outside);
+  outside.add(town);
   L.wet(kit.pbr('road', 'cobblestone_floor_08', 2.3, { mean: [.075, .07, .062] }), { time }, null, { puddles: 1 });
   far.add('road', new T.PlaneGeometry(40, 20).rotateX(-PI / 2), { p: [8, -6.4, -15] });
   wall.add('stone', box(40, 4.4, .5), { p: [8, -5.6, -5.6], tint: 0x55605c });
@@ -157,7 +162,7 @@ export default async function memory(kit) {
   const glow = new T.Color(2.6, 1.05, .28), posts = L.createBatch(kit);
   const lamps = !STREET ? [] : LAMPS.map(([x, z, y]) => {
     posts.add('iron', cyl(.05, .09, y - ROAD, 8), { p: [x, (y + ROAD) / 2 - .1, z] });
-    posts.add('iron', new T.ConeGeometry(.3, .18, 12), { p: [x, y + .23, z] });
+    posts.add('iron', cyl(.12, .25, .1, 12), { p: [x, y + .21, z] });
     for (const dx of [-.14, .14]) posts.add('iron', box(.025, .3, .025), { p: [x + dx, y + .02, z] });
     posts.add('iron', box(.34, .05, .1), { p: [x, y - .15, z] });
     const skin = kit.own(new T.MeshBasicMaterial({ color: glow.clone() }));
@@ -165,12 +170,12 @@ export default async function memory(kit) {
     bulb.position.set(x, y, z);
     const light = new T.PointLight(0xffb266, 17, 10, 2);
     light.position.set(x - .1, y + .1, z - .45);
-    group.add(bulb, light);
+    outside.add(bulb, light);
     return { x, y, z, skin, light, died: null, lit: 1 };
   });
   if (STREET) {
     wall.build(group, { shadows: false });
-    posts.build(group, { shadows: false });
+    posts.build(outside, { shadows: false });
     kit.materials.paneLit.color.multiplyScalar(.045); // nobody else is awake: the only warm thing left is hers
     Object.assign(kit.materials.glassDark, { roughness: .5, metalness: .1 }); // no bright points left in their dark panes
   }
@@ -198,8 +203,8 @@ export default async function memory(kit) {
   const hers = home.position.clone().add(town.position);
   // STREET: the black water in it
   const street = STREET ? streetWater(kit, { time, fog, lamps, window: hers }) : null;
-  if (street) group.add(street);
-  const rainLamps = L.lampUniforms(STREET ? lamps.map(l => ({ p: [l.x, l.y, l.z], power: 14 })) : [4, 11, 17].map(x => ({ p: [x, -3.1, -16.4], power: 40 })));
+  if (street) outside.add(street);
+  const rainLamps = L.lampUniforms(STREET ? lamps.map(l => ({ p: [l.x, l.y, l.z], power: 9 })) : [4, 11, 17].map(x => ({ p: [x, -3.1, -16.4], power: 40 })));
   const rainLit = rainLamps.lampCol.value.map(c => c.clone());
   // the hill and the hospital with its red cross
   createCity(kit, group, { waterY: -9, seed: 51, fog: { color: new T.Color(0x0d1620) }, time, ferries: [], smoke: [9, 0], arcs: [[30, -52, 100, 0, 2]] });
@@ -309,6 +314,15 @@ export default async function memory(kit) {
 
   let since = null, held = null, pulled = 0, swing = 0, extra = 0, flooded = null;
   let turned = 0, woken = false; // STREET: how far the water has come, and whether the bell has been answered
+  const anchorY = hers.y;
+  /** STREET: the outside at the wheel's height (0), or lying low as it did before the wheel (-TOWN[1]) */
+  const sink = by => {
+    outside.position.y = by;
+    street.visible = by === 0;
+    const u = street.material.uniforms;
+    u.winPos.value.y = anchorY + by;
+    lamps.forEach((lamp, i) => { u.lampPos.value[i].y = rainLamps.lampPos.value[i].y = lamp.y + by; });
+  };
   /** her window over the street: a night light, and full once the bell wakes it */
   const lightHome = on => {
     const k = STREET ? Math.max(.08, on * 1.45) : on; // STREET: a weak night light, and then the whole room
@@ -325,7 +339,12 @@ export default async function memory(kit) {
     /** STREET: {p: how far the water has come, lamps: how many of the three are out} */
     street: () => STREET ? { p: turned, lamps: LAMPS.filter(l => streetAt(turned) >= l[2] - .02).length } : null,
     /** STREET: a new line of the script; the water is back down before the wheel, and stays where it got to after */
-    calm(line) { if (STREET && line < 4) { turned = 0; woken = false; } },
+    calm(line) {
+      if (!STREET) return;
+      if (line < 4) { turned = 0; woken = false; }
+      sink(line < 3 ? -TOWN[1] : 0);
+      this.anchors.street.p[1] = anchorY + outside.position.y;
+    },
     /** the window lights full, on the water */
     wake() { woken = true; lightHome(1); pulled = 1; },
     light() {}, // nine years ago: its hour never changes
@@ -359,6 +378,11 @@ export default async function memory(kit) {
       bell.rotation.z = .05 * swing * Math.sin(t * 9); // a long rope: a small swing at the top is a big one at the hand
       bell.position.y = 3.55 - .12 * swing;
       if (!street) return;
+      // as the water comes the gate room sinks into the dark, and the eye goes out to the street
+      const dim = 1 - .6 * Math.min(1, turned * 4);
+      gateLight.intensity = 1.6 * dim;
+      spill.intensity = 11 * (.45 + .55 * dim);
+      shaftMaterial.uniforms.strength.value = .13 * dim;
       const y = streetAt(turned);
       street.position.y = y + .012 * Math.sin(t * 1.3);
       lamps.forEach((lamp, i) => {

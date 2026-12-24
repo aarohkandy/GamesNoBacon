@@ -6,11 +6,11 @@ import { boxes } from '../shared/arena.js'
 
 // crack, thump, how low the thump sits (1 is the pistol's), tail
 const GUNS = {
-  pulse: { crack: .42, thump: .46, weight: 1.12, tail: .42 },
-  gust: { crack: .36, thump: .44, weight: 1.04, tail: .3 },
-  vector: { crack: .5, thump: .5, weight: .94, tail: .44 },
-  prism: { crack: .62, thump: .72, weight: .76, tail: .68 },
-  coach: { crack: .5, thump: .8, weight: .7, tail: .6 }
+  pulse: { crack: .55, thump: .42, weight: 1.12, tail: .5 },
+  gust: { crack: .46, thump: .38, weight: 1.04, tail: .34 },
+  vector: { crack: .62, thump: .46, weight: .94, tail: .52 },
+  prism: { crack: .75, thump: .66, weight: .76, tail: .75 },
+  coach: { crack: .62, thump: .72, weight: .7, tail: .68 }
 }
 const SPEED = 343
 // Eight ways round the compass, and how many taps of the street are kept ringing.
@@ -84,8 +84,9 @@ const thump = ctx => make(ctx, 'thump', .3, (data, rate) => {
   let phase = 0
   for (let i = 0; i < data.length; i++) {
     const t = i / rate
-    phase += 2 * Math.PI * (48 + 130 * Math.exp(-t / .022)) / rate
-    data[i] = Math.tanh(1.8 * Math.sin(phase) * Math.min(1, t / .0015) * Math.exp(-t / .065)) * .9 * Math.min(1, (.3 - t) / .03)
+    // High enough at the start that a laptop can say it: the push is felt at 100 to 300 Hz.
+    phase += 2 * Math.PI * (64 + 250 * Math.exp(-t / .02)) / rate
+    data[i] = Math.tanh(2.4 * Math.sin(phase) * Math.min(1, t / .001) * Math.exp(-t / .06)) * .85 * Math.min(1, (.3 - t) / .03)
   }
 })
 

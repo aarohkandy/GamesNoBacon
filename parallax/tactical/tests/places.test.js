@@ -48,6 +48,17 @@ test('nine places, three stops, every walk and every wave is clear', () => {
   activateMap('cape')
 })
 
+test('the crowbar ask stays on screen until both are stopped', () => {
+  const intro = createIntro({ crew: { spawn() {}, reset() {} }, say: () => {}, warm: true })
+  const still = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }
+  let out
+  for (let t = 0; t < 60; t += .05) {
+    out = intro.update(.05, { events: t < 1 ? [{ type: 'burst' }] : [], light: still, pose: { x: -3, z: 29, yaw: 0 }, alive: 1 })
+  }
+  assert.equal(out.beat, 'prybars')
+  assert.equal(out.ask, 'prybars')
+})
+
 test('every line is short', () => {
   const lines = [
     ...PLACES.flatMap(p => [...p.stops.map(s => s.line), p.end]), ...BEATS.flatMap(b => b.line ? [b.line] : []),

@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
 import { avenueLit, lampRank } from '../lamps.js'
 import { perches, strew } from '../nights.js'
-import { rider } from '../avatars.js'
+import { rider, skyward } from '../avatars.js'
 import * as rules from '../../shared/night-rules.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
@@ -220,7 +220,7 @@ function weave() {
   const map = new THREE.DataTexture(data, n, n)
   map.colorSpace = THREE.SRGBColorSpace
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(3, 1)
+  map.repeat.set(10, 1)
   map.magFilter = THREE.LinearFilter
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.generateMipmaps = true
@@ -229,19 +229,33 @@ function weave() {
   return map
 }
 
-// An open basket a man stands in: its floor .5 below the origin, the padded rim .86 above that.
+// An open basket a man stands in: its floor .5 below the origin, the padded rim .86 above that. A
+// rounded oblong drawn in towards its foot, woven on upright stakes that show through.
 function openBasket() {
-  const walls = [
-    ...[-.48, .48].map(z => new THREE.BoxGeometry(1.34, .82, .05).translate(0, -.11, z)),
-    ...[-.66, .66].map(x => new THREE.BoxGeometry(.05, .82, .96).translate(x, -.11, 0)),
-    new THREE.BoxGeometry(1.36, .08, 1).translate(0, -.54, 0)
-  ]
-  const rim = []
-  for (const y of [.3, -.52]) {
-    for (const z of [-.49, .49]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.44, 10).rotateZ(Math.PI / 2).translate(0, y, z))
-    for (const x of [-.67, .67]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.04, 10).rotateX(Math.PI / 2).translate(x, y, 0))
+  const around = 64, rows = 8, FOOT = -.52, TOP = .3
+  const at = (i, y, out = 0) => {
+    const turn = i / around * Math.PI * 2, c = Math.cos(turn), s = Math.sin(turn)
+    const k = .86 + .14 * Math.sqrt(Math.max(0, (y - FOOT) / (TOP - FOOT)))
+    return v(Math.sign(c) * Math.sqrt(Math.abs(c)) * (.68 * k + out), y, Math.sign(s) * Math.sqrt(Math.abs(s)) * (.5 * k + out))
   }
-  return [mergeGeometries(walls), mergeGeometries(rim)]
+  const position = [], uv = [], index = []
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
+    position.push(...at(i, FOOT + j / rows * (TOP - FOOT), i % 4 < 2 ? .012 : -.004).toArray())
+    uv.push(i / around, j / rows)
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < around; i++) {
+    const a = j * (around + 1) + i, b = a + around + 1
+    index.push(a, b, a + 1, a + 1, b, b + 1)
+  }
+  const walls = new THREE.BufferGeometry()
+  walls.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  walls.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  walls.setIndex(index)
+  walls.computeVertexNormals()
+  const hoop = (y, radius, out) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: around / 2 }, (_, i) => at(i * 2, y, out)), true), 96, radius, 8, true)
+  const trim = [hoop(TOP, .058, .01), hoop(FOOT, .05, .01), hoop(-.1, .018, .02), new THREE.BoxGeometry(1.1, .06, .8).translate(0, FOOT, 0)]
+  for (let i = 0; i < around; i += 4) trim.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map(j => at(i + .5, FOOT + j / 4 * (TOP - FOOT), .016))), 8, .013, 5))
+  return [walls, mergeGeometries(trim)]
 }
 
 // His hurricane lamp, origin at the flame, and the point of light it makes among the stars.
@@ -262,7 +276,7 @@ function handLamp(cord) {
   const glow = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xffa648, size: 34, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   glow.frustumCulled = false
   glow.renderOrder = 100
-  lamp.add(new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, .9), fog: false })), new THREE.Mesh(tin, cord), glow)
+  lamp.add(new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false })), new THREE.Mesh(tin, cord), glow)
   return { lamp, glow }
 }
 
@@ -295,8 +309,9 @@ export function build(ctx) {
   group.add(gondola)
   if (MAN) {
     const [walls, rim] = openBasket()
-    gondola.add(new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: weave(), color: 0xc8b49a, roughness: .85 })),
-      new THREE.Mesh(rim, new THREE.MeshStandardMaterial({ color: 0x4a2c18, roughness: .7 })))
+    const wicker = weave()
+    gondola.add(new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: wicker, bumpMap: wicker, bumpScale: 2.5, color: 0xd8c4a4, roughness: .8, side: THREE.DoubleSide })),
+      new THREE.Mesh(rim, new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: .65 })))
   } else {
     gondola.add(new THREE.Mesh(mergeGeometries([
       new THREE.BoxGeometry(1.9, .95, 1.3).translate(0, 0, 0),
@@ -307,7 +322,7 @@ export function build(ctx) {
   const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
   // His lamp is a smaller one, and hangs closer under the floor.
   if (MAN) for (const g of iron) g.scale(.7, .7, .7).translate(0, -.1, 0)
-  const [wide, deep] = MAN ? [.67, .49] : [.95, .65]
+  const [wide, deep] = MAN ? [.57, .43] : [.95, .65]
   for (const x of [-wide, wide]) for (const z of [-deep, deep]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
   gondola.add(new THREE.Mesh(mergeGeometries(iron.splice(0)), cord))
   // Every flame of the night, the gondola's lens among them, is one mesh with its colour per vertex.
@@ -372,7 +387,7 @@ export function build(ctx) {
     for (const r of rigging) {
       top.copy(r.skin).applyMatrix4(balloon.matrixWorld)
       a.copy(r.foot)
-      if (MAN) a.x *= .72, a.z *= .76, a.y = .95
+      if (MAN) a.x *= .6, a.z *= .66, a.y = .95
       span(n++, a.applyMatrix4(gondola.matrixWorld), top, .022)
     }
     ropes.count = n
@@ -457,7 +472,8 @@ export function build(ctx) {
     // It breathes and yaws three degrees over twenty seconds.
     const yaw = Math.sin(time * Math.PI / 10)
     // The envelope outruns him at the last, and leaves his lamp alone among the stars.
-    const away = riding ? 70 * smooth((since - 6) / 6) : 0
+    const away = riding ? 150 * smooth((since - 6) / 6) : 0
+    ropes.visible = !away
     balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + away + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
     balloon.rotation.y = HEADING + .05 * yaw + .16 * low
     balloon.rotation.z = .012 * Math.sin(time * .31) + .05 * low + .05 * swing
@@ -499,16 +515,19 @@ export function build(ctx) {
         lamp.rotation.z = -gondola.rotation.z + .08 * Math.sin(time * 2.1)
         lamp.updateMatrixWorld()
         // Far off it is one small warm light among the cold ones.
-        glow.material.size = 34 - 20 * smooth((rise - 10) / 40)
+        glow.material.size = 34 - 8 * smooth((rise - 10) / 40)
         // And no floor of wicker puts it out.
         glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)
+        // Every man in the street watches him go, for as long as they hold their fire.
+        skyward.on = cut != null && since < 6
+        skyward.at.copy(point.position)
         // A little to the viewer's side of the glass, so his face takes it.
         point.position.lerp(eye, .025).y += .04
         point.color.setRGB(1, .6, .3)
         point.distance = 4.5
-        point.intensity = 2.3 * (strands || cut != null ? drop : 0)
-      } else point.intensity = 0
+        point.intensity = 1.2 * (strands || cut != null ? drop : 0)
+      } else point.intensity = 0, skyward.on = false
     }
 
     aim.x = 6 * Math.sin(time * .2)
@@ -530,6 +549,6 @@ export function build(ctx) {
     spot.userData.beam = cut != null ? 0 : THREE.MathUtils.lerp(.8, .12, near)
     glass.color.setScalar(cut != null ? .03 : 1 - .85 * near)
   }
-  const shown = on => ctx.night.level('wednesday-doors', on ? 1 : 0)
+  const shown = on => { ctx.night.level('wednesday-doors', on ? 1 : 0); if (!on) skyward.on = false }
   return { group, update, shown }
 }

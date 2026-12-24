@@ -254,6 +254,13 @@ export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = u
   return `<kbd>${keyName('stores')}</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }
 
+// What each does for the man buying it, in words a newcomer can choose by.
+const FOR_YOU = {
+  coach: 'Hits very hard at arm\u2019s length. Two shots, then you reload.',
+  gust: 'Hold the button and it keeps firing. The easiest to hit with.',
+  armor: 'Shots to your body hurt less, so you last longer.'
+}
+
 function makeShop(onBuy) {
   const items = [
     ...Object.values(GEAR),
@@ -271,7 +278,7 @@ function makeShop(onBuy) {
       stats.textContent = ('pellets' in item ? item.pellets + ' × ' : '') + item.damage + ' damage  ·  ' + item.mag + ' rounds  ·  ' + (item.auto ? 'Auto' : 'Single')
     }
     const warning = element('span', '', 'swap-note')
-    info.append(element('b', gearName(item.id, item.name)), warning, element('p', gearNote(item.id, 'description' in item ? String(item.description) : '')), stats)
+    info.append(element('b', gearName(item.id, item.name)), warning, element('p', FOR_YOU[item.id] ?? gearNote(item.id, 'description' in item ? String(item.description) : '')), stats)
     const price = element('span', '', 'price')
     row.append(info, price)
     row.addEventListener('click', () => onBuy(item.id))

@@ -558,6 +558,9 @@ function frame(now) {
   trigger = sample.fire
   if (now - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
+  boyHands.boy = !!state.deed?.boy
+  boyHands.strands = state.deed?.strands ?? 0
+  boyHands.cut = state.deed?.cut != null && boyHands.strands === 3
   const tap = renderer.draw(state, view, dt, look)
   if (tap) {
     const key = { at: [tap.x, tap.y, tap.z], urgent: tap.urgent, wall: visible(view.x, view.z, tap.x, tap.z) ? 0 : 1, ...spatial(view, tap) }
@@ -566,9 +569,6 @@ function frame(now) {
   hitfx.update(view.yaw)
   hitfx.health(player.alive && game.phase === 'live' ? player.hp : 100)
   dying(now)
-  boyHands.boy = !!state.deed?.boy
-  boyHands.strands = state.deed?.strands ?? 0
-  boyHands.cut = state.deed?.cut != null && boyHands.strands === 3
   if (marked !== game) {
     marked = game
     pins = objectiveMarks(game)
