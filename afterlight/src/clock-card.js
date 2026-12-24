@@ -116,7 +116,7 @@ export const OPENING = [
 const STEP = 5000, HOLD = 2900 // STEP is the stylesheet's too; a sentence comes .4 s in and then stands 2.5 s
 const STILL = name => new URL(`../assets/art/open-${name}.webp`, import.meta.url).href
 // fetched and decoded with the title, so that they are there while nothing else can be
-const PICTURES = typeof Image === 'undefined' ? [] : OPENING.map(([name]) => Object.assign(new Image(), {src:STILL(name)}))
+const PICTURES = typeof Image === 'undefined' ? [] : OPENING.map(([name]) => Object.assign(new Image(), {src:STILL(name), alt:''}))
 const frame = () => new Promise(done => requestAnimationFrame(done))
 
 /** Stands until `until()` is done, its frame is drawn and the sentence up has stood 2.5 s. Space or a press goes on. */
@@ -130,7 +130,7 @@ export async function openingCard(until) {
     shot.style.setProperty('--i', i)
     // the picture's own band: it is pushed and rained on inside it, never out over the black bars
     const band = Object.assign(document.createElement('div'), {className:'cc-band'})
-    band.append(Object.assign(document.createElement('img'), {src:STILL(name), alt:''}))
+    band.append(PICTURES[i]) // the preloaded one itself: nothing is fetched again while the card stands
     shot.append(band, Object.assign(document.createElement('figcaption'), {textContent:words}))
   })
   ;(document.querySelector('#game') || document.body).append(card)

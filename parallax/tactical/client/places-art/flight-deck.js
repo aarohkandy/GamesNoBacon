@@ -23,7 +23,7 @@ export const mood = {
 
 // The hammocks. at = the lowest point of the bed; head = the way the head lies; lamp = where theirs stands.
 // face = which side the head is turned to (+1/-1); arm = the hand left hanging (-1/+1); who = a body from the cast.
-/** @type {{ at: number[], head: number[], blanket: number, band: number, lamp?: number[], who?: string, face?: number, arm?: number, child?: boolean, cap?: boolean, boots?: boolean, front?: boolean }[]} */
+/** @type {{ at: number[], head: number[], blanket: number, band: number, lamp?: number[], who?: string, face?: number, arm?: number, child?: boolean, cap?: boolean, boots?: boolean, front?: boolean, flip?: boolean }[]} */
 export const BEDS = [
   // the first stop: beside the deckhouse, the shadow above them
   { at: [4.66, .86, -3.0], head: [0, 1], lamp: [5.14, .56, -2.45], who: 'townsfolk_1', face: 1, blanket: 0x8a1f1c, band: 0xd0a040 },
@@ -41,8 +41,9 @@ export const BEDS = [
 ]
 // The two you walk up to have a real sleeper each: a head lolled out of the blanket and a hand over the side.
 // `front` also keeps the hair and arm painted for one turned away, so that the baked hammocks still match.
-Object.assign(BEDS[9], { who: 'oda', face: -1, front: true })
-Object.assign(BEDS[10], { who: 'company_3', face: 1, front: true })
+// `flip`: that one lies head to foot from the painted pillow, so their face is at the end you come from.
+Object.assign(BEDS[9], { who: 'oda', face: 1, front: true })
+Object.assign(BEDS[10], { who: 'company_4', face: 1, front: true, flip: true })
 
 /** What the plays (plays/sleepers.js, plays/stay.js) set and this file shows.
  * lit: lamp burning, by bed. stir: seconds they are still stirring. glint: the unlit lamp that catches the eye.
@@ -66,8 +67,8 @@ const lumpy = (a, b) => (Math.sin(a*1.7 + 2.3*Math.sin(b*1.3)) + Math.sin(b*2.9 
 
 // A blanket over whoever lies there: it rests on them, spans the hollows, creases where it is pulled, and hangs
 // over the sides by more here and less there, with a thick rolled edge.
-function drape(T, body, seed, colour, band, side) {
-  const nx = 48, nz = 40, from = -.95, to = .4
+function drape(T, body, seed, colour, band, side, to = .4) {
+  const nx = 48, nz = 40, from = -.95
   const g = new T.PlaneGeometry(1, 1, nx, nz), p = g.attributes.position, row = nx + 1
   const h = new Float32Array(p.count), at = []
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
@@ -362,8 +363,8 @@ export function build({ T, add, rod, rand, group, card }) {
     paint(laid(heaped(new T.SphereGeometry(1, 22, 16), n*3.7, .17, [.13, .07, .19]).rotateY((n % 3 - 1)*.18), .72, .066).rotateY(yaw).translate(x, y, z), [0x938c7c, 0x848478, 0x9a8c74][n % 3])
     if (!b.who || b.front) {
       // Turned away: only the hair over the edge of the blanket.
-      paint(laid(heaped(new T.SphereGeometry(1, 30, 22), n*5.1, .14, [.127, .106, .115], 4), .56, .14).rotateY(yaw).translate(x, y, z), [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4])
-      if (b.arm) paint(new T.CapsuleGeometry(.03, .24, 4, 8).rotateZ(.25).translate(.1, .12, (b.arm || 1)*(WIDE + .02)).rotateY(yaw).translate(x, y, z), 0xb08060)
+      paint(laid(heaped(new T.SphereGeometry(1, 30, 22), n*5.1, .14, [.127, .106, .115], 4), .56, .14).rotateY(yaw).translate(x, y, z), b.front ? 0x14100e : [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4]) // no second head beside a real one
+      if (b.arm) paint(new T.CapsuleGeometry(.03, .24, 4, 8).rotateZ(.25).translate(.1, .12, (b.arm || 1)*(WIDE + .02)).rotateY(yaw).translate(x, y, z), b.front ? new T.Color(b.blanket).multiplyScalar(.45).getHex() : 0xb08060)
     }
     if (b.boots) {
       // Boots tied to each other by their laces, hung over the stanchion at the head.
@@ -581,8 +582,10 @@ export function build({ T, add, rod, rand, group, card }) {
   function lay(one) {
     const { b, n, cradle, side } = one, body = deck.make(b.who, !!b.child)
     if (!body) return
-    const [x, y, z] = b.at, head = new T.Vector3(b.head[0], 0, b.head[1]), root = body.group
+    const to = b.flip ? -1 : 1, [x, y, z] = b.at, head = new T.Vector3(b.head[0]*to, 0, b.head[1]*to), root = body.group
     root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(head.clone().cross(UP), head, UP))
+    // the front two lie corner to corner, as one does in a hammock: the head out over the edge you come past
+    if (b.front) root.quaternion.premultiply(turn.setFromAxisAngle(UP, -.4*head.z))
     root.position.set(x, y, z)
     group.add(root)
     // eyes shut; on their back, the head up on the coat and the knees a little bent, as a hammock makes them
@@ -601,16 +604,21 @@ export function build({ T, add, rod, rand, group, card }) {
       joint.quaternion.premultiply(q.invert().multiply(turn))
       joint.updateMatrixWorld(true)
     }
-    spin(bone('Head'), head, b.face*.75)
+    spin(bone('Head'), head, b.face*(b.front ? 1 : .75))
+    // thrown back a little, so that you see a face and not the crown of a head
+    if (b.front) spin(bone('Head'), new T.Vector3().crossVectors(UP, head), .55)
     if (bone('Pelvis')) {
       const down = b.child ? .18 : .06
       bone('Pelvis').getWorldPosition(v)
-      // the front two lie over to the side you come from, clear of the stanchion between you and their face
-      root.position.add(w.set(x - b.head[0]*down - (b.front ? .16 : 0), y + .15, z - b.head[1]*down).sub(v))
+      // and clear of the stanchion that stands between you and their face, propped up out of the canvas
+      root.position.add(w.set(x - head.x*down - (b.front ? .06 : 0), y + (b.front ? .21 : .15), z - head.z*down).sub(v))
       root.updateMatrixWorld(true)
       // the blanket takes their real shape
       cradle.updateMatrixWorld(true)
-      const at = name => cradle.worldToLocal(bone(name).getWorldPosition(new T.Vector3()))
+      const at = name => {
+        const p = cradle.worldToLocal(bone(name).getWorldPosition(new T.Vector3()))
+        return p.set(p.x*to, p.y, p.z*to) // in the blanket's own space, +x to their head
+      }
       const chest = at('Spine2'), hips = at('Pelvis'), shape = [[chest.x, chest.y, chest.z, hips.x, hips.y, hips.z, b.child ? .11 : .15]]
       for (const s of ['L', 'R']) {
         const knee = at(s + ' Calf'), foot = at(s + ' Foot')
@@ -619,7 +627,8 @@ export function build({ T, add, rod, rand, group, card }) {
         shape.push([hips.x, hips.y, hips.z, knee.x, knee.y, knee.z, b.child ? .065 : .09], [knee.x, knee.y, knee.z, end.x, end.y, end.z, b.child ? .045 : .065])
       }
       one.cover.geometry.dispose()
-      one.cover.geometry = drape(T, shape, n*2.3 + 1, b.blanket, b.band, side)
+      one.cover.geometry = drape(T, shape, n*2.3 + 1, b.blanket, b.band, side*to, b.front ? .26 : .4)
+      if (b.flip) one.cover.rotation.y = Math.PI
       if (b.child) one.cover.scale.x = .8
       bone('Head').getWorldPosition(one.face)
       one.face.y += .08

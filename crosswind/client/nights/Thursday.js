@@ -37,6 +37,35 @@ function passenger(mesh, x, y, z, size, hat) {
   }
 }
 
+// A parachute over its flare (the flare at the origin): twelve gores of silk, light and dark in turn,
+// bright at the hem where the flare catches it, open at the crown, the hem scalloped between its cords.
+function parachute() {
+  const at = [], tint = [], GORES = 12, RINGS = [.16, .6, 1.05, 1.5], shade = [0x2a0806, 0x55100a, 0xa8301c, 0xff8a58]
+  const colour = new THREE.Color()
+  const put = (p, hex, gain = 1) => { colour.set(hex).multiplyScalar(gain); at.push(...p); tint.push(colour.r, colour.g, colour.b) }
+  // Half steps round the crown: a cord at every even one, a belly of silk at every odd one.
+  const silk = (half, ring) => {
+    const a = half / GORES * Math.PI, out = half % 2 ? 1.07 : 1
+    const hem = ring === RINGS.length - 1 ? (half % 2 ? .3 : 0) : 0
+    return [Math.cos(a) * Math.sin(RINGS[ring]) * 1.6 * out, 2.1 + Math.cos(RINGS[ring]) * 1.35 + hem, Math.sin(a) * Math.sin(RINGS[ring]) * 1.6 * out]
+  }
+  for (let half = 0; half < GORES * 2; half++) {
+    const gain = Math.floor(half / 2) % 2 ? .4 : 1
+    for (let ring = 0; ring < RINGS.length - 1; ring++)
+      for (const [h, r] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) put(silk(half + h, ring + r), shade[ring + r], gain)
+  }
+  for (let cord = 0; cord < GORES; cord += 2) {
+    const [x, y, z] = silk(cord * 2, RINGS.length - 1), side = .028 / Math.hypot(x, z)
+    put([x - z * side, y, z + x * side], 0x7a3424)
+    put([x + z * side, y, z - x * side], 0x7a3424)
+    put([0, .12, 0], 0xffb080)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3))
+  return geometry
+}
+
 function points(count, size, map, colour) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
@@ -139,17 +168,11 @@ export function build(ctx) {
   fog.renderOrder = 23
   group.add(fog)
 
-  // The parachute flares: a canopy lit from beneath with its cords, the burning star and its glare,
+  // The parachute flares: a gored silk dome with its cords, the burning star and its glare,
   // a rope of smoke leaning back to the boat, and embers dropping.
-  const canopy = new District()
-  canopy.shape(new THREE.ConeGeometry(1.8, .95, 12, 1, true), 0xb02818, new THREE.Vector3(0, 2.6, 0), new THREE.Vector3(1, 1, 1))
-  for (const [x, z] of [[-1.75, 0], [1.75, 0], [0, -1.75], [0, 1.75]]) canopy.span(new THREE.Vector3(x, 2.15, z), new THREE.Vector3(0, .15, 0), .025, 0x3a1a14, 3)
-  const holder = new THREE.Group()
-  const fabric = /** @type {THREE.Mesh} */ (canopy.finish(holder, 'canopy'))
-  const chutes = new THREE.InstancedMesh(fabric.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, fog: false }), FLARES.length)
+  const chutes = new THREE.InstancedMesh(parachute(), new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, fog: false }), FLARES.length)
   chutes.name = 'Night / parachutes'
   chutes.frustumCulled = false
-  ;/** @type {THREE.Material} */ (fabric.material).dispose()
   group.add(chutes)
   const cores = points(FLARES.length, 1.6, puff, new THREE.Color(0xff8a6a).multiplyScalar(14))
   const glares = points(FLARES.length, 9, puff, new THREE.Color(0xff3a22).multiplyScalar(.6))
@@ -229,7 +252,7 @@ export function build(ctx) {
       glares.geometry.attributes.color.setXYZ(f, gutter, gutter, gutter)
       dummy.position.copy(star)
       dummy.rotation.set(0, f, -sway * .12)
-      dummy.scale.setScalar(1.45 * Math.min(1, .15 + since * 1.3))
+      dummy.scale.setScalar(1.15 * Math.min(1, .15 + since * 1.3))
       dummy.updateMatrix()
       chutes.setMatrixAt(f, dummy.matrix)
       // The rope falls away towards the boat, waving more the older its smoke.

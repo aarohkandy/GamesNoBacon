@@ -22,6 +22,7 @@ const steel = rimmed(new THREE.MeshStandardMaterial({ color: 0x18191b, roughness
 const rust = rimmed(new THREE.MeshStandardMaterial({ color: 0x24140d, roughness: .72, metalness: .45 }))
 const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
+const wool = new THREE.MeshStandardMaterial({ color: 0x1c1f26, roughness: 1, metalness: .9, side: THREE.DoubleSide }) // no sheen of the lamp's colour
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x1d1a17, roughness: .55, metalness: .4, side: THREE.DoubleSide })
 const helmetShell = new THREE.MeshStandardMaterial({ color: 0x2b3236, roughness: .5, metalness: .6, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
@@ -345,7 +346,19 @@ function street(material) {
     // Cloth over skin, where a mesh says so (`coat`, below): x coat, y scarf, z stockings and boots.
     // (no aDye on a mesh reads as black: Pia's navy coat and red scarf; a foe's coat has its own colour and dull wool)
     shader.vertexShader = 'attribute vec3 aCoat, aDye;\nvarying vec3 vCoat, vDye;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = aCoat; vDye = aDye;')
-    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight, crewStand;\nvarying vec3 vCoat, vDye;\n' + shader.fragmentShader
+    // A lamp held beside a face or hung over it lit the whole head past its limit: a flat glowing orange ball. One lamp
+    // is never more on a person than a good key light, so the side turned to it and the side turned away stay apart.
+    const key = 'getPointLightInfo( pointLight, geometryPosition, directLight );'
+    shader.fragmentShader = `uniform vec4 coalAt[6], coldAt[4];
+uniform float crewFilm, crewNight, crewStand;
+varying vec3 vCoat, vDye;
+void crewKey( inout vec3 light ) {
+  float m = max( light.r, max( light.g, light.b ) ), knee = .5;
+  if ( crewNight > .5 && m > knee ) light *= ( knee + ( m - knee ) / ( 1. + ( m - knee ) / ( 1.3 - knee ) ) ) / m;
+}
+` + shader.fragmentShader
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin)
+      .replaceAll(key, key + ' crewKey( directLight.color );')
       .replace('#include <lights_physical_fragment>', `
       if (vCoat.x + vCoat.y + vCoat.z > .5) {
         float fold = .7 + .6 * sqrt(clamp(dot(diffuseColor.rgb, vec3(.3, .6, .1)), 0., 1.));
@@ -411,11 +424,16 @@ function street(material) {
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.4, .66, 1.) * (coldAt[i].w * facing / (d2 + .1)) * smoothstep(1.7, .5, d2);
         }
         // No lamp paints a person orange: what lands on them is never redder than candlelight looks to an eye that
-        // is used to it, so a red scarf, a blue coat and dark hair stay themselves beside any flame.
-        vec3 onThem = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(.004));
-        vec3 soft = mix(onThem, max(onThem, onThem.r * vec3(1., .6, .36)), crewNight);
+        // is used to it, so a red scarf, a blue coat and dark hair stay themselves beside any flame. Skin is warm
+        // already and takes it paler still, and so does the wet shine on it, which is the lamp's own colour.
+        vec3 warm = mix(vec3(1., .6, .36), vec3(1., .74, .54), ${skin});
         const vec3 LUMA = vec3(.21, .72, .07);
+        vec3 onThem = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(.004));
+        vec3 soft = mix(onThem, max(onThem, onThem.r * warm), crewNight);
         reflectedLight.directDiffuse = soft * (dot(onThem, LUMA) / max(dot(soft, LUMA), 1e-5)) * diffuseColor.rgb;
+        vec3 shine = reflectedLight.directSpecular;
+        soft = mix(shine, max(shine, shine.r * warm), crewNight);
+        reflectedLight.directSpecular = soft * (dot(shine, LUMA) / max(dot(soft, LUMA), 1e-5));
       }`)
   }
   material.customProgramCacheKey = () => key + '|crew'
@@ -620,8 +638,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     visor = mask.getObjectByName('visor')
     wear(mask, bone('Head'), 0, .085, .012)
   }
-  // Without his constable's cap the crown is bare: a wool one.
-  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.099, 24, 10, 0, Math.PI * 2, 0, Math.PI * .56).scale(1, .95, 1.14), hide), bone('Head'), 0, .108, .006)
+  // Without his constable's cap the crown is bare: a wool one, tipped back off his eyes. Dead matt: in the straps'
+  // brown leather it took a lamp like a lit ball and read as a glowing orange head.
+  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.099, 24, 10, 0, Math.PI * 2, 0, Math.PI * .56).scale(1, .95, 1.14).rotateX(-.3), wool), bone('Head'), 0, .112, .002)
   // The one Osei takes off.
   if (look.mask && story) {
     const hat = helmet(.092)

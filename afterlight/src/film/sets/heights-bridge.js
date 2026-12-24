@@ -21,7 +21,8 @@ export const toward = (/** @type {number[]} */ [yaw, up]) =>V(Math.sin(yaw) * Ma
 const NOISE = `float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + 1.), f.x), f.y); }`;
-const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+// three takes an #include only at the start of a line, and OUT is written after the last statement: hence the first \n
+const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
 function cards(kit, group, count, attributes, material) {
   const g = kit.own(new T.InstancedBufferGeometry());

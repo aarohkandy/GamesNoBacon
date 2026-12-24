@@ -19,9 +19,9 @@ const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare w
 const STREET = { rain_open: .045, gutter: .022 }
 const BEDS = {
   'needle-lane': { furnace: .07, wind_gust: .09, wind_howl: .13 },
-  concourse: { wind_howl: .2, water_lap: .13 },
+  concourse: { wind_howl: .26, water_lap: .17 },
   turbine: { furnace: .08, motor: .025, wind_howl: .13 },
-  'port-meridian': { water_lap: .2, water_hull: .09, wind_howl: .12 },
+  'port-meridian': { water_lap: .27, water_hull: .12, wind_howl: .16 },
   lamp: { water_lap: .14 }
 }
 const HEARD = {

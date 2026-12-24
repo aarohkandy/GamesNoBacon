@@ -350,12 +350,6 @@ export function build(ctx) {
   const dials = signs && litDials(signs)
   if (dials) group.add(dials)
 
-  // Headlamp beam, thrown ahead through the falling snow.
-  const beam = ctx.cone(17, .22, 2.3, { color: 0xfff0c8, opacity: .045 })
-  beam.position.set(34.5, DECK + 3.55, Z)
-  beam.rotation.y = Math.PI / 2
-  rolling.add(beam)
-
   // Every additive glow in one draw: window light on the parapet, the headlamp, the red
   // tail lamp, and the firebox under the steam.
   const card = (x, y, z, size, hex, gain) => spill.add(new THREE.PlaneGeometry(size, size), hex, x, y, z, gain)

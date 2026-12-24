@@ -388,9 +388,11 @@ export function crate(map, scene) {
 // The clock's light stands on the one site that can send tonight.
 export function beacon(map, ground) {
   const here = new THREE.Group()
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.7, 1.6, 40, 24, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
-  beam.position.y = 20
+  // The column of light is the round glow drawn tall: no edges to it, as an open cone had.
+  const beam = glow(map, 0xffe2a0, 1)
+  beam.scale.set(5, 44, 1)
+  beam.position.y = 13
+  beam.material.opacity = .5
   const pool = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: .7, depthWrite: false, fog: false }))
   pool.position.y = .1
   const star = glow(map, 0xffd890, 4)
@@ -404,7 +406,7 @@ export function beacon(map, ground) {
       if (!site) return
       here.position.set(site.x, ground(site.x, site.z), site.z)
       // It flickers for the last seconds before the clock moves it.
-      beam.material.opacity = game.deed.left < 4 && time % .4 < .2 ? .05 : .2
+      beam.material.opacity = game.deed.left < 4 && time % .4 < .2 ? .12 : .5
     }
   }
 }

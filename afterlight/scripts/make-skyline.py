@@ -51,7 +51,7 @@ def material(name, colour, rough=.7, emit=None, strength=0.0, haze=True, metal=0
         cam = N('ShaderNodeCameraData')
         d = N('ShaderNodeMapRange')
         d.inputs[1].default_value, d.inputs[2].default_value = 40, 420
-        d.inputs[3].default_value, d.inputs[4].default_value = 0, .88
+        d.inputs[3].default_value, d.inputs[4].default_value = 0, .7
         L(cam.outputs['View Distance'], d.inputs[0])
         air = N('ShaderNodeEmission')
         air.inputs['Color'].default_value = (.045, .085, .11, 1)
@@ -181,9 +181,9 @@ for y, n, low, high in ((150, 26, 5, 11), (182, 30, 6, 13), (222, 34, 7, 16), (2
         channel = abs(x + w / 2) < 17 and y < 200
         if not channel:
             h = R.uniform(low, high) + max(0, y - 180) * .025
-            house(x + w / 2, y + R.uniform(-9, 9), w, R.uniform(8, 14), h, R.random() < .4, .3)
+            house(x + w / 2, y + R.uniform(-9, 9), w, R.uniform(8, 14), h, R.random() < .4, .55)
             if R.random() < .3:
-                lantern(x, y - 11, 2.6, 1100)
+                lantern(x, y - 11, h + 1.5 if R.random() < .5 else 2.6, 2600)
         x += w + R.uniform(.3, 2.5)
 for x, y, h in ((-66, 190, 44), (38, 260, 40), (-8, 330, 52), (120, 300, 46), (-150, 290, 38)):
     box(x, y, 0, 8, 8, h * .62, STONE[1])
@@ -255,6 +255,7 @@ scene.cycles.samples = 96
 scene.cycles.use_denoising = True
 scene.render.resolution_x, scene.render.resolution_y = 1774, 887
 scene.view_settings.view_transform = 'Standard'
+scene.view_settings.exposure = .45
 scene.render.image_settings.file_format = 'JPEG'
 scene.render.image_settings.quality = 92
 scene.render.filepath = OUT
