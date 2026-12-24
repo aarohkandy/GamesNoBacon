@@ -33,6 +33,8 @@ const LINES = {
   'spire-shutters:0':['mara:c'],
   // the wheelhouse (a line said from somewhere else keeps the script's cut to them)
   'sealed:1':['mara', 'sil:x'],
+  // the helm: the hand-set picture and the computed ones both came up on Sil's back
+  'passage:0':['sil', 'mara'],
   'home:0':['sil', 'mara:x', 'sil'],
   'home:1':['mara', 'sil:x', 'mara'],
   'uniform:0':['sil', 'mara:x', 'sil'],

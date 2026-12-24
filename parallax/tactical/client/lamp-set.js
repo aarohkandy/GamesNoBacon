@@ -402,9 +402,9 @@ function behind(count) {
     x, y: 0, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (random() - .5) * .6, scale: random() < .12 ? .72 : .95 + random() * .11 }))
 }
 
-// Everyone else: real people of the shared cast, so no head turned to you is blank: the faces of those coming home, who are never
-// in the picture with them. Posed once and left so (bones sent again only while the lamps go up): no shadows, not in
-// the water, and culled once everything of theirs has been drawn behind the first black.
+// Everyone else: real people of the shared cast, so no head turned to you is blank. They wear the faces of those
+// coming home, who are never in the picture with them. Posed once and left so (bones sent again only while the lamps
+// go up): no shadows, not in the water, and culled once all of theirs has been drawn behind the first black.
 function createTown(set, harbour, seats, eyes) {
   const group = new THREE.Group()
   group.name = 'the great lamp / behind'

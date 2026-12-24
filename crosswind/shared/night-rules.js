@@ -7,6 +7,7 @@ import { CHANGES } from './changes.js'
 import { spawns, boxes } from './arena.js'
 import { eyeHeight, visible } from './physics.js'
 import { GEAR } from './gear.js'
+import { eventBot } from './round-events.js'
 
 export const DEEDS = Object.freeze(['wade', 'cable', 'flare', 'crate', 'boys', 'clock'])
 
@@ -380,7 +381,7 @@ const RULES = {
 }
 
 // A long gun, a waistcoat and full pockets, out of the crate.
-function arm(g, p, id) {
+export function arm(g, p, id) {
   if (p.primary !== id) {
     if (p.primary) delete p.inventory[p.primary]
     p.primary = id
@@ -408,7 +409,7 @@ export function deedStart(g) {
 }
 export const deedTick = g => g.deed && RULES[g.deed.rule].tick(g, g.deed)
 export const deedHold = (g, p, input, dt) => !!(g.deed && RULES[g.deed.rule].hold?.(g, p, g.deed, input, dt))
-export const deedBot = (g, p) => g.deed ? RULES[g.deed.rule].bot(g, p, g.deed) : null
+export const deedBot = (g, p) => (g.deed ? RULES[g.deed.rule].bot(g, p, g.deed) : null) ?? eventBot(g, p)
 export const deedIgnores = (g, p, foe) => !!(g.deed && RULES[g.deed.rule].ignores?.(g, p, foe, g.deed))
 // A man the rule has taken out of the fight is not sent after anyone.
 export const deedOut = (g, p) => !!(g.deed && RULES[g.deed.rule].out?.(g, p, g.deed))

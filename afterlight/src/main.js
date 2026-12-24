@@ -658,7 +658,7 @@ function decision(art) {
   const last = node.lines.at(-1);
   const who = node.prompt ? '' : last[0];
   screen.dataset.art = art;
-  if (node.id === 'spire-shutters' && !reduced()) film.flood?.prepare(); // the water is made ready while it is chosen
+  if (node.id === 'spire-shutters') film.flood?.prepare(); // the water, and the morning after it, made ready while chosen
   screen.innerHTML = `<section class="dilemma${node.patch ? ' patch' : ''}" aria-label="Decide">
     <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
     <p class="choice-how">${node.patch ? `Drag the plug into a jack and hold it, or hold ${choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1')}` : howToChoose(choices)}</p>

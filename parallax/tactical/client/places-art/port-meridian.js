@@ -9,7 +9,7 @@ const PALE = 0xffd6a8
 // The gangway (plays/gangway.js): hinged at the roof edge towards the great lamp, its free end hung in the air over
 // your side of the deck until two palms push it down. GANGWAY false: the place plays as it did before.
 export const GANGWAY = true
-const HINGE = [31.2, 5.32, -6.2], FOOT = [23.9, .06, 1.2], RUN = Math.hypot(FOOT[0] - HINGE[0], FOOT[2] - HINGE[2])
+const HINGE = [31.2, 5.32, -7], FOOT = [25.4, .06, 0], RUN = Math.hypot(FOOT[0] - HINGE[0], FOOT[2] - HINGE[2])
 export const GANG = Object.freeze({
   hinge: HINGE, foot: FOOT, width: 2.6, run: RUN, long: Math.hypot(RUN, HINGE[1] - FOOT[1]),
   along: [(FOOT[0] - HINGE[0])/RUN, (FOOT[2] - HINGE[2])/RUN], up: .05, down: -Math.atan2(HINGE[1] - FOOT[1], RUN),

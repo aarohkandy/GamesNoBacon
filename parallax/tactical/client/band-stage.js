@@ -6,28 +6,34 @@ import { makeLantern } from './lamps.js'
 
 // From left to right as you see them, in the order of band-audio.js PARTS. turn: how far round from facing you.
 export const SEATS = [
-  { part: 'trumpet', x: 32.95, z: .3, turn: .7, who: 'crew_4', lamp: [-.12, .62] },
-  { part: 'piano', x: 32.12, z: 1.6, turn: -1.05, who: 'oda', lamp: [-.15, .5] },
-  { part: 'drum', x: 31.12, z: 1.7, turn: .1, who: 'teo', lamp: [-.55, .55] },
-  { part: 'bass', x: 30.38, z: .4, turn: .25, who: 'company_3', lamp: [-.4, .55] },
+  { part: 'trumpet', x: 32.9, z: 3.75, turn: .55, who: 'crew_4', lamp: [-.55, .3] },
+  { part: 'piano', x: 31.88, z: 4.3, turn: -.7, who: 'oda', lamp: [-.68, .2] },
+  { part: 'drum', x: 30.52, z: 4.3, turn: .15, who: 'teo', lamp: [.72, .35] },
+  { part: 'bass', x: 29.62, z: 3.8, turn: .2, who: 'company_3', lamp: [.42, .42] },
 ]
-export const EYE = { x: 32, z: -4 }
+// where you stand to conduct (plays/band.js walks you there)
+export const EYE = { x: 31.2, z: 1 }
+// the drummer's riser, and the club's step the dancers stand on
+const RISER = .34, STEP = .22
 // who comes out of the doors when all four play: where each ends up
 /** @type {[string, number, number][]} */
-const DANCERS = [['townsfolk_5', 31.0, 3.5], ['townsfolk_6', 32.15, 4.2], ['striker_4', 33.45, 2.75], ['company_4', 29.95, 2.1]]
+const DANCERS = [['townsfolk_5', 32.62, 5.15], ['townsfolk_6', 31.25, 5.55], ['striker_4', 29.75, 5.15], ['company_4', 32.0, 6.1], ['townsfolk_5', 30.45, 6.1]]
 const DOOR = [31.15, 7.2]
-const PARTY = [[1, .1, .36], [.1, .34, 1], [1, .6, .1], [.1, .85, .48]]
+// one colour for each part, in the order of SEATS
+const PARTY = [[1, .55, .08], [.1, .4, 1], [1, .08, .3], [.08, .92, .4]]
 
 /** The one place the play and the art meet. level: 0 = sitting dark, else how loud. touch: a hand is on them. */
 export const spot = {
   level: [0, 0, 0, 0], touch: [0, 0, 0, 0], call: -1, party: false, on: false,
+  // soft: the light holds still (Osei's question)
+  soft: false,
   /** beats on the band's own clock, when it sounds */
   clock: /** @type {null | (() => number)} */ (null),
   lay: () => {},
   reset() {
     spot.level.fill(0); spot.touch.fill(0)
     spot.call = -1
-    spot.party = spot.on = false
+    spot.party = spot.on = spot.soft = false
     spot.clock = null
   },
 }
@@ -37,15 +43,31 @@ loadBodies().then(() => { cast = true; spot.lay() }, () => {})
 
 /**
  * Everything goes in `group`, which the place shows only on its own night.
- * @returns {{ frame(dt: number, time: number): { party: number, beat: number, loud: number }, doors(leaves: any[], curtain: any): void }}
+ * @returns {{ frame(dt: number, time: number, lamp?: any): { party: number, beat: number, loud: number }, doors(leaves: any[], curtain: any): void }}
  */
 export function build(T, group, paint) {
   const root = new T.Group()
   root.name = 'relay band'
   group.add(root)
-  const mat = (colour, roughness, metalness = 0) => Object.assign(paint(colour, roughness), { metalness })
-  const red = mat(0x6a1420, .32, .2), skin = mat(0xcfc3a4, .75), brass = mat(0xc89a3c, .28, .85), steel = mat(0x8b8e96, .35, .8)
-  const wood = mat(0x52240c, .38, .1), crate = mat(0x1e140d, .8), dark = mat(0x14100e, .45), ivory = mat(0xd8d0bc, .4)
+  // Whatever a player holds, with their own lantern's light on it: `mine` collects what glows with it.
+  let mine = /** @type {any[]} */ ([])
+  const mat = (colour, roughness, metalness = 0) => {
+    const m = Object.assign(paint(colour, roughness), { metalness })
+    m.emissive.copy(m.color).multiply(new T.Color(1, .7, .42))
+    m.emissiveIntensity = 0
+    mine.push(m)
+    return m
+  }
+  let red, skin, brass, steel, wood, crate, dark, ivory, bell
+  const paintSet = () => {
+    mine = []
+    red = mat(0x6a1420, .32, .2), skin = mat(0xcfc3a4, .75), brass = mat(0xc89a3c, .28, .85), steel = mat(0x8b8e96, .35, .8)
+    wood = mat(0x52240c, .38, .1), crate = mat(0x1e140d, .8), dark = mat(0x14100e, .45), ivory = mat(0xd8d0bc, .4)
+    bell = mat(0xd6a844, .22, .85)
+    bell.side = T.DoubleSide
+    return mine
+  }
+  paintSet()
   const add = (parent, geometry, material, x = 0, y = 0, z = 0) => {
     const mesh = new T.Mesh(geometry, material)
     mesh.position.set(x, y, z)
@@ -103,15 +125,19 @@ export function build(T, group, paint) {
         for (const a of [0, 2.1, 4.2]) rod(g, steel, [x, .16, z], [x + .17 * Math.cos(a), 0, z + .17 * Math.sin(a)], .008)
       }
     },
-    piano(g) {
+    piano(root) {
+      // played standing: the keys on long legs
+      const g = new T.Group()
+      g.position.y = .22
+      root.add(g)
+      for (const s of [-1, 1]) {
+        rod(root, steel, [s * .46, .9, .38], [s * .46, 0, .66], .016)
+        rod(root, steel, [s * .46, .9, .66], [s * .46, 0, .38], .016)
+      }
       add(g, new T.BoxGeometry(1.12, .15, .36), red, 0, .73, .5)
       add(g, new T.BoxGeometry(1.02, .022, .15), ivory, 0, .815, .39)
       for (let i = 0; i < 24; i++) if (![2, 6].includes(i % 7)) add(g, new T.BoxGeometry(.019, .018, .085), dark, -.48 + i * .041, .83, .42)
       add(g, new T.BoxGeometry(1.14, .02, .09), brass, 0, .814, .61)
-      for (const s of [-1, 1]) {
-        rod(g, steel, [s * .46, .68, .38], [s * .46, 0, .66], .016)
-        rod(g, steel, [s * .46, .68, .66], [s * .46, 0, .38], .016)
-      }
     },
     bass(g) {
       const body = new T.Group()
@@ -143,7 +169,7 @@ export function build(T, group, paint) {
     const t = new T.Group()
     g.add(t)
     add(t, cyl(.014, .5, 8).rotateX(Math.PI / 2), brass, 0, 0, .25)
-    add(t, new T.LatheGeometry([[.014, 0], [.02, .08], [.036, .13], [.092, .17]].map(([r, y]) => new T.Vector2(r, y)), 22).rotateX(Math.PI / 2), mat(0xd6a844, .22, .85), 0, 0, .46).material.side = T.DoubleSide
+    add(t, new T.LatheGeometry([[.014, 0], [.02, .08], [.036, .13], [.092, .17]].map(([r, y]) => new T.Vector2(r, y)), 22).rotateX(Math.PI / 2), bell, 0, 0, .46)
     add(t, new T.TorusGeometry(.05, .012, 6, 18, Math.PI * 2).rotateY(Math.PI / 2).scale(1, 1, 2.4), brass, 0, -.045, .24)
     for (let i = 0; i < 3; i++) {
       add(t, cyl(.017, .11, 8), brass, 0, -.01, .19 + i * .045)
@@ -156,14 +182,25 @@ export function build(T, group, paint) {
   const at = new T.Vector3(), knee = [[.16, -.12, 1], [.03, -1, .05]]
   const sit = () => ({ speed: 0, drop: .9, way: 'crate', body: 1, legs: knee, wR: 1, wL: 1, armR: [[-.2, -.86, .46], [.25, -.3, .9]], armL: [[.2, -.86, .46], [-.25, -.3, .9]], spine: [0, 1, .16], head: [0, .9, .44], fist: false })
 
+  const upright = () => ({ speed: 0, drop: .03, body: 1, wR: 1, wL: 1, armR: [[-.2, -.86, .46], [.25, -.3, .9]], armL: [[.2, -.86, .46], [-.25, -.3, .9]], spine: [0, 1, .1], head: [0, .9, .3], fist: false })
+
   // ---- the players ----
+  // the club's step, for the people who come out
+  add(root, new T.BoxGeometry(3.55, STEP, 1.75), crate, 31.15, STEP / 2, 5.75)
+  add(root, new T.BoxGeometry(3.58, .03, .04), brass, 31.15, STEP, 4.87)
   const glassBase = makeLantern()
   const players = SEATS.map((seat, i) => {
     const g = new T.Group()
-    g.position.set(seat.x, 0, seat.z)
+    const drum = seat.part === 'drum', lift = drum ? RISER : 0
+    g.position.set(seat.x, lift, seat.z)
     const face = Math.atan2(EYE.x - seat.x, EYE.z - seat.z) + seat.turn
     g.rotation.y = face
     root.add(g)
+    const paints = paintSet()
+    if (drum) {
+      add(g, new T.BoxGeometry(1.55, lift, 1.15), crate, -.05, -lift / 2, .34)
+      add(g, new T.BoxGeometry(1.58, .03, 1.18), brass, -.05, -.02, .34)
+    }
     instruments[seat.part](g)
     // their lantern stands beside them, on a crate
     const [lx, lz] = seat.lamp, side = new T.Group()
@@ -178,10 +215,11 @@ export function build(T, group, paint) {
     const wick = /** @type {any} */ (lamp.children[3]).material = /** @type {any} */ (lamp.children[3]).material.clone()
     side.add(lamp)
     side.updateMatrixWorld(true)
+    const horned = seat.part === 'trumpet' ? horn(g) : null
     return {
-      seat, g, face, glass, wick, lampAt: lamp.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, -.27, 0)),
-      floor: wash(2.3, 2.3, seat.x, .03 + i * .002, seat.z), glow: wash(.95, .95, 0, 0, 0, false, 3), horn: seat.part === 'trumpet' ? horn(g) : null,
-      body: /** @type {any} */ (null), head: /** @type {any} */ (null), pose: sit(), sticks: /** @type {any[]} */ ([]), seen: 0, play: 0,
+      seat, g, face, glass, wick, paints, lift, lampAt: lamp.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, -.27, 0)),
+      floor: wash(2.3, 2.3, seat.x, .03 + i * .002, seat.z), glow: wash(.95, .95, 0, 0, 0, false, 3), horn: horned,
+      body: /** @type {any} */ (null), head: /** @type {any} */ (null), pose: drum ? sit() : upright(), sticks: /** @type {any[]} */ ([]), seen: 0, play: 0,
     }
   })
   for (const p of players) {
@@ -201,6 +239,29 @@ export function build(T, group, paint) {
     if (body.tool) body.group.remove(body.tool)
     body.group.traverse(o => { if (/tape/.test(o.name)) o.visible = false; if (o.isMesh) o.castShadow = false })
   }
+  // A player's own lantern on their face and clothes: their own copy of the cast's materials, lit from inside by
+  // their own colours. (No light is added: a light would rebuild every shader in the street.)
+  const own = body => {
+    const copies = new Map(), warm = new T.Color(1, .66, .4)
+    body.group.traverse(o => {
+      if (!o.isMesh) return
+      const copy = from => {
+        if (!from.emissive) return from
+        let m = copies.get(from)
+        if (m) return m
+        m = from.clone()
+        m.onBeforeCompile = from.onBeforeCompile
+        m.customProgramCacheKey = from.customProgramCacheKey
+        m.emissive.copy(warm).multiply(m.color)
+        m.emissiveMap = m.map
+        m.emissiveIntensity = 0
+        copies.set(from, m)
+        return m
+      }
+      o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material)
+    })
+    return [...copies.values()]
+  }
   // All of them behind the loading screen: a body made in play held the picture.
   spot.lay = () => {
     if (!cast) return
@@ -210,6 +271,7 @@ export function build(T, group, paint) {
       if (body.fallback) return
       p.body = body
       dress(body)
+      p.paints.push(...own(body))
       p.g.add(body.group)
       body.group.position.z = p.seat.part === 'drum' ? -.02 : 0
       for (let i = 0; i < 3; i++) body.apply(p.pose, .4)
@@ -220,7 +282,7 @@ export function build(T, group, paint) {
       d.body = createBody('stripped', { who: d.who })
       dress(d.body)
       root.add(d.body.group)
-      d.body.group.position.set(d.x, 0, d.z)
+      d.body.group.position.set(d.x, STEP, d.z)
       d.body.apply({ speed: 0 }, .1)
     }
   }
@@ -230,7 +292,27 @@ export function build(T, group, paint) {
   // how hard a stroke is, `every` beats apart, `off` beats in
   const stroke = (beat, every, off = 0, fall = 9) => Math.exp(-fall * ((((beat - off) % every) + every) % every))
 
-  function frame(dt, time) {
+  // The place's one lamp, on the stage: down low while they sit in the dark, up as they join, then a new colour on
+  // every beat. Put back as it was when the band is gone.
+  let own0 = /** @type {null | { colour: any, intensity: number }} */ (null), still = 0
+  const jump = new T.Color(), white = new T.Color()
+  function stage(lamp, beat, dt) {
+    if (!lamp) return
+    if (!spot.on) {
+      if (own0) lamp.color.copy(own0.colour), lamp.intensity = own0.intensity
+      own0 = null
+      return
+    }
+    own0 ||= { colour: lamp.color.clone(), intensity: lamp.intensity }
+    still += ((spot.soft ? 1 : 0) - still) * Math.min(1, dt * 2)
+    const n = spot.level.filter(l => l > 0).length, hit = stroke(beat, 1, 0, 3), wild = party * (1 - still)
+    const dim = .06 + .11 * n + .04 * Math.max(...spot.touch)
+    jump.setRGB(...PARTY[Math.floor(beat) % 4])
+    lamp.color.copy(own0.colour).lerp(white.copy(jump), wild)
+    lamp.intensity = own0.intensity * (dim * (1 - party) + party * ((.3 + 1.1 * hit) * (1 - still) + (.8 + .12 * hit) * still))
+  }
+
+  function frame(dt, time, lamp) {
     const beat = spot.clock ? spot.clock() : (clock += dt) * 1.6
     party += ((spot.party ? 1 : 0) - party) * Math.min(1, dt * 1.6)
     since = spot.party ? since + dt : 0
@@ -240,14 +322,19 @@ export function build(T, group, paint) {
       loud += level / 4
       // The lantern answers at once: an ember, brighter under your hand, then as bright as they are loud.
       const call = spot.call === i ? .5 + .5 * Math.sin(time * 5) : 0
-      const want = on ? .3 + .7 * level : .035 + .26 * touch + .2 * call
+      const want = on ? .35 + .65 * level : .22 + .16 * touch + .14 * call
       p.seen += (want - p.seen) * Math.min(1, dt * 22)
       p.play += ((on ? 1 : 0) - p.play) * Math.min(1, dt * 6)
       const k = p.seen, hit = 1 + .16 * stroke(beat, 1, 0, 5) * p.play
       p.glass.emissiveIntensity = (.12 + 4.2 * k * k) * hit
       p.wick.color.setRGB(9 * k, 5 * k, 1.6 * k)
-      p.floor.material.color.setRGB(.55 * k * k * hit, .27 * k * k * hit, .08 * k * k * hit)
-      p.glow.material.color.setRGB(.5 * k * k * hit, .24 * k * k * hit, .06 * k * k * hit)
+      // their own light on their face, hands and instrument: there from the start, so you see where to point
+      const shine = (on ? .14 + .1 * level : .17 + .2 * touch + .12 * call) * (1 - .55 * party) * hit
+      for (const m of p.paints) m.emissiveIntensity = shine
+      // warm by lantern; their own colour once all four play, jumping on their beat
+      const [r, gr, bl] = PARTY[i], mine = stroke(beat - i, 4, 0, 3) * party, f = k * k * hit
+      p.floor.material.color.setRGB(.55 * f * (1 - party) + r * party * (.1 + .7 * mine), .27 * f * (1 - party) + gr * party * (.1 + .7 * mine), .08 * f * (1 - party) + bl * party * (.1 + .7 * mine))
+      p.glow.material.color.setRGB(.5 * f * (1 - party) + r * party * (.12 + .4 * mine), .24 * f * (1 - party) + gr * party * (.12 + .4 * mine), .06 * f * (1 - party) + bl * party * (.12 + .4 * mine))
       if (!p.body) return
       const pose = p.pose, q = p.play, big = q * (.45 + .55 * level), nod = stroke(beat, 1, 0, 4) * big
       const mix = (a, b) => a.map((v, j) => v + (b[j] - v) * q)
@@ -293,7 +380,7 @@ export function build(T, group, paint) {
         p.head.getWorldPosition(at)
         p.g.worldToLocal(at)
         // in their lap until they are asked
-        p.horn.position.set(at.x * q, (at.y - .045) * q + .72 * (1 - q), (at.z + .11) * q + .22 * (1 - q))
+        p.horn.position.set(at.x * q - .2 * (1 - q), (at.y - .045) * q + .98 * (1 - q), (at.z + .11) * q + .2 * (1 - q))
         p.horn.rotation.set((.06 - .22 * level + .05 * nod) * q + .5 * (1 - q), 0, 0)
       }
     })
@@ -306,11 +393,11 @@ export function build(T, group, paint) {
       if (!out) return
       const s = Math.sin(beat * Math.PI * .5 + i * 1.7), c = Math.sin(beat * Math.PI + i)
       if (k < 1) {
-        d.body.group.position.set(DOOR[0] + (d.x - DOOR[0]) * k, 0, DOOR[1] + (d.z - DOOR[1]) * k)
+        d.body.group.position.set(DOOR[0] + (d.x - DOOR[0]) * k, STEP, DOOR[1] + (d.z - DOOR[1]) * k)
         d.body.group.rotation.y = Math.atan2(d.x - DOOR[0], d.z - DOOR[1])
         d.body.apply({ speed: 1.3 }, dt)
       } else {
-        d.body.group.position.set(d.x + .14 * s, 0, d.z + .08 * c)
+        d.body.group.position.set(d.x + .14 * s, STEP + .07 * Math.abs(c), d.z + .08 * c)
         d.body.group.rotation.y = Math.atan2(EYE.x - d.x, EYE.z - d.z) + .7 * Math.sin(beat * Math.PI * .25 + i * 2)
         const up = i % 2 ? .55 : .15
         d.body.apply({
@@ -321,17 +408,18 @@ export function build(T, group, paint) {
     })
     // the doors, the room behind them and the colours
     const open = Math.min(1, Math.max(0, since - .2) / 1.6), ease = party * open * open * (3 - 2 * open)
-    for (const [leaf, side] of leaves) leaf.rotation.y = side * (.14 + 1.9 * ease)
+    for (const [leaf, side] of leaves) leaf.rotation.y = side * (.14 + 1.43 * ease)
     if (curtain) curtain.scale.y = 1 - .82 * ease
     const pulse = .55 + .45 * stroke(beat, 1, 0, 3.5)
     inside.material.color.setRGB(.9 * ease * (.7 + .3 * pulse), .5 * ease * (.7 + .3 * pulse), .16 * ease)
     spill.material.color.setRGB(.36 * ease, .2 * ease, .07 * ease)
     pools.forEach((pool, i) => {
-      const a = beat * Math.PI / 8 + i * Math.PI / 2, [r, g, b] = PARTY[(i + Math.floor(beat)) % 4], v = .3 * party * pulse
-      pool.position.x = 31.7 + 1.7 * Math.cos(a)
-      pool.position.z = 2.1 + 2.6 * Math.sin(a)
+      const a = beat * Math.PI / 8 + i * Math.PI / 2, [r, g, b] = PARTY[(i + Math.floor(beat)) % 4], v = .42 * party * pulse * (spot.soft ? .4 : 1)
+      pool.position.x = 31.2 + 1.5 * Math.cos(a)
+      pool.position.z = 3.6 + 1.8 * Math.sin(a)
       pool.material.color.setRGB(r * v, g * v, b * v)
     })
+    stage(lamp, beat, dt)
     return { party, beat, loud }
   }
 

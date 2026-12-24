@@ -1,12 +1,14 @@
 import { spawns, sites, callouts, activateMap } from './arena.js'
 import { botInput, botRoute, loneStart } from './bots.js'
-import { TURNS, AT, OPEN, BACK } from './starts.js'
+import { TURNS, AT, OPEN, BACK, startOf } from './starts.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
 import { QUICK_LANDMARKS, lookFor } from './landmarks.js'
 import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 import { deedStart, deedTick, deedHold, deedLamps, deedOut } from './night-rules.js'
+import { eventReset, eventPick, eventTick } from './round-events.js'
+import { wire } from './wire-guard.js'
 
 export const RULES = Object.freeze({
   // The wait before a round: `buy` in a match's first, `rebuy` after. The stores then stay open `grace`
@@ -144,7 +146,8 @@ function lookLater(id, seats) {
 // People begin a round looking at what stands over the night; bots keep their own starts.
 function showPlace(g, team) {
   const look = lookFor(g.landmarks, team, g.round)
-  if (!look) return
+  // Past round one a start marked `own` (starts.js) shows its own place: every seat keeps its facing.
+  if (!look || (g.round > 1 && startOf(g, team)?.own)) return
   const [yaw, pitch, start = 0] = g.turn % TURNS ? lookLater(g.landmarks[0], spawns[team]) : look
   const squad = g.players.filter(p => p.team === team)
   const first = squad.find(p => p.index === 0)
@@ -367,7 +370,7 @@ function watch(g) {
   // A seat nobody has stirred from is left to itself: guards sent to it would walk into the
   // squad's guns and win the night for him.
   else if (g.visit && !g.visit.done) return
-  else if (man.acted && g.time - g.fair.quiet >= NIGHT.dull && g.time - (g.hunt?.at ?? -NIGHT.again) >= NIGHT.again) send(g, man)
+  else if (man.acted && g.time - g.fair.quiet >= (wire(g).dull ?? NIGHT.dull) && g.time - (g.hunt?.at ?? -NIGHT.again) >= NIGHT.again) send(g, man)
 }
 
 function send(g, man) {
@@ -460,6 +463,7 @@ function beginRound(g, fresh = false) {
   }
   // Whatever was still burning or falling has finished overnight.
   Object.assign(g.city, { pending: 0, due: [] })
+  eventReset(g)
   if (g.lamps) {
     g.city.mask |= darkBit(g)
     g.city.lamps = { lit: false, soon: false }
@@ -490,6 +494,7 @@ function beginRound(g, fresh = false) {
   if (g.foeTeam) picket(g)
   // After the picket: a night's rule may set its own men down.
   deedStart(g)
+  eventPick(g)
   for (const team of ['a', 'b']) showPlace(g, team)
   event(g, { type: 'round', round: g.round })
 }
@@ -503,11 +508,11 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   // Scenery only: what stands in the street. A night names its own.
   landmarks = QUICK_LANDMARKS[map] ?? [],
   // What last night left by the start, solid where remembered.js says.
-  remembers = null } = {}) {
+  remembers = null, happenings = false } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, issue, lone, landmarks: [...landmarks], remembers,
+    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, issue, lone, happenings, landmarks: [...landmarks], remembers,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, turn: -1, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -733,6 +738,8 @@ function tag(g, p, target, head, pellets = 1) {
     if (g.time - target.lastHurt > 3) target.hitAt = g.time
     if ((!head && target.hp >= 100) || g.time - target.hitAt < NIGHT.grace) removed = Math.min(removed, target.hp - 1)
   }
+  // The squads' own men hurt each other less than the man in the seat does or is hurt: their fight lasts.
+  if (g.foeTeam && p.bot && p.level == null && target.bot && target.level == null) removed = Math.round(removed * (wire(g).mates ?? 1))
   p.roundStats.damage += removed
   target.hp -= removed
   target.lastHurt = g.time
@@ -931,7 +938,7 @@ function objective(g, p, input, dt) {
   if (s) {
     g.calls = {}
     g.aired = 0
-    const fuse = RULES.fuse[g.map] ?? RULES.signal
+    const fuse = wire(g).fuse ?? RULES.fuse[g.map] ?? RULES.signal
     g.device = { x: p.x, z: p.z, site: s.id, remaining: fuse, total: fuse }
     g.remaining = fuse
     event(g, { type: 'link', id: p.id, site: s.id })
@@ -1026,6 +1033,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     lamps(g)
     lastTram(g)
     moveTram(g, dt)
+    eventTick(g)
     resolveCity(g, dt)
     deedTick(g)
     comeAlone(g)

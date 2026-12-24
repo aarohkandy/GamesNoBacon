@@ -12,7 +12,7 @@ export const FAIR_UP_TO = 6
 // `shut` starts it undone. The rest of a night's rules are options of the match (game.js).
 export const MATCHES = [
   {
-    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 3.5, wins: 3, gear: ['pulse', 'gust', 'coach'], botWait: 3,
+    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 4.7, wins: 3, gear: ['pulse', 'gust', 'coach'], botWait: 3,
     // Nights 1 and 2 open no stores: he is handed a good gun (`issue`) and offered one thing on one key.
     // Monday's own thing is one man who comes for him alone.
     issue: 'gust', lone: true,
@@ -23,7 +23,7 @@ export const MATCHES = [
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
   },
   {
-    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 4.7, wins: 3, broken: 'hydrant', rule: 'wade', issue: 'gust',
+    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.2, wins: 3, broken: 'hydrant', rule: 'wade', issue: 'gust',
     big: 'THE STREET IS FLOODED. WALK, OR THEY HEAR YOU',
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD THE SQUARE AND THE GALLERY'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
@@ -40,13 +40,13 @@ export const MATCHES = [
   {
     day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 5.15, wins: 3, live: 60,
     big: 'WHEN A RED FLARE BURSTS, STAND STILL',
-    site: 'A', horn: 20, rule: 'flare',
+    site: 'A', horn: 28, rule: 'flare',
     before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN ABOARD', 'IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES', 'THE TIDE GIVES THEM ONLY A MINUTE AT A TIME', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],
     lost: ['THEY ARE ASHORE', 'SOME OF THEM WERE AT SCHOOL WITH OUR BOYS', 'THEY LOOKED AT THE GROUND AS THEY PASSED']
   },
   {
-    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 3.7, wins: 3, money: 2400,
+    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 5.6, wins: 3, money: 2400,
     big: 'A CRANE IS LOWERING GUNS. GET TO THEM FIRST',
     fund: 1500, shut: 'bond', rule: 'crate',
     before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'SHOOT THE TAG ON THE STORE DOOR TO BURN IT OPEN. THEN EVERY MAN CAN BUY AGAIN'],
@@ -62,7 +62,7 @@ export const MATCHES = [
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 5.1, wins: 3, rule: 'clock',
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 3.8, wins: 3, rule: 'clock',
     big: 'ONLY ONE SITE CAN SEND, AND THE CLOCK MOVES IT',
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT', 'BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
@@ -192,7 +192,7 @@ export function nightRecord(options, state) {
     home: tally.home || 0, shot: tally.shot || 0, air: tally.air || 0,
     // The nine o'clock leaving, as against a man moving the tram by hand.
     tram: !!(options.lastTram && !options.tram && state.tram?.activatedBy === -1),
-    burned: options.map === 'cape' && !!((state.city?.mask ?? 0) & bit('cape', 'bond')),
+    burned: options.map === 'cape' && !!((state.city?.mask ?? 0) & ~(state.city?.lent ?? 0) & bit('cape', 'bond')),
     mate: man ? { name: man.name, falls: man.deaths || 0, tags: man.kills || 0 } : null
   }
 }
@@ -402,7 +402,8 @@ export function finishMatch(save, state, deeds) {
     }
     return next
   }
-  const mask = (state.city?.mask ?? start.mask) | (state.tram?.activatedBy != null ? TRAM_BIT : 0)
+  // What a round only borrowed (round-events.js) is not a mark on the city.
+  const mask = ((state.city?.mask ?? start.mask) | (state.tram?.activatedBy != null ? TRAM_BIT : 0)) & ~(state.city?.lent ?? 0)
   const ids = changesIn(m.map, mask & ~before & ~scripted)
   const order = id => ledger.findIndex(e => e.change === id)
   ids.sort((a, b) => order(a) - order(b))

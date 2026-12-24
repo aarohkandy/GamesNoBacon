@@ -9,8 +9,16 @@
 //   fuse     seconds the wire takes to send; dull: quiet seconds before a party is sent after you
 import { callouts } from './arena.js'
 
+// Set from sweeps of bot and newcomer matches (round2/leads/crosswind/rules/endings.mjs), so that on each
+// night 25 to 40 of 100 of the attackers' won rounds are by the held wire and a round runs about 35 to 60 s.
 export const NIGHTS = Object.freeze({
-  last: {}, wade: {}, cable: {}, flare: {}, crate: {}, boys: {}, clock: {}
+  last: { leash: 8, push: 1, mates: .5, dull: 10 },
+  wade: { leash: 15, noscout: true, push: 1, plant: true, mates: .5, fuse: 18, dull: 20 },
+  cable: { leash: 8, push: 1.3, creep: 0, fuse: 24, dull: 14 },
+  flare: { leash: 8, noscout: true, push: .2, creep: 20, carry: 30, mates: .65, fuse: 8, dull: 20 },
+  crate: { leash: 12, push: 1.3, creep: 20, carry: 10, mates: .6, fuse: 24, dull: 20 },
+  boys: { leash: 18, noscout: true, push: .2, carry: 14, mates: .5, fuse: 24, dull: 20 },
+  clock: { leash: 18, push: .4, plant: true, mates: .4, fuse: 11 }
 })
 const NONE = Object.freeze({})
 export const wire = g => (g.foeTeam && NIGHTS[g.rule ?? (g.escort ? 'last' : '')]) || NONE

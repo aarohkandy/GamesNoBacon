@@ -507,7 +507,9 @@ export function createCamera({camera, lens, canvas, fit}) {
     // steps out and the one looked at turns part of the way to it (framing.js about)
     const last = frame({kind:'about', on:one, people:[]});
     const root = set.actors[one].root, turn = last.yaw - root.rotation.y;
-    root.rotation.y += Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(turn), Math.cos(turn))));
+    // (a speaker may be turned further: with their back to it there is no face, and the turn is made on the cut)
+    const most = one === who ? 2.4 : 1.2;
+    root.rotation.y += Math.max(-most, Math.min(most, Math.atan2(Math.sin(turn), Math.cos(turn))));
     // or their staged stance puts them straight back on the next frame
     const stand = set.actors[one].staged?.business?.stand;
     if (stand) stand.yaw = root.rotation.y;

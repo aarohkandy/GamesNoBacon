@@ -583,7 +583,8 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
         touch('right', out => out.copy(post), {along:() => dir(0, 1, .1, d), palm:() => dir(1, 0, 0, d), curl:.75});
       } else self.needsJob = true;
     },
-    face({at:where, prop:kind}) {
+    face({at:where, prop:kind}, words) {
+      if (/phone/.test(words)) { B.ear({}); return; } // whispered into a telephone: there is one in the hand
       const spot = v();
       const up = where === 'mouth' ? .004 : where === 'eyes' ? .075 : .05;
       if (where === 'ear') {
@@ -687,6 +688,7 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
       place();
     },
     chest(args, words) {
+      if (/phone/.test(words)) { B.ear({}); return; } // a caller in water to the chest is still on the line
       const kind = /coat-closed|cover-coat|do-up|open-her/.test(words) ? null : propOf(words);
       if (kind) {
         const thing = prop(kind), up = thing.hangs ? .1 : 0;

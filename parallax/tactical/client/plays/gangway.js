@@ -15,8 +15,8 @@ const [HX, HY, HZ] = GANG.hinge, [AX, AZ] = GANG.along, RUN = GANG.run
 const spot = (d, w = 0) => ({ x: HX + AX * d + AZ * w, z: HZ + AZ * d - AX * w, y: d >= RUN ? 0 : GANG.foot[1] + (HY - GANG.foot[1]) * (RUN - d) / RUN })
 // who waits: their name, where by the free end (d, w), and where they end up on the roof
 const WAITING = /** @type {[string, number, number, number, number][]} */ ([
-  ['Sena', RUN - .1, -2.1, 33.4, -10], ['Aurel', RUN, 2.1, 34, -8.2], ['Neri', RUN - 1.3, -2.1, 32.6, -9],
-  ['Pia', RUN - 1.2, 2.1, 33.2, -6.4], ['Lio', RUN - 2.4, -2.2, 32.3, -7.6]])
+  ['Sena', RUN - .1, -2.1, 33.4, -10], ['Aurel', RUN, 2.1, 34, -8.2], ['Neri', RUN - 1.2, -1.9, 32.6, -9],
+  ['Pia', RUN - 1.2, 2.1, 33.2, -6.4], ['Lio', RUN + 1, -2.2, 32.3, -7.6]])
 const LAMP = { x: 46, z: -20 }
 
 // The deep sound of it: a groan while it moves, chain over a wheel, and the iron landing. Its own small synth.
@@ -174,7 +174,7 @@ export function create(ctx) {
     get p() { return p },
     get landed() { return land },
     get since() { return land ? t - land : 0 },
-    get look() { return { x: 26.5, z: -3.7, y: land ? 2.6 + Math.min(1, (t - land) / 6) : 3.5 - 1.5 * p } },
+    get look() { return { x: 27.6, z: -2.7, y: land ? 2.6 + Math.min(1, (t - land) / 6) : 4 - 1.5 * p } },
     // nothing is thrown, caught, given or blocked here
     filter: () => true,
     receiver: () => true,
@@ -235,7 +235,7 @@ export function create(ctx) {
       if (beacon) {
         // the one spare lamp: under the gangway while it is fought down, then up where they are going
         const k = land ? Math.min(1, (t - land) / 2.5) : 0
-        beacon.position.set(24.4 + 6.2 * k, 3.2 + 3.9 * k, 2.4 - 7.6 * k)
+        beacon.position.set(25.9 + 4.7 * k, 3.2 + 3.9 * k, 1.2 - 7.6 * k)
         beacon.intensity = 5.5 + (push ? 4 * Math.abs(Math.sin(t * 13)) : 0) + jolt * 6
       }
       api.ghost = land ? undefined : !pushed && t < 9 || t - last > HELP ? 'palm' : undefined

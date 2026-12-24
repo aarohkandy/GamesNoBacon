@@ -42,7 +42,7 @@ export const ACTS = {
   pilot: ['Hold your hand up to relight the foundry.', 'Keep clicking the lamp to relight the foundry.', 'throw', 'left click'],
   read: ['Hold your hand on the lamp for Neri.', 'Click the lamp so Neri can read.', 'throw', 'left click'],
   thrice: ['Hold your hand on the lamp to light it.', 'Click the lamp three times to light it.', 'throw', 'left click'],
-  band: ['Hold your hand on a player. Raise: louder.', 'Hold on a player. Move up: louder.', 'rest', 'left'],
+  band: ['Hold your palm at a musician. Raise it: louder.', 'Hold on a musician. Move up: louder.', 'rest', 'left'],
   // Port Meridian's gangway, and the line when nobody has pushed for a while
   push: ['Push the gangway down with both palms.', 'Hold both buttons to push the gangway down.', 'push', 'left right'],
   pushHelp: ['Show both palms flat and push them forward.', 'Keep the left and right buttons held down.', 'push', 'left right'],

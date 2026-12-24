@@ -160,7 +160,8 @@ const WAYS = {
   // Wind her.
   turbine: { stops: [2], from: at(-28.5, -4.7), say: 0 },
   // One thing to do: push the gangway down (plays/gangway.js). Nobody to fight here.
-  ...(GANGWAY && { 'port-meridian': { stops: [0] } }),
+  // (stand: further up the quay, so no house corner is between you and it)
+  ...(GANGWAY && { 'port-meridian': { stops: [0], stand: at(21.6, 4) } }),
 }
 for (const place of PLACES) place.way = WAYS[place.id]
 

@@ -444,6 +444,12 @@ function cue(e, view) {
     }
     const call = radioLine(game, e, player.team)
     if (call) ui.notify(call)
+  } else if (e.type === 'happening') {
+    // The round's own event (shared/round-events.js): its one line, and the sound of the thing.
+    const at = e.change && changeAt(e.change)
+    if (at) audio.play('change', { id: e.change, at: [at.x, at.y, at.z], wall: visible(view.x, view.z, at.x, at.z) ? 0 : 1, ...spatial(view, at) })
+    else if (e.what === 'tram') audio.play('tramBell')
+    ui.notify(e.text, 4500)
   } else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))
 }
 

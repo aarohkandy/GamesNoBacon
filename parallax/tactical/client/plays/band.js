@@ -15,6 +15,8 @@ const REACH = .34
 // no hand for this long brings help; this long and they begin on their own
 export const HELP = 12, ALONE = 20
 export const LEAST = 45, MOST = 60, PARTY = 12
+// seconds to step up to the band, and back again for Osei's question; where you stand to conduct
+const WALK = 2.4, BACK = 2.2, STAGE = { x: 31.2, z: 1 }
 const WIDE = 16 * Math.PI / 180, STICK = 3 * Math.PI / 180
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -80,7 +82,7 @@ export function createRules() {
 
 export function create(ctx) {
   const rules = createRules()
-  const spots = SEATS.map(s => ({ x: s.x, y: 1.15, z: s.z }))
+  const spots = SEATS.map(s => ({ x: s.x, y: 1.2, z: s.z }))
   const io = ctx.sound?.band?.()
   if (io) samples()
   const band = io ? createBand(io.ctx, io.out, () => io.duck(false)) : null
@@ -88,17 +90,23 @@ export function create(ctx) {
   spot.reset()
   spot.on = true
   if (band) spot.clock = band.beat
-  // The street is dark but for the club's red lamp. All four bring every lamp back.
-  ctx.setLampDark?.({ x: 31.6, z: 7.3 })
   let said = 0, swelled = false, paid = false, ghost = /** @type {'open' | undefined} */ ('open')
-  const beacon = { x: 32, z: 0, k: 0 }
+  const beacon = { x: STAGE.x, z: 4, k: 0 }
+  // Up close to them: Osei is behind you until you step back.
+  const home = { x: ctx.body.x, z: ctx.body.z }
+  let t = 0, back = 0
+  const stand = () => {
+    const k = Math.min(1, t / WALK), j = Math.min(1, back / BACK), s = k * k * (3 - 2 * k) * (1 - j * j * (3 - 2 * j))
+    ctx.body.x = home.x + (STAGE.x - home.x) * s
+    ctx.body.z = home.z + (STAGE.z - home.z) * s
+  }
   const yaws = () => spots.map(p => angle(ctx.pose.yaw - Math.atan2(ctx.pose.x - p.x, ctx.pose.z - p.z)))
   // an open hand; on the mouse, the button held
   const open = hand => !!hand?.present && hand.open > .5 && (ctx.camera || hand.charge > 0)
 
   return {
     players: rules.players, spots,
-    look: { x: 31.75, z: 4, y: 1.75 },
+    look: { x: STAGE.x, z: 4.2, y: 1.38 },
     restful: true,
     get ghost() { return ghost },
     // every hand event is for the band: nothing is thrown, given or caught here, and a resting hand never fires
@@ -107,10 +115,13 @@ export function create(ctx) {
     targets: () => [],
     goal: () => rules.all === null ? words('band', ctx.camera) : '',
     update(dt, { light }) {
+      t += dt
+      stand()
       const seen = yaws()
       const input = ['left', 'right'].map((side, i) => {
         const hand = light?.[side]
-        return open(hand) ? { on: pick(hand.aim.yaw, seen, rules.hands[i].on), pitch: hand.aim.pitch } : null
+        // nobody is picked while you are still walking up
+        return t > WALK * .7 && open(hand) ? { on: pick(hand.aim.yaw, seen, rules.hands[i].on), pitch: hand.aim.pitch } : null
       })
       const events = rules.step(dt, input)
       for (const e of events) {
@@ -136,7 +147,7 @@ export function create(ctx) {
       if (spot.call >= 0 && rules.t >= said) said = rules.t + 3, band?.hello(spot.call, .55)
       // All four: a breath, then the whole of it.
       if (rules.all !== null) {
-        if (!swelled) swelled = true, spot.party = true, ctx.setLampMask?.(), band?.swell(true), rules.players.forEach((_p, i) => band?.hello(i, .5))
+        if (!swelled) swelled = true, spot.party = true, band?.swell(true), rules.players.forEach((_p, i) => band?.hello(i, .5))
         if (!paid && rules.t > rules.all + 3 && rules.touched) {
           paid = true
           ctx.earn?.('You conducted the band: a window wakes.')
@@ -165,9 +176,16 @@ export function create(ctx) {
       }
       // A mouse button still down would answer Osei's question by itself: let go first.
       const holding = !ctx.camera && ['left', 'right'].some(side => light?.[side]?.charge > 0)
-      if (!rules.done() || holding && rules.t < MOST) return false
-      // still playing, quietly, under what comes next
+      if (!back && (!rules.done() || holding && rules.t < MOST)) return false
+      // Step back to see them all: Osei is standing there.
+      back += dt
+      stand()
+      if (back < BACK) return false
+      // still playing, quietly, under what comes next, and the light holds still for his question
       band?.duck(.4, 2.5)
+      spot.soft = true
+      spot.call = -1
+      spot.touch.fill(0)
       return true
     },
     dispose() {

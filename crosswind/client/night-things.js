@@ -3,7 +3,8 @@
 // built at load with plain materials and only shown, moved or hidden in play.
 import * as THREE from 'three'
 import { WINCH, FLARE, CRATE } from '../shared/night-rules.js'
-import { sites as stormSites } from '../shared/storm.js'
+import { sites } from '../shared/arena.js'
+import { buildRoundThings } from './round-events.js'
 import { cableTop } from './nights/Wednesday.js'
 import * as rules from '../shared/night-rules.js'
 import { boyHands } from './boy-sound.js'
@@ -50,7 +51,7 @@ function drumPaint() {
     const v = y / (H - 1), n = noise(x, y), fine = rand()
     const grime = (1 - .5 * Math.max(0, Math.abs(v - .5) * 2 - .55) / .45) * (.7 + .5 * n)
     const bare = Math.max(rubbed[y] * Math.min(1, noise((x * 3) % W, y) * 1.6), noise((x * 5) % W, (y * 5) % H) > .74 ? .9 : 0, fine > .985 ? .7 : 0)
-    const red = [104, 24, 18], steel = [62, 52, 48]
+    const red = [126, 15, 8], steel = [52, 40, 34]
     for (let k = 0; k < 3; k++) data[(y * W + x) * 4 + k] = Math.min(255, (red[k] * grime * (1 - bare) + steel[k] * bare) * (.9 + .2 * fine))
     data[(y * W + x) * 4 + 3] = 255
   }
@@ -69,7 +70,7 @@ function winch(map, ground) {
   const iron = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: .5, metalness: .6 })
   const red = new THREE.MeshStandardMaterial({ color: 0xc02a1a, roughness: .55, emissive: 0x8a1808 })
   const frame = new THREE.Group()
-  const paint = new THREE.MeshStandardMaterial({ map: drumPaint(), roughness: .58, metalness: .3 })
+  const paint = new THREE.MeshStandardMaterial({ map: drumPaint(), roughness: .66, metalness: .08, envMapIntensity: .5 })
   for (const x of [-.55, .55]) {
     const side = new THREE.Mesh(new THREE.BoxGeometry(.09, .95, .8), iron)
     side.position.set(x, .48, 0)
@@ -226,7 +227,7 @@ function winch(map, ground) {
 }
 
 // The boat's flare: a spark climbing for the warning, then a burst over the middle of the town.
-function flare(map) {
+export function flare(map) {
   const here = new THREE.Group()
   const spark = glow(map, 0xffb070, 1.3), core = glow(map, 0xffd0c0, 4.5), wash = glow(map, 0xff2a14, 34)
   here.add(spark, core, wash)
@@ -326,7 +327,7 @@ function rings(ground) {
 }
 
 // The crate of guns on the crane's rope, lowering onto the Plaza with a lamp on it.
-function crate(map, scene) {
+export function crate(map, scene) {
   const here = new THREE.Group(), load = new THREE.Group()
   const wood = new THREE.MeshStandardMaterial({ color: 0x2e2116, roughness: .9 })
   const hemp = new THREE.MeshStandardMaterial({ color: 0x6a5e44, roughness: 1 })
@@ -338,6 +339,11 @@ function crate(map, scene) {
     body.setMatrixAt(0, new THREE.Matrix4().makeScale(1.5, .92, 1))
     body.setColorAt(0, new THREE.Color(0xffffff))
     body.receiveShadow = true   // it moves, so it throws no shadow into the held ones
+    load.add(body)
+  } else {
+    // A street with no stacks of its own: a plain case.
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, .92, 1), wood)
+    body.position.y = .46
     load.add(body)
   }
   load.scale.setScalar(1.4)
@@ -379,7 +385,7 @@ function crate(map, scene) {
 }
 
 // The clock's light stands on the one site that can send tonight.
-function beacon(map, ground) {
+export function beacon(map, ground) {
   const here = new THREE.Group()
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.7, 1.6, 40, 24, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
@@ -392,7 +398,7 @@ function beacon(map, ground) {
   return {
     group: here,
     update(time, game) {
-      const site = stormSites.find(s => s.id === game.site)
+      const site = sites.find(s => s.id === game.site)
       here.visible = !!site && !game.device
       if (!site) return
       here.position.set(site.x, ground(site.x, site.z), site.z)
@@ -414,7 +420,9 @@ export function buildNightThings(scene, mapName, ground) {
     thing.group.visible = false
     scene.add(thing.group)
   }
+  const round = buildRoundThings(scene, mapName, ground)
   return (time, game) => {
+    round(time, game)
     for (const [rule, thing] of Object.entries(things)) {
       const on = game?.deed?.rule === rule
       thing.group.visible = on

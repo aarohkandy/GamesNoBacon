@@ -323,7 +323,7 @@ export const opening = [
       'open | medium:teo | teo: look-at-gauge, nervous, >gauge | the mug spills each time the needle jumps',
       '0 | wide:teo | teo: reach-to-red-wheel, fear, >order',
       '1 | medium:teo | teo: reach-to-red-wheel, fear, >order | cut: his hand going to the red wheel',
-      'choice | cu:teo | teo: look-down, grief, >phone | cut: held on his face until the player chooses',
+      'choice | cu:teo | teo: hold-phone-to-ear, grief, >phone | cut: held on his face until the player chooses',
     ],
   }),
 

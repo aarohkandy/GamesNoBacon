@@ -2,6 +2,7 @@ import { mapId, boxes, bounds, sites, spawns } from '../shared/arena.js'
 import { CHANGES } from '../shared/changes.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { PANELS } from '../shared/tram.js'
+import { flareLit } from '../shared/round-events.js'
 
 const ink = '#10191d'
 const bone = '#f8f6e8'
@@ -482,7 +483,7 @@ export function createRadar(canvas) {
       for (const p of players) {
         if (!p.alive || p.team === team) {
           contacts.delete(p.id)
-        } else if (!p.hidden && allies.some(ally => spotted(ally, p))) {
+        } else if (!p.hidden && (flareLit(game, p) || allies.some(ally => spotted(ally, p)))) {
           contacts.set(p.id, { x: p.x, z: p.z, team: p.team, time })
         }
       }

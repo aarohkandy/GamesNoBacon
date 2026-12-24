@@ -984,6 +984,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           loaded.data.hold?.(null);
           // the places answer to the story
           loaded.data.write?.(node.writing ?? [], node); // its signs, tags and headlines, on real things
+          flooding.morning(loaded, spec.title ? '' : node.id);
           const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
           if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + +hours[2] / 60);
           if (loaded.name === 'lane') {
@@ -1143,6 +1144,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.data.flood?.(0);
       set.data.hold?.(null);
       set.data.write?.(node.writing ?? [], node);
+      flooding.morning(set, node.id);
       const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
       if (hours && name !== 'memory') set.data.clock?.(Number(hours[1]) + Number(hours[2]) / 60);
       set.data.group.traverse(o => { if (o.name === 'crowd') o.visible = true; });

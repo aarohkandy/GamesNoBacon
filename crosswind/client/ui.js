@@ -733,7 +733,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function resume() {
     if (screen !== 'menu') changeScreen('play')
   }
-  function notify(message) {
+  function notify(message, ms = 2700) {
     if (screen === 'menu') {
       show('menu-error', true)
       setText('menu-error', message)
@@ -742,7 +742,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     clearTimeout(toastTimer)
     show('toast', true)
     setText('toast', message)
-    toastTimer = setTimeout(() => show('toast', false), 2700)
+    toastTimer = setTimeout(() => show('toast', false), ms)
   }
   function closeBuy() {
     if (screen === 'buy') changeScreen('play')

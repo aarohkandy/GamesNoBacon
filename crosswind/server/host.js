@@ -8,6 +8,7 @@ import { advanceRoom, setFastForward } from '../shared/fast-forward.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, takeOver, step, activate, openingLeft, storesOpen } from '../shared/game.js'
 import { DEEDS, deedView } from '../shared/night-rules.js'
+import { flareLit } from '../shared/round-events.js'
 import { GEAR } from '../shared/gear.js'
 import { loudGround } from '../shared/bots.js'
 
@@ -202,7 +203,7 @@ export function snapshot(g, since, owner, watched = undefined) {
   const hidden = new Set()
   if (g.mode === 'lan') {
     for (const p of g.players) {
-      if (p.team !== owner.team && !allies.some(a => inSight(a, p))) hidden.add(p.id)
+      if (p.team !== owner.team && !flareLit(g, p) && !allies.some(a => inSight(a, p))) hidden.add(p.id)
     }
   }
   const events = []
@@ -461,7 +462,7 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
         }
         if (msg.mode === 'lan' && shared) room = shared
         else {
-          const game = createGame({ ...options, map, mode: msg.mode, level: msg.level, seed: randomBytes(4).readUInt32LE() })
+          const game = createGame({ happenings: true, ...options, map, mode: msg.mode, level: msg.level, seed: randomBytes(4).readUInt32LE() })
           game.awaitPartner = msg.mode === 'lan' && msg.waitForPartner === true
           room = { game, lobbyFlush: 0, inputs: new Map(), clients: new Set(), seats: new Map(), paused: false }
           rooms.add(room)

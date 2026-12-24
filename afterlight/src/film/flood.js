@@ -155,11 +155,11 @@ function piece(material, geometry, tint = 0xffffff) {
   mesh.receiveShadow = true;
   return mesh;
 }
-function basket(mats, r) {
+function basket(mats, r, full = true) {
   const own = new T.Group(), q = .2;
   own.add(piece(mats.wicker, new T.LatheGeometry([[0, 0], [q * .72, 0], [q * .92, q * .5], [q, q], [q * .94, q * 1.02], [q * .86, q * .9]].map(([a, b]) => new T.Vector2(a, b)), 16)));
   for (const h of [.25, .55, .8, 1]) own.add(piece(mats.wicker, new T.TorusGeometry(q * (.78 + h * .22), q * .045, 5, 18).rotateX(Math.PI / 2).translate(0, q * h, 0), 0xc9b083));
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; full && i < 12; i++) {
     const a = r() * 7, d = Math.sqrt(r()) * q * .7;
     own.add(piece(mats.root, new T.IcosahedronGeometry(q * (.2 + r() * .09), 1).scale(1, .82, 1).translate(Math.cos(a) * d, q * (.9 + (1 - d / q) * .3), Math.sin(a) * d), i % 2 ? 0xd8c8b0 : 0xffffff));
   }
@@ -207,7 +207,7 @@ function apron() {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  const material = new T.MeshStandardMaterial({map, emissiveMap:map, emissive:0xffffff, emissiveIntensity:.07, roughness:.62, alphaTest:.5, side:T.DoubleSide});
+  const material = new T.MeshStandardMaterial({map, emissiveMap:map, emissive:0xffffff, emissiveIntensity:.08, roughness:.97, envMapIntensity:.08, alphaTest:.5, side:T.DoubleSide});
   const geometry = new T.PlaneGeometry(.72, .96, 26, 34).rotateX(-Math.PI / 2);
   const mesh = new T.Mesh(geometry, material);
   mesh.rotation.y = -.34;
@@ -255,7 +255,62 @@ function marketPart(set) {
   things.traverse(o => { o.frustumCulled = false; o.raycast = () => {}; });
   things.visible = false;
   set.scene.add(things);
-  return {set, mats, meshes, lampsIn, things, water, floating, ring, cloth};
+  return {set, mats, meshes, lampsIn, things, water, floating, ring, cloth, morning:morningPart(set, mats)};
+}
+
+// ---------- the morning after, in the same place: the water gone and its mark left ----------
+const MORNING = new Set(['spire-aprons', 'spire-salt']); // the endings that choice leads to
+const LINE = `
+  varying vec3 w;
+  ${NOISE}
+  void main(){
+    float top = .52 + (n2(vec2(w.x + w.z, w.x - w.z) * 2.5) - .5) * .045;
+    if (w.y > top || w.y < .012) discard;
+    float silt = smoothstep(top - .06, top - .022, w.y);
+    gl_FragColor = vec4(mix(vec3(.003, .004, .004), vec3(.036, .027, .016), silt), mix(.6, .82, silt));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+function morningPart(set, mats) {
+  const stain = new T.ShaderMaterial({name:'water line', transparent:true, depthWrite:false, side:T.DoubleSide,
+    polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4, fragmentShader:LINE,
+    vertexShader:'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }'});
+  // the set's own built meshes (named after their material) drawn once more, only below the line
+  const bare = /^(cobble|coping|root|leaf|fish|ice|lampGlass|shadeIn)$/, built = [];
+  set.data.group.traverse(o => {
+    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.matrixAutoUpdate && o.name === o.material.name && !bare.test(o.name)
+      && o.material.isMeshStandardMaterial && !o.material.transparent) built.push(o);
+  });
+  const marks = built.map(o => {
+    const mark = new T.Mesh(o.geometry, stain);
+    mark.matrixAutoUpdate = false;
+    mark.renderOrder = 1;
+    mark.raycast = () => {};
+    mark.visible = false;
+    o.add(mark);
+    return mark;
+  });
+  // what the water carried and put down again
+  const litter = new T.Group(), r = seeded(61);
+  const lay = (object, x, y, z, turn, tip) => {
+    object.position.set(x, y, z);
+    object.rotation.set(0, turn, tip);
+    litter.add(object);
+  };
+  for (const [x, z, turn, tip] of [[-.45, -2.35, .4, 1.6], [1.75, -.75, 2.1, -1.65], [-2.05, .25, 4, 1.7], [.05, .95, 1.2, -1.55], [1.9, -2.15, 5.2, .12]]) {
+    lay(basket(mats, r, false), x, Math.abs(tip) > 1 ? .2 : .01, z, turn, tip);
+    for (let i = 0; i < 5; i++) {
+      lay(piece(mats.root, new T.IcosahedronGeometry(.038 + r() * .016, 1), 0x9a8c74), x + (r() - .5) * .8, .035, z + (r() - .5) * .6, 0, 0);
+    }
+  }
+  for (const [x, z, turn, tip] of [[-.2, -1.05, 3.6, 1.45], [-1.9, -2.3, 1.1, -1.5], [1.55, .55, 5.6, 1.5]]) lay(stool(mats), x, .17, z, turn, tip);
+  litter.traverse(o => { o.raycast = () => {}; });
+  litter.visible = false;
+  // grey light from the whole sky; dark until the morning, and in the count of lamps from the start
+  const sun = new T.HemisphereLight(0xc3ced8, 0x655c4e, 0);
+  set.scene.add(litter, sun);
+  return {marks, litter, sun};
 }
 
 // ---------- the sound: a far roar, then only water ----------
@@ -324,12 +379,71 @@ function soundOf(ctx) {
 
 // ---------- the piece ----------
 export function createFlooding({renderer, camera, lens, lamps, carryWicks, software, targets, picture}) {
-  let made = null, building = null, run = null, held = 0, where;
+  let made = null, building = null, run = null, held = 0, where, dawn = null;
   const report = {ready:0, worst:0, ended:''};
   const eye = new T.PerspectiveCamera(35, 2.39, .08, 600), p = V(), q = V(), look = V(), knob = V(), tmp = V();
 
   /** For the proof scripts, on the canvas: what happened, how long making ready took, the worst frame while it ran. */
   const mark = what => { renderer.domElement.dataset.flood = `${what} ready=${report.ready} worst=${report.worst}`; };
+
+  /** The market as the morning finds it. Returns {again(), undo()}: again() after each time the set relights itself. */
+  function daybreak() {
+    const {set, mats, lampsIn, morning} = made.market, data = set.data, group = data.group, undo = [];
+    const keep = (object, key, value) => { const was = object[key]; object[key] = value; undo.push(() => { object[key] = was; }); };
+    const dim = (color, k) => { const was = color.clone(); color.multiplyScalar(k); undo.push(() => color.copy(was)); };
+    const none = geometry => { geometry.setDrawRange(0, 0); undo.push(() => geometry.setDrawRange(0, Infinity)); };
+    for (const mark of morning.marks) keep(mark, 'visible', true);
+    keep(morning.litter, 'visible', true);
+    keep(morning.sun, 'intensity', 1.5);
+    // the baskets on the stalls stand empty, and no bulb has a glow round it
+    for (const o of group.children) {
+      if (/^(root|leaf|fish|ice)$/.test(o.name)) none(o.geometry);
+      if (o.isPoints && o.material.isPointsMaterial && o.material.map) none(o.geometry);
+    }
+    // lamps out, all but one lantern
+    data.practicals.forEach((p, i) => { if (p.light) dim(p.light.color, i === 2 ? .5 : .02); });
+    group.traverse(o => { if (o.isLight && !data.practicals.some(p => p.light === o)) dim(o.color, .02); });
+    const bulbs = group.getObjectByName('bulbs');
+    if (bulbs) dim(bulbs.material.color, .07);
+    for (const name of ['shadeIn', 'boothGlow', 'greenGlass']) if (mats[name]) dim(mats[name].color, .1);
+    for (const [name, k] of [['lampGlass', .1], ['clock-face', .35], ['awningGreen', .03], ['awningBlue', .03], ['awningRust', .03]]) {
+      if (mats[name]) keep(mats[name], 'emissiveIntensity', mats[name].emissiveIntensity * k);
+    }
+    for (const colors of new Set(lampsIn)) for (const c of colors) dim(c, .06);
+    // canvas full of water: darker, slicker, and its aisle edge hanging
+    for (const o of group.children) {
+      if (!/^awning/.test(o.name)) continue;
+      dim(o.material.color, .55);
+      keep(o.material, 'roughness', .55);
+      const at = o.geometry.attributes.position, was = Float32Array.from(at.array);
+      for (let i = 0; i < at.count; i++) {
+        const x = at.getX(i), y = at.getY(i), z = at.getZ(i);
+        if (y > 1.6) at.setY(i, y - .04 - .26 * T.MathUtils.clamp((3.9 - Math.abs(x)) / 1.2, 0, 1) * (.72 + .28 * Math.sin(z * 8)));
+      }
+      at.needsUpdate = true;
+      undo.push(() => { at.array.set(was); at.needsUpdate = true; });
+    }
+    // the setts hold it in pools, and it has stopped raining into them
+    const setts = mats.cobble && renderer.properties.get(mats.cobble).uniforms;
+    if (setts?.puddleAmount) { keep(setts.puddleAmount, 'value', 1.35); keep(setts.rainAmount, 'value', 0); }
+    let fill = null;
+    for (const o of group.children) { const u = o.material && renderer.properties.get(o.material).uniforms; if (u?.uSky) { fill = u; break; } }
+    const hill = group.getObjectByName('hill'), air = new T.Color(0x78828a);
+    return {
+      again() { // what light('first' or 'day') writes each time the set is shown
+        fill?.uSky.value.set(0xb6bfc6).multiplyScalar(2.3);
+        if (fill) fill.uLamps.value = .08;
+        data.background.copy(air);
+        data.fog.color.copy(air);
+        hill?.traverse(o => { if (o.material?.uniforms?.on) o.material.uniforms.on.value = 0; });
+      },
+      undo() { for (const back of undo.reverse()) back(); },
+    };
+  }
+  function night() {
+    dawn?.undo();
+    dawn = null;
+  }
 
   /** Camera from `a` to `b` (each [pos, look, fov]) by `k`. */
   function move(a, b, k, cam = camera) {
@@ -372,10 +486,11 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     };
   };
   const showMarket = () => {
-    const {set, things, cloth} = made.market;
-    things.visible = cloth.mesh.visible = true;
+    const {set, things, cloth, morning} = made.market;
+    const shown = [things, cloth.mesh, morning.litter, ...morning.marks];
+    for (const o of shown) o.visible = true;
     lamps(set, false);
-    return () => { things.visible = cloth.mesh.visible = false; lamps(set); };
+    return () => { for (const o of shown) o.visible = false; lamps(set); };
   };
 
   async function build(stages) {
@@ -385,6 +500,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     stay();
     if (towerSet.name !== 'tower' || marketSet.name !== 'market') throw new Error('flood: not the places it needs');
     if (made?.tower.set !== towerSet || made.market.set !== marketSet) {
+      night();
       made = null;
       const next = {tower:towerPart(towerSet), market:marketPart(marketSet)};
       made = next;
@@ -394,6 +510,9 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
         stay();
         carryWicks(marketSet);
         await ready(renderer, marketSet.scene, eye, showMarket);
+        stay();
+        // the ending's shots light faces, which is the set's other count of lamps
+        await ready(renderer, marketSet.scene, eye, () => { const undo = showMarket(); lamps(marketSet, true); return undo; });
         stay();
         for (const [set, view, show] of [[towerSet, LEVER[0], showTower], [towerSet, PANE[0], showTower],
           [marketSet, GATE[0], showMarket], [marketSet, RING[0], showMarket], [marketSet, APRON[0], showMarket]]) {
@@ -409,6 +528,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
 
   /** Everything the piece touches, kept so that it can be put back. */
   function takeOver(undo) {
+    night(); // chosen again after an ending: the water comes through a dry market
     const keep = (object, key) => { const was = object[key]; undo.push(() => { object[key] = was; }); };
     const keepColor = color => { const was = color.clone(); undo.push(() => color.copy(was)); return was; };
     const {tower, market} = made;
@@ -431,7 +551,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     data.hide.push(market.water.mesh);
     undo.push(() => data.hide.splice(data.hide.indexOf(market.water.mesh), 1));
     data.light?.('night');
-    data.write?.([], {id:'spire-flood', stage:[]});
+    data.write?.(['CLOCK on the market wall: 1:54'], {id:'spire-flood', stage:[]}); // the hour of the choice
     data.clock?.(1.2);
     data.flood?.(0);
     data.water?.(0);
@@ -630,7 +750,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
       set.rim.position.set(-1.6, 3.4, -1.6);
       set.rim.target.position.copy(cloth.mesh.position);
       set.rim.target.updateMatrixWorld();
-      set.rim.intensity = 14 * smooth(MARKET - .2, MARKET + .7, t);
+      set.rim.intensity = 5 * smooth(MARKET - .2, MARKET + .7, t);
     }
     lens.set({dof:last ? {focus:camera.position.distanceTo(cloth.mesh.position), aperture:.08}
       : ringing ? {focus:camera.position.distanceTo(ring.pivot.position), aperture:.08} : null});
@@ -709,6 +829,15 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
       });
     },
     skip() { if (run) run.skipped = true; },
+    /** A set has just been relit for `id`'s picture. The market takes the morning on for the flood's endings (if it
+        was made ready while the choice stood; otherwise it stays as built), and drops it for anything else. */
+    morning(set, id) {
+      if (run || made?.market.set !== set) return;
+      try {
+        if (!MORNING.has(id)) night();
+        else (dawn ??= daybreak()).again();
+      } catch (error) { console.warn('Afterlight morning', error); }
+    },
     /** One frame of it, in place of the film's own. False when the film should draw as usual. */
     draw(gap, time) {
       if (!run) return held > 0 && performance.now() - held < 8000;

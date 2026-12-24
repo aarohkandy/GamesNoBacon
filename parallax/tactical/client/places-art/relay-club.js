@@ -670,9 +670,9 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       door.rotation.y = side*.14
       leaves.push([door, side])
     }
-    // Speaker stacks either side, cones and dust caps and corner irons.
-    for (const x of [29.3, 33.0]) {
-      const z = x < 31 ? 4.9 : 3.6
+    // Speaker stacks either side, cones and dust caps and corner irons. (Against the front: the band plays before it.)
+    for (const x of [29.15, 33.15]) {
+      const z = 6.35
       for (const [y, h, r] of [[.6, 1.2, .38], [1.62, .82, .26]]) {
         slab(x, y, z, 1.0, h - .03, .68, 0x1c181c)
         for (const s of [-1, 1]) for (const t of [-1, 1]) slab(x + s*.48, y + t*(h/2 - .06), z - .34, .08, .09, .06, 0x6a6660)
@@ -684,11 +684,11 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     }
     // A velvet rope on brass posts, one post down, and what broke when they ran.
     for (const x of [29.45, 30.4]) {
-      front.put(new T.CylinderGeometry(.025, .025, 1.0, 10).translate(x, .5, 3.0), 0xb8903a)
-      front.put(new T.SphereGeometry(.055, 10, 8).translate(x, 1.03, 3.0), 0xc8a048)
-      front.put(new T.CylinderGeometry(.16, .18, .05, 16).translate(x, .025, 3.0), 0xa8802a)
+      front.put(new T.CylinderGeometry(.025, .025, 1.0, 10).translate(x, .5, 1.2), 0xb8903a)
+      front.put(new T.SphereGeometry(.055, 10, 8).translate(x, 1.03, 1.2), 0xc8a048)
+      front.put(new T.CylinderGeometry(.16, .18, .05, 16).translate(x, .025, 1.2), 0xa8802a)
     }
-    front.put(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(29.45, .98, 3), new T.Vector3(29.92, .62, 3), new T.Vector3(30.4, .98, 3)]), 20, .035, 8), 0x8a1424)
+    front.put(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(29.45, .98, 1.2), new T.Vector3(29.92, .62, 1.2), new T.Vector3(30.4, .98, 1.2)]), 20, .035, 8), 0x8a1424)
     front.put(new T.CylinderGeometry(.025, .025, 1.0, 10).rotateZ(1.52).rotateY(.6).translate(33.0, .06, 2.0), 0xb8903a)
     front.put(new T.CylinderGeometry(.16, .18, .05, 16).rotateZ(1.52).rotateY(.6).translate(33.45, .17, 1.7), 0xa8802a)
     for (let i = 0; i < 90; i++) {
@@ -714,7 +714,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   }
 
   // ---- The mirror ball ----
-  const centre = new T.Vector3(32, 3.45, 1.0), R = .62
+  const centre = new T.Vector3(31.2, 4.0, 5.6), R = .62
   const facets = []
   {
     for (let y = centre.y + R + .03, i = 0; y < 6.4; y += .07, i++) front.put(new T.TorusGeometry(.035, .008, 5, 8).rotateY(i % 2 ? Math.PI/2 : 0).scale(1, 1.3, 1).translate(centre.x, y, centre.z), 0x8a8a90)
@@ -761,7 +761,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     [20, -1, -20, 40, 0, 22],
     [33, 0, 4, 36, 4.8, 15], [23.5, 0, 7, 29, 5.85, 18.5], [26.35, 0, 5, 29, 1.24, 7],
     [29.35, 0, 6.75, 29.75, 3.6, 7.15], [32.55, 0, 6.75, 33, 3.6, 7.15], [29.4, 3.1, 6.7, 32.9, 3.68, 7.15], [29.5, 0, 7.45, 32.8, 3.2, 7.65],
-    [28.8, 0, 4.55, 29.8, 2.3, 5.25], [32.5, 0, 3.25, 33.5, 2.3, 3.95],
+    [28.65, 0, 6.0, 29.65, 2.3, 6.7], [32.65, 0, 6.0, 33.65, 2.3, 6.7],
     [30.05, 2.55, -10.9, 36, 2.73, -2.75], [26.4, 2.55, -6, 30.05, 2.73, -2.75],
     [31.85, 0, -10.85, 36, 2.55, -9.4], [29.2, 0, -2, 30, 4.85, .3], [29.2, 0, -18.25, 30, 4.85, -6.25],
     [36, 0, -37, 37, 1.25, 37], [14, 4.85, -18.25, 30, 5.5, .3],
@@ -967,7 +967,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
 
   // What was carried out and left.
   for (const [name, x, y, z, turn, lean, parent] of /** @type {[string, number, number, number, number, number, any][]} */ ([
-    ['painted_wooden_chair_01', 30.0, .23, .9, 2.2, 1.57, dance], ['painted_wooden_chair_01', 33.7, 0, 3.2, -.7, 0, dance], 
+    ['painted_wooden_chair_01', 30.0, .23, .9, 2.2, 1.57, dance], ['painted_wooden_chair_01', 33.6, 0, 1.6, -.7, 0, dance], 
     ['painted_wooden_chair_01', 22.1, .23, 12.1, .8, 1.57, stall], ['painted_wooden_chair_01', 17.9, 0, 8.3, -2.4, 0, stall],     ['Barrel_01', 23.05, 0, 7.2, .3, 0, stall],
   ])) load(`/props/${name}.glb`).then(o => {
     o.position.set(x, y, z)
@@ -1000,7 +1000,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       umbrella.rotation.set(1.9 + .09*Math.sin(time*1.7), .6, .25*Math.sin(time*1.1) + .1*state.wind)
       streaks.offset.y = (time*2.4) % 1
       streaks.updateMatrix()
-      if (dance.visible) billow(time, state.eye), playing = band.frame(dt, time)
+      if (dance.visible) billow(time, state.eye), playing = band.frame(dt, time, state.spot)
       mirrorBall(dt, time, state)
     },
   }

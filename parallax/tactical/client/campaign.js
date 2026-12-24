@@ -155,13 +155,16 @@ export function aimDir(pose, aim) {
 // Which of a place's stops are played, in turn (places.js WAYS).
 export const stopsOf = place => place.way?.stops || place.stops.map((_, i) => i)
 
+// Where you stand for a stop: the stop itself, unless WAYS puts you somewhere with a better view.
+const standAt = (place, i) => place.way?.stand || place.stops[i].at
+
 // One polyline per played stop, from where you step in. An empty leg means no route.
 export function routeLegs(place) {
   activateMap(place.map)
   let from = place.way?.from || place.spawn
   return stopsOf(place).map(i => {
-    const leg = botRoute(from, place.stops[i].at)
-    from = place.stops[i].at
+    const leg = botRoute(from, standAt(place, i))
+    from = standAt(place, i)
     return leg
   })
 }
@@ -546,9 +549,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (!deed && beacon) beacon.intensity = 0
     const k = stopsOf(place).indexOf(i), before = place.stops[stopsOf(place)[k - 1]]
     const off = before && Math.hypot(body.x - before.at.x, body.z - before.at.z) > .3
-    path = off ? botRoute(body, place.stops[i].at) : [...legs[k]]
+    path = off ? botRoute(body, standAt(place, i)) : [...legs[k]]
     // No route: cut to the stop rather than stand still for ever.
-    if (!path.length) path = [{ x: place.stops[i].at.x, z: place.stops[i].at.z }], Object.assign(body, path[0])
+    if (!path.length) path = [{ x: standAt(place, i).x, z: standAt(place, i).z }], Object.assign(body, path[0])
     phase = 'walk'
     clock = idle = hits = restarts = wave = spent = 0
     const line = place.stops[k ? i : place.way?.say ?? i].line
