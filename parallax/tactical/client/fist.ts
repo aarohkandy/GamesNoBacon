@@ -32,23 +32,23 @@ export const FIST = {
   // (wrist to knuckle), so it is the same near and far.
   lockMs: 550, beatMs: 800, lockReach: .85, lockSpeed: 1.2,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
-  lockOpen: 1.5, lockTilt: 20,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  lockOpen: 1.5, lockTilt: 18,               // fingers out and hand upright (degrees): a talking hand is seldom both
   // A palm that leans more, up to tiltMax, is not ignored: close (hand sizes) to what it is on, it counts at tiltRate.
   tiltMax: 35, tiltRate: .3, leanReach: .6,
-  lockY: .8,                                 // palm height it may rest at
+  lockY: .8, lowOn: .9,                      // palm height it may rest at; lower, down to lowOn, if something is there
   // The beat goes on only while the palm stays put. Once that is broken, the same thing is shot again from the same
   // place only after rearmMs, or at once if the hand has moved lockLeave hand sizes, closed or dropped.
   lockLeave: .6, rearmMs: 3000,
   // How squarely the palm (or back) must face the camera, 0..1. Talking hands are seen mostly sideways or flat:
   // on real footage of people gesturing this one number is what keeps a shot from being an accident.
-  lockFacing: .85,
+  lockFacing: .9, backFrom: .5, backSure: .6, // or turned this far, if the light net is this sure it is open
   speedWindow: 200,                          // ms over which a palm's speed is taken
   riseMs: 250,                               // how far ahead a fast hand is looked for after a short loss
   // A gather once begun remembers. Frames where the hand is lost, turned or half read count with the rest for up to
-  // holdGather ms after the last good one, so long as cleanShare of the frames MediaPipe did see were good. A palm
+  // holdGather ms after the last good one (a hand gone altogether is dropped at holdLost), so long as cleanShare
+  // of the frames MediaPipe did see were good. A palm
   // turned as far as stickFacing still adds, at stickRate.
   holdGather: 600, cleanShare: .5, stickFacing: .6, stickRate: .5,
-  lowOn: .9,           // over a target, or gathering, a palm is only "lowered" below here
   // The squeeze: a fist held this long and opened again makes the palm's next shot the big one; longer, wider.
   squeezeMs: 450, bigMs: 1300, squeezeKeep: 1800,
   // The reach: where a thing wants giving, an open hand resting on it gives: nothing for reachMs, then open
@@ -180,6 +180,7 @@ type Seen = {
   blind?: boolean
   /** 0..1: 1 = palm or back square to the camera, 0 = edge on or flat. */
   facing: number
+  netOpen?: number  // how sure the light net is that this hand is open, when it looked at it
 }
 
 /** x and z are multiplied by the aspect, so every distance is in frame heights. */
@@ -426,7 +427,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const long = track.lockFrom >= 0 && !!track.lockOn?.gather
     // how much this frame counts: all of it square and upright, part of it turned or leaning
     const q = (long || square ? 1 : cfg.tiltRate) *
-      (seen.facing >= cfg.lockFacing ? 1 : track.lockFrom >= 0 && seen.facing >= cfg.stickFacing ? cfg.stickRate : 0)
+      (seen.facing >= cfg.lockFacing || seen.facing >= cfg.backFrom && seen.netOpen! >= cfg.backSure ? 1 : track.lockFrom >= 0 && seen.facing >= cfg.stickFacing ? cfg.stickRate : 0)
     if (on && (long || resting && upright) && !done && !track.held && q > 0) {
       if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = track.lockBad = 0 }
       else track.lockFrom += dt * (1 - q)
@@ -618,6 +619,7 @@ export function createFistDetector(options: FistOptions = {}) {
       const same = all.find(s => Math.hypot(s.palm.x - g.x, s.palm.y - g.y) < 1.2 * Math.max(s.S, g.S))
       if (!same) continue
       g.used = true
+      same.netOpen = g.open
       if (g.fist >= cfg.netOver && g.fist > g.open && same.o >= th.closed && same.o < th.open) {
         same.o = same.maxFinger = th.closed - .15
         same.curled = 4

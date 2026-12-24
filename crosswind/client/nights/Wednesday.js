@@ -352,7 +352,7 @@ function handLamp(cord) {
   glow.frustumCulled = false
   glow.renderOrder = 102
   // The bloom of it in the wet air, when it is all there is of him.
-  const halo = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xff8a30, size: 150, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }))
+  const halo = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xff8a30, size: 230, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }))
   halo.frustumCulled = false
   halo.renderOrder = 102
   lamp.add(halo, new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false })), new THREE.Mesh(tin, cord), glow)
@@ -531,7 +531,7 @@ export function build(ctx) {
     const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
     const low = drop * (1 - haul)
     const since = cut == null ? 0 : Math.max(0, now - cut)
-    const rise = cut == null ? 0 : Math.min(90, riding ? .35 * since ** 1.75 : 2.2 * since ** 1.6)
+    const rise = cut == null ? 0 : riding ? Math.min(90, .25 * since ** 1.85) : Math.min(70, 2.2 * since ** 1.6)
     // Away from the man at the winch, so he stays in front of him all the way up.
     const driftX = riding ? -.05 : .18, driftZ = riding ? -.6 : -.3
     const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
@@ -597,7 +597,7 @@ export function build(ctx) {
         lamp.updateMatrixWorld()
         // Far off it is one small warm light among the cold ones.
         glow.material.size = 34 - 8 * smooth((rise - 10) / 40)
-        halo.material.opacity = .3 * smooth((rise - 4) / 30)
+        halo.material.opacity = .5 * smooth((rise - 4) / 24)
         // And no floor of wicker puts it out.
         glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)

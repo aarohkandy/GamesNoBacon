@@ -655,19 +655,27 @@ export function lampUniforms(practicals) {
   return { lampPos: { value: pos }, lampCol: { value: col } };
 }
 
-export function createWater(kit, { y, size = 900, time, lamps, mirror = undefined, fog, sky = [0x0a1b21, 0x02080b], swell = 1, rain = 1 }) {
+// glints: up to 24 small lights ({p, color, power}) standing over water that has no mirror. Each lies on it as a
+// broken column toward the eye; wind also leaves slicks and rough patches, so the sheet is not one tone.
+export function createWater(kit, { y, size = 900, time, lamps, mirror = undefined, fog, sky = [0x0a1b21, 0x02080b], swell = 1, rain = 1, glints = null }) {
+  const lit = glints?.slice(0, 24) ?? [];
+  const glint = lit.length ? { glintPos: { value: lit.map(g => V(...g.p)) }, glintOn: { value: 1 },
+    glintCol: { value: lit.map(g => new T.Color(g.color ?? WARM).multiplyScalar(g.power ?? 1)) } } : {};
   const material = kit.own(new T.ShaderMaterial({
     name: 'water',
     uniforms: {
-      ...lamps, ...(mirror?.uniforms ?? {}), wetTime: time, swell: { value: swell }, rainOn: { value: rain },
+      ...lamps, ...glint, ...(mirror?.uniforms ?? {}), wetTime: time, swell: { value: swell }, rainOn: { value: rain },
       fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       skyLow: { value: new T.Color(sky[0]) }, skyHigh: { value: new T.Color(sky[1]) },
     },
-    defines: mirror ? { MIRROR: 1 } : {},
+    defines: { ...(mirror ? { MIRROR: 1 } : {}), ...(lit.length ? { GLINTS: lit.length } : {}) },
     vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(wPos,1.); }`,
     fragmentShader: `
       uniform float wetTime, swell, rainOn, fogDensity; uniform vec3 fogColor, skyLow, skyHigh;
       uniform vec3 lampPos[8], lampCol[8];
+      #ifdef GLINTS
+        uniform vec3 glintPos[GLINTS], glintCol[GLINTS]; uniform float glintOn;
+      #endif
       #ifdef MIRROR
         uniform sampler2D mirrorMap; uniform mat4 mirrorVP;
       #endif
@@ -684,6 +692,10 @@ export function createWater(kit, { y, size = 900, time, lamps, mirror = undefine
         float h = height(p);
         vec2 slope = vec2(height(p + vec2(e, 0.)) - h, height(p + vec2(0., e)) - h) / e * .34 * swell;
         slope *= 1. / (1. + range * .022);
+        #ifdef GLINTS
+          float wind = smoothstep(.3, .72, vnoise(p * vec2(.055, .13) + vec2(wetTime * .03, 0.)) * .7 + vnoise(p * .31 - wetTime * .05) * .3);
+          slope *= mix(.3, 2.1, wind);
+        #endif
         slope += drops(p, wetTime) * .09 * rainOn * smoothstep(22., 4., range);
         vec3 N = normalize(vec3(-slope.x, 1., -slope.y));
         vec3 view = normalize(cameraPosition - wPos);
@@ -702,6 +714,24 @@ export function createWater(kit, { y, size = 900, time, lamps, mirror = undefine
           float spec = pow(max(dot(N, H), 0.), 260.);
           color += lampCol[i] * spec * 90. / (14. + d2);
         }
+        #ifdef GLINTS
+          // slicks show the sky, ruffled water swallows it
+          color *= mix(1.5, .5, wind);
+          vec2 ahead = -view.xz / max(length(view.xz), 1e-4);
+          float fall = -view.y / max(length(view.xz), 1e-4);
+          float along = dot(p, ahead), across = dot(p, vec2(-ahead.y, ahead.x));
+          float ripple = smoothstep(.3, .72, vnoise(vec2(across * 1.6, along * 3.2 - wetTime * 1.1)) * .65 + vnoise(vec2(across * 5., along * 8. + wetTime)) * .35);
+          for (int i = 0; i < GLINTS; i++) {
+            vec3 to = vec3(glintPos[i].x, 2. * wPos.y - glintPos[i].y, glintPos[i].z) - cameraPosition;
+            float flat_ = max(length(to.xz), 1e-4);
+            vec2 aim = to.xz / flat_;
+            if (dot(aim, ahead) < .8) continue;
+            float side = ahead.x * aim.y - ahead.y * aim.x + slope.x * .05;
+            float drop_ = fall + to.y / flat_ + slope.y * .22;
+            float wide = .16 / flat_ + .0035, tall = .012 + .055 * wind + .2 / flat_;
+            color += glintCol[i] * glintOn * exp(-side * side / (wide * wide) - drop_ * drop_ / (tall * tall)) * (.12 + 1.6 * ripple) * .16;
+          }
+        #endif
         vec3 moon = normalize(vec3(-.45, .35, -1.));
         color += vec3(.05, .11, .14) * pow(max(dot(N, normalize(moon + view)), 0.), 120.);
         float f = 1. - exp(-pow(range * fogDensity, 2.));

@@ -1,5 +1,6 @@
 import { callouts, mapId } from '../shared/arena.js'
 import { actOf, picture, words } from './hand-help.js'
+import { warmPaint } from './paint-warm.js'
 import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
@@ -382,6 +383,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   choiceHead.append(choiceAsk)
   choiceBox.append(choiceHead, ...choiceSigns)
   byId('story').insertBefore(choiceBox, byId('story-pause'))
+  // once the menu stands: its first painting must not fall in play (paint-warm.js)
+  globalThis.setTimeout?.(() => warmPaint(byId('story')), 300)
   function paintChoice(choice) {
     choiceBox.hidden = !choice
     if (!choice) return

@@ -347,6 +347,9 @@ export function createActs({camera, lens, motion}) {
   // wheel low at the left of centre, the window on the street over two thirds of the picture (2.39 wide).
   const CLOSE = {p:new T.Vector3(.25, .22, 1.15), at:new T.Vector3(0, -.02, 0), fov:37};
   const RIM = {p:new T.Vector3(-1, .75, 2.5), at:new T.Vector3(1.88, .08, -3.8), fov:16.4};
+  // And at the sill, from the middle of her window (set.anchor('street')): where the eye goes and stays, the window
+  // most of the height of the picture with the water at its foot.
+  const HOME = {p:new T.Vector3(-1.1, .28, 7), at:new T.Vector3(0, -.12, 0), fov:23};
   // Over the street, per hand of set.wheelHands (hers 0 1, the other's 2 3): close, behind the wheel, and (hers only)
   // high on the rim with the arms straight down for the water to close over, each as [angle on the rim, elbow right of the hand, elbow height] in screen units. Hers come up from below, one each side,
   // so they read as the player's own; the other's one comes in from the left edge (height counted from the hand) and
@@ -364,28 +367,42 @@ export function createActs({camera, lens, motion}) {
     const lift = street ? smooth(k / .25) : 0; // over the first quarter of the turn; then it holds still
     // drowning.js takes the set away for her daughter's face: from then on the picture is its own
     if (act.free && set.data.group?.visible === false) act.sunk = true;
+    // the turn is full: the wheel and the hands go under and the eye goes out to her window, and stays until the water
+    const full = street && act.done;
+    const push = full ? motion() ? smooth(since(act.done) / 2.2) : 1 : 0;
+    const sunk = full && !act.free ? motion() ? Math.min(1, since(act.done) / 1.2) : 1 : 0;
     if (!act.free || street && !act.sunk) { // until the water takes over the camera
       camera.position.copy(hub).add(tmp.copy(CLOSE.p).lerp(RIM.p, lift));
-      camera.lookAt(lookAt.copy(hub).add(tmp.copy(CLOSE.at).lerp(RIM.at, lift)));
+      lookAt.copy(hub).add(tmp.copy(CLOSE.at).lerp(RIM.at, lift));
       camera.fov = T.MathUtils.lerp(CLOSE.fov, RIM.fov, lift) * (1 - .035 * act.grip * (1 - lift));
+      const home = push ? set.anchor('street').p : null;
+      if (home) {
+        camera.position.lerp(goal.copy(home).add(HOME.p), push);
+        lookAt.lerp(goal.copy(home).add(HOME.at), push);
+        camera.fov = T.MathUtils.lerp(camera.fov, HOME.fov, push);
+      }
+      camera.lookAt(lookAt);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      if (street) focus({focus:camera.position.distanceTo(goal.copy(hub).lerp(tmp.set(2.9, 2.3, -4.7), lift)),
-        aperture:T.MathUtils.lerp(.12, .02, lift)});
-      else lens.set({dof:{focus:camera.position.distanceTo(hub), aperture:.12}});
+      if (street) {
+        const near = camera.position.distanceTo(goal.copy(hub).lerp(tmp.set(2.9, 2.3, -4.7), lift));
+        focus({focus:home ? T.MathUtils.lerp(near, camera.position.distanceTo(home), push) : near, aperture:T.MathUtils.lerp(.12, .02, lift)});
+      } else lens.set({dof:{focus:camera.position.distanceTo(hub), aperture:.12}});
     }
-    // the hands for the drowning's first picture are posed from the close camera, wherever this one has gone
+    // hands stay where the wheel is when this camera leaves it: posed from the wheel's own camera while the eye goes
+    // to the window, and from the close one for the drowning's first picture
     let cam = camera;
-    if (street && act.free) {
+    if (street && (act.free || push)) {
+      const view = act.free ? CLOSE : RIM;
       cam = near0;
       near0.aspect = camera.aspect;
-      near0.fov = CLOSE.fov;
-      near0.position.copy(hub).add(CLOSE.p);
-      near0.lookAt(lookAt.copy(hub).add(CLOSE.at));
+      near0.fov = view.fov;
+      near0.position.copy(hub).add(view.p);
+      near0.lookAt(lookAt.copy(hub).add(view.at));
       near0.updateProjectionMatrix();
       near0.updateMatrixWorld();
     }
-    const over = cam === camera ? lift : 0;
+    const over = act.free ? 0 : lift;
     for (const actor of Object.values(set.actors)) actor.root.visible = false;
     const q = street ? k : Math.min(1, k / act.steady); // over the street it turns until the water is at her sill
     set.data.hold?.(-.5 - 2.4 * q);
@@ -398,7 +415,7 @@ export function createActs({camera, lens, motion}) {
     const shake = act.lost && act.down ? Math.sin(act.age * 57) * .006 : 0;
     for (const [i, hand] of (set.wheelHands ?? []).entries()) {
       const slack = hand.far ? gone : 0, place = street ? OVER[i] : null;
-      hand.root.visible = slack < 1 && (!street || Boolean(place) && !(act.free && hand.far));
+      hand.root.visible = slack < 1 && sunk < 1 && (!street || Boolean(place) && !(act.free && hand.far));
       if (!hand.root.visible) continue;
       const to = (n) => act.free ? place[2][n] : T.MathUtils.lerp(place[0][n], place[1][n], over);
       // over the street a hand that lets go drops out of the bottom of the picture, never up across the window
@@ -417,6 +434,7 @@ export function createActs({camera, lens, motion}) {
       const opts = {grip:'grip', curl:1 - slack * .8, size:street ? 1.35 : 1}; // long enough to leave the frame
       if (hand.glass) poseLeft(hand, mine, opts, from, cam);
       else pose(hand, mine, opts, from, cam);
+      hand.root.position.y -= sunk * sunk * 1.1; // down into the black water with the wheel
     }
     act.at.copy(hub);
   }

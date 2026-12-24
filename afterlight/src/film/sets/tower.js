@@ -169,7 +169,7 @@ export default async function tower(kit) {
   add('cordGreen', cyl(.035, .115, .1, 24, true), [lx - .16, y + .35, lz - .02]);
   add('brass', new T.TorusGeometry(.115, .004, 5, 28), [lx - .16, y + .3, lz - .02], [PI / 2, 0, 0]);
   add('bulb', new T.SphereGeometry(.028, 10, 8), [lx - .16, y + .31, lz - .02]);
-  const desk = new T.PointLight(L.WARM, 1, 1.4, 2); // shaded: it lies on the script and no further
+  const desk = new T.PointLight(L.WARM, 1.7, 1.8, 2); // shaded: it lies on the script and no further
   desk.position.set(x + lx - .16, y + .26, z + lz);
   group.add(desk);
 
@@ -234,11 +234,12 @@ export default async function tower(kit) {
   group.add(edge);
   let face = null;
   const head = V(), away = V();
-  const red = new T.PointLight(0xff1008, 3, 2.5, 2);
+  // a pea bulb in a cage, not a flare: it tints what leans over it and no more
+  const red = new T.PointLight(0xff1a0c, .9, 1.9, 2);
   red.position.set(air[0] - .08, y + .2, air[2] + .12);
   group.add(red);
   const lamps = [
-    { p: red.position.toArray(), light: red, glow: null, power: 3, color: 0xff1008 },
+    { p: red.position.toArray(), light: red, glow: null, power: 1.4, color: 0xff1a0c },
     { p: desk.position.toArray(), light: desk, glow: null, power: .5 },
   ];
   batch.build(group);
@@ -372,8 +373,8 @@ export default async function tower(kit) {
     if (node?.id === 'spire-entry') city.answer(0, 0, 0); // a new night in the tower: nobody has spoken yet
     // the court's one lamp: the shaded desk lamp opens up over the two pages
     const court = node?.id === 'spire-injunction';
-    desk.intensity = court ? 3.5 : 1;
-    desk.distance = court ? 2.8 : 1.4;
+    desk.intensity = court ? 3.5 : 1.7;
+    desk.distance = court ? 2.8 : 1.8;
     if (court) desk.color.set(L.WARM);
     write(entries, node);
   };
@@ -400,7 +401,7 @@ export default async function tower(kit) {
       away.subVectors(head, camera.position).setY(0).normalize();
       // beyond her and ahead of her nose, a little below: where the lamp on the desk would catch a profile
       edge.position.set(head.x + away.x * .34 + fx * .42, head.y - .16, head.z + away.z * .34 + fz * .42);
-      edge.intensity = 1.5 * Math.min(1.2, red.color.r);
+      edge.intensity = .5 * Math.min(1.2, red.color.r);
     }
   };
   set.light('night');

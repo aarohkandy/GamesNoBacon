@@ -291,9 +291,7 @@ function apply() {
     bakeUniforms.placeFill.value.fromArray(woken ? mood.litFill : mood.fill)
     bakeUniforms.placeFloor.value.fromArray(mood.floor).multiplyScalar(woken ? 1.25 : 1)
   }
-  const TT = Date.now()
   if (baked) compose()
-  console.log('TEMPTIME ferry compose', Date.now() - TT)
   lampState.version++
 }
 export const lampState = { version: 0, place: /** @type {string | null} */ (null), woken: false, stop: 0, dark: false }

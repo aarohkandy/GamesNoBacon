@@ -247,7 +247,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     const r = (kind > .93 ? .05 : .016 + rand()*.022)*scale, h = (.05 + rand()*rand()*.26)*scale
     // burnt down unevenly and leaning a little
     const lean = (seedAt(x, z) - .5)*.14
-    small(new T.CylinderGeometry(r*.92, r*1.05, h, 8, 3).rotateZ(lean).translate(x, y + h/2, z), pick(WAX), [y + h*.25, y + h, .75])
+    small(new T.CylinderGeometry(r*.92, r*1.05, h, 8, 3).rotateZ(lean).translate(x, y + h/2, z), pick(WAX), [y + h*.25, y + h, .45])
     // Run wax round its foot.
     small(new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), 0x8a8270)
     small(new T.CylinderGeometry(.003, .003, .018, 3).translate(x, y + h + .009, z), 0x14100c)
@@ -339,8 +339,10 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     // What was brought to stand things on: a fruit box, a drawer, a step, none level with another.
     for (const [z, wide, high, deep, turn, tint] of [[-27.02, .62, .46, .3, .14, 0x5a4232], [-26.3, .42, .27, .34, -.22, 0x6a5440], [-25.55, .7, .6, .28, -.08, 0x4a3628], [-25.2, .3, .2, .3, .3, 0x6a5a48]]) {
       const x = x0 - .2 - deep/2
-      small(new T.BoxGeometry(deep, high, wide).rotateY(turn).translate(x, high/2, z), tint)
-      for (let k = 1; k < 3; k++) small(new T.BoxGeometry(deep + .012, .012, wide + .012).rotateY(turn).translate(x, high*k/3, z), 0x1a120c)
+      // slats with the dark showing between them, on corner posts
+      for (let k = 0; k < 3; k++) add('planks', new T.BoxGeometry(deep, high/3 - .022, wide - .02*(k % 2)).rotateY(turn + (rand() - .5)*.04).translate(x, high*(k + .5)/3, z), tint)
+      add('planks', new T.BoxGeometry(deep - .05, high - .03, wide - .05).rotateY(turn).translate(x, (high - .03)/2, z), 0x1a120c)
+      for (const a of [-1, 1]) for (const b of [-1, 1]) add('planks', new T.BoxGeometry(.035, high, .035).translate(a*deep/2, high/2, b*wide/2).rotateY(turn).translate(x, 0, z), 0x3a2a1c)
       for (let i = 0; i < 3 + wide*8; i++) candle(x + (rand() - .5)*deep*.6, z + (rand() - .5)*wide*.85, high, .55 + rand()*.55)
     }
     // Frames leaning there, the glass gone dull.
@@ -623,7 +625,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     return out
   }
 
-  spills.spill([8, .022, -7], [12, 0, 0], [0, 0, -26], [0, 1, 0], 11, .34, 4.2)
+  spills.spill([8, .022, -7], [12, 0, 0], [0, 0, -26], [0, 1, 0], 11, .46, 8)
   spills.spill([12.29, .02, -27.55], [0, 0, 2.65], [0, 1.6, 0], [-1, 0, 0], 40, .42, 2.6, .22)
   spills.spill([face - .14, .9, mid - 2.45], [0, 0, 4.9], [0, 2.5, 0], [-1, 0, 0], 24, .55, 2.2)
 

@@ -918,7 +918,7 @@ export function buildBlackout(group, quality = 'medium') {
   let dark = null
   return (time, camera) => {
     if (!dark) dark = darken() || null
-    if (version !== lampState.version) { const TT = Date.now(); relight(); const TU = Date.now(); air(); console.log('TEMPTIME ferry relight', TU - TT, 'air', Date.now() - TU) }
+    if (version !== lampState.version) { relight(); air() }
     const eye = camera?.position
     sky?.frame(0, camera && camera.position.y > 0 ? eye : undefined)
     const dt = Math.min(.1, Math.max(0, time - before))

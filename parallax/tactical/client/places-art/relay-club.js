@@ -516,7 +516,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       const contact = new T.DataTexture(dot, 64, 64)
       contact.magFilter = contact.minFilter = T.LinearFilter
       contact.needsUpdate = true
-      const under = card({ at: [0, 0, 0], colour: 0x000000, map: contact, alpha: .86 })
+      const under = card({ at: [0, 0, 0], colour: 0x00ff00, alpha: 1, additive: true })
       ;/** @type {any} */ (under.material).fog = false
       under.geometry.dispose()
       under.geometry = soles.done()

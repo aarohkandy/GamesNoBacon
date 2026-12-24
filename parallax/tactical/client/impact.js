@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 9500, BIG = 70
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 5000, BIG = 34
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -151,15 +151,15 @@ function heldRain() {
     vertexShader: `attribute vec4 drop; attribute float large;
       uniform vec3 handAt, centre, headAt, swing, lampTone[3]; uniform vec4 lampAt[3];
       uniform float handK, headK, stilled, since, clock;
-      varying vec3 tone; varying vec4 bulbs; varying vec2 q, toward; varying float big, fall, seed, fade;
+      varying vec3 tone; varying vec4 bulbs; varying vec2 q, toward; varying float big, fall, seed, fade, wet;
       void main() {
         float kind = fract(drop.x * 91.7 + drop.z * 47.3), w = drop.w;
         big = large; seed = w;
         // a little past the palm: centred on it, the ball takes in your own eye and fills the whole picture
         vec3 away = normalize(handAt - cameraPosition);
-        vec3 heart = handAt + away * .3;
-        vec3 box = vec3(1.8), mid = heart;
-        if (large > .5) { box = vec3(1.3, .95, 1.); mid = handAt + away * .2; }
+        vec3 heart = handAt + away * .22;
+        vec3 box = vec3(1.25), mid = heart;
+        if (large > .5) { box = vec3(.75, .6, .6); mid = handAt + away * .12; }
         else if (kind > .97) { box = vec3(8., 4., 8.); mid = centre; }
         else if (kind > .91) {
           int i = int(min(2., (kind - .91) / .02));
@@ -176,9 +176,9 @@ function heldRain() {
         vec3 see = (p - cameraPosition) / max(eye, .01);
 
         float d = distance(p, heart);
-        float byHand = (4. + 2. * handK) / (1. + 13. * d * d) * (1. - smoothstep(.62, .9, d));
-        if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.4, .65, distance(p, mid)));
-        vec3 light = mix(vec3(1., .6, .22), vec3(1., .36, .07), smoothstep(.12, .55, d)) * byHand;
+        float byHand = (4. + 2. * handK) / (1. + 20. * d * d) * (1. - smoothstep(.34, .62, d));
+        if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.24, .38, distance(p, mid)));
+        vec3 light = mix(vec3(1., .74, .44), vec3(1., .6, .32), smoothstep(.12, .55, d)) * byHand;
         for (int i = 0; i < 3; i++) {
           float far = distance(p, lampAt[i].xyz);
           light += lampTone[i] * lampAt[i].w / (1. + .6 * far * far) * (1. - smoothstep(1.2, 2.4, far));
@@ -201,13 +201,14 @@ function heldRain() {
 
         float r, shine = max(light.r, max(light.g, light.b));
         if (large > .5) {
-          r = .01 + .015 * fract(w * 7.31) * fract(w * 3.3);
+          r = .007 + .012 * fract(w * 7.31) * fract(w * 3.3);
           fade = stilled * exp(-since * 2.2) * smoothstep(.38, .55, eye) * min(1., byHand * 1.6) * step(.02, p.y);
           tone = vec3(.72) + .08 * light;
         } else {
           float each = fract(w * 3.7);
-          r = max(.0024 + .0048 * pow(fract(w * 7.31), 3.), eye * .0025);
-          fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * step(.02, p.y);
+          r = max(.0015 + .0036 * pow(fract(w * 7.31), 3.), eye * .0017);
+          fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * (1. - smoothstep(1.3, 2.6, eye) * (1. - step(.91, kind))) * step(.02, p.y);
+          wet = fade * (.3 + .7 * each);
           light *= fade * (.35 + .95 * each * each);
           float roll = max(light.r, light.b) > 1. ? (1. + .3 * (1. - exp(1. - max(light.r, light.b)))) / max(light.r, light.b) : 1.;
           tone = light * roll;
@@ -221,7 +222,7 @@ function heldRain() {
         vec3 at = p + across * q.x * wide + up * q.y * tall;
         gl_Position = fade > .014 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);
       }`,
-    fragmentShader: `varying vec3 tone; varying vec4 bulbs; varying vec2 q, toward; varying float big, fall, seed, fade;
+    fragmentShader: `varying vec3 tone; varying vec4 bulbs; varying vec2 q, toward; varying float big, fall, seed, fade, wet;
       void main() {
         float rr = dot(q, q);
         // falling: a streak with its weight low down
@@ -233,14 +234,16 @@ function heldRain() {
         // the light the drop gathers comes out low on the side away from it, a bright crescent
         float crescent = smoothstep(.22, .72, rr) * smoothstep(.05, .9, dot(q, normalize(vec2(-l.x, -l.y - 1.2))));
         if (big < .5) {
-          vec3 drop = tone * edge * (.07 + .85 * crescent + 1.5 * glint + .16 * smoothstep(.45, .85, rr));
-          gl_FragColor = vec4(mix(drop, tone * streak, fall), 0.);
+          vec2 g = q - .45 * l;
+          vec3 drop = tone * edge * (.04 + .42 * crescent * smoothstep(.1, -.5, q.y) + 2.4 * exp(-dot(g, g) * 34.));
+          // its own dark body stands in front of what is behind it
+          gl_FragColor = vec4(mix(drop, tone * streak, fall), .5 * edge * wet * (1. - fall));
           return;
         }
         // the street in it, upside down and bulged: cold sky below, dark houses hanging into it, wet stones above
         vec2 v = q * (.75 + .45 * rr);
         float house = floor((v.x + seed * 7.) * 4.5), hang = -.08 - .42 * fract(sin(house * 78.23 + seed * 5.) * 4375.5);
-        vec3 sky = mix(vec3(.08, .115, .2), vec3(.025, .035, .065), smoothstep(-.9, .1, v.y));
+        vec3 sky = mix(vec3(.055, .08, .14), vec3(.018, .026, .05), smoothstep(-.9, .1, v.y));
         vec3 stones = vec3(.045, .032, .024) + vec3(.2, .11, .045) * smoothstep(.72, 1., sin(v.x * 23. + seed * 9.) * sin(v.y * 31.)) * step(.05, v.y);
         float houses = max(smoothstep(hang - .03, hang + .03, v.y), 0.);
         vec3 scene = mix(sky, vec3(.02, .022, .028), houses);
@@ -255,8 +258,8 @@ function heldRain() {
         vec3 warm = vec3(1., .5, .16);
         // small hard points and a thin lit lip: water, not a metal ball
         vec2 g = q - .55 * l, k = q + .42 * vec2(l.x, l.y - .9);
-        vec3 light = warm * (.4 * crescent * smoothstep(.45, .8, rr) + .08 * smoothstep(.75, .9, rr)) + vec3(1., .84, .6) * (1.7 * exp(-dot(g, g) * 90.)
-          + .45 * exp(-dot(k, k) * 110.));
+        vec3 light = warm * .3 * crescent * smoothstep(.45, .8, rr) * smoothstep(.0, -.5, q.y) + vec3(1., .84, .6) * (2.2 * exp(-dot(g, g) * 80.)
+          + .2 * exp(-dot(k, k) * 130.));
         // clear in the middle, dark toward the rim where it turns the light away
         float cover = edge * (.6 + .34 * smoothstep(.35, .85, rr)) * fade * (1. - fall);
         gl_FragColor = vec4((scene + light) * cover + tone * warm * streak * fall * fade, cover);

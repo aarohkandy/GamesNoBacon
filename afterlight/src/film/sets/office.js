@@ -94,14 +94,14 @@ export default async function office(kit, name = 'office') {
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
   if (vault) {
-    daylight.color.set(0xffc084);
+    daylight.color.set(0xff9a48); // the racks' own orange
     daylight.position.set(-.5, 2.7, Z0 + .1);
     daylight.target.position.set(.1, .4, 1);
   }
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: office_ ? 9 : ward ? 3 : 22, fill: office_ ? .05 : .09, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
+    night: { pane: [.6, .8, 1.15], spill: office_ ? 9 : ward ? 3 : 46, fill: office_ ? .05 : ward ? .09 : .035, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 1, lamps: 1, exposure: 1.2 },
     // by day a soft window key, little fill so one side of a face stays in shade, and the desk lamp low
     day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 2.8, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
@@ -122,7 +122,7 @@ export default async function office(kit, name = 'office') {
     exposure: office_ ? 1.15 : 1.25,
     envIntensity: .2,
     // the camera's own lamps would fill her face; here the green lamp and the window do the work
-    rig: ward ? { key: .2, rim: .45, look: .3 } : { key: .12, rim: .55, look: vault ? .45 : .3 },
+    rig: ward ? { key: .2, rim: .45, look: .3 } : vault ? { key: .04, rim: 1.25, look: .12, face: .7 } : { key: .12, rim: .55, look: .3 },
     envAt: [-.9, 1.7, 1.2],
     mirrors: [],
     hide: view ? [view.glass] : baths?.hide ?? [],
@@ -142,13 +142,13 @@ export default async function office(kit, name = 'office') {
       view?.outside?.color.setRGB(...s.pane);
       view?.sky?.(when);
       if (ward) kit.materials.pane.color.set(0xd8ecf4).multiply({ r: s.pane[0] * 1.25, g: s.pane[1] * 1.25, b: s.pane[2] * 1.25 });
-      daylight.intensity = vault ? 16 : s.spill;
+      daylight.intensity = vault ? (when === 'night' ? s.spill : 16) : s.spill;
       if (!vault) {
         daylight.color.set(s.key ?? 0x8fb4d0);
         fill.color.set(s.air ?? 0x7890a8);
         fill.groundColor.set(s.floor ?? 0x343438);
       }
-      fill.intensity = vault ? .03 : s.fill;
+      fill.intensity = vault ? .025 : s.fill;
       set.exposure = s.exposure;
       set.background.copy(fog.color);
     },
@@ -677,8 +677,8 @@ function drape(width, length, halfW, halfL, top, seed) {
 
 function beds(kit, batch, group, models, r) {
   // Head at local -z. Two along the back wall, one on each side wall.
-  const spots = /** @type {[number, number, number, boolean][]} */ ([[-1.55, -1.72, 0, false], [.95, -1.72, 0, true], [1.55, 2.3, -PI / 2, false], [-3.55, -.9, PI / 2, false]]);
-  spots.forEach(([x, z, turn, turned], n) => {
+  const spots = [[-1.55, -1.72, 0], [.95, -1.72, 0], [1.55, 2.3, -PI / 2], [-3.55, -.9, PI / 2]];
+  spots.forEach(([x, z, turn], n) => {
     const place = new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z);
     const put = (name, g, px = 0, py = 0, pz = 0, tint) => batch.add(name, g, { tint, matrix: place.clone().multiply(new T.Matrix4().makeTranslation(px, py, pz)) });
     const bar = (a, b, rad) => {
@@ -695,19 +695,9 @@ function beds(kit, batch, group, models, r) {
       for (let i = -3; i <= 3; i++) bar([i * .11, .5, end], [i * .11, h - .01, end], .008);
     }
     for (const dx of [-.45, .45]) bar([dx, .4, -.98], [dx, .4, .98], .02);
-    // Striped ticking mattress, sheet, turned fold, grey blanket, pillow.
+    // Striped ticking mattress and its sheet; the sleeper, pillow and blanket are baths.js.
     put('burlap', round(.86, .16, 1.9, .06), 0, .48, 0, 0xc8c0b0);
-    put('linen', drape(1.16, turned ? .9 : 1.42, .44, turned ? .34 : .66, .592, n + 2), 0, 0, turned ? .5 : .22);
-    put('linen', round(.92, .035, .2, .015), 0, .612, turned ? .04 : -.46);
-    put('wool', drape(1.14, .52, .455, .24, .628, n + 9), 0, 0, .66, n % 2 ? 0xd0c8b8 : 0xffffff);
-    const pillow = round(.6, .13, .36, .06);
-    const p = pillow.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const px = p.getX(i), pz = p.getZ(i), py = p.getY(i);
-      p.setY(i, py * (1 - .55 * Math.exp(-(px * px * 40 + pz * pz * 60))) + .006 * Math.sin(px * 27 + pz * 19));
-    }
-    pillow.computeVertexNormals();
-    put('linen', pillow, n % 2 ? .04 : -.02, .64, -.7);
+    put('linen', round(.88, .04, 1.86, .018), 0, .56, 0, 0xd8d4c8);
     // Name card wired to the foot rail.
     put('enamel', box(.14, .09, .006), .18, .68, 1.0, 0xe8e0c8);
     if (n === 0) {

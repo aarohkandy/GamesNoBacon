@@ -15,7 +15,7 @@ const AIM = 40 * Math.PI / 180, UP = 15 * Math.PI / 180, FINGERS = [.5, 0, .85, 
 
 /** `route`: the way to her spot, last point the spot. `eye`: where you will stand. `lamp`, `far`: the road's two ends.
  *  Returns { cue(beat), update(dt) }; cues are ferry.js's. */
-export function createFerryPia(p, { route, speed, eye, lamp, far }) {
+export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @type {{ intensity: number } | null} */ (null) }) {
   const root = p.group, kit = p.body.person, face = p.body.expression
   const S = (root.scale.x || 1) * SHORT
   const spot = route.at(-1), turned = Math.atan2(eye.x - spot.x, eye.z - spot.z) + TURN
@@ -64,6 +64,8 @@ export function createFerryPia(p, { route, speed, eye, lamp, far }) {
     pointing = Math.min(1, pointing + dt / .4)
     p.pose.wR = 1 - pointing
     p.pose.armL = [upper, cupped.map((v, i) => v + (lifted[i] - v) * pointing)]
+    // the flame is out at arm's length then, not under her chin: it burns higher, or she is a shape in the dark
+    if (glow) glow.intensity = 1.7 + 4.3 * pointing
     if (!kit) return
     const from = yaw() + AIM
     goal.along.set(Math.sin(from) * Math.cos(UP), Math.sin(UP), Math.cos(from) * Math.cos(UP))
@@ -111,6 +113,7 @@ export function createFerryPia(p, { route, speed, eye, lamp, far }) {
           kit?.reach('right', null)
           p.pose.wR = Math.min(1, (p.pose.wR ?? 1) + dt / .5)
           p.pose.armL = [upper, lifted.map((v, i) => v + (cupped[i] - v) * p.pose.wR)]
+          if (glow) glow.intensity = 6 - 4.3 * p.pose.wR
         }
         // her eyes run down the road with the posts, then come back to you
         const k = Math.min(1, road / 2)

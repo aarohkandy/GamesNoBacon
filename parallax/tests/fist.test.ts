@@ -40,13 +40,13 @@ function hand({ x = .66, y = .6, o = 1.8, roll = 0, size = S }: Pose = {}, noise
 
 type Script = (t: number) => Landmark[][]
 /** Run a script of `ms` milliseconds at `fps`, with timestamp jitter and dropped frames. */
-function run(script: Script, ms: number, { fps = 30, jitter = 4, drop = 0, world = false, options = {} as FistOptions, detector = createFistDetector(options), start = 1000 } = {}) {
+function run(script: Script, ms: number, { fps = 30, jitter = 4, drop = 0, world = false, seen = undefined as Frame['seen'], options = {} as FistOptions, detector = createFistDetector(options), start = 1000 } = {}) {
   const events: (LightEvent & { at: number })[] = []
   let frames = 0
   for (let t = 0; t <= ms; t += 1000 / fps) {
     if (drop && random() < drop) continue
     const time = start + t + (random() - .5) * 2 * jitter
-    const hands = script(t), frame: Frame = { time, hands, world: world ? hands : undefined, sourceWidth: 640, sourceHeight: 480 }
+    const hands = script(t), frame: Frame = { time, hands, world: world ? hands : undefined, seen, sourceWidth: 640, sourceHeight: 480 }
     for (const event of detector.push(frame)) events.push({ ...event, at: t })
     frames++
   }
@@ -93,9 +93,24 @@ describe('the open palm', () => {
     expect(bursts(run(resting(), 3000, { options: { targets: () => [aimAt(.2, .45)] } }).events)).toEqual([])
     expect(bursts(run(resting({ o: 1.0 }), 3000, there()).events)).toEqual([])
     expect(bursts(run(t => [hand({ x: .66 + .16 * Math.sin(t / 200), y: .45 })], 4000, there()).events)).toEqual([])
-    expect(bursts(run(resting({ y: .86 }), 3000, { options: { targets: () => [aimAt(.66, .86)] } }).events)).toEqual([])
+    expect(bursts(run(resting({ y: .95 }), 3000, { options: { targets: () => [aimAt(.66, .95)] } }).events)).toEqual([])
     const edge: Script = () => [hand({ x: .66, y: .45 }).map(p => ({ ...p, z: (p.x - .34) * 2 }))]
     expect(bursts(run(edge, 3000, { ...there(), world: true }).events)).toEqual([])
+  })
+  it('reaches lower in the picture for something that is there', () => {
+    expect(bursts(run(resting({ y: .86 }), 800, { options: { targets: () => [aimAt(.66, .86)] } }).events)).toHaveLength(1)
+  })
+  it('rides out a moment in which the hand is lost, but not a long one', () => {
+    const gap = (from: number, to: number): Script => t => t > from && t < to ? [] : [hand({ x: .66, y: .45 })]
+    expect(bursts(run(gap(250, 550), 800, there()).events)).toHaveLength(1)
+    expect(bursts(run(gap(250, 1150), 1500, there()).events)).toEqual([])
+  })
+  it('takes a half-turned palm only when the light net also says it is open', () => {
+    const turned: Script = () => [hand({ x: .66, y: .45 }).map(p => ({ ...p, z: p.x - .34 }))]
+    const net = (open: number) => [{ x: .34, y: .45, size: S, p: [.05, .05, open] }]
+    expect(bursts(run(turned, 900, { ...there(), world: true }).events)).toEqual([])
+    expect(bursts(run(turned, 900, { ...there(), world: true, seen: net(.2) }).events)).toEqual([])
+    expect(bursts(run(turned, 900, { ...there(), world: true, seen: net(.9) }).events)).toHaveLength(1)
   })
   it('stops when the hand closes or drops', () => {
     for (const after of [{ o: 1.0 }, { y: .9 }]) {

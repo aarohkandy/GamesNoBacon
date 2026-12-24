@@ -6,10 +6,10 @@ import { LIGHT_NET } from '../src/light-net-weights.js'
 const hand = (fist: number, open: number, x = .3): Glimpse => ({ x, y: .5, size: .15, p: [fist, .05, open] })
 
 /** Frames at 30 a second in which MediaPipe sees nothing and only the net speaks. */
-function play(script: [ms: number, seen: Glimpse[]][]) {
+function play(script: [ms: number, seen: Glimpse[]][], something = true) {
   // something to shoot, where the hand is (mirrored: .7 across)
   const TAN = Math.tan(36 * Math.PI / 180), yaw = Math.atan(.4 * TAN * 16 / 9)
-  const detector = createFistDetector({ targets: () => [{ yaw, pitch: 0 }] })
+  const detector = createFistDetector({ targets: () => something ? [{ yaw, pitch: 0 }] : [] })
   const events: string[] = []
   let t = 1000
   for (const [ms, seen] of script) for (const end = t + ms; t < end; t += 33.3) {
@@ -22,8 +22,12 @@ describe('a hand only the light net sees', () => {
   it('gathers in a held fist and shoots from the palm it opens into', () => {
     expect(play([[700, [hand(.8, .05)]], [800, [hand(.05, .8)]]])).toEqual(['close', 'burst'])
   })
-  it('does nothing for an open hand, a faint shape or a passing fist', () => {
-    expect(play([[900, [hand(.05, .8)]]])).toEqual([])
+  it('takes an open palm on something for a hand: in a dark room the net may be all there is', () => {
+    expect(play([[900, [hand(.05, .8)]]])).toEqual(['burst'])
+  })
+  it('does nothing for an open palm on nothing, a half-open one, a faint shape or a passing fist', () => {
+    expect(play([[900, [hand(.05, .8)]]], false)).toEqual([])
+    expect(play([[900, [hand(.05, .3)]]])).toEqual([])
     expect(play([[900, [hand(.2, .05)]]])).toEqual([])
     expect(play([[66, [hand(.8, .05)]], [300, []]])).toEqual([])
   })

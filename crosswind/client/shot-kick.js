@@ -47,7 +47,7 @@ export function createKick() {
     },
     step(dt) {
       if (made === undefined) return { back: 0, rise: 0, side: 0, roll: 0 }
-      const h = Math.min(dt, .1)
+      const h = Math.min(dt, .25)
       return {
         back: back.step(h, last[0] * 2.1), rise: rise.step(h, last[1] * 2.3),
         side: side.step(h), roll: roll.step(h)

@@ -435,8 +435,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     puffs(3, i => [[3.5 + i*2.5, 2.6 + i*.7, -24 - i*3.5, 2], [13, 6.5, 0, .2], [.34, .5, .5, rand()]])
     puffs(3, n => [[-3 + n*7, 3, -40, 2], [12, 6, 0, .22], [.3, .45, .46, rand()]])
     // steam shouldering out of the door, orange where the room lights it
-    puffs(34, i => [[x + (rand() - .5)*1.5, .4 + rand()*1.4, face - .5, 1], [1.7 + rand()*1.2, 1.8 + rand(), 2.8 + rand()*2, .5 + rand()*.25], [.8, .24 + rand()*.07, .045, i/34 + rand()*.02]])
-    puffs(10, i => [[x + (rand() - .5)*1.6, 1.8 + rand(), face - .9, 1], [2.8, 2.5, 4.2, .34], [.6, .3, .12, i/10]])
+    // (it stays in the doorway's height: risen over the roof it was an orange cloud with no lamp under it)
+    puffs(22, i => [[x + (rand() - .5)*1.3, .25 + rand()*.8, face - .5, 1], [1.2 + rand()*.8, 1 + rand()*.5, .5 + rand()*.6, .34 + rand()*.18], [.62, .25 + rand()*.06, .08, i/22 + rand()*.02]])
     // the city behind goes under: tall soft walls of white past the water and the east roofs
     puffs(26, i => [[-34 + i*2.9 + rand()*3, 3 + rand()*11, -52 - rand()*14, 2], [20 + rand()*9, 12 + rand()*7, 0, .26 + rand()*.14], [...pale(1.05 + rand()*.35), rand()]])
     puffs(14, i => [[40 + rand()*10, 4 + rand()*12, -48 + i*3.4, 2], [18 + rand()*8, 12 + rand()*6, 0, .24 + rand()*.12], [...pale(1 + rand()*.3), rand()]])

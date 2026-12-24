@@ -562,19 +562,19 @@ def mpfb_missing(box):
 
 
 def pick_box(kind):
-    """render-2 while it has a free place, then render-1, then whichever queue is shortest for its size."""
+    """render-2 while it has a free place and is not overloaded, then render-1, then whichever is least busy for its size."""
     ask = (f"systemctl list-units 'farm-{kind}-*' --state=active,activating --no-legend | wc -l; "
-           "df --output=avail -k / /dev/shm | tail -n 2; pgrep -fc '^/blender-real/'")
+           "df --output=avail -k / /dev/shm | tail -n 2; pgrep -fc '^/blender-real/'; cut -d. -f1 /proc/loadavg")
     waiting, low, full, silent = [], [], [], []
     for box in sorted(BOXES, reverse=True):  # render-2 first
         if not ready(box) or (kind == "blender" and mpfb_missing(box)):
             continue
         r = ssh(box, ask, tries=1)
         lines = r.stdout.decode().split()
-        if len(lines) < 4:
+        if len(lines) < 5:
             silent.append(box)  # asleep or unreachable: only woken if nothing else answers
             continue
-        jobs, free, ram, blenders = map(int, lines[:4])
+        jobs, free, ram, blenders, load = map(int, lines[:5])
         limits, (_, bn) = BOXES[box][5], BOXES[box][4]
         if free < 1500000:
             print(f"farm: WARNING {box} has {free / 1e6:.1f} GB of disk free, not sending work there")
@@ -583,10 +583,12 @@ def pick_box(kind):
         elif ram < 25e6:
             print(f"farm: {box} has only {ram / 1e6:.0f} GB free on its RAM disk")
             low.append((-ram, box))
-        elif jobs < limits[kind] and (kind != "blender" or blenders < bn):  # a test job may hold a Blender place
+        elif load < 120 and jobs < limits[kind] and (kind != "blender" or blenders < bn):  # a test job may hold a Blender place
             return box
-        else:
-            waiting.append((jobs / max(1, limits[kind]), box))
+        else:  # full, or 80 cores with far more work than that whatever the number of jobs says
+            waiting.append((max(jobs / max(1, limits[kind]), load / 80), box))
+    if waiting and silent and min(waiting)[0] >= 1.5:
+        return silent[0]  # worth the two minutes a sleeping box takes to start
     if waiting:
         return min(waiting)[1]
     if silent:

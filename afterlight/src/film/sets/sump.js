@@ -35,6 +35,8 @@ export default async function sump(kit) {
   kit.pbr('girder', 'rusty_painted_metal', 1.6, { color: 0x4a5450, roughness: .6, metalness: .35 });
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
   kit.materials.bulb.color.setRGB(8, 4.8, 2.2);
+  kit.std('weed', { color: 0x0c1308, roughness: .45 });
+  kit.materials.weed.userData.noShadow = true;
   kit.materials.timber.roughness = 1;   // sodden paddles: no white glare off the window light
   L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: 0 });
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
@@ -331,17 +333,70 @@ export default async function sump(kit) {
     spin.add('girder', cyl(.34, .34, .1, 28), { p: [0, 0, z], r: [PI / 2, 0, 0] });
     for (let i = 0; i < 8; i++) {
       const a = i * PI / 4;
-      spin.add('girder', box(R - .4, .15, .06), { tint: i === 5 ? 0xffffff : redLead, p: [Math.cos(a) * (R + .16) / 2, Math.sin(a) * (R + .16) / 2, z], r: [0, 0, a] });
+      spin.add('girder', new T.BoxGeometry(R - .4, .15, .06, 24, 3, 1), { tint: i === 5 ? 0xffffff : redLead, p: [Math.cos(a) * (R + .16) / 2, Math.sin(a) * (R + .16) / 2, z], r: [0, 0, a] });
       spin.add('girder', rivet, { p: [Math.cos(a) * .24, Math.sin(a) * .24, z + out * .06], s: 1.6 });
     }
     for (let i = 0; i < 48; i++) for (const d of [.05, .19]) spin.add('girder', rivet, { p: [Math.cos(i * PI / 24) * (R - d), Math.sin(i * PI / 24) * (R - d), z + out * .04] });
   }
+  // Paddles: three boards each, every one its own width and warp, ends chewed by forty years of the race.
+  // A couple are split short, one is gone, one is new wood.
+  const jig = (g, amount, ragged = 0) => {
+    const p = g.attributes.position, seed = r() * 9;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = Math.sin((z + seed) * 31.7) * .6 + Math.sin((z + seed) * 77.3 + y * 40) * .4;
+      p.setXYZ(i, x + (x > .2 ? n * ragged : 0), y + Math.sin(z * 5 + seed) * amount + Math.sin(x * 9 + seed * 3) * amount * .6, z);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
   for (let i = 0; i < 16; i++) {
     const a = i * PI / 8, c = Math.cos(a), s = Math.sin(a);
-    spin.add('timber', box(.46, .09, .9), { p: [c * (R - .04), s * (R - .04), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xd8bc98 : new T.Color().setScalar(.6 + r() * .4) });
+    const tone = .5 + r() * .5;
+    let z = -.45;
+    for (let k = 0; k < 3; k++) {
+      const wide = k < 2 ? .24 + r() * .12 : .45 - z, at = z + wide / 2;
+      z += wide;
+      if (i === 11 && k === 1) continue;
+      const short = (i + k * 5) % 13 === 4 ? .14 + r() * .08 : r() * .035;
+      spin.add('timber', jig(new T.BoxGeometry(.46 - short, .055 + r() * .035, wide - .012 - r() * .012, 10, 1, 8), .006 + r() * .008, .018 + (short > .1 ? .04 : 0)), {
+        p: [c * (R - .04 - short / 2), s * (R - .04 - short / 2), at], r: [(r() - .5) * .03, 0, a + (r() - .5) * .08],
+        tint: i === 3 && k === 1 ? new T.Color(0xd8bc98) : new T.Color().setScalar(tone * (.8 + r() * .35)) });
+    }
     spin.add('girder', box(.05, .1, .86), { p: [c * R * .62, s * R * .62, 0], r: [0, 0, a] });
+    // the straps that hold the boards to the rims
+    for (const side of [-.34, .34]) spin.add('girder', box(.3, .015, .05), { p: [c * (R - .12) - s * .055, s * (R - .12) + c * .055, side], r: [0, 0, a], tint: redLead });
+    // weed caught on the lips
+    for (let k = 0, n = 2 + (r() * 5 | 0); k < n; k++) {
+      const at = (r() - .5) * .82, long = .07 + r() * r() * .34, out = R + .15, drift = (r() - .5) * .14;
+      spin.add('weed', tube([[c * out, s * out, at], [c * (out + long * .25) + s * long * .5, s * (out + long * .25) - c * long * .5, at + drift * .5],
+        [c * (out + long * .15) + s * long, s * (out + long * .15) - c * long, at + drift]], .004 + r() * .007, 8, 4));
+    }
   }
   spin.build(wheel);
+  // Grime by the vertex: rust blooms, black where the race soaks it, green slime, dark in every joint.
+  const speck = (x, y, z) => {
+    const h = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = [x - i, y - j, z - k].map(t => t * t * (3 - 2 * t));
+    const mix = (u, v, t) => u + (v - u) * t;
+    return mix(mix(mix(h(i, j, k), h(i + 1, j, k), f[0]), mix(h(i, j + 1, k), h(i + 1, j + 1, k), f[0]), f[1]),
+      mix(mix(h(i, j, k + 1), h(i + 1, j, k + 1), f[0]), mix(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), f[0]), f[1]), f[2]);
+  };
+  for (const mesh of wheel.children) {
+    const g = /** @type {T.Mesh} */ (mesh).geometry, p = g.attributes.position, tint = g.attributes.color;
+    if (mesh.name === 'weed' || !tint) continue;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), out = Math.hypot(x, y);
+      const blot = speck(x * 3.1, y * 3.1, z * 3.1), fine = speck(x * 14, y * 14, z * 14);
+      let k = .45 + .85 * blot * blot + .25 * fine;
+      k *= out > R - .3 && out < R - .14 ? .45 : 1;                 // where the boards pass into the rims
+      k *= Math.abs(Math.abs(z) - .37) < .05 && out > R - .3 ? .55 : 1;
+      k *= out < .55 ? .5 + out : 1;                                // old grease about the hub
+      const slime = Math.max(0, speck(x * 2 + 7, y * 2, z * 2) - .45) * 2.4 * Math.min(1, Math.max(0, out - R * .55));
+      tint.setXYZ(i, tint.getX(i) * k * (1 - .55 * Math.min(1, slime)), tint.getY(i) * k * (1 - .25 * Math.min(1, slime)), tint.getZ(i) * k * (1 - .6 * Math.min(1, slime)));
+    }
+    /** @type {T.Mesh} */ (mesh).geometry = g;
+  }
+  wheel.name = 'wheel';
   group.add(wheel);
 
   // Black water in the pit, mirroring the lamps and the wheel.

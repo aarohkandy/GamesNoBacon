@@ -43,6 +43,12 @@ export function steady(scene) {
       if (!kind) return;
       have[kind]++;
       if (light.castShadow && (kind === 'spot' || kind === 'dir')) have[kind + 'Cast']++;
+      // a lamp turned right down casts nothing: its map is not drawn again until it comes up
+      const {shadow} = light;
+      if (light.castShadow && shadow.map) {
+        if (light.intensity <= 0 && shadow.autoUpdate) { shadow.autoUpdate = false; light.userData.dozing = true; }
+        else if (light.intensity > 0 && light.userData.dozing) { shadow.autoUpdate = true; light.userData.dozing = false; }
+      }
     });
     const want = {...WANT};
     for (const kind of ['spot', 'dir']) {

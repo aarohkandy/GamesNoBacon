@@ -8,7 +8,7 @@ import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.j
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
-import { boyHands } from './boy-sound.js'
+import { boyHands, CABLE } from './boy-sound.js'
 import { createInput } from './input.js'
 import { createInfoReader } from './lobby-info.js'
 import { createConnection } from './network.js'
@@ -595,7 +595,8 @@ function frame(now) {
     ...renderer.weather, surface: inChange(state, view, 'flood') ? 'puddle' : surfaceAt(mapId,view.x,view.z), tram: state.tram, tramPan: tramSound?.pan, tramDist: tramSound?.distance, phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
     ear: view, last: allies.length > 1 && allies.filter(p => p.alive).length === 1,
     hp: player.alive && state.phase === 'live' ? player.hp : 100,
-    alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining, round: state.round, deed: state.deed
+    alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining, round: state.round, deed: state.deed,
+    holding: player.alive && player.action === CABLE && player.interact > 0
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)
 }

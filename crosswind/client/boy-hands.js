@@ -4,9 +4,8 @@
 import * as THREE from 'three'
 import { BOY, STRANDS } from '../shared/night-rules.js'
 import { createPose } from './weapon-arms.js'
-import { boyHands } from './boy-sound.js'
+import { boyHands, CABLE } from './boy-sound.js'
 
-export const CABLE = 'Cut the balloon cable'
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The pivot in view space, how far the handles are tipped toward the eye, and where a hand takes one.

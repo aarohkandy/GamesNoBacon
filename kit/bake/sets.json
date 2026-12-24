@@ -11,6 +11,8 @@
   "afterlight": {
     "quay": { "shadeOnly": "^(cobble|coping)$", "shade": 0.45, "keepEnv": true },
     "deck": {"shadeOnly": "^(deck|planks)$", "shade": 0.45, "keepEnv": true},
+    "sump": {"exclude": "^wheel$"},
+    "vault": {"people": 0.7},
     "default": { "samples": 512, "probeSamples": 64, "skyGain": 1.5, "moonGain": 1, "lampGain": 1, "sky": 1.3, "lamp": 1.4, "people": 1.2, "fill": [0.7, 0.85, 1.25] },
     "lane": {"shadeOnly": "^(cobble|coping)$", "shade": 0.45, "keepEnv": true},
     "market": {"shadeOnly": "^(cobble|coping)$", "shade": 0.45, "keepEnv": true},

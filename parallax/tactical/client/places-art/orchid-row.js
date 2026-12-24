@@ -319,19 +319,19 @@ void main(){
       float line, facet;
       float open = broken(p, id.x*7.13 + id.y*3.7, s.w, px, line, facet);
       vec3 shard = colour*(.2 + 1.3*facet*facet) + vec3(.07, .17, .14)*smoothstep(.75, 1., facet)*light;
-      // through the hole there is no fog on anything: the house itself, clear and warm, its leaves sharp at
-      // their own depth, sliding past the frame as you move
+      // through the hole there is no fog on anything: the same house, only dimmer without the frost to scatter
+      // the candle, and the leaves behind it sharp at their own depth, sliding past the frame as you move
       vec3 deeper = world + view*(.75/max(abs(view.x), .25));
       vec4 bed = texture2D(garden, onHouse(deeper), -1.5);
       vec3 back_ = world + view*(1.9/max(abs(view.x), .25));
       float farLeaf = texture2D(garden, onHouse(back_) + vec2(.21, .04), -1.).r;
-      vec3 inside = mix(vec3(.03, .17, .09), vec3(.3, .42, .13), clamp(light - .25, 0., 1.))*(.35 + .5*min(light, 1.5));
-      inside *= 1. - .6*smoothstep(.1, .6, farLeaf);
-      inside = mix(inside, vec3(.006, .02, .009)*(.5 + light), smoothstep(.15, .55, bed.g));
-      inside = mix(inside, vec3(.55, .1, .22)*(.3 + .4*light), smoothstep(.1, .35, bed.b)*.8);
-      inside += fire*.55;
+      float grain = noise(f*61.)*.6 + noise(f*23.)*.4;
+      vec3 inside = colour*(.3 + .16*grain);
+      inside *= 1. - .55*smoothstep(.1, .6, farLeaf);
+      inside = mix(inside, vec3(.004, .016, .008)*(.6 + light), smoothstep(.15, .55, bed.g)*.9);
+      inside = mix(inside, vec3(.3, .06, .13)*(.3 + .4*light), smoothstep(.15, .45, bed.b)*.6);
       // the glass has thickness and the bars stand in front: shade under the top of the opening
-      inside *= .45 + .55*smoothstep(0., .2, min(1.1 - p.y, min(p.x, .7333 - p.x) + .08));
+      inside *= .4 + .6*smoothstep(0., .25, min(1.1 - p.y, min(p.x, .7333 - p.x) + .08));
       colour = mix(shard, inside, open);
       colour += vec3(.55, 1., .85)*line*(.16 + .3*min(light, 1.4))*(1. - open);
       colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line*(1. - open));
@@ -633,12 +633,13 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   const string = t => [-34.4, 3.95 - .55*4*t*(1 - t), 17.6 + 9.4*t]
   for (let i = 0; i < 18; i++) rod('trim', string(i/18), string((i + 1)/18), .007, 0x56524a, 4)
   for (let i = 0; i < 9; i++) {
-    const [x, y, z] = string((i + .5)/9), cy = y - .24
+    // each on its own length of string; dead paper in the dark, not a pink disc
+    const [x, y, z] = string((i + .5)/9), cy = y - .2 - .16*((i*7) % 5)/4
     rod('trim', [x, y, z], [x, cy + .17, z], .004, 0x56524a, 3)
     for (const h of [.17, -.17]) add('trim', new T.CylinderGeometry(.065, .065, .035, 10).translate(x, cy + h, z), 0x1c1612)
-    for (const h of [-.1, -.035, .035, .1]) add('trim', new T.TorusGeometry(.149*Math.sqrt(1 - (h/.18)**2), .0045, 3, 16).rotateX(Math.PI/2).translate(x, cy + h, z), 0x50242e)
+    for (const h of [-.1, -.035, .035, .1]) add('trim', new T.TorusGeometry(.149*Math.sqrt(1 - (h/.18)**2), .0045, 3, 16).rotateX(Math.PI/2).translate(x, cy + h, z), 0x2c1a1e)
     rod('trim', [x, cy - .18, z], [x, cy - .24, z], .008, 0x6a2838, 3)
-    glow(new T.SphereGeometry(.15, 14, 10).scale(1, 1.15, 1).translate(x, cy, z), 'orchid-row', [.085, .02, .04], [1.5, .2, .48])
+    glow(new T.SphereGeometry(.15, 14, 10).scale(1, 1.15, 1).translate(x, cy, z), 'orchid-row', [.014, .006, .008], [1.5, .2, .48])
   }
 
   // Two lamps hung in the roof, and the bracket lamp on the street side.

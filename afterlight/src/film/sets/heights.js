@@ -253,7 +253,12 @@ export default async function heights(kit) {
     [13, -20, 6, 7, 3, -.6, 1], [-12, -27, 7, 9, 3.2, .1, 0], [-13, 3, 4.5, 6, 2, 1.45, 0], [13.5, 4, 5, 6, 2.2, -1.3, 1],
     [-8, 13, 5, 7, 2.3, .3, -1], [6, 15, 6, 6, 2.6, -.4, -1], [-22, -4, 6, 9, 3, .2, 0], [23, -13, 7, 8, 3.4, .5, 0],
   ];
-  for (const [x, z, w, len, rise, turn, lit] of houses) roof(batch, r, { x, z, w, len, rise, turn, lit, y: -1.9 - r() * .5 });
+  const windows = [];
+  for (const [x, z, w, len, rise, turn, lit] of houses) {
+    const y = -1.9 - r() * .5;
+    roof(batch, r, { x, z, w, len, rise, turn, lit, y });
+    if (lit) windows.push({ p: V(0, rise * .38, lit * (len / 2 + .02)).applyAxisAngle(V(0, 1, 0), turn).add(V(x, y, z)).toArray(), color: 0xffb060, power: 3.2 });
+  }
   // A church tower going under: low enough that its spire is in the picture, or it reads as a slab in the sky.
   batch.add('stone', box(2.6, 9, 2.6), { p: [-10, -2.8, -30], tint: 0x8a867c });
   for (const y of [-1.8, .6]) batch.add('stone', box(2.95, .25, 2.95), { p: [-10, y, -30] });
@@ -321,9 +326,15 @@ export default async function heights(kit) {
   await bridge.ready;
   lamps.push(...bridge.lights);
   const lampSet = L.lampUniforms([...lamps, { p: [-9.5, -.8, -4], power: 6 }, { p: [13, -.5, -16], power: 9 }]);
-  const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, fog, swell: .9 });
+  // what stands over the water and lies on it: every lamp here, the near windows, the far shore's lamps
+  const far = [[-31, -56], [-22, -60], [-9, -58], [4, -61], [13, -57], [27, -60], [-46, -40], [44, -38]].map(([x, z], i) =>
+    ({ p: [x, WATER + 2.2 + (i * 1.7) % 3, z], color: i % 3 ? 0xffa850 : 0xffd9a0, power: 2 + i % 2 }));
+  const glints = [...lamps.filter(l => l.p).map(l => ({ p: l.p, color: 0xffa850, power: Math.min(5, l.power ?? 3) })), ...windows,
+    { p: [5.05, .72, -3.2], color: 0xffa850, power: 2 }, ...far];
+  const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, fog, swell: .9, glints });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 1700, area: 20, floor: WATER });
   const sky = L.createSky(kit);
+  city.reflect(water);
   group.add(water, rain, sky);
 
   const set = {
@@ -389,6 +400,8 @@ export default async function heights(kit) {
       u.low.value.set(0x33486a); u.high.value.set(0x070d1a); u.glow.value.set(0x1c2a44);
       water.material.uniforms.skyLow.value.set(0x26384f); water.material.uniforms.skyHigh.value.set(0x070d1a);
     }
+    const gu = water.material.uniforms.glintOn;
+    if (gu) gu.value = name === 'night' || !SKIES[name] ? 1 : name === 'first' ? .3 : 0;
     // dawn: the rain has stopped
     rain.geometry.instanceCount = name === 'night' ? 1700 : 0;
     bridge.look(name);

@@ -136,7 +136,7 @@ const KINDS = {
   slow: { life: 2, peak: 5, angle: .3, reach: 12, after: .02, slow: true }
 }
 // How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
-const LOCK_LIGHT = 14
+const LOCK_LIGHT = 9
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.21, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -438,8 +438,8 @@ export function createFlash(scene, overlay) {
       dir.normalize()
       point()
       // no hand in this mask: its fingers drew a fan of rays on the wall behind whoever is locked
-      cookie.draw(.9, [], .7)
-      spot.angle = THREE.MathUtils.clamp(Math.atan(.9 / far), .06, .62)
+      cookie.draw(.9, [], 0)
+      spot.angle = THREE.MathUtils.clamp(Math.atan(1.2 / far), .08, .62)
       retro.handDecay.value = spot.decay = 1.41
       retro.handOnPeople.value = .32
       spot.distance = shadowFar = far * 2.6

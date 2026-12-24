@@ -3,6 +3,7 @@
 // tile to 2.4, the stone deck and rail, brick above, the board against the roof panes, one cold
 // floodlight straight down, one candle, and three people looking over the rim.
 import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as L from './lib.js';
@@ -215,46 +216,68 @@ function cots(batch) {
     }
     for (const dx of [-.42, .42]) bar([dx, .4, -.98], [dx, .4, .98], .02);
     put('burlap', round(.84, .16, 1.9, .06), 0, .48, 0, 0xc8c0b0);
-    put('linen', round(.56, .12, .34, .055), n % 2 ? .03 : -.02, .62, -.7);
+    put('linen', round(.82, .04, 1.86, .018), 0, .56, 0, 0xd8d4c8);
   });
 }
 
-// Every bed has someone in it: a blanket over the shape of a body, one mesh, breathing.
-function blankets(kit, group, time) {
-  // [x, z, turn] of all seven beds (the first four are office.js beds())
-  const beds = [[-1.55, -1.72, 0], [.95, -1.72, 0], [1.55, 2.3, -PI / 2], [-3.55, -.9, PI / 2], [2.08, -1.72, 0], [-3.55, -2.18, PI / 2], [-3.55, .42, PI / 2]];
-  const r = rng(5);
-  const bump = (x, z, cx, cz, rx, rz) => Math.max(0, 1 - ((x - cx) / rx) ** 2 - ((z - cz) / rz) ** 2) ** .7;
-  const parts = beds.map(([x, z, turn], n) => {
-    const g = new T.PlaneGeometry(1.2, 1.52, 40, 56).rotateX(-PI / 2);
-    const p = g.attributes.position, breath = new Float32Array(p.count * 2), color = new Float32Array(p.count * 3);
-    const tone = new T.Color([0xb4ada0, 0x8b9284, 0xa29a8c, 0x7f8690, 0xc0b8a6, 0x948a7a, 0xaaa79a][n]);
-    const bend = (r() - .5) * .16, tall = .15 + r() * .05, phase = r() * 6.3, knee = r() < .5 ? -.08 : .08;
-    for (let i = 0; i < p.count; i++) {
-      let px = p.getX(i), pz = p.getZ(i) + .2; // from the chin (-.56) past the foot (.96)
-      const chest = bump(px, pz, bend * .5, -.3, .3, .46);
-      const body = Math.max(chest * tall, bump(px, pz, bend, .12, .27, .4) * tall * .8, bump(px, pz, bend + knee, .42, .15, .3) * tall,
-        bump(px, pz, -bend * .4, .68, .19, .3) * tall * .55, bump(px, pz, 0, .84, .2, .13) * tall * .9);
-      const fold = .012 * Math.sin(px * 17 + pz * 8 + phase) * Math.sin(pz * 11 - px * 5) + .007 * Math.sin((px + pz * .4) * 37 + n);
-      const over = Math.max(0, Math.abs(px) - .43), end = Math.max(0, pz - .9);
-      let y = .645 + body + fold * (1 + body * 3);
-      if (over) px = Math.sign(px) * (.43 + over * .18 + Math.sin(pz * 17 + phase) * over * .16);
-      y -= Math.max(over, end * 1.6) * 1.15;
-      p.setXYZ(i, px, y, pz);
-      breath.set([chest, phase], i * 2);
-      const worn = 1 - over * 1.4 + Math.sin(px * 9 + pz * 13 + n) * .03;
-      color.set([tone.r * worn, tone.g * worn, tone.b * worn], i * 3);
-    }
-    g.computeVertexNormals();
-    g.setAttribute('breath', new T.BufferAttribute(breath, 2));
-    g.setAttribute('color', new T.BufferAttribute(color, 3));
-    const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * 5);
-    g.applyMatrix4(new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z));
-    return g;
+// Every bed has someone in it: a sleeper under a blanket that was dropped over a real body (cloth
+// simulation, round2/leads/afterlight/props/sleepers.py). All the cloth is one mesh, breathing; heads
+// share a mesh per face. Four sleepers, three of them mirrored into the other beds, no two dyed alike.
+async function blankets(kit, group, time) {
+  // [x, z, turn, which sleeper, mirrored, cloth] of all seven beds (the first four are office.js beds())
+  const beds = [[-1.55, -1.72, 0, 0, 1, 0xb4ada0], [.95, -1.72, 0, 1, 1, 0x8b9284], [1.55, 2.3, -PI / 2, 2, 1, 0xa29a8c], [-3.55, -.9, PI / 2, 3, 1, 0x7f8690],
+    [2.08, -1.72, 0, 2, -1, 0xb9ae98], [-3.55, -2.18, PI / 2, 0, -1, 0x948a7a], [-3.55, .42, PI / 2, 1, -1, 0x9d9c94]];
+  const gltf = await new GLTFLoader().loadAsync(new URL('../../../assets/models/sets/sleepers/sleepers.glb', import.meta.url).href);
+  gltf.scene.updateMatrixWorld(true);
+  const found = [];
+  gltf.scene.traverse((/** @type {any} */ o) => {
+    const m = o.isMesh && /^v(\d)_(blanket|pillow|shirt|head_skin|head_hair)/.exec(o.name);
+    if (m) found.push({mesh:o, n:+m[1], part:m[2]});
+    if (o.isMesh) { kit.own(o.geometry); kit.own(o.material); if (o.material.map) kit.own(o.material.map); }
   });
+  const cloth = [], heads = new Map();
+  beds.forEach(([x, z, turn, n, mirror, dye], bed) => {
+    const place = new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z).multiply(new T.Matrix4().makeScale(mirror, 1, 1));
+    const tone = new T.Color(dye);
+    for (const {mesh, part} of found.filter(f => f.n === n)) {
+      const head = part.startsWith('head'), from = mesh.geometry, g = new T.BufferGeometry();
+      const copy = (name, size) => {
+        const a = from.getAttribute(name), out = new Float32Array(a.count * size);
+        for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) out[i * size + k] = a.getComponent(i, k);
+        g.setAttribute(name, new T.BufferAttribute(out, size));
+      };
+      copy('position', 3); copy('normal', 3); copy('uv', 2);
+      const index = Array.from(from.index.array);
+      if (mirror < 0) for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+      g.setIndex(index);
+      if (!head) {
+        const p = g.attributes.position, baked = from.getAttribute('color');
+        const color = new Float32Array(p.count * 3), breath = new Float32Array(p.count * 2);
+        const dyed = part === 'blanket' ? tone : new T.Color(part === 'pillow' ? 0xd8d2c4 : 0xc4beb0);
+        for (let i = 0; i < p.count; i++) {
+          color.set([baked.getX(i) * dyed.r, baked.getY(i) * dyed.g, baked.getZ(i) * dyed.b], i * 3);
+          breath.set([part === 'pillow' ? 0 : Math.max(0, 1 - (p.getX(i) / .3) ** 2 - ((p.getZ(i) + .26) / .42) ** 2), bed * 2.4], i * 2);
+        }
+        g.setAttribute('color', new T.BufferAttribute(color, 3));
+        g.setAttribute('breath', new T.BufferAttribute(breath, 2));
+      }
+      g.applyMatrix4(mesh.matrixWorld);
+      g.applyMatrix4(place);
+      if (!head) { cloth.push(g); continue; }
+      if (!heads.has(mesh)) heads.set(mesh, []);
+      heads.get(mesh).push(g);
+    }
+  });
+  const merged = (parts, material, shadow) => {
+    const mesh = new T.Mesh(kit.own(mergeGeometries(parts)), material);
+    parts.forEach(g => g.dispose());
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    mesh.raycast = () => {};
+    group.add(mesh);
+  };
   const material = kit.std('wardBlanket', { color: 0xffffff, roughness: .95, normalMap: kit.map('hessian_230_nor'), side: T.DoubleSide });
-  material.normalScale.setScalar(.7);
+  material.normalScale.setScalar(.45);
   material.onBeforeCompile = shader => {
     shader.uniforms.breathT = time;
     shader.vertexShader = shader.vertexShader
@@ -262,10 +285,11 @@ function blankets(kit, group, time) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += breath.x * .014 * sin(breathT * (1.5 + .2 * sin(breath.y)) + breath.y);');
   };
   material.customProgramCacheKey = () => 'ward-blanket';
-  const mesh = new T.Mesh(kit.own(mergeGeometries(parts)), material);
-  parts.forEach(g => g.dispose());
-  mesh.castShadow = mesh.receiveShadow = true;
-  group.add(mesh);
+  merged(cloth, material, true);
+  for (const [{material:skin}, parts] of heads) {
+    Object.assign(skin, {transparent:false, depthWrite:true, alphaTest:skin.name.startsWith('hair') ? .45 : 0, side:T.DoubleSide, metalness:0});
+    merged(parts, skin, false);
+  }
 }
 
 /** Builds the bath round the four beds. `lamp` is office.js's list of lamps. -> {tick(t, dt, camera), hide} */
@@ -274,7 +298,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
   const r = rng(29);
   shell(kit, batch, r);
   cots(batch);
-  blankets(kit, group, time);
+  await blankets(kit, group, time);
 
   // the floodlight on the baths roof, straight down: the board lies across the blankets
   const flood = L.createSpotKey({ color: 0xcfe6f4, intensity: 95, distance: 13, angle: .94 });

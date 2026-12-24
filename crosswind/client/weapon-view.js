@@ -324,7 +324,7 @@ export function createPeriodView(camera) {
   const casings = new THREE.InstancedMesh(casingSource.geometry, hot, 12)
   casings.frustumCulled = false
   group.add(casings)
-  const shells = Array.from({ length: 12 }, () => ({ age: 9, position: new THREE.Vector3(), velocity: new THREE.Vector3(), spin: new THREE.Euler(), rate: 0 }))
+  const shells = Array.from({ length: 12 }, () => ({ age: 9, brief: false, position: new THREE.Vector3(), velocity: new THREE.Vector3(), spin: new THREE.Euler(), rate: 0 }))
   let nextShell = 0
 
   const haze = puffTexture()
@@ -476,8 +476,9 @@ export function createPeriodView(camera) {
 
     // Recoil and the gun's way home (shot-kick.js).
     if (newOwner || changed) kick.reset()
-    if (fired) kick.fire(pose.kick)
-    const jolt = kick.step(step)
+    // The spring runs on the round's own clock, so a late snapshot finds the gun where it would be by then.
+    if (fired) kick.step(step), kick.fire(pose.kick)
+    const jolt = kick.step(fired ? age : Math.max(0, age - before))
     const bolted = id === 'prism' && !reload
     const cycle = bolted ? 0 : age < 0.085 ? Math.sin(Math.PI * age / 0.085) : 0
 

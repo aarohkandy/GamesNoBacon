@@ -617,7 +617,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       // She goes ahead the way you will, a little quicker, and stops at the side of the road (ferry-pia.js).
       let gone = 0
       const route = path.filter((to, i) => (gone += dist(to, i ? path[i - 1] : body)) > 2.6 && dist(to, STAND) > 2.5)
-      ferry.pia = createFerryPia(pia, { route: [...route, PIA_STAND], speed: Math.max(1.2, SPEED * ferry.pace * 1.15), eye: STAND,
+      ferry.pia = createFerryPia(pia, { route: [...route, PIA_STAND], speed: Math.max(1.2, SPEED * ferry.pace * 1.15), eye: STAND, glow: candle,
         lamp: { x: LAMP.x, y: FAR_HIGH, z: LAMP.z }, far: { x: -34.1, z: 5.1 } })
     }
     if (place.deed.line) say(place.deed.line)

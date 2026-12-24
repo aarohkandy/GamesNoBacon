@@ -4,7 +4,7 @@
 import { flares, glints, since } from './finale.js'
 
 const WARM = 0xffc084, FIRE = 0xffa45c, FROST = 0xc4d6ff, PALE = 0xffd6a8
-const MADDER = 0x752a22, INDIGO = 0x212c49, SAFFRON = 0x93671f, UNDYED = 0x8a8272
+const MADDER = 0x5c241f, INDIGO = 0x1d2640, SAFFRON = 0x7a571f, UNDYED = 0x777062
 const DYES = [MADDER, INDIGO, SAFFRON, UNDYED]
 // Two work lamps on the drying gantry, above the cloth: they show its colour from above.
 const HIGH = [[-2, 6.75, 12], [6, 6.75, 14]]
@@ -176,7 +176,7 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
     material.color.set(0xffffff)
     material.vertexColors = true
     material.normalMap = null
-    material.roughness = .66
+    material.roughness = .86
     material.map = cloth
     mend(material)
     const whole = new T.Mesh(all, material)

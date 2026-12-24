@@ -508,6 +508,42 @@ export function standing(side, pose = 'parapet', { variant = 0, rail = 1.05 } = 
   };
 }
 
+// His hair: the skin of his head above the hairline, stood a little off it and roughened. The crop
+// every guard has stops where his cap would hide the rest.
+function thatch(head, meshes, top, middle, ahead, material) {
+  const position = [], a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
+  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  // How far down from the crown it grows: a forehead's worth in front, the nape behind.
+  const grows = p => {
+    a.copy(p).sub(middle).setY(0);
+    const front = a.lengthSq() ? a.normalize().dot(ahead) : 0;
+    const down = front > 0 ? THREE.MathUtils.lerp(.108, .052, THREE.MathUtils.smoothstep(front, .1, .8)) : THREE.MathUtils.lerp(.108, .165, -front);
+    return p.y > top - down;
+  };
+  for (const mesh of meshes) {
+    if (mesh.material.name !== 'head') continue;
+    const index = mesh.geometry.index, count = index ? index.count : mesh.geometry.attributes.position.count;
+    for (let i = 0; i < count; i += 3) {
+      corners.forEach((p, k) => mesh.getVertexPosition(index ? index.getX(i + k) : i + k, p).applyMatrix4(mesh.matrixWorld));
+      if (corners[0].y < middle.y - .07 || !corners.every(grows)) continue;
+      n.copy(corners[1]).sub(corners[0]).cross(b.copy(corners[2]).sub(corners[0])).normalize();
+      for (const p of corners) {
+        // Off the skull outwards from its middle, so that neighbours stay joined; tufted by place.
+        const lift = .007 + .006 * Math.abs(Math.sin(p.x * 310) * Math.sin(p.z * 270 + p.y * 190));
+        b.copy(p).sub(middle).normalize().multiplyScalar(lift).add(p);
+        position.push(b.x, b.y, b.z);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.computeVertexNormals();
+  geometry.applyMatrix4(head.matrixWorld.clone().invert());
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 // Locks torn loose over his forehead, all blown one way, and the greatcoat's collar turned up
 // against the weather. Both are made once, where his head and neck are, and ride on those bones.
 function windblown(near, meshes) {
@@ -533,12 +569,12 @@ function windblown(near, meshes) {
   const groups = [0, 1, 2].map(() => []);
   for (let i = 0; i < 90; i++) {
     // From the hairline over the crown, thickest at the front.
-    const round = (rand() - .5) * 2.6, up = .72 + .72 * rand() ** .7;
+    const round = (rand() - .5) * 2.2, up = .66 + .6 * rand();
     const out = new THREE.Vector3().addScaledVector(side, Math.sin(round) * Math.cos(up)).addScaledVector(ahead, Math.cos(round) * Math.cos(up)).add(new THREE.Vector3(0, Math.sin(up), 0));
     const root = new THREE.Vector3(middle.x + out.x * radius.x, middle.y + out.y * radius.y, middle.z + out.z * radius.z);
-    const long = .035 + .05 * rand();
-    const blown = side.clone().multiplyScalar(long).addScaledVector(out, long * .35).addScaledVector(ahead, long * (.1 + .3 * rand()));
-    blown.y += long * (rand() - .35) * .7;
+    const long = .03 + .045 * rand();
+    const blown = side.clone().multiplyScalar(long).addScaledVector(out, long * .2).addScaledVector(ahead, long * (.15 + .35 * rand()));
+    blown.y -= long * (.05 + .4 * rand());
     const curve = new THREE.QuadraticBezierCurve3(root, root.clone().addScaledVector(out, long * .55).addScaledVector(blown, .35), root.clone().add(blown));
     const lock = new THREE.TubeGeometry(curve, 6, .0032, 3);
     // Drawn to a point.
@@ -549,7 +585,8 @@ function windblown(near, meshes) {
     }
     groups[i % 3].push(lock);
   }
-  const hair = new THREE.MeshStandardMaterial({ color: 0x3a2616, roughness: .6, side: THREE.DoubleSide });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x33200f, roughness: .62, side: THREE.DoubleSide });
+  head.add(thatch(head, meshes, skull.max.y, middle, ahead, hair));
   const locks = groups.map(parts => {
     const geometry = mergeGeometries(parts);
     geometry.applyMatrix4(head.matrixWorld.clone().invert());
@@ -611,6 +648,14 @@ export function rider({ rim = 1, front = .5 } = {}) {
   near.root.traverse(object => { if (/** @type {any} */ (object).isMesh) meshes.push(object); });
   for (const mesh of meshes) mesh.frustumCulled = false, mesh.castShadow = false, mesh.layers.set(0);
   turned.traverse(object => object.layers.enable(0));
+  // And the pale band off his arm, which stands clear of it once the arm is lifted. His own copy: the
+  // kit's shapes are shared by every guard.
+  for (const mesh of meshes) {
+    if (mesh.name !== 'worker-kit') continue
+    const geometry = mesh.geometry = mesh.geometry.clone();
+    const { position, lit } = geometry.attributes;
+    for (let i = 0; i < position.count; i++) if (lit.getY(i) < -2.5) position.setXYZ(i, 0, 1, 0);
+  }
   const wind = windblown(near, meshes);
   near.act('idle');
   const target = curl => ({ position: new THREE.Vector3(), along: new THREE.Vector3(), palm: new THREE.Vector3(), curl });
@@ -620,7 +665,7 @@ export function rider({ rim = 1, front = .5 } = {}) {
   let risen = 0, felt = 0;
   // [position], fingers, palm, curl: all in the group's space.
   const RIM = { right: [[-.27, rim + .02, front], [.1, -.35, 1], [0, -1, -.35], .75], left: [[.27, rim + .02, front], [-.1, -.35, 1], [0, -1, -.35], .75] };
-  const OPEN = [[-.42, rim + .6, front + .1], [-.08, 1, .08], [0, 0, 1], .04];
+  const OPEN = [[-.37, rim + .66, front + .16], [-.08, 1, .08], [0, 0, 1], .04];
   const HOLD = [[.4, rim + .34, front + .3], [-.1, 0, 1], [-1, 0, 0], .8];
   function hand(name, spec, dt) {
     if (!spec) {

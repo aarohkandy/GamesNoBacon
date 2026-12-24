@@ -53,13 +53,34 @@ function kinds() {
     g.computeVertexNormals();
     return g;
   };
+  // an old telephone handset: a bowed grip and a flared cup at each end, turned to the face, the
+  // lacquer rubbed brown where thirty years of hands have held it
+  function handset() {
+    const lacquer = std(0xffffff, .34, .1, {vertexColors:true});
+    const worn = g => {
+      const p = g.attributes.position, color = new Float32Array(p.count * 3), c = new T.Color(0x0d0b0a), rub = new T.Color(0x3a2618);
+      const mixed = new T.Color();
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i), grain = .5 + .5 * Math.sin(p.getX(i) * 610 + y * 270) * Math.sin(p.getZ(i) * 530 - y * 190);
+        mixed.copy(c).lerp(rub, Math.max(0, 1 - Math.abs(y - .006) / .045) * grain + (Math.abs(y) > .088 ? .35 * grain : 0));
+        mixed.toArray(color, i * 3);
+      }
+      g.setAttribute('color', new T.BufferAttribute(color, 3));
+      return g;
+    };
+    const bar = new T.TubeGeometry(new T.CatmullRomCurve3([[0, -.078, .004], [0, -.045, -.014], [0, 0, -.02], [0, .045, -.014], [0, .078, .004]]
+      .map(([x, y, z]) => new T.Vector3(x, y, z))), 24, .0115, 12);
+    const cup = (end, wide) => worn(new T.LatheGeometry([[0, -.016], [.012, -.015], [.015, -.004], [.022, .004], [wide, .01], [wide, .015], [wide - .004, .017], [.009, .0135], [0, .013]]
+      .map(([x, y]) => new T.Vector2(x, y)), 24).rotateX(Math.PI / 2).translate(0, end, .008));
+    return [[worn(bar), lacquer], [cup(.082, .029), lacquer], [cup(-.082, .025), lacquer]];
+  }
   made = {
     lantern:{parts:[lantern], grip:{type:'small'}, hangs:true, half:[.085, .15, .085]},
     paper:{parts:[[box(.21, .002, .15, .001), paper]], grip:{type:'flat'}, half:[.105, .001, .075]},
     book:{parts:[[box(.13, .032, .18), red], [box(.122, .024, .172), white, [.007, 0, 0]]], grip:{type:'flat'}, half:[.065, .016, .09]},
     photo:{parts:[[box(.09, .002, .12, .001), white], [box(.074, .001, .1, .0004), cloth, [0, .0016, 0]]], grip:{type:'flat'}, half:[.045, .001, .06]},
     tag:{parts:[[box(.055, .003, .095, .001), paper], [new T.TorusGeometry(.012, .0016, 6, 14), rope, [0, 0, -.058], [Math.PI / 2, 0, 0]]], grip:{type:'flat'}, half:[.028, .002, .05]},
-    phone:{parts:[[cap(.023, .13), black], [box(.052, .03, .05, .012), black, [0, .078, .012]], [box(.052, .03, .05, .012), black, [0, -.078, .012]]], grip:{type:'small', curl:[.5, .7, .75, .8, .85]}, half:[.026, .1, .03]},
+    phone:{parts:handset(), grip:{type:'small', curl:[.5, .7, .75, .8, .85]}, half:[.026, .1, .032]},
     mic:{parts:[[cyl(.03, .03, .055), silver, [0, .075, 0]], [cyl(.013, .016, .13), black]], grip:{type:'small'}, half:[.03, .1, .03]},
     mug:{parts:[[cyl(.042, .037, .095, 20), enamel], [new T.TorusGeometry(.027, .006, 6, 14), enamel, [.047, 0, 0]]], grip:{type:'cup'}, half:[.042, .048, .042]},
     key:{parts:[[new T.TorusGeometry(.02, .0045, 8, 18), brass, [-.03, 0, 0], [Math.PI / 2, 0, 0]], [box(.065, .007, .009, .002), brass, [.022, 0, 0]], [box(.009, .007, .024, .002), brass, [.05, 0, .01]]], grip:{type:'small'}, half:[.055, .005, .02]},

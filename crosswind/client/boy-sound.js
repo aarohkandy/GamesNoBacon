@@ -9,6 +9,8 @@ import { cableTop } from './nights/Wednesday.js'
 /** Decoded behind the loading screen with the rest (audio-bank.js), and only when he is in the game. */
 export const BOY_SOUNDS = BOY ? ['creak', 'wind_howl', 'voice_man_effort_1', 'voice_man_effort_2'] : []
 
+/** A player's `action` while his hands are on her cable (shared/night-rules.js). */
+export const CABLE = 'Cut the balloon cable'
 /** What his hands need to know (main.js writes it, weapon-view.js reads it). */
 export const boyHands = { boy: false, strands: 0, cut: false }
 
@@ -132,7 +134,7 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
     if (wind) windAt = toward(wind.gain.gain, windAt, level, seconds)
   }
 
-  /** Every frame: {deed, time, ear, phase} from main.js; a menu or no match lets everything go. */
+  /** Every frame: {deed, time, ear, phase, holding} from main.js; a menu or no match lets everything go. */
   function update(state, dt) {
     if (!BOY) return
     const deed = state.phase !== 'menu' && state.deed?.rule === 'cable' && state.deed.boy !== undefined ? state.deed : null
@@ -145,7 +147,8 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
     const strands = deed?.strands ?? 0, cut = deed?.cut ?? null
     // Cut with him in it (boyGone rounds fly empty: deed.boy is false there and no strand has parted).
     const since = cut != null && strands === 3 ? Math.max(0, time - cut) : null
-    const holding = live && cut == null && !!deed.hand && time - deed.hand.at < .25
+    // Whether the man listening has his own hands on it (the rule keeps whose hands to itself).
+    const holding = live && cut == null && !!state.holding
     const asking = live && cut == null && strands > 0 && (deed.spared == null || holding)
     if (state.round !== round) {
       round = state.round
