@@ -382,6 +382,22 @@ function heap(b, k, world, w, h, gaps = []) {
   }
 }
 
+// The open end of a gate: sacks laid header and stretcher, slumping back as they rise, and two boards propped.
+function flank(b, world, w, h) {
+  const { rand, scan, pick } = b
+  for (let y = 0, course = 0; y < h - .08; y += .2 + rand() * .045, course++) {
+    for (let u = -w / 2 + .05 + (course % 2) * .1; u < w / 2 - .25;) {
+      const len = Math.min(.34 + rand() * .36, w / 2 - .05 - u), depth = .02 + course * .014 + rand() * .1
+      scan('bag', world, u + len / 2, y, depth, [len * 1.04, .2 + rand() * .1, .34], bagTint(rand, y, depth), (rand() - .5) * .14, (rand() - .5) * .2)
+      u += len * .97
+    }
+  }
+  for (const side of [-1, 1]) {
+    strut(b, world, 'wood', [side * w * (.15 + rand() * .2), .02, -.05], [side * w * (rand() * .25), h * (.7 + rand() * .35), .02], .09 + rand() * .05, .035,
+      new THREE.Color(pick(timber)).multiplyScalar(.55))
+  }
+}
+
 // The named things, three to a face: [south face, north face] of each box, west to east.
 const layouts = {
   south: [['door', 'cart'], ['bench', 'cask'], ['cart', 'door']],
@@ -500,10 +516,9 @@ export function buildBarricade(boxes, atlas) {
         .multiply(new THREE.Matrix4().makeTranslation(0, 0, out))
       const end = name < 0 && (turn > 0 ? i === 2 : i === 0)
       if (name < 0 && !end) continue
-      // Ends sit a little inside their box.
-      if (end) world.multiply(new THREE.Matrix4().makeTranslation(0, 0, -.16))
       const deed = name >= 0 ? layouts[gate][i][name] : ''
-      heap(b, kit(b, world), world, w, h, gaps[deed]?.(w, h, i) || [])
+      if (end) flank(b, world, w, h)
+      else heap(b, kit(b, world), world, w, h, gaps[deed]?.(w, h, i) || [])
       const foot = (u, depth, wide, deep) => {
         const p = new THREE.Vector3(u, 0, -depth).applyMatrix4(world)
         const along = Math.abs(Math.sin(turn)) > .5

@@ -168,7 +168,7 @@ export function titleWindows(stage, windows) {
 const Z = -600 // far from either map, so nothing of it can leak in
 const LANTERN = { x: .62, z: .52 } // on her deck
 // Everyone close-up.js puts on it, made before they are needed; whoever is missing here is simply made then.
-const ABOARD = save => [['mara', 'hero'], ['ines', 'hero'], ['old_man', 'near'], ['townsfolk_6', 'near'], [save.osei === 'give' ? 'striker_2' : 'striker_1', 'near']]
+const ABOARD = save => [['mara', 'hero'], ['ines', 'hero'], ['old_man', 'near'], ['sil', 'near'], [save.osei === 'give' ? 'striker_2' : 'striker_1', 'near']]
 
 const std = (name, tile, options) => {
   const { map, normalMap, roughnessMap } = textured(name)

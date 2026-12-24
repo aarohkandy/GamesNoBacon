@@ -279,8 +279,9 @@ const looks = {
   line: { who: 'striker_1', crew: true },
   tarpline: { who: 'teo' },
   torch: { who: 'townsfolk_1', crew: true, tool: 'lantern' },
-  // Pia is a child; the cast is all adults, so hers is the smallest woman, small, with a larger head.
-  child: { who: 'townsfolk_6', scale: .77, head: 1.28, short: .85, held: tinCup },
+  // Pia is a child; the cast is all adults, so hers is the youngest-looking face (freckles, light eyes), small,
+  // with a larger head.
+  child: { who: 'sil', scale: .77, head: 1.22, short: .85, held: tinCup },
   oldman: { who: 'old_man', scale: .97, held: clock },
   nurse: { who: 'townsfolk_2', tool: 'bag' }
 }
@@ -436,6 +437,26 @@ function coat(person, dye) {
   }
 }
 
+// Pia wears her own long coat over a face another of the cast also has: her own cut of the same meshes, so that
+// the other keeps their jacket. (The points and their movement are shared; only what `coat` writes is hers.)
+const cut = new Map()
+export function coatPia(person) {
+  for (const mesh of person.meshes) {
+    const whole = mesh.geometry
+    let hers = cut.get(whole)
+    if (!hers) {
+      hers = new THREE.BufferGeometry()
+      const { index, morphAttributes, morphTargetsRelative, groups, boundingBox, boundingSphere } = whole
+      Object.assign(hers, { index, morphAttributes, morphTargetsRelative, groups, boundingBox, boundingSphere })
+      Object.assign(hers.attributes, whole.attributes)
+      cut.set(whole, hers)
+      cut.set(hers, hers)
+    }
+    mesh.geometry = hers
+  }
+  coat(person)
+}
+
 let loading = null, loaded = false
 // Loaded on first use: the kit needs the page's own three, and the tests have no page.
 let kit = null
@@ -448,7 +469,13 @@ export function loadBodies() {
     for (const name of CAST) {
       const p = kit.createPerson(name)
       for (const mesh of p.meshes) for (const m of [mesh.material].flat()) street(m)
-      if (name === looks.child.who || COATS[name]) coat(p, COATS[name])
+      // hers first: it is cut from the mesh before anyone's jacket is written on it
+      if (name === looks.child.who) {
+        const pia = kit.createPerson(name)
+        coatPia(pia)
+        pia.dispose()
+      }
+      if (COATS[name]) coat(p, COATS[name])
       p.dispose()
     }
     loaded = true
@@ -496,6 +523,8 @@ const LEAN = { stripped: .52, visor: .24, snuffer: .26, thrower: .3 }
 const dealt = {}
 /** Who stands in the street now, and when each was last dealt. @type {Record<string, { here: number, last: number }>} */
 const about = {}
+// Pia's face is hers: as if already in the street, so it is dealt to another only when nobody else is left.
+about[looks.child.who] = { here: 1, last: 0 }
 let deals = 0
 // The two constables wear one uniform: together they read as twins, so they count as one.
 const present = who => about[String(who).replace(/^company_\d$/, 'company')] ??= { here: 0, last: 0 }
@@ -531,6 +560,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const beat = deals * .618 % 1
   dressWorn()
   const person = kit.createPerson(who)
+  if (look === looks.child) coatPia(person)
   const root = person.root, model = person.model
   root.name = 'crew ' + kind
   if (tool) root.add(tool)
@@ -577,7 +607,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     wear(mask, bone('Head'), 0, .085, .012)
   }
   // Without his constable's cap the crown is bare: a wool one.
-  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.108, 24, 10, 0, Math.PI * 2, 0, Math.PI * .52).scale(1, .9, 1.12), hide), bone('Head'), 0, .118, .008)
+  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.099, 24, 10, 0, Math.PI * 2, 0, Math.PI * .56).scale(1, .95, 1.14), hide), bone('Head'), 0, .108, .006)
   // The one Osei takes off.
   if (look.mask && story) {
     const hat = helmet(.092)

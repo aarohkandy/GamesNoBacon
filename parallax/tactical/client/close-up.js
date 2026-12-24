@@ -5,7 +5,7 @@
 //   const scene = createReunion(cast, deck, { osei })  behind a black screen
 //   scene.update(seconds since boarding, dt, camera position) · scene.dispose()
 import * as THREE from 'three'
-import { loadBodies, nightLook } from './crew-body.js'
+import { coatPia, loadBodies, nightLook } from './crew-body.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const { clamp, smoothstep } = THREE.MathUtils
@@ -22,7 +22,7 @@ const OUT = Math.atan2(.75, -.66) // the way to the sunrise
 // Those who came aboard: who, where they sit, which way, and how small.
 const NEIGHBOURS = (osei) => [
   { who: 'old_man', x: -1.75, z: -1.6, face: 2.2, scale: .97 },
-  { who: 'townsfolk_6', x: -2.5, z: -2.5, face: 2.05, scale: .76, head: 1.18 },
+  { who: 'sil', pia: true, x: -2.5, z: -2.5, face: 2.05, scale: .76, head: 1.18 },
   { who: osei ? 'striker_2' : 'striker_1', x: -2.6, z: -.7, face: 2.1, scale: 1 }
 ]
 
@@ -31,7 +31,7 @@ export async function loadDeckCast() {
   const kit = await import('../../../kit/people/people.js')
   await Promise.all([
     kit.preload(['mara', 'ines'], { lod: 'hero' }),
-    kit.preload(['old_man', 'townsfolk_6', 'striker_1', 'striker_2'], { lod: 'near' })
+    kit.preload(['old_man', 'sil', 'striker_1', 'striker_2'], { lod: 'near' })
   ])
   return kit
 }
@@ -86,8 +86,9 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
   iri.feel('worry', .9, .1)
   mum.feel('worry', .9, .1)
 
-  const sitters = NEIGHBOURS(osei).map(({ who, x, z, face, scale, head }) => {
+  const sitters = NEIGHBOURS(osei).map(({ who, pia, x, z, face, scale, head }) => {
     const p = person(who, 'near', new THREE.Vector3(x, 0, z), face)
+    if (pia) coatPia(p)
     p.root.scale.setScalar(scale)
     if (head) p.bones['Bip01 Head'].scale.multiplyScalar(head)
     p.play('sit', { fade: 0 })

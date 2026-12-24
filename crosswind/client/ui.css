@@ -323,14 +323,13 @@ dialog.panel { overflow: auto }
 #await-partner>div { display: flex; justify-content: center; gap: 1.1rem; margin-top: .4rem }
 /* Feed: punched ticket stubs. */
 #feed { position: absolute; top: var(--top); right: var(--edge); display: grid; gap: 3px; justify-items: end }
-.feed-row { display: flex; gap: .6em; align-items: center; background: var(--paper); color: var(--ink); border-left: 4px dotted var(--ink); font-weight: 700; font-size: var(--small); padding: .25em .8em; box-shadow: 0 2px 6px #0009; animation: feed-in .19s ease-out }
+.feed-row { display: flex; gap: .6em; align-items: center; background: var(--paper); color: var(--ink); border-left: 4px dotted var(--ink); font-weight: 700; font-size: var(--small); padding: .25em .8em; box-shadow: 0 2px 6px #0009 }
 .feed-row .ember,.feed-row .tide { max-width: 9vw; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
 .feed-row .ember { color: var(--ember-ink) }
 .feed-row .tide { color: var(--tide-ink) }
 .feed-row.involved { box-shadow: 0 0 0 2px var(--brass) }
 .feed-icon svg { display: block; width: 3.6em; height: 1.3em }
 .head-tag { font-size: var(--small); text-transform: uppercase; letter-spacing: .06em; color: var(--oxide) }
-@keyframes feed-in { from { opacity: 0; transform: translateX(14px) } }
 #crosshair { position: absolute; top: 50%; left: 50%; width: 0; height: 0; --length: 6px; --gap: 5px; color: var(--cream) }
 #crosshair i,#crosshair b { position: absolute; width: 2px; height: var(--length); background: currentColor; left: -1px; top: calc(-1 * var(--gap) - var(--length)); transform-origin: 1px calc(var(--gap) + var(--length)); box-shadow: 0 0 0 1px #0009 }
 #crosshair b { height: 2px; top: -1px }

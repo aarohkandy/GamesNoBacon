@@ -182,6 +182,20 @@ export function createCamera({camera, lens, canvas, fit}) {
     });
   }
 
+  /** The last word on every picture of a line, however it was chosen (by hand, by a set, as the last resort): whoever
+   *  would take more than a fifth of it on the way to the face, at either end of its move, or stand on that face,
+   *  steps out. */
+  function clearLens(set, next, face) {
+    const cams = next.move ? ends(next.move) : [next, {...next, pos:next.pos.clone().lerp(next.target, .085)}];
+    for (const [name, actor] of Object.entries(set.actors)) {
+      if (actor === face || !actor.root.visible || next.hide?.includes(name)) continue;
+      const inTheWay = cam => coverage(cam, actor, face.head(new T.Vector3()).distanceTo(cam.pos) - .3) > MOST || overFace(cam, face, actor) > .15;
+      if (!cams.some(inTheWay)) continue;
+      actor.root.visible = false;
+      next.hide = [...(next.hide ?? []), name];
+    }
+  }
+
   // A face very close does not hold (lids, hair, an open mouth): CLOSE_SECS at most in one piece, never twice in a
   // row on the same one. Choices, where the face is silent, are left alone.
   const CLOSE_SECS = 3.5, BIG = .4; // the head's share of the picture height: the face then fills a third
@@ -345,6 +359,7 @@ export function createCamera({camera, lens, canvas, fit}) {
         const eye = who.head(new T.Vector3());
         // (a waist-up picture: nobody before any face of those who act)
         for (const face of next.doing ? next.points : [eye]) clearNear(set, cam, face);
+        clearLens(set, next, who);
         next.sharp = who;
         next.focusOn = eye;
         next.focus = cam.pos.distanceTo(eye);

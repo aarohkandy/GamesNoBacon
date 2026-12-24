@@ -26,7 +26,7 @@ test('rain hangs while the light gathers, the gathered shot lights the road, and
   assert.equal(ferry.line(false), 'Hold the left button to light the road.')
   step(GATHER * .9, true, .9)
   assert.ok(ember.hang > 0 || ember.still > 0, 'the rain is not held')
-  assert.equal(ferry.line(false), 'Keep holding, the ferry lamp is waking.')
+  assert.equal(ferry.line(false), '')
   assert.equal(ferry.takes(shot('lock')), true)
   step(.05, true)
   assert.deepEqual(said, ['launch'])

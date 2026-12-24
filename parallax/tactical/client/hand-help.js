@@ -38,7 +38,6 @@ export const ACTS = {
   catchLamps: ['Reach for their lamps to light the lane.', 'Click their lamps to light the lane.', 'rest', 'left'],
   atIt: ['Light the road: show a lamp your hand.', 'Light the road: click on a dark lamp.', 'throw', 'left click'],
   ferry: ['Hold your hand up to light the road.', 'Hold the left button to light the road.', 'rest', 'left'],
-  ferryKeep: ['Keep your hand there, the lamp is waking.', 'Keep holding, the ferry lamp is waking.', 'rest', 'left'],
   // each place's own lamp
   pilot: ['Hold your hand up to relight the foundry.', 'Keep clicking the lamp to relight the foundry.', 'throw', 'left click'],
   read: ['Hold your hand on the lamp for Neri.', 'Click the lamp so Neri can read.', 'throw', 'left click'],

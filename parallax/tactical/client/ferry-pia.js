@@ -10,12 +10,14 @@ const SHORT = .85 // crew-body `short`: under her scale, a stride covers that mu
 const GAITS = [['walk_slow', .891, .7], ['walk', 1.222, .95], ['walk_fast', 1.538, 1.7], ['run', 2.932, 3]]
 const TURN = 75 * Math.PI / 180 // from facing you to facing down the road
 const STEP = .3
+// her candle's light, metres from her head bone, and how strong while she waits and while she points
+const CHIN = { ahead: .25, below: .2, still: 1.3, pointing: 1.8 }
 // the arm: a little left of her chest and up at the lamps, the forefinger out
 const AIM = 40 * Math.PI / 180, UP = 15 * Math.PI / 180, FINGERS = [.5, 0, .85, .95, .95]
 
 /** `route`: the way to her spot, last point the spot. `eye`: where you will stand. `lamp`, `far`: the road's two ends.
  *  Returns { cue(beat), update(dt) }; cues are ferry.js's. */
-export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @type {{ intensity: number } | null} */ (null) }) {
+export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @type {{ intensity: number, position: import('three').Vector3 } | null} */ (null) }) {
   const root = p.group, kit = p.body.person, face = p.body.expression
   const S = (root.scale.x || 1) * SHORT
   const spot = route.at(-1), turned = Math.atan2(eye.x - spot.x, eye.z - spot.z) + TURN
@@ -23,8 +25,22 @@ export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @ty
   const at = new Vector3(), dir = new Vector3(), gaze = new Vector3(), you = new Vector3(eye.x, 1.55, eye.z)
   const goal = { position: new Vector3(), along: new Vector3(), palm: new Vector3(0, -1, 0), curl: FINGERS }
 
-  // the tin's forearm: as she cups it, and lifted toward her chin once she has it in one hand
-  const [upper, cupped] = p.pose.armL || [[.2, -.9, .45], [-.55, .1, .85]], lifted = [-.5, .42, .76]
+  // the tin's forearm: cupped up under her chin, and held a little higher once she has it in one hand
+  const [upper] = p.pose.armL || [[.2, -.9, .45]], cupped = [-.55, .4, .73], lifted = [-.5, .5, .7]
+  p.pose.armL = [upper, cupped]
+  p.pose.armR = [[-.2, -.9, .45], [.55, .4, .73]]
+  // Her candle lights her from under the chin: the flame's own light, kept there wherever the tin goes.
+  const under = new Vector3(), move = p.update
+  p.update = (dt, moving) => {
+    move(dt, moving)
+    if (!glow) return
+    p.body.head(under)
+    const turn = root.rotation.y
+    under.x += Math.sin(turn) * CHIN.ahead
+    under.z += Math.cos(turn) * CHIN.ahead
+    under.y -= CHIN.below
+    glow.position.copy(root.parent.worldToLocal(under))
+  }
   const [clip, made, most] = GAITS.find(g => speed <= g[2]) || GAITS.at(-1)
   const pace = Math.min(most, speed)
   const yaw = () => { dir.set(0, 0, 1).applyQuaternion(root.quaternion); return Math.atan2(dir.x, dir.z) }
@@ -64,8 +80,7 @@ export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @ty
     pointing = Math.min(1, pointing + dt / .4)
     p.pose.wR = 1 - pointing
     p.pose.armL = [upper, cupped.map((v, i) => v + (lifted[i] - v) * pointing)]
-    // the flame is out at arm's length then, not under her chin: it burns higher, or she is a shape in the dark
-    if (glow) glow.intensity = 1.7 + 4.3 * pointing
+    if (glow) glow.intensity = CHIN.still + (CHIN.pointing - CHIN.still) * pointing
     if (!kit) return
     const from = yaw() + AIM
     goal.along.set(Math.sin(from) * Math.cos(UP), Math.sin(UP), Math.cos(from) * Math.cos(UP))
@@ -75,6 +90,7 @@ export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @ty
     kit.reach('right', goal)
   }
 
+  if (glow) glow.intensity = CHIN.still
   return {
     cue(beat) {
       if (beat === 'palm') gazing = true
@@ -113,7 +129,7 @@ export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @ty
           kit?.reach('right', null)
           p.pose.wR = Math.min(1, (p.pose.wR ?? 1) + dt / .5)
           p.pose.armL = [upper, lifted.map((v, i) => v + (cupped[i] - v) * p.pose.wR)]
-          if (glow) glow.intensity = 6 - 4.3 * p.pose.wR
+          if (glow) glow.intensity = CHIN.pointing + (CHIN.still - CHIN.pointing) * p.pose.wR
         }
         // her eyes run down the road with the posts, then come back to you
         const k = Math.min(1, road / 2)

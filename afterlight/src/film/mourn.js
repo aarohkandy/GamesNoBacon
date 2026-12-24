@@ -3,6 +3,9 @@
 // behind a cover first.
 import * as T from 'three';
 import { LOSSES } from './loss.js';
+import { nodes } from '../story/index.js';
+import { createLantern } from '../lantern-model.js';
+import { createHand } from './hand.js';
 
 const PLACE = {
   oldman:{set:'lane', writing:['TAG: the old woman’s name and photograph'], at:'lantern'},
@@ -12,7 +15,9 @@ const PLACE = {
 };
 
 /** Where the loss is staged, and how Mara stands there (a stage note, as the scripts write them). */
-export function mournScene(who) {
+export function mournScene(who, saw = false) {
+  // Teo, for whoever played Mum's light, begins where they first saw him: the real scene, his real first line
+  if (who === 'teo' && saw) return {set:'sump', node:nodes.find(n => n.id === 'little')};
   const place = PLACE[who];
   // the lane hangs the old woman's tag on its lantern, and not her mother's, only for the delivery itself
   return {set:place.set, node:{id:who === 'oldman' ? 'returns' : 'mourn-' + who, time:'05:30', writing:place.writing, lines:[['Mara', LOSSES[who][0]]],
@@ -56,12 +61,115 @@ async function flat(who) {
   return mesh;
 }
 
+/** Teo, told without a word about who: him as met, the same frame without him, Mum's light burnt out, and her
+ * hand giving the boat from our window to the black water under his wheel. */
+async function teoSequence(set, renderer) {
+  const data = set.data, v = (x, y, z) => new T.Vector3(x, y, z), teo = set.actors.teo, mara = set.actors.mara;
+  const table = set.anchor('table').p.clone(), wheel = set.anchor('wheel').p.clone();
+  let water = null;
+  data.group.traverse(o => { if (o.material?.name === 'water' && o.isMesh) water ??= o; });
+  const lantern = createLantern({quality:'high'}).group;
+  const size = new T.Box3().setFromObject(lantern), tall = .34 / (size.max.y - size.min.y);
+  lantern.scale.setScalar(tall);
+  lantern.position.set(table.x, table.y - size.min.y * tall, table.z);
+  lantern.getObjectByName('Living flame')?.removeFromParent();
+  const wheelMesh = data.group.children.find(o => o.children.length && o.position.distanceTo(wheel) < .01);
+  // clear of the swell, and big enough to read as the boat that stood in our window
+  const toy = boat(), float = v(.75, water.position.y + .022, -1.85);
+  toy.scale.setScalar(.52);
+  toy.position.copy(float);
+  toy.rotation.y = -.15;
+  toy.traverse(o => { if (o.isMesh) { o.material.emissive.set(0xc8a878); o.material.emissiveIntensity = .22; } });
+  const hand = await createHand(renderer, 'mara', {pencil:false});
+  hand.root.visible = true; // seen by the compile under the cover
+  set.scene.add(lantern, toy, hand.root);
+
+  const exposure = data.exposure, hidden = [], at = (dx, dy, dz) => v(float.x + dx, float.y + dy, float.z + dz);
+  /** Nothing on screen but what is named. Meshes only: a lamp put out of sight builds every material again. */
+  const only = keep => {
+    for (const o of hidden.splice(0)) o.visible = true;
+    if (!keep) return;
+    const kept = new Set();
+    for (const root of keep) root.traverse(o => kept.add(o));
+    set.scene.traverse(o => {
+      if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && o.visible && !kept.has(o) && !o.getObjectByProperty('isLight', true)) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+  };
+  /** the water, the air and the fog gone to black, for a boat with nothing else */
+  const dark = [water.material.uniforms.skyLow?.value, water.material.uniforms.skyHigh?.value, set.scene.fog?.color, set.scene.background]
+    .filter(c => c?.isColor).map(c => [c, c.clone()]);
+  const night = on => { for (const [c, was] of dark) on ? c.setRGB(.001, .0016, .0022) : c.copy(was); };
+  const small = new T.Box3(), middle = new T.Vector3(), span = new T.Vector3();
+  /** the bench cleared of the set's own things, so that there is one lantern and it is Mum's */
+  const clear = () => {
+    const own = new Set();
+    lantern.traverse(o => own.add(o));
+    set.scene.traverse(o => {
+      if (!o.isMesh || !o.visible || own.has(o) || o.getObjectByProperty('isLight', true)) return;
+      small.setFromObject(o).getCenter(middle);
+      small.getSize(span);
+      if (Math.max(span.x, span.y, span.z) < .7 && middle.y > table.y + .012 && middle.y < table.y + .6
+        && Math.hypot(middle.x - table.x, middle.z - table.z) < .7) { o.visible = false; hidden.push(o); }
+    });
+  };
+  const met = {from:v(-.98, 1.55, 2.95), to:v(-1, 1.55, 2.75), look:v(-1.34, 1.36, -.55), fov:17};
+  const shots = [
+    met, met,
+    {from:v(table.x + .34, table.y + .36, table.z + .9), to:v(table.x + .28, table.y + .31, table.z + .76), look:v(table.x, table.y + .17, table.z), fov:25},
+    {from:at(.1, .62, 1.06), to:at(.08, .56, .98), look:at(.03, .1, 0), fov:30},
+    {from:at(.3, .36, 1.5), to:at(.26, .34, 1.36), look:at(-.3, .42, -.9), fov:40},
+    {from:at(.04, .62, 1.12), to:at(.04, .76, 1.4), look:at(0, .05, 0), fov:27},
+  ];
+  const lines = [['Teo', 'Tell me that water on the stairs is from a tap.'], ['Mara', 'You’re my little brother. You don’t touch that wheel.']];
+  const eye = new T.PerspectiveCamera(30, 2.39, .08, 600);
+  return {
+    count:shots.length,
+    line:i => lines[i] ?? null,
+    show(i) {
+      const shot = shots[i];
+      mara.root.visible = false;
+      teo.root.visible = i === 0;
+      lantern.visible = i === 2;
+      toy.visible = i > 2;
+      hand.root.visible = i === 3;
+      only(i === 3 ? [water, toy, hand.root] : i === 4 ? [water, toy, wheelMesh].filter(Boolean) : i === 5 ? [water, toy] : null);
+      if (i === 2) clear();
+      night(i > 2);
+      data.exposure = (exposure ?? 1) * (i > 2 ? 1.3 : 1);
+      if (i === 3) {
+        eye.fov = shot.fov;
+        eye.position.copy(shot.from);
+        eye.lookAt(shot.look);
+        eye.updateProjectionMatrix();
+        eye.updateMatrixWorld(true);
+        hand.pose(eye, at(.005, .27, 0), {grip:'pinch', curl:.75, from:[1.5, -.5]});
+      }
+      return shot;
+    },
+    undo() {
+      only(null);
+      night(false);
+      data.exposure = exposure;
+      teo.root.visible = true;
+      for (const thing of [lantern, toy]) {
+        thing.removeFromParent();
+        thing.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      }
+      hand.dispose();
+    },
+  };
+}
+
 /**
  * Dresses the built set for one loss. `saw`: she has been in her mother's eyes, and seen the boat in the window.
- * -> {show(i), undo()}: show puts picture i (0..2) in place and returns
- * its camera as {from, to, look, fov}.
+ * -> {count, line(i), show(i), undo()}: show puts picture i in place and returns its camera as
+ * {from, to, look, fov}; line is what is said over it, [speaker, text] or null.
  */
-export async function dressLoss(set, who, saw = false) {
+export async function dressLoss(set, who, saw = false, renderer = null) {
+  if (who === 'teo' && saw) return teoSequence(set, renderer);
   const mara = set.actors.mara, data = set.data, v = (x, y, z) => new T.Vector3(x, y, z);
   const anchor = id => set.anchor(id).p.clone();
   data.group.traverse(o => { if (o.name === 'crowd' || o.name === 'walk-on') o.visible = false; });
@@ -100,10 +208,8 @@ export async function dressLoss(set, who, saw = false) {
     ];
   } else {
     const wheel = anchor('wheel'), table = anchor('table');
-    // whoever watched that night has seen the boat in our window: it is that, and not the photograph
-    thing = saw ? boat() : await flat(who);
-    thing.position.copy(table).y += saw ? 0 : .012;
-    if (saw) thing.rotation.y = -.35;
+    thing = await flat(who);
+    thing.position.copy(table).y += .012;
     set.scene.add(thing);
     shots = [
       {from:v(wheel.x - .1, wheel.y + .35, wheel.z + 2.45), to:v(wheel.x - .1, wheel.y + .3, wheel.z + 2.15), look:wheel.clone(), fov:34},
@@ -113,6 +219,8 @@ export async function dressLoss(set, who, saw = false) {
   }
   const rest = thing?.position.clone(), exposure = data.exposure;
   return {
+    count:shots.length,
+    line:i => LOSSES[who][i] ? ['Mara', LOSSES[who][i]] : null,
     show(i) {
       const shot = shots[i];
       // Nell's empty stall read as a dark street: its picture alone is exposed up

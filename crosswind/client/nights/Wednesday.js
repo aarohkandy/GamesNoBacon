@@ -357,12 +357,11 @@ function handLamp(cord) {
   const glow = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xffa648, size: 34, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   glow.frustumCulled = false
   glow.renderOrder = 102
-  // The bloom of it in the wet air, when it is all there is of him.
-  const halo = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xff8a30, size: 130, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }))
-  halo.frustumCulled = false
-  halo.renderOrder = 102
-  lamp.add(halo, new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false })), new THREE.Mesh(tin, cord), glow)
-  return { lamp, glow, halo }
+  // The flame is drawn after the blackout, as he is.
+  const flame = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false, transparent: true }))
+  flame.renderOrder = 102
+  lamp.add(flame, new THREE.Mesh(tin, cord), glow)
+  return { lamp, glow }
 }
 
 export function build(ctx) {
@@ -381,7 +380,7 @@ export function build(ctx) {
   balloon.add(new THREE.Mesh(mergeGeometries([envelope(), fin(0), fin(Math.PI * 2 / 3), fin(-Math.PI * 2 / 3)]), silver))
   balloon.add(new THREE.Mesh(band(), cord))
   // The red lamp, a third of a metre under the belly's east flank.
-  const red = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .3, .16), fog: false }))
+  const red = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .3, .16).multiplyScalar(MAN ? 1 / 3 : 1), fog: false }))
   red.position.set(2.2, -2.72, 1.45)
   balloon.add(red)
   const patch = shade(ctx.b.ground)
@@ -425,7 +424,7 @@ export function build(ctx) {
   // Him, crouched under the rim until a strand parts, and his lamp on the post beside his head.
   const man = MAN ? rider({ rim: .88, front: .26 }) : null
   const hung = v(.43, .66, .45)
-  const { lamp, glow, halo } = handLamp(cord)
+  const { lamp, glow } = handLamp(cord)
   lamp.position.copy(hung)
   if (man) {
     man.group.position.set(0, -.5, .13)
@@ -540,7 +539,7 @@ export function build(ctx) {
     const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
     const low = drop * (1 - haul)
     const since = cut == null ? 0 : Math.max(0, now - cut)
-    const rise = cut == null ? 0 : riding ? Math.min(90, .17 * since ** 1.85) : Math.min(70, 2.2 * since ** 1.6)
+    const rise = cut == null ? 0 : riding ? Math.min(90, .17 * since ** 1.85 + 40 * smooth((since - 6) / 5)) : Math.min(70, 2.2 * since ** 1.6)
     // Away from the man at the winch, so he stays in front of him all the way up.
     const driftX = riding ? -.05 : .18, driftZ = riding ? -.6 : -.3
     const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
@@ -564,7 +563,7 @@ export function build(ctx) {
     // It breathes and yaws three degrees over twenty seconds.
     const yaw = Math.sin(time * Math.PI / 10)
     // The envelope outruns him at the last, and leaves his lamp alone among the stars.
-    const away = riding ? 150 * smooth((since - 13) / 6) : 0
+    const away = riding ? 150 * smooth((since - 6.5) / 3.5) : 0
     ropes.visible = !away
     balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
     // Going up, she comes to stand over him: one dark shape with his lamp under it.
@@ -589,7 +588,7 @@ export function build(ctx) {
     })
     const on = (time % 2.4) < 1.3
     red.visible = on
-    skin.redOn.value = on ? 1 : 0
+    skin.redOn.value = on ? MAN ? 1 / 3 : 1 : 0
     red.getWorldPosition(skin.redAt.value)
 
     // Him: up as the first strand goes, his eyes on the man at the winch.
@@ -610,11 +609,10 @@ export function build(ctx) {
         lamp.rotation.z = -gondola.rotation.z + .08 * Math.sin(time * 2.1)
         lamp.updateMatrixWorld()
         // Far off it is one small warm light among the cold ones.
-        // Far off the lamp itself is drawn larger, a hard little flame, with little bloom round it.
+        // Far off the lamp itself is drawn larger, one small hard flame with no bloom of colour round it.
         const far = smooth((rise - 4) / 14)
         lamp.scale.setScalar(1 + 1.6 * far)
-        glow.material.size = 34 - 18 * far
-        halo.material.opacity = .13 * far
+        glow.material.size = 34 - 20 * far
         // And no floor of wicker puts it out.
         glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)
@@ -626,10 +624,10 @@ export function build(ctx) {
         point.color.setRGB(1, .6, .3)
         // And it must still find him when he is small.
         point.distance = 4.5 + 3 * far
-        point.intensity = 1.2 * (strands || cut != null ? drop : 0) * (1 + 3 * far)
+        point.intensity = 1.2 * (strands || cut != null ? drop : 0) * (1 + 3 * far) * (1 - smooth((rise - 22) / 14))
         // Behind him as seen from the street, a torn cloud with the moon in it.
         if (moonlit) {
-          moonlit.material.opacity = .85 * smooth((rise - 5) / 10) * (1 - smooth((since - 14) / 5))
+          moonlit.material.opacity = .65 * smooth((rise - 5) / 10) * (1 - smooth((since - 14) / 5))
           moonlit.visible = moonlit.material.opacity > 0
           moonlit.position.copy(point.position).sub(eye).normalize().multiplyScalar(45).add(point.position)
         }
@@ -646,7 +644,7 @@ export function build(ctx) {
       veil.visible = black > 0
       veil.material.opacity = .9 * black
       // His face keeps the lamp through it.
-      if (black) point.intensity += 5 * black
+      if (black) point.intensity += 1.2 * black
     }
 
     aim.x = 6 * Math.sin(time * .2)

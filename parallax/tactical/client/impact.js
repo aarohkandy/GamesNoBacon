@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8000, BIG = 48
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8000, BIG = 6
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -124,7 +124,7 @@ function nearRain(fallen, stilled, surge) {
 }
 
 // The rain that stopped: round drops of water hanging where they were, trembling. Most are a few pixels of clear
-// water, a bright point and a thin lit underside; a few big ones by the hand are little lenses that show the street
+// water, a bright point and a thin lit underside; six larger ones by the hand are little lenses that show the street
 // upside down, sky below and houses hanging, with the lamps and the hand's light in them. Hardly any far off. Only
 // when they are let go do they draw out into streaks.
 function heldRain() {
@@ -159,7 +159,7 @@ function heldRain() {
         vec3 away = normalize(handAt - cameraPosition);
         vec3 heart = handAt + away * .22;
         vec3 box = vec3(1.25), mid = heart;
-        if (large > .5) { box = vec3(.75, .6, .6); mid = handAt + away * .12; }
+        if (large > .5) { box = vec3(.34, .3, .26); mid = handAt + away * .1; }
         else if (kind > .97) { box = vec3(8., 4., 8.); mid = centre; }
         else if (kind > .91) {
           int i = int(min(2., (kind - .91) / .02));
@@ -201,7 +201,7 @@ function heldRain() {
 
         float r, shine = max(light.r, max(light.g, light.b));
         if (large > .5) {
-          r = .009 + .017 * fract(w * 7.31) * fract(w * 3.3);
+          r = .006 + .006 * fract(w * 7.31);
           fade = stilled * exp(-since * 2.2) * smoothstep(.38, .55, eye) * min(1., byHand * 1.6) * step(.02, p.y);
           tone = vec3(.72) + .08 * light;
         } else {
@@ -217,7 +217,8 @@ function heldRain() {
         vec3 across = normalize(cross(vec3(0., 1., 0.), -see)), up = cross(-see, across);
         vec3 lean = normalize(vec3(-.16, 1., .07));
         up = normalize(mix(up, lean, fall));
-        float tall = r * 1.08 + fall * (.012 + .1 * min(t, .4)), wide = r * mix(1., .55, fall);
+        // (the few large ones sit a little flat under their own weight)
+        float tall = r * mix(1.08, .84, large) + fall * (.012 + .1 * min(t, .4)), wide = r * mix(1. + .1 * large, .55, fall);
         q = position.xy * 2.;
         vec3 at = p + across * q.x * wide + up * q.y * tall;
         gl_Position = fade > .014 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.);

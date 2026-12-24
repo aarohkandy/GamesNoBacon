@@ -497,8 +497,8 @@ export function buildCover(scene, floorAt, low) {
     const wall = buildBarricade(list, atlas)
     scans(wall.group, wall.scans, `Blackwater / barricade cover / ${wall.name} `)
     stacks.push(...wall.feet)
-    // Only the table is big and proud enough for its own shadow to be seen.
-    for (const shadow of [true, false]) placeProps(wall.group, 'barricade ' + wall.name, wall.props.filter(p => (p[0] === 'wooden_table_02') === shadow), { shadow })
+    // High up in the heap, against the sky: its own shadow would not be seen and costs a draw.
+    placeProps(wall.group, 'barricade ' + wall.name, wall.props)
     scene.add(wall.group)
   }
   strikeLitter(batch.frame, atlas, floorAt)

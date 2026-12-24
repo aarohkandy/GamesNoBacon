@@ -99,8 +99,9 @@ export function createFerry({ miss, launch, land, answer, end, dusk = _k => {}, 
     /** The one line on screen. */
     line(camera) {
       if (flown >= 0) return ''
+      // nothing while you hold: the rain hanging in the air says it
+      if (k > 0) return ''
       // said of the palm where hands play; the mouse's line names its button, never a hand
-      if (k > 0) return words('ferryKeep', camera)
       return words('ferry', camera)
     },
     update(dt, light) {

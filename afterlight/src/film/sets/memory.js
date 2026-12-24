@@ -479,7 +479,7 @@ function herRoom(kit) {
     rest.forEach(([u, v], i) => {
       const loose = u * u * (1 - .85 * v), gust = Math.sin(t * .9) + .6 * Math.sin(t * 2.3 + v * 3);
       at.setXYZ(i,
-        -w / 2 + u * (.2 + .13 * (1 - v) * (1 - v)) + loose * .07 * gust,
+        -w / 2 + u * (.18 + .07 * (1 - v) * (1 - v)) + loose * .045 * gust,
         floor + .02 + v * (h - .02),
         .022 * Math.sin(u * 19 + v * .8) + loose * .06 * Math.sin(t * 1.4 + v * 5));
     });

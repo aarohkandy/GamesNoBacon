@@ -79,17 +79,19 @@ export function createHitFX(root = document.getElementById('hud')) {
   let weak = 0
   const smears = new Set()
   let ticket = 4000 + Math.floor(Math.random() * 500)
+  // Nothing here fades. The first fade of the page over the 3D picture makes Chrome build a new graphics
+  // pipeline, a freeze of 0.1 to 0.2 s in the middle of a fight: things appear, stay, and go.
+  const held = new Map()
+  function flashUp(el, ms, opacity = 1) {
+    clearTimeout(held.get(el))
+    el.style.opacity = String(opacity)
+    held.set(el, setTimeout(() => { el.style.opacity = '' }, ms))
+  }
 
   function hit(head = false, kill = false) {
     mark.className = 'fx-mark' + (head ? ' head' : kill ? ' kill' : '')
-    mark.getAnimations().forEach(a => a.cancel())
-    const size = head ? 1.15 : 1
-    mark.animate([
-      { opacity: 1, transform: `rotate(45deg) scale(${size * 1.45})` },
-      { opacity: 1, transform: `rotate(45deg) scale(${size})`, offset: .25 },
-      { opacity: 1, transform: `rotate(45deg) scale(${size})`, offset: .6 },
-      { opacity: 0, transform: `rotate(45deg) scale(${size * .92})` }
-    ], { duration: head || kill ? 460 : 340, easing: 'ease-out' })
+    mark.style.transform = `rotate(45deg) scale(${head ? 1.15 : 1})`
+    flashUp(mark, head || kill ? 340 : 230)
   }
 
   function kill(name, notes = []) {
@@ -113,14 +115,9 @@ export function createHitFX(root = document.getElementById('hud')) {
     line('span', 'No ' + ++ticket, 'serial')
     stubs.prepend(stub)
     while (stubs.children.length > 3) stubs.lastElementChild.remove()
-    // In from the side, held for under a second, then torn away.
-    stub.animate([
-      { opacity: 0, transform: 'translateX(-70px) rotate(-5deg)' },
-      { opacity: 1, transform: 'translateX(5px) rotate(-2.4deg)', offset: .12 },
-      { opacity: 1, transform: 'translateX(0) rotate(-1.6deg)', offset: .18 },
-      { opacity: 1, transform: 'translateX(0) rotate(-1.6deg)', offset: .84 },
-      { opacity: 0, transform: 'translateY(16px) rotate(2deg)' }
-    ], { duration: 1200, easing: 'ease-out' }).onfinish = () => stub.remove()
+    // Slapped down, held for about a second, gone.
+    stub.style.transform = 'rotate(-1.6deg)'
+    setTimeout(() => stub.remove(), 1100)
   }
 
   function place(smear, yaw) {
@@ -138,30 +135,23 @@ export function createHitFX(root = document.getElementById('hud')) {
   // strength: the health the round took, 0 to 1, which sets how heavy everything is.
   function hurt(bearing, yaw, strength = .25) {
     const weight = Math.max(.3, Math.min(1, strength * 2))
-    const show = (className, round, frames, duration) => {
+    const show = (className, round, opacity, duration) => {
       const el = add(className)
       el.style.setProperty('--weight', String(weight))
+      el.style.opacity = String(opacity)
       const smear = { el, bearing, round }
       smears.add(smear)
       place(smear, yaw)
-      el.animate(frames, { duration }).onfinish = () => { el.remove(); smears.delete(smear) }
+      setTimeout(() => { el.remove(); smears.delete(smear) }, duration)
     }
-    const fade = top => [{ opacity: 0 }, { opacity: top, offset: .05 }, { opacity: top, offset: .6 }, { opacity: 0 }]
-    show('fx-smear', false, fade(.6 + .4 * weight), 600 + 500 * weight)
-    show('fx-wound', true, fade(1), 800 + 700 * weight)
-    flinch.getAnimations().forEach(a => a.cancel())
-    flinch.animate([{ opacity: 0 }, { opacity: .25 + .65 * weight, offset: .08 }, { opacity: 0 }], { duration: 260 + 360 * weight })
+    show('fx-smear', false, .6 + .4 * weight, 450 + 350 * weight)
+    show('fx-wound', true, 1, 600 + 500 * weight)
+    flashUp(flinch, 90 + 80 * weight, .2 + .5 * weight)
   }
 
   function last(team, name = TEAM[team]) {
     plate.textContent = 'Last of ' + name
-    plate.getAnimations().forEach(a => a.cancel())
-    plate.animate([
-      { opacity: 0, transform: 'translateX(-50%) translateY(-8px)' },
-      { opacity: 1, transform: 'translateX(-50%)', offset: .08 },
-      { opacity: 1, transform: 'translateX(-50%)', offset: .85 },
-      { opacity: 0, transform: 'translateX(-50%)' }
-    ], { duration: 2800 })
+    flashUp(plate, 2600)
   }
 
   // How far gone he is, 0 to 1: the edges of the world close in.
@@ -170,7 +160,7 @@ export function createHitFX(root = document.getElementById('hud')) {
     // The arc of the last round lies over the man who fired it: gone, once it has said where.
     if (k > .35) for (const smear of smears) {
       smears.delete(smear)
-      smear.el.animate([{ opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => smear.el.remove()
+      smear.el.remove()
     }
     if (Math.abs(k - gone) < .004 && !(k === 0 && gone)) return
     gone = k
@@ -197,7 +187,7 @@ export function createHitFX(root = document.getElementById('hud')) {
       stubs.replaceChildren()
       dying(0)
       health(100)
-      for (const el of [mark, plate, flinch]) el.getAnimations().forEach(a => a.cancel())
+      for (const el of [mark, plate, flinch]) clearTimeout(held.get(el)), el.style.opacity = ''
     }
   }
 }

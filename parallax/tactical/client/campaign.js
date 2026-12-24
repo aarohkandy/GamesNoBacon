@@ -1295,7 +1295,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
           if (playing.filter?.(event)) continue
         }
         // The ferry road's gathered light is ferry.js's to send.
-        if (phase === 'deed' && deed.ferry?.takes(event, towards(LAMP, event.aim, 30))) continue
+        if (phase === 'deed' && event.type === 'burst' && deed.ferry?.takes(event, towards(LAMP, event.aim, 30))) continue
         // In the choice a throw is an answer (choice()), not a blow.
         if (phase !== 'choice') act(event)
       }
@@ -1425,12 +1425,14 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       : phase === 'choice' && !choosing.chosen && choosing.waited > STUCK ? 'fist' : null
     const want = tarp() ? 'join' : taught?.ghost || playing?.ghost || stuck || ASKS[taught?.ask] || null
     // Camera only, until the first time a resting hand has sent its light: said while there is something to rest on.
-    const teach = camera && !waiting && !learned.has('lock') && targets().some(aim => !receiver(aim)) ? words('lock', true) : ''
+    // While your light gathers for the ferry lamp there is no line, and the mark stays on the lamp.
+    const holding = phase === 'deed' && deed.ferry?.gathering > 0
+    const teach = camera && !holding && !waiting && !learned.has('lock') && targets().some(aim => !receiver(aim)) ? words('lock', true) : ''
     // One line: what the place says, or the resting hand's lesson where the line would only say where we are or to throw.
     const said = objective(), spoken = actOf(said)
     const shown = teach && (!spoken || spoken === 'atThem') ? teach : said
     // A new act points at its thing the first time it is asked; a deed's thing is small and far, and always pointed at.
-    const asks = actOf(shown)
+    const asks = holding ? 'ferry' : actOf(shown)
     if (asks !== marking) {
       marking = asks
       fresh = !!asks && !met.has(asks)

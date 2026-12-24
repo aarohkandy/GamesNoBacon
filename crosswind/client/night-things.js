@@ -76,6 +76,8 @@ function winch(map, ground) {
     return { wire, at: .16 + .08 * i + .03 * Math.sin(i * 7), turn: i * 2.4 }
   })
   const lamp = glow(map, 0xff3a22, 1.5)
+  // With him up there, a third: his lamp is to be the only warm thing near him.
+  if (MAN) lamp.material.color.multiplyScalar(1 / 3)
   lamp.position.set(WINCH.x, y + 1.35, WINCH.z)
   here.add(frame, lamp)
   const up = new THREE.Vector3(0, 1, 0), from = new THREE.Vector3(), to = new THREE.Vector3(), along = new THREE.Vector3(), side = new THREE.Vector3()

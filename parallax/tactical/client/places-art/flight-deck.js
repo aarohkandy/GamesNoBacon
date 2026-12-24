@@ -93,7 +93,7 @@ function drape(T, body, seed, colour, band, side) {
   const tints = new Float32Array(p.count*3), base = new T.Color(colour), c = new T.Color()
   const grey = base.r*.25 + base.g*.6 + base.b*.15
   // washed many times: most of the dye is gone, and no two have lost as much
-  base.lerp(new T.Color(grey, grey*.94, grey*.85), .28 + .16*lumpy(seed*3, 1)).multiplyScalar(.82)
+  base.lerp(new T.Color(grey, grey*.94, grey*.85), .2 + .14*lumpy(seed*3, 1)).multiplyScalar(1.05)
   const stripe = new T.Color(band).multiplyScalar(.7), sheet = new T.Color(0x8d8674)
   for (let n = 0; n < p.count; n++) {
     const [x, v, z, over, end] = at[n]
@@ -235,7 +235,7 @@ export function build({ T, add, rod, rand, group, card }) {
         reflectedLight.indirectDiffuse += (diffuseColor.rgb*.5 + .035)*vec3(.22, .34, .62)*graze*.5;
       }
       // the moon's cold share, so that nothing of theirs is a black hole
-      reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.05, .085, .17);`)
+      reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.11, .18, .34);`)
   }
   cloth.customProgramCacheKey = () => 'bed-cloth'
   const mesh = (geometry, parent = group) => {

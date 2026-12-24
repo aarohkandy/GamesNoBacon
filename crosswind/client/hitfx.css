@@ -64,6 +64,6 @@
 
 /* Going under: the street closes in from the edges. --open is how wide the clear middle still is. */
 .fx-dying{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;will-change:opacity,transform;transform-origin:50% 46%;background:radial-gradient(ellipse farthest-corner at 50% 46%,transparent 32%,rgba(9,5,4,.6) 52%,rgba(6,3,2,.96) 100%)}
-.fx-low{position:absolute;inset:-4%;opacity:0;pointer-events:none;z-index:-1;transition:opacity .4s;background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 50%,rgba(52,8,4,.55) 76%,rgba(22,3,2,.9) 100%)}
+.fx-low{position:absolute;inset:-4%;opacity:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse farthest-corner at 50% 50%,transparent 50%,rgba(52,8,4,.55) 76%,rgba(22,3,2,.9) 100%)}
 .fx-low.on{will-change:transform;animation:fx-breath 2.4s ease-in-out infinite}
 @keyframes fx-breath{40%{transform:scale(.955)}}

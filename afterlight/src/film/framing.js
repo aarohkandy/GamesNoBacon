@@ -454,14 +454,23 @@ function crane(ctx, centre, people, far) {
 // a body as balls hung from the eyes: [metres down, radius]
 const BALLS = [[.02, .12], [.3, .19], [.55, .21], [.85, .18], [1.15, .15], [1.45, .12]];
 const CELLS = [32, 14];
+// the eyes are the front of a head: the skull and the cap on it reach well behind them, and from there a lens is nearest
+const SKULL = .15;
+function skull(actor, eye) {
+  const bone = actor.person?.bones?.['Bip01 Head'];
+  if (bone) return bone.getWorldPosition(new T.Vector3()).setY(bone.matrixWorld.elements[13] + .09);
+  const yaw = actor.root.rotation?.y;
+  return eye.clone().addScaledVector(yaw === undefined ? UP : forward(yaw), yaw === undefined ? 0 : -.09).setY(eye.y + .03);
+}
 /** Which cells of a 32 x 14 picture a person takes up (only what is nearer than `than` metres). */
 function takes(cam, actor, than = Infinity) {
   const eye = actor.head(new T.Vector3()), t = tan(cam.fov), cells = new Set();
-  for (const [down, r] of BALLS) {
-    const p = eye.clone().setY(eye.y - down);
-    if (p.y < actor.root.position.y) break;
+  for (const [p, r] of [[skull(actor, eye), SKULL], ...BALLS.map(([down, r]) => [eye.clone().setY(eye.y - down), r])]) {
+    if (p.y < actor.root.position.y) continue;
     const s = inFrame(cam, p);
-    if (s.z < .15 || s.z > than) continue;
+    // (a ball the lens is up against fills it: it is not left out for being too near to measure)
+    if (s.z < -r || s.z > than) continue;
+    if (s.z < .1) { const up = .1 / Math.max(s.z, .02); if (s.z > 0) { s.x /= up; s.y /= up; } s.z = .1; }
     const ry = r / (s.z * t), rx = ry / ASPECT;
     for (let j = 0; j < CELLS[1]; j++) {
       const y = 1 - (j + .5) * 2 / CELLS[1];
@@ -500,7 +509,7 @@ const FACE = [-.075, -.04, 0, .04, .075].flatMap(x => [.06, .02, -.03, -.08, -.1
 export function overFace(cam, who, other) {
   const eye = who.head(new T.Vector3()), head = other.head(new T.Vector3()), t = tan(cam.fov);
   const yaw = other.root.rotation.y, side = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  const balls = [...BALLS.slice(0, 4).map(([down, r]) => [head.clone().setY(head.y - down), r + .015]),
+  const balls = [[skull(other, head), SKULL], ...BALLS.slice(0, 4).map(([down, r]) => [head.clone().setY(head.y - down), r + .015]),
     ...[-.19, .19].map(x => [head.clone().addScaledVector(side, x).setY(head.y - .27), .11])];
   // and a raised right arm (the one hand an actor tells of): the hand and half way down to the shoulder
   const hand = other.hand?.(new T.Vector3());

@@ -950,15 +950,16 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   let word = null
   hud.append(goal, wire, radio, bulletin)
   const sizes = new WeakMap()
-  let radioTimer, pinned = [], work = null, purse = null, health = null
+  let radioTimer, hurtTimer, spentTimer, pinned = [], work = null, purse = null, health = null
   // The number that fell says so.
   function paintHurt(view) {
     if (health && health.id === view.id && view.hp < health.hp) {
-      byId('health').animate([
-        { color: '#ff5a44', transform: 'scale(1.18)' },
-        { color: '#ff5a44', transform: 'scale(1.06)', offset: .5 },
-        { color: 'currentColor', transform: 'scale(1)' }
-      ], { duration: 900, easing: 'ease-out' })
+      // No page animation over the 3D picture: its first frame can freeze (see hitfx.js).
+      const figure = byId('health')
+      figure.style.color = '#ff5a44'
+      figure.style.transform = 'scale(1.14)'
+      clearTimeout(hurtTimer)
+      hurtTimer = setTimeout(() => { figure.style.color = figure.style.transform = '' }, 500)
     }
     health = { id: view.id, hp: view.hp }
   }
@@ -1023,12 +1024,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function paintSpent() {
     if (purse && purse.round === game.round && me.money < purse.money && game.phase === 'buy') {
       spent.textContent = '\u2212' + pounds(purse.money - me.money)
-      spent.getAnimations().forEach(a => a.cancel())
-      spent.animate([
-        { opacity: 1, transform: 'translateY(0)' },
-        { opacity: 1, transform: 'translateY(-4px)', offset: .75 },
-        { opacity: 0, transform: 'translateY(-14px)' }
-      ], { duration: 1600, fill: 'forwards' })
+      // Shown and taken away, not faded (see hitfx.js).
+      spent.style.opacity = '1'
+      clearTimeout(spentTimer)
+      spentTimer = setTimeout(() => { spent.style.opacity = '' }, 1300)
     }
     purse = { money: me.money, round: game.round }
   }

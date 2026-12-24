@@ -17,7 +17,7 @@ import { bindHold, mountAct, MOMENTS } from './film/hold.js';
 import { montage } from './film/kept.js';
 import { createNight } from './night/play.js';
 import { endings as stagings } from './film/endings.js';
-import { LOSSES, lossFor } from './film/loss.js';
+import { lossFor } from './film/loss.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
@@ -768,16 +768,17 @@ function mourn(done, failed) {
       if (token !== renderCount) return;
       clearTimeout(keptTimer);
       voice.stop();
-      if (++i === 3) { keeping = null; pictures.end(); done(); return; }
+      if (++i === pictures.count) { keeping = null; pictures.end(); done(); return; }
       pictures.show(i);
-      const text = LOSSES[who][i] ?? '';
-      const recorded = voiceCatalog[dialogueId('Mara',text)] || 0;
+      const [speaker,text] = pictures.line(i) ?? ['',''];
+      const recorded = voiceCatalog[dialogueId(speaker,text)] || 0;
       screen.toggleAttribute('data-unvoiced', !(recorded && prefs.voices && !prefs.muted && prefs.volume && prefs.voiceVolume));
       screen.innerHTML = `<button class="dialogue mourn" data-do="skip-kept" aria-label="Continue">
         ${text ? `<span class="subtitle" aria-live="polite"><span class="spoken">${text}</span></span>` : ''}
         <span class="next rest">Continue ${icon('chevron')}</span></button>`;
-      film.speak('',''); // heard over the picture: nobody in it mouths the words
-      if (text && voiced && prefs.voices) voice.start('Mara',text);
+      // Mara is heard over the picture; anybody else said it in the picture, and mouths it
+      film.speak(...speaker === 'Mara' ? ['',''] : [speaker,text]);
+      if (text && voiced && prefs.voices) voice.start(speaker,text);
       // held: the words, then quiet. A paused game holds it too.
       let left = Math.max(recorded + 3.5, 6);
       const tick = () => {

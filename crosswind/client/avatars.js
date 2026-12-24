@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createFlash } from './taggers.js';
 import { dressWorker, rain } from './worker-kit.js';
 import { nearLamps } from './lamp-grid.js';
@@ -508,97 +507,14 @@ export function standing(side, pose = 'parapet', { variant = 0, rail = 1.05 } = 
   };
 }
 
-// His hair: the skin of his head above the hairline, stood a little off it and roughened. The crop
-// every guard has stops where his cap would hide the rest.
-function thatch(head, meshes, top, middle, ahead, material) {
-  const position = [], a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
-  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  // How far down from the crown it grows: a forehead's worth in front, the nape behind.
-  const grows = p => {
-    a.copy(p).sub(middle).setY(0);
-    const front = a.lengthSq() ? a.normalize().dot(ahead) : 0;
-    const down = front > 0 ? THREE.MathUtils.lerp(.108, .052, THREE.MathUtils.smoothstep(front, .1, .8)) : THREE.MathUtils.lerp(.108, .165, -front);
-    return p.y > top - down;
-  };
-  for (const mesh of meshes) {
-    if (mesh.material.name !== 'head') continue;
-    const index = mesh.geometry.index, count = index ? index.count : mesh.geometry.attributes.position.count;
-    for (let i = 0; i < count; i += 3) {
-      corners.forEach((p, k) => mesh.getVertexPosition(index ? index.getX(i + k) : i + k, p).applyMatrix4(mesh.matrixWorld));
-      if (corners[0].y < middle.y - .07 || !corners.every(grows)) continue;
-      n.copy(corners[1]).sub(corners[0]).cross(b.copy(corners[2]).sub(corners[0])).normalize();
-      for (const p of corners) {
-        // Off the skull outwards from its middle, so that neighbours stay joined; tufted by place.
-        const lift = .007 + .006 * Math.abs(Math.sin(p.x * 310) * Math.sin(p.z * 270 + p.y * 190));
-        b.copy(p).sub(middle).normalize().multiplyScalar(lift).add(p);
-        position.push(b.x, b.y, b.z);
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geometry.computeVertexNormals();
-  geometry.applyMatrix4(head.matrixWorld.clone().invert());
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-// Locks torn loose over his forehead, all blown one way, and the greatcoat's collar turned up
-// against the weather. Both are made once, where his head and neck are, and ride on those bones.
-function windblown(near, meshes) {
+// The greatcoat's collar turned up against the weather, open at the throat: made once, about his neck.
+function collar(near) {
   near.root.updateMatrixWorld(true);
-  const head = near.bones['Bip01 Head'], neck = near.bones['Bip01 Neck'];
-  const skull = new THREE.Box3(), point = new THREE.Vector3();
-  const at = head.getWorldPosition(new THREE.Vector3());
-  for (const mesh of meshes) {
-    if (!['head', 'hair'].includes(mesh.material.name)) continue;
-    const position = mesh.geometry.attributes.position;
-    for (let i = 0; i < position.count; i++) {
-      mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
-      if (point.y > at.y) skull.expandByPoint(point);
-    }
-  }
-  const size = skull.getSize(new THREE.Vector3()), middle = skull.getCenter(new THREE.Vector3());
-  middle.y = skull.max.y - size.y * .55;
+  const neck = near.bones['Bip01 Neck'];
   // The body faces -z before it is turned, so his own forward is read from where he stands.
   const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(near.root.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
-  const side = new THREE.Vector3(0, 1, 0).cross(ahead).normalize(), radius = new THREE.Vector3(size.x * .5, size.y * .55, size.z * .5);
-  let seed = 31;
-  const rand = () => (seed = seed * 48271 % 2147483647) / 2147483647;
-  const groups = [0, 1, 2].map(() => []);
-  for (let i = 0; i < 90; i++) {
-    // From the hairline over the crown, thickest at the front.
-    const round = (rand() - .5) * 2.2, up = .66 + .6 * rand();
-    const out = new THREE.Vector3().addScaledVector(side, Math.sin(round) * Math.cos(up)).addScaledVector(ahead, Math.cos(round) * Math.cos(up)).add(new THREE.Vector3(0, Math.sin(up), 0));
-    const root = new THREE.Vector3(middle.x + out.x * radius.x, middle.y + out.y * radius.y, middle.z + out.z * radius.z);
-    const long = .03 + .045 * rand();
-    const blown = side.clone().multiplyScalar(long).addScaledVector(out, long * .2).addScaledVector(ahead, long * (.15 + .35 * rand()));
-    blown.y -= long * (.05 + .4 * rand());
-    const curve = new THREE.QuadraticBezierCurve3(root, root.clone().addScaledVector(out, long * .55).addScaledVector(blown, .35), root.clone().add(blown));
-    const lock = new THREE.TubeGeometry(curve, 6, .0032, 3);
-    // Drawn to a point.
-    const position = lock.attributes.position;
-    for (let k = 0; k < position.count; k++) {
-      const t = Math.floor(k / 4) / 6, on = curve.getPointAt(t);
-      position.setXYZ(k, ...point.fromBufferAttribute(position, k).sub(on).multiplyScalar(1 - .85 * t).add(on).toArray());
-    }
-    groups[i % 3].push(lock);
-  }
-  const hair = new THREE.MeshStandardMaterial({ color: 0x33200f, roughness: .62, side: THREE.DoubleSide });
-  head.add(thatch(head, meshes, skull.max.y, middle, ahead, hair));
-  const locks = groups.map(parts => {
-    const geometry = mergeGeometries(parts);
-    geometry.applyMatrix4(head.matrixWorld.clone().invert());
-    const mesh = new THREE.Mesh(geometry, hair);
-    mesh.frustumCulled = false;
-    head.add(mesh);
-    return mesh;
-  });
-  // The collar stands open at the throat and higher behind.
-  const nape = neck.getWorldPosition(new THREE.Vector3()), around = 24;
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x2c3242, roughness: .95, side: THREE.DoubleSide });
-  const position = [], index = [];
+  const side = new THREE.Vector3(0, 1, 0).cross(ahead).normalize();
+  const nape = neck.getWorldPosition(new THREE.Vector3()), around = 24, position = [], index = [];
   for (let j = 0; j < 3; j++) for (let i = 0; i <= around; i++) {
     const turn = .5 + i / around * (Math.PI * 2 - 1), back = (1 - Math.cos(turn)) / 2;
     const r = [.095, .083, .122][j], y = [-.035, .03 + .035 * back, .012 + .03 * back][j];
@@ -609,24 +525,20 @@ function windblown(near, meshes) {
     const a = j * (around + 1) + i, b = a + around + 1;
     index.push(a, b, a + 1, a + 1, b, b + 1);
   }
-  const collar = new THREE.BufferGeometry();
-  collar.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  collar.setIndex(index);
-  collar.computeVertexNormals();
-  collar.applyMatrix4(neck.matrixWorld.clone().invert());
-  const mesh = new THREE.Mesh(collar, cloth);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  geometry.applyMatrix4(neck.matrixWorld.clone().invert());
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x2c3242, roughness: .95, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   neck.add(mesh);
-  let time = 0;
-  return dt => {
-    time += dt;
-    locks.forEach((lock, i) => lock.rotation.set(0, .02 * Math.sin(time * (9 + 2 * i) + i * 2), .025 * Math.sin(time * (7 + 3 * i) + i)));
-  };
+  return mesh;
 }
 
 /**
- * The young soldier in the balloon's basket (nights/Wednesday.js): a company guard in his greatcoat,
- * his cap gone and the wind in his hair, no game logic. The group's origin is the basket floor under
+ * The young soldier in the balloon's basket (nights/Wednesday.js): a company guard in his greatcoat
+ * and cap, no game logic. The group's origin is the basket floor under
  * him and he faces +z; `rim` is the top of the basket's edge and `front` how far before him it lies.
  * Make it after loadHumans(). `update(dt, state)`: stand 0 (crouched under the rim) or 1, look (world
  * point), grab (hands on the rim), open (right hand lifted, empty), shake (seconds into a shake of the
@@ -641,9 +553,6 @@ export function rider({ rim = 1, front = .5 } = {}) {
   // A body of the company's, dressed as every guard is, of which only the close one is kept.
   const body = createBody('company', RIDER), { near } = body;
   turned.add(near.root);
-  // His cap has gone over the side, and its band with it.
-  for (const mesh of body.caps) mesh.removeFromParent();
-  body.band?.scale.setScalar(0);
   const meshes = [];
   near.root.traverse(object => { if (/** @type {any} */ (object).isMesh) meshes.push(object); });
   for (const mesh of meshes) mesh.frustumCulled = false, mesh.castShadow = false, mesh.layers.set(0);
@@ -656,7 +565,17 @@ export function rider({ rim = 1, front = .5 } = {}) {
     const { position, lit } = geometry.attributes;
     for (let i = 0; i < position.count; i++) if (lit.getY(i) < -2.5) position.setXYZ(i, 0, 1, 0);
   }
-  const wind = windblown(near, meshes);
+  meshes.push(collar(near));
+  // Materials of his own, the guards share theirs: and drawn after everything, the avenue's blackout
+  // among it, so that his lamp stays on his face when the street goes dark.
+  const own = new Map();
+  for (const mesh of meshes) {
+    const was = /** @type {any} */ (mesh.material);
+    // (A clone forgets its defines, GUARD among them, and its patches.)
+    if (!own.has(was)) own.set(was, Object.assign(was.clone(), { defines: { ...was.defines }, onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, transparent: true }));
+    mesh.material = own.get(was);
+    mesh.renderOrder = 101.5;
+  }
   near.act('idle');
   const target = curl => ({ position: new THREE.Vector3(), along: new THREE.Vector3(), palm: new THREE.Vector3(), curl });
   const hands = { right: target(.7), left: target(.7) };
@@ -697,7 +616,6 @@ export function rider({ rim = 1, front = .5 } = {}) {
       near.look(state.look, .95);
       if ((felt -= dt) < 0) { near.feel(state.stand ? 'fear' : 'grief', state.open || state.shake >= 0 ? .45 : .7, 1.4); felt = .7; }
       near.update(dt);
-      wind(dt);
       // Chin down: it is the man below the rim he is looking at.
       if (state.stand) turnBone(near.bones['Bip01 Head'], nod.setFromAxisAngle(gaze.set(1, 0, 0).applyQuaternion(turn), .12 * risen));
       const yaw = Math.atan2(2 * (turn.w * turn.y + turn.x * turn.z), 1 - 2 * (turn.y * turn.y + turn.x * turn.x));

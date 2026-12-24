@@ -153,7 +153,13 @@ export function createAisle({ x = 0, z0 = -3, z1 = -23, time = { value: 0 }, own
     ['#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .46, .12) * lit * (.02 + .3 * exp(-abs(up - .05) * 55.) + .36 * exp(-abs(up - .222) * 60.) + .05 * exp(-abs(up - .135) * 14.));']);
 
   const m = new T.Matrix4(), q = new T.Quaternion(), axis = new T.Vector3(0, 1, 0), s = new T.Vector3();
-  const file = (list, geometry, material, name, flip = false) => {
+  // One mesh per wall and stretch of aisle, so that what is behind the camera or out of frame is not drawn: a
+  // shot into the room used to push every lantern down the whole aisle through the card (2.4 million triangles).
+  const stretches = list => [...list.reduce((map, l) => {
+    const key = Math.sign(l.at.x - x) + ':' + Math.max(-1, Math.floor((z0 - l.at.z) / 4));
+    return map.set(key, [...map.get(key) ?? [], l]);
+  }, new Map()).values()];
+  const file = (all, geometry, material, name, flip = false) => stretches(all).forEach(list => {
     const g = own(geometry.clone());
     g.setAttribute('aBurn', new T.InstancedBufferAttribute(Float32Array.from(list, l => l.burn), 1));
     const mesh = own(new T.InstancedMesh(g, material, list.length));
@@ -166,8 +172,7 @@ export function createAisle({ x = 0, z0 = -3, z1 = -23, time = { value: 0 }, own
     mesh.raycast = () => {};
     mesh.computeBoundingSphere();
     group.add(mesh);
-    return mesh;
-  };
+  });
   file(front, cage, brass, 'lantern cages');
   file(front, chimney, glass, 'lantern flames');
   file(back, plain, brass, 'far lantern cages');
