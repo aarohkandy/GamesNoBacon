@@ -780,7 +780,7 @@ function mourn(done, failed) {
       film.speak(...speaker === 'Mara' ? ['',''] : [speaker,text]);
       if (text && voiced && prefs.voices) voice.start(speaker,text);
       // held: the words, then quiet. A paused game holds it too.
-      let left = Math.max(recorded + 3.5, 6);
+      let left = recorded ? Math.max(recorded + 3.5, 6) : pictures.seconds(i);
       const tick = () => {
         if (!suspended()) left -= .25;
         if (left <= 0) next(); else keptTimer = window.setTimeout(tick,250);

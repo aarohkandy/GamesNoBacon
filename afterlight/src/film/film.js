@@ -1145,7 +1145,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** The ending's three pictures (mourn.js). Everything is built and drawn under a black cover before the first;
         show(i) puts picture i up and end() gives the set back. */
     async mourn(who, saw) {
-      const {set:name, node} = mournScene(who, saw);
+      const {set:name, node} = mournScene(who);
       const set = await api.direct(name, who === 'teo' ? ['mara', 'teo'] : ['mara'], {node});
       // direct() runs the picture at once: covered again before its first frame
       const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
@@ -1159,6 +1159,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         return {
           count:loss.count,
           line:loss.line,
+          seconds:loss.seconds,
           show(i) {
             if (mine !== token) return;
             const shot = loss.show(i);

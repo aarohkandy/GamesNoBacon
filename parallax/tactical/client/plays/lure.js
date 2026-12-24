@@ -21,6 +21,8 @@ const DRAWS = 1.1
 // When they come and how many; where from (by whom he is after: all clear paths); how long he stands, how fast
 // he walks, first time and second.
 const WAVES = [[7, 1], [19, 2]], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [1, 1.4]
+// The first one you meet steps out 5 m from your eye, whoever he is after.
+const FIRST = [15, -9.95]
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {
@@ -149,7 +151,7 @@ export function create(ctx) {
         const [, many] = WAVES[sent]
         const after = [...play.waiting].sort((a, b) => +(a === hands.left.on || a === hands.right.on) - +(b === hands.left.on || b === hands.right.on)).slice(0, many)
         men = after.map(p => {
-          const [x, z] = FROM[who.indexOf(p)]
+          const [x, z] = sent ? FROM[who.indexOf(p)] : FIRST
           return { id: ctx.spawn('prybar', x, z, { now: true }), p, t: 0, speed: PACE[sent] / (ctx.camera ? 1.25 : 1), face: sent ? 0 : 2 }
         })
         if (!sent++ && men.length) ctx.say({ who: 'Iri', text: "Crowbars. Don't hurt them. Just make them look away." })

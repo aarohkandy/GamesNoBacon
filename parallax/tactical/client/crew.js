@@ -235,8 +235,9 @@ export function createCrew(scene, flash) {
     animate(m, 0)
   }
   // Only what a play may set; anything else in opts is left out.
-  function tuned(/** @type {any} */ { aim, tag, untouchable, face }) {
+  function tuned(/** @type {any} */ { aim, tag, untouchable, face, until }) {
     const set = /** @type {any} */ ({})
+    if (until) set.until = until
     if (aim) set.aim = Array.isArray(aim) ? new THREE.Vector3(...aim) : new THREE.Vector3().copy(aim)
     if (tag) set.tag = tag
     if (face) set.face = true
@@ -598,7 +599,8 @@ export function createCrew(scene, flash) {
     if (m.ding !== undefined && (m.ding -= dt) <= 0) {
       m.ding = undefined
       m.jolt = .3
-      sound(m.kind === 'visor' ? 'ring' : 'glance', m)
+      // (`far`: he is only still too far off, so nothing says to hold longer)
+      sound(m.kind === 'visor' ? 'ring' : 'glance', m, m.until && { far: true })
     }
     const lure = m.lure
     m.lure = null
@@ -787,7 +789,8 @@ export function createCrew(scene, flash) {
           throwAt(m); set(m, 'hidden'); dropTool(m); count++
           events.push({ type: 'scared', id: m.id, kind: m.look, x: m.x, z: m.z })
           sound('cry', m)
-        } else if (RANK[tier] >= RANK[CREW[m.kind].needs]) { stop(m, tier === 'big'); count++ }
+          // `until`: somebody who is to come right up to you flinches at light from further off, and keeps coming.
+        } else if (RANK[tier] >= RANK[CREW[m.kind].needs] && !(m.state === 'walk' && Math.hypot(m.x - eye.x, m.z - eye.z) > m.until)) { stop(m, tier === 'big'); count++ }
         // The sheet also gives way to the third good shot: the big one is a shortcut, never a requirement.
         else if (m.kind === 'line' && RANK[tier] >= RANK.lance && (m.holed = (m.holed || 0) + 1) >= 3) { stop(m, false); count++ }
         else m.ding = throwAt(m)

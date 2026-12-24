@@ -8,14 +8,15 @@ import { LINES } from '../places.js'
 
 export const at = { place: 'orchid-row', stop: 0, deed: false }
 
-// The first stands 5 m off against the lit glasshouse, and looks at you between throws.
-const MEN = [[-31.82, 23.11], [-34.8, 19.3]]
+// The first stands 5 m off against the lit glasshouse, then walks up to UP, close enough to see his eyes, left of
+// the panes he breaks, and slings from there, looking at you between throws.
+const MEN = [[-32.02, 23.08], [-34.8, 19.3]], UP = [-29.6, 24.5]
 // The street wall of the glasshouse (places-art/orchid-row.js): panes .7333 wide from z 16, 1.1 tall from y 1.15.
 const WALL = -37.11, WIDE = 11 / 15, TALL = 1.1
 const pane = (column, row) => ({ z: 16 + (column + .5) * WIDE, y: 1.15 + (row + .5) * TALL })
 const PANES = [[pane(10, 1), pane(12, 0), pane(9, 0), pane(11, 2)], [pane(3, 1), pane(1, 0), pane(4, 0), pane(2, 2)]]
 // When each man starts his swing, and which man: apart at first, then both sides close together.
-const THROWS = [[2, 0], [6.5, 1], [11, 0], [15.5, 1], [20, 1], [21.8, 0], [26.5, 0], [28.3, 1], [33, 1], [34.4, 0], [38.5, 0], [39.5, 1]]
+const THROWS = [[3.4, 0], [6.5, 1], [11, 0], [15.5, 1], [20, 1], [21.8, 0], [26.5, 0], [28.3, 1], [33, 1], [34.4, 0], [38.5, 0], [39.5, 1]]
 
 export function create(ctx) {
   const { crew, beacon, sound, flash, camera, stage } = ctx
@@ -90,6 +91,8 @@ export function create(ctx) {
           swings[s] = { pane: p, wound: false }
         }
       }
+      const first = find(ids[0])
+      if (up(first) && !swings[0] && !emptied && t > .5 && Math.hypot(first.x - UP[0], first.z - UP[1]) > .1) crew.lure(ids[0], UP[0], UP[1], 1.2)
       let winding = null
       ids.forEach((id, s) => {
         const m = find(id)

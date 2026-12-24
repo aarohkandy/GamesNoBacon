@@ -14,8 +14,8 @@ export const mood = {
   lamps: [[LAMP[0], .6, LAMP[2] + .2, .5, 4, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST]],
   // The one honey lamp that lights the deck itself: it goes to whichever was lit last (frame).
   key: { at: [LAMP[0] - .2, .85, LAMP[2] + .6], colour: 0xffa648, power: 3, woken: 0xffa648 },
-  // The work lamps are off so that nobody wakes.
-  dim: .012, litDim: .012,
+  // The caged work lamps only glow, so that nobody wakes: enough to find the walls and the planks.
+  dim: .06, litDim: .06,
   sky: 0x171d2b, litSky: 0x28242a, fog: 0x16233f, density: .004, hemi: .34, litHemi: .34, moon: 1.3, litMoon: 1.3,
   hands: { rim: 0xb8ccff, rimDir: [.2, .9, -.35], fill: 0xffa648, fillLevel: .2 },
   steam: [],

@@ -188,7 +188,8 @@ describe('camera check, the palm on the lamp', () => {
   ]
   for (const [name, script] of idle) {
     it(`never passes: ${name}`, () => {
-      const r = held(script, 40)
+      // nothing the hands do here passes: until the wait is up, and then it is done for them
+      const r = held(script, 24)
       expect(r.passed).toBe(Infinity)
       expect(r.view.stage).toBe('palm')
       expect(r.view.actions).toContain('mouse')
@@ -201,6 +202,36 @@ describe('camera check, the palm on the lamp', () => {
     expect(check.push(input({}), 90000)).toMatchObject({ stage: 'find', art: '', restP: 0 })
     check.useDefaults()
     expect(check.push(input({}), 90033)).toMatchObject({ stage: 'ready', profile: null })
+  })
+})
+
+describe('camera check, nobody is trapped', () => {
+  it('says how to help at 12 s and does each step itself at 25 s, with no word of failing', () => {
+    const r = run(() => ({ luma: 30 }), 55)
+    expect(r.log.find(l => l.s > 12.1)!.view).toMatchObject({ help: true, title: 'Turn on a lamp near you.', line: 'Or click to go on.' })
+    expect(r.log.filter(l => l.s < 11.9).every(l => !l.view.help)).toBe(true)
+    expect(r.at('palm')).toBeGreaterThan(24.9)
+    expect(r.at('palm')).toBeLessThan(25.2)
+    expect(r.at('ready')).toBeGreaterThan(49.9)
+    expect(r.at('ready')).toBeLessThan(50.4)
+    expect(r.view).toMatchObject({ title: 'Carry on.', auto: true })
+  })
+  it('a lit room is not told it is dark', () => {
+    expect(run(() => ({ luma: 160 }), 13).view).toMatchObject({ help: true, title: "I can't see your hand.", line: 'Or click to go on.' })
+  })
+  it('a click does the step', () => {
+    const check = createCheck()
+    check.push(input({}), 1000)
+    expect(check.push({ ...input({}), pass: true }, 1100)).toMatchObject({ stage: 'palm' })
+    expect(check.push({ ...input({}), pass: true }, 1200)).toMatchObject({ stage: 'ready', title: 'Yes, that.' })
+  })
+  it('a camera that never comes is not waited for', () => {
+    for (const [scene, mouse] of [[{ stream: 'denied' }, true], [{ model: 'failed' }, true], [{ stream: 'asking' }, false], [{ model: 'loading' }, false]] as [Scene, boolean][]) {
+      const r = run(() => scene, 26)
+      expect(r.at('ready')).toBeGreaterThan(24.9)
+      expect(r.at('ready')).toBeLessThan(25.2)
+      expect(!!r.view.mouse).toBe(mouse)
+    }
   })
 })
 
@@ -226,7 +257,7 @@ describe('camera check, noise at a limit', () => {
   }
   it('noise never turns a failing run into ready', () => {
     for (seed = 1; seed < 20000; seed += 977) {
-      const r = run(() => random() < .9 ? {} : both(), 30)
+      const r = run(() => random() < .9 ? {} : both(), 24)
       expect(r.log.every(l => l.view.stage === 'find')).toBe(true)
     }
   })

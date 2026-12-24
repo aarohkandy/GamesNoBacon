@@ -321,8 +321,8 @@ function patch(material, uniforms, head, body, cards) {
         float kitHi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
         float kitTooth = ( 1.0 - kitEye ) * smoothstep( -1.55, -1.38, vFace.y ) * ( 1.0 - smoothstep( -0.95, -0.82, vFace.y ) ) * ( 1.0 - smoothstep( 0.32, 0.46, abs( vFace.x ) ) )
           * ( 1.0 - smoothstep( 0.24, 0.42, ( kitHi - min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) ) / max( kitHi, 0.001 ) ) ) * smoothstep( 0.08, 0.2, kitLum );
-        diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.5, 0.42, 0.34 ), kitTooth );
-        kitAO *= 1.0 - 0.45 * kitTooth;
+        diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.68, 0.6, 0.5 ), kitTooth );
+        kitAO *= 1.0 - 0.3 * kitTooth;
         // skin is never one colour: blotches a finger wide, redder where they are darker
         float kitBlotch = ( texture2D( kitDetail, vMapUv * 6.0 ).b - 0.5 ) * kitSkin;
         diffuseColor.rgb *= 1.0 + kitBlotch * vec3( 0.12, 0.22, 0.2 );

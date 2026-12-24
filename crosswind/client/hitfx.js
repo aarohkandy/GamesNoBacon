@@ -65,12 +65,14 @@ function warmPaint(page) {
   const box = page.createElement('div')
   box.setAttribute('aria-hidden', 'true')
   box.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483647'
-  const faint = (className, inner = '', style = '') => `<div class="${className}" style="opacity:.01;--weight:1;${style}">${inner}</div>`
-  const cross = '<i></i><i></i><i></i><i></i>'
-  box.innerHTML = faint('fx-mark head', cross) + faint('fx-mark kill', cross) + faint('fx-smear', '', 'left:50%;top:50%') +
-    faint('fx-wound') + faint('fx-flinch') + faint('fx-low') + faint('fx-dying') +
-    faint('fx-stubs', '<div class="fx-stub"><small>.</small><b>.</b><p><em>.</em></p><span class="serial">.</span></div>') +
-    faint('fx-last', '.') + faint('feed-row involved', '.')
+  // Turned as the real ones are: a slanted edge is another pipeline than a straight one.
+  const faint = (className, turn = '', inner = '') => `<div class="${className}" style="opacity:.01;--weight:1;transform:${turn || 'none'}">${inner}</div>`
+  const cross = '<i></i><i></i><i></i><i></i>', tilted = 'translate(-50%,-50%) rotate(.7rad)'
+  box.innerHTML = faint('fx-mark head', 'rotate(45deg) scale(1.15)', cross) + faint('fx-mark kill', 'rotate(45deg)', cross) +
+    faint('fx-smear', 'translate(50vw,50vh) ' + tilted) + faint('fx-wound', tilted) + faint('fx-flinch') + faint('fx-low') + faint('fx-dying') +
+    faint('fx-stubs', '', '<div class="fx-stub" style="transform:rotate(-1.6deg)"><small>.</small><b>.</b><p><em>.</em></p><span class="serial">.</span></div>') +
+    faint('fx-last', 'translateX(-50%)', '.') + faint('feed-row involved', '', '.') +
+    '<b style="position:absolute;left:0;bottom:0;opacity:.01;color:#ff5a44;transform:scale(1.14);font:800 3rem/1 var(--display)">100</b>'
   page.body.append(box)
   // Two frames painted, and some to spare for a busy load.
   let frames = 8

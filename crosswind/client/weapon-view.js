@@ -10,7 +10,7 @@ import { createArms, createPose, surface, packPose, unpackPose } from './weapon-
 import grips from './weapon-grips.js'
 import { sideOf } from './avatars.js'
 import { createCableWork } from './boy-hands.js'
-import { dressPistol } from './weapon-surfaces.js'
+import { dressPistol, endGrip } from './weapon-surfaces.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
 const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
@@ -23,7 +23,7 @@ const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d
 const poses = {
   // the pistol is held in two hands, near the eye; `size` is its scale against the hands, and the
   // shoulders sit higher than under a long gun, so that both sleeves run off the screen thick
-  pulse: { hip: [0.104, -0.09, -0.445], eye: 0.47, size: 1.28, pistol: true, turn: 0.15, shoulders: [[0.27, -0.37, -0.02], [-0.2, -0.43, -0.08]], kick: [0.035, 0.17, 15], travel: 0.04, grip: [-0.091, 0.105], trigger: [-0.046, 0.055], wrap: [0.02, -0.15, -0.05, 0.018, 0.02, 0.014] },
+  pulse: { hip: [0.104, -0.09, -0.445], eye: 0.47, size: 1.28, floor: -0.052, pistol: true, turn: 0.15, shoulders: [[0.27, -0.37, -0.02], [-0.2, -0.43, -0.08]], kick: [0.035, 0.17, 15], travel: 0.04, grip: [-0.091, 0.105], trigger: [-0.046, 0.055], wrap: [0.02, -0.15, -0.05, 0.018, 0.02, 0.014] },
   gust: { hip: [0.17, -0.16, -0.57], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032], front: [-0.058, -0.152] },
   vector: { hip: [0.18, -0.17, -0.55], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.024], fore: -0.2 },
   prism: { hip: [0.18, -0.17, -0.57], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032], fore: -0.23 },
@@ -325,7 +325,8 @@ export function createPeriodView(camera) {
   })
   function take(id) {
     if (!rack.has(id)) {
-      const gun = makeGun(id)
+      const gun = makeGun(id), floor = poses[id].floor
+      if (floor) whenLoaded(() => gun.whole = endGrip(gun.model, floor))
       gun.model.visible = false
       mount.add(gun.model)
       rack.set(id, { gun, pose: poses[id] })
@@ -541,6 +542,7 @@ export function createPeriodView(camera) {
     gun.moving.rotation.z = spin
     gun.moving.position.set(0.038 * Math.sin(spin), 0.038 * (1 - Math.cos(spin)), stroke)
     gun.hammer.position.set(0, 0, cycle * 0.004)
+    gun.whole?.(reload > 0 || (state.fallen ?? 0) > 300)
 
     gun.mag.position.set(-0.05 * out, -0.34 * out, 0.06 * out)
     gun.mag.rotation.set(-0.25 * out, 0, 0.5 * out)

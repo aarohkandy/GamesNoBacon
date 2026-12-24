@@ -10,8 +10,9 @@ export const SAVE_KEY = 'crosswind.campaign'
 export const MATCHES = [
   {
     day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.4, wins: 3, gear: ['pulse', 'gust', 'coach'], botWait: 3,
-    // The first night hands him something: kit money at the first stores, and one man who comes for him alone.
-    purse: 1400, lone: true,
+    // Nights 1 and 2 open no stores: he is handed a good gun (`issue`) and offered one thing on one key.
+    // Monday's own thing is one man who comes for him alone.
+    issue: 'gust', lone: true,
     big: 'YOU CARRY THE WIRE. SET IT UP AT A OR B',
     escort: true, lastTram: true,
     before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'THEY HAVE PUT A LAMP UNDER THE CLOCK AND ARE LOOKING FOR YOU', 'WE HAVE OUR PISTOLS AND TWO SORTS OF GUN FROM THE DOCKS', 'YOU CARRY THE WIRE. GET IT UP AT A OR B, THEN COME HOME'],
@@ -19,7 +20,7 @@ export const MATCHES = [
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
   },
   {
-    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 5.1, wins: 3, broken: 'hydrant', rule: 'wade',
+    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 5.1, wins: 3, broken: 'hydrant', rule: 'wade', issue: 'gust',
     big: 'THE STREET IS FLOODED. WALK, OR THEY HEAR YOU',
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD THE SQUARE AND THE GALLERY'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
@@ -339,7 +340,7 @@ export function matchOptions(save) {
     foeTeam: m.side === 'attack' ? 'b' : 'a',
     foeLevel: Math.max(1, Math.min(10, Math.round((m.foe + along(ANSWER, save.skill ?? UNKNOWN) - eased) * 10) / 10)),
     wins: m.wins, mask, tram: !!(mask & TRAM_BIT), landmarks: landmarksFor(save) }
-  for (const key of ['money', 'gear', 'live', 'botWait', 'lastTram', 'escort', 'lamps', 'site', 'horn', 'fund', 'surrender', 'short', 'rule', 'purse', 'lone']) {
+  for (const key of ['money', 'gear', 'live', 'botWait', 'lastTram', 'escort', 'lamps', 'site', 'horn', 'fund', 'surrender', 'short', 'rule', 'issue', 'lone']) {
     if (m[key] !== undefined) options[key] = m[key]
   }
   const mate = mateFor(save, save.match)

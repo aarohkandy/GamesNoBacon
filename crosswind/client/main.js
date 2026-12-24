@@ -53,7 +53,7 @@ const input = createInput(canvas, ui, {
     connection.send({ type: 'call', round: game.round, site })
   },
   kit: () => {
-    if (player?.alive && game?.phase === 'buy') connection.send({ type: 'buy', id: 'kit' })
+    if (player?.alive && game?.phase === 'buy') connection.send({ type: 'buy', id: ui.quickId })
   },
   fastForward: value => {
     if (game?.mode === 'solo' && game.phase === 'live' && !player?.alive) {

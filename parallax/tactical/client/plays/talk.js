@@ -2,7 +2,7 @@
 // blinked and in the same order, and he comes nearer. A wrong lamp sends him further out; three calls left
 // unanswered, or six wrong ones, and he goes past. The bow of the boat only comes if you bring it.
 import { words } from '../hand-help.js'
-import { Mesh, PlaneGeometry } from 'three'
+import { DataTexture, LinearFilter, Mesh, NormalBlending, PlaneGeometry } from 'three'
 import { LINES, PLACES } from '../places.js'
 
 export const at = { place: 'north-quay', stop: 2, deed: false }
@@ -14,12 +14,26 @@ const GAP = .5, MOVE = 1.6
 // this many answered brings the boat in at all; APART is half the width between his two lamps, in metres at 30 m
 const ENOUGH = 3, APART = 3.4
 // how long the far light stays lit, the dark between, and the quiet after a call before it is said again
-const ON = .45, DARK = .45, QUIET = 3.6
+const ON = .6, DARK = .45, QUIET = 2.4
 // each call gives up after this long, and the whole thing by HARD (the director's backstop is 80)
 const CALL_MOST = 15, HARD = 66, WRONG_MOST = 6, SILENT_MOST = 3
 // metres out, before the first answer and after each: her own line from the stop (places-art/north-quay.js)
 const FAR = [44, 34, 26], ALONGSIDE = 12, SHORT = 27
 const out = d => ({ x: 4 - .16 * d, z: -28 - .987 * d })
+
+// A round spot: whole out to `core` of the way to its rim, soft from there. (The same shader as the soft one.)
+function disc(core) {
+  const n = 64, data = new Uint8Array(n * n * 4)
+  for (let i = 0; i < n * n; i++) {
+    const d = Math.hypot((i % n + .5) / n - .5, (Math.floor(i / n) + .5) / n - .5) * 2
+    const k = Math.max(0, Math.min(1, (1 - d) / (1 - core)))
+    data.set([255, 255, 255, 255 * k * k * (3 - 2 * k)], i * 4)
+  }
+  const map = new DataTexture(data, n, n)
+  map.magFilter = LinearFilter
+  map.needsUpdate = true
+  return map
+}
 
 export function create(ctx) {
   // The art's boat, and its glint: this light is a copy of it, so no new shader is made.
@@ -37,21 +51,40 @@ export function create(ctx) {
     if (wide === .5 || wide === 3.4) echoes.push(m)
   }
   const come = d => boat?.userData.boat(d)
-  // Two lamps, his left and his right: until a call names a side they burn together as one.
-  const lights = !glint ? [] : [[5.5, .5, -1], [1.1, 1, -1], [5.5, .5, 1], [1.1, 1, 1]].map(([size, strength, side]) => {
-    const mesh = new Mesh(new PlaneGeometry(size, size), glint.material.clone())
+  // Two lamps, his left and his right: until a call names a side they burn together as one. Each is an amber bloom
+  // and a hard bright heart, drawn over the fog and the pier's thin steel: nothing may hide the lamp that asks.
+  const flat = (size, side, map, order) => {
+    const mesh = new Mesh(new PlaneGeometry(...size), glint.material.clone())
     mesh.onBeforeRender = (_r, _s, camera) => { mesh.quaternion.copy(camera.quaternion); mesh.updateMatrixWorld() }
     mesh.userData.skipDeckReflection = true
+    mesh.renderOrder = order
+    mesh.material.map = map
     mesh.material.opacity = 0
     ctx.stage.add(mesh)
-    return { mesh, strength, side }
-  })
+    return { mesh, side }
+  }
+  const lights = !glint ? [] : [-1, 1].flatMap(side => [
+    Object.assign(flat([7, 7], side, disc(0), 6), { strength: .85, unlit: .04, tint: [2.6, .9, .12] }),
+    Object.assign(flat([1.7, 1.7], side, disc(.6), 7), { strength: 1, unlit: .16, tint: [12, 6.5, 1.7] })])
+  for (const { mesh, tint } of lights) {
+    mesh.material.color.setRGB(...tint)
+    mesh.material.depthTest = false
+  }
+  lights.forEach((l, i) => { if (i % 2) l.mesh.material.blending = NormalBlending })
+  // While he calls, the white past the parapet goes down to dusk, so his lamp is the brightest thing in it.
+  const veil = !glint ? null : flat([80, 46], 0, disc(.45), 5).mesh
+  if (veil) {
+    veil.material.blending = NormalBlending
+    veil.material.color.setRGB(.012, .03, .04)
+    veil.position.set(out(17).x, 3, out(17).z)
+    veil.updateMatrixWorld()
+  }
   for (const m of echoes) m.visible = false
   come(60)
 
   let t = 0, call = 0, since = -1.6, clock = 0, thrown = '', last = 0, answered = 0
   let dist = FAR[0], bright = 0, flicker = 0, dim = 0, wasOn = false, over = -1, woke = false, said = 0
-  let missed = 0, silent = 0, away = 0, lit = '', counted = -9, was = ''
+  let missed = 0, silent = 0, away = 0, lit = '', asking = 'l', counted = -9, was = ''
 
   const blink = (s, pattern) => {
     let from = 0
@@ -145,8 +178,8 @@ export function create(ctx) {
     look: { ...out(FAR[0]), y: 4.2 },
     // A resting hand fires only once he has said his piece.
     receiver: () => !api.shown,
-    // His lamp: every answer is light sent at it.
-    targets: () => api.next ? [lampAt('l'), lampAt('r')] : [],
+    // His lamp: every answer is light sent at it. The arrow rides on the first: the one that blinked last.
+    targets: () => api.next ? [asking, asking === 'l' ? 'r' : 'l'].map(side => { const p = lampAt(side); p.y += 1.1; return p }) : [],
     filter(e) {
       if (e.type === 'burst') answer(e)
       return e.type === 'burst'
@@ -166,6 +199,7 @@ export function create(ctx) {
         if (on && !wasOn) ctx.sound?.ting?.(on === 'r' ? 1 : .1)
         wasOn = !!on
         lit = on
+        if (on) asking = on
         want = dim ? .04 : on || flicker ? 1 : .09
         dist += (FAR[Math.min(2, answered)] + away - dist) * Math.min(1, dt * 2)
         if (clock > CALL_MOST) next(false)
@@ -209,11 +243,14 @@ export function create(ctx) {
       const spot = out(dist)
       const sided = over < 0 && call < CALLS.length
       const gap = sided ? APART * dist / 30 : 0
-      for (const { mesh, strength, side } of lights) {
+      if (veil) veil.material.opacity = .5 * Math.min(1, t / 1.5) * (over < 0 ? 1 : Math.max(0, 1 - over / 2))
+      for (const { mesh, strength, unlit, side } of lights) {
         // his lamps stand across the line you look along
         mesh.position.set(spot.x + side * gap * .987, 4.3 + Math.sin(t * 1.1 + side) * .25 * (sided ? 1 : 0), spot.z - side * gap * .16)
         const on = !sided || !lit || lit === (side < 0 ? 'l' : 'r')
-        mesh.material.opacity = (on ? bright : .09) * strength * (sided || side < 0 ? 1 : .4)
+        // bright runs .09..1: below that the lamp is out but for a dull ember that says where it is
+        const k = on ? Math.max(0, (bright - .09) / .91) : 0, there = Math.min(1, bright / .09)
+        mesh.material.opacity = (k + unlit * there * (1 - k)) * strength * (sided || side < 0 ? 1 : 0)
         mesh.updateMatrixWorld()
       }
       return false
@@ -223,9 +260,10 @@ export function create(ctx) {
       return words('answer', ctx.camera)
     },
     dispose() {
-      for (const { mesh } of lights) {
+      for (const mesh of [...lights.map(l => l.mesh), ...veil ? [veil] : []]) {
         mesh.removeFromParent()
         mesh.geometry.dispose()
+        mesh.material.map.dispose()
         mesh.material.dispose()
       }
       for (const m of echoes) m.visible = true

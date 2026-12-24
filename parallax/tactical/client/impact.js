@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8000, BIG = 6
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8000, BIG = 9
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -124,7 +124,7 @@ function nearRain(fallen, stilled, surge) {
 }
 
 // The rain that stopped: round drops of water hanging where they were, trembling. Most are a few pixels of clear
-// water, a bright point and a thin lit underside; six larger ones by the hand are little lenses that show the street
+// water, a bright point and a thin lit underside; a few larger ones (six or so show) by the hand are little lenses that show the street
 // upside down, sky below and houses hanging, with the lamps and the hand's light in them. Hardly any far off. Only
 // when they are let go do they draw out into streaks.
 function heldRain() {

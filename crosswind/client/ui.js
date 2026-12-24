@@ -241,6 +241,14 @@ export function objectiveMarks(game) {
 }
 
 export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = undefined) {
+  const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
+  // Nights 1 and 2 open no stores: one short line offers the one thing worth having.
+  if (night?.issue) {
+    const cost = armorCost(me.armor)
+    const offer = !cost ? '<span id="quick-kit">\u2713 Waistcoat on: you last longer</span>'
+      : me.money >= cost ? `<span id="quick-kit"><kbd>${keyName('quick')}</kbd> ${me.armor ? 'Mend waistcoat' : 'Waistcoat'}: you last longer, ${pounds(cost)}</span>` : ''
+    return offer + (offer ? ready : ready.replace('<i></i>', ''))
+  }
   const kit = inArena ? recommendedKit(me, gear) : null
   const label = kit && [kit.primary && gearName(kit.primary), kit.armor && (kit.primary ? 'waistcoat' : 'Waistcoat')].filter(Boolean).join(' + ')
   const hint = kit
@@ -250,7 +258,6 @@ export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = u
   const goal = me.team === 'a'
     ? `Set the strike wire at ${at ?? 'Site A or Site B'}: ${night?.escort ? 'it is yours to set' : 'any of you'}, hold <kbd>${keyName('use')}</kbd>`
     : 'Keep them off ' + (at ?? 'Site A and Site B')
-  const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>${keyName('stores')}</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }
 
@@ -742,6 +749,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function toggleBuy() {
     if (screen === 'buy') { closeBuy(); onResume(); return }
     if (screen !== 'play' || !game || !me.alive) return
+    if (tonight()?.issue) { notify('The stores open on Wednesday.'); return }
     if (game.phase !== 'buy') { notify('The stores open at the start of the next round.'); return }
     paintShop(game, me, shop, pending)
     changeScreen('buy')
@@ -1260,6 +1268,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
+    // What the quick key buys: on nights 1 and 2 the one thing offered.
+    get quickId() { return tonight()?.issue ? 'armor' : 'kit' },
     get prefs() { return settings },
     // Nothing left to lose by closing the page.
     get over() { return !game || game.phase === 'finished' },

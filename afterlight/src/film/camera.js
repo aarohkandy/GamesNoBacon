@@ -189,8 +189,13 @@ export function createCamera({camera, lens, canvas, fit}) {
     const cams = next.move ? ends(next.move) : [next, {...next, pos:next.pos.clone().lerp(next.target, .085)}];
     for (const [name, actor] of Object.entries(set.actors)) {
       if (actor === face || !actor.root.visible || next.hide?.includes(name)) continue;
-      const inTheWay = cam => coverage(cam, actor, face.head(new T.Vector3()).distanceTo(cam.pos) - .3) > MOST || overFace(cam, face, actor) > .15;
-      if (!cams.some(inTheWay)) continue;
+      const inTheWay = cam => coverage(cam, actor, face.head(new T.Vector3()).distanceTo(cam.pos) - .3) > MOST * .85 || overFace(cam, face, actor) > .15; // the balls run a little under the real outline
+      // one about to walk (it begins after the cut) is judged the whole way there, not only where they stand now
+      const at = actor.root.position, from = at.clone(), to = actor.staged?.business?.walk?.to ?? from;
+      const crosses = [0, .25, .5, .75, 1].some(k => { at.lerpVectors(from, to, k); return cams.some(inTheWay); });
+      at.copy(from);
+      actor.root.updateMatrixWorld(true);
+      if (!crosses) continue;
       actor.root.visible = false;
       next.hide = [...(next.hide ?? []), name];
     }

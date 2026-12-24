@@ -10,8 +10,8 @@ export const GLARE = { on: 100, off: 125, after: 700, gone: 3000, again: 20000 }
 /** Below this the player is in the dark, and it is fair to say so: the screen glows long before that. */
 const UNLIT = 75
 
-// The tracker's reading of how light the player is (dark-picture.js personLuma). It counts for more than the
-// whole picture's mean: a bright window behind them does not light their hands.
+// The tracker's reading of how light the player is (dark-picture.js personLuma). A low one counts for more
+// than the whole picture's mean: a bright window behind them does not light their hands.
 let person = null
 export const personLight = luma => { person = luma ?? null }
 export const personSeen = () => person
@@ -70,7 +70,8 @@ export function createScreenLight(root = document.body) {
     /** True when the screen is lighting a player who is still in the dark. */
     get lit() { return lit && (person ?? 0) < UNLIT },
     tick(luma, t) {
-      const next = glare(person ?? luma, t)
+      // a player in the dark counts however bright the window behind them is
+      const next = glare(person !== null && person < UNLIT ? Math.min(luma, person) : luma, t)
       if (next !== lit) {
         lit = next
         paint()

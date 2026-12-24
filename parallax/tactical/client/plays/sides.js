@@ -11,7 +11,8 @@ export const at = { place: 'port-meridian', stop: 0 }
 // where the three lanterns stand, and where each comes from: the crowbars, and the two who sling
 const LANTERNS = [[18.6, .9], [20.8, 1], [22.2, 3]]
 const WALKERS = [[22.9, -1], [26.4, 0]], FIRST = [21.25, -.27]
-const MEN = [[21.9, -1.5], [25.4, 2]]
+// (the one who starts, MEN[1], is 5.6 m from the eye and in the picture; the second steps out further off)
+const MEN = [[21.9, -1.5], [22.81, 1.55]]
 // [when, what, which]: bar = a crowbar from WALKERS[which] for the nearest lantern; lamp = MEN[which] slings one;
 // both = the two sling in the same instant; second = the other man steps out.
 // A palm held until a lamp lands must still leave time for the throw: no crowbar from WALKERS[0] (the short way,

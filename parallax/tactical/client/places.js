@@ -68,7 +68,7 @@ export const PLACES = [
       [['visor', 32, 5.5, 0], ['visor', 30.3, 5.8, 1], ['stripped', 32, 6, 4], ['thrower', 30.3, 5.8, 5]]),
   ], end: say('Osei', 'I had nine lamps for sixty children. Will you light mine?'), choice: 'osei' },
 
-  { id: 'turbine', map: 'cape', name: 'Aphelion turbine', card: 'III. Aphelion', spawn: { x: -24, z: 26, yaw: .57 }, stops: [
+  { id: 'turbine', map: 'cape', name: 'Aphelion turbine', card: 'III', spawn: { x: -24, z: 26, yaw: .57 }, stops: [
     stop(-33, 12, -31.3, 2.2, iri('Aphelion. Her turbine fed the great lamp. Listen. Nothing.'),
       [['thrower', -28, 3.3, 0], ['visor', -29.1, 1.2, 0.5], ['thrower', -28, 3.3, 6]]),
     stop(-28.5, -4.7, -26.8, -14.5, iri('Watch your feet. The whole hull is sweating.'),

@@ -4,11 +4,13 @@
 // cast is evened out and the whole lifted (30% up to 60%). A normally lit picture is not touched.
 // Pure arithmetic on pixel arrays: runs in the inference worker and in node.
 
-/** Median brightness (0..255) of the middle of the picture: dark below `on`, lit again above `off`. */
-export const DARK = { on: 70, off: 85 }
+/** personLuma (0..255): dark below `on`, lit again above `off`. Measured on the bench: dark and dim rooms
+ *  34..57, lit by the screen 60..73, by a lamp 89 and up, daylight 108 and up. */
+export const DARK = { on: 80, off: 95 }
 
-/** How light the player is, from a small sample of the picture (RGBA). The middle and lower part only, and
- *  the median, so that a bright window or lamp beside or behind them does not count the room as lit. */
+/** How light the player is, from a small sample of the picture (RGBA): the lighter parts (the 75th
+ *  percentile: face and hands, not a dark shirt) of the middle and lower picture only, so that a bright window
+ *  or lamp beside or behind them does not count the room as lit. */
 export function personLuma(data, width, height) {
   const count = new Uint32Array(256)
   let n = 0
@@ -19,12 +21,12 @@ export function personLuma(data, width, height) {
     }
   }
   let luma = 0
-  for (let seen = count[0]; seen * 2 < n; seen += count[++luma]);
+  for (let seen = count[0]; seen * 4 < n * 3; seen += count[++luma]);
   return luma
 }
 
 const STILL = .5          // the weight of a new frame where nothing moved; a move goes straight through
-const MOVE = [6, 24]      // grey levels of change: grain below the first, surely a move that far above it
+const MOVE = [3, 12]      // grey levels of change: grain below the first, surely a move that far above it
 const NEUTRAL = .7        // how far a colour cast is taken back to grey
 const GAIN = 1.5
 

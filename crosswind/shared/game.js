@@ -100,8 +100,6 @@ function select(p, id) {
 }
 
 const emptyRound = () => ({ tags:0, assists:0, damage:0, earned:0 })
-// What the man in the seat starts a match with, where a night hands him more than the rest.
-const stake = (g, p) => g.purse && g.foeTeam && p.team !== g.foeTeam ? g.purse : g.money
 function resetProfile(p, money) {
   p.kills = p.deaths = p.assists = 0
   p.money = money
@@ -109,11 +107,13 @@ function resetProfile(p, money) {
 
 function resetPlayer(g, p, fresh) {
   const survivor = !fresh && p.alive
-  if (fresh) resetProfile(p, p.bot ? g.money : stake(g, p))
+  if (fresh) resetProfile(p, g.money)
   if (!survivor) {
     p.primary = null
     p.armor = 0
   }
+  // Option `issue`: the man in the seat never begins a round without this gun.
+  if (g.issue && !p.bot) p.primary ||= g.issue
   const gun = p.primary || 'pulse'
   const inventory = { pulse: supply('pulse', g.short) }
   if (p.primary) inventory[gun] = supply(gun, g.short)
@@ -483,7 +483,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   foeTeam = null, foeLevel = level,
   // Campaign nights. Every one is off unless the night asks for it.
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
-  fund = 0, surrender = false, short = false, broadcast = null, rule = null, purse = 0, lone = false,
+  fund = 0, surrender = false, short = false, broadcast = null, rule = null, issue = null, lone = false,
   // Scenery only: what stands in the street. A night names its own.
   landmarks = QUICK_LANDMARKS[map] ?? [],
   // What last night left by the start, solid where remembered.js says.
@@ -491,7 +491,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, purse, lone, landmarks: [...landmarks], remembers,
+    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, issue, lone, landmarks: [...landmarks], remembers,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -551,7 +551,11 @@ export function joinGame(g, { team = 'auto', name = '' } = {}, reserved = []) {
     p.roundStats = emptyRound()
   }
   takeSlot(g, p, id, unique)
-  if (g.round === 1 && g.phase === 'buy') p.money = stake(g, p)
+  if (g.issue && g.round === 1 && g.phase === 'buy') {
+    p.primary = g.issue
+    p.inventory[g.issue] = supply(g.issue, g.short)
+    select(p, g.issue)
+  }
   return p
 }
 

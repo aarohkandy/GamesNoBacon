@@ -1,8 +1,9 @@
-// Monday's first minute: kit money to choose with, and one man who comes for the player alone.
+// Monday's first minute: a gun in hand, and one man who comes for the player alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LONE, buy, createGame, inView, joinGame, step } from '../shared/game.js'
 import { newSave, matchOptions } from '../shared/campaign.js'
+import { buyPrompt } from '../client/ui.js'
 import { matchOptions as fromClient } from '../server/host.js'
 
 const monday = () => {
@@ -11,18 +12,24 @@ const monday = () => {
   return { g, options, me: joinGame(g, { team: options.team, name: 'Seat' }) }
 }
 
-test('the first stores on Monday give a choice of one thing out of three', () => {
-  const { g, options, me } = monday()
-  assert.equal(fromClient(options).purse, me.money)
-  assert.equal(fromClient(options).lone, true)
-  for (const id of ['gust', 'coach', 'armor']) {
-    const trial = monday()
-    assert.ok(buy(trial.g, trial.me, id), id)
+test('nights 1 and 2 start him with a good gun and one thing to buy; from Wednesday the stores', () => {
+  for (const match of [0, 1]) {
+    const options = matchOptions({ ...newSave(), match })
+    assert.equal(fromClient(options).issue, 'gust')
+    const g = createGame({ ...options, seed: 7717 }), me = joinGame(g, { team: options.team, name: 'Seat' })
+    assert.equal(me.primary, 'gust')
+    assert.equal(me.gun, 'gust')
+    assert.ok(me.ammo > 0)
+    assert.match(buyPrompt(me, true, 'solo', g.gear, options), /<kbd>Q<\/kbd> Waistcoat: you last longer, £650/)
+    assert.doesNotMatch(buyPrompt(me, true, 'solo', g.gear, options), /Buy gear/)
+    assert.ok(buy(g, me, 'armor'))
+    assert.match(buyPrompt(me, true, 'solo', g.gear, options), /Waistcoat on/)
   }
-  assert.ok(buy(g, me, 'gust'))
-  assert.ok(!buy(g, me, 'armor'), 'not two of them')
-  // Nobody else is handed it.
-  assert.ok(g.players.filter(p => p !== me).every(p => p.money === g.money))
+  const wednesday = matchOptions({ ...newSave(), match: 2 })
+  assert.equal(wednesday.issue, undefined)
+  const g = createGame(wednesday), me = joinGame(g, { team: wednesday.team, name: 'Seat' })
+  assert.equal(me.primary, null)
+  assert.match(buyPrompt(me, true, 'solo', g.gear, wednesday), /Buy gear/)
 })
 
 test('a man who only stands still sees one foe come from in front and has time to answer', () => {

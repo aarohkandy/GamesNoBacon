@@ -24,6 +24,8 @@ export type CheckInput = {
   blocked?: 'site' | 'mac' | 'windows' | 'system'
   /** false when the source cannot ask for the camera again */
   canRetry?: boolean
+  /** a click on the check: do the step now */
+  pass?: boolean
 }
 export type CheckView = {
   stage: CheckStage; title: string; line: string; progress: number; fault: CheckFault | null
@@ -37,6 +39,12 @@ export type CheckView = {
   restP: number
   restHand: 'left' | 'right' | null
   rested: boolean
+  /** the step has waited long: the line says how to help, and the page is made bright */
+  help: boolean
+  /** a step was done for the player, not by them */
+  auto: boolean
+  /** no camera to wait for: on with the mouse */
+  mouse?: boolean
 }
 export type HandState = 'unseen' | 'open' | 'closed' | 'half' | 'far' | 'near' | 'side' | 'top' | 'low'
 export const TARGET: { x: number; y: number }

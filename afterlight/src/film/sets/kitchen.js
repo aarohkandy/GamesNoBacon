@@ -122,7 +122,7 @@ export default async function kitchen(kit) {
   // so the card must stay 4.2 x 2.8 at (-.3, 1.7, -3.1)
   const town = kit.own(await new T.TextureLoader().loadAsync(new URL('../../../assets/art/kitchen-view.jpg', import.meta.url).href));
   town.colorSpace = T.SRGBColorSpace;
-  const sky = kit.own(new T.MeshBasicMaterial({ map: town, color: new T.Color(1.4, 1.33, 1.22), toneMapped: true }));
+  const sky = kit.own(new T.MeshBasicMaterial({ map: town, color: new T.Color(1.2, 1.13, 1.02), toneMapped: true }));
   const view = new T.Mesh(kit.own(new T.PlaneGeometry(4.2, 2.8)), sky);
   view.position.set(wx + ww / 2, 1.7, -3.1);
   group.add(view);

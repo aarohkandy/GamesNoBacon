@@ -11,7 +11,7 @@ const GAITS = [['walk_slow', .891, .7], ['walk', 1.222, .95], ['walk_fast', 1.53
 const TURN = 75 * Math.PI / 180 // from facing you to facing down the road
 const STEP = .3
 // her candle's light, metres from her head bone, and how strong while she waits and while she points
-const CHIN = { ahead: .23, below: .2, still: 2.4, pointing: 2.6 }
+const CHIN = { ahead: .22, below: .22, still: 2.8, pointing: 2.8 }
 // the arm: a little left of her chest and up at the lamps, the forefinger out
 const AIM = 40 * Math.PI / 180, UP = 15 * Math.PI / 180, FINGERS = [.5, 0, .85, .95, .95]
 
@@ -26,9 +26,9 @@ export function createFerryPia(p, { route, speed, eye, lamp, far, glow = /** @ty
   const goal = { position: new Vector3(), along: new Vector3(), palm: new Vector3(0, -1, 0), curl: FINGERS }
 
   // the tin's forearm: cupped up under her chin, and held a little higher once she has it in one hand
-  const [upper] = p.pose.armL || [[.2, -.9, .45]], cupped = [-.55, .4, .73], lifted = [-.5, .5, .7]
+  const [upper] = p.pose.armL || [[.2, -.9, .45]], cupped = [-.5, .34, .84], lifted = [-.45, .48, .78]
   p.pose.armL = [upper, cupped]
-  p.pose.armR = [[-.2, -.9, .45], [.55, .4, .73]]
+  p.pose.armR = [[-.2, -.9, .45], [.5, .34, .84]]
   // Her candle lights her from under the chin: the flame's own light, kept there on the side her face is turned to
   // wherever the tin goes, so the warm is on her chin and in her eyes when she looks round at you.
   const under = new Vector3(), side = new Vector3(), to = new Vector3(), move = p.update

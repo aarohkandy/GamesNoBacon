@@ -6,7 +6,7 @@ import { createCampaign, routeLegs, vantage, speakerSpot, loadSave, writeSave, f
 import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
-import { words } from '../client/hand-help.js'
+import { words, HELP_DARK } from '../client/hand-help.js'
 import { idleHand } from '../client/light-events.js'
 import { keepsDeed, KINDS } from '../client/plays/index.js'
 import { drivers, hands as holding } from './plays/drive.js'
@@ -217,7 +217,9 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
     if (!seen.includes(state.id)) seen.push(state.id)
     // What each place asks first, once you have walked in; and where the job is ever just to turn people away.
     if (state.phase !== 'walk' && state.phase !== 'end') opened[state.id] ||= state.play || state.phase
-    if (state.phase === 'fight' && view.goal === words('atThem', false)) turned.add(state.id)
+    // (how to stop somebody is worded in the first place only, so elsewhere the job is told by who is up)
+    if (state.id !== 'south-quay') assert.notEqual(view.goal, words('atThem', false), state.id)
+    if (state.phase === 'fight' && !PLACES.find(p => p.id === state.id).stops[state.stop].calm && crew.members().some(m => !['frightened', 'line'].includes(m.kind) && !['stopped', 'lit'].includes(m.state))) turned.add(state.id)
     at().seconds += dt
     if (state.deed) deeds[state.id] ||= Object.assign(state.deed, { from: { x: state.pose.x, z: state.pose.z } })
     if (state.phase === 'payoff') {
@@ -619,6 +621,53 @@ test('the lesson asks for no squeeze, and an idle open hand passes nothing that 
   }
   assert.ok(!asked.has('fist') && !asked.has('release'), [...asked].join())
   assert.equal(ask, 'prybars')
+})
+
+test('nobody is trapped: with no hands at all the first night goes by itself to the ferry road and past it', t => {
+  routeLegs(PLACES[0])
+  const scene = new THREE.Scene(), crew = createCrew(scene)
+  let reloaded = false, time = 0
+  const run = createCampaign({
+    places: PLACES, storage: store(), crew, scene, flash: { burst: () => true }, camera: true,
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 5000 } }) },
+    onReload: () => reloaded = true
+  })
+  t.after(() => run.dispose())
+  const lines = new Set()
+  while (!reloaded && run.state.place < 1 && time < 400) {
+    const view = run.update(.05, (time += .05) * 1000)
+    if (view.goal) lines.add(view.goal)
+  }
+  assert.equal(run.state.place, 1, 'stuck in ' + run.state.phase)
+  assert.deepEqual(run.state.helped, ['call', 'prybars', 'lamp', 'pia', 'ferry'])
+  assert.ok(lines.has(HELP_DARK), [...lines].join(' | '))
+  // five steps at 25 s each, and the story between them
+  assert.ok(time < 240, 'the whole way took ' + time)
+})
+
+test('the mouse beside the camera: moving it answers the call, and nothing freezes while it is used', t => {
+  const window = new EventTarget(), had = [globalThis.addEventListener, globalThis.removeEventListener]
+  globalThis.addEventListener = window.addEventListener.bind(window)
+  globalThis.removeEventListener = window.removeEventListener.bind(window)
+  t.after(() => [globalThis.addEventListener, globalThis.removeEventListener] = had)
+  routeLegs(PLACES[0])
+  const scene = new THREE.Scene(), crew = createCrew(scene)
+  const run = createCampaign({
+    places: PLACES, storage: store(), crew, scene, flash: {}, camera: true,
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 5000 } }) }
+  })
+  t.after(() => run.dispose())
+  let time = 0, view
+  const step = seconds => { for (let i = 0; i < seconds * 20; i++) view = run.update(.05, (time += .05) * 1000) }
+  step(3)
+  assert.equal(view.ask, 'call')
+  window.dispatchEvent(new Event('mousemove'))
+  step(3)
+  assert.equal(view.ask, 'prybars')
+  assert.equal(view.waiting, false)
+  step(8)
+  assert.equal(view.waiting, true)
+  assert.equal(view.goal, words('atThem', true), 'the line stands while it waits for hands')
 })
 
 test('a huddled child waits 12 s after the last attacker falls, not 12 s into the fight', () => {

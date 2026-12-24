@@ -2,10 +2,12 @@
 //   const check = createCheck({ profile })    // a saved {F, O}, or null
 //   const view = check.push(input, t)         // once a drawn frame; see camera-check.d.ts
 // Two steps, both done by the player: show an open hand, then hold the palm on the lamp until its light goes.
-// Nothing is passed by waiting. After a while without success it says the likeliest reason and offers a way out.
+// After a while without success it says the likeliest reason and offers a way out. Nobody is trapped: a step not done
+// in HELP ms says how to help (the page is made bright as a lamp, camera-view.js), and in GO ms it is done for the
+// player. A click (input.pass) does the step too: the mouse works beside the hands.
 // Words ask for what to do, and never claim to know what an unseen hand is doing.
 import { FIST } from './fist.ts'
-import { words } from './hand-help.js'
+import { words, HELP_AT, GO_AT } from './hand-help.js'
 import { personSeen } from './camera-light.js'
 
 /** Where the lamp to hold the palm on hangs in the mirrored picture, as fractions of it: below a face, at the chest. */
@@ -31,6 +33,7 @@ const CLEAR = 200                 // a hand good for this long takes the cue awa
 const GAP = 220                   // a hold survives this long without a good frame
 const ALONE = 700, HOLD = 550, SLOW_HOLD = 1400
 const STUCK = 8000, SLOW_NOTE = 500
+const HELP = HELP_AT * 1000, GO = GO_AT * 1000, DIM = 100 // below this the screen is a lamp (camera-light.js GLARE.on)
 const OPEN = 1.5, LOOSE = .12     // an open hand; how far a reading may drift back before it stops counting
 const SIDES = /** @type {const} */ (['left', 'right'])
 
@@ -39,6 +42,7 @@ const WORDS = {
   waking: ['Finding you.', 'Stay where you are while tracking loads.'],
   loading: ['Still getting ready.', 'Tracking is slow to load. Wait, or use the mouse.'],
   ready: ['Yes, that.', ''],
+  lamp: ['Turn on a lamp near you.', 'Or click to go on.'],
   skipped: ['Carry on.', 'Lift your hands whenever you are ready.'],
   find: [words('raise', true), ''],
   palm: [words('onLamp', true), ''],
@@ -80,7 +84,7 @@ export function createCheck({ profile = null } = {}) {
   let step, skipped, hold, holdStart, holdSeen, oneSince, oneSeen,
     stepStart, stuck, frames, seenIn, shown, words, shownAt, since, last, goodSince, hereSince,
     flags, away, close, dimmed, slowed, slowSince, wasActive, wakeSince, found, goodLast, hereLast,
-    rest, trails
+    rest, trails, began, awaySince, awayWhy, auto, noCamera
 
   function retry() {
     skipped = false
@@ -88,6 +92,7 @@ export function createCheck({ profile = null } = {}) {
     away = close = dimmed = slowed = wasActive = false
     slowSince = wakeSince = -1
     found = { left: false, right: false }
+    auto = noCamera = false
     enter('find')
   }
 
@@ -95,7 +100,7 @@ export function createCheck({ profile = null } = {}) {
     step = next
     hold = false
     holdStart = holdSeen = oneSince = oneSeen = goodSince = hereSince = -1
-    stepStart = -1
+    stepStart = began = awaySince = -1
     stuck = false
     rest = null
     trails = { left: [], right: [] }
@@ -149,12 +154,22 @@ export function createCheck({ profile = null } = {}) {
 
   function view(stage, key, extra = {}) {
     const [title, line] = WORDS[key]
-    return { stage, title, line, progress: 0, fault: null, note: '', actions: ['mouse'], good: { left: false, right: false }, hands: { left: 'unseen', right: 'unseen' }, profile, art: '', restP: 0, restHand: null, rested: false, ...extra }
+    return { stage, title, line, auto, help: false, progress: 0, fault: null, note: '', actions: ['mouse'], good: { left: false, right: false }, hands: { left: 'unseen', right: 'unseen' }, profile, art: '', restP: 0, restHand: null, rested: false, ...extra }
   }
 
   function advance(t) {
     enter(step === 'find' ? 'palm' : 'ready')
     stepStart = t
+  }
+
+  /** Done for the player: the next step, and nothing said of failing. From the camera itself, on with the game. */
+  function goOn(t, mouse) {
+    if (step === 'find') { advance(t); auto = true; return null }
+    skipped = true
+    auto = true
+    step = 'ready'
+    noCamera = mouse
+    return done()
   }
 
   function drop() {
@@ -237,7 +252,18 @@ export function createCheck({ profile = null } = {}) {
     const { stream, model, light } = input
     const ways = input.canRetry === false ? ['mouse'] : ['retry', 'mouse']
     const hard = stream !== 'on' && stream !== 'asking' ? stream : model === 'failed' ? 'failed' : null
+    // a click does the step: at once, whatever the camera sees
+    if (input.pass && stream !== 'asking') {
+      if (hard || model !== 'ready') { step = 'palm'; return goOn(t, !!hard) }
+      if (step === 'find') { advance(t); auto = false; return push({ ...input, pass: false }, t) }
+      step = 'ready'
+      return done()
+    }
     if (hard || stream === 'asking' || model !== 'ready') {
+      // a camera that never comes is not waited for: without one the mouse has the night
+      const why = hard ?? (stream === 'asking' ? 'asking' : 'waking')
+      if (awaySince < 0 || why !== awayWhy) awaySince = t, awayWhy = why
+      if (t - awaySince >= GO) { step = 'palm'; return goOn(t, !!hard) }
       // nothing is counted while the camera or the tracking is away
       wasActive = false
       drop()
@@ -264,8 +290,14 @@ export function createCheck({ profile = null } = {}) {
       clear()
       stepStart = t
     }
+    awaySince = -1
     if (stepStart < 0) stepStart = t
+    if (began < 0) began = t
     if (t - stepStart >= STUCK) stuck = true
+    if (t - began >= GO) {
+      const view = goOn(t, false)
+      if (view) return view
+    }
 
     dimmed = beyond(dimmed, luma, LIMITS.dark, true)
     away = beyond(away, input.span ?? 1, LIMITS.away, true)
@@ -324,9 +356,14 @@ export function createCheck({ profile = null } = {}) {
     // no bar fills under hands that are not doing it
     if (!good.length) progress = 0
     const slow = slowSince >= 0 && t - slowSince >= SLOW_NOTE
+    const help = began >= 0 && t - began >= HELP
+    // in the dark the advice is the lamp; otherwise what was being said stays, and the click is offered under it
+    const unlit = luma < DIM && (!shown || shown === 'nohands' || shown === 'dark')
     const state = h => !h ? 'unseen' : h.where || (h.o >= OPEN - LOOSE ? 'open' : h.o <= 1.2 ? 'closed' : 'half')
     return view(step, step, {
       ...(shown ? { title: words[0], line: words[1] } : {}),
+      ...(help ? { title: unlit ? WORDS.lamp[0] : shown ? words[0] : WORDS[step][0], line: WORDS.lamp[1] } : {}),
+      help,
       // a slow camera is a side note: it never takes the place of what to do
       fault: shown ?? (slow ? 'slow' : null),
       note: slow ? SLOW_NOTICE : '',
@@ -341,7 +378,7 @@ export function createCheck({ profile = null } = {}) {
   }
 
   function done() {
-    return view('ready', skipped ? 'skipped' : 'ready', { progress: skipped ? 0 : 1, actions: [], good: skipped ? { left: false, right: false } : { ...found } })
+    return view('ready', skipped ? 'skipped' : 'ready', { progress: skipped ? 0 : 1, actions: [], good: skipped ? { left: false, right: false } : { ...found }, mouse: noCamera })
   }
 
   retry()

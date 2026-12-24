@@ -209,6 +209,12 @@ const STYLE = `
 #calibrate.cam button:focus-visible{outline:2px solid rgb(${AMBER});outline-offset:2px}
 #calibrate.cam .mouse{background:none;color:#a9b0bc;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#a9b0bc55;padding:13px 6px}
 #calibrate.cam .mouse:hover{color:#f4efe3;background:none}
+#calibrate.cam.help{background:radial-gradient(90% 75% at 50% 45%,#ffe9c9,#fff6e8 70%);color:#1a1206}
+#calibrate.cam.help .rain{display:none}
+#calibrate.cam.help .view{width:64%}
+#calibrate.cam.help :is(.lede,h2,p,.private,.note,.cost,.fill){color:#1a1206;text-shadow:none}
+#calibrate.cam.help button{color:#f4efe3;background:#1c1710}
+#calibrate.cam.help .mouse{color:#1a1206;background:none;text-decoration-color:#1a120688}
 #calibrate .sr,#cam-mirror .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){#calibrate.cam,#calibrate.cam .bar,#cam-mirror,#cam-mirror *{transition:none}}
 #cam-mirror{position:fixed;left:clamp(14px,2vw,40px);bottom:clamp(16px,3vh,40px);z-index:55;display:grid;justify-items:start;gap:8px;pointer-events:none;font-family:Space,system-ui,sans-serif;color:#f4efe3}
@@ -382,6 +388,9 @@ export function showCheck(source, { profile = null, root = document.body } = {})
     }
     addEventListener('keydown', key, true)
     q('.mouse').addEventListener('click', () => finish('mouse'))
+    // the mouse works beside the hands: a click anywhere but on a button does the step
+    let clicked = false
+    box.addEventListener('click', e => { if (!/** @type {Element} */ (e.target).closest?.('button')) clicked = true })
 
     function input(now) {
       let stream = source.status?.stream ?? (video.videoWidth ? 'on' : 'asking')
@@ -396,8 +405,9 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       }
       const luma = meter(now)
       const out = { stream, model: source.status?.model ?? 'ready', luma, aspect: (video.videoWidth || 4) / (video.videoHeight || 3), lit: lamp.tick(luma, now), fps, blocked, canRetry: !!source.restart, span: source.stats?.span,
-        light, seen: { left: seen('left'), right: seen('right') }, burst, turned: now < turnedUntil }
+        light, seen: { left: seen('left'), right: seen('right') }, burst, turned: now < turnedUntil, pass: clicked }
       burst = false
+      clicked = false
       return out
     }
 
@@ -515,10 +525,13 @@ export function showCheck(source, { profile = null, root = document.body } = {})
     /** The one thing to do, drawn and said beside the picture. */
     function lesson(v, seen, now) {
       // the step before is answered first, then the next one comes
-      if (stage && v.stage !== stage && (v.stage === 'palm' || v.stage === 'ready') && !defaults) coach.yes(now)
+      if (stage && v.stage !== stage && (v.stage === 'palm' || v.stage === 'ready') && !defaults && !v.auto) coach.yes(now)
       stage = v.stage
       const act = v.stage === 'find' ? 'raise' : v.stage === 'palm' ? 'onLamp' : ''
-      box.classList.toggle('stepping', !!act || coach.praising)
+      box.classList.toggle('stepping', !v.help && (!!act || coach.praising))
+      // a step that is not working: the whole page is a lamp on the player's face
+      box.classList.toggle('help', v.help)
+      box.dataset.stage = v.stage
       const there = ['left', 'right'].filter(s => v.hands[s] !== 'unseen')
       if (there.length === 1) side = there[0]
       if (v.stage === 'trouble') return coach.hide()
@@ -539,6 +552,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       lesson(v, seen, now)
       picture(v, seen.light, now, dt)
       closing(v)
+      if (v.mouse) return finish('mouse')
       if (v.stage === 'ready') {
         // the palm's light has gone to the lamp: show it arrive
         if (!readyAt && !defaults) flashes.push({ side: 'right', t: now, ...TARGET })

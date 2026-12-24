@@ -25,7 +25,7 @@ describe('the dark room', () => {
     const fix = createDarkFix()
     let n = 0
     const grain = () => ((n = (n * 75 + 74) % 65537) % 21) - 10
-    let out = new Uint8ClampedArray(0)
+    let out: Uint8ClampedArray = new Uint8ClampedArray(0)
     for (let k = 0; k < 6; k++) out = fix.apply(picture(16, 12, () => { const g = grain(); return [20 + g, 30 + g, 40 + g] }), 16, 12)
     const reds = Array.from({ length: 192 }, (_, p) => out[p * 4])
     const mean = reds.reduce((a, b) => a + b, 0) / 192

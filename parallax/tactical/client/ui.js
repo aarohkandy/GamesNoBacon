@@ -376,7 +376,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('story').append(scoreNote, mark)
   // The choice (campaign.js `choice`): the question, and a card over each thing that answers it.
   const choiceBox = element('div', ''), choiceAsk = element('p', '')
-  const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', ''), element('span', '')); return card })
+  const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', ''), element('span', ''), element('em', '')); return card })
   const choiceHead = element('header', '')
   choiceBox.id = 'choice'
   choiceBox.hidden = true
@@ -393,8 +393,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const half = Math.tan(36 * Math.PI / 180), wide = half * innerWidth / innerHeight
     choice.signs.forEach((sign, i) => {
       const card = choiceSigns[i]
-      card.firstElementChild.textContent = sign.title
-      card.lastElementChild.textContent = sign.text
+      const [title, text, how] = card.children
+      title.textContent = sign.title
+      text.textContent = sign.text
+      // the drawn mouse or hand on each answer, so both read as things to choose
+      if (how.dataset.camera !== String(choice.camera)) {
+        how.dataset.camera = String(choice.camera)
+        how.innerHTML = picture('pick', choice.camera) + `<i>${words('pick', choice.camera)}</i>`
+      }
       card.className = sign.on ? 'on' : sign.off ? 'off' : ''
       card.style.left = 50 + 50 * Math.tan(sign.yaw) / wide + '%'
       card.style.top = 50 - 50 * Math.tan(sign.pitch) / Math.cos(sign.yaw) / half + '%'

@@ -31,7 +31,9 @@ export const ACTS = {
   keep: ['Keep your hand there, they are coming.', 'Keep holding the button, they are coming.', 'rest', 'left'],
   slowly: ['Move your hand slowly or they hide.', 'Move the mouse slowly or they hide.', 'open', 'move'],
   answer: ['Guide him in: show your hand to his lamps.', 'Guide him in: click the lamps he blinks.', 'throw', 'left click'],
-  choose: ['Osei wants your light: keep your hand on one.', 'Osei wants your light: click one lamp.', 'rest', 'left click'],
+  choose: ['Who gets your light? Hold your hand on one.', 'Who gets your light? Click one lamp.', 'rest', 'left click'],
+  // the label on each of the two answers
+  pick: ['Hold your hand here.', 'Click here.', 'rest', 'left click'],
   turbine: ['Start the turbine: show each blade your hand.', 'Start the turbine: click each passing blade.', 'throw', 'left click'],
   sleeper: ['Hold your hand on a sleeper to warm them.', 'Click on a sleeper to warm them.', 'rest', 'left click'],
   stay: ['Lower your hand to stay, raise it to go.', 'Wait to stay with Lio, or click to go.', 'throw', 'left click'],
@@ -97,6 +99,40 @@ export function picture(act, camera) {
   const cap = key ? `<rect x="${at}" y="${y}" width="${wide}" height="${high}" rx="5" fill="#ffb765" stroke="none"/><text x="${at + wide / 2}" y="${y + high / 2 + 6}" text-anchor="middle" font-size="${key === 'E' ? 20 : 14}" font-weight="700" fill="#111319" stroke="none">${key}</text>` : ''
   const from = has('click') || has('move') ? -8 : 0, to = key ? at + wide + 2 : has('move') ? 52 : 44
   return `<svg viewBox="${from} -7 ${to - from} 70" aria-hidden="true" fill="none" stroke="#f4efe3" stroke-width="2.4" stroke-linecap="round">${left}${rays}${cap}</svg>`
+}
+
+/** Nobody is trapped: seconds on one asked step before the game says how to help, and before it does the step
+ *  itself. Held by the camera check (camera-check.js) and the first night (campaign.js). */
+export const HELP_AT = 12, GO_AT = 25
+export const HELP_DARK = 'Turn on a lamp near you, or use the mouse.'
+export const HELP_LIT = 'Lift your hand up, or use the mouse.'
+
+/** The page as a lamp on the player's face while a step is not working, and the pointer shown again while the
+ *  mouse is being used beside the camera. Does nothing without a page (tests). */
+export function createHelpLamp(doc = globalThis.document) {
+  if (!doc) return { show() {}, mouse() {}, dispose() {} }
+  const sheet = doc.createElement('style')
+  // under the night's words, which move in to sit inside it (as camera-light.js's softer frame does)
+  sheet.textContent = `#help-lamp{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity 1s;box-shadow:inset 0 0 6vmin 15vmin #fff3e0,inset 0 0 12vmin 21vmin rgb(255 228 196 / .55)}
+body.help-lamp #help-lamp{opacity:1}
+body.help-lamp :is(#goal,#score-note){margin:19vmin 0 0 19vmin;background:rgb(4 6 11 / .86);padding-top:.4em;padding-bottom:.4em;padding-right:.8em}
+body.help-lamp #captions{bottom:calc(19vmin + 2vh)}
+body.help-lamp #cam-mirror{margin:0 0 19vmin 19vmin}
+body.mouse-beside #reticle[hidden]{display:block}`
+  const frame = doc.createElement('div')
+  frame.id = 'help-lamp'
+  frame.setAttribute('aria-hidden', 'true')
+  doc.head.append(sheet)
+  doc.body.append(frame)
+  return {
+    show(on) { doc.body.classList.toggle('help-lamp', on) },
+    mouse(on) { doc.body.classList.toggle('mouse-beside', on) },
+    dispose() {
+      doc.body.classList.remove('help-lamp', 'mouse-beside')
+      frame.remove()
+      sheet.remove()
+    }
+  }
 }
 
 const AFTER = 900 // a problem has to last this long before it is worth a word

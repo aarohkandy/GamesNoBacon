@@ -87,7 +87,9 @@ dialog.campaign::backdrop { background: #05090de0 }
 .tomorrow-view { position: relative; width: min(100%, 72vh) }
 .tomorrow img { display: block; box-sizing: border-box; border: 5px solid #e8ddc0; box-shadow: 0 3px 12px #000a; background: #0b141b }
 .tomorrow img.street { width: 100%; aspect-ratio: 16 / 9; object-fit: cover }
-.tomorrow img.boy { position: absolute; right: 8px; bottom: 8px; width: 32%; aspect-ratio: 16 / 9; object-fit: cover }
+.tomorrow img.boy { position: absolute; right: 8px; bottom: 8px; width: 28%; aspect-ratio: 1; object-fit: cover }
+/* The boy's sentence takes a line of its own: a little off the picture keeps the page on one screen. */
+@media (max-height: 800px) { .tomorrow:has(span) .tomorrow-view { width: min(100%, 62vh) } }
 .tomorrow strong { font: 800 clamp(1.8rem, 5vh, 3.4rem)/1.04 var(--display); text-transform: uppercase; text-wrap: balance }
 .tomorrow span { font: 800 clamp(1.1rem, 2.6vh, 1.8rem)/1.15 var(--display); text-transform: uppercase; letter-spacing: .04em; color: #e9c778; text-wrap: balance }
 .debrief-under { display: grid; gap: 2px; text-align: center; font-size: var(--small) }

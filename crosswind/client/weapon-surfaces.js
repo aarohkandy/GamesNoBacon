@@ -258,3 +258,18 @@ export function dressPistol(model, size) {
     o.material = pistolMaterial(o.material)
   })
 }
+/** Ends the dressed pistol's grip and magazine at height `floor`, inside the fists: below them the
+ * back strap hung toward the eye like a stick. Returns a switch back to the whole gun, for when the
+ * magazine is out or the gun lies on the stones. The grips are solved on the whole gun. */
+export function endGrip(model, floor) {
+  const parts = []
+  model.traverse(o => {
+    if (!o.isMesh || !o.userData.dressed) return
+    const whole = o.geometry, short = whole.clone(), p = short.getAttribute('position')
+    // the back strap, nearest the eye, ends higher than the trigger guard ahead of it
+    for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), p.getZ(i) > .1 ? floor : -.072))
+    parts.push([o, short, whole])
+    o.geometry = short
+  })
+  return full => { for (const [o, short, whole] of parts) o.geometry = full ? whole : short }
+}

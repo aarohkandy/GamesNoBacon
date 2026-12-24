@@ -9,3 +9,8 @@ export function picture(act: string, camera: boolean): string
 export const DARK: string
 export function missing(act: string, state?: { seen?: boolean; both?: boolean; open?: boolean; dark?: boolean }): string
 export const OPEN: string
+export const HELP_AT: number
+export const GO_AT: number
+export const HELP_DARK: string
+export const HELP_LIT: string
+export function createHelpLamp(doc?: Document): { show(on: boolean): void; mouse(on: boolean): void; dispose(): void }

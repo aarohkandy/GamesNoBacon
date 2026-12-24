@@ -5,7 +5,6 @@ import { keyName } from './input.js'
 
 const kbd = action => '<kbd>' + keyName(action) + '</kbd>'
 const STEPS = [
-  { id: 'buy', text: () => 'Press ' + kbd('stores') + ' and buy the armour waistcoat.' },
   { id: 'stop', text: 'Stop walking before you shoot.' },
   { id: 'head', text: 'Aim for the cap: a head hit does far more harm than a body hit.' },
   { id: 'pull', text: 'The gun climbs. Pull the mouse down as you fire.' },
@@ -22,8 +21,6 @@ export function createTutorial() {
   function done(id, state, me) {
     const mine = state.events.filter(e => e.type === 'shot' && e.id === me.id)
     switch (id) {
-      // Passing up the purchase is allowed; the plate does not follow you into the street.
-      case 'buy': return me.armor > 0 || !!me.primary || state.phase !== 'buy'
       case 'stop': return mine.length > 0 && Math.hypot(me.vx, me.vz) < .6
       case 'head': return mine.some(e => e.head && e.hit)
       case 'pull':
@@ -56,7 +53,7 @@ export function createTutorial() {
     // Never hold the rest of the lesson hostage to one head shot or one spray.
     const stuck = ['head', 'pull', 'wire', 'guard'].includes(current.id) && seen.size > 2
     const between = current.id === 'tram' || current.id === 'stay'
-    const acting = current.id === 'buy' || (me.alive && state.phase === 'live') || between
+    const acting = (me.alive && state.phase === 'live') || between
     if (stuck || ((acting || ['wire', 'guard'].includes(current.id)) && done(current.id, state, me))) {
       burst = since = null
       seen = new Set()
