@@ -278,12 +278,10 @@ async function journey(page) {
   await capture(page, '13-decision');
   await choose(page, 'palm');
   await drainDialogue(page, 'pump-palm');
-  // the ending's picture stands alone: nothing of the night is written on it until it is asked for
-  await page.locator('.reveal-ending').waitFor({state:'attached'});
-  assert.equal(await page.locator('.finale').isVisible(),false);
+  await expectText(page.locator('.finale h1'), /^A print in brass$/, 'first ending did not complete');
+  assert.equal(await page.locator('.ending-progress').isVisible(),false);
   await capture(page, '14-first-light');
   await page.keyboard.press('Space');
-  await expectText(page.locator('.finale h1'), /^A print in brass$/, 'first ending did not complete');
   await expectText(page.locator('.ending-progress'), /01\s*\/\s*81 endings/);
   const chartFocus = page.locator('.finale [data-do="chart"]:focus');
   const deliveryFocus = page.locator('.finale [data-do="after"]:focus');
@@ -345,8 +343,8 @@ async function journey(page) {
   await drainDialogue(page, 'pump-pilot');
   await choose(page, 'mark');
   await drainDialogue(page, 'pump-mark');
-  await page.locator('.reveal-ending').click();
   await expectText(page.locator('.finale h1'), /^Lost property$/, 'second ending did not complete');
+  await page.locator('.reveal-ending').click();
   await expectText(page.locator('.ending-progress'), /02\s*\/\s*81 endings/);
 
   const finalSave = await page.evaluate(() => JSON.parse(localStorage.getItem('afterlight.game.v1')));

@@ -225,6 +225,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // One dark window comes on in front of you, with a flicker, and somebody comes to it. Finding it takes a few
   // frames (seek); the words come with it, and bring a small window of their own where you have none to read.
   function wake(text = '') {
+    // No reward words in the first place: nobody there knows yet why a window matters.
+    if (!index) text = ''
     if (!theatre()) return void (text && note(text, true))
     seek = { text, look: wakeWindow(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, pose.pitch) }
   }
@@ -453,15 +455,17 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       goal = null
       phase = 'intro'
       pose.yaw = heading(body, QUAY)
+      // Why you are here, before anything else can bury it. (With hands, "lift your hands" comes first.)
+      const why = iri('We have to light the great lamp before the ferry comes in.')
+      if (!camera) say(why)
       intro = createIntro({ crew, say, warm: !camera })
-      // Why you are here, before anything else can bury it.
-      say(iri('We have to light the great lamp before the ferry comes in.'))
+      if (camera) say(why)
     } else walk(stopsOf(place)[0])
     return true
   }
 
   function lesson(dt, events, light) {
-    const s = intro.update(dt, { events, light, pose, alive: count(crew.alive()) })
+    const s = intro.update(dt, { events, light, pose, alive: count(crew.alive()), talking: talking() })
     // The man with the lamp: you stop, turn to him, and nothing is asked until he is in front of you.
     const by = s.beat === 'lamp' ? (crew.members?.() || []).find(m => m.kind === 'thrower' && m.state !== 'stopped') : null
     if (s.at !== goal) {
@@ -910,7 +914,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       to.y -= .1
       c.falling.position.lerp(to, Math.min(1, dt * 4))
     }
-    if (clock > 2 && !c.told) {
+    if (clock > .4 && !c.told) {
       c.told = true
       // His question: relay-club's `end` in places.js, said here and nowhere else.
       say(place.end)
@@ -919,7 +923,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       // The lamp under your aim brightens, so you know what a throw would do before you make it.
       c.over = c.told ? [light.right, light.left].map(h => h?.present && h.aim ? answerAt(h.aim) : null).find(Boolean) || null : null
       for (const [key, l] of [['give', c.his], ['pass', c.boat]]) {
-        if (l.glass) l.glass.emissiveIntensity = c.over === key ? 1.2 : .08 + .06 * Math.sin(clock * 3)
+        // Both burn low from the start, so that one can be seen to go out.
+        if (l.glass) l.glass.emissiveIntensity = c.over === key ? 1.7 : .7 + .15 * Math.sin(clock * 3)
       }
       if (c.told && !talking()) c.waited += dt
       c.armed ||= clock > READY && clock - (c.shot || 0) > .9
@@ -950,15 +955,17 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       startFinale(place.id, sound)
       const lit = c.chosen === 'give' ? c.his : c.boat, dark = lit === c.his ? c.boat : c.his
       lit.lamp.children[3].visible = true
-      if (lit.glass) lit.glass.emissiveIntensity = 3
-      if (dark.glass) dark.glass.emissiveIntensity = .03
+      // (the other goes out: its glass is its own copy, so it may be blacked)
+      if (dark.glass) dark.glass.emissiveIntensity = 0, dark.glass.color?.multiplyScalar(.15)
+      c.lit = lit
       flash.caught?.({ x: lit.x, y: 1.1, z: lit.z })
       sound.ting?.(1)
       if (beacon) {
         beacon.position.set(lit.x + (body.x - lit.x) * .15, 1.25, lit.z + (body.z - lit.z) * .15)
-        beacon.intensity = 6
       }
       if (c.chosen === 'give') keep('osei')
+      hush(place.end)
+      hush(OSEI.wait)
       say(OSEI[c.chosen])
       const more = choiceLines(place.id)?.[c.chosen]
       if (more) say(more)
@@ -976,26 +983,28 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
           if (c.falling) c.falling.visible = false
         }
       }
-      return
     }
+    // The chosen lantern flares and settles.
+    const flare = Math.exp((c.asked - clock) * 2)
+    if (c.lit.glass) c.lit.glass.emissiveIntensity = 3 + 5 * flare
+    if (beacon) beacon.intensity = 6 + 14 * flare
     // The count waits until he has finished speaking.
     if (clock - c.asked > 4.5 && (!talking() || clock - c.asked > 20)) finish()
   }
 
-  // What the screen shows over the choice (ui.js): the question, and a card over each lamp, as the eye sees it.
+  // What the screen shows over the choice (ui.js): how to answer, and a name over each lamp, as the eye sees it.
+  // Both names stand from the first moment.
   function choiceView() {
     const c = choosing
-    if (!c?.told || c.chosen && clock - c.asked > 3.5) return null
-    const sign = (key, l, title, text) => ({
-      title, text, on: c.chosen === key || c.over === key, off: !!c.chosen && c.chosen !== key,
+    if (!c || c.chosen && clock - c.asked > 3.5) return null
+    const byHand = camera && !(time - mouseAt < 10)
+    const sign = (key, l, title) => ({
+      title, on: c.chosen === key || c.over === key, off: !!c.chosen && c.chosen !== key,
       yaw: angle(seen.yaw - heading(seen, l)), pitch: Math.atan2(1.98 - seen.y, dist(seen, l)) - seen.pitch
     })
     return {
-      question: c.chosen ? '' : words('choose', camera), camera,
-      signs: [
-        sign('give', c.his, 'The children', 'His lamp. Sixty children get light tonight.'),
-        sign('pass', c.boat, 'The ferry', 'The boat\u2019s lamp. The children wait for dawn.')
-      ]
+      question: c.chosen ? '' : words('choose', byHand),
+      signs: [sign('give', c.his, 'The children'), sign('pass', c.boat, 'The ferry')]
     }
   }
 

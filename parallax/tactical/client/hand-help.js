@@ -31,9 +31,7 @@ export const ACTS = {
   keep: ['Keep your hand there, they are coming.', 'Keep holding the button, they are coming.', 'rest', 'left'],
   slowly: ['Move your hand slowly or they hide.', 'Move the mouse slowly or they hide.', 'open', 'move'],
   answer: ['Guide him in: show your hand to his lamps.', 'Guide him in: click the lamps he blinks.', 'throw', 'left click'],
-  choose: ['Who gets your light? Hold your hand on one.', 'Who gets your light? Click one lamp.', 'rest', 'left click'],
-  // the label on each of the two answers
-  pick: ['Hold your hand here.', 'Click here.', 'rest', 'left click'],
+  choose: ['Hold your palm at one.', 'Click on one.', 'rest', 'left click'],
   turbine: ['Start the turbine: show each blade your hand.', 'Start the turbine: click each passing blade.', 'throw', 'left click'],
   sleeper: ['Hold your hand on a sleeper to warm them.', 'Click on a sleeper to warm them.', 'rest', 'left click'],
   stay: ['Lower your hand to stay, raise it to go.', 'Wait to stay with Lio, or click to go.', 'throw', 'left click'],

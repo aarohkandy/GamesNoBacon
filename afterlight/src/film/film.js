@@ -336,6 +336,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const mirrorKind = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType});
   warmer.layers.set(30); // only what warmDraw names is drawn; a layer, unlike visible, is not passed on to children
   async function warmDraw(set) {
+    let spare = 2500;
     if (software) return;
     // the lens makes its own targets and passes at its first draw: an empty one, while there is no picture
     if (!current) { // the depth of field passes too, or the first close shot builds them
@@ -379,7 +380,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       renderer.setRenderTarget(before);
       if (set.data.lean) lamps(set);
-      await settled(renderer);
+      // all the waiting for the graphics card shares one budget a place, so no slow machine stands a minute under its card
+      const asked = performance.now();
+      await (spare > 0 ? settled(renderer, spare) : nextFrame());
+      spare -= performance.now() - asked;
       const took = performance.now() - began, [quick, slow] = behind ? keepers ? [50, 100] : [24, 40] : [18, 22];
       size = took < quick ? size * 2 : took > slow ? Math.max(1, size >> 1) : size;
       await stepAside(set.name);

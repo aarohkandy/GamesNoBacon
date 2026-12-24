@@ -374,11 +374,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   mark.id = 'mark'
   mark.hidden = true
   byId('story').append(mark)
-  // Over the subtitle, in the same stack: where the eye already is, and never on top of a line.
-  byId('captions').prepend(scoreNote)
+  // Top right (ui.css): clear of your hands, the subtitle, the goal line and whoever is in front of you.
+  // Before the pause list, so that covers it.
+  byId('story').insertBefore(scoreNote, byId('story-pause'))
   // The choice (campaign.js `choice`): the question, and a card over each thing that answers it.
   const choiceBox = element('div', ''), choiceAsk = element('p', '')
-  const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', ''), element('span', ''), element('em', '')); return card })
+  const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', '')); return card })
   const choiceHead = element('header', '')
   choiceBox.id = 'choice'
   choiceBox.hidden = true
@@ -393,23 +394,28 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     choiceAsk.textContent = choice.question
     // The same lens as the pointer (mouse-light.js): 72 degrees tall.
     const half = Math.tan(36 * Math.PI / 180), wide = half * innerWidth / innerHeight
-    choice.signs.forEach((sign, i) => {
+    const at = choice.signs.map((sign, i) => {
       const card = choiceSigns[i]
-      const [title, text, how] = card.children
-      title.textContent = sign.title
-      text.textContent = sign.text
-      // the drawn mouse or hand on each answer, so both read as things to choose
-      if (how.dataset.camera !== String(choice.camera)) {
-        how.dataset.camera = String(choice.camera)
-        how.innerHTML = picture('pick', choice.camera) + `<i>${words('pick', choice.camera)}</i>`
-      }
+      card.firstElementChild.textContent = sign.title
       card.className = sign.on ? 'on' : sign.off ? 'off' : ''
-      card.style.left = 50 + 50 * Math.tan(sign.yaw) / wide + '%'
-      card.style.top = 50 - 50 * Math.tan(sign.pitch) / Math.cos(sign.yaw) / half + '%'
+      // Kept inside the frame while the view is still turning, under the line at the top.
+      const half_ = card.offsetWidth / 2
+      const x = Math.abs(sign.yaw) < 1.3 ? (1 + Math.tan(sign.yaw) / wide) * innerWidth / 2 : sign.yaw * innerWidth
+      const y = (1 - Math.tan(sign.pitch) / Math.cos(sign.yaw) / half) * innerHeight / 2
+      const top = choiceHead.offsetTop + choiceHead.offsetHeight + card.offsetHeight + 12
+      card.style.top = Math.max(top, Math.min(innerHeight * .7, y)) + 'px'
+      return { card, half: half_, x: Math.max(half_ + 16, Math.min(innerWidth - half_ - 16, x)) }
     })
+    // and never one over the other
+    const [a, b] = at[0].x <= at[1].x ? at : [at[1], at[0]], room = a.half + b.half + 24
+    if (b.x - a.x < room) {
+      a.x = Math.max(a.half + 16, Math.min(innerWidth - b.half - 16 - room, (a.x + b.x - room) / 2))
+      b.x = a.x + room
+    }
+    for (const sign of at) sign.card.style.left = sign.x + 'px'
   }
   let noteLeft = 0, shownLine = ''
-  // It comes with its window, above whatever is being said. `pane`: no window is in view, so it draws one.
+  // It comes with its window, up in the corner. `pane`: no window is in view, so it draws one.
   // An empty text takes it down: a reward never follows you into another place.
   function note(text, pane = false) {
     scoreNote.textContent = text

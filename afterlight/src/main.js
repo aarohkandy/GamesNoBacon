@@ -70,7 +70,7 @@ let view = 'title', panel = '', lastPanel = '', cleanup = null, interaction = nu
 let audioReady = false, hideWarning = 0, eventTimer = 0;
 let frame = 0, reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
-let auto = false, nextLine = 0, renderCount = 0;
+let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 // playing inside the picture: the thing being done, and how long since the player last did anything
 let act = null, acted = 0, actTimer = 0, playing = false;
 let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
@@ -121,8 +121,6 @@ const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'
 let facing = false, behind = null;
 film.card = until => {
   if (facing) return behind = until();
-  // the ending's picture follows black: no hour and place announce it, should it still have to be built
-  if (view === 'end') return until();
   const history = game.history;
   if (!history.length) forgetRadio();
   const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;
@@ -198,6 +196,7 @@ function changeScene(mood, spec) {
 }
 function screenMode(mode) { view = mode; app.dataset.view = mode; }
 function clearView() {
+  clearTimeout(endTimer);
   clearTimeout(committing);
   clearTimeout(weighTimer);
   committing = 0;
@@ -541,11 +540,13 @@ function take(choiceId) {
 function advance() {
   if (suspended() || covered() || view !== 'line' || busy()) return;
   const previousChapter = game.node.chapter;
+  const firstEnding = game.node.ending && game.line + 1 === game.node.lines.length &&
+    !game.endings.includes(game.node.id);
   game.advance();
   if (atChoices() && isLinear() && !night.due(game.line)) { take(game.choices[0].id); return; }
   sound.cue('advance');
   save();
-  render(previousChapter !== game.node.chapter,game.ended);
+  render(previousChapter !== game.node.chapter,firstEnding,game.ended);
 }
 function textFor(line) { return dynamic(line[1],game.state); }
 function artFor(line) { return dynamic(line?.[2] || game.node.art,game.state); }
@@ -671,32 +672,46 @@ function decision(art) {
   // clear of the people: odd numbers to their left, even to their right
   layoutChoices(screen.querySelector('.dilemma'), film);
 }
-// the hour, the list and the chart come only when asked for: until then the ending's picture is alone
 function revealEnding(focus = false) {
+  clearTimeout(endTimer);
   const intro = screen.querySelector('.reveal-ending');
   if (!intro || suspended()) return;
-  const finale = /** @type {HTMLElement} */ (screen.querySelector('.finale'));
+  const finale = screen.querySelector('.finale');
+  const before = finale.getBoundingClientRect().top;
   const keyboard = focus || intro === document.activeElement;
   intro.remove();
-  finale.hidden = false;
-  if (keyboard) finale.querySelector('button').focus({preventScroll:true});
+  finale.classList.remove('first-light');
+  const content = /** @type {HTMLElement} */ (finale.querySelector('.ending-details'));
+  content.hidden = false;
+  if (!reduced()) {
+    const offset = before - finale.getBoundingClientRect().top;
+    finale.animate([{translate:'0 ' + offset + 'px'},{translate:'0 0'}],{duration:450,easing:'ease-out'});
+  }
+  if (keyboard) content.querySelector('button').focus({preventScroll:true});
 }
-function summary() {
+function scheduleEnding() {
+  clearTimeout(endTimer);
+  if (!suspended() && !reduced() && screen.querySelector('.reveal-ending')) {
+    endTimer = window.setTimeout(revealEnding,6500);
+  }
+}
+function summary(firstEnding) {
   const {node} = game;
   const last = game.history.at(-2);
   const choice = byId.get(last.id).choices.find(c => c.id === last.choice);
   const route = game.history.find(entry => entry.id.endsWith('-entry'));
   const routeLabel = route ? byId.get(route.id).place : node.place;
-  screen.innerHTML = `<button class="reveal-ending" data-do="reveal" aria-label="Continue to ending controls"><span class="next">Continue ${icon('chevron')}</span></button>
-    <section class="finale" hidden>
+  screen.innerHTML = `${firstEnding ? '<button class="reveal-ending" data-do="reveal" aria-label="Continue to ending controls"><span class="next">Continue ' + icon('chevron') + '</span></button>' : ''}
+    <section class="finale${firstEnding ? ' first-light' : ''}">
     <div class="eyebrow">${routeLabel} &nbsp; · &nbsp; ${node.time}</div>
     <h1>${node.title}</h1>
     <div class="rule"><i></i></div><p>${dynamic(summaries[node.id],game.state)}</p>
-    <div class="ending-details">
+    <div class="ending-details" ${firstEnding ? 'hidden' : ''}>
     <div class="ending-progress">${num(game.endings.length)} / ${endings.length} endings &nbsp; · &nbsp; ${choice.label}</div>
     <nav aria-label="Story complete">${menuItem('chart','Explore story chart')}${menuItem('after','Read the last delivery')}${menuItem('retry','Revisit last decision')}${menuItem('home','Main menu')}</nav>
     ${game.history.some(e => e.id === 'truth') ? '<button class="text-link knock" data-do="knock"><kbd>K</kbd> Knock</button>' : ''}
     </div></section>`;
+  scheduleEnding();
 }
 // Knock back: three from the player, then 2.5 s of rain. Whether anyone answers is never said.
 function knock() {
@@ -788,28 +803,6 @@ function mourn(done, failed) {
     if (token === renderCount) failed();
   });
 }
-// Three seconds of nothing between the last of the story and the ending's picture. A paused game holds it.
-function quiet(done) {
-  // a skipped "what you kept" still has its next face waiting: it would take the picture back
-  clearTimeout(keptTimer);
-  voice.stop();
-  // a place still being built stands behind its card: black() would drop that picture and leave the card up
-  if (!app.querySelector('.clock-card')) film.black();
-  app.dataset.film = 'black';
-  screenMode('kept');
-  header();
-  /** @type {HTMLElement} */ (hud.querySelector('.where')).hidden = true; // and no hour in the corner
-  auto = false;
-  sound.music(false);
-  screen.replaceChildren();
-  syncPause();
-  let left = 3;
-  const tick = () => {
-    if (!suspended()) left -= .25;
-    if (left <= 0) done(); else keptTimer = window.setTimeout(tick,250);
-  };
-  keptTimer = window.setTimeout(tick,250);
-}
 // A piece of the night has the screen; the story goes on when it is done.
 function nightPiece(piece, line, done, choice) {
   clearView();
@@ -823,7 +816,7 @@ function nightPiece(piece, line, done, choice) {
   interaction = night.start(piece, {line, choice, done});
   syncPause();
 }
-function render(cut = false,kept = false) {
+function render(cut = false,firstEnding = false,kept = false) {
   clearView();
   const {node, line} = game;
   const art = game.ended ? node.epilogue :
@@ -837,7 +830,7 @@ function render(cut = false,kept = false) {
   if (piece) {
     nightPiece(piece, at, () => {
       if (atChoices() && isLinear() && !night.due(game.line)) take(game.choices[0].id);
-      else render(cut,kept);
+      else render(cut,firstEnding,kept);
     });
     return;
   }
@@ -853,8 +846,7 @@ function render(cut = false,kept = false) {
   }
   if (game.ended && kept && film.ok) {
     const shots = montage(game.history,nodes);
-    const end = () => quiet(() => render(cut));
-    const after = () => { mourn(end,end); syncPause(); };
+    const after = () => { mourn(() => render(cut),() => render(cut,firstEnding)); syncPause(); };
     if (shots.length) remember(shots,after); else after();
     syncPause();
     return;
@@ -867,7 +859,7 @@ function render(cut = false,kept = false) {
     insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : view === 'lantern' ? 'lamp' : undefined});
   if (cut && node.cue && !line) sound.cue(node.cue);
   film.prepare?.(node.choices.map(c => byId.get(c.to)).filter(Boolean));
-  if (view === 'end') { echo.classList.remove('visible'); summary(); syncPause(); sound.cue('end'); return; }
+  if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
     // no line starts before its set is on screen: subtitle, voice and auto-play wait together
@@ -957,6 +949,7 @@ function startClock(seconds) {
 }
 function syncPause() {
   const paused = suspended();
+  scheduleEnding();
   if (document.hidden) replayAudio.stop();
   voice.setPaused(paused);
   interaction?.setPaused(paused);

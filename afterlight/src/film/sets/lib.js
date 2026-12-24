@@ -1009,7 +1009,7 @@ async function pipelines(renderer, scene, at) {
     if (o.isLight) { if (o.layers.mask & 1) { o.layers.enable(30); lamps.push(o); } }
     else if (o.isMesh || o.isPoints || o.isLine || o.isSprite) meshes.push(o);
   });
-  let size = 1;
+  let size = 1, spare = 2500; // the wait for the card has one budget a set, as in warmDraw (film.js)
   for (let i = 0; i < meshes.length && !gl.isContextLost();) {
     const began = performance.now(), group = meshes.slice(i, i += size), culled = group.map(o => o.frustumCulled);
     const before = renderer.getRenderTarget();
@@ -1019,7 +1019,9 @@ async function pipelines(renderer, scene, at) {
     renderer.render(scene, camera);
     renderer.setRenderTarget(before);
     group.forEach((o, k) => { o.layers.disable(30); o.frustumCulled = culled[k]; });
-    await settled(renderer);
+    const asked = performance.now();
+    await (spare > 0 ? settled(renderer, spare) : frame());
+    spare -= performance.now() - asked;
     const took = performance.now() - began;
     size = took < 24 ? size * 2 : took > 40 ? Math.max(1, size >> 1) : size;
   }

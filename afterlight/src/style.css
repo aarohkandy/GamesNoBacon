@@ -81,10 +81,9 @@ nav:not(:has(.menu-item:is(:hover,:focus-visible))) .menu-item:first-child .sele
 .reveal-ending {position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 .reveal-ending:focus-visible {outline:none}
 .reveal-ending:focus-visible .next {outline:2px solid var(--gold);outline-offset:6px}
-/* until it is asked for, nothing lies on the ending's picture; the way on comes up after it has stood */
-#game[data-view=end]:has(.reveal-ending) #shade {opacity:0}
-.reveal-ending .next {opacity:.55;animation:fade-in 1s 4s both}
-.finale {animation:fade-in .38s ease-out}
+.finale.first-light {pointer-events:none}
+.ending-details {animation:fade-in .52s ease-out both}
+.finale:not(.first-light) {animation:fade-in .38s ease-out}
 .ending-progress {margin:3vh 0 3vh;line-height:1.6;letter-spacing:.09em}
 .finale .menu-item {font-size:clamp(16px,1.35vw,25px);min-height:5.7vh}
 

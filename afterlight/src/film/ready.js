@@ -12,13 +12,13 @@ export const nextFrame = () => new Promise(done => { if (!globalThis.requestAnim
 
 /** Waits, without stopping the page, until the card has done all it was given. A first draw builds its pipeline there,
     and more handed over before that is done piles up into seconds in which nothing on screen moves. */
-export async function settled(renderer) {
+export async function settled(renderer, most = 10000) {
   const gl = renderer.getContext(), sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!sync) return;
   gl.flush();
   const since = performance.now();
   do await nextFrame();
-  while (!gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - since < 10000);
+  while (!gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - since < most);
   gl.deleteSync(sync);
 }
 

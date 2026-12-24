@@ -28,6 +28,9 @@ const pia = text => ({ who: 'Pia', text })
 // hold: seconds to enjoy having done it.
 export const BEATS = Object.freeze([
   { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 0, need: 'raise', hold: 0 },
+  // Before the first of them: who they are and why light stops them. Nobody comes until it has been said
+  // (quiet: the most seconds to wait for that).
+  { id: 'who', line: iri('Our neighbours are out taking lamps, and in this dark your light dazzles them.'), min: 1, quiet: 16 },
   { id: 'prybars', line: iri("Crowbars. Don't hurt them. Just make them look away."), min: 3, need: 'open',
     // The first one stands 5 m off against the lit sheets, turned to you, until he would have got there anyway.
     spawn: [['prybar', -3.4, 20.96, { stand: 2.7 }], ['prybar', -.6, 17.6]] },
@@ -116,7 +119,7 @@ export function createIntro({ crew, say, warm = false }) {
     return !!ready
   }
 
-  enter(warm ? BEATS.findIndex(b => b.id === 'prybars') : 0)
+  enter(warm ? BEATS.findIndex(b => b.id === 'who') : 0)
   return {
     get beat() { return BEATS[i]?.id },
     receiver: (aim, pose) => BEATS[i]?.id === 'pia' && towardPia(aim, pose, 15),
@@ -136,7 +139,7 @@ export function createIntro({ crew, say, warm = false }) {
         if (beat.need && hit) did.add(beat.id)
         // Once done, a beat with a need holds only a breath, not its whole minimum.
         if (hit) spoke += dt
-        if (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8))) {
+        if (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8)) && !(ctx.talking && time < beat.quiet)) {
           if (beat.id === 'prybars' || beat.id === 'lamp') (crew.calm || crew.reset).call(crew)
           enter(i + 1, ctx.pose)
           beat = BEATS[i]

@@ -20,7 +20,7 @@ export const outfits = {
 
 // The one dyed cloth of each side. The settings screen may swap the pair: only these two uniforms
 // change, so nothing is rebuilt and no shader is made.
-const DYES = { usual: { strikers: 0xd8190f, company: 0x3f9c94 }, other: { strikers: 0xe2b21c, company: 0x7a5cc0 } }
+const DYES = { usual: { strikers: 0xa3150e, company: 0x3f9c94 }, other: { strikers: 0xe2b21c, company: 0x7a5cc0 } }
 const sideDye = { strikers: { value: new THREE.Color() }, company: { value: new THREE.Color() } }
 function dyeSides(pair) {
   for (const side of Object.keys(sideDye)) sideDye[side].value.set((DYES[pair] ?? DYES.usual)[side])
@@ -647,7 +647,8 @@ function flatCap(head, colour, bind, slouch) {
 }
 
 const PALE = 0xd8cfae, BRASS = 0xd9a843
-// Dye stands out further than work cloth: dyed pieces are drawn this much brighter.
+// The Company's dye stands out further than work cloth: its pieces are drawn this much brighter.
+// The strikers' deep red is not: brighter than 1 it clips flat and turns pink.
 const bright = () => 1.55
 const dyedStrikers = () => [0, -2, 0], dyedCompany = () => [0, -3, 0]
 // Where the band lies: the cap cut level, the cut's reach taken bearing by bearing.
@@ -1009,7 +1010,7 @@ function build(person, name, bones) {
         let bound = under.get(height)
         if (!bound) under.set(height, bound = nearest(skin(middle, height, 1)))
         return bound
-      }, dyed && bright, dyed))
+      }, undefined, dyed))
     }
     strap(-1, leather)
   } else {
@@ -1042,7 +1043,7 @@ function build(person, name, bones) {
     }
     ring.push(V(neck.x + x * (r + 0.018), y, neck.z + z * (r + 0.018)))
   }
-  const red = (g, bind = nearest) => kit.push(piece(g, 0xffffff, bind, bright, dyedStrikers))
+  const red = (g, bind = nearest) => kit.push(piece(g, 0xffffff, bind, undefined, dyedStrikers))
   red(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 40, 0.036, 7, true))
   // its two ends down his chest to the belt,
   for (const side of [-1, 1]) {
@@ -1055,8 +1056,8 @@ function build(person, name, bones) {
   }
   // and its corner spread over his shoulders and down his back.
   const corner = Array.from({ length: 9 }, (_, k) => {
-    const t = k / 8, y = THREE.MathUtils.lerp(shoulder - 0.035, spine.y - 0.13, t)
-    const half = wide * 0.86 * (1 - t) + 0.012
+    const t = k / 8, y = THREE.MathUtils.lerp(shoulder - 0.035, THREE.MathUtils.lerp(shoulder - 0.035, spine.y - 0.13, 0.67), t)
+    const half = wide * 0.57 * (1 - t) + 0.012
     return Array.from({ length: 9 }, (_, i) => skin(middle + (i / 4 - 1) * half, y, 1).add(V(0, 0, 0.008)))
   })
   red(sheet(corner))

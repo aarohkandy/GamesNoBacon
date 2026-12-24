@@ -66,7 +66,7 @@ export const PLACES = [
       [['line', 11.8, 1.8, 0], ['thrower', 11, 3.5, 1.5], ['visor', 9.3, 1.8, 5]]),
     stop(32, -4, 33.7, 5.8, iri("That's Osei. He isn't swinging. He's only standing there."),
       [['visor', 32, 5.5, 0], ['visor', 30.3, 5.8, 1], ['stripped', 32, 6, 4], ['thrower', 30.3, 5.8, 5]]),
-  ], end: say('Osei', 'I had nine lamps for sixty children. Will you light mine?'), choice: 'osei' },
+  ], end: say('Osei', 'Is your light for my sixty children, or for the ferry?'), choice: 'osei' },
 
   { id: 'turbine', map: 'cape', name: 'Aphelion turbine', card: 'III', spawn: { x: -24, z: 26, yaw: .57 }, stops: [
     stop(-33, 12, -31.3, 2.2, iri('Aphelion. Her turbine fed the great lamp. Listen. Nothing.'),
@@ -164,8 +164,8 @@ for (const place of PLACES) place.way = WAYS[place.id]
 // Relay Club: Osei takes his helmet off. Light his lamp (give) or the boat's (pass).
 export const OSEI = Object.freeze({
   wait: say('Osei', 'Take your time. Which lamp?'),
-  give: say('Osei', "I'll carry it up myself. I won't drop it."),
-  pass: say('Osei', 'Right. Go on, then. Get your boat in.'),
+  give: say('Osei', "Sixty children get light tonight. I won't drop it."),
+  pass: say('Osei', "Then the children wait for dawn. I'll sit with them."),
   epilogue: {
     give: 'The fourth floor stayed lit all night. Sixty children slept.',
     pass: 'The fourth floor waited for dawn. Osei sat with them.',
