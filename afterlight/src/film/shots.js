@@ -222,8 +222,10 @@ function withSpeaker(shots, who, {away, set, cast, line}) {
     too); whatever came before it follows as the reaction. A voice with no picture is left to camera.js. */
 function speakerFirst(shots, who) {
   const k = shots.findIndex(shot => shot.on === who || shot.kind === 'two' && shot.second === who);
-  if (k <= 0) return shots;
-  const out = [shots[k], ...shots.slice(0, k), ...shots.slice(k + 1)];
+  // (the scene's own opening sight stays first: the flood from under, the crane, the dawn)
+  if (k <= 0 || /^(underwater|crane|dawn)$/.test(shots[0].kind)) return shots;
+  // moved to the front; where it was what a look at a thing gives way to, it stays there as well
+  const out = [shots[k], ...shots[k - 1].brief ? shots : shots.filter((_, i) => i !== k)];
   // a short look at a thing still gives way to them again
   if (out.at(-1).brief) out.push({...shots[k], auto:true});
   return out;

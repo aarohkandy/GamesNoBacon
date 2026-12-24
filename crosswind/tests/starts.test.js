@@ -79,7 +79,9 @@ test('no place on any start opens on a wall', () => {
     for (const map of MAPS) for (const turn of [1, 2]) {
       activateMap(map, 0, 0, null, turn)
       for (const side of SIDES) for (const [i, p] of spawns[side].entries()) {
-        assert.ok(sight(p) >= OPEN - .1, `${map} ${STARTS[map][side][turn].name} seat ${i} sees ${sight(p).toFixed(1)} m`)
+        // A start that keeps its own facing may be a room: across it is a view, not a wall.
+        const least = STARTS[map][side][turn].own ? 8 : OPEN - .1
+        assert.ok(sight(p) >= least, `${map} ${STARTS[map][side][turn].name} seat ${i} sees ${sight(p).toFixed(1)} m`)
       }
     }
   } finally {
@@ -111,9 +113,10 @@ test('every way in and every waiting place is open ground, whatever has been don
         activateMap(map, shift, mask, null, turn)
         const { ways } = STARTS[map].a[turn], { posts } = STARTS[map].b[turn]
         for (const site of sites) {
-          assert.equal(ways[site.id].length, 3)
+          // A start may leave the ways in to the bots (starts.js); what it names must be good.
+          if (ways) assert.equal(ways[site.id].length, 3)
           assert.equal(posts[site.id].length, 5)
-          for (const [x, z] of [...ways[site.id].flat(), ...posts[site.id]]) {
+          for (const [x, z] of [...(ways?.[site.id].flat() ?? []), ...posts[site.id]]) {
             assert.ok(clearPath(x, z, x, z, .4), `${map} turn ${turn} ${x},${z} shift ${shift} mask ${mask}`)
           }
           for (const [x, z] of posts[site.id]) assert.ok(Math.hypot(x - site.x, z - site.z) < 15, `${map} ${x},${z} does not hold ${site.id}`)
@@ -166,12 +169,16 @@ test('on a later start a person looks to the night\'s thing where any place sees
         const id = g.landmarks[0]
         if (!lookFor(g.landmarks, team, g.round)) continue
         activateMap(g.map, g.tram?.shift, g.city.mask, null, turn)
+        if (STARTS[g.map][team][turn].own) {
+          assert.ok(spawns[team].some(p => p.x === man.x && p.z === man.z && p.yaw === man.yaw), `${g.map} ${team} turn ${turn}: turned off its own facing`)
+          continue
+        }
         assert.ok(sight(man) >= OPEN - .1, `${g.map} ${team} turn ${turn}: ${id} from ${man.x},${man.z} is a wall`)
         const seen = spawns[team].some(p => sight({ ...p, yaw: bearing(p, id) }) >= OPEN)
         if (seen) { assert.ok(off(man, id) < .01, `${g.map} ${team} turn ${turn}: not turned to ${id}`); turned++ }
       }
     }
-    assert.ok(turned >= 15, `only ${turned} later starts see the thing at all`)
+    assert.ok(turned >= 8, `only ${turned} later starts see the thing at all`)
   } finally {
     activateMap('cape')
   }

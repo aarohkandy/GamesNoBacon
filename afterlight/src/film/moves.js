@@ -88,11 +88,8 @@ export const moves = {
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
   'ferry-promise':{0:WH_OUT(), 1:WH_OUT(), 2:WH_OUT()},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
-  // the trader, just out of the water: close on her face where she stands (-1.3,-1.45), then, as she holds the list
-  // out (she has stepped up to Mara by then, .13,-.24), close again from the stall side
-  'spire-aprons':{
-    0:move(still([-.01, 1.51, -1.27], [-1.2, 1.44, -1.46]), still([-.12, 1.5, -1.29], [-1.2, 1.44, -1.46]), 24, 9),
-    1:move(still([1.27, 1.52, -.37], [.13, 1.38, -.25]), still([1.18, 1.52, -.36], [.13, 1.38, -.25]), 28, 9)},
+  // the trader, just out of the water: close on her face where she stands (-1.3,-1.45); under 40% of the height, so it holds
+  'spire-aprons':{0:move(still([-.01, 1.51, -1.27], [-1.2, 1.44, -1.46]), still([-.05, 1.5, -1.275], [-1.2, 1.44, -1.46]), 31, 9)},
   // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
   stairs:{},
   // the girl, at a child's height; not bare: she speaks, so the face light stays on her

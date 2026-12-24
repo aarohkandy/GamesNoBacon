@@ -1385,7 +1385,8 @@ export function botInput(game, p, dt) {
   }
   if (game.foeTeam && game.device && p.team === 'a') callOut(game, p, b, radio)
   aim(game, p, b, skill, waypoint, u, dt)
-  steer(game, p, b, skill, waypoint, u, urgent)
+  // The seat's stand-in has a job of the night to do: he walks to it, shooting as he goes, as a person would.
+  steer(game, p, b, skill, waypoint, u, urgent || (p.level != null && !!deed?.goal && !deed.soft))
   // Run out of the start, then creep once into contested ground. A radio call is urgent.
   if (!urgent && !sent && !b.focus && !b.called && !game.device && !game.horned && elapsed < (wire(game).creep ?? skill.creep) && advanced(p) > CONTESTED &&
       !following(game, p)) u.walk = true

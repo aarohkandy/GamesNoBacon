@@ -584,7 +584,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
 
   // What you carried stays in frame (state.js): distance, the ledger, the fleet, the ones left behind.
-  function carry(set, water) {
+  function carry(set, water, id) {
     const mara = set.actors.mara;
     for (const [who, dist, turn] of [['sil', carried.silDist, carried.silTurn], ['teo', carried.teoDist, carried.teoDist > 0 ? .7 : 0],
       ['ines', carried.inesDist, carried.inesDist > 0 ? .7 : 0]]) {
@@ -595,7 +595,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }
     set.data.ledger?.(carried.ledger);
     furnish(set, carried); // made with the place (build below); this covers what the state has only now brought in
-    if (set.book) set.book.visible = carried.ledger;
+    if (set.book) set.book.visible = carried.ledger && id !== 'spire-aprons' && id !== 'spire-salt'; // a box at her hip, nothing holds it
     if (set.fleet) { set.fleet.visible = Boolean(carried.boats); set.fleet.position.y = set.name === 'deck' ? 0 : water; } // the deck stays put; the shore sinks
     if (set.waiting) set.waiting.visible = carried.waiting;
   }
@@ -970,7 +970,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const loaded = places.get(name);
           const here = (note?.cast ?? cast).filter(who => loaded.actors[who]);
           place(loaded, here, art);
-          carry(loaded, water);
+          carry(loaded, water, node.id);
           // hands, feelings and looks change on the shot: the notes up to this one
           const staged = note ? {...node, stage:node.stage.slice(0, note.i + 1)} : node;
           const beats = beatsFor(staged, spec.line, spec.choosing);

@@ -380,6 +380,8 @@ function soundOf(ctx) {
 // ---------- the piece ----------
 export function createFlooding({renderer, camera, lens, lamps, carryWicks, software, targets, picture}) {
   let made = null, building = null, run = null, held = 0, where, dawn = null;
+  // added to a set once, however often its build is abandoned: a second sky light would recompile the place
+  const added = new WeakMap(), part = (set, make) => added.get(set) ?? added.set(set, make(set)).get(set);
   const report = {ready:0, worst:0, ended:''};
   const eye = new T.PerspectiveCamera(35, 2.39, .08, 600), p = V(), q = V(), look = V(), knob = V(), tmp = V();
 
@@ -502,7 +504,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     if (made?.tower.set !== towerSet || made.market.set !== marketSet) {
       night();
       made = null;
-      const next = {tower:towerPart(towerSet), market:marketPart(marketSet)};
+      const next = {tower:part(towerSet, towerPart), market:part(marketSet, marketPart)};
       made = next;
       try {
         carryWicks(towerSet);

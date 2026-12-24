@@ -6,8 +6,8 @@ import { makeLantern } from './lamps.js'
 
 // From left to right as you see them, in the order of band-audio.js PARTS. turn: how far round from facing you.
 export const SEATS = [
-  { part: 'trumpet', x: 32.9, z: 3.75, turn: .55, who: 'crew_4', lamp: [-.55, .3] },
-  { part: 'piano', x: 31.88, z: 4.3, turn: -.7, who: 'oda', lamp: [-.68, .2] },
+  { part: 'trumpet', x: 32.22, z: 3.3, turn: .8, who: 'crew_4', lamp: [-.52, .12] },
+  { part: 'piano', x: 31.6, z: 4.5, turn: -.6, who: 'oda', lamp: [-.68, .2] },
   { part: 'drum', x: 30.52, z: 4.3, turn: .15, who: 'teo', lamp: [.72, .35] },
   { part: 'bass', x: 29.62, z: 3.8, turn: .2, who: 'company_3', lamp: [.42, .42] },
 ]
@@ -167,6 +167,7 @@ export function build(T, group, paint) {
   // the trumpet goes where their mouth is, so it is its own group, moved each frame
   function horn(g) {
     const t = new T.Group()
+    t.scale.setScalar(1.3)
     g.add(t)
     add(t, cyl(.014, .5, 8).rotateX(Math.PI / 2), brass, 0, 0, .25)
     add(t, new T.LatheGeometry([[.014, 0], [.02, .08], [.036, .13], [.092, .17]].map(([r, y]) => new T.Vector2(r, y)), 22).rotateX(Math.PI / 2), bell, 0, 0, .46)
@@ -192,6 +193,7 @@ export function build(T, group, paint) {
   const players = SEATS.map((seat, i) => {
     const g = new T.Group()
     const drum = seat.part === 'drum', lift = drum ? RISER : 0
+    g.name = 'musician ' + seat.part
     g.position.set(seat.x, lift, seat.z)
     const face = Math.atan2(EYE.x - seat.x, EYE.z - seat.z) + seat.turn
     g.rotation.y = face
@@ -218,7 +220,7 @@ export function build(T, group, paint) {
     const horned = seat.part === 'trumpet' ? horn(g) : null
     return {
       seat, g, face, glass, wick, paints, lift, lampAt: lamp.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, -.27, 0)),
-      floor: wash(2.3, 2.3, seat.x, .03 + i * .002, seat.z), glow: wash(.95, .95, 0, 0, 0, false, 3), horn: horned,
+      floor: wash(2.3, 2.3, seat.x, .03 + i * .002, seat.z), glow: wash(.5, .5, 0, 0, 0, false, 3), horn: horned,
       body: /** @type {any} */ (null), head: /** @type {any} */ (null), pose: drum ? sit() : upright(), sticks: /** @type {any[]} */ ([]), seen: 0, play: 0,
     }
   })
@@ -232,6 +234,9 @@ export function build(T, group, paint) {
   const inside = wash(3.3, 4.4, 31.15, 1.25, 7.3, false, 2), spill = wash(4.6, 4.2, 31.15, .045, 5.6)
   // four coloured pools going round the yard on the beat
   const pools = PARTY.map((_, i) => wash(2.8, 2.8, 31.6, .05 + i * .003, 2))
+  // the beat's colour thrown on the walls round them: the front behind the dancers, and the house each side
+  const walls = [wash(5.4, 4.4, 31.15, 2.4, 6.5, false, 2), wash(4.2, 4.2, 32.55, 2, 4.4, false, 2), wash(4.2, 4.2, 29.12, 2, 4.4, false, 2)]
+  walls[1].rotation.y = walls[2].rotation.y = Math.PI / 2
 
   let leaves = /** @type {any[]} */ ([]), curtain = /** @type {any} */ (null)
   // (no tape, no tool: these are friends)
@@ -239,9 +244,11 @@ export function build(T, group, paint) {
     if (body.tool) body.group.remove(body.tool)
     body.group.traverse(o => { if (/tape/.test(o.name)) o.visible = false; if (o.isMesh) o.castShadow = false })
   }
-  // A player's own lantern on their face and clothes: their own copy of the cast's materials, lit from inside by
-  // their own colours. (No light is added: a light would rebuild every shader in the street.)
-  const own = body => {
+  // Their own copy of the cast's materials: matte (wet cloth threw hard little squares under the stage lamp), and
+  // for a player lit from inside by their own colours, as their lantern on face and clothes. (No light is added:
+  // a light would rebuild every shader in the street.) No mirror spots on any of them either.
+  const own = (body, glows = true) => {
+    body.group.userData.noSpots = true
     const copies = new Map(), warm = new T.Color(1, .66, .4)
     body.group.traverse(o => {
       if (!o.isMesh) return
@@ -252,9 +259,12 @@ export function build(T, group, paint) {
         m = from.clone()
         m.onBeforeCompile = from.onBeforeCompile
         m.customProgramCacheKey = from.customProgramCacheKey
-        m.emissive.copy(warm).multiply(m.color)
-        m.emissiveMap = m.map
-        m.emissiveIntensity = 0
+        if (m.roughness !== undefined) m.roughness *= 1.7
+        if (glows) {
+          m.emissive.copy(warm).multiply(m.color)
+          m.emissiveMap = m.map
+          m.emissiveIntensity = 0
+        }
         copies.set(from, m)
         return m
       }
@@ -281,6 +291,7 @@ export function build(T, group, paint) {
       if (d.body) continue
       d.body = createBody('stripped', { who: d.who })
       dress(d.body)
+      own(d.body, false)
       root.add(d.body.group)
       d.body.group.position.set(d.x, STEP, d.z)
       d.body.apply({ speed: 0 }, .1)
@@ -309,7 +320,7 @@ export function build(T, group, paint) {
     const dim = .06 + .11 * n + .04 * Math.max(...spot.touch)
     jump.setRGB(...PARTY[Math.floor(beat) % 4])
     lamp.color.copy(own0.colour).lerp(white.copy(jump), wild)
-    lamp.intensity = own0.intensity * (dim * (1 - party) + party * ((.3 + 1.1 * hit) * (1 - still) + (.8 + .12 * hit) * still))
+    lamp.intensity = own0.intensity * (dim * (1 - party) + party * ((.45 + 1.5 * hit) * (1 - still) + (.8 + .12 * hit) * still))
   }
 
   function frame(dt, time, lamp) {
@@ -326,15 +337,15 @@ export function build(T, group, paint) {
       p.seen += (want - p.seen) * Math.min(1, dt * 22)
       p.play += ((on ? 1 : 0) - p.play) * Math.min(1, dt * 6)
       const k = p.seen, hit = 1 + .16 * stroke(beat, 1, 0, 5) * p.play
-      p.glass.emissiveIntensity = (.12 + 4.2 * k * k) * hit
-      p.wick.color.setRGB(9 * k, 5 * k, 1.6 * k)
+      p.glass.emissiveIntensity = (.12 + 1.8 * k * k) * hit
+      p.wick.color.setRGB(3.6 * k, 2 * k, .65 * k)
       // their own light on their face, hands and instrument: there from the start, so you see where to point
       const shine = (on ? .14 + .1 * level : .17 + .2 * touch + .12 * call) * (1 - .55 * party) * hit
       for (const m of p.paints) m.emissiveIntensity = shine
       // warm by lantern; their own colour once all four play, jumping on their beat
       const [r, gr, bl] = PARTY[i], mine = stroke(beat - i, 4, 0, 3) * party, f = k * k * hit
       p.floor.material.color.setRGB(.55 * f * (1 - party) + r * party * (.1 + .7 * mine), .27 * f * (1 - party) + gr * party * (.1 + .7 * mine), .08 * f * (1 - party) + bl * party * (.1 + .7 * mine))
-      p.glow.material.color.setRGB(.5 * f * (1 - party) + r * party * (.12 + .4 * mine), .24 * f * (1 - party) + gr * party * (.12 + .4 * mine), .06 * f * (1 - party) + bl * party * (.12 + .4 * mine))
+      p.glow.material.color.setRGB(.22 * f * (1 - party) + r * party * (.05 + .16 * mine), .11 * f * (1 - party) + gr * party * (.05 + .16 * mine), .03 * f * (1 - party) + bl * party * (.05 + .16 * mine))
       if (!p.body) return
       const pose = p.pose, q = p.play, big = q * (.45 + .55 * level), nod = stroke(beat, 1, 0, 4) * big
       const mix = (a, b) => a.map((v, j) => v + (b[j] - v) * q)
@@ -358,7 +369,7 @@ export function build(T, group, paint) {
       } else {
         right = [[-.36, -.68, .58], [.42, .72, .46]]
         left = [[.34, -.7, .56], [-.4, .7, .5]]
-        lean = -.03 - .1 * level; chin = -.2 - .22 * level + .1 * Math.sin(beat * Math.PI * .5)
+        lean = -.03 - .1 * level; chin = -.2 - .22 * level + .1 * Math.sin(beat * Math.PI * .5); twist = .07 * Math.sin(beat * Math.PI * .5)
       }
       pose.armR = [mix(rest[0][0], right[0]), mix(rest[0][1], right[1])]
       pose.armL = [mix(rest[1][0], left[0]), mix(rest[1][1], left[1])]
@@ -419,6 +430,8 @@ export function build(T, group, paint) {
       pool.position.z = 3.6 + 1.8 * Math.sin(a)
       pool.material.color.setRGB(r * v, g * v, b * v)
     })
+    const [r, g, b] = PARTY[Math.floor(beat) % 4], thrown = party * (spot.soft ? .1 : .1 + .42 * stroke(beat, 1, 0, 3))
+    for (const wall of walls) wall.material.color.setRGB(r * thrown, g * thrown, b * thrown)
     stage(lamp, beat, dt)
     return { party, beat, loud }
   }

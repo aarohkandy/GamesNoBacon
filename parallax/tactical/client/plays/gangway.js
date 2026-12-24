@@ -29,7 +29,7 @@ function ironSound() {
   const noise = air.createBuffer(1, air.sampleRate, air.sampleRate), data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   soft.type = 'lowpass'
-  soft.frequency.value = 260
+  soft.frequency.value = 340
   groan.gain.value = 0
   soft.connect(groan).connect(air.destination)
   const reeds = [41, 43.6, 61.5].map(hz => {
@@ -74,11 +74,11 @@ function ironSound() {
       air.resume?.()
       const now = air.currentTime
       groan.gain.cancelScheduledValues(now)
-      groan.gain.setTargetAtTime(.22 * k * volume, now, .06)
+      groan.gain.setTargetAtTime(.15 * k * volume, now, .06)
       groan.gain.setTargetAtTime(0, now + .25, .1)
     },
     clank(k = 1) {
-      rush('bandpass', 2100 + Math.random() * 900, .2 * k, .09)
+      rush('bandpass', 2100 + Math.random() * 900, .36 * k, .09)
       tone(410 + Math.random() * 60, 380, .05 * k, .16, 'triangle')
       tone(96, 60, .16 * k, .18)
     },

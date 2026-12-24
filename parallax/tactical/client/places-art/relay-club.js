@@ -814,6 +814,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     const seen = []
     top.traverseVisible(o => {
       if (!(/** @type {any} */ (o).isSkinnedMesh)) return
+      for (let up = o; up; up = up.parent) if (up.userData.noSpots) return
       o.getWorldPosition(spot)
       if (spot.x > 28 && spot.x < 36 && spot.z > -3 && spot.z < 9 && !seen.some(([x, z]) => Math.hypot(x - spot.x, z - spot.z) < .5)) seen.push([spot.x, spot.z])
     })

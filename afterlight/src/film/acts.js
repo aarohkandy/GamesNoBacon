@@ -583,6 +583,8 @@ export function createActs({camera, lens, motion}) {
     // your own hand on your own thing: nobody stands between
     if (!act.held && !act.keep && view && world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
     act.age += dt;
+    // `after`: the line's own picture, its speaker, stays up this long before the thing takes the camera (or until a hand is on it)
+    if (act.after > act.age && !act.down && !act.pressed && !act.p) return;
     // a picture of a thing is short: two seconds when it is only shown, then back to whoever speaks
     if (act.auto && act.age > 2) return clearAct();
     if ((act.paper || act.page || act.held && !act.held.clasp) && act.done && act.age - act.done > 1.4) return clearAct();

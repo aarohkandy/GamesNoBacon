@@ -175,11 +175,13 @@ export async function createActor(name, options = {}) {
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dim) : dim(mesh.material);
     }
   }
-  // the trader (spire-aprons only) has been in the water: her own copies of cloth and hair, darker and glossier
+  // the trader (spire-aprons only) has been in the water: her own copies of cloth and hair, darker; the cloth is dull
+  // and only glints at its edges (the kit's rain already takes a third off its roughness; glossier still reads as varnish)
   if (name === 'trader' && !options.silhouette) for (const mesh of person.meshes) {
     const soak = m => {
       if (m.name !== 'body' && m.name !== 'hair') return m;
-      const c = m.clone(); c.color.multiplyScalar(.66); c.roughness *= .68;
+      const c = m.clone(); c.color.multiplyScalar(.6);
+      if (m.name === 'body') { c.roughness = 2.4; c.specularIntensity = .22; } else c.roughness *= .68;
       c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; owned.push(c); return c;
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(soak) : soak(mesh.material);

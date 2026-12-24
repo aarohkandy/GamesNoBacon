@@ -290,7 +290,7 @@ function weave() {
   const map = new THREE.DataTexture(data, n, n)
   map.colorSpace = THREE.SRGBColorSpace
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(10, 1)
+  map.repeat.set(30, 3)
   map.magFilter = THREE.LinearFilter
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.generateMipmaps = true
@@ -384,8 +384,8 @@ export function build(ctx) {
   if (MAN) {
     const [walls, rim] = openBasket()
     const wicker = weave()
-    gondola.add(new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: wicker, bumpMap: wicker, bumpScale: 2.5, color: 0xd8c4a4, roughness: .8, side: THREE.DoubleSide })),
-      new THREE.Mesh(rim, new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: .65 })))
+    gondola.add(new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: wicker, bumpMap: wicker, bumpScale: 1, color: 0xc4b498, roughness: 1, envMapIntensity: .3, side: THREE.DoubleSide })),
+      new THREE.Mesh(rim, new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 1, envMapIntensity: .3 })))
   } else {
     gondola.add(new THREE.Mesh(mergeGeometries([
       new THREE.BoxGeometry(1.9, .95, 1.3).translate(0, 0, 0),

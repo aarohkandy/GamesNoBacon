@@ -420,7 +420,7 @@ export function buildNightThings(scene, mapName, ground) {
     thing.group.visible = false
     scene.add(thing.group)
   }
-  const round = buildRoundThings(scene, mapName, ground)
+  const round = buildRoundThings(scene, map, ground)
   return (time, game) => {
     round(time, game)
     for (const [rule, thing] of Object.entries(things)) {

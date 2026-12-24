@@ -520,7 +520,7 @@ export function createCampaign({ start, leave }) {
       if (round === 1) seenLedger = 0
       sign.hidden = true
       const newest = ledger.at(-1)
-      const carried = changesIn(state.map, state.city?.mask ?? 0)
+      const carried = changesIn(state.map, (state.city?.mask ?? 0) & ~(state.city?.lent ?? 0))
       if (newest && ledger.length > seenLedger) showSign('The city remembers', [ledgerLine(newest)], 3)
       else if (round === 1 && carried.length) {
         // Newest first: tonight's own twist, else the last mark the week left.

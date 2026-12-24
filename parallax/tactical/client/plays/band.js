@@ -169,7 +169,8 @@ export function create(ctx) {
         const k = Math.min(1, dt * 9)
         beacon.x += (to.x - beacon.x) * k
         beacon.z += (to.z - beacon.z) * k
-        const want = held >= 0 && rules.all === null ? 2.2 + 3.4 * rules.players[held].level : sum ? 2 + 7 * loud : .5
+        // (low once all play: its warm white would wash out the colours)
+        const want = rules.all !== null ? 1.2 : held >= 0 ? 2.2 + 3.4 * rules.players[held].level : sum ? 2 + 5 * loud : .5
         beacon.k += (want - beacon.k) * Math.min(1, dt * 14)
         lamp.position.set(beacon.x, 1.6, beacon.z - .9)
         lamp.intensity = beacon.k
