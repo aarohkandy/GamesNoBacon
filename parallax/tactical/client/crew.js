@@ -9,17 +9,18 @@
 //   give({origin, dir}, open /*0..1*/) -> boolean
 //   alive()  hostiles still up or queued · reset() · ready (bodies loaded) · members() }
 // Events: {type:'hit'|'lamp-hit'|'stopped'|'struck'|'glint'|'scared'|'lit'|'catch'|'blocked'|'sound', id?, kind?, name?, x, z}
-// 'stopped' says a burst will stop them; 'struck' (big?) follows when its front reaches them, 80 to 150 ms later.
+// 'stopped' says a burst will stop them; 'struck' (big?) follows when its front reaches them, 60 to 250 ms later (FRONT_SPEED).
 // Melee people come no closer than STAND metres: the swing is a step in and out again, and they fall where they stood.
 // Flashes (and their 3-per-second gate) belong to the caller; nothing here strobes.
 import * as THREE from 'three'
 import { clearPath, visible } from '../shared/physics.js'
 import { createBody, holdTool, loadBodies } from './crew-body.js'
 import { createLamps, makeLantern } from './lamps.js'
+import { FRONT_SPEED } from './light-events.js'
 
 const WINDUP = 1.2, GAP = .8, MAX = 4, SIT = 4, FADE = 1, STAY = 6
 export const STAND = 3
-const GLINT = .8, FRONT = 80 // seconds of warning before a blow; metres a second the light runs
+const GLINT = .8 // seconds of warning before a blow
 const RANK = { spark: 1, lance: 2, full: 3, big: 4 }
 // speed m/s, reach = where the attack starts, needs = weakest tier that stops them.
 export const CREW = {
@@ -160,7 +161,7 @@ export function createCrew(scene, _flash) {
   function stop(m, big) {
     const far = Math.hypot(m.x - eye.x, m.z - eye.z)
     set(m, 'stopped')
-    m.t = -Math.min(.15, Math.max(.08, far / FRONT))
+    m.t = -Math.min(.25, Math.max(.06, far / FRONT_SPEED))
     m.struck = false
     m.big = big
     m.turned = 0

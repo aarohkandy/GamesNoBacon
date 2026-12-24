@@ -666,8 +666,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function paintHurt(view) {
     if (health && health.id === view.id && view.hp < health.hp) {
       byId('health').animate([
-        { color: '#ff5a44', transform: 'scale(1.45)' },
-        { color: '#ff5a44', transform: 'scale(1.15)', offset: .5 },
+        { color: '#ff5a44', transform: 'scale(1.18)' },
+        { color: '#ff5a44', transform: 'scale(1.06)', offset: .5 },
         { color: 'currentColor', transform: 'scale(1)' }
       ], { duration: 900, easing: 'ease-out' })
     }

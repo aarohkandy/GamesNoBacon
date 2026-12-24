@@ -13,7 +13,7 @@ export const WARM = 0xffc084, PALE = 0xffd6a8, FIRE = 0xffa45c, FROST = 0xc4d6ff
 export const MOODS = {
   'south-quay': {
     word: 'waiting', map: 'ridge',
-    fill: [0.138, 0.237, 0.429], floor: [0.0017, 0.0026, 0.0050], litFill: [0.220, 0.242, 0.341], fog: 0x0a1322, litFog: 0x15141a, density: .019,
+    fill: [0.207, 0.355, 0.643], floor: [0.0017, 0.0026, 0.0050], litFill: [0.330, 0.363, 0.512], fog: 0x0a1322, litFog: 0x15141a, density: .019,
     rim: 0x9db6e8,
     lamps: [
       [-3.4, 3.15, 9.2, 2.7, 13, WARM, { post: true }],
@@ -25,12 +25,14 @@ export const MOODS = {
   },
   'orchid-row': {
     word: 'tending', map: 'ridge',
-    fill: [0.132, 0.226, 0.330], floor: [0.0014, 0.0025, 0.0040], litFill: [0.303, 0.231, 0.220], fog: 0x0b151a, litFog: 0x211914, density: .021,
+    fill: [0.198, 0.339, 0.495], floor: [0.0014, 0.0025, 0.0040], litFill: [0.455, 0.347, 0.330], fog: 0x0b151a, litFog: 0x211914, density: .021,
     rim: 0x9ec2c8,
     lamps: [
       [-36.5, 2.9, 21.4, 2.3, 11, PALE],
       [-37.9, 2.7, 19.2, 1.5, 6, PALE],
       [-37.9, 2.7, 23.6, 1.5, 6, PALE],
+      // A bulkhead lamp on the works beside you.
+      [-30, 3, 20.4, .7, 8, PALE, { post: true }],
       [-34.4, 3.0, 25, 1.3, 9, WARM, { wake: true }],
       [-34.4, 3.0, 19.6, 1, 8, WARM, { wake: true }],
     ],
@@ -38,7 +40,7 @@ export const MOODS = {
   },
   'needle-lane': {
     word: 'cold', map: 'ridge',
-    fill: [0.198, 0.275, 0.407], floor: [0.0018, 0.0027, 0.0047], litFill: [0.242, 0.220, 0.253], fog: 0x0c131e, litFog: 0x18120f, density: .016,
+    fill: [0.297, 0.413, 0.610], floor: [0.0018, 0.0027, 0.0047], litFill: [0.363, 0.330, 0.380], fog: 0x0c131e, litFog: 0x18120f, density: .016,
     rim: 0xc4d6ff, tint: FROST,
     lamps: [
       [4.6, 3.7, 16.1, 2.5, 13, FROST, { post: true }],
@@ -50,7 +52,7 @@ export const MOODS = {
   },
   'north-quay': {
     word: 'listening', map: 'ridge',
-    fill: [0.132, 0.248, 0.314], floor: [0.0015, 0.0029, 0.0040], litFill: [0.220, 0.248, 0.286], fog: 0x0e1a1f, litFog: 0x191917, density: .03,
+    fill: [0.198, 0.372, 0.471], floor: [0.0015, 0.0029, 0.0040], litFill: [0.330, 0.372, 0.429], fog: 0x0e1a1f, litFog: 0x191917, density: .03,
     rim: 0xa8ccd2, tint: SEA,
     lamps: [
       [-7.5, 2.5, -21.5, 2.6, 11, WARM],
@@ -63,10 +65,12 @@ export const MOODS = {
   },
   concourse: {
     word: 'remembrance', map: 'ridge',
-    fill: [0.165, 0.198, 0.374], floor: [0.0018, 0.0022, 0.0049], litFill: [0.253, 0.231, 0.303], fog: 0x0e1022, litFog: 0x1a1518, density: .021,
+    fill: [0.247, 0.297, 0.561], floor: [0.0018, 0.0022, 0.0049], litFill: [0.380, 0.347, 0.455], fog: 0x0e1022, litFog: 0x1a1518, density: .021,
     rim: 0xaab4ee, tint: 0xd4dcf2,
     lamps: [
       [18.55, .7, -25.3, 1.7, 8, FIRE],
+      // The candles on the crates in front of it.
+      [12.35, 1.85, -26.25, .5, 4.5, FIRE],
       [18.5, 7.5, -25.3, 1.2, 4.5, PALE],
       [17.9, 3.3, -28.6, 1.3, 9, WARM, { wake: true, post: true }],
       [18.6, 3.4, -22.6, 1.1, 8, WARM, { wake: true, post: true }],
@@ -75,13 +79,13 @@ export const MOODS = {
   },
   'relay-club': {
     word: 'welcome', map: 'ridge',
-    fill: [0.198, 0.187, 0.330], floor: [0.0022, 0.0022, 0.0043], litFill: [0.264, 0.220, 0.264], fog: 0x120f1a, litFog: 0x1c1412, density: .018,
+    fill: [0.297, 0.280, 0.495], floor: [0.0022, 0.0022, 0.0043], litFill: [0.396, 0.330, 0.396], fog: 0x120f1a, litFog: 0x1c1412, density: .018,
     rim: 0xffc084,
     lamps: [
       [20.2, 2.55, 2.9, 2.6, 11, WARM],
       [19.2, 2.95, 7.6, .7, 6, PALE],
-      [20.4, 3.3, 11.4, 1.1, 8, PALE, { wake: true }],
-      [18.6, 3.2, 14.2, .9, 7, PALE, { wake: true }],
+      [20.4, 3.3, 11.4, .5, 7, PALE, { wake: true }],
+      [18.6, 3.2, 14.2, .4, 6, PALE, { wake: true }],
     ],
     steam: [[19.6, .1, 3.6, 1.8, 1.2, 1.4, .07, 1]],
   },
@@ -90,7 +94,7 @@ export const MOODS = {
     lamps: [[-30.4, 3.2, -1.6, 2.4, 11, FROST]],
     key: { at: [-33.4, 3.1, -3], colour: 0xdbe6ff, power: 82, woken: 0xffc48c },
     dim: .6, litDim: 1.15,
-    sky: 0x111a24, litSky: 0x211b1a, density: .019, hemi: 0.04, litHemi: 0.10, moon: .5, litMoon: .8,
+    sky: 0x171d27, litSky: 0x26201f, density: .019, hemi: 0.04, litHemi: 0.10, moon: .5, litMoon: .8,
     steam: [[-28.9, .05, -.2, 2.6, .5, 1.2, .15, .2], [-31.6, .05, -3.5, 3, .7, 1.5, .13, .1], [-27.2, .05, 2.2, 1.6, .9, 1, .09, .4], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
   },
   'flight-deck': {
@@ -99,7 +103,7 @@ export const MOODS = {
     key: { at: [6.85, 1.1, -5.6], colour: 0xffb46c, power: 20, woken: 0xffc084 },
     // The work lamps are turned down so that nobody wakes.
     dim: .34, litDim: .75,
-    sky: 0x0e1730, litSky: 0x22202a, density: .017, hemi: 0.04, litHemi: 0.09, moon: .62, litMoon: .8,
+    sky: 0x171d2b, litSky: 0x28242a, density: .017, hemi: 0.04, litHemi: 0.09, moon: .62, litMoon: .8,
     steam: [[9.3, .05, -4.6, 1.4, .5, 1.1, .08, .3]],
   },
   'port-meridian': {
@@ -107,7 +111,7 @@ export const MOODS = {
     lamps: [[25.4, 3.3, -5.2, 2, 10, PALE]],
     key: { at: [23.4, 3.2, -4.85], colour: 0xffd3a0, power: 74, woken: 0xffc084 },
     dim: .62, litDim: 1,
-    sky: 0x1a2740, litSky: 0x372c2a, density: .013, hemi: 0.05, litHemi: 0.10, moon: .85, litMoon: 1.1,
+    sky: 0x1f2735, litSky: 0x362d2c, density: .013, hemi: 0.05, litHemi: 0.10, moon: .85, litMoon: 1.1,
     steam: [[23.8, .05, -3, 1.4, 1.2, 1.4, .09, .5], [28, .05, -5, 1.2, 1.5, 1.6, .08, .3]],
   },
 }

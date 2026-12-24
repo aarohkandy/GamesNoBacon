@@ -7,7 +7,7 @@ export const SAVE_KEY = 'crosswind.campaign'
 // side: 'attack' plays team a, 'hold' plays team b. `broken` starts that change already done.
 export const MATCHES = [
   {
-    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.5, wins: 3, gear: ['pulse', 'gust'], botWait: 8,
+    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.3, wins: 3, gear: ['pulse', 'gust'], botWait: 8,
     before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'WE HAVE PISTOLS AND TWO GUNS FROM THE DOCKS', 'GET THE WIRE UP AT A OR B. THEN COME HOME'],
     won: ['THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS', 'YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN', 'I TOLD HER YES'],
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
@@ -113,9 +113,9 @@ export function storeSave(storage, save) {
 }
 
 // The company answers to the man in the seat: how far above or below the night's measure it
-// plays, by his skill on the bot scale. Set from simulated weeks, aiming at about seven nights
-// in ten for a new player, half for a middling one and four in ten for a sharp one.
-const ANSWER = [[0, -1.2], [2, -.8], [4, .2], [7, 1.4], [10, 2.6]]
+// starts, by his skill on the bot scale. The match then moves it round by round (game.js).
+// Set from simulated weeks: every night is usually won within two tries, few are walkovers.
+const ANSWER = [[0, -1.2], [2, -.8], [4, 0], [7, .8], [10, 1.6]]
 // Kills a round at each skill, measured the same way.
 const TOLL = [[0, 1], [.2, 1.5], [.43, 2], [.71, 4], [1.78, 7], [2.6, 10]]
 const along = (curve, x) => {

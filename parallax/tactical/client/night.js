@@ -36,6 +36,36 @@ function nightImage(renderer) {
   return target.texture
 }
 
+// The night over the ship: cloud with the moon behind it, thicker and paler towards the horizon.
+const MOON = new THREE.Vector3(-.35, .5, -.8).normalize()
+function skyDome(scene) {
+  const uniforms = { base: { value: new THREE.Color() }, moon: { value: MOON } }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.ShaderMaterial({
+    uniforms, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position, 1.); }`,
+    fragmentShader: `uniform vec3 base, moon; varying vec3 d;
+    ${NOISE}
+    void main(){
+      vec3 r = normalize(d);
+      float up = max(r.y, 0.), near = max(dot(r, moon), 0.);
+      // The air near the sea holds what light there is; overhead is nearly empty.
+      vec3 c = mix(base*2.6, base*.35, smoothstep(0., .5, up));
+      vec2 q = r.xz/(up + .17);
+      float body = smoothstep(.36, .74, mFbm(q*1.15)*.72 + mFbm(q*3.9 + 7.)*.28) * smoothstep(.02, .16, up);
+      c = mix(c, base*(1.1 + 9.*pow(near, 6.)), body*.85);
+      c += vec3(.16, .19, .25)*pow(near, 40.)*(1. - body*.75) + base*3.*pow(near, 5.)*(1. - body);
+      c = mix(base*2.6, c, smoothstep(-.02, .13, r.y));
+      gl_FragColor = vec4(c, 1.);
+    }`
+  }))
+  dome.name = 'Night sky'
+  dome.frustumCulled = false
+  dome.renderOrder = -10
+  dome.visible = false
+  scene.add(dome)
+  return { dome, base: uniforms.base.value }
+}
+
 // Aphelion on its emergency circuit: caged work lamps where the campaign stops to fight, each
 // behind or beside where the crew step out, so floor, walls and a standing body read unlit.
 // [x, y, z, warm]  warm 0 = sodium, 1 = tungsten bulkhead
@@ -53,7 +83,7 @@ export const emergency = [
 // changes (no shader rebuilds) and a lamp reaches zero before its light moves on.
 // Every lamp is worked out on every pixel, lit or not. The streets keep the nearest few; the rest are glow and
 // baked pools.
-const LIT = mapId === 'ridge' ? 5 : 8, POWER = 82
+const LIT = mapId === 'ridge' ? 5 : 8, POWER = 100
 
 
 // Condensate falling through each lamp's pool.
@@ -130,6 +160,7 @@ function sodiumLamps(scene, moon, hemi) {
   // The air of the campaign place that is up (blackout-moods.js): sky, fog, fill and the key lamp.
   const calm = { sky: /** @type {any} */ (scene.background).getHex(), fog: scene.fog.color.getHex(), density: /** @type {any} */ (scene.fog).density, hemi: hemi.intensity, moon: moon.intensity }
   let mood = null, seen = -1, built = null
+  const sky = skyDome(scene)
   function air(deck) {
     seen = lampState.version
     built = deck
@@ -138,9 +169,11 @@ function sodiumLamps(scene, moon, hemi) {
     if (!next && !mood) return
     mood = next
     const lit = lampState.woken
-    const sky = mood ? lit ? mood.litSky : mood.sky : calm.sky
-    ;/** @type {any} */ (scene.background).set(sky)
-    scene.fog.color.set(mood ? sky : calm.fog)
+    const tint = mood ? lit ? mood.litSky : mood.sky : calm.sky
+    sky.dome.visible = !!mood
+    sky.base.set(tint)
+    ;/** @type {any} */ (scene.background).set(tint)
+    scene.fog.color.set(mood ? tint : calm.fog).multiplyScalar(mood ? 1.7 : 1)
     ;/** @type {any} */ (scene.fog).density = mood?.density ?? calm.density
     hemi.intensity = mood ? lit ? mood.litHemi : mood.hemi : calm.hemi
     moon.intensity = mood ? lit ? mood.litMoon : mood.moon : calm.moon
@@ -301,14 +334,16 @@ export function blackoutShip(scene) {
 }
 
 export function setNight(scene, renderer, city) {
-  renderer.toneMappingExposure = city ? 1.4 : 1.35
+  renderer.toneMappingExposure = city ? 2.05 : 1.6
   scene.background = new THREE.Color(city ? 0x0d131f : 0x222d42)
   scene.fog = new THREE.FogExp2(city ? 0x141c2a : 0x1b2233, city ? .016 : .019)
   scene.environment = nightImage(renderer)
   // Nothing is lit from everywhere: the lamps, the windows and one moon with shadows do the work.
   scene.environmentIntensity = city ? .1 : .2
   const key = new THREE.DirectionalLight(city ? 0x9db4e6 : 0xaab4c8, city ? .3 : .8)
-  key.position.set(-47, 78, 33)
+  // On the ship the moon is ahead of you, so whoever stands there has its edge on them.
+  if (city) key.position.set(-47, 78, 33)
+  else key.position.copy(MOON).multiplyScalar(100)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -51, right: 51, top: 56, bottom: -56, near: 1, far: 202 })
   key.shadow.camera.updateProjectionMatrix()

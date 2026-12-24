@@ -5,12 +5,12 @@
 .fx-mark i:nth-child(3) { transform: rotate(180deg) }
 .fx-mark i:nth-child(4) { transform: rotate(270deg) }
 .fx-mark.kill { color: #cf4a33 }
-.fx-mark.kill i, .fx-mark.head i { left: -2px; width: 4px; height: 15px; top: -32px; transform-origin: 2px 32px }
+.fx-mark.kill i, .fx-mark.head i { left: -1.75px; width: 3.5px; height: 12px; top: -30px; transform-origin: 1.75px 30px }
 .fx-mark.head { color: #f0b73f; filter: drop-shadow(0 0 1px #1c1002) drop-shadow(0 0 3px #00000080) }
 
 /* Being hit: a red arc about the sight pointing at the shooter, a stain on that edge of the glass and a
    dark pulse all round. --weight (0.3 to 1) is how much it took out of you. */
-.fx-smear { position: absolute; width: calc(100vmin + 50vmin * var(--weight)); height: calc(30vmin + 26vmin * var(--weight)); opacity: 0; background: radial-gradient(closest-side, #b3150be6, #8a0f088c 45%, #7c0d0600); pointer-events: none }
+.fx-smear { position: absolute; width: calc(100vmin + 50vmin * var(--weight)); height: calc(30vmin + 26vmin * var(--weight)); opacity: 0; background: radial-gradient(closest-side, #4a0502f2, #38030299 45%, #30020100); pointer-events: none }
 .fx-wound { --thick: calc(5px + 13px * var(--weight)); position: absolute; left: 50%; top: 50%; width: 38vmin; height: 38vmin; border-radius: 50%; opacity: 0; pointer-events: none; z-index: -1;
   background: conic-gradient(from -36deg, #0000 0deg, #a8150df2 14deg, #c2231a 36deg, #a8150df2 58deg, #0000 72deg, #0000 360deg);
   -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - var(--thick) - 1px), #000 calc(100% - var(--thick)), #000 calc(100% - 1px), #0000);

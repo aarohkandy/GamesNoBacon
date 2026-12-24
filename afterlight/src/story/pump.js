@@ -50,7 +50,7 @@ const arrival = [
   ], [action('ways', 'Take his place at the controls')], {
     writing: ['BRASS FOOT OF THE LANTERN: a crooked M and T scratched in'],
     stage: [
-      '0 | insert:lantern | teo: turn-lantern-foot-to-light, warm, >lantern',
+      '0 | insert:lantern | teo: turn-lantern-foot-to-light, warm, >lantern | player holds: turn the foot until the M and T catch the light',
       '1 | cu:mara | mara: touch-scratch, warm, >lantern',
       '2 | two:teo:mara | teo: clip-lantern-to-belt, warm, >mara | the water line outside has climbed a floor',
     ],
@@ -75,10 +75,10 @@ const arrival = [
   ], plan, {
     writing: ['THREE VALVES: VAULT, GARDEN, a wheel drawn in red pencil'],
     stage: [
-      '0 | insert:dial-vault | teo: tap-first-valve, worry, >mara',
+      '0 | insert:dial-vault | teo: tap-first-valve, worry, >mara | player looks: at the valve dials',
       '1 | insert:dial-garden | mara: hand-on-second-valve, anger, >teo',
       '2 | cu:teo | teo: point-out-window-at-hill-lights, worry, >window',
-      '3 | insert:dial-wheel | teo: rub-steam-off-glass-red-wheel, warm, >dial',
+      '3 | insert:dial-wheel | teo: rub-steam-off-glass-red-wheel, warm, >dial | player looks: at the wheel dial',
       '4 | wide:station | voss: stand-at-pressure-valves, tired, >mara | three valves, one pair of hands',
     ],
   }),
@@ -163,7 +163,7 @@ const draw = [
     stage: [
       '0 | insert:cup | teo: point-at-empty-cup, worry, >cup',
       '1 | insert:drawer | mara: lift-small-lantern-from-drawer, grief, >tag',
-      '2 | cu:mara | mara: hold-mums-lantern-over-crank, nervous, >teo | two things, Mum or the child’s light',
+      '2 | two:teo:mara | mara: step-back-from-bench, nervous, >teo | Mum’s lantern stands on the bench between them, beside the child’s light; neither holds it',
       '3 | cu:teo | teo: step-back-from-cup, grief, >mara',
     ],
   }),
@@ -316,7 +316,6 @@ const wheel = [
   scene('wheel', 'The fourth tooth', '01:39', drum, 'pump-wheel', 'machine', [
     ['Teo', 'She’d count under her breath. One, two, three, kick. Four always stuck.', 'teo'],
     ['Mara', 'You used to say it in your sleep.'],
-    ['Teo', 'Stuck again. Someone goes under, or we find her marks, or Sil pulls.'],
   ], [
     action('pit', 'Go below with Teo'),
     action('marks', 'Look for Mum’s timing marks'),
@@ -326,15 +325,14 @@ const wheel = [
     stage: [
       'open | crane:wheel | the old iron wheel lifts out of its pit, salt on its teeth',
       '0 | cu:teo | teo: count-on-fingers, warm, >wheel',
-      '1 | two:teo:mara | mara: crack-the-inlet, worry, >wheel | one two three, the wheel stops dead on four; the sea keeps coming',
-      '2 | cu:teo | teo: take-off-boots, worry, >mara',
+      '1 | two:teo:mara | teo: take-off-boots, worry, >mara ; mara: crack-the-inlet, worry, >wheel | one two three, the wheel stops dead on four; the sea keeps coming',
     ],
   }),
 
   scene('pit', 'Under the wheel', '01:45', 'Wheel pit', 'pump', 'tension', [
     ['Mara', 'These were yours.', 'mara'],
     ['Teo', 'She sat me on that beam while she worked. I hated wet socks.'],
-    ['Mara', s => sealed(s) ? 'She always said you’d live longer if you couldn’t swim.' : 'She said it at the end. “Be an awful swimmer, Teo.”'],
+    ['Mara', 'She always said you’d live longer if you couldn’t swim.'],
     ['Teo', 'I know. The city never lets a good swimmer leave the pumps.', 'teo'],
   ], [action('breath', 'Climb out along the beam')], { stage: [
     '0 | insert:sandals | mara: lift-tiny-blue-sandals-buckled, grief, >sandals',

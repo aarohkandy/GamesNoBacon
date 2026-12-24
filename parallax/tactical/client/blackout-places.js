@@ -13,6 +13,8 @@ const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 429496
 
 // Painted and marquee letters on a 5 by 5 grid.
 const GLYPHS = {
+  D: '11110 10001 10001 10001 11110', I: '11111 00100 00100 00100 11111', M: '10001 11011 10101 10001 10001',
+  N: '10001 11001 10101 10011 10001', O: '01110 10001 10001 10001 01110', P: '11110 10001 11110 10000 10000',
   A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110', C: '01111 10000 10000 10000 01111',
   E: '11111 10000 11110 10000 11111', F: '11111 10000 11110 10000 10000', H: '10001 10001 11111 10001 10001',
   L: '10000 10000 10000 10000 11111', R: '11110 10001 11110 10010 10001', S: '01111 10000 01110 00001 11110',
@@ -218,11 +220,11 @@ export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
     rod('trim', [face, 7.75, z], [face - .7, 7.72, z], .025, 0x8a8a86, 4)
     add('trim', new T.ConeGeometry(.22, .15, 8).translate(face - .75, 7.66, z), 0x666055)
     glow(ball(.07, face - .75, 7.56, z), 'concourse', [3, 2.3, 1.4], [3.6, 2.7, 1.6])
-    box('planks', face - .02, 1.85, z, .07, 1.62, 4.5, 0x3a2c22, .01)
+    box('planks', face - .02, 2.45, z, .07, 1.62, 4.5, 0x3a2c22, .01)
     for (let i = 0; i < 21; i++) {
       const col = i % 7, row = Math.floor(i/7)
       if (row === 2 && col === 5) continue
-      const pz = z - 1.86 + col*.62 + (rand() - .5)*.08, py = 2.35 - row*.5 + (rand() - .5)*.05, tilt = (rand() - .5)*.12
+      const pz = z - 1.86 + col*.62 + (rand() - .5)*.08, py = 2.95 - row*.5 + (rand() - .5)*.05, tilt = (rand() - .5)*.12
       add('leaf', new T.BoxGeometry(.012, .45, .5).rotateX(tilt).translate(face - .07 - rand()*.01, py, pz), [0xe4dcc8, 0xd2cab4, 0xece6d6][i%3])
       for (let k = 0; k < 6; k++) add('leaf', new T.BoxGeometry(.004, .016, .2 + rand()*.18).rotateX(tilt).translate(face - .085, py + .15 - k*.06, pz + (rand() - .5)*.05), 0x2a2620)
     }
@@ -237,6 +239,26 @@ export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
     for (let i = 0; i < 46; i++) {
       const g = new T.CircleGeometry(.04 + rand()*.04, 5).rotateX(-Math.PI/2 + (rand() - .5)*.7).rotateY(rand()*6)
       add('leaf', g.translate(face - .1 - rand()*.8, .02 + rand()*.05, z + (rand() - .5)*4.4), [0xd8d0c4, 0xa83c4a, 0x3a5a34, 0x3a5a34][i%4])
+    }
+  }
+
+  // The crates in front of the list have become where people leave things: a cloth, faces, candles.
+  {
+    const front = 12.97, top = 1.44
+    const cloth = new T.PlaneGeometry(1.86, 1.16, 30, 10), p = cloth.attributes.position
+    for (let i = 0; i < p.count; i++) p.setZ(i, .03*Math.sin(p.getX(i)*13) * (.6 - p.getY(i)) + .012*Math.sin(p.getX(i)*31 + p.getY(i)*7))
+    cloth.computeVertexNormals()
+    add('tarp', cloth.rotateY(-Math.PI/2).translate(front - .03, top - .58, -26.25), 0xd8d0c0)
+    add('tarp', new T.PlaneGeometry(.9, 1.9).rotateX(-Math.PI/2).translate(front + .45, top + .012, -26.25), 0xd0c8b8)
+    for (let i = 0; i < 11; i++) {
+      const y = i < 6 ? 1.13 : .74, pz = -27 + (i < 6 ? i*.3 : (i - 6)*.34 + .12), lean = (rand() - .5)*.2
+      add('leaf', new T.BoxGeometry(.012, .26, .2).rotateX(lean).translate(front - .075, y + (rand() - .5)*.05, pz), 0xe4ddd0)
+      add('leaf', new T.BoxGeometry(.008, .15, .14).rotateX(lean).translate(front - .083, y + .025, pz), [0x4a3c32, 0x39404a, 0x5a4638][i % 3])
+    }
+    for (let i = 0; i < 16; i++) {
+      const cx = front + .06 + rand()*.55, cz = -27.05 + i*.108 + (rand() - .5)*.06, h = .05 + rand()*.15
+      add('leaf', new T.CylinderGeometry(.035, .04, h, 8).translate(cx, top + h/2, cz), [0xd8ceb8, 0xb8463a, 0xcfc4a8][i % 3])
+      glow(new T.SphereGeometry(.018, 6, 5).scale(1, 2.2, 1).translate(cx, top + h + .035, cz), 'concourse', [3.6, 1.8, .6], [4.4, 2.3, .8])
     }
   }
 
@@ -361,6 +383,30 @@ export function buildDeckPlaces(scene) {
     for (const [key, list] of batches) for (const g of list.slice(from.get(key) || 0)) g.applyMatrix4(room)
   }
 
+  // Flight deck: the landing ring and its H, worn but still there, and the windsock over the sleepers.
+  {
+    const x = 2.6, z = -1.3, yellow = 0xd8a62c
+    for (let i = 0; i < 44; i++) if (i % 11 !== 6) add('paint', new T.RingGeometry(3.05, 3.4, 3, 1, i*Math.PI/22, Math.PI/22*(.96 - .3*rand()*rand()))
+      .rotateX(-Math.PI/2).translate(x, .012, z), yellow)
+    for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) add('paint', new T.PlaneGeometry(w, d).rotateX(-Math.PI/2).translate(x + dx, .013, z), 0xd8d4c4)
+    const foot = [7.6, 0, -6.9], head = [7.6, 4.5, -6.9]
+    rod('steel', foot, head, .06, 0x8a8478, 8)
+    // Five bands, filled by a light wind and drooping.
+    for (let i = 0; i < 5; i++) {
+      const r = .34 - i*.045, len = .34
+      add('paint', new T.CylinderGeometry(r - .045, r, len, 12, 1, true).rotateZ(Math.PI/2 + .14 + i*.07).translate(7.6 - .26 - i*.32, 4.44 - i*i*.022, -6.9), i % 2 ? 0xe8e2d4 : 0xe0641e)
+    }
+  }
+  // Port Meridian: the harbour's own name on the wall you come to, a hawser coiled under it.
+  {
+    const x = 18.3, face = -.45
+    add('paint', new T.BoxGeometry(4.1, 1.35, .08).translate(x, 3.05, face), 0x14222e)
+    for (const y of [2.37, 3.73]) add('paint', new T.BoxGeometry(4.2, .07, .11).translate(x, y, face), 0x8a7a50)
+    for (const [text, y, pixel] of [['PORT', 3.4, .07], ['MERIDIAN', 2.82, .074]]) letters(text, pixel, (u, v) =>
+      add('paint', new T.BoxGeometry(pixel*.94, pixel*1.08, .02).translate(x + u, y + v*1.12, face + .05), 0xece4cc))
+    for (let i = 0; i < 5; i++) add('wool', new T.TorusGeometry(.42 - i*.035, .055, 6, 22).rotateX(Math.PI/2).translate(15.7 + i*.02, .06 + i*.085, .25), 0x9a825a)
+  }
+
   // The turbine: a lit bulkhead behind her blades, so she stands against it.
   for (let i = 0; i < 7; i++) add('louvre', new T.RingGeometry(.55 + i*.26, .73 + i*.26, 48).translate(-22.35, 10.78, -20.755), new T.Color().setScalar(1 - i*.11).getHex())
 
@@ -371,6 +417,7 @@ export function buildDeckPlaces(scene) {
     steel: new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .45 }),
     lens: new T.MeshBasicMaterial({ vertexColors: true }),
     louvre: new T.MeshBasicMaterial({ vertexColors: true }),
+    paint: new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: T.DoubleSide }),
   }
   for (const [key, list] of batches) {
     const mesh = new T.Mesh(mergeGeometries(list.map(g => { if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count*2), 2)); return g })), materials[key])
@@ -384,7 +431,7 @@ export function buildDeckPlaces(scene) {
   const flame = new T.Mesh(new T.SphereGeometry(.035, 8, 6).scale(1, 1.6, 1), new T.MeshBasicMaterial({ color: new T.Color(4.5, 2.4, .8) }))
   flame.position.set(6.85, .2, -5.7)
   root.add(flame)
-  if (typeof document !== 'undefined' && document.createElementNS) new GLTFLoader().load('/props/wooden_lantern_01/wooden_lantern_01.gltf', gltf => {
+  if (typeof document !== 'undefined' && document.createElementNS) new GLTFLoader().load('/props/wooden_lantern_01.glb', gltf => {
     const lantern = gltf.scene
     lantern.position.set(6.85, 0, -5.7)
     lantern.rotation.y = -.6
@@ -400,6 +447,17 @@ export function buildDeckPlaces(scene) {
   const steam = driftingSteam(ids.filter(id => MOODS[id].map === 'cape').flatMap(id => MOODS[id].steam.map(([x, y, z, rise, spread, size, alpha, warm]) =>
     ({ at: [x, y, z], rise, spread, size, alpha, warm, only: ids.indexOf(id) }))), 12)
   root.add(steam.mesh)
+  // Lifebuoys either side of the name.
+  if (typeof document !== 'undefined' && document.createElementNS) new GLTFLoader().load('/props/lifebuoy.glb', gltf => {
+    gltf.scene.updateMatrixWorld(true)
+    gltf.scene.traverse(node => {
+      const source = /** @type {any} */ (node)
+      if (!source.isMesh) return
+      const mesh = new T.InstancedMesh(source.geometry.clone().applyMatrix4(source.matrixWorld), source.material, 2), at = new T.Matrix4()
+      for (const [i, x] of [15.6, 20.95].entries()) mesh.setMatrixAt(i, at.makeTranslation(x, 1.75, -.36))
+      root.add(mesh)
+    })
+  }, undefined, error => console.warn('The lifebuoys did not load', error))
   root.visible = false
 
   function show(place, lit) {

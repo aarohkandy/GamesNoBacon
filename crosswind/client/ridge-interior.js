@@ -48,11 +48,11 @@ function ceiling(world, room, low) {
   const y = b.y - .008
   const board = low ? .62 : .31
   const count = Math.ceil((z1 - z0) / board)
-  const tones = [0xf6f1e4, 0xe6e0d2, 0xfffaee, 0xdcd5c4]
+  const tones = [0xa49d8e, 0x969082, 0xb0a999, 0x8b8477]
   const span = (z1 - z0) / count
   for (let i = 0; i < count; i++) {
     const lo = z0 + i * span, hi = lo + span - .012
-    world.quad('timber', tones[(i * 5 + (i >> 2)) % 4], world.p(x0, y, lo), world.p(x1, y, lo), world.p(x1, y, hi), world.p(x0, y, hi))
+    world.quad('plaster', tones[(i * 5 + (i >> 2)) % 4], world.p(x0, y, lo), world.p(x1, y, lo), world.p(x1, y, hi), world.p(x0, y, hi))
   }
   // Two iron-strapped spine beams run the length of the room, across the rafters.
   if (b.w > 10) {

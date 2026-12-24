@@ -205,6 +205,19 @@ nodes.active = target
 me.materials.append(mat)
 scene.render.engine = 'CYCLES'
 c = scene.cycles
+prefs = bpy.context.preferences.addons['cycles'].preferences
+for kind in ('METAL', 'OPTIX', 'CUDA'):
+    try:
+        prefs.compute_device_type = kind
+    except TypeError:
+        continue
+    prefs.get_devices()
+    for dev in prefs.devices:
+        dev.use = dev.type == kind
+    if any(dev.use for dev in prefs.devices):
+        c.device = 'GPU'
+        break
+log('device ' + (f'GPU {prefs.compute_device_type}' if c.device == 'GPU' else 'CPU'))
 c.samples, c.use_adaptive_sampling, c.adaptive_threshold = SAMPLES, True, .01
 c.max_bounces, c.diffuse_bounces = 8, 6
 c.sample_clamp_indirect = 10
@@ -247,9 +260,9 @@ def denoise(e):
     peak = max(float(np.percentile(e.max(2), 99.5)), 1e-4)
     noise.pixels.foreach_set(np.dstack([e / peak, np.ones((SIZE, SIZE))]).astype(np.float32).ravel())
     noise.update()
-    dn.render.filepath = '/tmp/dn.exr'
+    dn.render.filepath = os.path.join(src, 'dn.exr')
     bpy.ops.render.render(write_still=True, scene='dn')
-    r = bpy.data.images.load('/tmp/dn.exr')
+    r = bpy.data.images.load(os.path.join(src, 'dn.exr'))
     a = np.empty(SIZE * SIZE * 4, np.float32)
     r.pixels.foreach_get(a)
     bpy.data.images.remove(r)
@@ -382,9 +395,9 @@ for g, (lights, sky) in enumerate(((direct + bounce, False), ([o for o, gr, _ in
         for iz, pz in enumerate(zs):
             for ix, px in enumerate(xs):
                 camera.location = (px, -pz, py)
-                r.filepath = '/tmp/probe.exr'
+                r.filepath = os.path.join(src, 'probe.exr')
                 bpy.ops.render.render(write_still=True)
-                im = bpy.data.images.load('/tmp/probe.exr')
+                im = bpy.data.images.load(os.path.join(src, 'probe.exr'))
                 a = np.empty(W * H * 4, np.float32)
                 im.pixels.foreach_get(a)
                 bpy.data.images.remove(im)

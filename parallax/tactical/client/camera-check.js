@@ -8,7 +8,7 @@ import { STEPS, createCalibration } from './hand-calibrate.js'
  *  dark, fps, far, near and the side edges start where hand-help.js speaks (a test holds them to it).
  *  @type {Record<'dark' | 'slow' | 'far' | 'near' | 'side' | 'top' | 'low', [number, number]>} */
 export const LIMITS = {
-  dark: [45, 52], slow: [14, 16], far: [.07, .078], near: [.32, .3],
+  dark: [45, 52], slow: [14, 16], far: [.07, .078], near: [.32, .28],
   side: [.05, .075], top: [.06, .09], low: [.8, .77]  // low: below the chest a fist does not count (FIST.loweredY)
 }
 /** ms a fault must last before it is worth a word */
@@ -69,7 +69,8 @@ export function createCheck({ profile = null } = {}) {
     slowThrow = false
     stepStart = -1
     stuck = false
-    clear()
+    // a slow camera is still slow in the next step
+    if (shown !== 'slow') clear()
     tally = {}
     last = {}
   }
@@ -103,7 +104,7 @@ export function createCheck({ profile = null } = {}) {
       if (since[fault] === undefined || t - last[fault] > BLINK) since[fault] = t
       last[fault] = t
     }
-    if (shown && shown !== fault && good) clear()
+    if (shown && shown !== fault && good && shown !== 'slow') clear()
     else if (shown && !fault) clear()
     else if (good && !fault) since = {}
     // two things wrong by turns: the words stay on the first until it has really gone

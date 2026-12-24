@@ -108,6 +108,9 @@ def material(uid, vcol):
         else: p.inputs['Roughness'].default_value = d['rough']
         if k: L(math_('MULTIPLY', d['metal'], channel(k, 2)), p.inputs['Metallic'])
         else: p.inputs['Metallic'].default_value = d['metal']
+        if d.get('patched') and S.get('albedo'):  # its photographed colour is already a diffuse one
+            for link in list(p.inputs['Metallic'].links): nt.links.remove(link)
+            p.inputs['Metallic'].default_value = 0
         nm = tex('normalMap')
         if nm:
             n = N('ShaderNodeNormalMap'); n.uv_map = 'uv'
@@ -317,7 +320,8 @@ c.sample_clamp_indirect = 8
 c.use_light_tree = True
 c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
 r = scene.render
-r.resolution_x, r.resolution_y = 1920, 1080
+aspect = p[5] / p[0]  # a letterboxed game draws a wider or narrower picture than the window
+r.resolution_x, r.resolution_y = (1920, round(1920 / aspect)) if aspect >= 16 / 9 else (round(1080 * aspect), 1080)
 r.image_settings.file_format, r.image_settings.color_depth = 'OPEN_EXR', '32'
 scene.view_settings.view_transform = 'Raw'
 r.filepath = os.path.join(work, 'truth.exr')
@@ -349,15 +353,19 @@ def save(a, name):
     im.pixels.foreach_set(np.dstack([a[::-1], np.ones((h, w))]).astype(np.float32).ravel())
     im.file_format, im.filepath_raw = 'JPEG', os.path.join(out, name)
     im.save(quality=93)
-save(truth, 'truth.jpg')
 game = pixels(os.path.join(out, 'game.jpg'))
+h, w = truth.shape[:2]
+y0, x0 = (1080 - h) // 2, (1920 - w) // 2
+frame = game[:1080, :1920].copy()  # the game's own bars stay around the truth
+frame[y0:y0 + h, x0:x0 + w] = truth
+save(frame, 'truth.jpg')
 half = lambda a: a[:1080, :1920].reshape(540, 2, 960, 2, 3).mean((1, 3))
-save(np.concatenate([half(game), np.ones((540, 6, 3)), half(truth)], 1), 'compare.jpg')
+save(np.concatenate([half(game), np.ones((540, 6, 3)), half(frame)], 1), 'compare.jpg')
 
 def stats(a):
     y = a @ np.array((.2126, .7152, .0722))
     return {k: int(round(float(np.percentile(y, q)) * 255)) for k, q in (('p05', 5), ('median', 50), ('p95', 95))}
-report = {'game': stats(game), 'truth': stats(truth), 'exposure': exposure, 'toneMapping': S['toneMapping'],
+report = {'game': stats(game[y0:y0 + h, x0:x0 + w]), 'truth': stats(truth), 'exposure': exposure, 'toneMapping': S['toneMapping'],
     'fillRemoved': [{k: l[k] for k in ('type', 'name', 'intensity', 'color')} for l in S['fill']],
     'environmentRemoved': S['environmentIntensity'] if S['hadEnvironment'] else None,
     'lightsRemoved': removed,

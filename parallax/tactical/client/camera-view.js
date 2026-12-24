@@ -43,6 +43,7 @@ function handShape(pen, x, y, size, thumb) {
 function softHand(pen, x, y, size, thumb, sharp, blur, colour) {
   const away = 4000
   pen.save()
+  pen.globalCompositeOperation = 'screen' // it lights what is behind it and never hides the real hand
   pen.shadowColor = colour
   pen.shadowBlur = blur * sharp // shadows are measured in the canvas's own pixels
   pen.shadowOffsetX = away * sharp
@@ -84,8 +85,8 @@ function handLight(pen, W, H, h, warm, now, seed) {
   glow(pen, x, y, s * (2.4 + warm * 1.4), GOLD, .5 + warm * .45, 'soft-light', .5)
   glow(pen, x, y, s * (1.25 - warm * .3), AMBER, .08 + warm * .26)
   // the core: small and hot, only as the fist gathers; the knuckles stay readable round it
-  glow(pen, x, y, s * .46, AMBER, warm * warm * .85, 'screen', .4)
-  glow(pen, x, y, s * .15, PALE, warm * warm * .9, 'screen', .5)
+  glow(pen, x, y, s * .55, AMBER, warm * warm * .95, 'screen', .45)
+  glow(pen, x, y, s * .2, GOLD, warm * warm * .85, 'lighter', .5)
   if (warm < .12 || W < 360 || still()) return // too small to read in the corner mirror
   pen.globalCompositeOperation = 'lighter'
   for (let i = 0; i < 16; i++) {
@@ -138,7 +139,7 @@ function dusk(pen, W, H) {
 }
 
 /** No frame round the picture: its edges go out into the night. */
-function feather(pen, W, H, depth = .14) {
+function feather(pen, W, H, depth = .11) {
   const d = Math.min(W, H) * depth
   pen.globalCompositeOperation = 'destination-out'
   for (const [x0, y0, x1, y1, x, y, w, h] of [[0, 0, d, 0, 0, 0, d, H], [W, 0, W - d, 0, W - d, 0, d, H], [0, 0, 0, d, 0, 0, W, d], [0, H, 0, H - d, 0, H - d, W, d]]) {
@@ -394,6 +395,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         // night air over the room
         pen.fillStyle = 'rgba(46,72,128,.2)'
         pen.fillRect(0, 0, w, h)
+        dusk(pen, w, h) // before any light, so no hand's light is greyed by it
       }
       const dim = Math.max(gathered.left, gathered.right)
       if (live && dim > .05) { pen.fillStyle = `rgba(${NIGHT},${dim * .28})`; pen.fillRect(0, 0, w, h) }
@@ -406,13 +408,15 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         z.warm += ((v.good[side] ? 1 : 0) - z.warm) * ease
         if (z.on < .02) continue
         const x = w * (side === 'left' ? .24 : .76), y = h * .6, size = Math.min(h * .4, w * .44), found = z.warm
-        glow(pen, x, y, size * .85, GOLD, found * z.on * .22, 'lighter', .55)
+        // once a real hand is in the picture its place steps back
+        const strength = z.on * (v.fault !== 'dark' && light[side].present && found < .5 ? .45 : 1)
+        glow(pen, x, y, size * .85, GOLD, found * z.on * .14, 'screen', .55)
         const colour = found > .5 ? AMBER : '176,200,238'
-        softHand(pen, x, y, size, side === 'left' ? 1 : -1, sharp, size * .09, `rgba(${colour},${(found > .5 ? .5 : .55) * z.on})`)
+        softHand(pen, x, y, size, side === 'left' ? 1 : -1, sharp, size * .09, `rgba(${colour},${(found > .5 ? .34 : .42) * strength})`)
         pen.save()
         handShape(pen, x, y, size, side === 'left' ? 1 : -1)
         pen.lineJoin = 'round'
-        pen.strokeStyle = `rgba(${found > .5 ? PALE : '222,233,250'},${(.22 - found * .12) * z.on})`
+        pen.strokeStyle = `rgba(${found > .5 ? PALE : '222,233,250'},${(.3 - found * .2) * strength})`
         pen.lineWidth = 1.2
         pen.stroke()
         pen.restore()
@@ -429,10 +433,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       }
       while (flashes.length && now - flashes[0].t > 700) flashes.shift()
       for (const f of flashes) flash(pen, w, h, f.x * w, f.y * h, now - f.t)
-      if (live) {
-        dusk(pen, w, h)
-        feather(pen, w, h)
-      }
+      if (live) feather(pen, w, h)
     }
 
     function frame() {

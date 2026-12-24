@@ -651,7 +651,9 @@ export function buildBlackout(group, quality = 'medium') {
     else if (b.kind === 'curb' && Math.min(b.w, b.d) > 1.55) tarpedCart(b, add, rod, false)
     else if (b.kind === 'curb') (Math.max(b.w, b.d) > 12 ? parapet : barrier)(b)
     else if (b.kind === 'bin') {
-      if (b.w > 4.4 && b.h > 2 && b.z > 16) tarpedCart(b, add, rod)
+      // By the baths a skip was one black slab in the middle of the view; a sheeted cart takes the light.
+      if (b.x === -10.5 && b.z === -26) tarpedCart(b, add, rod)
+      else if (b.w > 4.4 && b.h > 2 && b.z > 16) tarpedCart(b, add, rod)
       else if (b.tone === 1) crates(b)
       else if (b.tone === 2 && b.h < 1.6) blocks(b)
       else skip(b, i)
@@ -850,7 +852,7 @@ export function buildBlackout(group, quality = 'medium') {
     for (const light of scene.children) {
       // No fill from nowhere: only the moon through the overcast, which has a direction and throws shadows.
       if (light.isHemisphereLight) light.intensity = 0
-      else if (light.isDirectionalLight) light.intensity = light.castShadow ? .26 : 0
+      else if (light.isDirectionalLight) light.intensity = light.castShadow ? .5 : 0
     }
     scene.environmentIntensity = .07
     scene.background?.set(0x04060a)
@@ -877,7 +879,7 @@ export function buildBlackout(group, quality = 'medium') {
         light.color.copy(lampColor(l))
         light.distance = l === key ? l.range : 9
         // Fade to nothing where the next lamp would take over, so none pops.
-        light.intensity = l === key ? 10 * l.power * (lampState.woken ? 1.3 : 1) : 10 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
+        light.intensity = l === key ? 14 * l.power * (lampState.woken ? 1.2 : 1) : 14 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
       })
     }
     rain.time(time)

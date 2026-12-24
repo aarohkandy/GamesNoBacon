@@ -155,8 +155,8 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
-// Wool dust and road dirt knocked off a coat: pale enough to read against the coat it came from.
-const CLOTH = new THREE.Color(0.34, 0.29, 0.23)
+// Wool dust and road dirt knocked off a coat: a shade lighter than the coat, never a white cloud.
+const CLOTH = new THREE.Color(0.15, 0.125, 0.1)
 const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
 
@@ -238,7 +238,7 @@ function createTags(root) {
       particles.push({
         start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .82 : .9, age: 0,
         life: wisp ? .5 + Math.random() * .3 : .2 + Math.random() * .18,
-        size: wisp ? .46 : .024
+        size: wisp ? .31 : .024
       })
     }
   }

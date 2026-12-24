@@ -29,7 +29,6 @@ const castOff = [
     ['Sil', 'Thought we’d get these in the ground this spring.', 'sil'],
     ['Sil', s => archiveBeat('ferry-entry', s), s => archiveFrame('ferry-entry', s)],
     ['Sil', 'Tip the trees for twenty more people. Or lash the tubs into a raft.'],
-    ['Mara', 'We’ve got one minute. Here comes the pull.', 'ferry-orchard'],
   ], [
     go('raft', 'Lash the tubs into a raft', 'promise', { set: { ferryLoad: 'raft' }, hint: 'Something that floats in the shallows.' }),
     go('seats', 'Tip the trees over the side', 'promise', { set: { ferryLoad: 'seats' }, hint: 'Twenty more places on deck.' }),
@@ -39,8 +38,9 @@ const castOff = [
     stage: [
       'open | wide:deck | mara: jump-onto-boat, nervous, >sil',
       '0 | medium:sil | sil: touch-quince-fruit, warm, >tree',
+      '1 | insert:quay | echo-ferry-receipt: the porter’s wrists are tied, a pink slip pinned to his coat. ; echo-ferry-living: the three fitters on the crane wear the tags Mara signed.',
       '2 | two:sil:mara | sil: hold-rope-and-look-at-the-rail, worry, >mara ; mara: hand-on-tub, grief, >sil | raft or places: two things for one deck',
-      '3 | wide:water | the undertow rocks the deck',
+      'choice | wide:water | the undertow rocks the deck',
     ],
   }),
 
@@ -383,7 +383,6 @@ const bridge = [
   end('surety', 'On the city’s account', 'Customs · store', '06:17', 'vault', 'dawn', [
     ['Voss', 'Someone’s taken a grand piano.', 'ines'],
     ['Mara', 'I know. It’s holding the door open.'],
-    ['Voss', 'Then the stair stays open. To anyone.', 'dawn'],
   ], {
     writing: ['RECEIPT a yard long wound round the clerk’s arm', 'SIGN: PUBLIC STAIR'],
     stage: [
@@ -539,7 +538,7 @@ const mercy = [
   ], [
     ...fork(trustsInes,
       go('seal', 'Stand surety for Voss on air', 'eleven'),
-      go('demand', 'Demand she free all eleven', 'spoon')),
+      go('demand', 'Demand she free all eleven', 'spoon', { hint: 'Push her too hard and she may hang up.' })),
     go('impostor', 'Fake her clearance for this ship', 'forgery'),
   ], {
     writing: ['TALK SWITCH wedged down with a teaspoon'],
@@ -564,7 +563,7 @@ const mercy = [
   }),
   end('spoon', 'Dead air', 'Debt ship · boat deck', '03:20', 'storm', 'grief', [
     ['Sil', 'She cut the line. I heard the spoon drop.', 'ferry-mercy'],
-    ['Keeper', 'Gangway’s locked. She went through the third floor of the pay office.', 'vault'],
+    ['Keeper', 'Gangway was locked. The ship’s gone through the pay office window.', 'vault'],
     ['Sil', 'Nobody from below made the stairs. Nobody.', 'grief'],
   ], {
     writing: ['NEWSPAPER: DIRECTOR RESIGNS BY RADIO', 'the ship’s bow through a third-floor window'],

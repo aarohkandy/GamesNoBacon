@@ -209,23 +209,32 @@ function build(person, name, bones) {
     }
   }
   if (look.bag === 'kitbag') {
-    const back = skin(middle, spine.y, 1).z
-    const bag = new THREE.CapsuleGeometry(0.108, 0.42, 6, 18, 6)
+    const bag = new THREE.CapsuleGeometry(0.11, 0.34, 6, 20, 10)
     const p = bag.attributes.position
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-      // packed unevenly, sagging towards the bottom
-      const lump = 1 + 0.08 * Math.sin(y * 31 + Math.atan2(z, x) * 3) * Math.sin(y * 17) + (y < 0 ? -y * 0.22 : 0)
-      p.setXYZ(i, x * lump, y, z * lump * 0.86)
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), round = Math.atan2(z, x)
+      // soft and unevenly packed: creased, with boots and a tin making corners, slumped at the foot
+      const lump = 1 + 0.11 * Math.sin(y * 29 + round * 3) * Math.sin(y * 17 + 1) + 0.07 * Math.sin(round * 7 + y * 53)
+        + (y < 0 ? -y * 0.4 : 0)
+      p.setXYZ(i, x * lump * 1.08, Math.max(y, -0.25 + 0.02 * Math.sin(round * 2)), z * lump * 0.66)
     }
     bag.computeVertexNormals()
-    const tie = new THREE.TorusGeometry(0.052, 0.012, 6, 16).rotateX(Math.PI / 2).translate(0, 0.3, 0)
-    const mouth = new THREE.CylinderGeometry(0.06, 0.042, 0.08, 14, 1, true).translate(0, 0.345, 0)
+    const tie = new THREE.TorusGeometry(0.043, 0.01, 6, 16).rotateX(Math.PI / 2).translate(0, 0.27, 0)
+    const mouth = new THREE.CylinderGeometry(0.058, 0.032, 0.075, 14, 2, true).translate(0, 0.31, 0)
     // lying across his back, the neck standing over the left shoulder
     const turn = new THREE.Quaternion().setFromUnitVectors(UP, V(-0.52, 0.85, 0).normalize())
-    const lay = new THREE.Matrix4().compose(V(middle - 0.015, spine.y - 0.02, back + 0.075), turn, V(1, 1, 1))
-    const parts = /** @type {[THREE.BufferGeometry, number][]} */ ([[bag, canvas], [tie, 0x3a3222], [mouth, canvas]])
-    for (const [g, colour] of parts) kit.push(piece(g.applyMatrix4(lay), colour, only('Spine2')))
+    const lay = new THREE.Matrix4().compose(V(middle - 0.015, spine.y - 0.04, 0), turn, V(1, 1, 1))
+    // It rests against him: its depth follows the hollow and swell of his back.
+    const backAt = y => skin(middle, THREE.MathUtils.clamp(y, pelvis.y + 0.08, shoulder - 0.07), 1).z
+    const rest = y => (backAt(y - 0.06) + backAt(y) + backAt(y + 0.06)) / 3 + 0.048
+    const parts = /** @type {[THREE.BufferGeometry, number][]} */ ([[bag, 0x554b36], [tie, 0x2e281b], [mouth, 0x4b4230]])
+    for (const [g, colour] of parts) {
+      g.applyMatrix4(lay)
+      const q = g.attributes.position
+      for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) + rest(q.getY(i)))
+      g.computeVertexNormals()
+      kit.push(piece(g, colour, only('Spine2')))
+    }
     strap(-1, leather)
   } else {
     let edge = middle

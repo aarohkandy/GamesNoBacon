@@ -210,6 +210,36 @@ const DIRECT = /* glsl */`
 	}
 `
 
+/** The loose-hair ribbons the build grows over the scalp include flyaways that read as wires: drop every ribbon
+ *  that stands more than a centimetre off the head anywhere along it. */
+function trimStrays(model) {
+  let head, strand
+  model.traverse(m => { if (m.isMesh && m.material.name === 'head') head = m; else if (m.isMesh && m.material.name === 'strand') strand = m })
+  if (!head || !strand || !strand.visible || strand.geometry.userData.trimmed) return
+  const reach = .01, cell = v => Math.floor(v / reach), grid = new Map(), p = new THREE.Vector3()
+  let metres = toMetres(head)
+  for (let i = 0; i < head.geometry.attributes.position.count; i++) {
+    p.fromBufferAttribute(head.geometry.attributes.position, i).applyMatrix4(metres)
+    const k = `${cell(p.x)},${cell(p.y)},${cell(p.z)}`
+    ;(grid.get(k) ?? grid.set(k, []).get(k)).push(p.clone())
+  }
+  const near = q => {
+    for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++)
+      for (const v of grid.get(`${cell(q.x) + x},${cell(q.y) + y},${cell(q.z) + z}`) ?? []) if (v.distanceTo(q) < reach) return true
+    return false
+  }
+  const g = strand.geometry, index = g.index.array, of = Array.from({ length: g.attributes.position.count }, (_, i) => i)
+  const root = i => { while (of[i] !== i) i = of[i] = of[of[i]]; return i }
+  for (let i = 0; i < index.length; i += 3) for (let k = 1; k < 3; k++) of[root(index[i + k])] = root(index[i])
+  const stray = new Set()
+  metres = toMetres(strand)
+  for (let i = 0; i < of.length; i++) if (!stray.has(root(i)) && !near(p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(metres))) stray.add(root(i))
+  const kept = []
+  for (let i = 0; i < index.length; i += 3) if (!stray.has(root(index[i]))) kept.push(index[i], index[i + 1], index[i + 2])
+  g.setIndex(new THREE.BufferAttribute(new index.constructor(kept), 1))
+  g.userData.trimmed = true
+}
+
 /** aLash = 1 on the hair cards that sit on the eyelids. */
 function lashAttribute(mesh) {
   const g = mesh.geometry
@@ -346,8 +376,9 @@ function patch(material, uniforms, head, body, cards) {
   material.customProgramCacheKey = () => head ? 'kit-head' : body ? 'kit-body' : cards ? 'kit-hair' : 'kit-strand'
 }
 
-/** Replace a loaded person's glTF materials. `wet` is the shared { value } uniform for rain. */
-export function dress(model, wet = { value: 0 }, age = 40) {
+/** Replace a loaded person's glTF materials. `wet` is the shared { value } uniform for rain. `loose`: this head was
+ *  drawn for the loose-hair ribbons (cast.json "hair"); over modelled hair they only read as scattered wire. */
+export function dress(model, wet = { value: 0 }, age = 40, loose = true) {
   const made = new Map()
   model.traverse(mesh => {
     if (!mesh.isMesh || mesh.userData.eyeKit) return
@@ -357,6 +388,9 @@ export function dress(model, wet = { value: 0 }, age = 40) {
     const head = name === 'head' && !!src.roughnessMap, body = name === 'body' && !!src.roughnessMap, hair = name === 'hair' || name === 'strand'
     if (head) headAttributes(mesh)
     if (name === 'hair') lashAttribute(mesh)
+    // hair cards lie millimetres apart and shadow each other into black strips: they cast, they do not receive
+    if (hair) mesh.receiveShadow = false
+    if (name === 'strand') mesh.visible = loose
     let m = made.get(name)
     if (!m) {
       m = head || body || hair ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial()
@@ -380,5 +414,6 @@ export function dress(model, wet = { value: 0 }, age = 40) {
     }
     mesh.material = m
   })
+  trimStrays(model)
   return [...made.values()]
 }

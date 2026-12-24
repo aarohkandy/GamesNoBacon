@@ -24,6 +24,6 @@
   "townsfolk_3": {"sex": "m", "age": 31, "head": "Male_Adult_11", "dye": [{"on": ["legs", "hips"], "if": "cloth", "color": "#34302a", "cloth": "wool"}, {"on": ["shoes"], "if": "any", "color": "#221a14", "cloth": "leather"}], "cloth": {"top": "cotton", "arms": "cotton"}, "eyes": "#66767f"},
   "townsfolk_4": {"sex": "m", "age": 55, "head": "Male_Adult_05", "grey": 0.4, "knit": "#2b2f2b", "dye": [{"on": ["legs", "hips"], "if": "cloth", "color": "#2f2a26", "cloth": "wool"}], "cloth": {"top": "cotton", "arms": "cotton", "shoes": "leather"}, "eyes": "#5a4630"},
   "townsfolk_5": {"sex": "m", "age": 58, "head": "Business_Male_04", "cloth": {"top": "wool", "arms": "cotton", "legs": "wool", "shoes": "leather"}, "eyes": "#4f3a28"},
-  "townsfolk_6": {"sex": "f", "age": 41, "head": "Female_Adult_11", "cloth": {"top": "wool", "arms": "wool", "hips": "wool", "legs": "cotton", "shoes": "leather"}, "eyes": "#2f1f15"}
+  "townsfolk_6": {"sex": "f", "age": 41, "head": "Female_Adult_11", "hair": {"flow": "back"}, "cloth": {"top": "wool", "arms": "wool", "hips": "wool", "legs": "cotton", "shoes": "leather"}, "eyes": "#2f1f15"}
  }
 }

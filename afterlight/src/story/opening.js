@@ -49,7 +49,9 @@ export const opening = [
     writing: ['ORDER: OPEN THE SEA GATE. Signed VOSS. Countersigned O. VENN.', TAG, BADGE, PAPER, POSTER],
     stage: [
       '0 | insert:order | mara: unfold-order-and-red-notebook, think, >order | cut: the two signatures fill the frame',
-      ...reveal,
+      ...reveal.slice(0, 3),
+      '1 | insert:lantern | cut: the last lantern, lit, its ODA VENN tag beside the headline SHE OPENED THE GATE; both held before the paste',
+      ...reveal.slice(3),
     ],
   }),
 
@@ -72,12 +74,12 @@ export const opening = [
     ['Mara', 'Not this one.'],
     ['Teo', 'Mar? They want me to open the sea gate.'],
     ['Mara', 'You’re my little brother. You don’t touch that wheel.'],
-    ['Teo', 'Voss signed it. Half past one, or the hill floods.'],
+    ['Teo', 'Voss signed it. Flood our street by half one, or lose the hill.'],
     ['Teo', 'Is this what Mum did?'],
-    ['Sil', 'Open it and it can’t start my engine.'],
+    ['Sil', 'Play her lantern and it won’t start my engine.'],
   ], [
-    go('listen', 'Open it. See what Mum saw.', 'recording', { hint: 'You watch it once. Then it can’t power anything.', set: { light: 'played' } }),
-    go('keep', 'Keep it shut. Save it for the engine.', 'sealed', { hint: 'Full power for later. Nobody sees it tonight.', set: { light: 'sealed' } }),
+    go('listen', 'Play it. See what Mum saw.', 'recording', { hint: 'You watch it once. Then only a trickle is left.', set: { light: 'played' } }),
+    go('keep', 'Keep it sealed. Save it for the engine.', 'sealed', { hint: 'Full power for later. Nobody sees it tonight.', set: { light: 'sealed' } }),
   ], {
     prompt: 'Mum’s last ninety seconds', interaction: 'lantern', cue: 'horn', goal: 'Find out what Mum did.',
     writing: ['CLOCK TOWER: a red wedge ending at 2:00, and a painted flood mark', 'PHOTO: two children at a toy ship’s wheel, a woman with a red pencil behind her ear', 'SWITCH: TEO in crayon, and a child’s drawing of the sea gate’s red wheel', 'ORDER on the gate rail: signed VOSS'],
@@ -131,13 +133,13 @@ export const opening = [
   }),
 
   scene('wake', 2, 'Turn back', 'South channel', '01:10', 'quince-wake', 'rain', [
-    ['Mara', s => played(s) ? 'Teo, she didn’t do it alone. Voss made her. Don’t touch it.' : 'Teo, we hear Mum together. Don’t touch it till I’m there.', 'quince-wake'],
+    ['Mara', s => played(s) ? 'Teo, she rang to warn us. Voss turned that wheel too. Wait for me.' : 'Teo, we hear Mum together. Don’t touch it till I’m there.', 'quince-wake'],
     ['Voss', 'Teo. Open it.'],
     ['Teo', 'I’ll wait for my sister.'],
-    ['Sil', 'We go now. My way, or do you sign my boat to the city?'],
+    ['Sil', 'We go now. Take my hand, or sign my boat away.'],
   ], [
     go('ours', 'Take Sil’s hand. Go her way.', 'home', { bond: { sil: 1 }, hint: 'Back channels. You trust her with the crossing.' }),
-    go('job', 'Sign her boat over to the city', 'uniform', { bond: { sil: -1 }, hint: 'A requisition slip with your name on it.' }),
+    go('job', 'Sign her boat over to the city', 'uniform', { bond: { sil: -1 }, hint: 'Her boat is the city’s till morning.' }),
   ], {
     cue: 'horn', goal: 'Get to Teo. The sea wall breaks at two.',
     writing: ['CLOCK TOWER behind her: 1:10', 'SLIP: CITY REQUISITION, M. VENN'],
@@ -196,15 +198,14 @@ export const opening = [
   }),
 
   scene('answer', 2, 'Six boats', 'Pillar Bridge', '01:14', 'radio', 'warm', [
-    ['Mara', 'This is Sil’s boat. We need anything that floats.'],
-    ['Woman', 'I’ve got a bathtub and a paddle. Count me in.', 'ferry'],
-    ['Sil', 'Tell her we’ll keep her in reserve.', 'sil-helm'],
+    ['Mara', 'This is Sil’s boat. We need anything that floats.', 'sil-helm'],
+    ['Woman', 'I’ve got a bathtub and a paddle. Count me in.', 'sil'],
   ], step('moor', 'Steer for the market', 'passage'), {
     cue: 'radio', goal: 'Get to Teo. The sea wall breaks at two.',
     stage: [
       '0 | cu:mara | mara: speak-into-handset, nervous, >window',
       '1 | wide:water | six lamps swing toward us one after another; woman: paddle-bathtub, neutral, >boat',
-      '2 | two:sil:mara | sil: half-laugh, warm, >mara ; mara: smile-without-meaning-to, warm, >water',
+      '1 | two:sil:mara | sil: half-laugh, warm, >mara ; mara: smile-without-meaning-to, warm, >water',
     ],
   }),
 
@@ -286,8 +287,8 @@ export const opening = [
     writing: ['SIGN on the turnstiles: PULL BELL, GATES OPEN', 'CLOCK on the market wall: 1:18'],
     stage: [
       'open | wide:market | townsfolk: queue-at-locked-turnstiles, fear, >gates',
-      '0 | medium:watchman | watchman: count-coins-with-shaking-hands, nervous, >stairs',
-      '1 | insert:rope | sil: grab-mara-arm, worry, >rope',
+      '0 | insert:turnstiles | watchman: count-coins-with-shaking-hands, nervous, >stairs | cut: a chain and padlock wound through the turnstiles',
+      '1 | insert:roofpost | sil: grab-mara-arm, worry, >rope ; townsfolk: shove-at-locked-turnstiles, fear, >gates | cut: the cracked roof post shakes with every shove of the queue',
       '2 | two:watchman:mara | watchman: hold-both-hands-up, fear, >mara ; mara: hand-on-rope, think, >watchman | rope or wait: two things',
       '3 | low:boots | a crack in the floor, black water runs under her boots',
     ],
@@ -360,7 +361,7 @@ export const opening = [
     ['Mara', 'We slept with a wall between us. We could have knocked.', 'mara'],
     ['Teo', 'Voss is past the lantern store, Mar. Read the shelves on your way.', 'teo'],
   ], step('tunnel', 'Go into the lantern store', 'archive'), {
-    goal: 'Find what Voss kept.',
+    goal: 'Make Voss explain Teo’s order.',
     stage: [
       '0 | cu:teo | teo: sit-on-wheel-step, grief, >floor',
       '1 | cu:mara | mara: press-knuckles-to-the-wall, warm, >wall | three knocks; then three small taps come back down the line',
@@ -373,11 +374,12 @@ export const opening = [
     ['Mara', 'When’s that?', 'mara'],
     ['Teo', 'Nine years ago.', 'teo'],
   ], step('tunnel', 'Take the old service passage', 'archive'), {
-    goal: 'Find what Voss kept.',
+    goal: 'Make Voss explain Teo’s order.',
+    writing: ['SHIFT BOARD: O. VENN, ON, never signed off, dated nine years ago; T. VENN chalked under it'],
     stage: [
       '0 | cu:teo | teo: turn-back-to-wheel, anger, >wheel',
       '1 | cu:mara | mara: grip-phone, grief, >phone',
-      '2 | medium:teo | teo: walk-away-leaving-phone-off-hook, grief, >wheel | he whistles through his teeth; the line stays open',
+      '2 | insert:shiftboard | teo: walk-away-leaving-phone-off-hook, grief, >wheel | cut: the shift board as his words land; he whistles through his teeth; the line stays open',
     ],
   }),
 
@@ -407,12 +409,12 @@ export const opening = [
     ['Mara', 'No. Give me the pen. I’ll sign all twelve.', 'mara'],
   ], step('register', 'Read the duty list', 'rent'), {
     goal: 'Make Director Voss tell you why.',
-    writing: ['TAGS: 12 names under DUTY TONIGHT'],
+    writing: ['TAGS: 12 names under DUTY TONIGHT', 'TAG BACK: RELEASED FROM DUTY. SIGNED ______'],
     stage: [
       '0 | insert:tag | mara: slam-tag-on-desk, anger, >voss',
       '1 | cu:voss | voss: turn-the-tag-over, tired, >tag',
       '2 | ots:mara | mara: lean-on-desk, anger, >voss',
-      '3 | insert:hands | voss: uncap-pen-and-sign, worry, >tag ; mara: sign-after-her, anger, >tag',
+      '3 | insert:hands | voss: uncap-pen-and-sign, worry, >tag ; mara: sign-after-her, anger, >tag | on: the back of the tag under the pen: RELEASED FROM DUTY. SIGNED ______',
     ],
   }),
 
@@ -448,8 +450,8 @@ export const opening = [
 
   scene('rent', 3, 'Storage rent', 'Director Voss’s desk', '01:26', 'vault', 'machine', [
     ['Voss', 'I know what every light down there runs. That row heats the maternity ward.'],
-    ['Mara', 'I’ve taken rent from women who wash my clothes.', 'mara'],
-    ['Voss', s => s.flags.ledger ? 'Tonight’s order, and your mother’s. I signed them both.' : 'Nine years ago and tonight. I signed them both.', 'order'],
+    ['Voss', s => s.flags.light === 'sealed' ? 'I signed your mother’s order. Then we turned that wheel together.'
+      : s.flags.ledger ? 'Tonight’s order, and your mother’s. I signed them both.' : 'Nine years ago and tonight. I signed them both.', 'order'],
   ], [
     go('cost', 'Ask who she saved that night', 'number', { bond: { ines: 1 } }),
     go('name', 'Make her say your mother’s name', 'name', { bond: { ines: -1 } }),
@@ -458,9 +460,8 @@ export const opening = [
     writing: ['ORDER on her desk: tonight’s date, the same words, the same signature'],
     stage: [
       'open | wide:vault-from-window | mara: stand-at-office-window, grief, >lanterns',
-      '0 | two:voss:mara | voss: stand-beside-her-not-looking, tired, >lanterns',
-      '1 | cu:mara | mara: cover-mouth, grief, >lanterns',
-      '2 | insert:order | voss: put-her-finger-on-the-line, worry, >order | two orders, nine years apart, side by side',
+      '0 | two:voss:mara | voss: stand-beside-her-not-looking, tired, >lanterns ; mara: cover-mouth, grief, >lanterns',
+      '1 | insert:order | voss: put-her-finger-on-the-line, worry, >order | two orders, nine years apart, side by side',
     ],
   }),
 
@@ -539,11 +540,11 @@ export const opening = [
     ['Teo', s => s.bonds.teo > 0 ? 'Pumps are ready, Mar. Bring your good boots.' : 'Pump room standing by.', 'teo'],
     ['Sil', s => s.flags.fleet ? 'The little boats are here. Give me the power and we’ll lead them in.' : 'I’ve still got a boat. Give me the power and I’ll get people out.', 'sil'],
     ['Voss', 'Or give it to the tower. Your voice in every kitchen.', 'channel'],
-    ['Mara', 'Half past. One switch.', 'gate'],
+    ['Mara', 'Half past, and that wheel never moved. One switch.', 'gate'],
   ], [
-    go('engine', 'The pumps, with Teo', 'pump-entry', { hint: 'Turn the water back.' }),
-    go('air', 'The tower, with Voss', 'spire-entry', { hint: 'Speak to the whole city.' }),
-    go('water', 'The ferries, with Sil', 'ferry-entry', { hint: 'Get people off the water.' }),
+    go('engine', 'The pumps, with Teo', 'pump-entry', { hint: 'Turn the water back. Tower and boats go without.' }),
+    go('air', 'The tower, with Voss', 'spire-entry', { hint: 'Speak to the whole city. Pumps and boats go without.' }),
+    go('water', 'The ferries, with Sil', 'ferry-entry', { hint: 'Get people off the water. Pumps and tower go without.' }),
   ], {
     interaction: 'stations', cue: 'radio', goal: 'One place gets power. Choose now.',
     writing: ['SWITCHBOARD: three jacks labelled PUMPS, TOWER, FERRIES', 'CLOCK: 1:30, and Teo’s red wheel seen through the window'],
@@ -551,7 +552,8 @@ export const opening = [
       '0 | insert:jack-pumps | teo: wait-at-wheel, worry, >phone',
       '1 | insert:jack-ferries | sil: idle-boat-engine, worry, >phone',
       '2 | insert:jack-tower | voss: hold-microphone, tired, >mara',
-      '3 | cu:mara | mara: hold-plug-over-the-three-jacks, nervous, >board | player drags the plug: one of three people',
+      '3 | cu:mara | mara: hold-plug-over-the-three-jacks, nervous, >board | through the window the red wheel is untouched, the order still on its rail; player drags the plug: one of three people',
+      'choice | insert:jacks | on: the plug seats and the other two jack lamps go out',
     ],
   }),
 ];

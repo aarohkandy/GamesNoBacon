@@ -39,7 +39,37 @@
     const out = { geometries: {}, materials: {}, textures: {}, objects: [], lights: [], fill: [], skipped: {}, warnings: {} };
     const note = (bag, what) => bag[what] = (bag[what] ?? 0) + 1;
     const label = o => { const n = []; for (; o && o !== scene; o = o.parent) if (o.name) n.unshift(o.name); return n.join('/') || '(unnamed)'; };
-    const jobs = [];
+    const jobs = [], paint = new Set();
+
+    let reader = null;
+    const decode = (t, w, h) => { // draw it to an off-screen target with a program of our own and read it back
+      const gl = r.getContext();
+      r.initTexture(t);
+      const handle = r.properties.get(t).__webglTexture;
+      if (!handle) return null;
+      if (!reader) {
+        const program = gl.createProgram();
+        for (const [kind, code] of [[gl.VERTEX_SHADER, 'out vec2 v; void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(v * 2. - 1., 0., 1.); }'],
+          [gl.FRAGMENT_SHADER, 'precision highp float; uniform sampler2D map; uniform bool srgb; in vec2 v; out vec4 o; void main() { o = textureLod(map, v, 0.); if (srgb) o.rgb = mix(o.rgb * 12.92, 1.055 * pow(o.rgb, vec3(1. / 2.4)) - .055, step(.0031308, o.rgb)); }']]) {
+          const shader = gl.createShader(kind); gl.shaderSource(shader, '#version 300 es\n' + code); gl.compileShader(shader); gl.attachShader(program, shader);
+        }
+        gl.linkProgram(program);
+        reader = { program, srgb: gl.getUniformLocation(program, 'srgb'), vao: gl.createVertexArray() };
+      }
+      const k = Math.min(1, maxTex / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
+      const fbo = gl.createFramebuffer(), target = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+      gl.bindTexture(gl.TEXTURE_2D, handle); gl.viewport(0, 0, W, H);
+      for (const flag of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST]) gl.disable(flag);
+      gl.colorMask(true, true, true, true);
+      gl.useProgram(reader.program); gl.uniform1i(reader.srgb, t.colorSpace === 'srgb'); gl.bindVertexArray(reader.vao); gl.bindSampler(0, null);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const data = new Uint8ClampedArray(W * H * 4);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.deleteFramebuffer(fbo); gl.deleteTexture(target); gl.bindVertexArray(null); r.resetState();
+      return new ImageData(data, W, H);
+    };
 
     const texture = t => {
       if (!t) return null;
@@ -47,7 +77,10 @@
       const img = t.image, w = img?.videoWidth || img?.width, h = img?.videoHeight || img?.height;
       const canvas = document.createElement('canvas');
       let ok = false;
-      if (w && h && !t.isCompressedTexture && !t.isCubeTexture && !t.isRenderTargetTexture) {
+      if (w && h && t.isCompressedTexture && !t.isCompressedArrayTexture) { // KTX2: only the GPU can read it
+        const pixels = decode(t, w, h);
+        if (pixels) { canvas.width = pixels.width; canvas.height = pixels.height; canvas.getContext('2d').putImageData(pixels, 0, 0); ok = true; }
+      } else if (w && h && !t.isCompressedTexture && !t.isCubeTexture && !t.isRenderTargetTexture) {
         const k = Math.min(1, maxTex / Math.max(w, h));
         canvas.width = Math.max(1, Math.round(w * k)); canvas.height = Math.max(1, Math.round(h * k));
         const g = canvas.getContext('2d');
@@ -73,7 +106,8 @@
     const material = m => {
       if (out.materials[m.uuid]) return m.uuid;
       const basic = !!m.isMeshBasicMaterial;
-      const patched = !basic && Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && (m.metalness ?? 0) < .5;
+      const patched = !basic && Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
+      if (patched) paint.add(m);
       const e = m.emissive && !basic ? m.emissive.toArray().map(v => v * (m.emissiveIntensity ?? 1)) : [0, 0, 0];
       out.materials[m.uuid] = {
         name: m.name, patched, basic, color: m.color?.toArray() ?? [.5, .5, .5], rough: m.roughness ?? 1, metal: m.metalness ?? 0, emissive: e,
@@ -82,6 +116,8 @@
         opacity: m.transparent ? m.opacity : 1, transparent: !!m.transparent, alphaTest: m.alphaTest || 0,
         vertexColors: !!m.vertexColors, front: m.side === 0, transmission: m.transmission || 0, ior: m.ior || 1.5,
       };
+      const made = out.materials[m.uuid];
+      if (!basic && m.map && !made.map) { made.patched = true; paint.add(m); } // unreadable colour: photograph it
       return m.uuid;
     };
 
@@ -111,11 +147,13 @@
 
     const radius = o => {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      if (o.isInstancedMesh) { o.computeBoundingSphere(); return o.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); }
       return (o.geometry.boundingSphere?.radius ?? 0) * o.matrixWorld.getMaxScaleOnAxis();
     };
     const isSky = o => {
       const m = [].concat(o.material)[0];
-      if (!(m?.isShaderMaterial || m?.isMeshBasicMaterial) || radius(o) < skyRadius) return false;
+      if (!(m?.isShaderMaterial || m?.isMeshBasicMaterial) || radius(o) < skyRadius || /(water|sea|flood|ocean)(?![a-z])/i.test(o.name + ' ' + m.name)) return false;
+      if (m.isShaderMaterial && m.blending !== 2 && !/smoke|mist|fog|rain|fire/i.test(o.name)) return true; // a painted backdrop
       return m.depthWrite === false || m.fog === false || /sky|star|moon|cloud|dome|horizon|aurora/i.test(label(o));
     };
     const sky = new Set(), emitters = [];
@@ -195,6 +233,8 @@
         const m = o.material && [].concat(o.material)[0];
         if (o.visible && (o.isLight && o !== white || o.isSprite || o.isPoints || o.isLine || m && (m.isShaderMaterial || m.blending === 2 || m.transparent && !m.alphaTest))) { o.visible = false; off.push(o); }
       });
+      const metals = [...paint].map(m => [m, m.metalness]);
+      for (const [m] of metals) m.metalness = 0; // a metal has no diffuse colour to photograph
       white.color.setRGB(1, 1, 1); white.groundColor.setRGB(1, 1, 1);
       r.toneMapping = 0; r.autoClear = true; r.setRenderTarget(null); scene.environment = scene.background = scene.fog = null;
       const W = r.domElement.width, H = r.domElement.height, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -211,6 +251,7 @@
       jobs.push(window.__put('albedo.png', c.toDataURL('image/png').split(',')[1]));
       out.albedo = true;
       for (const o of off) o.visible = true;
+      for (const [m, v] of metals) m.metalness = v;
       white.color.copy(was[0]); white.groundColor.copy(was[1]); white.intensity = was[2];
       [r.toneMapping, r.autoClear] = [was[3], was[4]]; r.setRenderTarget(was[5]); [scene.environment, scene.background, scene.fog] = [was[6], was[7], was[8]];
     } else if (Object.values(out.materials).some(m => m.patched)) note(out.warnings, 'no hemisphere light to photograph patched colours with: truth uses plain colour and maps');

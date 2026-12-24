@@ -44,7 +44,7 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 
 ## First-person arms
 
-`public/fp/arms-*.glb`: hands and sleeves cut from two Microsoft Rocketbox avatars (Male_Adult_03 and Pilot_Male_02), [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence (`../kit/people/LICENSE-rocketbox.txt`). Modified: arms only, clothes recoloured.
+`public/fp/arms-*.glb`: hands and sleeves cut from two Microsoft Rocketbox avatars (Male_Adult_03 and Pilot_Male_02), [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence (`../kit/people/LICENSE-rocketbox.txt`). Modified: arms only, clothes recoloured, skin repainted with a roughness map and finer normals.
 
 ## Guns, vehicles, cargo and the wire set
 
@@ -58,6 +58,8 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 | Tram (`public/dress/street/street.glb`) | [Falkenried A - old tram](https://sketchfab.com/3d-models/543c7d2661b5408ea0c371ec713a21df) | RafalTlalka |
 | Lorries | [Opel Blitz Truck](https://sketchfab.com/3d-models/9fedd4afac6d400884b90a95451a4835) | lokeig |
 | Saloon cars (`public/dress/car/car.glb`, licence text beside it) | [1936 Cord 812 Look-alike 3D model](https://sketchfab.com/3d-models/9820520a86a9429db1b7c18efa3e2430) | robinmikart |
+
+`public/fp/guns-world.glb`, the guns other players hold, is cut from the five guns of `guns.glb` (the three above and the two Poly Haven ones below): joined, decimated to two levels of detail and baked to one shared texture.
 
 Changed from the original (CC BY): the destination boards in the tram texture were repainted to read SOUTH PIER.
 

@@ -175,6 +175,17 @@ function resolveCity(g, dt) {
   }
 }
 
+// Strike Night only (a match with a company side): the company answers the man in the seat
+// round by round, so even the first night, with nothing known about him, finds its level.
+function answer(g) {
+  const me = g.foeTeam && g.players.find(p => p.team !== g.foeTeam && (!p.bot || p.level != null))
+  if (!me) return
+  const rounds = g.score.a + g.score.b
+  const lead = g.score[me.team] - g.score[g.foeTeam]
+  const shift = .45 * lead + (rounds ? .8 * (me.kills / rounds - 1) : 0)
+  g.foeLevel = Math.max(1, Math.min(10, g.foeBase + Math.max(-2, Math.min(3, shift))))
+}
+
 function beginRound(g, fresh = false) {
   if (fresh && g.phase === 'finished') g.rematch++
   g.calls = {}
@@ -196,7 +207,10 @@ function beginRound(g, fresh = false) {
   g.remaining = RULES.buy
   g.device = null
   g.round = fresh ? 1 : g.round + 1
-  if (fresh) g.score = { a: 0, b: 0 }
+  if (fresh) {
+    g.score = { a: 0, b: 0 }
+    g.foeLevel = g.foeBase
+  } else answer(g)
   g.winner = null
   g.reason = ''
   g.feed.length = 0
@@ -210,7 +224,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel,
+    mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
     players: names.map((name, i) => ({

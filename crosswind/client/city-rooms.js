@@ -216,11 +216,9 @@ function counter(b,world,art,random,high) {
     for (let i=0;i<count;++i) {
       const u=(i+.5-.5*count)*w/count
       face.relief(u,.516,.014,w/count-.12,.537,.018,metro?[0x68776a,0x5c6b5f,0x74806f][i%3]:[0x8d735f,0x6e5848,0x9c826c][i%3],body)
-      {
-        for (const s of [-1,1]) {
-          face.relief(u,.516+s*.28,.026,w/count-.08,.028,.02,metro?(s>0?brass:0x3c4a41):(s>0?0xc3a68c:0x5c483a),metro&&s>0?'iron':'walnut')
-          face.relief(u+s*(w/count-.11)/2,.516,.026,.028,.54,.02,0x6b5646,'walnut')
-        }
+      for (const s of [-1,1]) {
+        face.relief(u,.516+s*.28,.026,w/count-.08,.028,.02,metro?(s>0?brass:0x3c4a41):(s>0?0xc3a68c:0x5c483a),metro&&s>0?'iron':'walnut')
+        face.relief(u+s*(w/count-.11)/2,.516,.026,.028,.54,.02,0x6b5646,'walnut')
       }
     }
     if (club) barRail(face,w)

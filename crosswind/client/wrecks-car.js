@@ -4,53 +4,63 @@ import * as T from 'three'
 import { streetHeight } from './rainstreet-height.js'
 import { fires } from '../shared/storm.js'
 import { fireOut } from './fires.js'
+import { scanMaps } from './materials.js'
 
 /** Metres beyond which the light car is drawn instead. */
 export const FAR = 26
 const coats = [0x3a3f4a, 0x40563f, 0x6e2f24, 0x2b3f63]
 
-// A burnt-out shell. Heat falls off from where the fire sits: nearest it the paint is gone to
-// scaled steel and rust, further off it survives as blistered, smoke-dulled lacquer. Soot climbs
-// from the openings, water has dragged the rust down the panels, and the shut lines still show.
+// A burnt-out shell, surfaced with the scanned rusting sheet the ironwork already uses, projected
+// from three sides so its water runs hang down the panels. Near the fire the paint is gone to rust
+// and dull steel; further off it survives as blistered, smoke-dulled lacquer.
 function burn(source, heat, part, coat) {
   const material = source.clone()
   material.name = 'burnt ' + source.name
   Object.assign(material, { transparent: false, opacity: 1, envMapIntensity: 1, side: T.DoubleSide })
   material.color.set(0xffffff)
-  material.customProgramCacheKey = () => 'burnt-car-2-' + part
+  material.customProgramCacheKey = () => 'burnt-car-3'
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, heat, { carCoat: { value: new T.Color(coat).multiplyScalar(.5) }, carBody: { value: part === 'paint' ? 1 : 0 } })
+    const scan = scanMaps('rust')
+    Object.assign(shader.uniforms, heat, { carScan: { value: scan.map }, carSurface: { value: scan.aoMap },
+      carCoat: { value: new T.Color(coat).multiplyScalar(.4) }, carBody: { value: part === 'paint' ? 1 : 0 } })
     shader.vertexShader = 'varying vec3 vCar, vCarNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvCar = position; vCarNormal = objectNormal;')
     shader.fragmentShader = `varying vec3 vCar, vCarNormal; uniform float carHeat, carTime, carBody; uniform vec3 carFire, carCoat;
+      uniform sampler2D carScan, carSurface;
       float carHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float carNoise(vec3 p) {
         vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(mix(carHash(i), carHash(i + vec3(1,0,0)), f.x), mix(carHash(i + vec3(0,1,0)), carHash(i + vec3(1,1,0)), f.x), f.y),
           mix(mix(carHash(i + vec3(0,0,1)), carHash(i + vec3(1,0,1)), f.x), mix(carHash(i + vec3(0,1,1)), carHash(i + vec3(1,1,1)), f.x), f.y), f.z);
       }
-      float carCloud(vec3 p) { return carNoise(p) * .57 + carNoise(p * 2.7) * .29 + carNoise(p * 7.1) * .14; }
+      // The scan over 1.3 metres of body, from whichever side the panel faces.
+      vec3 carSheet(sampler2D sheet, vec3 w) {
+        vec3 p = vCar / 1.3;
+        return texture2D(sheet, p.zy).rgb * w.x + texture2D(sheet, p.xz + .37).rgb * w.y + texture2D(sheet, p.xy + .71).rgb * w.z;
+      }
       // A thin groove: 1 on the line, fading inside a few millimetres.
       float carSeam(float d) { return 1. - smoothstep(.005, .012, abs(d)); }
     ` + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float cavity = .25 + .75 * diffuseColor.r;
-        // Ragged, not round: the field is bent by another before it is read.
-        vec3 bent = vCar + (carCloud(vCar * 2.1 + 4.) - .5) * .9;
+        float cavity = .3 + .7 * diffuseColor.r;
+        vec3 side3 = pow(abs(normalize(vCarNormal)), vec3(4.));
+        side3 /= side3.x + side3.y + side3.z;
+        vec3 flake = carSheet(carScan, side3), surface = carSheet(carSurface, side3);
+        float grain = dot(flake, vec3(.3, .6, .1));
         float up = max(0., vCarNormal.y);
-        float cooked = 1.15 - .42 * length((bent - carFire) * vec3(1., .9, .62)) + .28 * up
-          + (carCloud(bent * 1.5) - .5) * .9 + (carNoise(bent * 9.) - .5) * .22;
-        float bare = smoothstep(.34, .42, cooked);
-        float run = carNoise(vec3(vCar.x * 19., vCar.y * 1.7, vCar.z * 19.));
-        float rusted = smoothstep(.38, .68, carCloud(bent * 3.3 + 11.) + .24 * up + (run - .5) * .5);
-        float pit = carNoise(vCar * 46.), blister = smoothstep(.56, .8, carNoise(vCar * 31.) * .7 + carNoise(vCar * 77.) * .3);
-        vec3 steel = mix(vec3(.028, .030, .036), vec3(.085, .078, .072), carCloud(bent * 6.));
-        vec3 rust = mix(vec3(.040, .014, .006), vec3(.165, .058, .017), smoothstep(.3, .75, carCloud(bent * 8. + 2.))) * (.7 + .6 * pit);
-        vec3 lacquer = mix(carCoat * (.55 + .5 * carNoise(vCar * 4.)), vec3(.012, .009, .007), max(blister, smoothstep(.2, .36, cooked)));
-        vec3 skin = mix(lacquer, mix(steel, rust, rusted), bare);
-        // Smoke: heavy over the window openings and the roof edge.
-        float soot = smoothstep(.42, .78, carCloud(bent * 2.4 + 7.) + .5 * smoothstep(1.02, 1.3, vCar.y) - .3 * up) * (1. - .5 * bare * rusted);
-        skin = mix(skin, vec3(.006, .0055, .005), soot * .88);
+        float cooked = 1.2 - .4 * length((vCar - carFire) * vec3(1., .9, .62)) + .25 * up
+          + (carNoise(vCar * 2.3) - .5) * .5 + (carNoise(vCar * 8.) - .5) * .2 + (grain - .09) * 1.6;
+        float bare = smoothstep(.3, .42, cooked);
+        float paintLeft = smoothstep(.1, .24, grain);
+        vec3 rust = flake * vec3(.85, .72, .66) * (.75 + .5 * carNoise(vCar * 3.1));
+        vec3 steel = vec3(.075, .068, .062) * (.6 + grain * 1.6);
+        vec3 burnt = mix(rust, steel, paintLeft);
+        float blister = smoothstep(.6, .8, carNoise(vCar * 34.) * .65 + carNoise(vCar * 81.) * .35);
+        vec3 lacquer = mix(carCoat * (.6 + .7 * grain * 3.), vec3(.014, .011, .009), max(blister * .8, smoothstep(.12, .3, cooked)));
+        vec3 skin = mix(lacquer, burnt, bare);
+        // Smoke: up from the window openings over the pillars and roof edge, blown back.
+        float soot = smoothstep(.95, 1.3, vCar.y + (carNoise(vCar * vec3(5., 2., 5.)) - .5) * .4) * (1. - .6 * up);
+        skin = mix(skin, vec3(.012, .010, .009), soot * .7);
         // Shut lines of the doors, bonnet hinge and sides, the boot lid.
         float side = step(.55, abs(vCar.x)) * step(.36, vCar.y) * step(vCar.y, 1.2);
         float seam = side * max(carSeam(vCar.z - .62), carSeam(vCar.z + .66));
@@ -59,19 +69,18 @@ function burn(source, heat, part, coat) {
         seam = max(seam, step(.66, vCar.z) * step(vCar.z, 2.05) * carSeam(vCar.y - .79) * step(.25, abs(vCar.x)));
         seam = max(seam, step(vCar.z, -1.45) * step(.55, vCar.y) * carSeam(abs(vCar.x) - .42));
         seam *= carBody;
+        // Rubber burns black, bright work goes dull and brown.
         float scorched = 1. - carBody;
-        // Rubber burns black, bright work goes brown and blue.
-        skin = mix(skin, mix(vec3(.007), rust * .55 + steel * .5, smoothstep(.04, .2, diffuseColor.r) * rusted), scorched);
-        diffuseColor.rgb = skin * cavity * (1. - .8 * seam);
-        float carRelief = bare * (pit * .0016 + carNoise(vCar * 12.) * .004 * rusted) + (1. - bare) * blister * .0045 - seam * .006;
+        skin = mix(skin, mix(vec3(.008), burnt * .7, smoothstep(.04, .2, diffuseColor.r)), scorched);
+        diffuseColor.rgb = skin * cavity * (1. - .85 * seam);
+        float carRelief = bare * grain * .012 + (1. - bare) * blister * .004 - seam * .006;
       `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(mix(.34, .8, max(blister, soot)), mix(.46, .92, rusted), bare);
-        roughnessFactor = mix(mix(roughnessFactor, .93, soot), .72, scorched);`)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(.12, mix(.78, .12, rusted), bare) * (1. - soot);')
+        roughnessFactor = mix(mix(mix(.38, .85, blister), clamp(surface.g * .95, .4, 1.), bare), .93, soot);`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(.1, .25 + .5 * surface.b, bare) * (1. - .8 * soot);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
-          // Bumps from the height's screen slope, so blisters and scale catch the flame.
+          // Bumps from the height's screen slope, so flakes and blisters catch the flame.
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1);
           vec3 grad = sign(det) * (dFdx(carRelief) * r1 + dFdy(carRelief) * r2);

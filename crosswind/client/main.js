@@ -194,8 +194,7 @@ function deathView(t) {
   const pose = fallPose(t, { height, low, side, turn, rest, pitch: body.pitch })
   return {
     ...body, y: body.y - height + pose.eye, yaw: body.yaw + pose.yaw, pitch: pose.pitch, roll: pose.roll,
-    zoom: pose.zoom, fall: Math.min(1, t / 360), vx: 0, vz: 0, aim: false, bloom: 0, burst: 0,
-    fallen: { ms: t, x: body.x, y: body.y, z: body.z, yaw: body.yaw + turn, gun: body.gun }
+    zoom: pose.zoom, fall: Math.min(1, t / 360), vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
   }
 }
 // The sounds of going down, each once, on the frame it happens.

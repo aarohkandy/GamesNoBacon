@@ -19,6 +19,25 @@ const loaders = {
       const renderer = new T.WebGLRenderer();
       return createSet(name, { renderer, quality: 'medium' });
     };`,
+  // Parallax: a set is a map (ridge = the city, cape = the ship). The night rig and the scenery, as render.js builds
+  // them. The unshadowed rim light is fill and stays out.
+  parallax: `
+    import * as T from 'three';
+    import { setNight } from '/tactical/client/night.js';
+    import { createScenery } from '/tactical/client/scenery.js';
+    import { activateMap, bounds } from '/tactical/shared/arena.js';
+    window.build = async name => {
+      activateMap(name);
+      const renderer = new T.WebGLRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera();
+      setNight(scene, renderer, name === 'ridge');
+      const scenery = createScenery(scene, name, 'medium');
+      scenery.update?.(0, camera, false);
+      await new Promise(done => setTimeout(done, 8000)); // canvas and image textures arrive
+      scene.updateMatrixWorld(true);
+      for (const l of scene.children.filter(o => o.isDirectionalLight && !o.castShadow)) scene.remove(l);
+      const { minX, maxX, minZ, maxZ } = bounds;
+      return { group: scene, practicals: [], walk: { floorY: 0, polygon: [[minX, minZ], [maxX, maxZ]] }, anchors: {} };
+    };`,
   // Blackwater as storm-scene.js stages it, minus fires, weather and anything that moves or changes.
   // Avenue lamps are the switchable map ("lamp"); everything else is "sky". Keep pendants in step with storm-scene.js.
   crosswind: `

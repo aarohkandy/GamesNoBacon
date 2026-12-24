@@ -144,7 +144,7 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   const wanted = new Map();
   let at = 0;
   for (const m of bake.meshes) {
-    wanted.set(m.id, { count: m.count, h: m.h, at });
+    wanted.set(m.id, { id: m.id, count: m.count, h: m.h, at });
     at += m.count * 2;
   }
   const seen = {}, materials = new Map(), made = [], swapped = [], used = new Set();
@@ -164,7 +164,12 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   // A set half from old maps and half live looks wrong, so a changed set stays wholly live until it is re-baked.
   // Occlusion alone (aoOnly) adds no light, so there a partial match is safe.
   if (stale.length || matched.length !== bake.meshes.length) {
-    console.warn(`baked light is stale for ${bake.set}: ${matched.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
+    const found = new Set([...stale, ...matched.map(([, , e]) => e.id)]);
+    const gone = bake.meshes.map(m => m.id).filter(id => !found.has(id));
+    set.bakeStale = { changed: stale, gone, matched: matched.length, of: bake.meshes.length };
+    console.error(`STALE BAKE ${bake.game}/${bake.set}: ${matched.length}/${bake.meshes.length} meshes match, `
+      + `${bake.config.aoOnly ? 'the rest keep live light' : 'THE WHOLE SET IS UNBAKED'}. Re-run kit/bake/bake.py. `
+      + `changed: ${stale.join(', ') || 'none'}; gone: ${gone.join(', ') || 'none'}`);
     if (!bake.config.aoOnly) return null;
   }
   for (let [o, geometry, entry] of matched) {

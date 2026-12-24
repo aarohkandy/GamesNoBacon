@@ -7,7 +7,7 @@ import { createAvatar, createViewModel } from './models.js'
 import { loadHumans } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
-import { createCapSpin, createDeathProps } from './hitfx.js'
+import { createCapSpin } from './hitfx.js'
 import { createLightRig } from './light-rig.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
@@ -23,6 +23,10 @@ const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 // Keep mouse travel consistent in screen space throughout the focus
 // transition. The dot stays fixed while the four arms show the spread.
+// Where the trigger hand sits before the eye, and where it comes to rest when he is down.
+const GRIP = new THREE.Vector3(.12, -.2, -.45), FALLEN_GRIP = new THREE.Vector3(-.04, -.23, -.45)
+const held = new THREE.Vector3()
+
 export function createAimFeedback(baseFov) {
   const base = Math.tan(baseFov * Math.PI / 360)
   const info = { gap: 5, sensitivity: 1, turn: 0 }
@@ -107,8 +111,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const memory = buildMemory(scene, district?.streetHeight)
   const lamps = storm ? await import('./lamps.js') : null
   const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
-  const caps = createCapSpin(squad), dropped = createDeathProps(squad)
-  lights.street(dropped.group)
+  const caps = createCapSpin(squad)
   lights.street(effects.wire)
   let capRound, tap = null
   const frustum = new THREE.Frustum()
@@ -281,10 +284,11 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       view.yaw + aim.info.turn + Math.sin(blow.from) * reach, state.roll + Math.sin(blow.from) * reach * .7 + (view.roll || 0), 'YXZ')
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    // Falling, the arms drop out of the frame before the head reaches the road.
-    const fall = view.fall || 0
-    rig.group.position.y = -1.1 * fall * fall
-    rig.group.rotation.x = -.9 * fall
+    // Falling, his own arm and gun go down with him and lie across the bottom of the frame,
+    // level with the road however the head has come to rest.
+    const fall = view.fall || 0, down = fall * fall
+    rig.group.rotation.set(-.1 * down, .5 * down, (.55 - (view.roll || 0)) * down)
+    rig.group.position.copy(GRIP).lerp(FALLEN_GRIP, down).sub(held.copy(GRIP).applyEuler(rig.group.rotation))
     rig.update({
       ...view, ...(fall ? { alive: true, reload: 0 } : null), mapId, speed, fireAge: age, reloadTime: GEAR[view.gun].reload,
       time: state.time, swayX: look.x, swayY: look.y
@@ -344,8 +348,6 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       capRound = game.round
       caps.update(dt)
     }
-    const fallen = game ? view.fallen : null
-    dropped.update(fallen && { ...fallen, floor: fallen.y <= .001 && district ? district.streetHeight : () => fallen.y })
     camera.updateMatrixWorld()
     memory(game, view)
     const dark = changes(game, state.time, camera)
@@ -358,7 +360,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (game && (view.alive || view.fall < 1)) {
+    if (game && (view.alive || view.fall != null)) {
       lights.update(camera, dt, flash)
       renderer.clearDepth()
       renderer.render(overlay, hands)

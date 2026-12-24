@@ -23,5 +23,7 @@ export const TIERS = Object.freeze({
   full: { min: 1.5, cone: 5, range: 40 },
   big: { min: .8, cone: 45, range: 18, cooldown: 2 }
 })
+// Metres a second a thrown light runs: impact.js draws it, crew.js answers when it arrives. Slow enough to see it go.
+export const FRONT_SPEED = 55
 export const tierFor = charge => charge >= TIERS.full.min ? 'full' : charge >= TIERS.lance.min ? 'lance' : 'spark'
 export const idleHand = () => ({ present: false, open: 1, charge: 0, shield: false, joined: false, aim: { yaw: 0, pitch: 0 } })

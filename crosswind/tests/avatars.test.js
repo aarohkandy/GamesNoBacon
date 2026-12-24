@@ -67,6 +67,31 @@ test('every variant fits the server hit zones standing and crouched, and shares 
   }
 })
 
+test('a striker wears a flat cap and a bag that move with him, a watchman neither', () => {
+  for (const id of [0, 1, 2, 3]) {
+    const striker = createAthlete('a', createTagger), watchman = createAthlete('b', createTagger)
+    pose(striker, { id })
+    pose(watchman, { id })
+    const worn = skins(striker).filter(mesh => mesh.name.startsWith('worker-'))
+    assert.equal(worn.length, 2, 'cap and bag on striker ' + id)
+    assert.ok(skins(striker).every(mesh => !['knit', 'scarf'].includes(/** @type {THREE.Material} */ (mesh.material).name)))
+    assert.equal(skins(watchman).filter(mesh => mesh.name.startsWith('worker-')).length, 0)
+    const head = where(striker, 'head')
+    for (const mesh of worn) {
+      mesh.computeBoundingBox()
+      const box = mesh.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
+      assert.ok(box.min.y > 0.6 && box.max.y < head.y + 0.3, mesh.name + ' off the body ' + [box.min.y, box.max.y])
+    }
+    // Far off he keeps both: they are what tells him apart.
+    pose(striker, { id, range: 40 })
+    assert.ok(worn.every(mesh => mesh.visible))
+    pose(striker, { id, alive: false, range: 40 }, 2)
+    assert.equal(worn.find(mesh => mesh.name === 'worker-cap').visible, false, 'the game drops his cap')
+    striker.dispose()
+    watchman.dispose()
+  }
+})
+
 test('both hands stay on the gun through aim, crouch and pitch', () => {
   for (const id of [0, 2]) {
     const actor = createAthlete('a', createTagger)

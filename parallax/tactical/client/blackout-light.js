@@ -47,7 +47,7 @@ for (const place of PLACES) if (place.map === 'ridge') for (const [stop, { at, w
     while (d < 11 && !within(at.x+ux*d, at.z+uz*d, .3)) d += .25
     const wx = at.x+ux*(d-.25), wz = at.z+uz*(d-.25)
     if (d >= 11 || within(wx, wz, .1) || waves.some(([, x, z]) => Math.hypot(wx-x, wz-z) < 5) || lamps.some(l => l.stage === place.id && Math.hypot(l.x-wx, l.z-wz) < 5)) continue
-    lamps.push({ x: wx, y: 3.05, z: wz, power: stop ? 1 : .55, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, pole: false, lit: false })
+    lamps.push({ x: wx, y: 3.05, z: wz, power: 1, range: 10, color: new T.Color(DIM), fixture: true, stage: place.id, pole: false, lit: false })
     break
   }
 }
@@ -95,7 +95,7 @@ export const lampColor = l => !l.own && !lampState.woken && tints[lampState.plac
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
 // The overcast sky: only what can see it gets it. The floor only keeps the far corner off pure black.
-const FILL = new T.Vector3(.16, .26, .46), FLOOR = new T.Vector3(.0016, .0024, .0042)
+const FILL = new T.Vector3(.24, .39, .69), FLOOR = new T.Vector3(.0016, .0024, .0042)
 export const bakeUniforms = {
   placeFill: { value: FILL.clone() }, placeFloor: { value: FLOOR.clone() },
   bakeColor: { value: null }, bakeDir: { value: null },
@@ -236,7 +236,7 @@ export const lampState = { version: 0, place: /** @type {string | null} */ (null
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */
-export function lampLit(material, { gain = 14, grime = true, glass = false, cloth = false } = {}) {
+export function lampLit(material, { gain = 23, grime = true, glass = false, cloth = false } = {}) {
   bakedLight()
   // Scanned props share one material between meshes: patch it once.
   if (material.userData.lampLit) return material

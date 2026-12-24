@@ -12,8 +12,8 @@ Barrel_01 (Jorge Camacho), wooden_crate_02 (James Ray Cock, Jurita Burger), wood
 (James Ray Cock), lifebuoy (Hank Kaamura), old_tyre (MP), planter_pot_clay (Amal Kumar),
 painted_wooden_bench (Kirill Sannikov), vintage_suitcase (Maximilian Schuster),
 painted_wooden_chair_01 (Kuutti Siitonen), barrel_stove (MP).
-wooden_lantern_01 (Poly Haven, CC0 1.0: https://polyhaven.com/license), copied as 512 px glTF
-from `../afterlight/assets/models/sets/`.
+wooden_lantern_01 (Poly Haven, CC0 1.0: https://polyhaven.com/license), copied from
+`../afterlight/assets/models/sets/` and packed into one 512 px .glb.
 
 ## Body movement (night crew)
 Walk and stance in `public/motion/` are cut and retargeted from "The 100STYLE Dataset - Ian Mason"

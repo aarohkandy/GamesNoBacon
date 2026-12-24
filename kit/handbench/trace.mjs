@@ -80,7 +80,7 @@ function probe({ K, speed }) {
       this.addEventListener('message', ({ data }) => {
         if (data?.type !== 'frame') return
         const r = v => Math.round(v * 1e4) / 1e4
-        trace.raw.push({ t: data.frame.time, age: performance.now() - data.frame.time, hands: data.frame.hands.map(h => h.map(p => [r(p.x), r(p.y)])), seen: data.frame.seen?.map(q => [q.x, q.y, q.size, ...q.p].map(r)) })
+        trace.raw.push({ t: data.frame.time, age: performance.now() - data.frame.time, hands: data.frame.hands.map(h => h.map(p => [r(p.x), r(p.y), r(p.z ?? 0)])), world: data.frame.world?.map(h => h.map(p => [r(p.x), r(p.y), r(p.z ?? 0)])), size: [data.frame.sourceWidth, data.frame.sourceHeight], seen: data.frame.seen?.map(q => [q.x, q.y, q.size, ...q.p].map(r)) })
       })
     }
   }

@@ -743,7 +743,8 @@ export function createFistDetector(options: FistOptions = {}) {
         joined: joinStart >= 0 && now <= joinedUntil,
         ready: track.raisedAt >= 0 && now - track.raisedAt >= cfg.raisedMs,
         aim: screenAim(at.x, at.y),
-        landmarks: track.seen.raw,
+        // none for a hand only the light net can see: drawers that want points must find none, not an empty list
+        landmarks: track.seen.raw.length ? track.seen.raw : undefined,
       }
     }
     return { left: hand('left'), right: hand('right'), lean, lostMs: lastHand < 0 ? (started < 0 ? 0 : now - started) : Math.max(0, now - lastHand) }

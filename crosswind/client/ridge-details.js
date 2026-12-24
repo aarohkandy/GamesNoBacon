@@ -2,7 +2,7 @@ import { boxes } from '../shared/ridge.js'
 
 const iron = 0x263945, steel = 0x5e7279, red = 0x9a3422, brass = 0xc9a25e
 const warm = 0xffd69b, white = 0xffffff
-const ash = 0xc7a477, oak = 0x80634a
+const ash = 0xc7a477, oak = 0x80634a, weathered = [0xe6e0d0, 0xd2cabb, 0xbdb6aa]
 
 // These details sit on the existing floor, facade or roof surfaces. All solid
 // cover and every walkable floor are still supplied by the shared level plan.
@@ -15,14 +15,14 @@ export function dressStation(frame, loc, low, lights = []) {
   function duckboard(x,z,w,d,yaw=0) {
     const f = frame(x,z,Math.sin(yaw),Math.cos(yaw))
     f.top(0,.006,0,w+.26,d+.25,white,'weather',loc.scuff)
-    for (const s of [-1,1]) f.solid(s*(w/2-.22),.018,0,.09,.036,d,oak,'timber')
+    for (const s of [-1,1]) f.solid(s*(w/2-.22),.018,0,.09,.036,d,weathered[2],'timber')
     const slats = Math.max(3, Math.floor(d/.19))
     for (let i=0;i<slats;i++) {
       const v = (i+.5-slats*.5)*d/slats
-      f.solid((rand()-.5)*.06,.047,v,w-rand()*.07,.026,d/slats-.045,i%3?ash:oak,'timber')
+      f.solid((rand()-.5)*.06,.047,v,w-rand()*.07,.026,d/slats-.045,weathered[i%3],'timber')
     }
-    for (let i=0;i<(low?8:22);i++) {
-      const u = (rand()-.5)*w, v=(d/2-.03)*(i%2?1:-1)
+    for (let i=0;i<(low?14:40);i++) {
+      const u = (rand()-.5)*w, v=i%3 ? (rand()-.5)*d : (d/2-.03)*(i%2?1:-1)
       f.top(u,.062,v,.05+rand()*.22,.03+rand()**2*.2,white,'plaster')
     }
   }

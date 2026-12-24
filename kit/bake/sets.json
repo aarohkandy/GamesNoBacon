@@ -1,4 +1,7 @@
 {
+  "parallax": {
+    "default": { "size": 4096, "samples": 256, "probes": false, "aoSize": 2048 }
+  },
   "crosswind": {
     "default": {},
     "blackwater": { "size": 4096, "samples": 512, "probes": false, "aoDistance": 2.0, "aoSize": 2048, "aoOnly": true, "shade": 0.7 }

@@ -662,6 +662,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
         loaded.data.hold?.(null);
         // the places answer to the story
+        loaded.data.write?.(node.writing ?? [], node); // its signs, tags and headlines, on real things
         const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
         if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + hours[2] / 60);
         if (loaded.name === 'lane') {

@@ -8,8 +8,8 @@
 //   update(dt, camera, palm, shieldPalm)  the hand that threw and the hand that shields, in camera space
 // Everything exists from the start (lights at zero, meshes drawn once), so nothing compiles mid-play.
 import * as THREE from 'three'
+import { FRONT_SPEED } from './light-events.js'
 
-const SPEED = 80 // metres a second, the same as the front the crew answers to (crew.js)
 const STREAKS = 1400, WATER = 210, EMBERS = 60
 
 // Additive drops and sparks share one tiny program: instanced quads stretched along their travel.
@@ -219,7 +219,7 @@ export function createImpact(scene, overlay) {
       hand.copy(palm).applyMatrix4(camera.matrixWorld)
 
       // The front: drops inside the cone light as the shell passes them, ragged, gone in a fifth of a second.
-      const run = age * SPEED
+      const run = age * FRONT_SPEED
       const alive = age < .34 && power > 0
       front.mesh.visible = alive
       if (alive) {

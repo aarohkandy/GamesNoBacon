@@ -42,9 +42,11 @@ export const spire = [
     wire('green', 'Answer the calls', 'jack', { hint: 'Let people on the water lead the way.' }),
     wire('black', 'Take the gate crews’ line', 'pledge', { hint: 'Decide where the water goes.' }),
   ], {
-    writing: ['THREE JACKS: RED KITCHENS, GREEN CALLS, BLACK GATES', 'ORDER under her wrist: the witness line is empty', 'CLOCK: 1:33'],
+    writing: ['THREE JACKS: RED KITCHENS, GREEN CALLS, BLACK GATES', 'ORDER under her wrist: the witness line is empty', 'CLOCK: 1:33',
+      'WITH THE PINK RECEIPT ONLY: posted notice headed LIGHT THIEVES, three family names'],
     stage: [
       'open | wide:tower | voss: unlock-the-microphone, tired, >mara',
+      '0 | two:voss:mara | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
       '1 | insert:jacks | voss: touch-each-wire-in-turn, worry, >mara',
       '2 | cu:mara | mara: wait, nervous, >clock',
       '3 | two:voss:mara | voss: rest-wrist-on-order, tired, >mara | three wires: three things',
@@ -133,9 +135,9 @@ export const spire = [
     ['Market porter', 'Tide’s backing up behind the market shutters.', 'market'],
     ['Sil', 'Mara. There’s people on the hospital stairs. More every time I look.', 'spire-stairs'],
   ], [
-    wire('channel', 'Mark a way across the bay', 'bells'),
-    wire('market', 'Get the water out of the streets', 'shutters'),
-    wire('stairs', 'Bring the patients down', 'bridge'),
+    wire('channel', 'Mark a way across the bay', 'bells', { hint: 'Boats need a way across in the dark.' }),
+    wire('market', 'Get the water out of the streets', 'shutters', { hint: 'Open the market shutters to the tide.' }),
+    wire('stairs', 'Bring the patients down', 'bridge', { hint: 'Get the ward off the hospital stairs.' }),
   ], { stage: [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
     '1 | cu:mara | mara: write-on-window-in-grease-pencil, worry, >window',
@@ -350,13 +352,12 @@ export const spire = [
   end('correction', 'For the avoidance of doubt', 'Ferry stop', '07:40', 'ferry', 'grief', [
     ['Voss', 'Oda Venn acted on my express order. The finding against her is withdrawn.', 'channel'],
     ['Teo', 'Good trousers. Shirt’s got my name in the collar. Put them on.', 'teo'],
-    ['Teo', 'There. We got what we came for.'],
   ], {
     writing: ['LAMPPOST SPEAKER; POSTER of Voss torn down'],
     stage: [
       'open | wide:stop | the crews open our street while she still speaks; dawn; power returns',
       '1 | two:teo:mara | teo: hold-out-dry-clothes, warm, >mara',
-      '2 | low:lamppost | the loudspeaker says it again; mara: stand-in-teo-shirt, grief, >speaker',
+      '1 | low:lamppost | the loudspeaker says it again; mara: stand-in-teo-shirt, grief, >speaker',
     ],
   }),
 
@@ -406,13 +407,12 @@ export const spire = [
   end('homecoming', 'The hundred and ninth name', 'Vault steps', '06:04', 'vault', 'warm', [
     ['Clerk', 'Hundred and nine claims, all on disc. The pumps stalled. We slept on the hill.', 'spire-needle'],
     ['Old man', 'I’d forgotten how little my father weighed.', 'light'],
-    ['Mara', 'Give me your shopping. I’ll carry it to the boat.'],
   ], {
     writing: ['DISC LABEL: 109, every name ticked'],
     stage: [
       'open | wide:steps | the water reached the station clock; families come down with their lights',
       '1 | medium:oldman | oldman: lift-lantern-from-string-bag, grief, >lantern',
-      '2 | two:oldman:mara | mara: take-groceries, warm, >oldman',
+      '1 | two:oldman:mara | mara: take-groceries, warm, >oldman',
     ],
   }),
 
