@@ -5,7 +5,7 @@
 // First person all through: Mara is never in the picture, only her hand.
 import * as T from 'three';
 import * as things from './desk-things.js';
-import { room } from './desk-room.js';
+import { inRoom } from './desk-room.js';
 
 const {V, DESK} = things;
 const PI = Math.PI;
@@ -32,8 +32,7 @@ const VIEWS = [
   {pos:[-.9, 1.55, 1.9], look:[-3.9, 1.0, -.8], fov:42},
 ];
 
-async function lookRound(ctx) {
-  const at = await room(ctx);
+async function lookRound(ctx, at) {
   const {voss, add, cam, hand, say} = at;
   left?.bag.dispose();
   const keepBag = things.bag();
@@ -355,11 +354,10 @@ const CLAIM = {pos:[.1, 1.47, 1.2], look:[-.01, .94, -.36], fov:30};
 const FACE = {pos:[.3, 1.33, .52], look:[-.04, 1.16, -.76], fov:19};
 const SILENCE = 8, MINUTES = 120;
 
-async function claims(ctx) {
-  const at = await room(ctx);
+async function claims(ctx, at) {
   const {set, voss, add, cam, hand, say} = at;
   const own = things.bag();
-  ctx.listen(ctx.signal, 'abort', () => own.dispose());
+  at.onEnd(() => own.dispose());
   // the frame she laid on its face is the same one you may turn up in front of her
   const flags = ctx.state.flags;
   const list = THINGS.filter(t => t.when(flags));
@@ -392,6 +390,7 @@ async function claims(ctx) {
   const wasDying = city?.dying;
   const dark = {value:0};
   if (wasDying) city.dying = dark;
+  at.onEnd(() => { if (wasDying) city.dying = wasDying; });
   const flames = [];
   ctx.frame((dt, t) => { for (const f of flames) f(t); });
 
@@ -597,12 +596,11 @@ async function claims(ctx) {
     voss.hand('right', rest.right);
     await ctx.wait(1.3);
   }
-  if (wasDying) city.dying = wasDying;
   return {marks};
 }
 
 /** @type {import('./play.js').Piece[]} */
 export default [
-  {id:'desk', at:[{node:'rent', line:0}], run:lookRound},
-  {id:'claims', at:[{node:'rent', line:1}], run:claims},
+  {id:'desk', at:[{node:'rent', line:0}], run:inRoom(lookRound)},
+  {id:'claims', at:[{node:'rent', line:1}], run:inRoom(claims)},
 ];

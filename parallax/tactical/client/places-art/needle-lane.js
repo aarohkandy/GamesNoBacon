@@ -189,11 +189,11 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   // ---- Hanks on racks along both edges, the four dyes. ----
   const hank = (x, y, z, tint, long) => {
     const drop = .55*long, lean = (rand() - .5)*.12
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 5; k++) {
       const a = (rand() - .5)*.14, b = (rand() - .5)*.12, d = drop*(.8 + rand()*.25)
       const loop = new T.CatmullRomCurve3([[a*.3, 0, b*.3], [a - .05, -d*.3, b], [a + lean - .06, -d*.82, b], [a + lean, -d, b*.6], [a + lean + .06, -d*.8, b], [a + .04, -d*.3, b], [a*.3, 0, -b*.3]]
         .map(([px, py, pz]) => new T.Vector3(x + px, y + py, z + pz)))
-      add('tarp', new T.TubeGeometry(loop, 16, .014 + rand()*.008, 4), tint)
+      add('tarp', new T.TubeGeometry(loop, 9, .016 + rand()*.009, 3), tint)
     }
     // the tie, and a tail that slipped it
     add('tarp', new T.CylinderGeometry(.05, .04, .06, 7).translate(x + lean*.3, y - drop*.22, z), tint)
@@ -317,7 +317,7 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
     for (const s of [0, 1, 2]) bar('iron', [-2.25 + s*.13, 0, face - .55 - s*.06], [-2.1 + s*.19, 2.5 + s*.2, face - .06], .022, 0x6a6258, 5)
   }
 
-  const m = new T.Matrix4(), size = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0)
+  const m = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0)
   return {
     frame(dt, time, state) {
       fall.forEach((d, i) => {

@@ -201,7 +201,7 @@ function sleeves(person, bones) {
     const arm = p.distanceToSquared(arms[0].elbow) < p.distanceToSquared(arms[1].elbow) ? arms[0] : arms[1]
     return p.clone().sub(arm.elbow).dot(arm.axis)
   }
-  const ROLL = 0.06
+  const ROLL = 0.095
   for (const mesh of person.meshes) {
     if (!(mesh instanceof THREE.SkinnedMesh) || materialName(mesh) !== 'body') continue
     const { skinIndex: joints, skinWeight: weights, position: source } = mesh.geometry.attributes
@@ -235,10 +235,10 @@ function sleeves(person, bones) {
         }
         return { p: points[k], n: sum.get(key(points[k])).clone().normalize(), s: below(points[k]), bind }
       })]
-      for (const plane of [ROLL - 0.042, ROLL - 0.012, ROLL]) parts = parts.flatMap(corners => halves(corners, plane))
+      for (const plane of [ROLL - 0.075, ROLL - 0.012, ROLL]) parts = parts.flatMap(corners => halves(corners, plane))
       for (const corners of parts) {
         const middle = corners.reduce((t, c) => t + c.s, 0) / corners.length
-        const bare = middle > ROLL, over = middle < ROLL - 0.042
+        const bare = middle > ROLL, over = middle < ROLL - 0.075
         const to = out[bare ? 2 : over ? 0 : 1]
         for (let i = 2; i < corners.length; i++) for (const c of [corners[0], corners[i - 1], corners[i]]) {
           // The fold stands proudest just above the edge; bare skin below it lies close.
@@ -279,6 +279,76 @@ function sheet(rows) {
   g.setIndex(index)
   g.computeVertexNormals()
   return g
+}
+
+// A short back and sides, laid on the man's own head: without it a cap sits on bare scalp.
+function crop(person, bones, colour) {
+  const corners = [], bound = new Map()
+  for (const mesh of person.meshes) {
+    if (!(mesh instanceof THREE.SkinnedMesh) || materialName(mesh) !== 'head') continue
+    const index = mesh.geometry.index, { position, skinIndex, skinWeight } = mesh.geometry.attributes
+    const at = Array.from({ length: position.count }, (_, k) => {
+      const p = mesh.getVertexPosition(k, V()).applyMatrix4(mesh.matrixWorld)
+      // the hair takes each point's own weights: the face moves the temples under it
+      bound.set(p, {
+        index: [0, 1, 2, 3].map(j => Math.max(0, bones.indexOf(mesh.skeleton.bones[skinIndex.getComponent(k, j)]))),
+        weight: [0, 1, 2, 3].map(j => skinWeight.getComponent(k, j))
+      })
+      return p
+    })
+    for (let i = 0; i < (index ? index.count : at.length); i++) corners.push(at[index ? index.getX(i) : i])
+  }
+  const box = new THREE.Box3().setFromPoints(corners), top = box.max.y
+  const skull = new THREE.Box3()
+  for (const p of corners) if (p.y > top - 0.09) skull.expandByPoint(p)
+  const centre = skull.getCenter(V()).setY(top - 0.09), half = skull.getSize(V()).x / 2
+  // Positive where hair grows: low at the nape, stopping at the top of the ear, short at the temple.
+  const line = [[-0.085, 0.02], [-0.06, 0.09], [-0.025, 0.115], [0.025, 0.15]]
+  const grows = p => {
+    const back = p.z - centre.z
+    let limit = back < line[0][0] ? line[0][1] : line[line.length - 1][1]
+    for (let i = 1; i < line.length; i++) {
+      const [from, low] = line[i - 1], [to, high] = line[i]
+      if (back >= from && back < to) limit = THREE.MathUtils.lerp(low, high, (back - from) / (to - from))
+    }
+    return limit - (top - p.y)
+  }
+  // not on the ears, which stand out from the skull
+  const ear = p => top - p.y > 0.085 && Math.abs(p.x - centre.x) > half - 0.012 && p.z - centre.z < 0.035
+  // off the skin along its own normal, or the two flicker through each other
+  const key = p => p.toArray().map(v => Math.round(v * 2e4)).join(), sum = new Map()
+  for (let i = 0; i < corners.length; i += 3) {
+    const [a, b, c] = corners.slice(i, i + 3), turn = b.clone().sub(a).cross(c.clone().sub(a))
+    for (const p of [a, b, c]) sum.set(key(p), (sum.get(key(p)) ?? V()).add(turn))
+  }
+  const position = [], joints = [], weights = []
+  for (let i = 0; i < corners.length; i += 3) {
+    const face = corners.slice(i, i + 3)
+    if (face.some(ear)) continue
+    // cut the face along the hairline, so the edge is a line and not a stair
+    const inside = []
+    face.forEach((a, k) => {
+      const b = face[(k + 1) % 3], at = grows(a), next = grows(b)
+      if (at > 0) inside.push(a)
+      if ((at > 0) === (next > 0)) return
+      const cut = a.clone().lerp(b, at / (at - next))
+      bound.set(cut, bound.get(at > 0 ? a : b))
+      inside.push(cut)
+    })
+    const out = face.reduce((t, p) => t.add(sum.get(key(p))), V()).normalize()
+    for (let k = 2; k < inside.length; k++) for (const p of [inside[0], inside[k - 1], inside[k]]) {
+      const n = sum.get(key(p))?.clone().normalize() ?? out
+      position.push(...p.clone().addScaledVector(n, top - p.y < 0.03 ? 0.0012 : 0.0028).toArray())
+      joints.push(...bound.get(p).index)
+      weights.push(...bound.get(p).weight)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4))
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4))
+  g.computeVertexNormals()
+  return piece(g, colour, undefined, p => 0.8 + 0.35 * Math.abs(Math.sin(p.x * 900 + p.y * 400) * Math.sin(p.z * 700 - p.y * 300)))
 }
 
 function flatCap(head, colour, bind) {
@@ -370,8 +440,8 @@ function watchKit(person, bones, look) {
   const body = surface(person, bones, ['body'])
   const where = bone => person.bones['Bip01 ' + bone].getWorldPosition(V())
   const pelvis = where('Pelvis'), knee = where('R Calf'), foot = where('R Foot')
-  const waist = pelvis.y + 0.1, hem = THREE.MathUtils.lerp(foot.y, knee.y, 0.42)
-  const around = 48, down = 12
+  const waist = pelvis.y + 0.1, hem = THREE.MathUtils.lerp(foot.y, knee.y, 0.52)
+  const around = 48, down = 14
   // How far out the body and its own coat reach, at a height and a bearing.
   const out = (y, x, z) => {
     let r = 0.1
@@ -382,29 +452,43 @@ function watchKit(person, bones, look) {
     }
     return r
   }
-  const rows = []
-  for (let k = 0; k <= down; k++) {
-    const t = k / down, y = THREE.MathUtils.lerp(waist, hem, t), row = []
-    // Below the belt it parts in front, as a greatcoat does, so a knee can come through it.
-    const gap = 0.42 * THREE.MathUtils.smoothstep(t, 0.05, 0.7)
-    for (let i = 0; i <= around; i++) {
-      const a = THREE.MathUtils.lerp(gap, Math.PI * 2 - gap, i / around), x = Math.sin(a), z = -Math.cos(a)
-      // deep folds that open toward the hem, and one front edge lapped over the other
-      const fold = t * (0.024 * Math.sin(a * 8 + 1.3) + 0.009 * Math.sin(a * 13 + t * 2)) + (a < 0.3 ? 0.014 : 0)
-      let r = Math.max(out(y, x, z) + 0.022, out(waist, x, z) + 0.02 + 0.13 * t) + fold
-      if (k) r = Math.max(r, Math.hypot(rows[k - 1][i].x - pelvis.x, rows[k - 1][i].z - pelvis.z) + 0.004)
-      row.push(V(pelvis.x + x * r, y, pelvis.z + z * r))
+  // Heavy wool falls nearly straight from the belt, broken by three deep folds.
+  const folds = [[1.3, 0.6], [2.45, 1], [3.85, 1]]
+  const bump = (a, at, width) => Math.exp(-(((a - at) / width) ** 2))
+  const point = (t, a, least = 0) => {
+    const y = THREE.MathUtils.lerp(waist, hem, t), x = Math.sin(a), z = -Math.cos(a)
+    let deep = 0
+    for (const [at, much] of folds) deep += much * (bump(a, at, 0.2) - 0.7 * bump(a, at + 0.32, 0.17))
+    // one front edge lapped over the other
+    const fold = t * 0.022 * deep + (a < 0.5 ? 0.012 : 0)
+    const r = Math.max(out(y, x, z) + 0.018, out(waist, x, z) + 0.018 + 0.04 * t, least) + fold
+    return V(pelvis.x + x * r, y, pelvis.z + z * r)
+  }
+  // Two panels: open in front below the belt, split up the back.
+  const half = around / 2
+  const panel = side => {
+    const rows = []
+    for (let k = 0; k <= down; k++) {
+      const t = k / down, row = []
+      const open = 0.44 * THREE.MathUtils.smoothstep(t, 0.02, 0.7)
+      const vent = 0.13 * THREE.MathUtils.smoothstep(t, 0.3, 0.85)
+      for (let i = 0; i <= half; i++) {
+        const a = side ? THREE.MathUtils.lerp(Math.PI + vent, Math.PI * 2 - open, i / half) : THREE.MathUtils.lerp(open, Math.PI - vent, i / half)
+        const above = k ? Math.hypot(rows[k - 1][i].x - pelvis.x, rows[k - 1][i].z - pelvis.z) - 0.006 : 0
+        row.push(point(t, a, above))
+      }
+      rows.push(row)
     }
-    rows.push(row)
+    return rows
   }
   const legs = ['Pelvis', 'R Thigh', 'L Thigh', 'R Calf', 'L Calf'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
   const onLegs = p => {
     const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
     // The front goes where the thighs go, or a crouch puts them through it; the back hangs.
     const front = 1 - THREE.MathUtils.smoothstep(p.z - pelvis.z, -0.06, 0.06)
-    const thigh = Math.min(THREE.MathUtils.lerp(0.28, 0.94, front), t * THREE.MathUtils.lerp(0.8, 2.6, front))
+    const thigh = Math.min(THREE.MathUtils.lerp(0.34, 0.94, front), t * THREE.MathUtils.lerp(1, 2.6, front))
     // Each flap goes with its own leg; only the very middle of the back is shared.
-    const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.05, 0.05)
+    const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.025, 0.025)
     // Below the knee it hangs from the shin, or kneeling holds it out like a board.
     const shin = thigh * THREE.MathUtils.smoothstep(knee.y + 0.07 - p.y, 0, 0.16)
     const upper = 1 - shin / (thigh || 1)
@@ -416,8 +500,8 @@ function watchKit(person, bones, look) {
   }
   const hips = only('Pelvis')
   // Where the lantern hangs: on his left hip, far enough forward to be seen from in front.
-  const y = pelvis.y - 0.11, row = rows[Math.round((waist - y) / (waist - hem) * down)]
-  const hook = Math.round(around * 0.82), hang = row[hook]
+  const y = pelvis.y - 0.11, ring = Array.from({ length: around + 1 }, (_, i) => point(0, i / around * Math.PI * 2))
+  const hook = Math.round(around * 0.82), hang = point((waist - y) / (waist - hem), hook / around * Math.PI * 2)
   const outward = V(hang.x - pelvis.x, 0, hang.z - pelvis.z).normalize()
   const at = V(hang.x, y, hang.z).addScaledVector(outward, 0.055)
   // What his lantern throws on him: near and facing it, bright; gone within a stride.
@@ -435,15 +519,16 @@ function watchKit(person, bones, look) {
   const soil = p => {
     const a = (Math.atan2(p.x - pelvis.x, -(p.z - pelvis.z)) + Math.PI * 2) % (Math.PI * 2)
     const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
-    // dark down each fold's hollow and along the lapped edge
-    const hollow = 1 + 0.42 * Math.min(1, t * 2) * Math.sin(a * 8 + 1.3)
-    const edge = a > 0.26 && a < 0.44 ? 0.45 : 1
-    return hollow * edge * (1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))
+    // light on the crest of each fold, dark in its hollow and under the lapped edge
+    let shade = 1
+    for (const [at, much] of folds) shade += much * Math.min(1, t * 2.5) * (0.22 * bump(a, at, 0.2) - 0.42 * bump(a, at + 0.32, 0.17))
+    const edge = t > 0.1 && a > 0.4 && a < 0.62 ? 0.5 : 1
+    return shade * edge * (1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))
   }
-  const kit = [piece(sheet(rows), look.coat, onLegs, soil, lamp)]
+  const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil, lamp))
   // A pale webbing belt with a brass buckle, over the dark greatcoat: flat, and drawn tight.
-  const belt = rows[0].slice(0, around)
-  const strapping = [0.03, -0.028].map(lift => rows[0].map(p => {
+  const belt = ring.slice(0, around)
+  const strapping = [0.03, -0.028].map(lift => ring.map(p => {
     const d = Math.hypot(p.x - pelvis.x, p.z - pelvis.z), x = (p.x - pelvis.x) / d, z = (p.z - pelvis.z) / d
     const r = Math.max(d, out(waist + Math.max(0, lift), x, z) + 0.02) + 0.006
     return V(pelvis.x + x * r, waist + lift, pelvis.z + z * r)
@@ -469,9 +554,10 @@ function watchKit(person, bones, look) {
     kit.push(piece(new THREE.SphereGeometry(0.017, 8, 6).scale(1, 1, 0.55).translate(button.x, button.y, button.z),
       BRASS, () => bound, undefined, brass))
   }
+  kit.push(crop(person, bones, 0x2a1d13))
   // A pale band round the peaked cap, just above its back rim.
-  const ring = capBand(person)
-  if (ring) kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 48, 0.01, 5, true), PALE, only('Head')))
+  const band = capBand(person), onBand = { index: [bones.length - 1, 0, 0, 0], weight: [1, 0, 0, 0] }
+  if (band) kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(band, true), 48, 0.008, 5, true), PALE, () => onBand))
   // The lantern itself hangs from the belt on a strap and rides on the coat under it.
   const coat = onLegs(hang), share = 0.5 * (coat.weight[1] + coat.weight[2])
   const carried = { index: coat.index, weight: [1 - share, coat.weight[1] / 2, coat.weight[2] / 2, 0] }
@@ -524,7 +610,7 @@ function jacket(person, bones, colour, cover) {
       // drawn in at the waist, skirted below it, creased where a man bends, a seam down the back
       const waisted = Math.exp(-(((t - 0.66) / 0.16) ** 2))
       const loose = 0.026 - 0.008 * waisted + 0.085 * Math.max(0, t - 0.74) + 0.008 * t * Math.sin(a * 7 + 2)
-        + 0.0075 * waisted * Math.sin(y * 150 + Math.sin(a * 3) * 2.5) - 0.003 * Math.exp(-(((a - Math.PI) / 0.07) ** 2)) + 0.009 * Math.max(0, 1 - t / 0.3)
+        + 0.0045 * waisted * Math.sin(y * 150 + Math.sin(a * 3) * 2.5) - 0.003 * Math.exp(-(((a - Math.PI) / 0.07) ** 2)) + 0.018 * Math.max(0, 1 - t / 0.3)
       let r = out(y, x, z) + loose
       // it hangs from the chest and follows the waist in only part of the way
       if (k) r = Math.max(r, Math.hypot(rows[k - 1][i].x - spine.x, rows[k - 1][i].z - pelvis.z) - 0.011)
@@ -543,9 +629,9 @@ function jacket(person, bones, colour, cover) {
   const shade = p => {
     const t = (top - p.y) / (top - hem), a = (Math.atan2(p.x - spine.x, -(p.z - pelvis.z)) + Math.PI * 2) % (Math.PI * 2)
     const back = Math.abs(a - Math.PI)
-    const seam = back < 0.08 ? (t > 0.76 ? 0.35 : 0.74) : back < 1.9 && Math.abs(t - 0.2 - 0.05 * Math.cos(back * 1.5)) < 0.028 ? 0.72 : 1
+    const seam = back < 0.08 ? 0.84 : back < 1.9 && Math.abs(t - 0.2 - 0.05 * Math.cos(back * 1.5)) < 0.028 ? 0.72 : 1
     const worn = 1 + 0.55 * Math.exp(-(((back - 1.1) / 0.6) ** 2) - ((t - 0.08) / 0.16) ** 2)
-    return seam * worn * (t > 0.95 ? 0.6 : 1) * (1 + 0.2 * Math.sin(a * 7 + 2)) * (1 + 0.16 * Math.exp(-(((t - 0.66) / 0.14) ** 2)) * Math.sin(p.y * 150 + Math.sin(a * 3) * 2.5))
+    return seam * worn * (t > 0.95 ? 0.6 : 1) * (1 + 0.2 * Math.sin(a * 7 + 2)) * (1 + 0.07 * Math.exp(-(((t - 0.66) / 0.14) ** 2)) * Math.sin(p.y * 150 + Math.sin(a * 3) * 2.5))
   }
   const parts = [piece(sheet(rows), colour, nearest, shade)]
   cover.push(...rows.flat())
@@ -576,15 +662,15 @@ function jacket(person, bones, colour, cover) {
     const end = rows[0][i], a = Math.atan2(end.x - spine.x, -(end.z - pelvis.z)), t = j / 6
     const p = V(neck.x + Math.sin(a) * 0.075, neck.y - 0.014, neck.z - Math.cos(a) * 0.075).lerp(end, t)
     if (j === 6) return p
-    for (const q of body) if (q.p.y < neck.y + 0.02 && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 0.035) p.y = Math.max(p.y, q.p.y + 0.016)
+    for (const q of body) if (q.p.y < neck.y + 0.02 && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 0.05) p.y = Math.max(p.y, q.p.y + 0.028)
     return p
   }))
   parts.push(piece(sheet(yoke), colour, nearest, shade))
   cover.push(...yoke.flat())
   // the collar: up round the neck, then turned down over the yoke
   const turned = (out, rise) => yoke[0].map(p => p.clone().add(V((p.x - neck.x) * out, rise, (p.z - neck.z) * out)))
-  parts.push(piece(sheet([turned(0.08, 0.034), turned(0.02, 0.004)]), colour, nearest, () => 0.7))
-  parts.push(piece(sheet([turned(0.1, 0.036), turned(0.72, -0.012)]), colour, nearest, () => 1.7))
+  parts.push(piece(sheet([turned(0.08, 0.052), turned(0.02, 0.004)]), colour, nearest, () => 0.7))
+  parts.push(piece(sheet([turned(0.1, 0.054), turned(0.72, -0.004)]), colour, nearest, () => 1.7))
   return parts
 }
 
@@ -627,6 +713,7 @@ function build(person, name, bones) {
 
   const cap = mergeGeometries(flatCap(head, look.cap, only('Head')))
   const cover = [], kit = jacket(person, bones, look.jacket, cover)
+  kit.push(crop(person, bones, 0x2a1d13))
   const canvas = 0x7d7253, leather = 0x4a3524
   // A strap over one shoulder to the other hip, front and back. `from` is +1 for his right.
   function strap(from, colour) {
@@ -734,7 +821,11 @@ export function dressWorker(person) {
   if (!Object.hasOwn(outfits, person.name)) return null
   const skinned = person.meshes.find(mesh => mesh instanceof THREE.SkinnedMesh && materialName(mesh) === 'body')
   if (!skinned) return null
-  const bones = skinned.skeleton.bones
+  // one more bone on the head, for what must be able to leave it
+  const band = new THREE.Bone()
+  person.bones['Bip01 Head'].add(band)
+  band.updateMatrixWorld(true)
+  const bones = [...skinned.skeleton.bones, band]
   let worn = wardrobe.get(person.name)
   if (!worn) wardrobe.set(person.name, worn = build(person, person.name, bones))
   const [cap, kit] = [worn.cap, worn.kit].map((geometry, i) => {
@@ -757,5 +848,5 @@ export function dressWorker(person) {
     if (name === 'body' || name === 'cap') weathered(material)
   }
   const lantern = worn.flame && { bone: person.bones['Bip01 Pelvis'], at: worn.flame }
-  return { cap, kit, lantern }
+  return { cap, kit, lantern, band }
 }

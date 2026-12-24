@@ -131,9 +131,9 @@ export default async function market(kit) {
   batch.add('cloth', box(.2, .012, .15), { p: [.3, 1.146, .56], r: [0, .3, 0] });
   // his own lamp: green glass under a tin shade, so the booth is nobody else's colour
   kit.basic('greenGlass', { color: new T.Color(.5, 3.4, 1.7) });
-  batch.add('greenGlass', new T.SphereGeometry(.05, 14, 10), { p: [.38, 1.86, .34], s: [1, 1.25, 1] });
-  batch.add('iron', cyl(.03, .13, .08, 18, true), { p: [.38, 1.95, .34] });
-  rod(batch, 'iron', [.38, 1.98, .34], [.38, 2.16, .42], .006);
+  batch.add('greenGlass', new T.SphereGeometry(.05, 14, 10), { p: [.56, 1.86, .6], s: [1, 1.25, 1] }); // the small signal, outside
+  batch.add('iron', cyl(.03, .13, .08, 18, true), { p: [.56, 1.95, .6] });
+  rod(batch, 'iron', [.56, 1.98, .6], [.56, 2.16, .55], .006);
   sign(kit, batch, 'WATCH', [0, 2.11, .545], 0, .6, .2);
   batch.base.identity();
   const watch = V(0, 1.58, .05).applyMatrix4(booth);
@@ -257,8 +257,9 @@ export default async function market(kit) {
   key.shadow.radius = 5;
   const real = [key, warm(lamps[1], 11, 7), warm(lamps[2], 8, 4.5)];
   group.add(...real, key.target);
-  const green = new T.PointLight(0x6dffb0, 1.6, 2.6, 2);
-  green.position.set(.38, 1.84, .4).applyMatrix4(booth);
+  // his lamp: warm, inside the hut, to one side of his face (only the signal glass outside is green)
+  const green = new T.PointLight(new T.Color(1, .62, .34), 1.3, 1.7, 2);
+  green.position.set(-.42, 1.74, .32).applyMatrix4(booth);
   group.add(green);
   const cold = new T.Color(0xcfe0ff);
   const practicals = lamps.map((p, i) => ({ p, color: i === 3 ? cold : lamp, power: i === 3 ? 3 : i < 4 ? 1.4 : .8, light: real[i] ?? null }));
@@ -327,7 +328,7 @@ export default async function market(kit) {
     fog.color.set(airColour);
     real.forEach((l, i) => { l.visible = on > 0; l.intensity = lit[i] * on; });
     hill.light(on);
-    green.intensity = 1.6 * on;
+    green.intensity = 1.3 * on;
   };
 
   stage.on(node => {
@@ -369,7 +370,7 @@ export default async function market(kit) {
     clock(h) { street.clock(h); level(); },
     tick(t, dt, camera) {
       unlight(camera);
-      hill.update(t);
+      hill.update(t, camera);
       street.tick(t, dt);
       level();
       splashes.position.y = street.level;

@@ -6,6 +6,7 @@ import * as T from 'three';
 import { frameShot, findThing, inFrame, solidFrom } from '../src/film/framing.js';
 import { castFor, isPerson, peopleIn, planShots, setFor, speakerId } from '../src/film/shots.js';
 import { endings } from '../src/film/endings.js';
+import { about } from '../src/film/moves.js';
 import { nodes } from '../src/story/index.js';
 
 function person(name, x, z, yaw) {
@@ -157,7 +158,7 @@ test('a picture of a thing on a spoken line is short, and the speaker or the lis
       const set = row ? row.set : setFor(node, art);
       const cast = peopleIn(node, set, row ? row.who.slice(0, 3) : castFor(set, art, node.lines.map(l => l[0])));
       const who = speakerId(spoken[0] ?? ''), plan = planShots(node, line, {set, cast});
-      if (!isPerson(who)) return;
+      if (!isPerson(who) || about[node.id]?.[line]?.hold) return;
       plan.forEach((shot, k) => {
         const thing = shot.on !== 'memory' && !['two', 'wide', 'long', 'crane', 'dawn'].includes(shot.kind) && !isPerson(shot.on);
         const where = `${node.id}:${line} ${shot.kind} ${shot.on}`;

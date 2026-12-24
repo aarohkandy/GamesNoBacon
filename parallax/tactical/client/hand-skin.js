@@ -14,6 +14,7 @@ export const createGlow = () => ({
 // in the way (b). Light loses green and blue first: thin webs and fingertips come through orange, thick meat a
 // deep red, bone nearly nothing.
 export function skin(material, glow) {
+  material.roughness *= 1.18 // damp, not glazed
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, glow)
     shader.fragmentShader = `uniform vec3 glowAt[2];
@@ -175,7 +176,7 @@ export function createMote() {
       light.intensity = .019 * k * breath
       material.uniforms.k.value = k * breath
       material.uniforms.time.value = time
-      mesh.visible = k > .01
+      // never hidden: its shader is then built with everything else, not at the first rest
     },
     dispose() { mesh.geometry.dispose(); material.dispose() },
   }

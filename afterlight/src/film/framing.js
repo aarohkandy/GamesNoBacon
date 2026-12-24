@@ -440,21 +440,39 @@ function takes(cam, actor, than = Infinity) {
 }
 /** The share of the picture a person covers. */
 export const coverage = (cam, actor) => takes(cam, actor).size / (CELLS[0] * CELLS[1]);
-/** Nobody's head, back or hair takes more of the picture than this. */
-export const MOST = .2;
+/** Nobody's head, back or hair takes more of the picture than this, nor more of the face it is about than that. */
+export const MOST = .2, OVER_FACE = .1;
+
+// points of a face as the lens sees it, in metres right and up of between the eyes
+const FACE = [-.075, -.04, 0, .04, .075].flatMap(x => [.06, .02, -.03, -.08, -.12].map(y => [x, y]));
+/** The share of `who`'s face that `other`'s head, shoulders or body stand in front of. */
+export function overFace(cam, who, other) {
+  const eye = who.head(new T.Vector3()), head = other.head(new T.Vector3()), t = tan(cam.fov);
+  const yaw = other.root.rotation.y, side = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const balls = [...BALLS.slice(0, 4).map(([down, r]) => [head.clone().setY(head.y - down), r + .015]),
+    ...[-.19, .19].map(x => [head.clone().addScaledVector(side, x).setY(head.y - .27), .11])]
+    .map(([p, r]) => { const s = inFrame(cam, p); return {x:s.x, y:s.y, z:s.z, ry:r / (s.z * t)}; }).filter(ball => ball.z > .05);
+  const {right, up} = basis(cam.pos, eye), point = new T.Vector3();
+  let hidden = 0;
+  for (const [x, y] of FACE) {
+    const s = inFrame(cam, point.copy(eye).addScaledVector(right, x).addScaledVector(up, y));
+    if (balls.some(ball => ball.z < s.z - .08 && ((s.x - ball.x) * ASPECT / ball.ry) ** 2 + ((s.y - ball.y) / ball.ry) ** 2 < 1)) hidden++;
+  }
+  return hidden / FACE.length;
+}
 
 /**
  * The one it is about, at three quarters, on 50 mm, seen from the side of the one who answers: a face that reads
  * and is never very close, and nobody's back across it. -> a shot with `yaw` (how they are turned to us) and
  * `gaze` (where their eyes go: past the lens, to the one who answers).
  */
-function about(ctx, who, from) {
+function about(ctx, who, from, lamp) {
   const eye = who.head(new T.Vector3()), t = tan(17), facing = forward(who.root.rotation.y);
   const toward = from ? flat(from.head(new T.Vector3()).sub(eye)) : facing;
   const others = ctx.people.filter(actor => actor !== who);
   let chosen = null;
   // [head height over picture height, what choosing it costs]
-  for (const [size, sizeCost] of [[.3, 0], [.26, .3], [.36, .5], [.22, 1], [.44, 1.4]]) {
+  for (const [size, sizeCost] of [[.36, 0], [.3, .25], [.43, .5], [.26, .8], [.22, 1.3]]) {
     const d = .25 / (2 * size * t), high = .25 / size;
     for (const angle of [.25, -.25, .5, -.5, .8, -.8, 0, 1.1, -1.1, 1.45, -1.45, 1.9, -1.9, 2.5, -2.5, Math.PI]) {
       const dir = toward.clone().applyAxisAngle(UP, angle);
@@ -474,15 +492,14 @@ function about(ctx, who, from) {
         if (ctx.solid.ray(pos, to, .04) !== Infinity) full++;
       }
       if (full > 3) cost += (full - 3) * 1.5;
-      // whoever would be a back or a head across the picture steps out of it
-      const face = inFrame(cam, eye);
-      const mine = Math.floor((1 - face.y) / 2 * CELLS[1]) * CELLS[0] + Math.floor((face.x + 1) / 2 * CELLS[0]);
+      // shoulder and face stand next to each other: half a step to the side rather than somebody gone, and whoever
+      // is still a head or a back across the face or the picture steps out of it. Backs cost even where allowed
       const hide = [];
       for (const other of others) {
-        const near = takes(cam, other, face.z - .05);
-        const over = [mine, mine - 1, mine + 1, mine + CELLS[0]].some(cell => near.has(cell));
         const back = forward(other.root.rotation.y).dot(flat(pos.clone().sub(other.root.position))) < -.2;
-        if (over || coverage(cam, other) > (back ? .14 : MOST)) { hide.push(other); cost += other === from ? .4 : 2; }
+        const share = coverage(cam, other);
+        if (overFace(cam, who, other) > OVER_FACE || share > (back ? .14 : MOST)) { hide.push(other); cost += other === from ? 1 : 2; }
+        else if (back) cost += share * 3;
       }
       if (!chosen || cost < chosen.cost) chosen = {...cam, cost, hide, size, angle};
     }
@@ -491,7 +508,10 @@ function about(ctx, who, from) {
   // turned to the one who answers, who stands about where we do: three quarters, never square to the lens
   const turned = flat(pos.clone().sub(eye)).applyAxisAngle(UP, angle > 0 ? -.6 : .6);
   const gaze = eye.clone().addScaledVector(turned, pos.distanceTo(eye)).setY(eye.y - .05);
-  return {...chosen, subject:eye, points:[eye], yaw:Math.atan2(turned.x, turned.z), gaze,
+  // her lantern standing in front of a face is a white drum across the picture: only its light is wanted
+  const drum = lamp && inFrame(chosen, lamp);
+  const noProps = Boolean(drum) && drum.z > .05 && drum.z < inFrame(chosen, eye).z + .3 && Math.abs(drum.x) < 1.15 && Math.abs(drum.y) < 1.3;
+  return {...chosen, noProps, subject:eye, points:[eye], yaw:Math.atan2(turned.x, turned.z), gaze,
     keep:[who, ...others.filter(actor => !chosen.hide.includes(actor))], bad:chosen.cost, full:0, blockers:[],
     track:() => who.head(new T.Vector3())};
 }
@@ -527,7 +547,7 @@ export function frameShot(set, req) {
   if (kind === 'about' && actor(on)) {
     const who = actor(on);
     const from = [second, 'mara'].map(actor).find(a => a && a !== who) ?? present.find(a => a !== who) ?? null;
-    return done(about(ctx, who, from), req.choosing ? 'choose' : 'profile');
+    return done(about(ctx, who, from, set.props?.mark('lamp', new T.Vector3())), req.choosing ? 'choose' : 'profile');
   }
 
   let person = isPerson(on) ? actor(on) : null;

@@ -67,8 +67,9 @@ export function lampGrid(lights, rooms, seen) {
   const base = WIDTH * cellRows
   const texture = new THREE.DataTexture(data, WIDTH, cellRows + lightRows, THREE.RGBAFormat, THREE.FloatType)
   // lampDetail 0 (the puddle mirror): no lamp glints, only the light they cast.
-  // lampWrap above 0 (the first-person hands only): the lamps' light reaches round the form. The lamps
-  // that light a man from in front otherwise light nothing he can see of his own arms.
+  // lampWrap above 0 (people: hands and bodies): the lamps' light reaches round the form, and the sky's
+  // is taken partly as the ground round them takes it. Lit only face on, a man beside a lit window
+  // or with every lamp ahead of him was a black cut-out.
   const uniforms = { lampData: { value: texture }, lampDetail: { value: 1 }, lampWrap: { value: 0 } }
   let count = 0, dropped = 0
   // Which lamps stand where. Levels start at 1: set them again after adding.
@@ -93,7 +94,11 @@ export function lampGrid(lights, rooms, seen) {
   const boxes = rooms.map((r, i) => `if (abs(p.x - ${r.x.toFixed(3)}) < ${(r.w / 2 - .08).toFixed(3)} && abs(p.z - ${r.z.toFixed(3)}) < ${(r.d / 2 - .08).toFixed(3)}) return ${i + 1}.;`).join('\n')
   const header = `
     uniform highp sampler2D lampData;
-    uniform float lampDetail, lampWrap;
+    uniform float lampDetail;
+    #ifndef LAMP_WRAP
+      #define LAMP_WRAP
+      uniform float lampWrap;
+    #endif
     float lampRoom(vec3 p) {
       ${boxes}
       return 0.;
@@ -150,11 +155,6 @@ export function lampGrid(lights, rooms, seen) {
   }
   return {
     uniforms, header, code, fill,
-    // The scene the hands are drawn in: its lamps wrap, and only while it draws.
-    hands(scene, wrap = 1) {
-      scene.onBeforeRender = () => { uniforms.lampWrap.value = wrap }
-      scene.onAfterRender = () => { uniforms.lampWrap.value = 0 }
-    },
     get count() { return count },
     get dropped() { return dropped },
     move(i, x, y, z) { write(base4 + i * 16, [x, y, z]) },

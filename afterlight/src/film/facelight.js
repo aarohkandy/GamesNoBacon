@@ -60,6 +60,19 @@ function lampsOf(set, shot) {
   return list;
 }
 
+/** An unwired lamp within arm's reach of the head. */
+function nearby(set, list, head) {
+  const wired = new Set(list.map(l => l.light));
+  let found = null;
+  set.data.group.traverse(o => {
+    const light = /** @type {any} */ (o);
+    if (found || !light.isPointLight || wired.has(light) || light.intensity <= .1) return;
+    const p = light.getWorldPosition(new T.Vector3());
+    if (p.distanceTo(head) < .75) found = {p, color:light.color, cd:light.intensity};
+  });
+  return found;
+}
+
 /** Undo what the last face changed on the spots. */
 function rest(spots) {
   for (const l of spots) {
@@ -97,7 +110,13 @@ export function faceLight(set, shot, clear) {
   const spots = /** @type {any[]} */ (set.look.group.children.filter(o => /** @type {any} */ (o).isSpotLight));
   rest(spots);
   eyeCatch.value.copy(PAINTED);
-  const at = shot.look ?? shot.fill?.at ?? shot.person?.at;
+  // the foredeck swaps a close picture for one of its own (parts/silshots.js) and takes `look` with it
+  const who = shot.on ?? '';
+  let actor = set.actors?.[who];
+  // through someone's eyes the face in the picture is the other one's
+  if (shot.kind === 'pov' && !actor?.root.visible && shot.target) actor = Object.values(set.actors ?? {}).filter(a => a.root.visible)
+    .sort((a, b) => a.head(new T.Vector3()).distanceTo(shot.target) - b.head(new T.Vector3()).distanceTo(shot.target))[0];
+  const at = shot.look ?? shot.fill?.at ?? shot.person?.at ?? (actor?.root.visible ? actor.head(new T.Vector3()) : null);
   const from = shot.person?.from ?? shot.fill?.from ?? shot.pos;
   const by = shot.lit ?? set.data.rig?.lamp;
   // __flatFaces: the old light, for before pictures
@@ -107,6 +126,9 @@ export function faceLight(set, shot, clear) {
   const memo = set.faceMemo;
   const list = lampsOf(set, shot);
   let lamp = by ? {p:new T.Vector3(...(by.p ?? by)), color:new T.Color(by.color ?? WARM), cd:by.cd ?? 6} : null;
+  // a small lamp set down right by the face for this picture (the jar on the foredeck) is the one
+  const jar = lamp ? null : nearby(set, list, head);
+  lamp ??= jar;
   // one lamp for the whole scene, as long as it is still near
   lamp ??= memo.lamp && list.find(l => l.p.distanceTo(memo.lamp) < .05 && l.p.distanceTo(head) < 4.5);
   if (!lamp) {
@@ -114,13 +136,12 @@ export function faceLight(set, shot, clear) {
     lamp = list.find(l => l.sun || clear(set, head, l.p) >= head.distanceTo(l.p) - .5) ?? list[0];
   }
   if (!lamp) return null;
-  memo.lamp = lamp.p.clone();
+  if (lamp !== jar) memo.lamp = lamp.p.clone();
 
   const camAz = Math.atan2(from.x - head.x, from.z - head.z);
   const to = lamp.p.clone().sub(head);
   const own = wrap(Math.atan2(to.x, to.z) - camAz);
   let rel = own;
-  const who = shot.on ?? '';
   if (Math.abs(rel) < SIDE) { // beside the lens: out to the side, on the lamp's side
     const was = memo.az[who] === undefined ? 0 : wrap(memo.az[who] - camAz);
     const turned = a => Math.sin(a) * (shot.front?.x ?? 0) + Math.cos(a) * (shot.front?.z ?? 0);
@@ -132,7 +153,7 @@ export function faceLight(set, shot, clear) {
 
   const close = !shot.kind || CLOSE.test(shot.kind);
   const exposure = set.data.exposure ?? 1;
-  const strength = (shot.kind === 'choose' ? 1.1 : close ? 1 : shot.kind === 'wide' ? .55 : .8) * (set.data.rig?.face ?? 1) / exposure;
+  const strength = (shot.kind === 'choose' ? 1.1 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure;
   const real = reach(lamp, head);
   const want = T.MathUtils.clamp(real, 1.9, 3.6) * strength;
   // the lamp itself stays up where it lights from where the key does; it never doubles the key or fills from the lens
@@ -184,14 +205,15 @@ export function faceLight(set, shot, clear) {
   set.rim.updateMatrixWorld();
   set.rim.target.updateMatrixWorld();
 
-  if (close) holdFront(set, list, head, camAz);
+  const two = shot.kind === 'two';
+  if (close || two) holdFront(set, list, head, camAz);
   // every other lamp on the lens side is a front fill in disguise
   const keep = new Map();
   for (const l of list) {
     if (!l.light) continue;
     const behind = Math.abs(wrap(Math.atan2(l.p.x - head.x, l.p.z - head.z) - camAz)) > 90 * DEG;
     // a wide picture shows the room by its own lamps; close in, the others in front of the face go down
-    keep.set(l.light, !close || behind && l !== lamp ? 1 : l === lamp ? held : .25);
+    keep.set(l.light, !(close || two) || behind && l !== lamp ? 1 : l === lamp ? held : two ? .5 : .25);
   }
   return {keep, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
     'own', Math.round(own / DEG), 'E', want.toFixed(2)].join(' ')};
@@ -199,6 +221,7 @@ export function faceLight(set, shot, clear) {
 
 /** After the set has set its lamps for this frame: hold them as the face in the picture wants. */
 export function holdLamps(set, lit) {
+  if (!lit && set.faceHeld?.length) release(set); // on foot or in a piece of the night, the set has its own light back
   for (const {light} of set.data.practicals ?? []) {
     if (!light) continue;
     light.userData.full = light.intensity; // what it gives when nobody holds it down

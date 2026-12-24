@@ -2,6 +2,7 @@
 // last-one-standing plate and the cap that leaves a struck head.
 import * as THREE from 'three'
 import { CHANGES, changed, inZone } from '../shared/changes.js'
+import { mapId } from '../shared/arena.js'
 
 const TEAM = { a: 'Ember', b: 'Tide' }
 
@@ -45,11 +46,13 @@ export function fallPose(ms, { height = 1.55, low = .68, side = 1, turn = 0, pit
   const landed = Math.min(1, Math.max(0, (ms - 550) / 260))
   const knock = Math.sin(landed * Math.PI) * (1 - landed)
   const snap = ms < 90 ? ms / 90 : Math.max(0, 1 - (ms - 90) / 170)
+  // The last half second and more is slow: the head settles over onto its cheek.
+  const settle = ease((ms - 700) / 750)
   return {
-    eye: height - .09 * give - (height - .09 - low) * k * k - .07 * knock,
-    roll: side * (.25 * ease(k) + .05 * knock),
-    yaw: turn * ease((ms - 240) / 560),
-    pitch: pitch + (rest - pitch) * ease((ms - 300) / 500) + .07 * snap - .16 * Math.sin(Math.PI * k) * (1 - landed),
+    eye: height - .09 * give - (height - .17 - low) * k * k - .04 * knock - .08 * settle,
+    roll: side * (.25 * ease(k) + .03 * knock + .095 * settle),
+    yaw: turn * ease((ms - 240) / 800),
+    pitch: pitch + (rest - pitch) * ease((ms - 300) / 700) + .07 * snap - .16 * Math.sin(Math.PI * k) * (1 - landed),
     zoom: ease((ms - 650) / 800)
   }
 }
@@ -72,6 +75,8 @@ export function createHitFX(root = document.getElementById('hud')) {
   stubs.setAttribute('role', 'status')
   plate.setAttribute('role', 'status')
   const flinch = add('fx-flinch')
+  const faint = add('fx-low')
+  let weak = 0
   const smears = new Set()
   let ticket = 4000 + Math.floor(Math.random() * 500)
 
@@ -96,7 +101,7 @@ export function createHitFX(root = document.getElementById('hud')) {
       stub.append(el)
       return el
     }
-    line('small', 'Blackwater Corporation Tramways')
+    line('small', { cape: 'Cape Solis Harbour Trust', ridge: 'Frostline Mountain Railway' }[mapId] ?? 'Blackwater Corporation Tramways')
     line('b', name)
     const stamps = line('p', '')
     for (const note of notes) {
@@ -161,6 +166,11 @@ export function createHitFX(root = document.getElementById('hud')) {
   // How far gone he is, 0 to 1: the edges of the world close in.
   let gone = 0
   function dying(k) {
+    // The arc of the last round lies over the man who fired it: gone, once it has said where.
+    if (k > .35) for (const smear of smears) {
+      smears.delete(smear)
+      smear.el.animate([{ opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => smear.el.remove()
+    }
     if (Math.abs(k - gone) < .004 && !(k === 0 && gone)) return
     gone = k
     // A fixed picture, faded and drawn in: nothing is repainted while you die.
@@ -168,14 +178,24 @@ export function createHitFX(root = document.getElementById('hud')) {
     dim.style.transform = `scale(${(2.06 - 1.06 * k).toFixed(3)})`
   }
 
+  // Badly hurt, the edges stay closed a little and breathe until he is well or the round is over.
+  function health(hp) {
+    const level = hp > 0 && hp <= 40 ? +(.45 + .55 * (40 - hp) / 40).toFixed(2) : 0
+    if (level === weak) return
+    weak = level
+    faint.style.opacity = String(level)
+    faint.classList.toggle('on', level > 0)
+  }
+
   return {
-    hit, kill, hurt, last, dying,
+    hit, kill, hurt, last, dying, health,
     update(yaw) { for (const smear of smears) place(smear, yaw) },
     clear() {
       for (const smear of smears) smear.el.remove()
       smears.clear()
       stubs.replaceChildren()
       dying(0)
+      health(100)
       for (const el of [mark, plate, flinch]) el.getAnimations().forEach(a => a.cancel())
     }
   }

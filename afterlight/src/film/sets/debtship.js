@@ -311,7 +311,7 @@ export async function dockNine(kit, set, shore, ashore) {
         if (o.isPointLight || o.isSpotLight) put(o.position, o.position.x, o.position.y - 400, o.position.z);
       });
     }
-    put(shore.position, 0, 0, 0);
+    shore.position.set(0, 0, 0); // we float: the board does not sink with the tide (water() sets it again next shot)
     swap(set.mirrors, [mirror]);
     swap(set.hide, [water, rain]);
 
@@ -356,13 +356,12 @@ export async function dockNine(kit, set, shore, ashore) {
     return !b.isEmpty() && b.min.z > 2.4 && b.max.z < 2.95 && b.max.x - b.min.x < 2.4;
   }));
 
-  const write = set.write, water0 = set.water, tick = set.tick;
+  const write = set.write, tick = set.tick;
   set.write = function (list, node) {
     leave();
     write.call(this, list, node);
     if (PLACE.test(node?.place ?? '')) enter(list, node);
   };
-  set.water = metres => { if (!there) water0(metres); };
   set.tick = (t, dt, camera) => {
     tick?.(t, dt, camera);
     if (!there) return;

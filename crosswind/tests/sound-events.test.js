@@ -271,3 +271,20 @@ test('a match is playable when files fail: nothing throws, the guns that loaded 
   assert.ok(names().some(n => n.startsWith('gun_pistol_close')), 'Another gun stands in for the one that failed')
   assert.doesNotThrow(() => audio.play('nothing of the kind'))
 })
+
+test('the banner slaps once as a quick Blackwater round starts, and not again after a pause', async t => {
+  const { audio, names } = await mixer(t)
+  const slaps = () => names().filter(n => n?.startsWith('city_hall_doors')).length
+  const state = phase => audio.update({ phase, ear: { x: 0, y: 0, z: 10, yaw: 0 } }, 0.02)
+  // The loop of the same file, if any, has started already: count from here.
+  state('menu')
+  const before = slaps()
+  state('buy')
+  state('menu')
+  state('buy')
+  assert.equal(slaps() - before, 1)
+  state('live')
+  state('end')
+  state('buy')
+  assert.equal(slaps() - before, 2)
+})

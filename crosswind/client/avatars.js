@@ -226,7 +226,7 @@ function createBody(side, variant) {
     }
   }
   return {
-    near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern,
+    near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, band: worn?.band, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern,
     dispose() {
       band.removeFromParent();
       // The person frees the skeletons it was made with, not those of what was put on him.
@@ -697,8 +697,9 @@ export function createAthlete(team, createTagger, side) {
       dropped.at.copy(socket.position);
       dropped.turn.copy(socket.quaternion);
     }
-    // The game drops the dead man's cap on the street: never show two.
-    for (const mesh of body.caps) mesh.visible = alive && (mesh === body.cap || range <= farRange || body.far.meshes.includes(mesh));
+    // A man keeps his cap when he falls, unless it was shot off him and lies on the street.
+    for (const mesh of body.caps) mesh.visible = !state.bared && (mesh === body.cap || range <= farRange || body.far.meshes.includes(mesh));
+    body.band?.scale.setScalar(state.bared ? 0 : 1);
     if (alive) {
       sight.position.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
         .multiplyScalar(30).add(group.getWorldPosition(_b));

@@ -328,6 +328,9 @@ export function createLens(renderer, options = {}) {
   return {
     set, render, dispose() { dispose(); frame?.dispose(); geometry.dispose(); for (const m of materials) m.dispose() },
     use(next) { frame?.dispose(); frame = next; dispose() },
+    // A tiny target the driver cannot tell from the one the scene is drawn into: what is built for one serves the
+    // other. The number of samples and both formats count, or every material is built a second time in play.
+    double: () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(8, 8) }),
     sharpen(amount) { u.sharpen.value = amount },
     imprint(strength) { if (strength > 0) pending = Math.min(1, strength) },
     setQuality(quality) {

@@ -335,7 +335,7 @@ test('the economy: losses pay more as they run, and match options hold', () => {
     g.remaining = .01
     step(g)
   }
-  assert.deepEqual(paid, [2200, 2500, 2800, 1700]) // the last is cut off at maxMoney
+  assert.deepEqual(paid, [2400, 2700, 3000, 1500]) // the last is cut off at maxMoney
   assert.equal(g.phase, 'finished', 'first to four')
   assert.equal(matchOptions({ money: 1e9 }), null)
   assert.equal(matchOptions({ gear: ['toString'] }), null)

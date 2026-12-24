@@ -85,7 +85,6 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     id: 'lantern-' + (i + 1), kind: 'lantern', at: Array.isArray(p) ? p : [p.x, p.y, p.z]
   })))
   const grid = sky ? lampGrid(lanterns, [], visible) : null
-  grid?.hands(overlay)
   const lantern = () => (night.row?.lampLevel ?? (night.row?.probe ? 1 : 0))
   let extra = 0
   const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])
@@ -142,7 +141,7 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
   let swept = 0
   const patch = () => {
     sky?.light(scene, grid)
-    sky?.light(overlay, grid)
+    sky?.light(overlay, grid, true)
     // The baker (scripts/bake-gi.js) reads the quay from here.
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('lights')) {
       Object.assign(globalThis, { __lights: { map: 'cape', scene, rooms: [], lamps: lanterns.map(l => ({ ...l, group: 'steady' })) } })
@@ -150,7 +149,7 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
   }
   return {
     // Bodies and things made later take the same sky.
-    light: group => sky?.light(group, grid),
+    light: group => sky?.light(group, grid, true),
     // Once everything the match will draw has been built.
     patch,
     frame() {

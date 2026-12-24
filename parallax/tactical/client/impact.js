@@ -13,13 +13,20 @@ import { ember } from './flash.js'
 
 const WATER = 210, FLAME = 6, RAIN = 900
 
-// How strongly the passing front lights something `d` metres from the hand when it has run `front` metres:
-// a soft leading edge, about two metres of band, then an afterglow gone within half a second.
+// How strongly the thrown light holds something `d` metres from the hand when its front has run `front` metres.
+// Ahead of the front, the flash itself: the whole cone at once for a tenth of a second. The front brings the rest,
+// near things first, and behind it the light stays a moment and dies over half a second. Spark (short reach) dies faster.
 export const SHELL = `
 float burstShell( const in float d, const in float front, const in float reach ) {
+	float age = front / ${FRONT_SPEED.toFixed(1)};
 	float passed = ( front - d ) / ${FRONT_SPEED.toFixed(1)};
-	float band = passed < 0.0 ? exp( - passed * passed / 0.0001 ) : exp( - passed / 0.04 ) + 0.1 * exp( - passed / 0.17 );
-	return band * ( 1.0 - smoothstep( reach * 0.7, reach, d ) ) * smoothstep( 0.3, 2.0, d ) / ( 1.0 + d * d / 160.0 );
+	float tau = reach < 14.0 ? 0.06 : 0.13;
+	float band = passed < 0.0
+		? max( 0.45 * ( 1.0 - smoothstep( 0.06, 0.17, age ) ), exp( - passed * passed / 0.0004 ) )
+		: exp( - max( passed - 0.08, 0.0 ) / tau );
+	// held back close to the hand, or the stones at your feet go white before the street is lit at all
+	float near = smoothstep( 0.3, 2.0, d ) * mix( 0.4, 1.0, smoothstep( 1.5, 10.0, d ) );
+	return band * near * ( 1.0 - smoothstep( reach * 0.75, reach, d ) ) / ( 1.0 + 4.0 * d * d / ( reach * reach ) );
 }
 `
 export const shellUniforms = {
@@ -91,7 +98,7 @@ function nearRain(fallen) {
         p = mod(p - cameraPosition + box * .5, box) - box * .5 + cameraPosition;
         float dist = distance(p, cameraPosition);
         shine = p.y < 0. ? 0. : flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * smoothstep(.3, .9, dist);
-        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w);
+        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w) * (1. + 1.6 * min(shine, 1.));
         vec3 across = normalize(cross(along, cameraPosition - p)) * clamp(.0006 * dist, .0005, .006);
         q = position.xy * 2.;
         gl_Position = shine > .01 ? projectionMatrix * viewMatrix * vec4(p + across * q.x + along * position.y, 1.) : vec4(2., 2., 2., 1.);

@@ -20,7 +20,7 @@ import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
 
 /** What a call may say about where and how; every field has a sensible absence.
- * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number}} Cue */
+ * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number}} Cue */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
 const level = db => 10 ** (db / 20)
@@ -51,6 +51,9 @@ const RELOAD = {
 }
 // Music against the rest, by what is going on. Live layers stay under the place, footsteps come first.
 const MUSIC = { menu: 0.5, buy: 0.15, quiet: 0.035, contact: 0.08, last: 0.05, after: 0.32 }
+// Wind on top of the place's own, on the nights that have it.
+const WIND = { Wednesday: 0.09, Thursday: 0.08, Sunday: 0.06 }
+const STILL = { storm: 0, cape: 0.04, ridge: 0.1 }
 const UNDER_FOOT = { puddle: 'water', wood: 'wood', metal: 'metal', snow: 'snow' }
 const decks = ridgeBoxes.filter(b => b.kind === 'canopy' && b.y > 3)
 
@@ -93,7 +96,7 @@ export function createAudio(arena = 'cape') {
   let space, score, bank, city, port
   let volume = 0.8, music = 1, voiceLevel = 1
   let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
-  let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false
+  let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = ''
   let rain = -1, key = '', duckedUntil = 0
   let loaded = Promise.resolve()
   const voices = new Set()
@@ -169,7 +172,7 @@ export function createAudio(arena = 'cape') {
   }
 
   // One recording, once. Returns what is needed to fade it, or nothing if it is not there.
-  function hear(buffer, to, amount, { rate = 1, delay = 0, pan = 0, sweep = 0, lp = 0, length = 0, offset = 0 } = {}) {
+  function hear(buffer, to, amount, { rate = 1, delay = 0, pan = 0, sweep = 0, lp = 0, length = 0, offset = 0, attack = 0 } = {}) {
     // Under load the least important go first; what concerns you is always heard.
     if (!buffer || !to || (voices.size >= 110 && to !== self)) return null
     const source = ctx.createBufferSource()
@@ -200,6 +203,10 @@ export function createAudio(arena = 'cape') {
     }
     if (offset || length) source.start(start, offset)
     else source.start(start)
+    if (attack) {
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(amount, start + attack)
+    }
     if (length) {
       // Cut short, with a fade so that the cut does not click.
       gain.gain.setValueAtTime(amount, start + length * 0.6)
@@ -467,6 +474,26 @@ export function createAudio(arena = 'cape') {
     }
   }
 
+  // The big banner on the quick match in Blackwater: let fall 0.7 s into a round, snapping taut at 1.25 s,
+  // and the street behind its shutters answering.
+  function banner() {
+    const at = [-4.7, 8, -6], distance = range(at, 12), pan = ear.set ? sideOf(at) * 0.8 : 0
+    const amount = 1 / (1 + distance * 0.035)
+    const put = (buffer, gain, delay, rate, extra) => hear(buffer, world, gain * amount, { delay, rate, pan, ...extra })
+    space?.play('cloth', { delay: 0.7, rate: 0.5, gain: 1.6 * amount, pan, wall: 0 })
+    // Wet canvas: a weight coming up short, the slap of it and the water thrown off.
+    put(take('bodyWet'), 1.5, 1.25, 0.62)
+    put(take('wool'), 1.6, 1.25, 0.5)
+    put(take('water'), 0.6, 1.28, 0.7, { lp: 4200 })
+    // A STAND-IN for the cheer: men heard through doors, swelling, and a few shouts from the windows.
+    put(file('city_hall_doors'), 2.6, 1.4, 1.3, { offset: between(1, 12), attack: 0.25, length: 2.2 })
+    for (let i = 0; i < 6; i++) {
+      put(take('hurt'), between(0.12, 0.22), 1.45 + i * 0.13 + between(0, 0.1), between(1.15, 1.45),
+        { pan: between(-0.9, 0.9), lp: 2100, attack: 0.04, length: 0.3 })
+    }
+    makeRoom(3.2, 0.5)
+  }
+
   function sting(name, match) {
     finale = match
     if (!match) endingUntil = ctx.currentTime + 13
@@ -608,6 +635,7 @@ export function createAudio(arena = 'cape') {
         city?.ring(pan)
         return
       case 'change': return change(opts)
+      case 'banner': return banner()
     }
   }
 
@@ -641,6 +669,7 @@ export function createAudio(arena = 'cape') {
     if (night.key !== key) {
       key = night.key
       city?.night(key)
+      space?.bed('wind_gust', WIND[key] ?? STILL[arena] ?? 0)
     }
     const layer = phase === 'buy' ? 'buy' : phase === 'menu' ? 'menu'
       : phase === 'live' ? (state.last ? 'last' : now - heard < 8 ? 'contact' : 'quiet') : null
@@ -654,6 +683,11 @@ export function createAudio(arena = 'cape') {
       if (!finale && now >= endingUntil) setMusicLevel(MUSIC[layer])
     } else if (finale && state.remaining < 3) setMusicLevel(0)
     if (phase !== 'live' && reloadSounds.size) cancelReload()
+    // A new round is the buy time coming round again; a pause in between is not one.
+    if (phase !== 'menu') {
+      if (phase === 'buy' && round !== 'buy' && arena === 'storm' && night.key === 'quick') play('banner')
+      round = phase
+    }
     city?.update(state, now)
     if (alive && grounded && speed > 0.55 && phase === 'live') {
       travel += speed * Math.min(dt, 0.12)

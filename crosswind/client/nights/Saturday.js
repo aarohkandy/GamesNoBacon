@@ -14,7 +14,7 @@ export const row = {
   glow: 0xb0708c, probe: [.8, 0x7488c8], land: [.46, 0x98a8d8]
 }
 
-const Z = 66, DECK = 36          // the viaduct's middle line and the track on it
+const Z = 54, DECK = 32          // the viaduct's middle line and the track on it
 const PITCH = 12.4, ARCHES = 12, WEST = -ARCHES * PITCH / 2
 const CARS = [-24, -13.8, -3.6, 6.6, 16.8]
 const FUNNEL = [32.6, DECK + 4.9]

@@ -21,7 +21,7 @@ export const FOLK = [
     flood:{at:[-.62, -3.3], yaw:PI, cue:'nervous', reach:{left:[-.8, 1.2, -3.7], right:[-.45, 1.3, -3.7]}},
     wedged:{at:[-1.05, -2.56], yaw:2.5, cue:'nervous'},
     calm:{at:[-.2, -2.7], yaw:PI / 2, cue:'listen', reach:{left:[.12, .86, -2.82], right:[.12, .86, -2.6]}}},
-  {id:'tall', body:'crew_3', size:1.07, coat:'rust', head:'bare', load:'sack',
+  {id:'tall', body:'crew_3', size:1.07, coat:'rust', head:'cap', tone:'red', load:'sack',
     flood:{at:[1.22, -3.32], yaw:PI - .2, cue:'nervous'},
     calm:{at:[.82, -2.7], yaw:-PI / 2, cue:'talk', reach:{left:[.48, .86, -2.58], right:[.48, .86, -2.84]}}},
   // seen: three-quarter, under the lamp by the right-hand stall
@@ -37,7 +37,7 @@ export const FOLK = [
     flood:{at:[.45, -2.66], yaw:PI, cue:'wait', reach:{left:[.33, 1.62, -2.95], right:[.57, 1.62, -2.95]}, look:[.45, 1.9, -3.3]},
     wedged:{at:[.45, -1.85], yaw:PI, cue:'wait', reach:{left:[.33, 1.62, -2.14], right:[.57, 1.62, -2.14]}, look:[.45, 1.9, -2.5]},
     calm:{at:[-.75, -3.3], yaw:PI, cue:'wait'}},
-  {id:'takes', body:'striker_3', size:.97, coat:'olive', head:'bare', load:'none',
+  {id:'takes', body:'striker_3', size:.97, coat:'olive', head:'scarf', tone:'slate', load:'none',
     flood:{at:[.45, -3.32], y:.32, yaw:0, cue:'wait', reach:{left:[.57, 1.66, -3.02], right:[.33, 1.66, -3.02]}, look:[.45, 1.5, -2.7]},
     wedged:{at:[.45, -2.5], y:.32, yaw:0, cue:'wait', reach:{left:[.57, 1.66, -2.2], right:[.33, 1.66, -2.2]}, look:[.45, 1.5, -1.9]},
     calm:{at:[-2.72, -1.8], yaw:-PI / 2, cue:'talk'}},
@@ -52,10 +52,10 @@ export const FOLK = [
   {id:'past', body:'crew_1', size:1.01, coat:'navy', head:'cap', tone:'teal', load:'case',
     flood:{route:[[2.42, 1.1, 2.5, PI - .5], [2.42, 4.6, 1.8, PI]], speed:.95, cue:'nervous'},
     calm:{route:[[2.42, 1.15, 8, -PI / 2], [2.42, 4.4, 6, PI]], speed:.6, cue:'wait'}},
-  {id:'cross', body:'crew_2', size:1.03, coat:'bluegrey', head:'bare', load:'umbrella',
+  {id:'cross', body:'crew_2', size:1.03, coat:'bluegrey', head:'hat', tone:'black', load:'umbrella',
     flood:{route:[[-2.3, 3.25, 1.5, 2.6], [1.9, 3.25, 2.2, -2.6]], speed:1, cue:'nervous'},
     calm:{route:[[-2.3, 3.25, 6, 2.6], [1.9, 3.25, 7, -2.6]], speed:.6, cue:'wait'}},
-  {id:'seeks', body:'crew_4', size:.95, coat:'oxblood', head:'bare', load:'roll',
+  {id:'seeks', body:'crew_4', size:.95, coat:'oxblood', head:'shawl', tone:'brown', load:'roll',
     flood:{route:[[-2.4, -2.08, 2.5, .7], [-.78, -2.08, 3, PI - .5]], speed:.75, cue:'talk'},
     calm:{at:[2.12, .62], yaw:-1.86, cue:'listen', look:[.6, 1.55, .2]}},
   // seen in profile: at the right-hand stall, grabbing what can be saved
@@ -67,7 +67,7 @@ export const FOLK = [
     flood:{at:[-2.34, .98], yaw:1.15, cue:'talk', look:[6, 1.2, 1.4]},
     calm:{at:[-2.72, .76], yaw:-1.15, cue:'talk'}},
   // the boy on the slip who takes the line, in a pale apron (market.js hangs it)
-  {id:'boy', body:'striker_1', size:.79, coat:'stone', head:'bare', load:'none',
+  {id:'boy', body:'striker_1', size:.79, coat:'stone', head:'cap', tone:'black', load:'none',
     flood:{at:[4.2, .35], yaw:PI / 2 + .3, cue:'wait'}, calm:{at:[4.2, .35], yaw:PI / 2 + .3, cue:'wait'}},
 ];
 
@@ -118,11 +118,12 @@ export function poseAt(spot, t) {
 
 // Far-off climbers (hill.js) and other extras: index -> a mix of coat, head and load that no near neighbour has.
 const EXTRA_COATS = Object.keys(COATS), EXTRA_TONES = Object.keys(HOODS);
-const EXTRA_HEADS = ['hood', 'bare', 'scarf', 'hat', 'shawl', 'cap'];
+const EXTRA_HEADS = ['hood', 'scarf', 'hat', 'shawl', 'cap'];
 const EXTRA_LOADS = ['none', 'roll', 'none', 'sack', 'case', 'none'];
 export const mixFor = i => ({
   coat:EXTRA_COATS[(i * 5 + 3) % EXTRA_COATS.length],
   head:EXTRA_HEADS[i % EXTRA_HEADS.length],
   tone:EXTRA_TONES[(i * 3 + 1) % EXTRA_TONES.length],
   load:EXTRA_LOADS[(i + Math.floor(i / 6)) % EXTRA_LOADS.length],
+  over:i % 3 === 1 ? 'cape' : 'none', // a blanket or short cape over the shoulders: another outline
 });

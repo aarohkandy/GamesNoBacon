@@ -120,7 +120,7 @@ function misted(mesh) {
         ${valleyMist}`)
       // Only the far side of the valley, west of the station. The fog's colour arrives
       // already encoded for the screen; the mist is mixed before that.
-      .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(fogColor, vec3(2.2)) * 1.12,
+      .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(fogColor, vec3(2.2)) * .98,
           valleyMist(treeAt) * smoothstep(80., 100., -treeAt.x));
         #include <tonemapping_fragment>`)
   }
@@ -146,15 +146,15 @@ function boughAtlas(random) {
   }
   for (let tile = 0; tile < 2; tile++) {
     stroke(tile, 64, 0, 64, 238, 4, 0x2a211b)
-    for (let y = 6; y < 244; y += 3.4) {
+    for (let y = 6; y < 244; y += 2.6) {
       const t = y / size
       const reach = (16 + 46 * Math.sin(Math.PI * Math.min(1, t * .86 + .07))) * (.62 + .5 * random())
       for (const side of [-1, 1]) {
         const tip = [64 + side * reach, y + 10 + random() * 16]
-        const green = [0x0f2019, 0x172b22, 0x1f362a, 0x14261f][Math.floor(random() * 4)]
-        stroke(tile, 64, y, tip[0], tip[1], 3.4, green)
+        const green = [0x0a211f, 0x10302d, 0x173b36, 0x0d2927][Math.floor(random() * 4)]
+        stroke(tile, 64, y, tip[0], tip[1], 4.4, green)
         // Needles off each twig.
-        for (let k = .2; k < 1; k += .14) {
+        for (let k = .16; k < 1; k += .11) {
           const x = 64 + side * reach * k, at = y + (tip[1] - y) * k
           stroke(tile, x, at, x + side * 3, at + 9 + random() * 7, 1.5, green)
           stroke(tile, x, at, x + side * 8, at + random() * 4 - 4, 1.4, green)
@@ -259,7 +259,7 @@ export function forest(scene, quality, random, contact) {
   const far = grove(scene, random, map, 'Far tree line', contact)
   for (const { x, z, w, d, height } of spruceTrees) {
     const h = Math.min(1.98 * Math.min(w, d) + .54, height + .95 * random())
-    beds.plant(x, .55, z, h, Math.min(h * .264, w * .35, d * .34), low ? 9 : 14, low ? 5 : 6)
+    beds.plant(x, .55, z, h, Math.min(h * .264, w * .35, d * .34), low ? 10 : 17, low ? 5 : 7)
   }
   beds.finish().castShadow = true
   for (let i = 0; i < (low ? 87 : 148); i++) {
@@ -268,7 +268,7 @@ export function forest(scene, quality, random, contact) {
     const x = Math.cos(angle) * r, z = Math.sin(angle) * r
     if (x < -37 && Math.abs(z) < 29) continue
     const h = 5 + 11 * random()
-    edge.plant(x, ground(x, z) - 1.1, z, h, Math.min(3.96, h * (.205 + random() * .096)), low ? 7 : 9, low ? 4 : 5)
+    edge.plant(x, ground(x, z) - 1.1, z, h, Math.min(3.96, h * (.205 + random() * .096)), low ? 8 : 11, low ? 4 : 6)
   }
   edge.finish()
   for (let i = 0; i < (low ? 330 : 757); i++) {

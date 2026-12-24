@@ -10,6 +10,8 @@ const Y = V(0, 1, 0);
 const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 const CAST = ['mara', 'sil', 'townsfolk_1', 'townsfolk_2', 'townsfolk_3'];
 const BUNK = .42; // Sil's bunk, along the starboard wall
+// from outside the front windows: Sil and the sitter face us through the rain (sets/wheelhouse.js lights them)
+const THROUGH_GLASS = [[-.45, 1.62, -3.5], [-.55, 1.38, -.5], 22];
 const SEAT = .44; // the sea chests
 
 export async function loadedWheelhouse(ctx) {
@@ -62,6 +64,7 @@ export async function loadedWheelhouse(ctx) {
       props.add(quince);
     }
 
+    if (man) set.looks.townsfolk_3 = V(0, 1.5, -.55); // on Sil, not on the deckhead
     // into their sitting and lying before anything is measured off them
     for (const actor of Object.values(actors)) for (let i = 0; i < 16; i++) actor.update(.05);
     set.scene.updateMatrixWorld(true);
@@ -201,7 +204,7 @@ export async function loadedWheelhouse(ctx) {
       if (pick === 'out') break;
       done.add(pick);
       if (pick === 'trees') {
-        rig.cam([.66, 1.62, .62], [-.04, 1.42, -.6], 34, 1);
+        rig.cam(...THROUGH_GLASS);
         await ctx.wait(.7);
         set.looks.sil = rig.camera.position.clone();
         await ctx.say(load === 'raft' ? 'h2' : 'h3');
@@ -306,7 +309,7 @@ export async function loadedWheelhouse(ctx) {
       await until(ctx, dt => { shut += dt; tin.userData.lid(1 - shut / .6); return shut >= .6; });
       ctx.cue('door');
       delete set.looks.sil;
-      rig.cam([.5, 1.62, .9], [-.14, 1.42, -.8], 34, 1.6);
+      rig.cam(...THROUGH_GLASS);
       await ctx.wait(.6);
       await ctx.say('f5');
       await ctx.wait(1);

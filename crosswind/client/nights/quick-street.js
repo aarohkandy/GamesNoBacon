@@ -73,7 +73,11 @@ const paint = [
     const inside = Math.abs(v - .5) < half && u > .04 && u < .96 - .05 * Math.sin(v * 40) ? 1 : 0
     const end = smooth(.8, .96, u) + smooth(.2, .05, u) * .6
     const grain = .8 + .2 * Math.sin(v * 160 + fbm(u * 3, v * 40) * 6)
-    return [(.5 + .35 * end) * grain, (.34 + .34 * end) * grain, (.2 + .26 * end) * grain, inside]
+    // Snow lying over it in patches, and the broken end jagged.
+    const snow = smooth(.38, .6, fbm(u * 7 + 4, v * 9))
+    const jag = u > .8 && Math.abs(v - .5) < half * (.5 + .5 * Math.abs(Math.sin(v * 70))) ? 1 : 0
+    const k = snow * .8
+    return [((.5 + .35 * end) * grain) * (1 - k) + .85 * k, ((.34 + .34 * end) * grain) * (1 - k) + .88 * k, ((.2 + .26 * end) * grain) * (1 - k) + .95 * k, inside && (u < .8 || jag) ? 1 : 0]
   },
   // A fishing net, hung: tarred diamonds, knots, torn at the foot.
   (u, v) => {

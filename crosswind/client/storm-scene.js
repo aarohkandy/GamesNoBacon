@@ -200,8 +200,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     }
     // Things the match builds later (boards, crates, what the city remembers) take the same lamps.
     if (t === 0 || (swept++ & 63) === 0) {
+      for (const group of people) pools(group, true)
       pools(scene)
-      pools(overlay)
+      pools(overlay, true)
     }
     audio.weatherTime = t
     audio.flash = flash
@@ -271,8 +272,6 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   street_.lampData = lamps_.uniforms.lampData
   street_.lampDetail = lamps_.uniforms.lampDetail
   grid = lamps_
-  grid.hands(overlay)
-  street_.lampWrap = lamps_.uniforms.lampWrap
   for (const i of hung) lamps_.level(i, 0)
   progress(.05, 'laying the streets')
   await materialsReady()
@@ -344,11 +343,12 @@ const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatr
 
 // Every lamp, window and lantern as real light, from the grid (lamp-grid.js), through the same BRDF as
 // the engine's own lights; and the sky and bounce light (sky-volume.js).
-const street_ = { lampData: { value: /** @type {any} */ (null) }, lampDetail: { value: 1 }, lampWrap: { value: 0 }, sky: /** @type {any} */ (null) }
+const street_ = { lampData: { value: /** @type {any} */ (null) }, lampDetail: { value: 1 }, sky: /** @type {any} */ (null) }
 let grid
 const pooled = new WeakSet()
-function pools(root) {
-  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, lampWrap: street_.lampWrap, ...street_.sky.uniforms }
+// `person`: hands, bodies and what they carry (lamp-grid.js lampWrap).
+function pools(root, person = false) {
+  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, ...street_.sky.uniforms, lampWrap: { value: person ? 1 : 0 } }
   standard(root, pooled, material => {
     patch(material, 'pool', uniforms, street_.sky.header + grid.header, '#include <lights_fragment_maps>', `{
       ${spot}
@@ -358,7 +358,10 @@ function pools(root) {
     `)
   })
 }
-const rim = pools
+// Every body and dropped thing, kept: what one of them puts on later must take a person's light too,
+// so they are swept before the street is.
+const people = new Set()
+const rim = group => { people.add(group); pools(group, true) }
 
 // The fusebox takes the avenue's windows and signs with it: most go black and a
 // few keep a candle. Smooth in space, so no window is cut in half by a hard edge.

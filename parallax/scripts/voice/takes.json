@@ -41,6 +41,34 @@
   "peak": 0.755,
   "similarity": null
  },
+ "03f1d729": {
+  "who": "Mrs Han",
+  "text": "Take my lamp for your mum. Aurel will carry it.",
+  "seconds": 3.14,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Take my lamp for your mum, Orel will carry it.",
+  "wer": 0.1,
+  "letters": 0.958,
+  "mos": 4.347,
+  "pitch_hz": 199,
+  "peak": 0.762,
+  "similarity": 0.925
+ },
+ "04b692dc": {
+  "who": "Neri",
+  "text": "Three I can cross off. Thank you.",
+  "seconds": 2.48,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "3. I can cross off. Thank you.",
+  "wer": 0,
+  "letters": 0.87,
+  "mos": 4.401,
+  "pitch_hz": 180,
+  "peak": 0.7,
+  "similarity": 0.89
+ },
  "0a604316": {
   "who": "Mum",
   "text": "Oh, love. Your hands are freezing.",
@@ -69,6 +97,34 @@
   "peak": 0.482,
   "similarity": 0.929
  },
+ "14a07e93": {
+  "who": "Boatman",
+  "text": "Is that somebody? Do that again.",
+  "seconds": 1.35,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Is that somebody do that again?",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.951,
+  "pitch_hz": 167,
+  "peak": 0.801,
+  "similarity": 0.815
+ },
+ "14b8aef3": {
+  "who": "Iri",
+  "text": "He's asking if anyone's here. Say it back.",
+  "seconds": 2.91,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "He's asking if anyone's here. Say it back.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.334,
+  "pitch_hz": 195,
+  "peak": 0.727,
+  "similarity": 0.924
+ },
  "14f6b04d": {
   "who": "Iri",
   "text": "Now carry it. Lamp to lamp. Do not let go.",
@@ -96,6 +152,20 @@
   "pitch_hz": 81,
   "peak": 0.811,
   "similarity": null
+ },
+ "19a28c9a": {
+  "who": "Iri",
+  "text": "Her horn's going. It's your choice, not mine.",
+  "seconds": 4.14,
+  "take": "d0-1",
+  "takes": 6,
+  "heard": "Her horn's going, it's your choice, not mine.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.501,
+  "pitch_hz": 174,
+  "peak": 0.487,
+  "similarity": 0.869
  },
  "19bbcfed": {
   "who": "Iri",
@@ -138,6 +208,20 @@
   "pitch_hz": 139,
   "peak": 0.431,
   "similarity": 0.884
+ },
+ "1dc07096": {
+  "who": "Lio",
+  "text": "I'll follow you down. Go and get her in.",
+  "seconds": 2.92,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "I'll follow you down. Go and get her in.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.178,
+  "pitch_hz": 116,
+  "peak": 0.634,
+  "similarity": 0.888
  },
  "1ef81684": {
   "who": "Baker",
@@ -195,6 +279,20 @@
   "peak": 0.79,
   "similarity": 0.898
  },
+ "2e1437e4": {
+  "who": "Iri",
+  "text": "Their tins are empty. Now.",
+  "seconds": 1.58,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Their tins are empty now.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.377,
+  "pitch_hz": 187,
+  "peak": 0.678,
+  "similarity": 0.904
+ },
  "2ede3040": {
   "who": "Iri",
   "text": "Not like that. Slowly. Like you're showing her.",
@@ -208,6 +306,20 @@
   "pitch_hz": 184,
   "peak": 0.445,
   "similarity": 0.896
+ },
+ "323c6005": {
+  "who": "Iri",
+  "text": "It's all right. Close it again. I'll wait.",
+  "seconds": 3.22,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "It's alright. Close it again. I'll wait.",
+  "wer": 0.2,
+  "letters": 0.983,
+  "mos": 4.196,
+  "pitch_hz": 181,
+  "peak": 0.47,
+  "similarity": 0.928
  },
  "33c447e0": {
   "who": "Iri",
@@ -292,6 +404,20 @@
   "pitch_hz": 189,
   "peak": 0.641,
   "similarity": 0.87
+ },
+ "3f208612": {
+  "who": "Pia",
+  "text": "You can have mine too. For the sixty.",
+  "seconds": 2.25,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "You can have mine too, for the 60.",
+  "wer": 0,
+  "letters": 0.868,
+  "mos": 4.379,
+  "pitch_hz": 305,
+  "peak": 0.547,
+  "similarity": 0.915
  },
  "3f3c90a7": {
   "who": "Pia",
@@ -489,6 +615,34 @@
   "peak": 0.472,
   "similarity": 0.929
  },
+ "50a3aca9": {
+  "who": "Iri",
+  "text": "Don't throw. Just hold it where they can see.",
+  "seconds": 2.89,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Don't throw. Just hold it where they can see.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.462,
+  "pitch_hz": 194,
+  "peak": 0.458,
+  "similarity": 0.882
+ },
+ "523a34b6": {
+  "who": "Iri",
+  "text": "You've got nothing left. Use what they throw you.",
+  "seconds": 3.05,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "You've got nothing left. Use what they throw you.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.477,
+  "pitch_hz": 194,
+  "peak": 0.695,
+  "similarity": 0.934
+ },
  "53662bd0": {
   "who": "Lookout",
   "text": "I ate chips here too.",
@@ -534,16 +688,16 @@
  "553f45f4": {
   "who": "Mrs Han",
   "text": "There. Look at my orchids. Look at them.",
-  "seconds": 2.87,
-  "take": "d0-1",
-  "takes": 5,
-  "heard": "There, look at my orchids, look at them.",
+  "seconds": 3.53,
+  "take": "c1-0",
+  "takes": 11,
+  "heard": "There! Look at my orchids! Look at them!",
   "wer": 0,
   "letters": 1,
-  "mos": 4.358,
-  "pitch_hz": 228,
-  "peak": 0.472,
-  "similarity": null
+  "mos": 4.427,
+  "pitch_hz": 275,
+  "peak": 0.691,
+  "similarity": 0.872
  },
  "5cb690cc": {
   "who": "Osei",
@@ -559,6 +713,20 @@
   "peak": 0.629,
   "similarity": 0.9
  },
+ "5eab90e8": {
+  "who": "Toma",
+  "text": "That's my youngest. That's Bee.",
+  "seconds": 1.97,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "That's my youngest, that's B.",
+  "wer": 0.143,
+  "letters": 0.955,
+  "mos": 4.541,
+  "pitch_hz": 176,
+  "peak": 0.411,
+  "similarity": 0.899
+ },
  "60726bc8": {
   "who": "Iri",
   "text": "The great lamp's just up there. We're nearly home.",
@@ -572,6 +740,20 @@
   "pitch_hz": 190,
   "peak": 0.641,
   "similarity": 0.93
+ },
+ "61fe7add": {
+  "who": "Neri",
+  "text": "Anton Neri. That's my dad.",
+  "seconds": 2.5,
+  "take": "d0-2",
+  "takes": 6,
+  "heard": "Anton Neri, that's my dad.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.009,
+  "pitch_hz": 206,
+  "peak": 0.327,
+  "similarity": 0.826
  },
  "63333b4b": {
   "who": "Iri",
@@ -699,6 +881,20 @@
   "peak": 0.55,
   "similarity": null
  },
+ "752b9b2b": {
+  "who": "Iri",
+  "text": "Wait. She's small. Don't throw. Open your hand slowly.",
+  "seconds": 4.94,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Wait. She's small. Don't throw. Open your hand slowly.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.584,
+  "pitch_hz": 176,
+  "peak": 0.701,
+  "similarity": 0.943
+ },
  "7568f3da": {
   "who": "Iri",
   "text": "Lamp coming. Hand flat, palm out. Hold it there.",
@@ -755,6 +951,20 @@
   "peak": 0.805,
   "similarity": null
  },
+ "799944ee": {
+  "who": "Mrs Han",
+  "text": "Not the glass. Please. That's thirty years in there.",
+  "seconds": 3.03,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Not the glass, please. That's 30 years in there.",
+  "wer": 0,
+  "letters": 0.895,
+  "mos": 4.421,
+  "pitch_hz": 242,
+  "peak": 0.637,
+  "similarity": 0.918
+ },
  "7aa02ac9": {
   "who": "Pia",
   "text": "It's warm. It stays if I don't breathe on it.",
@@ -783,6 +993,20 @@
   "peak": 0.599,
   "similarity": 0.864
  },
+ "7d0e8e7c": {
+  "who": "Lio",
+  "text": "I didn't dare move. Six hours.",
+  "seconds": 3.08,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "I didn't dare move. Six hours.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.497,
+  "pitch_hz": 110,
+  "peak": 0.549,
+  "similarity": 0.919
+ },
  "80b605ad": {
   "who": "Fitter",
   "text": "She stopped at nine. I have been listening ever since.",
@@ -810,6 +1034,20 @@
   "pitch_hz": 310,
   "peak": 0.438,
   "similarity": 0.894
+ },
+ "824499cd": {
+  "who": "Lio",
+  "text": "I was on the ladder when it all went out.",
+  "seconds": 2.28,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "I was on the ladder when it all went out.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.254,
+  "pitch_hz": 104,
+  "peak": 0.501,
+  "similarity": 0.885
  },
  "85c4fa85": {
   "who": "Iri",
@@ -852,6 +1090,34 @@
   "pitch_hz": 188,
   "peak": 0.418,
   "similarity": 0.922
+ },
+ "8a8eada5": {
+  "who": "Iri",
+  "text": "Little ones. One hand, then the other.",
+  "seconds": 3.42,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Little ones. One hand, then the other.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.474,
+  "pitch_hz": 188,
+  "peak": 0.69,
+  "similarity": 0.888
+ },
+ "8ba4709b": {
+  "who": "Iri",
+  "text": "Palm to the lamp. Don't waste your light on them.",
+  "seconds": 3.03,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Palm to the lamp. Don't waste your light on them.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.447,
+  "pitch_hz": 186,
+  "peak": 0.716,
+  "similarity": 0.908
  },
  "8f3721d6": {
   "who": "Iri",
@@ -923,6 +1189,20 @@
   "peak": 0.535,
   "similarity": null
  },
+ "92e445da": {
+  "who": "Iri",
+  "text": "There. You saw him before you threw. Good.",
+  "seconds": 3.45,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "There. You saw him before you threw. Good.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.281,
+  "pitch_hz": 186,
+  "peak": 0.783,
+  "similarity": 0.93
+ },
  "940a0d45": {
   "who": "Iri",
   "text": "The Foundry's cold. I've never once seen it cold.",
@@ -950,6 +1230,20 @@
   "pitch_hz": 204,
   "peak": 0.603,
   "similarity": 0.932
+ },
+ "9b90db60": {
+  "who": "Boatman",
+  "text": "I've got you. One more, so I'm sure.",
+  "seconds": 2.42,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "I've got you. One more so I'm sure.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.199,
+  "pitch_hz": 119,
+  "peak": 0.815,
+  "similarity": 0.912
  },
  "9b9998fe": {
   "who": "Iri",
@@ -1007,6 +1301,48 @@
   "peak": 0.726,
   "similarity": 0.919
  },
+ "a269c23b": {
+  "who": "Mrs Han",
+  "text": "Well. Glass is glass. Are you hurt?",
+  "seconds": 3.31,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Well, glass is glass. Are you hurt?",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.432,
+  "pitch_hz": 228,
+  "peak": 0.553,
+  "similarity": 0.817
+ },
+ "a41e8fb8": {
+  "who": "Marek",
+  "text": "Keep her moving. I'll hold the brake.",
+  "seconds": 2.3,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Keep her moving. I'll hold the brake.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.996,
+  "pitch_hz": 124,
+  "peak": 0.813,
+  "similarity": 0.847
+ },
+ "a6654ac0": {
+  "who": "Iri",
+  "text": "This one's going to her. Don't let go.",
+  "seconds": 2.9,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "This one's going to her. Don't let go.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.536,
+  "pitch_hz": 187,
+  "peak": 0.642,
+  "similarity": 0.903
+ },
  "a6798cc0": {
   "who": "Iri",
   "text": "She wants winding. Little ones, one after another.",
@@ -1062,6 +1398,20 @@
   "pitch_hz": 186,
   "peak": 0.679,
   "similarity": 0.844
+ },
+ "ad1277e8": {
+  "who": "Iri",
+  "text": "Keep reading. We're here.",
+  "seconds": 1.69,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Keep reading. We're here.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.459,
+  "pitch_hz": 201,
+  "peak": 0.379,
+  "similarity": 0.846
  },
  "b077085d": {
   "who": "Reader",
@@ -1133,19 +1483,47 @@
   "peak": 0.393,
   "similarity": 0.928
  },
+ "bc297c1c": {
+  "who": "Lio",
+  "text": "All right. I think I can stand now.",
+  "seconds": 3.02,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Alright, I think I can stand now.",
+  "wer": 0.25,
+  "letters": 0.98,
+  "mos": 4.347,
+  "pitch_hz": 99,
+  "peak": 0.572,
+  "similarity": 0.921
+ },
+ "bd21b175": {
+  "who": "Neri",
+  "text": "Abel. Ada. These are the ones we couldn't find.",
+  "seconds": 3.63,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "Able, Ada, these are the ones we couldn't find.",
+  "wer": 0.1,
+  "letters": 0.971,
+  "mos": 4.508,
+  "pitch_hz": 187,
+  "peak": 0.53,
+  "similarity": 0.803
+ },
  "bd49183a": {
   "who": "Toma",
   "text": "Sold every candle by ten. Didn't think to keep one.",
-  "seconds": 3.72,
-  "take": "d0-2",
-  "takes": 5,
+  "seconds": 3.58,
+  "take": "c1-0",
+  "takes": 11,
   "heard": "Sold every candle by ten. Didn't think to keep one.",
   "wer": 0,
   "letters": 1,
-  "mos": 4.603,
-  "pitch_hz": 203,
-  "peak": 0.738,
-  "similarity": null
+  "mos": 4.578,
+  "pitch_hz": 202,
+  "peak": 0.484,
+  "similarity": 0.891
  },
  "be91bf0c": {
   "who": "Osei",
@@ -1203,6 +1581,20 @@
   "peak": 0.629,
   "similarity": null
  },
+ "c38cf0fc": {
+  "who": "Iri",
+  "text": "That's all of it. Walk soft.",
+  "seconds": 2.37,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "That's all of it. Walk soft.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.301,
+  "pitch_hz": 187,
+  "peak": 0.603,
+  "similarity": 0.825
+ },
  "c4e9dcf5": {
   "who": "Iri",
   "text": "Someone under the stairs has no tape. They're not sleeping.",
@@ -1215,6 +1607,20 @@
   "mos": 4.492,
   "pitch_hz": 186,
   "peak": 0.546,
+  "similarity": 0.921
+ },
+ "c5844f4d": {
+  "who": "Lio",
+  "text": "Don't say anything. Just be here a bit.",
+  "seconds": 2.85,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Don't say anything, just be here a bit.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.461,
+  "pitch_hz": 104,
+  "peak": 0.574,
   "similarity": 0.921
  },
  "c5e5bae3": {
@@ -1230,6 +1636,62 @@
   "pitch_hz": 194,
   "peak": 0.557,
   "similarity": 0.89
+ },
+ "c702f7b4": {
+  "who": "Iri",
+  "text": "One left. Think about it.",
+  "seconds": 2.05,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "One left. Think about it.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.881,
+  "pitch_hz": 174,
+  "peak": 0.651,
+  "similarity": 0.858
+ },
+ "c7dc085d": {
+  "who": "Iri",
+  "text": "The lamps are out. Shut your hand. It'll show you.",
+  "seconds": 3.88,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "The lamps are out. Shut your hand. It'll show you.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.487,
+  "pitch_hz": 191,
+  "peak": 0.535,
+  "similarity": 0.895
+ },
+ "ca608cb7": {
+  "who": "Osei",
+  "text": "Left side's ours. Go on.",
+  "seconds": 1.82,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Left side's ours, go on.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.898,
+  "pitch_hz": 99,
+  "peak": 0.642,
+  "similarity": 0.862
+ },
+ "cf3325e6": {
+  "who": "Marek",
+  "text": "She doesn't need you now. I'll stay with her.",
+  "seconds": 2.54,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "She doesn't need you now. I'll stay with her.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.37,
+  "pitch_hz": 116,
+  "peak": 0.652,
+  "similarity": 0.936
  },
  "cff06489": {
   "who": "Stoker",
@@ -1272,6 +1734,20 @@
   "pitch_hz": 113,
   "peak": 0.614,
   "similarity": null
+ },
+ "d572050b": {
+  "who": "Pia",
+  "text": "Aren't we giving him any?",
+  "seconds": 1.29,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Aren't we giving him any?",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.82,
+  "pitch_hz": 380,
+  "peak": 0.431,
+  "similarity": 0.874
  },
  "d9d8b27e": {
   "who": "Tram crew",
@@ -1332,16 +1808,44 @@
  "df3786e4": {
   "who": "Boatman",
   "text": "Seen you. Coming in on your mark.",
-  "seconds": 2.95,
-  "take": "d0-3",
-  "takes": 5,
-  "heard": "Seen you coming in on your mark",
+  "seconds": 1.44,
+  "take": "c1-1",
+  "takes": 11,
+  "heard": "Seen you coming in on your mark?",
   "wer": 0,
   "letters": 1,
-  "mos": 4.227,
-  "pitch_hz": 305,
-  "peak": 0.723,
-  "similarity": null
+  "mos": 3.975,
+  "pitch_hz": 133,
+  "peak": 0.798,
+  "similarity": 0.918
+ },
+ "e23d2a36": {
+  "who": "Iri",
+  "text": "You've got three to give. You choose.",
+  "seconds": 2.41,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "You've got three to give. You choose.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.361,
+  "pitch_hz": 193,
+  "peak": 0.432,
+  "similarity": 0.9
+ },
+ "e3b14945": {
+  "who": "Pia",
+  "text": "Here! My last one!",
+  "seconds": 1.72,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Here, my last one!",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.129,
+  "pitch_hz": 366,
+  "peak": 0.722,
+  "similarity": 0.836
  },
  "e6328629": {
   "who": "Pia",
@@ -1356,6 +1860,20 @@
   "pitch_hz": 314,
   "peak": 0.738,
   "similarity": 0.851
+ },
+ "e9627369": {
+  "who": "Neri",
+  "text": "I was reading their names. I couldn't see them.",
+  "seconds": 2.81,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "I was reading their names. I couldn't see them.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.407,
+  "pitch_hz": 237,
+  "peak": 0.291,
+  "similarity": 0.855
  },
  "e9e9a676": {
   "who": "Iri",
@@ -1413,19 +1931,47 @@
   "peak": 0.683,
   "similarity": 0.879
  },
+ "ee2a4185": {
+  "who": "Sena",
+  "text": "He'll bring them in. I'll come down for that.",
+  "seconds": 2.46,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "He'll bring them in. I'll come down for that.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.294,
+  "pitch_hz": 214,
+  "peak": 0.508,
+  "similarity": 0.921
+ },
  "f10b0b73": {
   "who": "Sena",
   "text": "That's the tram crew. Their children are burning up on my ward.",
-  "seconds": 3.35,
-  "take": "d0-3",
-  "takes": 5,
+  "seconds": 3.73,
+  "take": "c1-0",
+  "takes": 11,
   "heard": "That's the tram crew. Their children are burning up on my ward.",
   "wer": 0,
   "letters": 1,
-  "mos": 4.52,
-  "pitch_hz": 224,
-  "peak": 0.638,
-  "similarity": null
+  "mos": 4.461,
+  "pitch_hz": 182,
+  "peak": 0.796,
+  "similarity": 0.931
+ },
+ "f2783d2c": {
+  "who": "Lio",
+  "text": "Off you go, then. I've got a lamp now.",
+  "seconds": 2.93,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Off you go then, I've got a lamp now.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.889,
+  "pitch_hz": 126,
+  "peak": 0.547,
+  "similarity": 0.904
  },
  "f2c1a197": {
   "who": "Porter",
@@ -1468,6 +2014,20 @@
   "pitch_hz": 209,
   "peak": 0.585,
   "similarity": 0.905
+ },
+ "f4f05483": {
+  "who": "Iri",
+  "text": "She's gone home, I think. I hope so.",
+  "seconds": 2.91,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "She's gone home, I think. I hope so.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.436,
+  "pitch_hz": 180,
+  "peak": 0.455,
+  "similarity": 0.891
  },
  "f6696cb5": {
   "who": "Iri",

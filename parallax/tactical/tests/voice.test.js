@@ -93,3 +93,55 @@ test('a missing take falls back to the old texture, and captions stay silent', a
   console.warn = warn
   assert.deepEqual(asked, ['Pia:no take', 'Iri:one'])
 })
+
+test('the subtitle clock waits for a take longer than the caption, and only then', async () => {
+  const ctx = context()
+  const long = voiceKey('Iri', 'one two'), short = voiceKey('Iri', 'three four')
+  const voice = createVoice({ context: /** @type {any} */ (ctx), takes: { [long]: 4, [short]: 1 }, fetch: get })
+  // ui.js gives two words 2.4 s; the take needs 4, so the caption's clock starts late and they end together.
+  const shown = text => {
+    voice.play('Iri', text)
+    let caption = 1.8 + .3 * 2, t = 0
+    for (; caption > 0; t += .1, ctx.currentTime += .1) caption -= voice.clock(.1)
+    return t
+  }
+  const long4 = shown('one two')
+  assert.ok(long4 >= 4 && long4 < 4.4, String(long4))
+  assert.ok(Math.abs(shown('three four') - 2.4) < .11)
+  // Long after a take, and after a line with none, the clock runs freely.
+  ctx.currentTime += 100
+  for (let i = 0; i < 2000; i++) assert.equal(voice.clock(.1), .1)
+  voice.play('Iri', 'no take')
+  assert.equal(voice.clock(.1), .1)
+  // A clock that does not run never holds the words.
+  voice.play('Iri', 'one two')
+  ctx.state = 'suspended'
+  assert.equal(voice.clock(.1), .1)
+})
+
+test('cut stops only the line that is being said', async () => {
+  const ctx = context()
+  const a = voiceKey('Iri', 'one')
+  const voice = createVoice({ context: /** @type {any} */ (ctx), takes: { [a]: 2 }, fetch: get })
+  voice.play('Iri', 'one')
+  await settle()
+  voice.cut({ who: 'Iri', text: 'another' })
+  voice.cut(undefined)
+  assert.deepEqual(ctx.log, ['start ' + a])
+  voice.cut({ who: 'Iri', text: 'one' })
+  assert.deepEqual(ctx.log, ['start ' + a, 'stop ' + a])
+  assert.equal(voice.clock(.1), .1)
+})
+
+test('loading needs no audio context and brings the place\'s takes first, each once', async () => {
+  const asked = []
+  const a = voiceKey('Iri', 'one'), b = voiceKey('Osei', 'two'), c = voiceKey('Pia', 'three')
+  const voice = createVoice({
+    takes: { [a]: 1, [b]: 1, [c]: 1 },
+    fetch: async url => { asked.push(url.split('/').pop()); return get(url) },
+  })
+  const place = { stops: [{ line: { who: 'Pia', text: 'three' }, after: { who: 'Osei', text: 'two' } }], end: null }
+  await voice.load([null, place])
+  await voice.load(place)
+  assert.deepEqual(asked, [c, b, a].map(id => id + '.m4a'))
+})

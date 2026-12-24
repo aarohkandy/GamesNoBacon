@@ -199,14 +199,16 @@ export function photograph(f, art, u, y, tile, width = .62) {
   }
   const roll = tile % 5 === 1 ? .13 : tile % 9 === 3 ? -.07 : 0
   const h = width * 1.5 * (tile % 3 === 0 ? .82 : 1)
-  const at = (dx, dy, v) => f.pt(u + dx * Math.cos(roll) - dy * Math.sin(roll), y + dx * Math.sin(roll) + dy * Math.cos(roll), v)
+  // f.quad takes world points, f.beam takes the wall's own (u, y, v).
+  const local = (dx, dy, v) => [u + dx * Math.cos(roll) - dy * Math.sin(roll), y + dx * Math.sin(roll) + dy * Math.cos(roll), v]
+  const at = (dx, dy, v) => f.pt(...local(dx, dy, v))
   const card = (mat, tint, cw, ch, v, uv = null) =>
     f.quad(mat, tint, at(-cw / 2, -ch / 2, v), at(cw / 2, -ch / 2, v), at(cw / 2, ch / 2, v), at(-cw / 2, ch / 2, v), uv)
   card('walnut', 0x4a3c30, width + .13, h + .13, .052)
   card('bill', 0xcfc6b0, width, h, .062, art.dress.tiles[pick])
   for (const s of [-1, 1]) {
-    f.beam(at(s * (width / 2 + .045), -h / 2 - .065, .058), at(s * (width / 2 + .045), h / 2 + .065, .058), .024, 0x6d5c4f, 'walnut', 6)
-    f.beam(at(-width / 2 - .065, s * (h / 2 + .045), .058), at(width / 2 + .065, s * (h / 2 + .045), .058), .024, 0x6d5c4f, 'walnut', 6)
+    f.beam(local(s * (width / 2 + .045), -h / 2 - .065, .058), local(s * (width / 2 + .045), h / 2 + .065, .058), .024, 0x6d5c4f, 'walnut', 6)
+    f.beam(local(-width / 2 - .065, s * (h / 2 + .045), .058), local(width / 2 + .065, s * (h / 2 + .045), .058), .024, 0x6d5c4f, 'walnut', 6)
   }
 }
 

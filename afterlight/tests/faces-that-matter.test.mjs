@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from 'three';
-import { coverage, frameShot, inFrame, MOST, solidFrom } from '../src/film/framing.js';
+import { coverage, frameShot, inFrame, MOST, OVER_FACE, overFace, solidFrom } from '../src/film/framing.js';
 import { about, whomOf } from '../src/film/moves.js';
 import { castFor, peopleIn, setFor, speakerId } from '../src/film/shots.js';
 import { nodes } from '../src/story/index.js';
@@ -75,8 +75,12 @@ test('the one a choice or a big line is about is in the picture, readable, and b
       const facing = new T.Vector3(Math.sin(shot.yaw), 0, Math.cos(shot.yaw));
       const lens = shot.pos.clone().sub(eye).setY(0).normalize();
       assert.ok(facing.angleTo(lens) < 100 * Math.PI / 180, where + ' turned away');
-      for (const [who, actor] of Object.entries(stand.actors))
-        if (who !== whom && !shot.hide.includes(who)) assert.ok(coverage(shot, actor) <= MOST, where + ' ' + who + ' covers ' + coverage(shot, actor).toFixed(2));
+      for (const [who, actor] of Object.entries(stand.actors)) {
+        if (who === whom || shot.hide.includes(who)) continue;
+        assert.ok(coverage(shot, actor) <= MOST, where + ' ' + who + ' covers ' + coverage(shot, actor).toFixed(2));
+        const over = overFace(shot, stand.actors[whom], actor);
+        assert.ok(over <= OVER_FACE, where + ' ' + who + ' over the face ' + over.toFixed(2));
+      }
       checked++;
     }
   }

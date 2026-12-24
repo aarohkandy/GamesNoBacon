@@ -4,30 +4,33 @@
 // stones by the quay. Owner: quickmaps. All of it is built once, at load; nothing here is solid,
 // nothing stands higher than a knee below 3.2 m, and the wind is one shader uniform.
 import * as THREE from 'three'
-import { Bag } from './quick-kit.js'
+import { Bag, noise } from './quick-kit.js'
 import { dice, groundSpots } from './quick-street.js'
 import { perches } from '../nights.js'
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const { sin, cos, PI, abs, hypot, floor } = Math
 
-const AWNINGS = [[0xe8e0cc, 0x3a68a8], [0xe8e0cc, 0xb8352a], [0xe8e0cc, 0x3f7a52], [0xd9b45a, 0x2f6670], [0xe8e0cc, 0x1f3f6e]]
-const CLOTHES = [0xf0ece0, 0xc23b2e, 0x3e6aa8, 0xe0b030, 0x4a8a5a, 0xd88aa0, 0xe8e0cc, 0x7a9ec4, 0xb04a2a]
-const BOXES = [0x3a68a8, 0x2f7a5c, 0xb8352a, 0xe0b030, 0xd8d2c0, 0x2a5a80]
+const AWNINGS = [[0xcbbf9c, 0x56708c], [0xcbbf9c, 0x9a4a3a], [0xcbbf9c, 0x62806a], [0xc4a458, 0x4a6a72], [0xcbbf9c, 0x3e5878]]
+const CLOTHES = [0xd8d0b8, 0x9a4a3a, 0x58708c, 0xc0a050, 0x62806a, 0xb87a88, 0xc8bea4, 0x7890a8, 0x8a4a30]
+const PAINTS = [0x56708c, 0x62806a, 0x9a4a3a, 0xc0a050, 0xbab29a, 0x3e5878]
+const WOOD = 0xa88a60
 
 /** Awnings over doors: stripes running out and down from the wall, a valance that lifts in the wind. */
 function awnings(bag, boxes, random) {
-  for (const p of perches(boxes, { height: [3.8, 4.5], every: 7, chance: .45, seed: 7 }).slice(0, 44)) {
+  for (const p of perches(boxes, { height: [3.8, 4.5], every: 7, chance: .45, seed: 7 }).slice(0, 30)) {
     const [cream, stripe] = AWNINGS[floor(random() * AWNINGS.length)]
-    const tx = p.nz, tz = -p.nx, wide = 2.1 + random() * 1.3, deep = 1.15 + random() * .35, strips = 8
+    const tx = p.nz, tz = -p.nx, wide = 2.1 + random() * 1.3, deep = 1.15 + random() * .35, strips = 6
     const at = (u, out, y) => v(p.x + tx * u + p.nx * (.04 + out), y, p.z + tz * u + p.nz * (.04 + out))
     const sag = .5
     for (let i = 0; i < strips; i++) {
       const u0 = (i / strips - .5) * wide, u1 = ((i + 1) / strips - .5) * wide, hue = i % 2 ? stripe : cream
-      bag.as(0, () => {
-        bag.triangle(at(u0, 0, p.y), at(u1, 0, p.y), at(u1, deep, p.y - sag), hue)
-        bag.triangle(at(u0, 0, p.y), at(u1, deep, p.y - sag), at(u0, deep, p.y - sag), hue)
-      })
+      // Each strip is a little slack between its ribs: it dips in the middle, on both axes.
+      const rings = [0, 1, 2].map(k => [0, .5, 1].map(ui => {
+        const out = deep * k / 2, dip = .05 * sin(PI * ui) * sin(PI * k / 2)
+        return at(u0 + (u1 - u0) * ui, out, p.y - sag * out / deep - dip)
+      }))
+      bag.as(.04, () => bag.loft(rings, () => hue))
       // The valance, a hand deep, scalloped by its stripes, free to flutter.
       bag.as(.35, () => {
         const low = p.y - sag - .22
@@ -84,31 +87,116 @@ function washing(bag, boxes, random) {
   }
 }
 
-/** Painted crates and slatted fish boxes along the wall feet: knee high, one or two to a stack. */
-function crates(bag, boxes, ground, random) {
-  for (const p of perches(boxes, { height: [.1, .2], every: 3.4, chance: .55, seed: 21 }).slice(0, 70)) {
-    const out = .32 + random() * .12, tx = p.nz, tz = -p.nx
-    const place = (u, off) => ({ x: p.x + p.nx * off + tx * u, z: p.z + p.nz * off + tz * u })
-    const yaw = Math.atan2(p.nx, p.nz) + (random() - .5) * .3
-    if (random() < .5) {
-      // A painted crate, a stripe round it.
-      const hue = BOXES[floor(random() * BOXES.length)], at = place((random() - .5) * 1.6, out), s = .48 + random() * .16, gy = ground(at.x, at.z)
-      bag.as(0, () => {
-        bag.box(at.x, gy + s / 2, at.z, s * 1.2, s, s, hue, yaw)
-        bag.box(at.x, gy + s * .5, at.z, s * 1.22, s * .16, s * 1.02, 0xe8e0cc, yaw)
-        if (random() < .4) bag.box(at.x + .03, gy + s * 1.5 - .02, at.z, s * .9, s * .9, s * .85, BOXES[floor(random() * BOXES.length)], yaw + .2)
-      })
-    } else {
-      // Fish boxes with ice in the top one and the boat's letters on the end.
-      const at = place((random() - .5) * 1.6, out), n = 1 + floor(random() * 3), gy = ground(at.x, at.z)
-      bag.as(0, () => {
-        for (let k = 0; k < n; k++) {
-          bag.box(at.x, gy + .1 + k * .2, at.z, .62, .18, .38, k % 2 ? 0xa8845a : 0xb89868, yaw + (random() - .5) * .12)
-          bag.box(at.x, gy + .12 + k * .2, at.z, .64, .04, .4, 0x8a6a44, yaw)
-        }
-        bag.box(at.x, gy + .1 + n * .2 - .01, at.z, .56, .03, .32, 0xd8e4e8, yaw)
-      })
+const local = (x, z, yaw) => (lx, lz) => ({ x: x + lx * cos(yaw) + lz * sin(yaw), z: z - lx * sin(yaw) + lz * cos(yaw) })
+
+/** One fish crate of planks, painted and worn, with rope handles; the top one may hold ice and fish. */
+function fishCrate(bag, x, y, z, yaw, paint, full, random) {
+  const at = local(x, z, yaw), L = .62, W = .36, H = .27, t = .014
+  bag.as(-1, () => {
+    const plank = (lx, lz, w, h, d, ly, hue = paint) => { const q = at(lx, lz); bag.box(q.x, y + ly, q.z, w, h, d, hue, yaw) }
+    plank(0, 0, L - .02, t, W - .02, .02, WOOD)
+    for (const side of [-1, 1]) {
+      for (const ly of [.09, .21]) {
+        plank(0, side * (W / 2 - t / 2), L, .11, t, ly)
+        plank(side * (L / 2 - t / 2), 0, t, .11, W - 2 * t, ly)
+      }
     }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) plank(sx * (L / 2 - .012), sz * (W / 2 - .012), .028, H, .028, H / 2, WOOD)
+  })
+  // Rope handles through the end boards.
+  bag.as(0, () => {
+    for (const side of [-1, 1]) {
+      const a = at(side * L / 2, -.07), c = at(side * L / 2, .07), m = at(side * (L / 2 + .035), 0)
+      bag.span(v(a.x, y + .2, a.z), v(m.x, y + .185, m.z), .007, 0x8a7852, 3)
+      bag.span(v(m.x, y + .185, m.z), v(c.x, y + .2, c.z), .007, 0x8a7852, 3)
+    }
+  })
+  if (full) {
+    bag.as(0, () => {
+      const ice = at(0, 0)
+      bag.stone(ice.x, y + .26, ice.z, .26, .06, .16, 0xc8d4d8, yaw, 1)
+      for (const [lx, lz, tilt] of [[-.12, .04, .3], [.06, -.06, -.4], [.14, .06, .1], [-.02, .08, .7]]) {
+        const f = at(lx, lz)
+        bag.stone(f.x, y + .3, f.z, .2, .045, .06, random() < .5 ? 0x8a9aa4 : 0xa8b4b8, yaw + tilt, 1)
+      }
+    })
+  }
+}
+
+/** A cask: staves, hoops, the head. */
+function cask(bag, x, y, z, random, lying = false) {
+  const sides = 10, tall = .86, r = .3
+  const rows = [0, .1, .3, .5, .7, .9, 1]
+  const hoops = new Set([1, 5])
+  const rings = rows.map(t => {
+    const bulge = r * (1 + .13 * sin(PI * t)) * (t < .02 || t > .98 ? .9 : 1)
+    return Array.from({ length: sides + 1 }, (_, j) => {
+      const a = j / sides * PI * 2
+      const px = cos(a) * bulge, pz = sin(a) * bulge, py = t * tall
+      return lying ? v(x + py - tall / 2, y + r + px, z + pz) : v(x + px, y + py, z + pz)
+    })
+  })
+  bag.as(-1, () => bag.loft(rings, (i, j) => (hoops.has(i) ? 0x2c2a28 : [0x8a6a44, 0x7a5c3a, 0x9a7a50][(j + (random() < .02 ? 1 : 0)) % 3])))
+}
+
+/** A heap of net with its floats, or of canvas: a lump, folds shaded in the shader. */
+function heap(bag, x, y, z, size, hue, kind, random) {
+  const rings = [0, .2, .45, .7, .9, 1].map(t => Array.from({ length: 13 }, (_, j) => {
+    const a = j / 12 * PI * 2, r = size * (t < 1 ? sin((1 - t * .8) * PI / 2 + .3) : .1) * (1 + .16 * sin(a * 3 + t * 5 + size * 7) + .08 * sin(a * 7 + 1.3))
+    return v(x + cos(a) * r * 1.25, y + sin(Math.min(t, .95) * PI / 2) * size * .42 * (1 + .2 * sin(a * 2)), z + sin(a) * r)
+  }))
+  bag.as(kind, () => bag.loft(rings, () => hue))
+  if (kind === -2) {
+    bag.as(0, () => {
+      for (let k = 0; k < 4; k++) {
+        const a = random() * PI * 2, r = size * (.4 + random() * .4)
+        bag.stone(x + cos(a) * r, y + .3 * size, z + sin(a) * r * .8, .09, .07, .09, k % 2 ? 0xc8c0a8 : 0x9a4a3a, 0, 1)
+      }
+    })
+  }
+}
+
+/** A coil of fresh rope, low: three turns wide, two layers, 14 cm high, laid against a wall. */
+function coil(bag, x, y, z, random) {
+  const turns = [.24, .17, .1], tube = .022, segments = 12
+  bag.as(0, () => {
+    for (const [layer, lift] of [[0, tube], [1, tube * 2.5]]) {
+      for (const [i, r] of turns.entries()) {
+        const rad = r * (1 + .05 * random()) + (layer ? .012 : 0)
+        const hue = (i + layer) % 2 ? 0xa8946a : 0x9c8860
+        for (let k = 0; k < segments; k++) {
+          const a0 = k / segments * PI * 2, a1 = (k + 1) / segments * PI * 2
+          bag.span(v(x + cos(a0) * rad, y + lift, z + sin(a0) * rad), v(x + cos(a1) * rad, y + lift, z + sin(a1) * rad), tube, hue, 4)
+        }
+      }
+    }
+    // The tail, laid out across the stones.
+    const a = random() * PI * 2
+    bag.span(v(x + cos(a) * .24, y + tube, z + sin(a) * .24), v(x + cos(a + .5) * .55, y + tube, z + sin(a + .5) * .55), tube, 0x9c8860, 4)
+  })
+}
+
+/** Fish crates stacked by hand and the odd cask along the wall feet. */
+function crates(bag, boxes, ground, random) {
+  let coils = 0
+  for (const p of perches(boxes, { height: [.1, .2], every: 4.6, chance: .5, seed: 21 }).slice(0, 12)) {
+    const tx = p.nz, tz = -p.nx, yaw = Math.atan2(p.nx, p.nz) + (random() - .5) * .25
+    const off = .34 + random() * .1, u = (random() - .5) * 1.4
+    const x = p.x + p.nx * off + tx * u, z = p.z + p.nz * off + tz * u, gy = ground(x, z)
+    if (random() < .22) { cask(bag, x, gy, z, random); continue }
+    if (coils < 3 && random() < .2) { coils++; coil(bag, x, gy, z, random); continue }
+    const paint = PAINTS[floor(random() * PAINTS.length)], n = 1 + floor(random() * 3)
+    for (let k = 0; k < n; k++) fishCrate(bag, x + (random() - .5) * .04, gy + k * .275, z + (random() - .5) * .04, yaw + (random() - .5) * .22, k === 1 && random() < .5 ? PAINTS[floor(random() * PAINTS.length)] : paint, k === n - 1 && random() < .6, random)
+  }
+}
+
+/** The quay: casks by the sea wall, nets heaped to dry, two heaps of red canvas, crates. */
+function quay(bag, boxes, ground, random) {
+  for (const p of groundSpots({ boxes, ground, count: 9, seed: 91, reach: -33.2, west: -35, pad: .35 })) cask(bag, p.x, p.y, p.z, random, random() < .3)
+  for (const p of groundSpots({ boxes, ground, count: 6, seed: 92, reach: -30, west: -34.6, pad: .9 })) heap(bag, p.x, p.y, p.z, .55 + random() * .35, 0x9a8660, -2, random)
+  for (const p of groundSpots({ boxes, ground, count: 2, seed: 93, reach: -28, west: -34, pad: 1 })) heap(bag, p.x, p.y, p.z, .7 + random() * .2, 0x7a2a1c, -3, random)
+  for (const p of groundSpots({ boxes, ground, count: 5, seed: 94, reach: -31, west: -34.6, pad: .6 })) {
+    for (let k = 0; k < 2; k++) fishCrate(bag, p.x, p.y + k * .275, p.z, random() * .6, PAINTS[floor(random() * PAINTS.length)], k === 1, random)
   }
 }
 
@@ -116,7 +204,7 @@ function crates(bag, boxes, ground, random) {
 function gulls(boxes, random) {
   const bag = new Bag(), homes = [], seeds = []
   const white = 0xf0eee8, grey = 0x9aa4ac, tip = 0x1c1e22, beak = 0xe0a030
-  const roof = perches(boxes, { gutters: true, every: 6, chance: .5, seed: 41 }).slice(0, 30)
+  const roof = perches(boxes, { gutters: true, every: 6, chance: .5, seed: 41 }).slice(0, 22)
   for (const p of roof) {
     const first = bag.positions.length / 3
     bag.as(0, () => {
@@ -179,19 +267,56 @@ export function dayLife({ boxes = [], ground = () => 0 }) {
   awnings(bag, boxes, random)
   washing(bag, boxes, random)
   crates(bag, boxes, ground, random)
+  quay(bag, boxes, ground, random)
   if (bag.positions.length) {
     const material = new THREE.MeshStandardMaterial({ name: 'Quick / life', vertexColors: true, roughness: .88, side: THREE.DoubleSide })
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float kind;\nuniform float qTime;')
+        .replace('#include <common>', '#include <common>\nattribute float kind;\nuniform float qTime;\nvarying float qKind;\nvarying vec3 qP;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+          qKind = kind; qP = position;
           if (kind > 0.) {
             // The sea breeze from the west, in gusts: it lifts a free edge and swings it east.
             float ph = position.x * 1.7 + position.z * 2.3;
             float gust = .55 + .45 * sin(qTime * .55 + position.x * .08);
             float sway = (sin(qTime * 2.3 + ph) * .55 + sin(qTime * 4.1 + ph * 1.7) * .25 + .55) * gust;
             transformed += vec3(.42, .06, .14) * sway * kind * .6 + vec3(0., 1., 0.) * sin(qTime * 5. + ph) * kind * .03;
+          }`)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying float qKind;
+          varying vec3 qP;
+          ${noise}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            float k = qKind;
+            vec3 P = qP;
+            // Sun-bleached: nothing here is the colour it was sold in.
+            float luma = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+            diffuseColor.rgb = mix(vec3(luma), diffuseColor.rgb, .82);
+            if (k < -.5 && k > -1.5) {
+              // Planks: grain along the board, paint worn through at the edges and where hands go.
+              float grain = .78 + .22 * sin(dot(P, vec3(1., 1.3, 1.)) * 38. + qNoise(vec2(P.x + P.z, P.y) * 7.) * 6.);
+              float wear = smoothstep(.42, .72, qFbm(vec2(P.x + P.z, P.y) * 9. + 2.));
+              vec3 bare = vec3(.55, .4, .26) * grain;
+              diffuseColor.rgb = mix(diffuseColor.rgb * (.8 + .3 * grain), bare, wear * .7);
+              diffuseColor.rgb *= .8 + .3 * qNoise(P.xz * 30.);
+            } else if (k < -1.5 && k > -2.5) {
+              // Net: tarred diamonds, dark where the mesh is open.
+              vec2 d = vec2(P.x + P.z, P.y) * 8.;
+              float line = min(abs(fract(d.x + d.y) - .5), abs(fract(d.x - d.y) - .5));
+              diffuseColor.rgb *= mix(.28, 1.05, 1. - smoothstep(.05, .2, line));
+            } else if (k < -2.5) {
+              // Canvas lying in folds: big soft creases and dirt.
+              float f = sin((P.x * 5. + P.z * 4.) * 3. + qNoise(P.xz * 3.) * 5.);
+              diffuseColor.rgb *= (.66 + .3 * f) * (.7 + .5 * qFbm(P.xz * 6.));
+            } else {
+              // Cloth: a weave you can see at arm's length, soft shade in the folds.
+              float amt = 1. - smoothstep(.25, .8, fwidth(P.y) * 120. + fwidth(P.x + P.z) * 120.);
+              float weave = .86 + .14 * sin((P.x + P.z) * 120.) * sin(P.y * 120.);
+              diffuseColor.rgb *= mix(1., weave, amt) * (.88 + .2 * qNoise(vec2((P.x + P.z) * 5., P.y * 6.)));
+            }
           }`)
       // Thin cloth in a shaded lane still shows its colour: the sky fills it.
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .22;')
@@ -252,13 +377,13 @@ export function dayLife({ boxes = [], ground = () => 0 }) {
 
   // Wet stones by the quay and a few in the plaza: dark, glossy, no more than a stain.
   const stains = [
-    ...groundSpots({ boxes, ground, count: 46, seed: 71, reach: -24, west: -35 }),
+    ...groundSpots({ boxes, ground, count: 64, seed: 71, reach: -24, west: -35 }),
     ...groundSpots({ boxes, ground, count: 16, seed: 72, reach: 30, west: -24 })
   ]
   if (stains.length) {
     const position = [], uv = [], index = []
     stains.forEach((p, i) => {
-      const size = 1.3 + random() * 2.4, turn = random() * PI, w = size * (1 + random() * .6) / 2, h = size / 2
+      const size = 1.8 + random() * 2.6, turn = random() * PI, w = size * (1 + random() * .6) / 2, h = size / 2
       const base = position.length / 3
       for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const x = s * w, z = t * h
@@ -273,7 +398,7 @@ export function dayLife({ boxes = [], ground = () => 0 }) {
     wet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     wet.setIndex(index)
     const mesh = new THREE.Mesh(wet, new THREE.MeshStandardMaterial({
-      name: 'Quick / wet stone', color: 0x0c1216, roughness: .06, metalness: .1, transparent: true, opacity: .62, alphaMap: blot(),
+      name: 'Quick / wet stone', color: 0x0c1216, roughness: .06, metalness: .1, transparent: true, opacity: .74, alphaMap: blot(),
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
     }))
     mesh.name = 'Quick / wet stone'

@@ -14,8 +14,8 @@ import { perches, strew } from '../nights.js'
 // passing over everybody's head, and now and then lifts out over one side of town or the other.
 export const BEAM = { angle: .065, wide: 1.2, lift: .15, drum: 1.6 }
 
-// A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
-export const row = { fog: [0x1b2c48, 20, 120], sky: [0x0a1730, 0x2b4468], key: [0x86a8e8, .55], lampLevel: .75, rain: 0, fires: [true, false, false] }
+// A field left out keeps today's value. Dry, clear and blue-white: cold moon, far fog, the lamps turned low.
+export const row = { fog: [0x223a5e, 34, 170], sky: [0x10264c, 0x54749f], key: [0xbcd6ff, .85], lampLevel: .55, rain: 0, fires: [true, false, false] }
 
 // The deck the lamp stands on, and the tower face that holds it up (skyline-station.js, z -38.57).
 const DECK = 11.3, FACE = -38.4, LIP = -35.05
@@ -82,7 +82,7 @@ function glareMap() {
 // Where the beam points t seconds in: a yaw from due south and a climb, both in radians.
 export function sweep(t) {
   const x = 9.5 * Math.sin(t * .34 + .8), y = 13.8 + 2.6 * Math.sin(t * .53), z = 4 + 13 * Math.sin(t * .21 + .3)
-  const u = Math.max(0, t % 40 - 28) / 12, out = Math.sin(Math.PI * u) ** 2, side = Math.floor(t / 40) % 2 ? -1 : 1
+  const u = Math.max(0, t % 40 - 31) / 9, out = Math.sin(Math.PI * u) ** 2, side = Math.floor(t / 40) % 2 ? -1 : 1
   const yaw = Math.atan2(x, z - LAMP.z), climb = Math.atan2(y - LAMP.y, Math.hypot(x, z - LAMP.z))
   return { yaw: yaw + (side * BEAM.wide - yaw) * out, climb: climb + (BEAM.lift - climb) * out }
 }
@@ -323,6 +323,10 @@ export function build(ctx) {
   const paper = new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8a8478, alphaTest: .5, roughness: .85 })
   strew(group, perches(ctx.boxes, { height: [1.5, 1.9], every: 3.6, chance: .75, seed: 11 }), new THREE.PlaneGeometry(.64, .96), paper, { lift: .11, tilt: .06, size: [1, 1.35] })
 
+  // Off the avenue its light is caught on walls, a cold pool in the Square, the Market and the Dock
+  // that swells as the beam goes by: [x, y, z] a little out from the wall it lies on.
+  const pools = [[-17.5, 6.5, -6.4], [-12.4, 6.8, 25.1], [-22.5, 6.5, -15.7], [-19.5, 6, 29.9], [24.2, 6.5, 12.5]]
+  ctx.night.addLamps(pools.map(([x, y, z], i) => ({ x, y, z, color: [30, 44, 66], radius: 6.5, soft: .5, night: 'Monday', mark: 'monday-pool-' + i })))
   const beam = shaft()
   const aim = v(0, 13, 4), dir = v(0, 0, 1), to = v(0, 0, 0)
   glare.onBeforeRender = (_, __, camera) => {
@@ -365,6 +369,7 @@ export function build(ctx) {
     Object.assign(spot, { intensity: 20000, distance: 130, decay: 2, angle: BEAM.angle, penumbra: .12 })
     // Its shaft is drawn here, so light's own cone of mist is left off for it.
     spot.userData.beam = 0
+    pools.forEach((_, i) => ctx.night.level('monday-pool-' + i, .35 + .65 * Math.max(0, Math.sin(time * .55 + i * 2.1)) ** 3))
     for (const man of men) man.update(step)
     // The clock creeps from five to nine up to nine over the first round (blackwater's hands).
     hands ??= { minute: ctx.b.find('Blackwater / clock minute'), hour: ctx.b.find('Blackwater / clock hour') }

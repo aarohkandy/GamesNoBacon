@@ -189,7 +189,7 @@ const wetReflection = /* glsl */ `
   float seen = mirrorValid * inBounds * mix(.4, 1., ground.a);
   // Only standing water holds an image. Wet stone throws each light back as a
   // broken streak: every sett tips it its own way and the tail runs toward the eye.
-  float sheen = seen * puddle * min(.8, .26 + .7 * fresnelWet);
+  float sheen = seen * puddle * min(.92, .42 + .7 * fresnelWet);
   float gloss = seen * (1. - puddle) * wet * (1. - joint * .85) * (.015 + .09 * fresnelWet) * mix(.2, 1.8, rainB.g);
   if (sheen > .001) {
     // Rain rings and a slow chop break the image up.
@@ -206,7 +206,7 @@ const wetReflection = /* glsl */ `
       + textureLod(streetGlass, clamp(st + vec2(0., .055), .001, .999), 2.8).rgb * .8;
     outgoingLight += streak / 3. * gloss;
   }
-  outgoingLight += vec3(.052,.070,.085) * dot(ripple, ripple) * puddle;
+  outgoingLight += vec3(.13,.17,.21) * dot(ripple, ripple) * puddle;
 `
 
 export function weatherSurface(material, inputs, coverage, flags = false, checker = false) {

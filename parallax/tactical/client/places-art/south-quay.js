@@ -147,7 +147,8 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
       for (let o = root; o; o = o.parent) shown &&= o.visible
       root.getWorldPosition(where)
       if (!shown || n > RODS - BODY.length || Math.hypot(where.x + 3.6, where.z - 13.5) > 7) continue
-      for (const [from, to, thick, past = 0] of BODY) {
+      for (const [from, to, thick, over] of /** @type {[string, string, number, number?][]} */ (BODY)) {
+        const past = over || 0
         const a = bones[from], b = bones[to]
         where.setFromMatrixPosition((a || bones.pelvis).matrixWorld)
         behind.rodA.value[n].set(where.x, where.y, where.z, a && b ? thick : 0)
@@ -207,8 +208,9 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
     group.add(whole)
   }
   // One thing on a line: top middle, size, colour; hung with two pegs.
-  function hang(x, y, z, width, height, colour, { cut, yaw = 0, through = 1 } = {}) {
-    const mesh = sheet({ at: [x, y, z], width, height, yaw, colour, sag: cut ? .012 : .13, folds: cut ? .03 : .085, sway: cut ? .05 : .09, through: through*.6 })
+  function hang(x, y, z, width, height, colour, /** @type {{ cut?: string, yaw?: number, through?: number }} */ { cut, yaw = 0, through = 1 } = {}) {
+    const mesh = sheet({ at: [x, y, z], width, height, yaw, colour, sag: cut ? .012 : .13, folds: cut ? .03 : .085, sway: cut ? .05 : .09 })
+    if (through < 1) mesh.material.color.multiplyScalar(.72)
     const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
     if (cut) {
       const keep = [], index = g.index.array
@@ -233,7 +235,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
       if (low > .93) p.setY(i, p.getY(i) + (low - .93)*(Math.sin(p.getX(i)*7 + x*3)*.5 + Math.sin(p.getX(i)*19)*.2))
     }
     g.computeVertexNormals()
-    mesh.userData = { width, height, flip: Math.sin(x*7.7 + z) > 0, far: through < 1 }
+    mesh.userData = { width, height, flip: Math.sin(x*7.7 + z) > 0 }
     sheets.push(mesh)
     const c = Math.cos(yaw), s = Math.sin(yaw)
     for (const side of [-.38, .38]) rod('planks', [x + c*side*width, y + .07, z - s*side*width], [x + c*side*width, y - .06, z - s*side*width], .014, 0xb89868, 4)
@@ -298,6 +300,10 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
     rod('trim', [LANTERN[0] - .33, 2.8, LANTERN[2]], [LANTERN[0] + .02, 2.74, LANTERN[2]], .016, 0x6a6258, 5)
     rod('trim', [LANTERN[0], 2.75, LANTERN[2]], [LANTERN[0], 2.56, LANTERN[2]], .007, 0x6a6258, 4)
     glow(ball(.05, LANTERN[0], 2.33, LANTERN[2], 1), 'south-quay', [3.4, 1.7, .6], [3.6, 2, .8])
+    // Its cage: base, cap and four wires.
+    add('iron', new T.CylinderGeometry(.11, .13, .07, 12).translate(LANTERN[0], 2.19, LANTERN[2]), 0x55463a)
+    add('iron', new T.ConeGeometry(.14, .1, 12).translate(LANTERN[0], 2.51, LANTERN[2]), 0x55463a)
+    for (let k = 0; k < 4; k++) rod('iron', [LANTERN[0] + Math.cos(k*1.57 + .4)*.09, 2.2, LANTERN[2] + Math.sin(k*1.57 + .4)*.09], [LANTERN[0] + Math.cos(k*1.57 + .4)*.09, 2.48, LANTERN[2] + Math.sin(k*1.57 + .4)*.09], .008, 0x55463a, 4)
   })
 
   // What hangs. Unbleached linen is what the eye finds first; dye has washed out of the rest.
@@ -330,8 +336,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   hang(-24.55, 2.96, 16.2, .9, .9, BLUE, { cut: 'shirt', yaw: across })
   hang(-24.55, 2.96, 17.45, 1.25, 1.9, OLD, { yaw: across })
 
-  stitch(sheets.filter(m => !m.userData.far))
-  stitch(sheets.filter(m => m.userData.far))
+  stitch(sheets)
 
   // ---- Water still running off the hems. ----
   const hems = [[-4.95, .55, 15.03, 1.7], [-1.95, .52, 13.4, 1.6], [.62, .74, 13.4, 1.1], [-6.9, .9, 13.4, 1]]
@@ -389,18 +394,8 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   const put = (path, x, y, z, yaw, scale = 1) => load(path).then(o => {
     o.position.set(x, y, z); o.rotation.y = yaw; o.scale.setScalar(scale); group.add(o)
   })
-  load('/props/wooden_lantern_01.glb', { lit: false }).then(o => {
-    const size = new T.Box3().setFromObject(o).getSize(new T.Vector3())
-    const k = .42/(size.y || 1)
-    o.scale.setScalar(k)
-    o.position.set(LANTERN[0], 2.56 - size.y*k, LANTERN[2])
-    group.add(o)
-  })
   put('/props/wooden_bucket_01.glb', -2.95, 0, 13.75, .4)
-  put('/props/wooden_bucket_01.glb', -5.7, 0, 15.35, 2.4, .9)
-  put('/props/wooden_crate_02.glb', 1.05, 0, 13.0, .5, .8)
   put('/props/vintage_suitcase.glb', -.1, 0, 13.75, -.7)
-  put('/props/Barrel_01.glb', -7.55, 0, 12.6, 1.1)
 
   let lit = 0
   const q = new T.Matrix4()

@@ -14,7 +14,8 @@ WORKERS, THREADS = int(os.environ.get('WORKERS', 6)), int(os.environ.get('THREAD
 MODELS = ['Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', 'Qwen/Qwen3-TTS-12Hz-1.7B-Base', 'Systran/faster-whisper-small.en']
 MANNER = {'q': 'Quiet and close, almost private.', 'n': 'Conversational, natural.',
           'u': 'Urgent, quicker, under pressure.', 's': 'Raised voice, calling out across a distance.'}
-LOUD = {'q': -22, 'n': -20, 'u': -18.5, 's': -17}
+# Close together, so no speaker is more than 2 LU from another; calling out is carried by the voice itself.
+LOUD = {'q': -20.75, 'n': -20.25, 'u': -19.75, 's': -19.25}
 RADIO = 'Iri'
 os.chdir(W)
 jobs = json.load(open('jobs.json'))
@@ -258,7 +259,8 @@ def encode(line, wav, dest):
         y = radio(y, sr, int(line['id'], 16))
     sf.write(src, y, sr)
     part = dest.with_suffix('.part.m4a')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-ar', '24000', '-ac', '1', '-c:a', 'aac', '-b:a', '56k',
+    # held under full scale after the radio's own noise and with room for what aac adds back
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-af', 'alimiter=limit=0.75:level=false', '-ar', '24000', '-ac', '1', '-c:a', 'aac', '-b:a', '56k',
                     '-movflags', '+faststart', str(part)], check=True)
     part.replace(dest)
     src.unlink()

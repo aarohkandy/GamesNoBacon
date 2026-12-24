@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
-import { createActor, direct, rainOn } from './cast.js';
+import { createActor, direct, rainOn, useRenderer } from './cast.js';
 import { partnerOf, turnToward } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
@@ -15,6 +15,7 @@ import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { createDrowning } from './drowning.js';
 import { places, canStand, slide, walkUI } from './walk.js';
+import { keepApart } from './apart.js';
 import { createStride } from './stride.js';
 import { createLantern } from '../lantern-model.js';
 import { buildNightBag } from './bag.js';
@@ -98,7 +99,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
   // the last picture of the place before, kept on top until the new one has drawn a whole frame of its own
-  const still = canvas.cloneNode();
+  const still = /** @type {HTMLCanvasElement} */ (canvas.cloneNode());
   still.style.display = 'none';
   canvas.after(still);
   let handing = false;
@@ -113,6 +114,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     lens = createLens(renderer, {tonemap:'agx', grade:{saturation:1.05, gamma:.94}, ao:{intensity:1, radius:.5},
       bloom:{strength:.035, threshold:1.6}, grain:.035, vignette:.34});
     lens.setQuality(quality === 'high' ? 'high' : 'medium');
+    lens.compile();
   } catch (error) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
@@ -121,6 +123,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       direct:() => Promise.reject(new Error('Afterlight film unavailable')), preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => []};
   }
 
+  useRenderer(renderer);
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
   const sets = new Map();
   const events = new AbortController();
@@ -150,7 +153,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     camera.lookAt(eased);
     camera.updateProjectionMatrix();
   }
-  const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
+  const tmp = new T.Vector3(), lookAt = new T.Vector3();
   const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
   const factory = () => import('./sets/index.js');
@@ -314,6 +317,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const first = set.anchor(Object.keys(set.data.anchors)[0]).p;
       warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
       warmer.lookAt(first);
+      carryWicks(set); // before the reflections are drawn, or they count the lantern's own lamp
       set.data.update?.(time, 0, warmer);
       const group = new Set(drawn.slice(g, g += size)), was = new Map();
       const show = (o, on) => { if (!was.has(o)) was.set(o, [o.visible, o.frustumCulled]); o.visible = on; };
@@ -346,9 +350,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const building = new Map();
   const builtPlaces = new Set();
   let urgent = null;
+  // places only preload() has asked for (behind the title or the chapter chart) are not built under a story picture:
+  // their first draws stop the page. Whatever a line, the walk or a night piece needs leaves this set and runs.
+  const spare = new Set();
+  let playing = false;
   // asked again every fifth of a second, so two builds can never end up waiting for each other
   async function stepAside(name) {
-    while (urgent && !urgent.names.has(name) && !dead) await Promise.race([urgent.done, new Promise(done => setTimeout(done, 200))]);
+    while (!dead && !urgent?.names.has(name) && (urgent || playing && !paused && spare.has(name)))
+      await Promise.race([urgent?.done, new Promise(done => setTimeout(done, 200))].filter(Boolean));
   }
   /** `staged` is what the player is looking at a loading picture for. */
   function jumpQueue(names, staged) {
@@ -531,12 +540,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
   function clearTownsfolk(set, view) {
     if (!view?.subject || !/^(cu|tight|choose|profile|medium|insert|ots|low)$/.test(view.kind)) return;
     const {pos, subject} = view, dx = subject.x - pos.x, dz = subject.z - pos.z, length = dx * dx + dz * dz || 1e-6;
-    set.data.group.traverse(o => {
-      if (o.name !== 'crowd') return;
+    const clear = o => {
       o.getWorldPosition(spot);
       const t = T.MathUtils.clamp(((spot.x - pos.x) * dx + (spot.z - pos.z) * dz) / length, 0, .85);
-      if (Math.hypot(pos.x + dx * t - spot.x, pos.z + dz * t - spot.z) < .6) o.visible = false;
-    });
+      return Math.hypot(pos.x + dx * t - spot.x, pos.z + dz * t - spot.z) >= .6;
+    };
+    set.data.group.traverse(o => { if (o.name === 'crowd' && !clear(o)) o.visible = false; });
+    // the families waiting: nobody of them in front of a face either
+    for (const figure of set.waiting?.children ?? []) figure.visible = clear(figure);
   }
   const chin = new T.Vector3();
   function draw(now) {
@@ -552,7 +563,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     time += dt;
     rig.advance(dt);
     // the script's next shot of this line, when its time comes (never over a verb)
-    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at)) reel.shoot(reel.at + 1);
+    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at) && reel.ready(reel.at + 1)) reel.shoot(reel.at + 1);
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
@@ -618,6 +629,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       actor.reaction = weighed ? reaction(face) : took ? (who === 'mara' ? took.hurt ? ['grief', .8] : null : ['worry', .75]) : null;
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
     }
+    // after a walk or a job, too (the night's pieces place their own people)
+    if (!walking && !directed) keepApart(set.actors, {set, camera});
     const move = !walking && !directed && rig.follow(time, api.motion ? 1 : 0, squeeze);
     if (directed) aim(dt);
     const shot = rig.shot;
@@ -647,6 +660,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const talker = time - line.at > .5 && time - line.at < line.length + 1.5 ? set.actors[line.who] : null;
       set.data.group.userData.attend = talker?.root.visible ? talker.head(set.voiceAt ??= new T.Vector3()) : null;
     }
+    // update() draws the reflections: a lantern that has just come into a hand must already be out of the count,
+    // or every program of the set is built again for one lamp more (the draw below moves it, too late)
+    carryWicks(set);
     set.data.update?.(time, dt, camera);
     set.data.face?.(set.actors.mara);
     // the tower's city swells with the voice that is speaking: the take's own loudness, 60 values a second
@@ -721,6 +737,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       drown?.finish(true);
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
       drowned &&= node.id === 'recording' && spec.line >= 3;
+      playing = !spec.title;
       if (drowned) { api.black(); return true; }
       directed = null;
       stays = stays.filter(k => k.node === node.id || (k.object.removeFromParent(), false));
@@ -761,19 +778,25 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (plan.length && node.id !== swept) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
         needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
       }
-      if (!spec.title && [...needed.keys()].some(name => !builtPlaces.has(name))) {
+      // the picture waits for the first shot's place only. The others are built behind it, one at a time, while
+      // people talk; a cut waits for its own place (reel.ready)
+      for (const name of needed.keys()) spare.delete(name);
+      const head = plan[0]?.set ?? set, places = new Map();
+      const bring = name => stage(name, needed.get(name)).then(built => { places.set(name, built); return built; });
+      if (!spec.title && !builtPlaces.has(head)) {
         // while there is a picture it stays up and the next place is built behind it
         const held = current && canvas.style.visibility !== 'hidden';
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover' + (held ? ' held' : '')}));
         if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
       }
-      const staged = Promise.all([...needed].map(([name, who]) => stage(name, who)));
-      this.loading = (spec.title ? staged : jumpQueue([...needed.keys()], staged)).finally(() => {
+      const staged = bring(head);
+      this.loading = (spec.title ? staged : jumpQueue([head], staged)).finally(() => {
         if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
-      }).then(stages => {
+      }).then(() => {
+        const others = [...needed.keys()].filter(name => name !== head).reduce((before, name) => before.then(() => dead ? null : bring(name)), Promise.resolve());
+        others.catch(error => console.warn('Afterlight later places', error));
         if (request !== token || dead) return;
         if (walking) return;
-        const places = new Map([...needed.keys()].map((name, i) => [name, stages[i]]));
         rig.dropEnding();
         carried = kept;
         const water = spec.title ? 0 : row ? row.water : tide(node.time);
@@ -792,6 +815,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const beats = beatsFor(staged, spec.line, spec.choosing);
           turnToward(loaded.actors, node, spec.line, id => Boolean(beats.get(id)?.do));
           direct(loaded.actors, staged, spec.line, {choosing:spec.choosing, set:loaded});
+          keepApart(loaded.actors, {set:loaded});
           loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
           loaded.data.water?.(water);
           loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
@@ -839,12 +863,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
           // a shot gets its share of the line as spoken, never under two seconds, longer where the note says how long
           const span = () => voice && voiceFor === key && Number.isFinite(voice.audio.duration) ? voice.audio.duration : Math.max(3.05, 1 + words * .365);
           // a picture of a thing gives way to the speaker within two seconds (shots.js `brief`)
-          reel = {at:0, held:0, count:plan.length, shoot, seconds:k => plan[k].brief ? Math.min(2, Math.max(1.2, span() * .4))
+          reel = {at:0, held:0, count:plan.length, shoot, ready:k => places.has(plan[k].set ?? set), seconds:k => plan[k].brief ? Math.min(2, Math.max(1.2, span() * .4))
             : Math.max(2.2, span() / plan.length, Math.min(10, plan[k].secs))};
         }
         shoot(0);
         // not for the title or a look through her eyes: those are not a new scene
-        if (!spec.title && !spec.pov && node.id !== swept) { swept = node.id; sweep([...needed].map(([name, people]) => [places.get(name).name, people])); }
+        if (!spec.title && !spec.pov && node.id !== swept) {
+          swept = node.id;
+          others.then(() => { if (swept === node.id) sweep([...needed].filter(([name]) => places.has(name)).map(([name, people]) => [places.get(name).name, people])); }, () => {});
+        }
         run();
       }).catch(error => {
         console.warn('Afterlight film shot failed, keeping the last picture:', set, error);
@@ -895,6 +922,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     async direct(name, cast = [], {node = /** @type {any} */ ({})} = {}) {
       if (dead) throw new Error('Afterlight film unavailable');
       const request = ++token;
+      playing = true;
+      spare.delete(name);
       reel = null;
       acting = false;
       lastSpec = '';
@@ -989,6 +1018,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const make = name => {
         const [place, people] = where(name);
         for (const who of people) promised.add(place + ' ' + who);
+        spare.add(place);
         return stage(place, people);
       };
       // next: the first is what the player will press for. Said now, before any other build has started,
@@ -1074,6 +1104,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     walk(container, {onDone, onStep}) {
       if (dead) return null;
       directed = null;
+      playing = true;
+      spare.delete('lane');
       const request = ++token;
       reel = null;
       acting = false;

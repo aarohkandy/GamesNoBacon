@@ -209,15 +209,21 @@ export function createSound({ context, base } = {}) {
     }))
   }
 
-  function unlock() {
-    if (closed) return Promise.resolve()
-    if (!ctx) {
-      if (!context && !globalThis.AudioContext && !globalThis.webkitAudioContext) {
-        console.warn('Parallax audio requires Web Audio support.')
-        return Promise.resolve()
-      }
-      build()
+  // Everything but the sound itself, ahead of the click that lets it start. False without Web Audio.
+  function prepare() {
+    if (closed || ctx) return !closed
+    if (!context && !globalThis.AudioContext && !globalThis.webkitAudioContext) {
+      console.warn('Parallax audio requires Web Audio support.')
+      return false
     }
+    build()
+    // The echoes of the first throw, one at a time, long before it.
+    if (!context) Object.keys(ROOMS).forEach((kind, i) => setTimeout(() => closed || impulse(kind), 400 + i * 120))
+    return true
+  }
+
+  function unlock() {
+    if (!prepare()) return Promise.resolve()
     // An offline context resumes itself by rendering.
     return context ? Promise.resolve() : ctx.resume()
   }
@@ -552,7 +558,7 @@ export function createSound({ context, base } = {}) {
   }
 
   return {
-    unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
+    prepare, unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
     crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake, room,
     get ready() { return loading ?? Promise.resolve() }
   }

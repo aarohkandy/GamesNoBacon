@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { ridgeSun } from '../alpine-weather.js'
 import { Bag, noise, stream } from './quick-kit.js'
-import { KIND, dice, groundSpots, litter, lowSolids } from './quick-street.js'
+import { KIND, dice, flatWalls, groundSpots, litter, lowSolids } from './quick-street.js'
 import { perches } from '../nights.js'
 
 export const row = {
@@ -712,23 +712,23 @@ function finish(bag, own, material, name) {
   return mesh
 }
 
-function streets(boxes, ground) {
+function streets(scene, boxes, ground) {
   const random = dice(1947), items = []
   const pick = (a, b) => a + random() * (b - a)
-  for (const p of perches(boxes, { height: [.9, 2.3], every: 4.5, chance: .75, seed: 5 }).slice(0, 140)) items.push({ kind: KIND.letter, ...p, size: pick(.3, .45), aspect: 1.3 })
+  for (const p of flatWalls(scene, perches(boxes, { height: [.9, 2.3], every: 4.5, chance: .75, seed: 5 }), { limit: 30 })) items.push({ kind: KIND.letter, ...p, size: pick(.3, .45), aspect: 1.3 })
   for (const c of lowSolids(boxes).slice(0, 70)) {
     items.push({ kind: KIND.letter, x: c.x + pick(-.3, .3) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.3, .3) * c.d, size: pick(.3, .4), turn: random() * 6.28, aspect: 1.3 })
-    items.push({ kind: KIND.splinter, x: c.x + pick(-.4, .4) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.4, .4) * c.d, size: pick(.22, .38), turn: random() * 6.28, aspect: 2.6 })
+    items.push({ kind: KIND.splinter, x: c.x + pick(-.4, .4) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.4, .4) * c.d, size: pick(.12, .2), turn: random() * 6.28, aspect: 2.4 })
   }
-  for (const [i, p] of groundSpots({ boxes, ground, count: 330, seed: 31, west: -35 }).entries()) {
-    items.push(i % 3 ? { kind: KIND.letter, ...p, y: p.y + .03, size: pick(.28, .42), turn: random() * 6.28, aspect: 1.3 } : { kind: KIND.splinter, ...p, y: p.y + .03, size: pick(.22, .4), turn: random() * 6.28, aspect: 2.6 })
+  for (const [i, p] of groundSpots({ boxes, ground, count: 240, seed: 31, west: -35 }).entries()) {
+    items.push(i % 6 ? { kind: KIND.letter, ...p, y: p.y + .03, size: pick(.28, .42), turn: random() * 6.28, aspect: 1.3 } : { kind: KIND.splinter, ...p, y: p.y + .03, size: pick(.12, .2), turn: random() * 6.28, aspect: 2.4 })
   }
   return items
 }
 
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-/** @param {{ b?: { ground?: (x: number, z: number) => number }, boxes?: any[] }} [ctx] */
-export function build({ b, boxes = [] } = {}) {
+/** @param {{ scene?: any, b?: { ground?: (x: number, z: number) => number }, boxes?: any[] }} [ctx] */
+export function build({ scene, b, boxes = [] } = {}) {
   const group = new THREE.Group()
   const time = { value: 0 }
   const random = stream(19470207)
@@ -785,11 +785,11 @@ export function build({ b, boxes = [] } = {}) {
 
   // What of her reaches every street: letters pinned against the walls and lying in the snow,
   // splinters of the hall, a few mail sacks half buried. Low, flat, no collision.
-  group.add(litter(streets(boxes, b?.ground), 'Quick / litter'))
+  group.add(litter(streets(scene, boxes, b?.ground), 'Quick / litter'))
   const spill = new Bag(), spillOwn = [], spot = random
   spill.as(CLOTH, () => {
-    for (const [i, p] of groundSpots({ boxes, ground: b?.ground, count: 18, seed: 29, pad: 1.4 }).entries()) {
-      sack(spill, v(p.x, p.y + .05, p.z), spot() * 6, .62 + spot() * .3, [0x8d8064, 0x6f6650, 0x4f5660, 0x9a8c6a][i % 4], spot)
+    for (const [i, p] of groundSpots({ boxes, ground: b?.ground, count: 9, seed: 29, pad: 1.6 }).entries()) {
+      sack(spill, v(p.x, p.y - .02, p.z), spot() * 6, .36 + spot() * .14, [0x6a6048, 0x5a5242, 0x434a52, 0x6e6450][i % 4], spot)
     }
   })
   spill.mark()

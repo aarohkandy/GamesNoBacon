@@ -306,6 +306,8 @@ function chapterEnd(finished) {
   header();
   echo.classList.remove('visible');
   film.setPaused(true);
+  // the game stands at the next chapter already: its first place is built while the chart is read
+  film.preload?.([game.node]);
   sound.cue('open');
   const token = renderCount;
   const onward = () => { if (token === renderCount) render(true); };
@@ -344,7 +346,7 @@ function menu() {
       const bar = /** @type {HTMLProgressElement|null} */ (screen.querySelector('.warming progress'));
       placesBuilt = done;
       if (bar) bar.value = done;
-    }, undefined, continues), new Promise(done => setTimeout(done, 90000))]).then(() => {
+    }, onTitle, continues), new Promise(done => setTimeout(done, 90000))]).then(() => {
       warming = false;
       gate();
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }

@@ -4,6 +4,7 @@
 //   node scripts/voice/render.mjs --check    only say what is missing
 //   node scripts/voice/render.mjs --again <key>...   new takes for lines somebody did not like (keys in takes.json)
 //   node scripts/voice/render.mjs --remaster  encode every line again from the takes still on the server
+//   node scripts/voice/render.mjs --collect <dir>  take in a finished render (a copy of its final/ and refs/) without rendering
 // VOICE_BOX (render-2) and VOICE_SSH (ssh config) choose the server. It needs ~/gamesnobacon-voices there
 // (Afterlight's Python environment, see afterlight/scripts/voice/); models download again when /dev/shm was cleared.
 import { execFileSync } from 'node:child_process'
@@ -39,6 +40,7 @@ const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf
 const again = process.argv.includes('--again') ? process.argv.slice(process.argv.indexOf('--again') + 1) : []
 for (const id of again) delete record[id]
 const remaster = process.argv.includes('--remaster')
+const collected = process.argv.includes('--collect') ? process.argv[process.argv.indexOf('--collect') + 1] : null
 const missing = lines.filter(l => remaster || !record[l.id] || !existsSync(join(takes, l.id + '.m4a')))
 console.log(`${lines.length} lines, ${missing.length} without a take`)
 for (const l of missing) console.log(`  ${l.who}: ${l.text}`)
@@ -48,7 +50,18 @@ for (const l of missing) {
 }
 if (process.argv.includes('--check')) process.exit(missing.length ? 1 : 0)
 
-if (missing.length) {
+function take(from) {
+  mkdirSync(takes, { recursive: true })
+  mkdirSync(refs, { recursive: true })
+  for (const file of readdirSync(join(from, 'refs'))) if (file.endsWith('.flac')) copyFileSync(join(from, 'refs', file), join(refs, file))
+  for (const [id, row] of Object.entries(JSON.parse(readFileSync(join(from, 'final/index.json'), 'utf8')))) {
+    copyFileSync(join(from, 'final', id + '.m4a'), join(takes, id + '.m4a'))
+    record[id] = row
+  }
+}
+
+if (collected) take(collected)
+else if (missing.length) {
   const jobs = {
     cast: CAST,
     retake: again,
@@ -79,13 +92,7 @@ if (missing.length) {
   if (!ssh(`tail -n 3 ${remote}/render.log`).includes('RENDER_DONE')) throw new Error('render stopped early, see render.log')
   copy([`${box}:${remote}/final/`], work + '/final/')
   copy([`${box}:${remote}/refs/`], work + '/refs/')
-  mkdirSync(takes, { recursive: true })
-  mkdirSync(refs, { recursive: true })
-  for (const file of readdirSync(join(work, 'refs'))) if (file.endsWith('.flac')) copyFileSync(join(work, 'refs', file), join(refs, file))
-  for (const [id, row] of Object.entries(JSON.parse(readFileSync(join(work, 'final/index.json'), 'utf8')))) {
-    copyFileSync(join(work, 'final', id + '.m4a'), join(takes, id + '.m4a'))
-    record[id] = row
-  }
+  take(work)
   rmSync(work, { recursive: true })
 }
 

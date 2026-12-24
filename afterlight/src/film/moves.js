@@ -44,12 +44,13 @@ const TOWER = () => move(still([.55, 2.4, 2.1], [-.2, .5, -5]), still([.5, 2.34,
 // searchlight stands on beamAt. p, a drift to q, at, fov.
 const WH = (p, q, at, fov, extra) => move(still(p, at), still(q, at), fov, 9, {through:true, in:'wheelhouse', ...extra});
 const WH_ROOM = beam => WH([.98, 1.5, 1.62], [.9, 1.49, 1.48], [-.25, 1.33, -1.2], 42, {beam});
-const WH_HANDS = beam => WH([-.95, 1.5, -1.4], [-.85, 1.46, -1.36], [.03, 1.06, -.86], 26, {beam, beamAt:[0, 1.1, -.9]});
+const WH_HANDS = beam => WH([-.95, 1.5, -1.4], [-.85, 1.46, -1.36], [.03, 1.06, -.86], 26, {beam, beamAt:[0, 1.1, -.9], hold:true}); // PLACES.md (b): hands, not a face
 const WH_RADIO = beam => WH([1.52, 1.57, .02], [1.5, 1.57, .12], [.62, 1.52, .08], 30, {beam, beamAt:[.82, 1.55, .1]});
 const WH_SIL = beam => WH([-1.45, 1.6, -.2], [-1.4, 1.6, -.28], [0, 1.53, -.62], 24, {beam, beamAt:[0, 1.55, -.6]});
 const WH_HELM = beam => WH([.52, 1.66, .5], [.46, 1.64, .36], [-.22, 1.45, -1.3], 30, {beam});
 const WH_ENGINE = () => WH([1.3, 1.5, .25], [1.22, 1.47, .15], [.42, .86, -.85], 30);
-const WH_GLASS = () => WH([.3, 1.55, -.55], [.24, 1.54, -.68], [-.05, 1.47, -1.77], 34);
+// from outside, through the wet glass: both faces from the front (the ferry route's lines)
+const WH_OUT = () => WH([.8, 1.62, -3.6], [.72, 1.6, -3.35], [.25, 1.47, .1], 18);
 const WH_MARA = beam => WH([1.5, 1.58, .5], [1.46, 1.58, .55], [.45, 1.53, 1.18], 20, {beam, beamAt:[.55, 1.55, 1.2]});
 // Dock Nine: up her side from the skiff; the tin passed out of her hatch; Sil's face against the falling paper.
 const DEBT_HULL = () => move(still([-2.2, 1, 3.2], [.7, 2.9, -8]), still([-2, 1.02, 2.75], [.75, 2.75, -8]), 42, 10);
@@ -97,7 +98,7 @@ export const moves = {
   quiet:{0:WH_RADIO(1), 1:WH_ROOM(2), 2:WH_HELM(1.5)},
   static:{1:WH_RADIO(2.5), 2:WH_HELM(1)},
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
-  'ferry-promise':{0:WH_ROOM(1.5), 1:WH_GLASS(), 2:WH_MARA(1.5), 3:WH_ROOM(1)},
+  'ferry-promise':{0:WH_ROOM(1.5), 1:WH_OUT(), 2:WH_OUT(), 3:WH_OUT()},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
   // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
   stairs:{
@@ -106,12 +107,13 @@ export const moves = {
     // the bell rope, the queue soft behind
     2:move(still([-.15, 1.45, -1.25], [-1.05, 1.6, -3.02]), still([-.25, 1.47, -1.45], [-1.05, 1.6, -3.02]), 17, 8, {bare:true, hide:['sil', 'watchman']}),
     // "the water is in the street": low over it, a lantern adrift and the lamps standing in it
-    3:move(still([1.2, .62, 4.4], [.57, .5, 1.45]), still([1.12, .6, 4.05], [.52, .48, 1.2]), 28, 9, {bare:true}),
+    // she and Sil come to the gate; seen from the stair side, the chain across in front of them
+    3:move(still([.02, 1.3, -5.15], [0, 1.3, -2.85]), still([.02, 1.3, -4.95], [0, 1.32, -2.85]), 24, 9, {hold:true, hide:['watchman'], stand:{mara:[.36, -2.85, -1.25], sil:[-.36, -2.85, 1.25]}}),
   },
   // the girl, at a child's height
   rush:{
-    // the column of backs and lanterns climbing into the flood, over the heads at the gate
-    0:move(still([.45, 2.2, -1.6], [.25, 2.85, -8.5]), still([.42, 2.2, -2], [.25, 2.9, -8.5]), 16, 9, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
+    // up the flight itself, from the open gate: backs and lanterns climbing into the flood
+    0:move(still([.6, 1.5, -2.4], [.25, 2.2, -8]), still([.55, 1.52, -2.65], [.25, 2.22, -8]), 34, 9, {hold:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
     // boots passing, from a step, the light above
     2:move(still([.45, .5, -3.55], [.25, 1.9, -8]), still([.42, .55, -3.75], [.25, 2, -8]), 34, 8, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
     1:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {bare:true, hide:['mara', 'sil']})},

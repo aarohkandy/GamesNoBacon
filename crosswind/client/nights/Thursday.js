@@ -77,6 +77,18 @@ export function build(ctx) {
     frames.post(-36.45, y + .15, z, .16, .11, 0x1c1f22, .02, 4)
     panes.box(-36.45, y, z, .15, .28, .15, 0xffffff)
   }
+  // One warm lantern on the wall at the end of each main sight line, at the height of a door lintel: the
+  // plaza's north and both ways in, the way out to Jetty and to B. Bracketed to the brick, 15 cm proud.
+  const ENDS = [[-3, -11.4], [4, -12.4], [-8.5, 5.6], [9, 5.4], [-17, 3], [-14, -7.5], [21, -8], [21, 8]]
+  const spots = perches(ctx.boxes, { height: [2.7, 2.85], every: 2, chance: 1, seed: 5 })
+  const wallLamps = ENDS.map(([x, z]) => spots.reduce((best, p) => Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z) ? p : best, spots[0]))
+  for (const p of wallLamps) {
+    const out = (d, y) => [p.x + p.nx * d, y, p.z + p.nz * d]
+    frames.box(...out(.07, p.y + .2), p.nx ? .14 : .05, .05, p.nz ? .14 : .05, 0x1c1f22)
+    frames.box(...out(.17, p.y + .17), .16, .05, .16, 0x1c1f22)
+    panes.box(...out(.17, p.y), .13, .26, .13, 0xffffff)
+  }
+  ctx.night.addLamps(wallLamps.map(p => ({ x: p.x + p.nx * .4, y: p.y, z: p.z + p.nz * .4, color: [13, 7, 2.3], radius: 8, soft: .35, mark: 'thursday-wall', night: 'Thursday' })))
   frames.finish(group, 'Night / quay lantern frames')
   const flames = panes.finish(group, 'Night / quay lantern glass')
   const flame = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa452).multiplyScalar(4) })

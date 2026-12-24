@@ -1,6 +1,7 @@
-// BLACKOUT's light, a photographer's flash in heavy rain. The palm goes white for two frames, then the light
-// leaves: a band that runs down the street at FRONT_SPEED over stone, walls, people and the falling rain,
-// casting shadows, with a warm afterglow that is gone half a second behind it. No sprites, no particles.
+// BLACKOUT's light, a photographer's flash in heavy rain. The palm goes white for two frames and the whole cone
+// is lit at once; a front then runs down the street at FRONT_SPEED over stone, walls, people and the falling
+// rain, casting shadows, and behind it the light dies over half a second from warm white to amber. Then the
+// dark is darker for a moment. No sprites, no particles.
 // fire(e, local): e = shot event {id,team,gun,hit,x,y,z,tx,ty,tz}
 // burst({origin,dir,cone,range,big}): the bare-hand flash (light-events.js). cone = degrees half-angle,
 //   origin/dir in world space. Returns false when the 3/s gate refused it (dim, but it still hits).
@@ -28,17 +29,17 @@ export function createFlashGate(limit = 3, span = 1) {
 let reduced = false
 export function setReducedFlashes(value) { reduced = !!value }
 
-// The front, inside three's own lights: a spot whose decay is negative is a shell, not a lamp. Its distance is
-// how far the front has run and -decay how far it can reach, so every lit material sweeps with no new uniform.
+// The front, inside three's own lights: a spot whose decay is negative is a thrown light, not a lamp. Its distance
+// is how far the front has run and -decay how far it can reach, so every lit material sweeps with no new uniform.
 const SPOT = 'light.color *= getDistanceAttenuation( lightDistance, spotLight.distance, spotLight.decay );'
 const chunk = THREE.ShaderChunk.lights_pars_begin
 if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lights_pars_begin = SHELL + chunk.replace(SPOT, `if ( spotLight.decay < 0.0 ) {
 				// a little from above, or a flash at hand height would only graze the stones it sweeps
 				light.direction = normalize( light.direction + 0.45 * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
 				float passed = ( spotLight.distance - lightDistance ) / ${FRONT_SPEED.toFixed(1)};
-				// white in the band itself, amber in what it leaves behind
+				// warm white at the front, amber in what has been lit a while
 				light.color *= burstShell( lightDistance, spotLight.distance, - spotLight.decay )
-					* mix( vec3( 1.0, 0.5, 0.18 ), vec3( 1.0 ), exp( - max( passed, 0.0 ) / 0.05 ) );
+					* mix( vec3( 1.0 ), vec3( 1.0, 0.52, 0.2 ), smoothstep( 0.08, 0.4, passed ) );
 			} else ${SPOT}`)
 
 export const ember = {
@@ -63,19 +64,20 @@ export function gathered(charge) {
 export const retro = {
   retroPos: { value: new THREE.Vector3() },
   retroDir: { value: new THREE.Vector3(0, 0, -1) },
-  retroPower: { value: 0 },
-  retroNear: { value: 0 } // how much of a throw is on: holds the band back from whoever stands close
+  retroPower: { value: 0 }
 }
 
-// While a burst is on (k 0..1), bright surfaces roll off instead of clipping to white, hue kept:
-// linear light above `knee` approaches knee + room. Appended once per material, after everything else.
+// While a burst is on (k 0..1), very bright surfaces roll off instead of clipping to white, hue kept:
+// linear light above a knee approaches knee + room. The knee sits above what the lamps leave on a surface, so a
+// throw never takes light away from anything. Appended once per material, after everything else.
 export const shoulder = (k, knee, room) => `
   #ifndef BURST_SHOULDER
   #define BURST_SHOULDER
   {
+    float kneeAt = ${knee} * 1.5 + .2, roomAt = ${room} * 1.2 + .1;
     float hot = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
-    float over = max(hot - ${knee}, 0.);
-    gl_FragColor.rgb *= mix(1., (min(hot, ${knee}) + over / (1. + over / ${room})) / max(hot, 1e-4), ${k});
+    float over = max(hot - kneeAt, 0.);
+    gl_FragColor.rgb *= mix(1., (min(hot, kneeAt) + over / (1. + over / roomAt)) / max(hot, 1e-4), clamp((${k}) * 5., 0., 1.));
   }
   #endif
   #include <fog_fragment>`
@@ -85,7 +87,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
   Object.assign(shader.uniforms, retro)
   shader.vertexShader = 'varying vec3 vRetroPos;\n' + shader.vertexShader.replace('#include <project_vertex>',
     '#include <project_vertex>\nvRetroPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-  shader.fragmentShader = 'uniform vec3 retroPos, retroDir;\nuniform float retroPower, retroNear;\nvarying vec3 vRetroPos;\n' +
+  shader.fragmentShader = 'uniform vec3 retroPos, retroDir;\nuniform float retroPower;\nvarying vec3 vRetroPos;\n' +
     shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     {
       vec3 toFlash = retroPos - vRetroPos;
@@ -95,25 +97,18 @@ export function retroShader(shader, maskGLSL = '1.0') {
       float back = smoothstep(.95, .992, dot(ray, normalize(cameraPosition - vRetroPos)));
       totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * .08 * clamp(1.4 - away / 45., 0., 1.);
     }`)
-  // Exposure for whoever stands close: inverse square from the hand turns black wool pale grey inside 7 m.
-  // The include stays literal so a material's own patch of this chunk still finds it.
-  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-    {
-      float nearK = mix(1., clamp(pow(length(retroPos - vRetroPos) / 7., 1.6), .14, 1.), clamp(retroNear * 4., 0., 1.));
-      reflectedLight.directDiffuse *= nearK;
-      reflectedLight.directSpecular *= nearK;
-    }`)
   // faces and coats keep their texture at the peak
   shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', shoulder('clamp(retroPower, 0., 1.)', '.17', '.3'))
 }
 
-// How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m).
+// How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m), and
+// what it leaves on every wall around (burstLight: no shadow, no cone).
 const KINDS = {
-  spark: { life: .45, peak: 10, angle: .42, reach: 12 },
-  lance: { life: 1.05, peak: 46, angle: .15, reach: 36 },
-  full: { life: 1.15, peak: 32, angle: .72, reach: 42 },
-  big: { life: 1.05, peak: 26, angle: 1.2, reach: 34 },
-  other: { life: .7, peak: 12, angle: .6, reach: 24 }
+  spark: { life: .45, peak: 34, angle: .45, reach: 12, after: .05 },
+  lance: { life: 1.3, peak: 190, angle: .13, reach: 46, after: .08 },
+  full: { life: 1.35, peak: 120, angle: .92, reach: 42, after: .7 },
+  big: { life: 1.35, peak: 100, angle: 1.25, reach: 34, after: 1.6 },
+  other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.2, power: 22 }
@@ -351,10 +346,10 @@ export function createFlash(scene, overlay) {
   function animate(dt, camera, renderer) {
     const alive = age < shape.life
     const gain = (full ? 1 : .12) * (reduced ? .3 : 1)
-    ramp(tone, age / shape.life)
-    // The band: its whole shape in time is in the shader, from how far the front has run.
+    // Its shape in time is in the shader, from how far the front has run; the amber too.
     spot.distance = Math.max(.01, age * FRONT_SPEED)
-    spot.color.copy(tone)
+    ramp(spot.color, 0)
+    ramp(tone, age / shape.life)
     spot.intensity = alive ? shape.peak * gain : 0
     if (alive && own && age > 0 && age < .3 && !reduced) {
       swing(camera)
@@ -381,7 +376,7 @@ export function createFlash(scene, overlay) {
     // the palm: white hot for a frame or two, gone by a tenth of a second
     level = !alive ? 0 : gain * (age < .05 ? 1 : Math.exp(-(age - .05) / .025))
     // what the street remembers for a moment (lampLit reads this, and rolls bright walls off by it)
-    const after = alive ? Math.exp(-age / .2) * gain * (shape === KINDS.spark ? .03 : shape === KINDS.lance ? .05 : .09) : 0
+    const after = alive ? Math.exp(-Math.max(0, age - .1) / .19) * gain * shape.after : 0
     burstLight.burst.value.set(tone.r * after, tone.g * after, tone.b * after, age * FRONT_SPEED)
     burstLight.burstAt.value.copy(from)
 
@@ -425,7 +420,6 @@ export function createFlash(scene, overlay) {
     ember.flash = own ? level : 0
     // tape blazes as the light leaves, and again for whoever it reaches late
     retro.retroPower.value = Math.max(level * 1.2, ember.tape)
-    retro.retroNear.value = Math.max(level, alive ? Math.exp(-age / .3) * gain * .18 : 0)
     // the eye keeps what the palm did
     if (burnAt >= 0 && age >= burnAt) { burn = reduced ? .05 : .16; burnAt = -1 }
 
@@ -463,7 +457,9 @@ export function createFlash(scene, overlay) {
       ember.hang = Math.max(0, ember.hang - dt)
       ember.boost = Math.max(0, ember.boost - dt / 2.5)
       ember.tape *= Math.exp(-dt / .14)
-      if (pending) {
+      // The big one holds its breath first: half a beat with the rain hanging where it is.
+      if (pending?.big && !reduced && (pending.wait = (pending.wait ?? .24 + dt) - dt) > 0) ember.hang = .34
+      else if (pending) {
         release(pending, camera, renderer, performance.now() / 1000)
         pending = null
         queue.length = 0
@@ -487,15 +483,15 @@ export function createFlash(scene, overlay) {
         // drawn behind the loading screen (render.warm draws at dt 0)
         core.visible = true
       }
-      // The eye stops down as the palm fires, so the band stands out and the street behind it falls to dark;
-      // then the night comes back over a second.
+      // Never while the light is up. After it the eye has not opened again: the night is darker than it was,
+      // for a moment.
       const dark = own && full && !reduced
-        ? THREE.MathUtils.smoothstep(age, 0, .07) * (1 - THREE.MathUtils.smoothstep(age, .6, 1.5)) * (shape === KINDS.spark ? .35 : 1) : 0
+        ? THREE.MathUtils.smoothstep(age, .42, .7) * (1 - THREE.MathUtils.smoothstep(age, .9, 1.8)) * (shape === KINDS.spark ? .35 : 1) : 0
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
         const flicker = gutter * (.3 + .12 * Math.sin(gutter * 41) * Math.sin(gutter * 17))
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .45 * dark - flicker)
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * Math.max(gathered(charge), ember.boost)) * (1 - .3 * ember.flash)
@@ -527,7 +523,7 @@ export function createFlash(scene, overlay) {
       burnAt = -1
       impact.reset()
       gutter = 0
-      burn = hold.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = retro.retroNear.value = 0
+      burn = hold.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
       core.visible = false
     }
   }

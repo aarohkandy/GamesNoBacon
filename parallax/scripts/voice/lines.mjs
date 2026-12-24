@@ -1,9 +1,10 @@
 // Every spoken line in the story, read from the source text so a reworded line is picked up by itself.
 // usage: node scripts/voice/lines.mjs   (prints who | text)
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { voiceKey } from '../../tactical/client/voice.js'
 
-const FILES = ['places.js', 'intro.js', 'campaign.js', 'main.js', 'lamp-set.js']
+const FILES = ['places.js', 'intro.js', 'campaign.js', 'main.js', 'lamp-set.js',
+  ...readdirSync(new URL('../../tactical/client/plays/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => 'plays/' + f)]
 const STRING = String.raw`('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`
 // iri('..') and pia('..'), say('Who', '..'), and { who: 'Who', text: '..' }
 const FORMS = [

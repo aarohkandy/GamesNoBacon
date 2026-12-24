@@ -3,8 +3,8 @@
 import * as T from 'three';
 import { shotFor } from './shots.js';
 import { VOICES } from '../story/where.js';
-import { frameShot, inFrame, through } from './framing.js';
-import { moveFor, whomOf } from './moves.js';
+import { coverage, frameShot, inFrame, MOST, through } from './framing.js';
+import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
 import { makeProp } from './props.js';
@@ -91,7 +91,9 @@ export function createCamera({camera, lens, canvas, fit}) {
         const t = ((root.position.x - P.x) * x + (root.position.z - P.z) * z) / length;
         return t > .1 && t < 1.3 && Math.hypot(root.position.x - P.x - x * t, root.position.z - P.z - z * t) < .42;
       });
-      if (blocks || row.alone || !shows(set, f, who)) root.visible = false;
+      // nobody's back or hair over more than a fifth of the last picture, at either end of its move
+      const covers = [f.from, f.to].some(end => coverage({pos:vec(end.p), target:vec(end.at), fov:f.fov}, set.actors[who]) > MOST);
+      if (blocks || row.alone || covers || !shows(set, f, who)) root.visible = false;
     }
     if (row.noCrowd) set.data.group.traverse(o => { if (o.name === 'crowd') o.visible = false; });
     // where asked, the crane starts far enough along that every head is in from the first frame
@@ -119,9 +121,9 @@ export function createCamera({camera, lens, canvas, fit}) {
   /**
    * What is wrong with this camera for a line `who` says, or ''. The speaker is in the picture: face, profile, or
    * back and shoulder with the listener's face. `who` '' is a voice on a wire: then somebody who listens is.
-   * `hide`: who the shot takes out; `turn`: how it turns people.
+   * `hide`: who the shot takes out.
    */
-  function fault(set, cam, who, {hide = [], turn = {}} = {}) {
+  function fault(set, cam, who, {hide = []} = {}) {
     const there = Object.entries(set.actors).filter(([name, actor]) => actor.root.visible && !hide.includes(name));
     const sight = ([name, actor]) => {
       const eye = actor.head(new T.Vector3()), at = inFrame(cam, eye);
@@ -130,7 +132,7 @@ export function createCamera({camera, lens, canvas, fit}) {
         return s.z > 0 && Math.abs(s.x) < .96 && Math.abs(s.y) < .98 && !(set.solid && set.solid.ray(p, cam.pos, .25) < p.distanceTo(cam.pos) - .12)
           && !there.some(([other, body]) => other !== name && through(body, p, cam.pos, .16));
       };
-      const yaw = turn[name] ?? actor.root.rotation.y, dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z;
+      const yaw = actor.root.rotation.y, dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z;
       return {name, at, head:[0, .08, -.07].filter(open).length > 1, body:open(.42), size:.25 / (2 * eye.distanceTo(cam.pos) * Math.tan(cam.fov * Math.PI / 360)),
         front:(Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (Math.hypot(dx, dz) || 1) > -.35};
     };
@@ -155,6 +157,7 @@ export function createCamera({camera, lens, canvas, fit}) {
   /** A hand-set camera (moves.js) for one line. */
   function stageMove(set, m) {
     for (const who of m.hide ?? []) if (set.actors[who]) set.actors[who].root.visible = false;
+    for (const [who, [x, z, yaw]] of Object.entries(m.stand ?? {})) set.actors[who]?.place(new T.Vector3(x, 0, z), yaw);
     for (const [who, yaw] of Object.entries(m.turn ?? {})) if (set.actors[who]) set.actors[who].root.rotation.y = yaw;
     set.data.hold?.(m.wheel ?? null);
     if (m.beam !== undefined) set.data.beam?.(m.beam, m.beamAt); // the wheelhouse searchlight, timed to the line
@@ -254,7 +257,9 @@ export function createCamera({camera, lens, canvas, fit}) {
 
   function cut(set, next) {
     fit(CLOSE.test(next.kind));
-    if (set.name === 'deck') keepSil(set, next);
+    // a set move has no position of its own to judge; and a choice the deck turns into its own profile has no `look`
+    if (set.name === 'deck' && next.pos) keepSil(set, next);
+    if (next.kind === 'choose' && !next.look) next.kind = 'profile';
     shot = next;
     shot.set = set.name;
     shot.origin = shot.track?.();
@@ -310,6 +315,14 @@ export function createCamera({camera, lens, canvas, fit}) {
     cut(set, next);
   }
 
+  /** A choice shown by its thing: whoever would stand across a fifth of it steps out. */
+  function clearOfBacks(set, next, cast) {
+    for (const who of cast) {
+      const actor = set.actors[who];
+      if (actor?.root.visible && coverage(next, actor) > MOST) actor.root.visible = false;
+    }
+  }
+
   function choose(set, who, cast, scene) {
     const actor = set.actors[who];
     const next = frameShot(set, {kind:'choose', on:who, cast, scene});
@@ -326,8 +339,15 @@ export function createCamera({camera, lens, canvas, fit}) {
   const refused = new Set();
   function keeps(set, move, who, where) {
     if (move.hold) return true;
-    for (const actor of Object.keys(move.turn ?? {})) if (!set.actors[actor]) return true;
-    const wrong = ends(move).map(cam => fault(set, cam, who, {hide:move.hide, turn:move.turn})).find(Boolean);
+    // judged with people where the move puts and turns them, then everybody goes back
+    const actors = Object.entries(set.actors), before = actors.map(([, a]) => [a.root.position.clone(), a.root.rotation.y]);
+    for (const [name, [x, z, yaw]] of Object.entries(move.stand ?? {})) {
+      set.actors[name]?.root.position.set(x, 0, z);
+      if (set.actors[name]) set.actors[name].root.rotation.y = yaw;
+    }
+    for (const [name, yaw] of Object.entries(move.turn ?? {})) if (set.actors[name]) set.actors[name].root.rotation.y = yaw;
+    const wrong = ends(move).map(cam => fault(set, cam, who, {hide:move.hide})).find(Boolean);
+    actors.forEach(([, a], i) => { a.root.position.copy(before[i][0]); a.root.rotation.y = before[i][1]; });
     if (wrong && !refused.has(where)) {
       refused.add(where);
       console.info('Afterlight camera: hand-set', where, 'refused,', wrong);
@@ -375,7 +395,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     const present = who => cast.includes(who) && loaded.actors[who]?.root.visible;
     const lead = present(speaker) ? speaker : present('mara') ? 'mara' : cast.find(present) ?? cast[0];
     // a line someone says aloud has them in the picture (fault); a short look at a thing is the one exception
-    const spoken = Boolean(speaker) && !spec.choosing && !spec.title && !spec.pov && !spec.insert && !last && !beat?.brief
+    const spoken = Boolean(speaker) && !about[node.id]?.[spec.line]?.hold && !spec.choosing && !spec.title && !spec.pov && !spec.insert && !last && !beat?.brief
       && (present(speaker) || Boolean(VOICES[node.id]?.[speaker]));
     const voice = present(speaker) ? speaker : '';
     const note = beat && {kind:beat.kind, on:beat.on, second:beat.second, people:beat.people};
@@ -411,6 +431,7 @@ export function createCamera({camera, lens, canvas, fit}) {
         const next = {pos, target, fov:30, aperture:0, focus:pos.distanceTo(target), kind:'bag', subject:target.clone(), front:toward, keep:cast};
         done(next);
         light(loaded, next.subject, toward, new T.Vector3(1, 0, 0), .4);
+        clearOfBacks(loaded, next, cast);
         cut(loaded, next);
         return;
       }
@@ -428,6 +449,7 @@ export function createCamera({camera, lens, canvas, fit}) {
           focus:next.pos.distanceTo(next.target), front:flat(next.pos.clone().sub(next.target))});
       }
       done(next);
+      if (spec.choosing) clearOfBacks(loaded, next, cast);
       show(loaded, next);
       return;
     }
@@ -449,6 +471,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       const root = loaded.actors[whom].root, turn = next.yaw - root.rotation.y;
       root.rotation.y += Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(turn), Math.cos(turn))));
       done(next);
+      if (next.noProps && loaded.props) loaded.props.group.visible = false;
       if (spec.choosing) asked = next;
       show(loaded, next);
       return;

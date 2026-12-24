@@ -129,10 +129,16 @@ export function skyVolume(renderer, map, rooms = []) {
     skyGrid: { value: target.texture },
     skyMin: { value: boxes.map(b => new THREE.Vector4(...b.min, b.row)) },
     skySize: { value: boxes.map(b => new THREE.Vector4(...b.max.map((v, k) => v - b.min[k]), b.curve)) },
-    skyRes: { value: boxes.map(b => new THREE.Vector3(...b.res)) }
+    skyRes: { value: boxes.map(b => new THREE.Vector3(...b.res)) },
+    // 0 for the world, 1 for people (lamp-grid.js says why).
+    lampWrap: { value: 0 }
   }
   const rooms_ = rooms.map((r, i) => `if (abs(q.x - ${r.x.toFixed(3)}) < ${(r.w / 2 - .08).toFixed(3)} && abs(q.z - ${r.z.toFixed(3)}) < ${(r.d / 2 - .08).toFixed(3)} && q.y < ${r.h.toFixed(3)}) room = ${i + 1};`).join('\n')
   const header = `
+    #ifndef LAMP_WRAP
+      #define LAMP_WRAP
+      uniform float lampWrap;
+    #endif
     uniform highp sampler3D skyGrid;
     uniform vec4 skyMin[${count}], skySize[${count}];
     uniform vec3 skyRes[${count}];
@@ -155,13 +161,14 @@ export function skyVolume(renderer, map, rooms = []) {
   // Goes where `spot` (the pixel's world position) is already known, before <lights_fragment_maps>.
   const code = `
     #if defined( RE_IndirectDiffuse )
-      irradiance += skyIrradiance(spot, transformNormalByInverseViewMatrix(geometryNormal, viewMatrix));
+      // A person's sides take half of what the ground at his feet takes.
+      irradiance += skyIrradiance(spot, normalize(mix(transformNormalByInverseViewMatrix(geometryNormal, viewMatrix), vec3(0., 1., 0.), .5 * lampWrap)));
     #endif
   `
   const done = new WeakSet()
   // For maps that do not patch their own materials (Cape): every lit material under root takes the
   // sky, and the lamp grid too if one is given.
-  function light(root, grid = null) {
+  function light(root, grid = null, person = false) {
     root.traverse(node => {
       for (const material of [/** @type {any} */ (node).material].flat()) {
         // Lambert and Phong too: much of Cape's scenery is painted with them.
@@ -170,7 +177,7 @@ export function skyVolume(renderer, map, rooms = []) {
         const before = material.onBeforeCompile, key = material.customProgramCacheKey()
         material.onBeforeCompile = (shader, gl) => {
           before.call(material, shader, gl)
-          Object.assign(shader.uniforms, uniforms, grid?.uniforms)
+          Object.assign(shader.uniforms, uniforms, grid?.uniforms, { lampWrap: { value: person ? 1 : 0 } })
           shader.fragmentShader = header + (grid?.header ?? '') + shader.fragmentShader.replace('#include <lights_fragment_maps>', `{
             vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
             ${code}

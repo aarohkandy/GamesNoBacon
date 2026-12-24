@@ -10,7 +10,7 @@ import { litter } from './litter.js'
 // A field left out keeps today's value. fog: [colour, near, far]. sky: [zenith, horizon]. key: [colour,
 // intensity, position]. exposure (times today's). rain: 0..1.6. lampTint (avenue lamps). lampLevel.
 // fires: [brazier, north car, west car] lit or not.
-export const row = { fog: [0x0d1a1e, 14, 100], sky: [0x060e12, 0x0d1a1e], key: [0x7fa0a8, .3], lampLevel: .6, rain: 1.6, fires: /** @type {(boolean|string)[]} */ ([true, true, true]) }
+export const row = { fog: [0x0a2a2c, 14, 100], sky: [0x060e12, 0x0d1a1e], key: [0x5fc0b0, .6], lampLevel: .6, rain: 1.6, fires: /** @type {(boolean|string)[]} */ ([true, true, true]) }
 
 // Where the dial was (skyline-station.js) and where it hangs now: low, leaning out over the court.
 const SEAT = { x: 0, y: 21.11, z: -38.57, r: 3.774 }

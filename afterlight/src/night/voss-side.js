@@ -6,7 +6,7 @@ import * as T from 'three';
 import { mountAct } from '../film/hold.js';
 import { createHand } from '../film/hand.js';
 import * as things from './desk-things.js';
-import { room, held } from './desk-room.js';
+import { inRoom, held } from './desk-room.js';
 import { LINES } from './lines.js';
 
 const {V, DESK} = things;
@@ -116,6 +116,17 @@ async function gateRoom(ctx) {
   const set = await ctx.direct('memory', ['oda', 'ines']);
   const {view, cam, at} = eyes(ctx);
   const oda = set.actors.oda, own = things.bag();
+  // the memory is the story's too: hand it back as it was, however this ends
+  const leave = () => {
+    if (oda) oda.staged = null;
+    if (set.actors.ines) set.actors.ines.root.visible = true;
+    set.data.hold?.(null);
+    set.data.home?.(0);
+    set.data.water?.(0);
+    set.lamp = null;
+    own.dispose();
+  };
+  ctx.listen(ctx.signal, 'abort', leave);
   if (set.actors.ines) set.actors.ines.root.visible = false; // you are her
   const [voss] = await hands(ctx, set, ['ines']);
 
@@ -128,7 +139,6 @@ async function gateRoom(ctx) {
       oda.person.feel(face.name, face.weight, .9);
       for (const side of ['right', 'left']) oda.person.reach(side, face[side], 1);
     }, clear() {}};
-    ctx.listen(ctx.signal, 'abort', () => { oda.staged = null; });
   }
   const look = point => { set.looks.oda = point; };
   const window_ = V(2.9, 2.3, -4.7);
@@ -228,11 +238,7 @@ async function gateRoom(ctx) {
   cam([.06, 2.02, -2.34], [.04, 1.52, -1.94], 36, 1.2);
   await ctx.wait(1.2);
   await sign(ctx, {form, hand:voss, view, nibPen:pen, shake:1});
-  if (oda) oda.staged = null;
-  set.data.hold?.(null);
-  set.data.home?.(0);
-  set.data.water?.(0);
-  own.dispose();
+  leave();
 }
 
 // ---------------------------------------------------------------- two hands and a form
@@ -241,6 +247,7 @@ async function onBlack(ctx) {
   const set = await ctx.direct('office', []);
   const {view, cam} = eyes(ctx);
   const own = things.bag();
+  ctx.listen(ctx.signal, 'abort', () => own.dispose());
   const [voss, oda] = await hands(ctx, set, ['ines', 'oda']);
   const centre = V(40, 1.4, 0);
   const night = new T.Mesh(own(new T.SphereGeometry(2.4, 24, 16)), own(new T.MeshBasicMaterial({color:0x010203, side:T.BackSide, fog:false, toneMapped:false})));
@@ -272,11 +279,10 @@ async function onBlack(ctx) {
 
 // ---------------------------------------------------------------- back across the desk
 
-async function backAtTheDesk(ctx) {
-  const at = await room(ctx);
+const backAtTheDesk = inRoom(async (ctx, at) => {
   const {voss, add, cam, say} = at;
   const own = things.bag();
-  ctx.listen(ctx.signal, 'abort', () => own.dispose());
+  at.onEnd(() => own.dispose());
   const flags = ctx.state.flags;
   let photo = null;
   if (flags.photo) {
@@ -317,7 +323,7 @@ async function backAtTheDesk(ctx) {
     voss.look(at.eye);
   }
   await ctx.wait(1.2);
-}
+});
 
 async function run(ctx) {
   if (ctx.state.flags.light === 'played') await gateRoom(ctx);

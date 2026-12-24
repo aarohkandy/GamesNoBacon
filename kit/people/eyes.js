@@ -92,7 +92,10 @@ class Part {
   vertex(s, offset, colour, extra) {
     const p = offset ? s.p.clone().add(offset) : s.p
     this.p.push(p.x, p.y, p.z); this.c.push(colour.r, colour.g, colour.b); this.from.push(s.from)
-    for (let m = 0; m < this.d.length; m++) this.d[m].push(s.d[m].x, s.d[m].y, s.d[m].z)
+    for (let m = 0; m < this.d.length; m++) {
+      const e = extra?.[m]
+      this.d[m].push(s.d[m].x + (e?.x ?? 0), s.d[m].y + (e?.y ?? 0), s.d[m].z + (e?.z ?? 0))
+    }
     return this.from.length - 1
   }
   quad(a, b, c, d) { this.i.push(a, b, d, b, c, d) }
@@ -218,10 +221,10 @@ function eyeGeometry() {
   return g
 }
 
-function eyeMaterial(colour) {
+function eyeMaterial(colour, dim = .8) {
   const { irisTex, sclera } = textures()
   const u = {
-    eIris: { value: irisTex }, eSclera: { value: sclera }, eColour: { value: new THREE.Color(colour) },
+    eIris: { value: irisTex }, eSclera: { value: sclera }, eColour: { value: new THREE.Color(colour) }, eDim: { value: dim },
     ePupil: { value: .36 }, eUp: { value: new V(.0034, 0, -28) }, eLo: { value: new V(-.0044, 0, 22) }, eWet: { value: 0 },
   }
   const m = new THREE.MeshPhysicalMaterial({ roughness: .045, metalness: 0, specularIntensity: 1, ior: 1.376 })
@@ -233,7 +236,7 @@ function eyeMaterial(colour) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\neP = position; eCam = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */`#include <common>
-        uniform sampler2D eIris; uniform sampler2D eSclera; uniform vec3 eColour; uniform float ePupil; uniform vec3 eUp; uniform vec3 eLo; uniform float eWet;
+        uniform sampler2D eIris; uniform sampler2D eSclera; uniform vec3 eColour; uniform float ePupil; uniform vec3 eUp; uniform vec3 eLo; uniform float eWet; uniform float eDim;
         varying vec3 eP; varying vec3 eCam;
         float eOpen = 1.0, eCornea = 0.0, eUnderUp = 1.0;`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
@@ -256,7 +259,7 @@ function eyeMaterial(colour) {
             vec3 warm = mix( eColour, vec3( 0.2, 0.11, 0.035 ), 0.45 ) * ( 0.4 + 1.5 * t.r );
             vec3 iris = mix( base, warm, t.g * 0.8 ) * ( 1.0 - 0.6 * t.b );
             // light gathered by the cornea pools on the lower half of the iris
-            iris *= 1.45 + 0.7 * clamp( -hit.y / ${LIMBUS.toFixed(5)}, -0.5, 1.0 );
+            iris *= 1.15 + 0.55 * clamp( -hit.y / ${LIMBUS.toFixed(5)}, -0.5, 1.0 );
             iris *= 1.0 - 0.82 * smoothstep( 0.7, 1.0, r );                       // limbal ring
             iris *= 1.0 - 0.35 * ( 1.0 - smoothstep( 0.0, 0.12, pr ) );           // pupil ruff
             float pupil = 1.0 - smoothstep( ePupil - 0.025, ePupil + 0.025, r );
@@ -268,13 +271,13 @@ function eyeMaterial(colour) {
           float du = ( eUp.x + eUp.y * x + eUp.z * x * x ) - eP.y;
           float dl = eP.y - ( eLo.x + eLo.y * x + eLo.z * x * x );
           eUnderUp = smoothstep( -0.0002, 0.0042, du );
-          eOpen = ( 0.34 + 0.66 * eUnderUp ) * ( 0.55 + 0.45 * smoothstep( -0.0002, 0.0016, dl ) );
+          eOpen = ( 0.62 + 0.38 * eUnderUp ) * ( 0.55 + 0.45 * smoothstep( -0.0002, 0.0016, dl ) );
           // corners sit deeper in the socket
           eOpen *= 1.0 - 0.2 * smoothstep( 0.006, 0.0135, abs( x ) );
-          diffuseColor.rgb = col * eOpen;
+          diffuseColor.rgb = col * eOpen * eDim;
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix( 0.2, 0.085, eCornea ) * ( 1.0 - 0.3 * eWet );`)
+        roughnessFactor = mix( 0.2, 0.27, eCornea ) * ( 1.0 - 0.3 * eWet );`)
       // reflections are blocked by the lids: only what the opening can see is mirrored
       .replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
         float eBlock = smoothstep( 0.02, 0.6, eUnderUp );
@@ -288,17 +291,18 @@ function eyeMaterial(colour) {
 }
 
 // ---------------------------------------------------------------- the head's own shader, a little more
-function patchHead(material) {
+function patchHead(material, grey = 0) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey.bind(material)
   const { mask } = textures()
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     shader.uniforms.fMask = { value: mask }
+    shader.uniforms.fBrow = { value: .2 + .55 * grey }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aDeep;\nvarying float vDeep;\nattribute float aLid;\nvarying float vLid;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = aDeep;\nvLid = aLid;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D fMask;\nvarying float vDeep;\nvarying float vLid;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D fMask;\nuniform float fBrow;\nvarying float vDeep;\nvarying float vLid;')
       .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         vec3 fm = texture2D( fMask, vMapUv ).rgb;
         if ( fm.r > 0.0 ) {
@@ -307,7 +311,7 @@ function patchHead(material) {
         }
         if ( fm.g > 0.0 ) {
           vec3 skin = texture2D( map, vMapUv + vec2( 0.0, -0.019 ) ).rgb;
-          diffuseColor.rgb = mix( diffuseColor.rgb, max( diffuseColor.rgb, skin * 0.9 ), fm.g * 0.2 );
+          diffuseColor.rgb = mix( diffuseColor.rgb, max( diffuseColor.rgb, skin * 0.9 ), fm.g * fBrow );
         }
         // the upper lid: the head paints it on a sliver of texture that a shut eye stretches into streaks, so it takes
         // plain skin instead, with its fold and the dark line the lashes grow from
@@ -335,15 +339,18 @@ function patchHead(material) {
 }
 
 // ---------------------------------------------------------------- lashes and brows
-function strand(part, root, dirs, length, width, colour, across) {
+// flip: per blink shape, how far this hair turns over as its lid closes (0 none, 1 fully)
+function strand(part, root, dirs, length, width, colour, across, flip) {
   const pts = [new V()]
   const seg = dirs.length
   for (let k = 0; k < seg; k++) pts.push(pts[k].clone().addScaledVector(dirs[k], length / seg))
   let prev = null
   for (let k = 0; k <= seg; k++) {
     const w = width * (1 - .88 * (k / seg) ** 1.5)
-    const a = part.vertex(root, pts[k].clone().addScaledVector(across, -w / 2), colour)
-    const b = part.vertex(root, pts[k].clone().addScaledVector(across, w / 2), colour)
+    // a lash curls up on an open eye and sweeps down over the lower lid on a shut one
+    const extra = flip?.map(f => f ? new V(0, -1.8 * f * pts[k].y, 0) : undefined)
+    const a = part.vertex(root, pts[k].clone().addScaledVector(across, -w / 2), colour, extra)
+    const b = part.vertex(root, pts[k].clone().addScaledVector(across, w / 2), colour, extra)
     if (prev) part.quad(prev[0], prev[1], b, a)
     prev = [a, b]
   }
@@ -352,9 +359,10 @@ function strand(part, root, dirs, length, width, colour, across) {
 function lashes(part, H, side, centre, spec, colour) {
   const male = spec.sex === 'm', age = spec.age ?? 30
   const thin = age > 60 ? .7 : 1
+  const blinkAt = new Set(Object.entries(H.mesh.morphTargetDictionary ?? {}).filter(([n]) => /eyeBlink/i.test(n)).map(e => e[1]))
   for (const [inner, outer, upper] of [[LID_UP, OUT_UP, true], [LID_LO, OUT_LO, false]]) {
     const a = curve(H, inner, side), b = curve(H, outer, side)
-    const count = Math.round((upper ? (male ? 105 : 155) : (male ? 44 : 62)) * thin)
+    const count = Math.round((upper ? (male ? 150 : 200) : (male ? 48 : 68)) * thin)
     for (let i = 0; i < count; i++) {
       const t = .07 + .9 * (i + .5 + jit(.8)) / count
       const root = mixSample(along(a, t), along(b, t), (upper ? .22 : .16) + rand() * .12)
@@ -365,9 +373,10 @@ function lashes(part, H, side, centre, spec, colour) {
       const d1 = out.clone().addScaledVector(up, upper ? .3 : .55).add(sideways).normalize()
       const d2 = out.clone().addScaledVector(up, upper ? .95 : .8).add(sideways).normalize()
       const taper = .55 + .45 * Math.sin(Math.PI * clamp(t * .85 + .12, 0, 1))
-      const length = (upper ? (male ? .0062 : .0080) : (male ? .0032 : .0046)) * taper * (.75 + rand() * .45)
+      const length = (upper ? (male ? .0072 : .0090) : (male ? .0036 : .0050)) * taper * (.75 + rand() * .45)
       const across = new V().crossVectors(d1, up).normalize()
-      strand(part, root, [d0, d1, d2], length, (upper ? .000115 : .000085) * (.55 + rand() * .9), colour, across)
+      const flip = upper ? root.d.map((d, m) => blinkAt.has(m) ? clamp(-d.y / .004, 0, 1) : 0) : undefined
+      strand(part, root, [d0, d1, d2], length, (upper ? .00027 : .00018) * (.55 + rand() * .9), colour, across, flip)
     }
   }
 }
@@ -385,17 +394,17 @@ function browPicture(male, old) {
   for (let i = 0; i < count; i++) {
     const t = rand() ** .95, s = rand() + rand() - 1
     const taper = smoothstep(t, -.02, .3) * (1 - .65 * smoothstep(t, .62, 1))
-    const x = t * W * .94 + W * .02 + (t < .2 ? jit(14) : 0), y = Hh / 2 - s * Hh * .34 * Math.max(.25, taper)
+    const x = t * W * .94 + W * .02 + (t < .2 ? jit(14) : 0), y = Hh / 2 - s * Hh * .34 * Math.max(.42, taper)
     // inner hairs stand up, the body sweeps out, top hairs tip down and bottom hairs tip up to meet
     const rise = (t < .16 ? 1.5 - t * 5 : t < .65 ? .38 - s * .7 : -.25 - s * .3) + jit(old ? .7 : .28)
     const angle = Math.atan(rise), after = angle * .6
     const length = (male ? .0068 : .0056) / .62 * px * (.5 + rand() * .75) * (old && rand() < .08 ? 1.8 : 1) * lerp(.55, 1, smoothstep(t, 0, .22))
     const mx = x + Math.cos(angle) * length * .55, my = y - Math.sin(angle) * length * .55
     const tx = mx + Math.cos(after) * length * .45, ty = my - Math.sin(after) * length * .45
-    const w = (male ? 2.3 : 1.9) * (.75 + rand() * .55), nx = Math.sin(angle) * w, ny = Math.cos(angle) * w
+    const w = (male ? 2.3 : 1.9) * (old ? 1.2 : 1) * (.75 + rand() * .55), nx = Math.sin(angle) * w, ny = Math.cos(angle) * w
     // every hair its own shade, or the brow is a smear of one grey
     const shade = old && rand() < .3 ? 255 : 120 + rand() * 120 | 0
-    g.fillStyle = `rgba(${shade},${shade},${shade},${(.38 + rand() * .5) * lerp(.55, 1, taper) * (old ? .6 : .86)})`
+    g.fillStyle = `rgba(${shade},${shade},${shade},${(.38 + rand() * .5) * lerp(.55, 1, taper) * (1 - .65 * smoothstep(t, .66, 1)) * (old ? .85 : .86)})`
     g.beginPath()
     g.moveTo(x - nx, y - ny); g.quadraticCurveTo(mx - nx * .7, my - ny * .7, tx, ty); g.quadraticCurveTo(mx + nx * .7, my + ny * .7, x + nx, y + ny)
     g.fill()
@@ -428,6 +437,7 @@ function brows(H, spec, colour) {
     }
   }
   const material = new THREE.MeshStandardMaterial({ color: colour.clone().multiplyScalar(1.3), map: browPicture(male, (spec.age ?? 30) > 60), transparent: true, depthWrite: false, roughness: .6, side: THREE.DoubleSide })
+  material.forceSinglePass = true   // thin cards: no second draw for their backs
   const head = { value: H.mesh.material.map }
   material.onBeforeCompile = s => {
     s.uniforms.bHead = head
@@ -452,19 +462,19 @@ function brows(H, spec, colour) {
 
 // ---------------------------------------------------------------- the wet margin and the tear duct
 function lidWet(part, H, side, centre) {
-  const red = new THREE.Color(.15, .058, .05), pale = new THREE.Color(.27, .15, .13), tmp = new THREE.Color()
+  const red = new THREE.Color(.3, .14, .12), pale = new THREE.Color(.36, .21, .18), tmp = new THREE.Color()
   // both lid edges have thickness: a shelf from the front of the margin down onto the eyeball, so nothing
   // behind the lids ever shows
   for (const [inner, outer, lower] of [[LID_UP, OUT_UP, false], [LID_LO, OUT_LO, true]]) {
     const a = curve(H, inner, side), b = curve(H, outer, side)
     const rows = [0, 1, 2].map(j => Array.from({ length: 33 }, (_, i) => {
-      const t = i / 32, q = mixSample(along(a, t), along(b, t), j === 2 ? .12 : 0)
+      const t = i / 32, q = mixSample(along(a, t), along(b, t), j === 2 ? .18 : 0)
       const from = q.p.clone().sub(centre)
       const on = from.clone().setLength(R_EYE + .00012)
       const offset = j === 0 ? on.sub(from) : j === 1 ? from.clone().multiplyScalar(-.012) : new V()
       return [q, offset]
     }))
-    part.sheet(rows, (i, j) => tmp.copy(red).lerp(pale, lower ? j : j * .35).multiplyScalar(.45 + .55 * smoothstep(Math.min(i, 1 - i), 0, .22)).clone())
+    part.sheet(rows, (i, j) => tmp.copy(red).lerp(pale, lower ? .3 + .7 * j : .15 + .45 * j).multiplyScalar(.6 + .4 * smoothstep(Math.min(i, 1 - i), 0, .22)).clone())
   }
   // flesh in the inner corner, low and matte
   const corner = sample(H, side > 0 ? LID_UP[0][0] : 1 - LID_UP[0][0], LID_UP[0][1])
@@ -600,7 +610,7 @@ export function fitFace(scene, spec, lod = 'hero') {
   const deep = Float32Array.from(H.pos, (p, i) => p.distanceTo(lip) > .07 ? 1 : TONGUE(H.uv[i]) ? 1.3 : MOUTH_BAG(H.uv[i]) ? .16 + .6 * (1 - smoothstep(lip.z - p.z, .01, .045)) : 1)
   head.geometry.setAttribute('aDeep', new THREE.BufferAttribute(deep, 1))
   head.geometry.setAttribute('aLid', new THREE.BufferAttribute(lidWeights(H, head, eyes), 1))
-  patchHead(head.material)
+  patchHead(head.material, spec.grey ?? 0)
 
   // the old lash cards
   for (const m of meshes) {
@@ -622,7 +632,7 @@ export function fitFace(scene, spec, lod = 'hero') {
     lidWet(wet, H, e.side, e.centre)
     tears(H, e.side, e.centre)
 
-    const ball = new THREE.Mesh(eyeGeometry(), eyeMaterial(spec.eyes ?? '#6b4a2e'))
+    const ball = new THREE.Mesh(eyeGeometry(), eyeMaterial(spec.eyes ?? '#6b4a2e', spec.eyeDim ?? ((spec.age ?? 30) > 60 ? .65 : .9)))
     ball.name = e.side > 0 ? 'eyeL' : 'eyeR'
     ball.applyMatrix4(e.bone.matrixWorld.clone().invert().multiply(new THREE.Matrix4().makeTranslation(e.centre.x, e.centre.y, e.centre.z)))
     ball.receiveShadow = true
@@ -637,12 +647,12 @@ export function fitFace(scene, spec, lod = 'hero') {
     e.bone.add(ball)
   }
   brows(H, spec, hair)
-  const hairMesh = hairs.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide }), 'lashes')
+  const hairMesh = hairs.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: THREE.DoubleSide, transparent: true, opacity: .66, depthWrite: false, forceSinglePass: true }), 'lashes')
   hairMesh.material.onBeforeCompile = s => {
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.25; reflectedLight.indirectSpecular *= 0.15;')
   }
   hairMesh.material.customProgramCacheKey = () => 'kit-facehair'
-  const wetMesh = wet.mesh(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .12, specularIntensity: .8, side: THREE.DoubleSide }), 'lidwet')
+  const wetMesh = wet.mesh(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .07, specularIntensity: 1, side: THREE.DoubleSide }), 'lidwet')
   wetMesh.receiveShadow = true
 }
 
@@ -666,7 +676,7 @@ export function liveFace(model) {
   })
   for (const ball of eyes) {
     const data = ball.userData
-    ball.material = eyeMaterial(ball.material.eye.eColour.value)
+    ball.material = eyeMaterial(ball.material.eye.eColour.value, ball.material.eye.eDim.value)
     const u = ball.material.eye
     uniforms.push(u)
     const rest = new THREE.Quaternion().fromArray(data.rest), frame = ball.quaternion.clone()

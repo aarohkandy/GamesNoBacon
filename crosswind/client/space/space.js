@@ -332,7 +332,10 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     o = {...o, delay: (o.delay ?? 0) + Math.random() * .045};   // no two feet keep a metronome
     const rest = o.own ? {pan: o.pan ?? between(-.08, .08), wall: 0, reverb: .8} : {};
     if (o.wet && name !== 'step_water') play('step_water', {...o, ...rest, gain: level * o.wet * .6});
-    return play(name, {...o, ...rest, gain: level});
+    // There is no snow take: gravel pressed down slow and dull, its crust a moment later.
+    const snow = surface === 'snow' ? {rate: .74, lp: 3600} : {};
+    if (surface === 'snow') play(name, {...o, ...rest, gain: level * .45, rate: .52, lp: 1500, delay: o.delay + .035});
+    return play(name, {...o, ...rest, ...snow, gain: level});
   }
 
   /**

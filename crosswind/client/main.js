@@ -189,7 +189,7 @@ function startDeath(at, body, by, away) {
   const yaw = by?.x != null ? bearingTo(body, by) : by?.bearing ?? body.yaw
   const chest = by?.x != null ? (by.y ?? 1.45) - .25 : null
   // Low on the road if he can still be seen from there, else propped high enough to see him.
-  const low = chest == null ? .68 : [.68, 1.05, 1.38].find(h => visible(body.x, body.z, by.x, by.z, body.y + h, chest)) ?? .68
+  const low = chest == null ? .34 : [.34, .68, 1.05, 1.38].find(h => visible(body.x, body.z, by.x, by.z, body.y + h, chest)) ?? .68
   const rest = chest == null ? -.08 :
     Math.max(-.14, Math.min(.2, Math.atan2(chest - body.y - low, Math.hypot(by.x - body.x, by.z - body.z)))) - .05
   return {
@@ -204,7 +204,7 @@ function deathView(t) {
   const pose = fallPose(t, { height, low, side, turn, rest, pitch: body.pitch })
   return {
     ...body, y: body.y - height + pose.eye, yaw: body.yaw + pose.yaw, pitch: pose.pitch, roll: pose.roll,
-    zoom: pose.zoom, fall: Math.min(1, t / 360), vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
+    zoom: pose.zoom, fall: Math.min(1, t / 360), fallen: t, vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
   }
 }
 // The sounds of going down, each once, on the frame it happens.
@@ -503,6 +503,7 @@ function frame(now) {
     audio.play('wireKey', key)
   }
   hitfx.update(view.yaw)
+  hitfx.health(player.alive && game.phase === 'live' ? player.hp : 100)
   dying(now)
   if (marked !== game) {
     marked = game
@@ -526,6 +527,7 @@ function frame(now) {
   audio.update({
     ...renderer.weather, surface: inChange(state, view, 'flood') ? 'puddle' : surfaceAt(mapId,view.x,view.z), tram: state.tram, tramPan: tramSound?.pan, tramDist: tramSound?.distance, phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
     ear: view, last: allies.length > 1 && allies.filter(p => p.alive).length === 1,
+    hp: player.alive && state.phase === 'live' ? player.hp : 100,
     alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)

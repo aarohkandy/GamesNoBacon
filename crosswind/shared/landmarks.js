@@ -33,7 +33,7 @@ export const knownLandmark = id => KNOWN.has(id)
 // takes when the first cannot see it. Bots keep their own. The map's owner tunes these.
 export const LOOKS = Object.freeze({
   searchlight: { a: [0, .05] },
-  'tram-9': { b: [1.44, .09, 3] },
+  'tram-9': { b: [1.48, .09, 3] },
   balloon: { a: [-.04, .09] },
   flares: { b: [2.85, .09, 3] },
   'boat-hung': { a: [0, .09] },

@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createAthlete } from './avatars.js'
 import { ember, gathered } from './flash.js'
 import { TIERS, idleHand } from './light-events.js'
+import { cup, restTurn } from './hand-pose.js'
+import { createGlow, createMote, skin as fleshSkin, coat, cloth as coatCloth } from './hand-skin.js'
 
 // Operators carry nothing: the light is in their hands.
 export const createTagger = () => new THREE.Group()
@@ -22,49 +24,6 @@ const SPREAD = [.13, .02, -.09, -.22]
 
 // Camera space (x right, y up, -z ahead) <-> the model, which faces +Z.
 const model = v => V(-v.x, v.y, -v.z)
-
-// Flesh lit from inside, like a torch held in a closed hand. The bake (scripts/hands-bake.py) gives, per
-// texel, how thin the flesh is (r) and where bone and vein stand in the way (b). Light loses green and blue
-// first: thin webs and fingertips come through orange, thick meat a deep red, bone nearly nothing.
-function translucent(material, glow) {
-  material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, glow)
-    shader.fragmentShader = `uniform vec3 glowAt[2];
-      uniform float glowK[2];
-    ` +
-      shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      {
-        float thin = .5, bone = 0.;
-        #ifdef USE_ROUGHNESSMAP
-          vec3 inner = texture2D(roughnessMap, vRoughnessMapUv).rgb;
-          thin = inner.r; bone = inner.b;
-        #endif
-        float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
-        // creases, veins and freckles stay printed on the glow
-        vec3 print = clamp(diffuseColor.rgb / vec3(.32, .17, .12), 0., 1.5);
-        float grain = mix(1., print.g * print.g, .75);
-        float held = 0.;
-        for (int i = 0; i < 2; i++) {
-          float d = length(-vViewPosition - glowAt[i]);
-          // how much flesh the light had to cross to reach this point, and leave toward the eye
-          float depth = max(0., d - .016) * 74. + (1. - thin) * 2.2 + bone * 1.9 - edge * edge * 1.3;
-          // blood is not spread evenly: cloudy patches in the thick of it
-          depth += (.5 - sin(vRoughnessMapUv.x * 310. + sin(vRoughnessMapUv.y * 170.) * 2.) * sin(vRoughnessMapUv.y * 260. + sin(vRoughnessMapUv.x * 130.) * 2.) * .5) * .5 - .25;
-          // Amber through the flesh; only where skin is thinnest does it come out red.
-          float through = exp(-max(depth, .28) * 1.9);
-          vec3 hue = mix(vec3(1., .5, .16), vec3(1., .16, .04), smoothstep(.6, .92, thin));
-          totalEmissiveRadiance += glowK[i] * grain * through * hue * .5;
-          // a small hot core, amber-white, where the flesh lies closest to the light
-          float core = smoothstep(.028, .006, d) * (1. - .8 * bone) * mix(.5, 1., thin);
-          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(.62, .38, .14);
-          held = max(held, glowK[i] * exp(-d * d / .007));
-        }
-        // What is lit from inside stops reading as lit from outside.
-        diffuseColor.rgb *= 1. - .3 * min(1., held);
-      }`)
-  }
-  material.customProgramCacheKey = () => 'bare-hand'
-}
 
 // The skin and canvas pictures, baked beside the GLB.
 async function dressings() {
@@ -178,24 +137,26 @@ function target(hand, sign, narrow, camera, raised) {
   // at rest: low, half closed, half turned. They come up only to do something.
   const tracked = hand.at || hand.landmarks?.length === 21
   const sway = Math.sin(clamp(hand.aim?.yaw || 0, -.75, .75)) * .05
-  if (!hand.present || (!raised && !tracked)) return left ? {
-    wrist: V((x * .28 + sway) * narrow, -.362, -.56), forward: V(-x * .36, .4, -.84), palm: V(-x * .88, -.4, .18),
-    elbow: V(-x * .3, .45, -.84), curls: [.42, .48, .58, .7, .8], splay: .04,
-  } : {
-    wrist: V((x * .255 + sway) * narrow, -.342, -.53), forward: V(-x * .26, .46, -.85), palm: V(-x * .72, -.68, .1),
-    elbow: V(-x * .24, .4, -.88), curls: [.34, .36, .48, .62, .74], splay: .08,
-  }
+  if (!hand.present || (!raised && !tracked)) return cup(sign, narrow, sway)
   const gathering = hand.charge > 0, lm = hand.landmarks?.length === 21 ? hand.landmarks : null
   const open = hand.shield ? 1 : clamp(hand.open ?? 1, 0, 1)
   // an open hand is still a living one: the fingers keep a little curl, more toward the little finger
   const loose = left ? [.16, .12, .2, .3] : [.1, .1, .16, .25]
   const curls = lm ? LANDMARKS.map((pair, i) => Math.max(loose[i] * .6, curlOf(lm, /** @type {[any, any]} */ (pair))))
     : loose.map(rest => lerp(.98, hand.shield ? rest * .4 : rest, open))
+  // the mouse opening a hand slowly is a gift: the palm turns up and offers it
+  const giving = !lm && !hand.shield && !hand.fired && !gathering && open > .02 && open < .98
+  if (giving) for (const i of curls.keys()) curls[i] *= .55
   curls.unshift(curls.reduce((s, v) => s + v, 0) / 4)
+  // a flat palm holds its thumb in, not out like a claw
+  if (hand.shield) curls[0] = .55
+  // and a thumb never points straight at your eye
+  else if (!lm) curls[0] = Math.max(curls[0], .42)
   // A closed fist turns its curled side a little toward you; an open one shows the back and throws from the palm.
   const forward = V(-x * (left ? .28 : .16), .9, -.42).lerp(V(x * .06, .86, -.5), open)
   const palm = V(-x * .72, -.06, .7).lerp(V(-x * (left ? .3 : .12), -.22, -.93), open)
   if (hand.shield) { forward.set(-x * .1, 1, -.06); palm.set(0, 0, -1) }
+  if (giving) { forward.set(-x * .12, .32, -.94); palm.set(-x * .3, .93, .2) }
   if (lm) forward.applyAxisAngle(V(0, 0, 1), -clamp(Math.atan2(lm[0].x - lm[9].x, lm[0].y - lm[9].y), -.9, .9))
   const yaw = clamp(hand.aim?.yaw || 0, -.75, .75), pitch = clamp(hand.aim?.pitch || 0, -.45, .45)
   const reach = hand.joined ? .05 : gathering ? .17 : hand.shield ? .2 : .23
@@ -203,7 +164,7 @@ function target(hand, sign, narrow, camera, raised) {
     wrist: V(x * Math.max(hand.joined ? .04 : .12, reach + x * Math.sin(yaw) * .14) * narrow,
       (hand.shield ? -.185 : gathering ? -.215 : -.28) + Math.sin(pitch) * .07 - (left ? .022 : 0),
       (gathering ? -.5 : hand.shield ? -.5 : -.56) - (left ? .03 : 0)),
-    forward, palm, elbow: V(-x * .36, .74, -.56), curls, splay: hand.shield ? .15 : open * (left ? .3 : .42),
+    forward, palm, elbow: V(-x * .36, .74, -.56), curls, splay: hand.shield ? -.75 : open * (left ? .5 : .62) - .55,
   }
   if (!hand.at || !camera) return pose
   // Camera play: the palm goes where the player's own palm is on screen, as large as it looks.
@@ -211,6 +172,7 @@ function target(hand, sign, narrow, camera, raised) {
   const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .3, 1.2)
   const point = V((hand.at.x * 2 - 1) * tan * camera.aspect * d, (1 - hand.at.y * 2) * tan * d, -d)
   pose.wrist = point.clone().addScaledVector(forward.clone().normalize(), -.065)
+  if (!raised) restTurn(pose, sign, hand)
   return { ...pose, point, follow: true }
 }
 
@@ -232,7 +194,11 @@ export function createViewModel(camera, source) {
   group.name = 'First person'
   group.rotation.y = Math.PI
   camera.add(group)
-  const glow = { glowAt: { value: [V(), V()] }, glowK: { value: [0, 0] } }
+  const glow = createGlow()
+  const mote = createMote()
+  group.add(mote.light)
+  const held = V(), middle = V()
+  let resting = 0
   const made = []
   const hands = ['left', 'right'].map(side => {
     const light = new THREE.PointLight(0xff9038, 0, .8, 2)
@@ -246,6 +212,8 @@ export function createViewModel(camera, source) {
   function dress(scene, maps) {
     scene.updateMatrixWorld(true)
     const skins = new Set()
+    const joint = name => scene.getObjectByName(name).getWorldPosition(V())
+    const joints = Object.fromEntries(['l', 'r'].map(s => [s, { elbow: joint('lowerarm_' + s), wrist: joint('hand_' + s) }]))
     scene.traverse(mesh => {
       if (!mesh.isSkinnedMesh) return
       mesh.frustumCulled = false
@@ -255,11 +223,8 @@ export function createViewModel(camera, source) {
       if (/^skin/.test(material.name)) {
         skins.add(material)
       } else {
-        if (maps) Object.assign(material, { map: maps.cloth, normalMap: maps.clothN })
-        material.color.setRGB(1, 1, 1)
-        material.normalScale.set(1, -1)
-        material.roughness = .66
-        material.metalness = 0
+        coatCloth(material, maps)
+        coat(mesh, joints)
       }
     })
     for (const material of skins) {
@@ -269,7 +234,7 @@ export function createViewModel(camera, source) {
       material.normalScale.set(1, -1)
       material.roughness = maps ? 1 : .5
       material.metalness = 0
-      translucent(material, glow)
+      fleshSkin(material, glow)
     }
     if (maps) made.push(...Object.values(maps))
     for (const hand of hands) hand.arm = articulate(scene, hand.side)
@@ -373,6 +338,8 @@ export function createViewModel(camera, source) {
       }
       // The light is held where the curled fingers close.
       const heart = at.clone().addScaledVector(f, .07).addScaledVector(p, .028)
+      if (i) middle.add(heart).multiplyScalar(.5)
+      else middle.copy(heart)
       // flash.js puts the burst's source here, and says how bright it is this frame
       // on the skin of the palm, so the hand itself cuts it
       ember.palm[i].copy(heart).addScaledVector(p, -.008)
@@ -394,10 +361,22 @@ export function createViewModel(camera, source) {
       else if (!strongest && i) ember.at.copy(heart)
     }
     ember.charge = group.visible ? strongest : 0
+    // The ember is there while both hands have nothing else to do and are near enough to hold one thing.
+    const idle = [light.left, light.right].every(h => !h || (!h.charge && !h.shield && !h.joined && !h.fired)) &&
+      hands.every(h => h.punch < .2) && !light.flinch
+    resting = damp(resting, idle ? 1 : 0, idle ? 4 : 18, step || 1)
+    const gap = hands[0].pose && hands[1].pose ? hands[0].pose.wrist.distanceTo(hands[1].pose.wrist) : 1
+    held.copy(middle)
+    held.y += .012
+    const k = resting * clamp((.37 - gap) / .05, 0, 1)
+    mote.update(held, k, time)
+    glow.emberAt.value.copy(held)
+    glow.emberK.value = k
   }
 
   function dispose() {
     group.removeFromParent()
+    mote.dispose()
     for (const item of made) item.dispose()
     rig?.traverse(mesh => mesh.isSkinnedMesh && mesh.skeleton.dispose())
   }

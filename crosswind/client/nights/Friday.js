@@ -51,7 +51,7 @@ function wetPatch() {
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const r = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1), rim = Math.exp(-(((r - .82) / .08) ** 2))
     const inside = Math.max(0, 1 - r) ** .5 * (r < 1 ? 1 : 0)
-    const dark = .55 * inside * (1 - rim), bright = .2 * rim * (r < 1 ? 1 : 0)
+    const dark = .6 * inside, bright = 0 * rim
     data.set([Math.round(255 * (.1 * (1 - bright) + .95 * bright)), Math.round(255 * (.07 * (1 - bright) + .62 * bright)), Math.round(255 * (.06 * (1 - bright) + .38 * bright)), Math.round(255 * Math.min(1, dark + bright))], (y * size + x) * 4)
   }
   const map = new THREE.DataTexture(data, size, size)
@@ -196,7 +196,8 @@ export function build(ctx) {
   // The tackle that dockers cut away from the launch hangs from every gutter, wet, and drips: rope, chain and weed.
   const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
   lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
-  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 650 + hangs.length * 2)
+  const SPRAY = 28
+  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 650 + hangs.length * 2 + SPRAY * 3)
   drops.frustumCulled = false
   /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean, cx?: number, cz?: number }[]} */
   const falls = Array.from({ length: 650 }, (_, i) => {
@@ -208,9 +209,8 @@ export function build(ctx) {
   falls.push(...dripping)
   group.add(drops)
   const splash = new THREE.MeshBasicMaterial({ map: wetPatch(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
-  const rings = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), splash, 3 + 14 + dripping.length)
+  const rings = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), splash, 3)
   rings.frustumCulled = false
-  const splashes = [...Array.from({ length: 14 }, (_, i) => falls[i * 21]), ...dripping]
   group.add(rings)
 
   // Sixty of the strikers' leaflets on the wind.
@@ -256,6 +256,16 @@ export function build(ctx) {
       dummy.updateMatrix()
       drops.setMatrixAt(i, dummy.matrix)
     }
+    // Spray at knee height where each stream lands: short bright specks thrown out and falling back.
+    let n = falls.length
+    for (const [l, land] of lands.entries()) for (let k = 0; k < SPRAY; k++) {
+      const age = (time * 1.4 + hash(k, 30 + l)) % 1, angle = hash(k, 40 + l) * Math.PI * 2, reach = .2 + age * (.4 + .5 * hash(k, 50 + l))
+      dummy.position.set(land.x + Math.cos(angle) * reach, .04 + (.55 * hash(k, 60 + l) + .2) * Math.sin(Math.PI * age), land.z + Math.sin(angle) * reach)
+      dummy.rotation.set(0, angle, 0)
+      dummy.scale.set(1, .22, 1).multiplyScalar(age > .85 ? 0 : 1)
+      dummy.updateMatrix()
+      drops.setMatrixAt(n++, dummy.matrix)
+    }
     drops.instanceMatrix.needsUpdate = true
     // The dark wet patch where each stream lands, breathing a little, and the rings its drops make.
     for (const [i, land] of lands.entries()) {
@@ -264,14 +274,6 @@ export function build(ctx) {
       dummy.updateMatrix()
       rings.setMatrixAt(i, dummy.matrix)
       rings.setColorAt(i, shade.setScalar(1))
-    }
-    for (const [i, drop] of splashes.entries()) {
-      const age = (time * 1.7 + hash(i, 15)) % 1
-      dummy.position.set(drop.x, .03, drop.z)
-      dummy.scale.setScalar(drop.slow ? .03 + age * .1 : .05 + age * .2)
-      dummy.updateMatrix()
-      rings.setMatrixAt(3 + i, dummy.matrix)
-      rings.setColorAt(3 + i, shade.setScalar(1 - age))
     }
     rings.instanceMatrix.needsUpdate = true
     if (rings.instanceColor) rings.instanceColor.needsUpdate = true

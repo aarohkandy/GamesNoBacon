@@ -9,9 +9,9 @@ export function cup(sign, narrow, sway = 0) {
   const x = -sign, left = sign > 0
   // Not a mirror: the right hand rides a touch higher and nearer, its fingers a shade looser.
   return {
-    wrist: V((x * .112 + sway) * narrow, left ? -.232 : -.22, left ? -.375 : -.362),
+    wrist: V((x * .144 + sway) * narrow, left ? -.242 : -.23, left ? -.375 : -.362),
     // fingers ahead and up, palms facing one another: the thumbs' side is what you see
-    forward: V(-x * (left ? .24 : .18), left ? .46 : .5, -.84), palm: V(-x * .97, left ? .22 : .16, -.12),
+    forward: V(-x * (left ? .26 : .2), left ? .46 : .5, -.84), palm: V(-x * .97, left ? .22 : .16, -.12),
     elbow: V(-x * (left ? .6 : .54), .4, -.7),
     curls: left ? [.62, .27, .33, .39, .46] : [.56, .23, .29, .36, .43], splay: -.75,
   }

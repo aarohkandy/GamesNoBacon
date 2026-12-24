@@ -16,7 +16,7 @@ export const SKIES = {
   },
   'orchid-row': {
     sky: { zenith: 0x03100e, horizon: 0x1d5142, glow: 0x6fbf98, glowDir: dir(-.96, .12, -.25), stars: 0, cloud: .7, scroll: .8 },
-    ring: { at: [-420, 40, -10], radius: 260, tilt: [0, 3.06, 0], edge: 0x8fe0b4, gap: .06, face: .06 },
+    ring: { at: [-400, 70, -90], radius: 300, tilt: [0, 2.92, 0], edge: 0x8fe0b4, gap: .06, face: .06 },
     moon: { colour: 0x9fe0c0, intensity: .55, dir: dir(-.8, .55, .2) }, fog: 0x0c201c, density: .024,
   },
   'needle-lane': {
@@ -48,9 +48,9 @@ export const SKIES = {
     moon: { colour: 0x9aa4ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x10122e, density: .016,
   },
   turbine: {
-    sky: { zenith: 0x0a1112, horizon: 0x1a2420, glow: 0xff6a20, glowDir: dir(0, .42, -1), stars: 0, cloud: .82, scroll: 1.2, land: .6 },
+    sky: { zenith: 0x1c2d31, horizon: 0x6e4f3e, glow: 0xff6a20, glowDir: dir(0, .42, -1), stars: 0, cloud: .82, scroll: 1.2, land: .6 },
     ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
-    moon: { colour: 0x9fc8bc, intensity: .25, dir: dir(.75, .55, -.35) }, fog: 0x0e1210, density: .02,
+    moon: { colour: 0x9fc8bc, intensity: .5, dir: dir(.75, .55, -.35) }, fog: 0x16181a, density: .016,
   },
   'flight-deck': {
     sky: { zenith: 0x050a1a, mid: 0x24406e, horizon: 0x9fb8d8, glow: 0xb8ccff, glowDir: dir(.355, .375, -.857), stars: .8, cloud: 0, scroll: .5, land: 0, sea: 0x6f86ac, disc: 3 },

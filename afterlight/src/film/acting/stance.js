@@ -10,7 +10,8 @@ const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x
 const hash = n => { const x = Math.sin(n * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
 
 export function stance(actor, seed = 0) {
-  const bones = actor.person.bones, bone = name => bones['Bip01 ' + name], root = bones.Bip01;
+  // the pelvis is the one bone the mixer places every frame, so moving it does not add up
+  const bones = actor.person.bones, bone = name => bones['Bip01 ' + name], root = bone('Pelvis');
   if (!root || !bone('Spine1')) return () => {};
   const legs = ['L', 'R'].map(s => ({thigh:bone(s + ' Thigh'), calf:bone(s + ' Calf'), foot:bone(s + ' Foot'),
     at:new T.Vector3(), to:new T.Vector3(), turn:new T.Quaternion()}));
@@ -99,7 +100,10 @@ export function stance(actor, seed = 0) {
         solve(leg_.thigh, leg_.calf, leg_.foot, leg_.to, f);
         keep(leg_.foot, leg_.turn);
       }
-    } else about(bone('Spine1'), f, -weight * .03 + side);
+    } else { // seated or down: the back settles forward and up again, a little to the side
+      about(bone('Spine1'), f, -weight * .06 + side);
+      about(bone('Spine'), r, -(.5 + weight * .5) * .06);
+    }
     if (lean) about(bone('Spine1'), r, -lean);
     if (turnBy) about(bone('Spine1'), UP, turnBy);
     about(bone('Spine2'), UP, weight * .05 + (hash(seed + 6) - .5) * .12);

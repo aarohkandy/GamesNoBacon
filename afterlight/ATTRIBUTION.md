@@ -36,6 +36,6 @@ All from [Poly Haven](https://polyhaven.com), CC0 1.0 (public domain), downloade
   (the far city, rendered from them) are assembled from Poly Haven's modular_urban_apartments_facade and
   modular_factory_facade, CC0 1.0.
 
-The newspaper, posters, lantern tag, gate board and clock dials are drawn by the game's own code. The family photograph (assets/art/family-quay.jpg) is one render of the game's own cast on a quay built for it. The handwriting on private papers is drawn stroke by stroke by src/film/lettering.js; it uses no font.
+The newspaper, posters, lantern tag, gate board and clock dials are drawn by the game's own code. The family photograph (assets/art/family-quay.jpg) is one render made for the game: the woman is the cast's own body; the two children, the quay and the ship are modelled by the render script. The handwriting on private papers is drawn stroke by stroke by src/film/lettering.js; it uses no font.
 
 Mara's hand in the picture is cut from the shared cast (`../kit/people`, Microsoft Rocketbox, MIT).

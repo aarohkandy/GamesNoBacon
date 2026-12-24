@@ -19,6 +19,7 @@ import { createPerson, PEOPLE } from './lamp-set.js'
 import { createMouseSource } from './mouse-light.js'
 import { createSound } from './sound.js'
 import { createSoundscape } from './soundscape.js'
+import { createVoice } from './voice.js'
 import { PLACES } from './places.js'
 import { BEATS } from './intro.js'
 import { idleHand } from './light-events.js'
@@ -38,6 +39,8 @@ let crew = null, sound = null
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const audio = createAudio()
 const soundscape = createSoundscape()
+// The story's human voices. A line with no take is only read, with the radio's squelch for Iri.
+const voice = createVoice({ fallback: (text, who) => sound?.radio(text, who), duck: seconds => sound?.hush(seconds) })
 const motion = new Motion(()=>pulse(true),()=>{
   if(practice.active)practice.cancel()
   else if(game){ui.closeBuy();pause()}
@@ -101,6 +104,8 @@ function settings(s) {
   setReducedFlashes(s.reduceFlashes)
   renderer?.settings(s.quality)
   sound?.setVolume(s.volume)
+  voice.setVolume(s.volume)
+  voice.setMix(s)
   soundscape.setVolume(s.volume)
   audio.setMix(s)
   soundscape.setMix(s)
@@ -130,9 +135,15 @@ async function startStory(opts) {
   let source = null
   try {
     settings(opts)
-    sound ??= soundscape.wrap(createSound())
+    if (!sound) {
+      sound = soundscape.wrap(createSound())
+      // The half beat of silence before both fists takes the voice too.
+      const cut = sound.cut
+      sound.cut = seconds => { voice.stop(); cut(seconds) }
+    }
     sound.setVolume(opts.volume)
     sound.unlock()
+    voice.unlock()
     const { flash } = renderer.world
     await createNightCrew()
     source = opts.camera ? await cameraSource() : createMouseSource()
@@ -235,6 +246,9 @@ async function warmUp(pose) {
   // The people met at the end of a place wear kits the crew does not: build each of them once too.
   const people = Object.values(PEOPLE).map((look, i) => createPerson(scene, look, { x: pose.x + ahead[0] * 8 + (i - 4) * .5 * ahead[1], z: pose.z + ahead[1] * 8 - (i - 4) * .5 * ahead[0] }))
   const draw = () => renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
+  // A few things at a time, so the page never stands still for the seconds the driver needs.
+  await renderer.settle(pose, { all: true, told: part => document.getElementById('arena-load').style.setProperty('--part', part.toFixed(3)) })
+  lap('eachDraw')
   draw()
   lap('firstDraw')
   for (const person of people) person.dispose()
@@ -271,6 +285,7 @@ function pauseStory(paused, note = '') {
   story.paused = paused
   if (!paused) story.source.reset?.()
   sound.setVolume(paused ? 0 : ui.settings.volume)
+  voice.pause(paused)
   ui.storyPause(paused, { camera: story.camera, note })
 }
 
@@ -294,6 +309,7 @@ function endStory(home = true) {
   goalLine('')
   crew.reset()
   renderer.world.flash.reset()
+  voice.stop()
   sound.scene('off')
   audio.setVolume(ui.settings.volume)
   ui.showMenu()
@@ -356,6 +372,8 @@ function storyFrame(dt, now) {
     const answered = BEATS.find(b => b.id === story.ask)
     ui.hush(answered?.line)
     ui.hush(answered?.mouse)
+    voice.cut(answered?.line)
+    voice.cut(answered?.mouse)
     story.ask = ask
   }
   // The ending brings on a whole new set twice, each time behind a black screen: the night waits there until it
@@ -365,7 +383,7 @@ function storyFrame(dt, now) {
   if (arrived) {
     const mine = story
     mine.settling = true
-    ui.paintStory(0, { ...view, dim: 1 })
+    speak(ui.paintStory(0, { ...view, dim: 1 }))
     renderer.settle(view.pose).catch(error => console.warn('Parallax: a set came on before it was ready.', error))
       .finally(() => { mine.settling = false })
     return
@@ -376,8 +394,8 @@ function storyFrame(dt, now) {
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
   soundscape.update(renderer.world.camera, dt, crew, story.run.state, view.light)
-  const line = ui.paintStory(dt, view)
-  if (line) sound.radio(line.text, line.who)
+  voice.listen(view.pose, view.pose.yaw)
+  speak(ui.paintStory(voice.clock(dt), view))
   if (story.run.state.phase === 'intro') hint(ask && (story.camera ? HANDS : HINTS)[ask] || '')
   if (story.camera && view.ghost) hint(CAMERA_HELP[view.ghost] || '')
   if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
@@ -385,6 +403,9 @@ function storyFrame(dt, now) {
   reticle.hidden = story.camera
   if (++story.frames === 2) ui.veil('')
 }
+
+// A subtitle that came up is spoken. Window notices have no speaker and are only read.
+function speak(line) { if (line) voice.play(line.who, line.text) }
 
 // The title is the first street of the night, seen from where the story starts,
 // with your two hands held out. Choosing to play closes one and lights it.
@@ -832,11 +853,18 @@ async function boot() {
     await loading('Lighting the street. This is the longest part.')
     await warmUp(TITLE)
     lap('secondDraw')
+    // Opening the sound takes a tenth of a second: not in the moment somebody presses start.
+    sound ??= soundscape.wrap(createSound())
+    sound.prepare?.()
+    lap('sound')
     console.info('Parallax loaded in ' + (performance.now() / 1000).toFixed(1) + ' s ' + JSON.stringify(loadTimes))
     loadedFine(window)
     for (const id of ['carry', 'carry-mouse']) document.getElementById(id).removeAttribute('disabled')
     publishDiagnostics()
     requestAnimationFrame(frame)
+    // The voices come down behind the title, the saved place's first. Nothing waits for them.
+    const night = loadSave(localStorage)
+    voice.load([night.seenIntro ? null : BEATS, PLACES[night.place]])
     // A place on the other map reloads the page and carries straight on.
     const url = new URL(location.href)
     const carry = url.searchParams.get('carry')

@@ -25,6 +25,7 @@ test('no two people in the market are the same', () => {
     if (f.tone) assert.ok(f.tone in HOODS, f.id);
   }
   const hill = Array.from({length:24}, (_, i) => mixFor(i));
+  assert.ok([...FOLK, ...CHILDREN, ...hill].every(f => f.head !== 'bare'), 'it rains: every head is covered');
   assert.equal(new Set(hill.map(m => m.coat + m.head)).size, hill.length, 'two climbers dressed alike');
 });
 

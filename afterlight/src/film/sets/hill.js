@@ -10,7 +10,7 @@ import { mixFor } from './crowd-plan.js';
 import { createFlight } from './parts/flight.js';
 
 // townsfolk_4 is the watchman's body
-const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_5', 'townsfolk_6', 'striker_1', 'striker_2', 'striker_3', 'striker_4'];
+const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_5', 'townsfolk_6', 'striker_1', 'striker_2', 'striker_3', 'striker_4', 'crew_1', 'crew_2', 'crew_3', 'crew_4'];
 const COUNT = 24;
 // lanes keep clear of the three handrails (x -1.72, .25, 2.22); treads per second, so nobody walks through a neighbour
 const LANES = [
@@ -18,7 +18,7 @@ const LANES = [
   { x: .92, rate: 1, both: false }, { x: 1.6, rate: .44, both: true },
 ];
 const LOW = -1, SPAN = 20; // treads: from just behind the gate to the glare over the landing
-const COLD = new T.Color(0xcfe0ff), FLAME = new T.Color(1, .4, .09);
+const COLD = new T.Color(0xcfe0ff), FLAME = new T.Color(1, .5, .17);
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
 const ease = u => u * u * (3 - 2 * u);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -46,21 +46,21 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
     vertexShader: 'varying vec2 vAt; void main(){ vAt = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec2 vAt; uniform float on; uniform vec3 tone;
       void main(){ float d = length(vAt * vec2(1.15, 1.));
-        float core = exp(-d * d * 7.);
-        gl_FragColor = vec4(tone * (.06 + 3.2 * core) * on, (1. - smoothstep(.2, 1., d)) * (.5 + .5 * core));
+        float core = exp(-d * d * 5.);
+        gl_FragColor = vec4(tone * (.08 + 2.2 * core) * on, (1. - smoothstep(.35, 1., d)) * (.55 + .45 * core));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   })));
   glare.position.set(head[0], head[1] - .25, treadZ(20) - .06);
   hill.add(glare);
-  // the same light in the wet air just behind the sign, for every eye that looks up from below the gate
+  // the same light in the wet air behind the sign, only for an eye low in the street looking up (update())
   const air = new T.Mesh(kit.own(new T.PlaneGeometry(4.6, 2.6)), kit.own(new T.ShaderMaterial({
     name: 'spill', transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { on: haze, tone: { value: COLD.clone() } },
     vertexShader: glare.material.vertexShader,
     fragmentShader: `varying vec2 vAt; uniform float on; uniform vec3 tone;
       void main(){ float d = length(vAt);
-        gl_FragColor = vec4(tone * .11 * on * pow(max(0., 1. - d), 2.), 1.);
+        gl_FragColor = vec4(tone * .2 * on * pow(max(0., 1. - d), 2.), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -86,7 +86,7 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
         if (!m.isMeshStandardMaterial) return m;
         if (made.has(m)) return made.get(m);
         const c = m.clone(), before = m.onBeforeCompile, key = m.customProgramCacheKey;
-        c.color?.multiplyScalar(.42);
+        c.color?.multiplyScalar(.62);
         c.onBeforeCompile = (shader, renderer) => {
           before.call(c, shader, renderer);
           Object.assign(shader.uniforms, { hillLamp: lamp, hillGone: gone, hillBorn: born, hillFar: { value: far } });
@@ -99,7 +99,7 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
               vec3 to = hillLamp.xyz - vHill;
               float d = max(length(to), .001);
               float facing = .2 + .8 * max(dot(inverseTransformDirection(normal, viewMatrix), to / d), 0.);
-              outgoingLight += diffuseColor.rgb * vec3(1., .5, .18) * hillLamp.w * facing / (d * d + .05) * (1. - smoothstep(.55, 1.35, d));
+              outgoingLight += diffuseColor.rgb * vec3(1., .5, .18) * hillLamp.w * facing / (d * d + .05) * (1. - smoothstep(.45, 1.15, d));
               outgoingLight = mix(outgoingLight, hillFar, hillGone);
             }
             #include <opaque_fragment>`);
@@ -117,8 +117,8 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
   const climbers = [];
   for (let i = 0; i < COUNT; i++) {
     const lane = LANES[i % LANES.length], rank = Math.floor(i / LANES.length);
-    const person = api.createPerson(FOLK[(i * 7 + rank) % FOLK.length], { lod: 'far' });
-    const root = person.root, small = i === 9 || i === 18;
+    const person = api.createPerson(FOLK[(i * 5) % FOLK.length], { lod: 'far' });
+    const root = person.root, small = i === 9 || i === 18, wide = .92 + r() * .18;
     root.name = 'climber';
     const size = small ? .7 : .95 + r() * .08;
     const lamp = { value: new T.Vector4() }, gone = { value: 0 }, born = { value: 1 };
@@ -136,7 +136,7 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
     const mix = mixFor(i);
     outfit(kit, person, mix.load === 'roll' && i % 12 !== 1 ? { ...mix, load: 'sack' } : mix, { busy: hand, seed: i });
     dim(person, lamp, gone, born);
-    root.scale.setScalar(size);
+    root.scale.set(size * wide, size, size * wide);
     root.updateMatrixWorld(true);
 
     const bone = name => person.bones['Bip01 ' + name];
@@ -187,7 +187,7 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
   const glowGeometry = kit.own(new T.BufferGeometry());
   glowGeometry.setAttribute('position', glowAt);
   glowGeometry.setAttribute('color', glowTone);
-  const glow = new T.Points(glowGeometry, kit.own(new T.PointsMaterial({ map: soft, size: .8, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
+  const glow = new T.Points(glowGeometry, kit.own(new T.PointsMaterial({ map: soft, size: .55, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
   glow.name = 'glow';
   glow.frustumCulled = false;
   glow.raycast = () => {};
@@ -227,7 +227,14 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
   };
   let lit = 1;
 
-  function update(t) {
+  const look = V();
+  function update(t, camera) {
+    let up = false;
+    if (camera) {
+      camera.getWorldDirection(look);
+      up = look.z > 0;
+      air.visible = camera.position.y < 1 && camera.position.z > -3;
+    }
     for (const who of climbers) {
       const { i, root, lane, legs } = who;
       // each keeps their own time: a little faster, a little slower, never backwards
@@ -273,11 +280,17 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
         q.setFromAxisAngle(across, step.lift * 3);
         leg.end.quaternion.copy(pq.invert().multiply(q.multiply(wq)));
         leg.end.updateMatrixWorld(true);
-        shade.setMatrixAt(i * 2 + s, m.compose(at.set(ankle.x + fwd.x * .05, step.y + .006, ankle.z + fwd.z * .05), quat.identity(), size.set(.34, 1, .42).multiplyScalar(step.lift > .02 ? .5 : 1)));
+        shade.setMatrixAt(i * 2 + s, m.compose(at.set(ankle.x + fwd.x * .05, step.y + .006, ankle.z + fwd.z * .05), quat.identity(), size.set(.34, 1, .42).multiplyScalar(root.visible ? step.lift > .02 ? .5 : 1 : 0)));
       }
 
+      // nobody walks through the lens, or between it and whoever it looks back at
+      const near = camera && (up
+        ? root.position.z > camera.position.z - .5 && Math.abs(root.position.x - camera.position.x) < 1.4
+        : Math.hypot(root.position.x - camera.position.x, root.position.z - camera.position.z) < .55);
+      root.visible = !near;
+
       // gone into the glare at the top; come out of the dark at the foot
-      const gone = smooth(LOW + SPAN - 2.4, LOW + SPAN - .2, b), born = smooth(LOW - .4, LOW + .9, b);
+      const gone = smooth(LOW + SPAN - 4, LOW + SPAN - .3, b), born = near ? 0 : smooth(LOW - .4, LOW + .9, b);
       who.gone.value = gone;
       who.born.value = born;
       const flame = who.bright * (.9 + .1 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 6.7 + i)) * (1 - gone) * born;
@@ -289,11 +302,11 @@ export async function createHill(kit, group, { foot, run, rise, steps, head, aim
       m.compose(at, quat.setFromEuler(euler.set(swing * .5, heading, swing, 'YXZ')), size.copy(one).multiplyScalar(born > .5 && gone < .9 ? 1 : 0));
       cages.setMatrixAt(i, m);
       flames.setMatrixAt(i, m);
-      flames.setColorAt(i, tone.copy(FLAME).multiplyScalar(2.3 * flame * (.25 + .75 * lit)));
+      flames.setColorAt(i, tone.copy(FLAME).multiplyScalar(5 * flame * (.25 + .75 * lit)));
       glowAt.setXYZ(i, at.x, at.y, at.z);
-      tone.copy(FLAME).multiplyScalar(1.5 * flame * (.2 + .8 * lit));
+      tone.copy(FLAME).multiplyScalar(.55 * flame * (.2 + .8 * lit));
       glowTone.setXYZ(i, tone.r, tone.g, tone.b);
-      who.lamp.value.set(at.x, at.y, at.z, 4.5 * flame * (.3 + .7 * lit));
+      who.lamp.value.set(at.x, at.y, at.z, 1.5 * flame * (.3 + .7 * lit));
       const n = Math.round((foot + run / 2 - at.z) / run), above = at.y - treadY(n);
       pools.setMatrixAt(i, m.compose(scratch.set(at.x, treadY(n) + .008, treadZ(n)), quat.identity(), size.set(1.2, 1, run * .95)));
       pools.setColorAt(i, tone.copy(FLAME).multiplyScalar(.22 * flame / (1 + above * above * 1.5)));

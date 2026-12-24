@@ -54,7 +54,7 @@ export function createRing(shared) {
         float pane=step(.22,bay)*step(bay,.8)*step(.3,mHash(vec2(floor(a*520.), floor(out_*.45))));
         float own=.6+.4*mHash(vec2(floor(a/3.14159*90.), floor(out_/8.)));
         float face=max(m.z,0.);
-        vec3 gold=vec3(1.,.55,.18)*own*(.34+face*.3+pane*2.4) + vec3(1.,.82,.5)*front*3.;
+        vec3 gold=vec3(1.,.55,.18)*own*(mix(.34,.6,dawn)+face*.3+pane*mix(2.4,.7,dawn)) + vec3(1.,.82,.5)*front*3.;
         c += gold*on*mix(1.,.65,dawn);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
@@ -64,7 +64,7 @@ export function createRing(shared) {
   body.name = 'Meridian / ring'
   // The air round it: a soft warmth that only the lit segments have.
   const halo = new THREE.Mesh(new THREE.RingGeometry(RING - 62, RING + 45, 180, 6, -.3, Math.PI + .6), new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float dawn, ringLit; varying vec3 p;
       ${ARCH}

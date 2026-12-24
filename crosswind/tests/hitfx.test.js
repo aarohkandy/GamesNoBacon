@@ -40,11 +40,11 @@ test('last one standing is announced once, on the drop to one', () => {
 test('dying is a short heavy drop with a small roll, onto a readable height, turned to the killer', () => {
   const at = ms => fallPose(ms, { height: 1.55, low: .68, side: -1, turn: 1.2, pitch: .1, rest: -.05 })
   assert.deepEqual([at(0).eye, at(0).roll + 0, at(0).yaw + 0, at(0).pitch], [1.55, 0, 0, .1])
-  assert.ok(at(550).eye <= .69, 'down within 550 ms')
+  assert.ok(at(550).eye <= .78, 'down within 550 ms, then settling')
   for (let ms = 0; ms <= 3000; ms += 16) {
     const pose = at(ms)
     assert.ok(Math.abs(pose.roll) <= 20 * Math.PI / 180, 'never over 20 degrees')
     assert.ok(pose.eye >= .6 && pose.eye <= 1.55 && Math.abs(pose.pitch) < .4)
   }
-  assert.deepEqual([at(1500).eye, at(1500).yaw, +at(1500).pitch.toFixed(6), at(1500).zoom], [.68, 1.2, -.05, 1])
+  assert.deepEqual([+at(1500).eye.toFixed(6), at(1500).yaw, +at(1500).pitch.toFixed(6), at(1500).zoom], [.68, 1.2, -.05, 1])
 })

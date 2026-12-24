@@ -6,6 +6,7 @@ import { createLantern } from '../lantern-model.js';
 import { createHand } from './hand.js';
 import { makePaper } from './sets/paper.js';
 import { createThings } from './things.js';
+import { readPaper } from './read.js';
 
 // What is held up to be looked at in each place (moments.js).
 export const PAPERS = {lane:['order', 'tag'], wheelhouse:['photo', 'order']};
@@ -112,8 +113,8 @@ export async function equip(set, {renderer, quality}) {
   }
   if (name === 'wheelhouse') { // and where she keeps them: the photograph by the radio, the order on the chart table
     const photo = set.papers.photo.clone(), order = set.papers.order.clone();
-    photo.position.copy(anchor('radio').p).add(tmp.set(-.1, .06, .2));
-    photo.rotation.set(0, -Math.PI / 2 + .2, .04);
+    photo.position.copy(anchor('table').p).add(tmp.set(-.2, .008, -.06));
+    photo.rotation.set(-Math.PI / 2, 0, -.3);
     order.position.copy(anchor('table').p).add(tmp.set(.04, .006, -.16));
     order.rotation.set(-Math.PI / 2, 0, .35);
     photo.visible = order.visible = true;
@@ -465,13 +466,17 @@ export function createActs({camera, lens, motion}) {
     act.age += dt;
     // a picture of a thing is short: two seconds when it is only shown, then back to whoever speaks
     if (act.auto && act.age > 2) return clearAct();
-    if ((act.paper || act.held && !act.held.clasp) && act.done && act.age - act.done > 1.4) return clearAct();
+    if ((act.paper || act.page || act.held && !act.held.clasp) && act.done && act.age - act.done > 1.4) return clearAct();
     // a picture that is only shown does itself, at the pace of a hand
     if (act.auto) { act.p = Math.min(1, smooth((act.age - .2) / 1.4)); if (act.p === 1 && !act.done) act.done = act.age; }
     act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
     // the answer to a hand on it: all there within a tenth of a second, and as quick to let go
     act.grip += ((act.down ? 1 : 0) - act.grip) * Math.min(1, dt * 22);
     camera.fov = act.fov;
+    if (act.page) {
+      if (set.hand) set.hand.root.visible = false;
+      return act.page.update(act.shown, act.at);
+    }
     const k = act.shown, come = motion() ? smooth(act.age / (act.held ? .45 : .9)) : 1;
     if (act.held) {
       camera.fov = act.fov * (1 - .045 * act.grip);
@@ -558,6 +563,10 @@ export function createActs({camera, lens, motion}) {
   function clearAct() {
     if (!act) return;
     const {set, fov} = act;
+    if (act.page) {
+      act.page.end();
+      focus(shotDof);
+    }
     if (act.held) {
       act.held.holder?.removeFromParent();
       for (const lamp of act.doubles) lamp.visible = true;
@@ -587,7 +596,10 @@ export function createActs({camera, lens, motion}) {
       want = {...want, view:want.view ?? view ?? [Math.sin(yaw) * .75, .28, Math.cos(yaw) * .75]};
     }
     let held = null;
-    if (want.prop === 'clasp') {
+    const page = (want.paper || want.prop === 'sheet') && typeof document !== 'undefined'
+      ? readPaper(current, want, {camera, lens:{set:next => focus(next.dof)}}) : null;
+    if (page) held = null;
+    else if (want.prop === 'clasp') {
       const {who = 'sil', from = [-1.7, .6]} = want.opts ?? {};
       held = {clasp:true, who, from, grip:'cup', at:[.14, .02]};
       const other = current.others?.[who];
@@ -620,7 +632,7 @@ export function createActs({camera, lens, motion}) {
     // a paper is read by the one who holds it: nobody stands behind it, so it is never a card over a face
     const gone = want.paper ? Object.keys(current.actors) : [eyes, ...(held?.clasp ? [held.who] : [])];
     const hidden = gone.filter(who => current.actors[who]).map(who => [who, current.actors[who].root.visible]);
-    const now = act = {...want, held, box, doubles, hidden, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3(),
+    const now = act = {...want, page, held, box, doubles, hidden, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3(),
       down:false, grip:0, flight:0, swell:0, pressed:0, jolt:0, story:0, lost:0, nudged:false, helped:false};
     if (!held && !thing(current, want.target, now.at)) {
       camera.updateMatrixWorld();

@@ -3,6 +3,7 @@
 export const smokeVertex = /* glsl */`
   attribute vec4 parcel;
   uniform float uTime, uSeed, uSize;
+  uniform vec2 uDrift;
   varying vec2 vCoord;
   varying vec3 vPoint;
   varying float vAge, vSeed, vFade;
@@ -10,7 +11,7 @@ export const smokeVertex = /* glsl */`
     float age = fract(parcel.x + uTime * (.085 + parcel.y * .012));
     float h = 1.7 + age * (8.4 + parcel.y * 1.6) * mix(1., uSize, .5);
     // Sheltered by the wreck at first, then bent into the street crosswind.
-    vec2 drift = vec2(.19, -.05) * h * (.25 + .13 * h) - vec2(.1, 0.);
+    vec2 drift = uDrift * h * (.25 + .13 * h) - vec2(.1, 0.);
     drift += (parcel.zw - .5) * (.6 + age * 1.6);
     drift += vec2(sin(h * 1.3 - 1.6 * uTime + uSeed), sin(h * 1.6 - uTime)) * .25 * age;
     vec3 world = (modelMatrix * vec4(0., h, 0., 1.)).xyz + vec3(drift.x, 0., drift.y);
@@ -31,7 +32,7 @@ export const smokeVertex = /* glsl */`
 export const smokeFragment = /* glsl */`
   uniform highp sampler3D uFlow;
   uniform vec3 uCenter;
-  uniform float uTime, uFlicker, uOpacity;
+  uniform float uTime, uFlicker, uOpacity, uThin;
   varying vec2 vCoord;
   varying vec3 vPoint;
   varying float vAge, vSeed, vFade;
@@ -44,7 +45,7 @@ export const smokeFragment = /* glsl */`
     vec3 a = texture(uFlow, q).rgb - .5;
     vec3 b = texture(uFlow, q * 2.7 + a * .4 + vec3(0., -uTime * .11, 0.)).rgb - .5;
     float density = .78 - radial * .9 + a.r * 1.7 + b.r * .8;
-    float alpha = smoothstep(.0, .5, density) * (1. - smoothstep(.6, 1., radial)) * shape * uOpacity;
+    float alpha = smoothstep(.0, .5, density) * (1. - smoothstep(.6, 1., radial)) * shape * uOpacity * uThin;
     if (alpha < .008) discard;
     float lit = clamp(.45 + vCoord.y * .35 + a.g * 1.4 + b.g, 0., 1.);
     vec3 color = mix(vec3(.002, .0018, .002), vec3(.022, .027, .04), lit);

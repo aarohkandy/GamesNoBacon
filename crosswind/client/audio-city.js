@@ -47,7 +47,7 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
   const air = ctx.createGain()
   air.connect(beds)
   const rumble = thunderBuffer(ctx)
-  let ready = false, closed = false, wanted = '', lastStrike = -Infinity, rang = -Infinity, flare = 0
+  let ready = false, closed = false, wanted = '', lastStrike = -Infinity, rang = -Infinity, flare = 0, spark = 0
   let marks = [], schedule = []
   const forever = []
 
@@ -97,7 +97,11 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
       list.push(every(50, 100, () => hear(bank.get('city_horn_tug'), air, 0.09, { pan: between(-0.8, 0.8), lp: 2200 })))
     }
     if (arena !== 'ridge') list.push(every(70, 140, () => hear(bank.get('city_horn_far'), air, 0.1, { pan: between(-0.7, 0.7) })))
-    if (arena === 'storm') list.push(every(45, 90, () => hear(bank.get('city_tram_bell_street'), air, 0.09, { pan: between(-0.8, 0.8), lp: 2600 })))
+    if (arena === 'storm') {
+      list.push(every(45, 90, () => hear(bank.get('city_tram_bell_street'), air, 0.09, { pan: between(-0.8, 0.8), lp: 2600 })))
+      // The overhead wires ticking and singing as they move.
+      list.push(every(11, 28, () => hear(bank.pick('metal'), air, 0.035, { rate: between(0.26, 0.36), pan: between(-0.6, 0.6), lp: 2400, length: 1.1 })))
+    }
     if (arena === 'ridge') list.push(every(20, 45, () => hear(bank.get('city_steam_burst'), air, 0.12, { rate: between(0.6, 0.8), pan: between(-0.8, 0.8), lp: 2600 })))
     return list
   }
@@ -224,6 +228,11 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
       set(motor, running ? (0.7 + speed) * reach : 0, direction)
       set(idle, tram && !running ? 0.35 * reach : 0, direction)
       if (running && motorSource) motorSource.playbackRate.setTargetAtTime(0.75 + speed * 0.5, now, 0.08)
+      // The trolley pole spitting on the wire.
+      if (running && now >= spark) {
+        spark = now + between(0.5, 1.8)
+        hear(bank.pick('crack'), out, 0.3 * reach, { rate: between(1.5, 1.9), pan: direction, length: 0.07 })
+      }
     }
   }
 

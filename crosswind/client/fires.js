@@ -111,7 +111,10 @@ function source(scene, spec, index, profile, flow, clock, layout = wreckLayout(s
   const uniforms = {
     uTime: clock, uFlow: flow, uSeed: { value: 1.327 + 2.37 * index },
     uCenter: { value: group.position }, uSize: { value: spec.size }, uFlicker: flicker,
-    uOpacity: { value: .94 }, uSteps: sheetCount
+    uOpacity: { value: .94 }, uSteps: sheetCount,
+    // The wind takes the smoke east. The south gate's brazier stands in every player's first view of the
+    // clock, so its smoke goes thin and west, away behind the houses.
+    uDrift: { value: new THREE.Vector2(index ? .19 : -.45, -.05) }, uThin: { value: index ? 1 : .4 }
   }
   function add(name, geo, mat, layer) {
     const mesh = new THREE.Mesh(geo, mat)

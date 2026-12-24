@@ -46,7 +46,20 @@ export const KINDS = {
 //   'post-3': { off: true },  'metro-2': { color: [.35, 1, .5] },  'sconce-4': { power: 500, k: 3200 },
 //   'post-1': { breaks: true } (dies with the fusebox),  'bar-2': { at: [-12, 2.9, 19] }
 // `ADDED` puts in a new one: { id: 'x-1', kind: 'sconce', at: [x, y, z], dir: [0, -1, 0] }.
-export const EDITS = { storm: {}, cape: {} }
+// The eye needs one thing at the end of each long view: the lamp there burns harder and the ones
+// beside it less, so that the whole is no brighter.
+const END = { power: 720 }, BESIDE = { power: 190 }
+export const EDITS = {
+  storm: {
+    'sconce-5': END, // the Wet Market, which no night's lamps reach
+    'sconce-12': END, // behind site A, seen from the middle
+    'sconce-13': END, // site A, seen from the south
+    'sconce-15': END, // site B, seen from the middle and from the north start
+    'sconce-17': END, // site B, seen from the north
+    'sconce-16': BESIDE, 'sconce-10': BESIDE, 'sconce-11': BESIDE
+  },
+  cape: {}
+}
 export const ADDED = { storm: [], cape: [] }
 
 // Room pendants (city-rooms.js, dress-station.js): [x, z], bulb height 2.98.

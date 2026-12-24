@@ -381,6 +381,7 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 #title-still.gone { opacity: 0 }
 /* Moves on the compositor, so it keeps going while the shaders are being built. */
 #arena-load::after { content: ''; display: block; width: 33%; height: 2px; margin-top: 6px; background: #ffb765; animation: arena-load 1.4s ease-in-out infinite alternate }
+#arena-load[style]::after { width: 100%; transform: scaleX(var(--part)); transform-origin: left; animation: none }
 @keyframes arena-load { to { transform: translateX(200%) } }
 #match-form[inert] .launch { opacity: .58 }
 #range { pointer-events: none; text-align: center }

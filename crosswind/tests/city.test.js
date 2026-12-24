@@ -41,6 +41,9 @@ test('Blackwater architecture has open entrances, sealed roofs, and bounded mate
       const group = buildCity(scene,quality)
       assert.equal(group.parent,scene)
       assert.ok(group.children.length <= 24)
+      // The bar's picture frames once hung over the south street, transformed twice.
+      const wood = group.getObjectByName('Blackwater / walnut').geometry.getAttribute('position')
+      for (let i = 0; i < wood.count; i++) assert.ok(!(Math.abs(wood.getX(i)) < 8 && wood.getY(i) > 2 && wood.getZ(i) > 30 && wood.getZ(i) < 33.9), 'walnut hangs in the open street')
       let count = 0, reflected = 0, shadowed = 0
       for (const child of group.children) {
         if (!(child instanceof THREE.Mesh)) continue

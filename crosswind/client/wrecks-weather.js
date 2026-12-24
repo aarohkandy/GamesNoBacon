@@ -37,7 +37,8 @@ export function attachContacts(group, vehicles, saloonAxles = [-1.44,1.472]) {
   }
   for (const v of vehicles) {
     const van=v.kind==='van', tram=v.kind==='tram'
-    stamp(v.x,v.z,v.w*.663,v.d*.65,tram?.78:.83)
+    // The tram's stops at its own sides: past them, on the lit setts, it showed as a black ragged patch.
+    stamp(v.x,v.z,v.w*(tram?.52:.663),v.d*(tram?.5:.65),tram?.7:.83)
     const axles=van ? [-1.762,1.817] : tram ? [-4.014,-2.646,2.646,4.014] : saloonAxles
     for (const s of [-1,1]) for (const z of axles) {
       const offset= s*(van ? 1.009 : tram ? .971 : .872)

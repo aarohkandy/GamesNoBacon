@@ -7,7 +7,7 @@ const kbd = action => '<kbd>' + keyName(action) + '</kbd>'
 const STEPS = [
   { id: 'buy', text: () => 'Press ' + kbd('stores') + ' and buy the armour waistcoat.' },
   { id: 'stop', text: 'Stop walking before you shoot.' },
-  { id: 'head', text: 'Aim for the cap: a head hit does far more harm than the body.' },
+  { id: 'head', text: 'Aim for the cap: a head hit does far more harm than a body hit.' },
   { id: 'pull', text: 'The gun climbs. Pull the mouse down as you fire.' },
   { id: 'wire', text: () => 'The brass plates marked A and B are the sites. Hold ' + kbd('use') + ' on one to set the strike wire. The others leave that to you.' },
   { id: 'guard', text: 'It is in. Now hold the site: they need ' + RULES.unlink + ' seconds to cut it.' },

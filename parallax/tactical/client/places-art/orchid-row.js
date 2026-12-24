@@ -461,8 +461,10 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   }))
   sleet.name = 'Orchid sleet'
   sleet.frustumCulled = false
+  sleet.userData.skipDeckReflection = true
   group.add(sleet)
   const moth = card({ at: [-37, 2.2, 21.2], size: [.07, .045], colour: [.9, 1, .7], face: true })
+  moth.userData.skipDeckReflection = flame.userData.skipDeckReflection = halo.userData.skipDeckReflection = true
 
   return {
     frame(dt, time, state) {

@@ -513,7 +513,6 @@ function herRoom(ctx) {
     lightning(ctx, set);
     await room.walk(VIEWS[1], 1.4);
     await ctx.wait(1.2);
-    PLACE.question = 'What was she going to say tonight?';
   }
 
   const fly = (object, to, rotation, seconds = .8) => new Promise(resolve => {
@@ -748,7 +747,7 @@ async function onAir(ctx) {
     live = false;
     cam(SHOULDER, 2);
     key.show(true);
-    ctx.tip('The whole city is listening. Hold: you talk. Let go: you listen.');
+    ctx.tip('The whole city is listening.');
     await key.until(true);
     ctx.tip('');
 

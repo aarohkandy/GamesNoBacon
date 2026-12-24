@@ -315,9 +315,22 @@ export function createLens(renderer, options = {}) {
     pass(final, null)
   }
 
+  // Every pass linked before its first draw: they are asked for now, and ready() waits for whatever is linking.
+  // Each material here has one program. All draw into a target but the last, which draws to the canvas.
+  function compile() {
+    const was = renderer.getRenderTarget(), probe = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+    for (const material of materials) {
+      quad.material = material
+      renderer.setRenderTarget(material === final ? null : probe)
+      renderer.compile(quad, eye)
+    }
+    renderer.setRenderTarget(was)
+    probe.dispose()
+  }
+
   set({ balance: [.92, 1.2, 1.5], ...options })
   return {
-    set, render, dispose() { dispose(); frame?.dispose(); geometry.dispose(); for (const m of materials) m.dispose() },
+    set, render, compile, dispose() { dispose(); frame?.dispose(); geometry.dispose(); for (const m of materials) m.dispose() },
     use(next) { frame?.dispose(); frame = next; dispose() },
     imprint(strength) { if (strength > 0) pending = Math.min(1, strength) },
     setQuality(quality) {

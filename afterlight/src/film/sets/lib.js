@@ -1,7 +1,7 @@
 // Shared set dressing: PBR materials, a merging batcher with true-scale UVs, wet ground,
 // water, planar mirrors, rain, splashes, sky, distant city and lamps.
 import * as T from 'three';
-import { ready } from '../ready.js';
+import { ready, nextFrame as frame } from '../ready.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -837,12 +837,44 @@ export function createSpotKey({ color = WARM, intensity = 60, distance = 18, ang
 const generators = new WeakMap();
 export const prefilter = renderer => generators.get(renderer) ?? generators.set(renderer, new T.PMREMGenerator(renderer)).get(renderer);
 
+// The capture's first draw of each program also builds its pipeline on the card, all inside the one fromScene() call:
+// 0.9 to 1.7 s for a set on an M3 Pro. The same draws go first, a few meshes per frame, into a target of the same kind.
+async function pipelines(renderer, scene, at) {
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+  if (info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) return;
+  const meshes = [], lamps = [];
+  const camera = new T.PerspectiveCamera(90, 1, .1, 420), target = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType});
+  camera.position.copy(at);
+  camera.layers.set(30); // only what is named below is drawn; a layer, unlike visible, is not passed on to children
+  scene.traverseVisible(o => {
+    if (o.isLight) { if (o.layers.mask & 1) { o.layers.enable(30); lamps.push(o); } }
+    else if (o.isMesh || o.isPoints || o.isLine || o.isSprite) meshes.push(o);
+  });
+  let size = 1;
+  for (let i = 0; i < meshes.length && !gl.isContextLost();) {
+    const began = performance.now(), group = meshes.slice(i, i += size), culled = group.map(o => o.frustumCulled);
+    const before = renderer.getRenderTarget();
+    for (const o of group) { o.layers.enable(30); o.frustumCulled = false; }
+    for (const lamp of lamps) if (lamp.shadow) lamp.shadow.needsUpdate = true;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(before);
+    group.forEach((o, k) => { o.layers.disable(30); o.frustumCulled = culled[k]; });
+    await frame();
+    const took = performance.now() - began;
+    size = took < 24 ? size * 2 : took > 40 ? Math.max(1, size >> 1) : size;
+  }
+  for (const lamp of lamps) { lamp.layers.disable(30); if (lamp.shadow) lamp.shadow.needsUpdate = true; }
+  target.dispose();
+}
+
 // Capture the finished set into a PMREM so wet and metal surfaces reflect it.
 export async function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
   scene.add(group);
   await precompile(kit.renderer, scene);
+  await pipelines(kit.renderer, scene, V(...at));
   const target = kit.own(prefilter(kit.renderer).fromScene(scene, .02, .1, 420, { position: V(...at), size: 128 }));
   scene.remove(group);
   return target.texture;

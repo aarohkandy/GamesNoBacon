@@ -91,9 +91,11 @@ test('a striker wears a flat cap and a bag, a watchman a long skirt and a lanter
       // A striker's gear ends above the knee; the watch's coat comes down over it.
       assert.ok(box.min.y > (team === 'a' ? 0.6 : 0.15) && box.max.y < head.y + 0.3, team + id + ' off the body ' + [box.min.y, box.max.y])
       if (team === 'b') assert.ok(box.min.y < 0.42, 'the coat stops short at ' + box.min.y)
+      const capped = () => skins(actor).some(mesh => mesh.visible && (mesh.name === 'worker-cap' || mesh.material.name === 'cap'))
       pose(actor, { id, alive: false }, 1)
-      const cap = skins(actor).find(mesh => mesh.name === 'worker-cap')
-      assert.ok(!cap, 'the cap lies in the street, not on him as well')
+      assert.ok(capped(), 'he fell bare-headed')
+      pose(actor, { id, alive: false, bared: true }, 1)
+      assert.ok(!capped(), 'shot off, and still on him')
       actor.dispose()
     }
   }

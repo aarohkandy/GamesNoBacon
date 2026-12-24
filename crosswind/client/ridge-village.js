@@ -244,8 +244,8 @@ export function villageTrees(random) {
 // or bright stands clear of it.
 export const valleyMist = `
   float valleyMist(vec3 at) {
-    float far = 1. - exp(-max(0., distance(at, cameraPosition) - 55.) / 105.);
-    return far * (1. - .34 * smoothstep(-4., 22., at.y));
+    float far = 1. - exp(-max(0., distance(at, cameraPosition) - 42.) / 72.);
+    return far * (1. - .22 * smoothstep(-4., 22., at.y));
   }
 `
 
@@ -289,7 +289,7 @@ const villageMaterial = uniforms => new THREE.ShaderMaterial({
       }
       float veil = valleyMist(world);
       // Lit glass carries further through the air than a painted wall.
-      gl_FragColor = vec4(mix(colour, mist * 1.12, veil * (tone.r > 1. ? .35 : 1.)), 1.);
+      gl_FragColor = vec4(mix(colour, mist * .98, veil * (tone.r > 1. ? .3 : 1.)), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }

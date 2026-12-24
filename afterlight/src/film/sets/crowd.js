@@ -66,7 +66,12 @@ const HEADWEAR = {
   ]),
 };
 
-// A thin mattress rolled up and tied: the spiral shows at the ends, two cords bite into it, striped ticking.
+// a blanket or short cape round the shoulders, open in front, to below the ribs
+const cape = () => shape(new T.LatheGeometry([[.075, .06], [.17, .02], [.25, -.07], [.285, -.22], [.3, -.38], [.29, -.5]]
+  .map(([x, y]) => new T.Vector2(x, y)), 22, .7, PI * 2 - 1.4), (x, y, z) => [x, y + (y < -.4 ? Math.sin(Math.atan2(x, z) * 11) * .028 : 0), z * .66 - .03]);
+
+// A thin mattress rolled up and strapped: striped ticking, the fold where it ends, two leather straps with
+// buckles that bite into it, pale lining rolled inside at both ends (it must still read against the light).
 function mattress() {
   const parts = [];
   const add = (g, tone) => {
@@ -76,14 +81,17 @@ function mattress() {
     flat.setAttribute('color', new T.BufferAttribute(color, 3));
     parts.push(flat);
   };
-  const body = shape(new T.CylinderGeometry(.115, .115, .6, 14, 24, true).rotateZ(PI / 2), (x, y, z) => {
-    const pinch = 1 - .17 * Math.exp(-(((Math.abs(x) - .17) / .025) ** 2)), lump = 1 + .05 * Math.sin(x * 37 + y * 41) * Math.sin(z * 29);
-    return [x, y * pinch * lump, z * pinch * lump * .92];
+  const body = shape(new T.CylinderGeometry(.118, .118, .6, 24, 24, true).rotateZ(PI / 2), (x, y, z) => {
+    const pinch = 1 - .24 * Math.exp(-(((Math.abs(x) - .16) / .03) ** 2)), lump = 1 + .06 * Math.sin(x * 37 + y * 41) * Math.sin(z * 29);
+    const turn = (Math.atan2(y, z) + PI) / (PI * 2), fold = 1 + .16 * turn * turn * turn; // the last lap stands proud, then drops
+    return [x, y * pinch * lump * fold * .86, z * pinch * lump * fold];
   });
-  add(body, (x, y, z) => (Math.floor((Math.atan2(y, z) + 3.15) * 3.4) % 2 ? [.9, .86, .78] : [.45, .48, .55]));
+  add(body, (x, y, z) => (Math.floor((Math.atan2(y, z) + 3.15) * 3.4) % 2 ? [.5, .42, .3] : [.24, .26, .3]));
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 3; k++) add(new T.TorusGeometry(.032 + k * .032, .017, 5, 14).rotateY(PI / 2).translate(s * (.3 - k * .004), 0, 0), k % 2 ? [.8, .76, .68] : [.5, .5, .52]);
-    add(new T.TorusGeometry(.1, .008, 4, 18).rotateY(PI / 2).translate(s * .17, 0, 0), [.2, .15, .1]);
+    add(new T.CircleGeometry(.104, 20).rotateY(s * PI / 2).scale(1, .86, 1).translate(s * .292, 0, 0), [.82, .76, .62]);
+    for (let k = 0; k < 3; k++) add(new T.TorusGeometry(.03 + k * .034, .012, 5, 18).rotateY(PI / 2).scale(1, .86, 1).translate(s * (.3 - k * .004), 0, 0), k < 2 ? [.3, .26, .2] : [.9, .85, .7]);
+    add(new T.CylinderGeometry(.103, .103, .04, 22, 1, true).rotateZ(PI / 2).scale(1, .86, 1).translate(s * .16, 0, 0), [.09, .05, .025]);
+    add(new T.BoxGeometry(.05, .02, .045).translate(s * .16, .092, 0), [.75, .55, .25]);
   }
   return merge(parts);
 }
@@ -117,7 +125,7 @@ const LOADS = {
   cage: birdCage,
   lantern: lanternFrame,
 };
-const CLOTH = {roll:0x8a7a64, sack:0x6e5a3e, case:0x4a2a1a, basket:0x8a6a38, cage:0x8a6a34, lantern:0x1c160f};
+const CLOTH = {roll:0xffffff, sack:0x6e5a3e, case:0x4a2a1a, basket:0x8a6a38, cage:0x8a6a34, lantern:0x1c160f};
 
 function wear(kit, key, geometry, colour, extra = {}) {
   const get = store(kit);
@@ -183,7 +191,8 @@ function pin(person, mesh, bone, x, y, z) {
  */
 export function outfit(kit, person, mix, {busy = '', hang = false, seed = 0} = {}) {
   const who = typeof mix === 'number' ? mixFor(mix) : mix;
-  tint(kit, person, COATS[who.coat], LEGS[(typeof mix === 'number' ? mix : seed) % LEGS.length]);
+  const index = typeof mix === 'number' ? mix : seed;
+  tint(kit, person, COATS[who.coat], LEGS[index % LEGS.length]);
   person.root.updateMatrixWorld(true);
   const bone = name => person.bones['Bip01 ' + name];
   const made = {items:[], hanging:null};
@@ -194,6 +203,13 @@ export function outfit(kit, person, mix, {busy = '', hang = false, seed = 0} = {
     else local(person, bone('Head'), at).add(new T.Vector3(0, .1, 0));
     const item = wear(kit, who.head, HEADWEAR[who.head], HOODS[who.tone] ?? HOODS.slate);
     pin(person, item, bone('Head'), at.x, at.y, at.z);
+    made.items.push(item);
+  }
+  if (who.over === 'cape') {
+    const left = local(person, bone('L UpperArm')), right = local(person, bone('R UpperArm'));
+    const tone = Object.values(HOODS)[(index + 5) % Object.keys(HOODS).length];
+    const item = wear(kit, 'cape', cape, tone);
+    pin(person, item, bone('Spine2'), (left.x + right.x) / 2, (left.y + right.y) / 2 + .03, (left.z + right.z) / 2);
     made.items.push(item);
   }
   if (who.load === 'roll' || who.load === 'sack') {
@@ -228,6 +244,7 @@ export function outfit(kit, person, mix, {busy = '', hang = false, seed = 0} = {
 
 // ---------- the market ----------
 const UP = new T.Vector3(0, 1, 0);
+const WALKON = {rush:'townsfolk_1', 'spire-salt':'townsfolk_3', 'spire-aprons':'townsfolk_2'};
 const quiet = person => {
   for (const mesh of person.meshes) {
     mesh.castShadow = false;
@@ -255,7 +272,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       const targets = {left:new T.Object3D(), right:new T.Object3D()};
       group.add(targets.left, targets.right);
       figures.push({spec, person, root, dressed, targets, i, child:'on' in spec, spot:null, walking:false,
-        odd:i % 2, owed:0, hidden:false, seat:new T.Vector3(), arm:null, strap:null});
+        odd:i % 2, owed:0, hidden:false, away:false, seat:new T.Vector3(), arm:null, strap:null});
     } catch (error) {
       console.warn('Afterlight crowd figure', spec.id, error);
     }
@@ -410,6 +427,11 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       crate.visible = flood;
       crate.position.set(takes.at[0], 0, takes.at[1]);
     }
+    // a scene's own walk-on (market-stage.js) has one of these bodies: its twin here stays away
+    for (const f of figures) {
+      f.away = f.spec.body === WALKON[id] && !f.child;
+      f.root.visible = !f.away && !figures.some(o => o.spec.id === f.spec.on && o.spec.body === WALKON[id]);
+    }
     const adults = figures.filter(f => !f.child);
     for (const f of adults) start(f);
     for (const f of adults) for (let k = 0; k < 16; k++) step(f, .05);
@@ -462,7 +484,7 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       if (!under) continue;
       const close = camera && Math.hypot(camera.position.x - under.position.x, camera.position.z - under.position.z) < 1.15;
       const taken = cast.some(o => Math.hypot(o.position.x - under.position.x, o.position.z - under.position.z) < .45);
-      if (close || taken) {
+      if (close || taken || f.away) {
         if (f.root.visible) { f.root.visible = false; f.hidden = true; }
       } else if (f.hidden) { f.root.visible = true; f.hidden = false; }
     }

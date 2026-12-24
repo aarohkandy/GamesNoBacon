@@ -15,6 +15,9 @@ const people = () => kit ??= import('../../../kit/people/people.js');
 // and so is the gate nine years ago.
 const WET = {lane:.9, quay:.9, deck:.9, stairs:.85, market:.8, heights:.9, wheelhouse:.4, kitchen:.4, sump:.35};
 export const rainOn = place => people().then(k => k.setWet(WET[place] ?? 0));
+// the kit sends a person's textures to the card as they load, and need not open a context of its own to ask
+// which formats there are (430 ms in one task on an M3 Pro). Call before the first createActor.
+export const useRenderer = renderer => people().then(k => k.setRenderer(renderer)).catch(() => {});
 
 // names the sets and film still ask for that are not in the cast
 const ALIAS = {voss:'ines', mum:'oda', oldman:'old_man', spare:'company_2',

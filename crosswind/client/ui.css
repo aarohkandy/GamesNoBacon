@@ -314,7 +314,7 @@ dialog.panel { overflow: auto }
 #timer.urgent,.urgent { color: var(--oxide) }
 .ammo-count .urgent { color: #ff9c7c }
 #phase-note,#toast,#prompt { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .3em .55em; width: max-content; font-weight: 600; background: #0f211ce9; padding: .45em 1em }
-#phase-note { position: absolute; bottom: var(--bottom); left: 50%; transform: translateX(-50%); max-width: min(62vw,1100px); border-top: 3px solid var(--brass); box-shadow: 0 4px 14px #0009; font-size: var(--small) }
+#phase-note { position: absolute; bottom: var(--bottom); left: 50%; transform: translateX(-50%); max-width: min(54vw,1100px); border-top: 3px solid var(--brass); box-shadow: 0 4px 14px #0009; font-size: var(--small) }
 #phase-note b { text-transform: uppercase; letter-spacing: .08em }
 #phase-note i { width: 4px; height: 4px; border-radius: 50%; background: var(--brass); margin: 0 .2em }
 #phase-note.linked { top: calc(var(--top) + var(--height) + 7px); bottom: auto; background: var(--oxide) }

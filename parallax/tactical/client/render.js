@@ -276,10 +276,12 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   // A set that comes on in the middle of the night (the great lamp, the ferry's deck), made ready behind a black
   // screen without ever holding the page: the driver builds its shaders side by side, then a few objects a frame
   // go up with their textures and shadows. Nothing else may draw the scene until the promise is kept.
-  async function settle(pose) {
-    const roots = scene.children.filter(o => o.visible), parts = [], unhide = [], uncull = []
+  // all: what is hidden too, but for hidden lamps. told(0..1): how far it is.
+  async function settle(pose, { all = false, told = _part => {} } = {}) {
+    const dark = o => { let lit = false; o.traverse(c => { lit ||= !!/** @type {any} */ (c).isLight }); return !lit }
+    const roots = scene.children.filter(o => o.visible || all && dark(o)), parts = [], unhide = [], uncull = []
     for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).isMesh || /** @type {any} */ (o).isPoints || /** @type {any} */ (o).isLine || /** @type {any} */ (o).isSprite) parts.push(o) })
-    const masks = parts.map(o => o.layers.mask), target = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType })
+    const masks = parts.map(o => o.layers.mask), target = lens.double()
     // Lamps that redraw their shadow only when told to must be told here, or their shadow shaders are built in play.
     const casters = []
     for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).shadow && o.castShadow) casters.push(/** @type {any} */ (o)) })
@@ -294,10 +296,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       await draw(() => renderer.compileAsync(shown, camera, scene))
       for (const root of roots) root.traverse(o => {
         if (o.frustumCulled) { o.frustumCulled = false; uncull.push(o) }
-        if (o.visible) return
-        let lit = false
-        o.traverse(c => { lit ||= !!/** @type {any} */ (c).isLight })
-        if (!lit) { o.visible = true; unhide.push(o) }
+        if (!o.visible && dark(o)) { o.visible = true; unhide.push(o) }
       })
       for (const o of parts) o.layers.mask = 0
       for (let i = 0, step = 4; i < parts.length;) {
@@ -309,6 +308,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
         i += batch.length
         const ms = performance.now() - t
         step = ms > 14 ? Math.max(1, step >> 1) : ms < 6 ? Math.min(64, step * 2) : step
+        told(i / parts.length)
         await new Promise(resolve => requestAnimationFrame(resolve))
       }
     } finally {

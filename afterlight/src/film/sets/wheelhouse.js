@@ -139,7 +139,7 @@ export default async function wheelhouse(kit) {
   batch.add('iron', cyl(.1, .12, .04, 16), { p: [.95, HEIGHT - .11, -.95] });
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
   // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
-  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 4, distance: 4, size: .45 });
+  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 6, distance: 5, size: .45 });
   chartLamp.light.color.set(0xffa04a);
   batch.add('brass', cyl(.035, .15, .09, 18, true), { p: [-1.22, 1.6, .5] });
   rod(batch, 'brass', [-HW + .05, 1.78, .5], [-1.22, 1.66, .5], .011);
@@ -152,11 +152,11 @@ export default async function wheelhouse(kit) {
     group.add(light);
   }
   // The shortwave dial is the light in here: green from below on whoever leans into it, amber from the chart behind.
-  kit.basic('dialGreen', { color: new T.Color(0x6dffb0).multiplyScalar(1.6) });
+  kit.basic('dialGreen', { color: new T.Color(0x6dffb0).multiplyScalar(1.1) });
   batch.add('dialGreen', new T.PlaneGeometry(.2, .065), { p: [HW - .347, 1.07, .1], r: [0, -PI / 2, 0] });
   // (2 cm off the baked spot, so its green reaches the walls live)
-  const dial = new T.PointLight(0x6dffb0, .45, 1.5, 2);
-  dial.position.set(HW - .62, 1.12, .12);
+  const dial = new T.PointLight(0x6dffb0, .06, .35, 2) // a hand's width round the dial: the room never goes green;
+  dial.position.set(HW - .42, 1.1, .1);
   group.add(dial);
   batch.build(group);
 
@@ -384,13 +384,17 @@ export default async function wheelhouse(kit) {
     tick: (t, _dt, camera) => {
       fold(camera);
       sweep(t);
-      // a camera on the radio itself (the insert, the tuner): green stays a hand's width round the dial, and the
-      // cabin lamp's warm edge falls on the wood and brass. Intensity, reach and aim only.
-      const off = camera.position.distanceTo(dial.position), atRadio = off < 1.45 || off < 2.3 && camera.position.y > 1.8;
-      dial.intensity = atRadio ? .1 : .45;
-      dial.distance = atRadio ? .55 : 1.5;
-      if (made.closeKey) made.closeKey.base = atRadio ? 2.2 : .9;
-      key.target.position.set(atRadio ? HW - .2 : -.2, atRadio ? .95 : .7, atRadio ? .15 : -.55);
+      // a camera on the radio itself (the insert, the tuner): the cabin lamp's warm edge falls on wood and brass
+      const off = camera.position.distanceTo(dial.position),
+        atRadio = off < 1.45 || off < 2.3 && camera.position.y > 1.8;
+      // seen from outside through the front glass, the one warm lamp comes round to their faces, from port
+      const outside = camera.position.z < -HD - .2;
+      if (made.closeKey) made.closeKey.base = outside ? 3.2 : atRadio ? 2.2 : .9;
+      if (outside) key.position.set(-1.25, 1.85, -1.45);
+      else key.position.set(.95, 2.2, .35);
+      if (atRadio) key.target.position.set(HW - .2, .95, .15);
+      else if (outside) key.target.position.set(-.1, 1.3, -.4);
+      else key.target.position.set(-.2, .7, -.55);
       key.target.updateMatrixWorld();
       townAir.color.copy(fog.color).multiplyScalar(.22); // follows first light
       // the bake's fill would grey the dark: this is a night cabin with two small lamps

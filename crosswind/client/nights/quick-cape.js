@@ -10,7 +10,7 @@ import { MAPS } from '../light-table.js'
 import { seaLevel } from '../scenery-coast.js'
 import { scanMaps } from '../materials.js'
 import { Bag, noise, stream, weatherRow } from './quick-kit.js'
-import { KIND, dice, flatWalls, groundSpots, litter } from './quick-street.js'
+import { KIND, dice, flatWalls, litter } from './quick-street.js'
 import { perches } from '../nights.js'
 import { dayLife } from './quick-life.js'
 
@@ -771,17 +771,16 @@ function sky(uniforms) {
 // What of her reaches every street: a few painted 8s brushed on flat wall, nets hung to dry, coils
 // of fresh rope. Only where the real wall is flat and frontal (checked at load, with rays), and only
 // a few: the street keeps its own character. Flat, low, no collision.
-function streets(scene, boxes, ground) {
+function streets(scene, boxes) {
   const random = dice(8808), items = []
   const pick = (a, b) => a + random() * (b - a)
-  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 26 })
-  flat.forEach((p, i) => {
-    if (i % 5 === 0 && i < 20) items.push({ kind: KIND.eight, ...p, y: pick(1.45, 1.9), size: pick(.85, 1.15) })
-    else if (i % 5 === 1 || i % 5 === 3) items.push({ kind: KIND.net, ...p, y: p.y + .35, size: pick(1.3, 1.8), aspect: .9 })
-    else if (i % 5 === 2) items.push({ kind: KIND.rope, ...p, y: pick(1.4, 1.8), size: pick(.45, .6) })
-  })
-  for (const p of groundSpots({ boxes, ground, count: 22, seed: 11, west: -35, pad: .8 })) {
-    items.push({ kind: KIND.rope, ...p, y: p.y + .03, size: pick(.5, .7), turn: random() * 6.28 })
+  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 30 })
+  // One large 8 to a yard, never two near each other; a few nets hung out to dry, also well apart.
+  const far = (list, p, gap) => list.every(q => Math.hypot(q.x - p.x, q.z - p.z) > gap)
+  const eights = [], nets = []
+  for (const p of flat) {
+    if (eights.length < 3 && far(eights, p, 16)) { eights.push(p); items.push({ kind: KIND.eight, ...p, y: pick(1.5, 1.9), size: pick(.9, 1.15) }) }
+    else if (nets.length < 4 && far(nets, p, 14) && far(eights, p, 4)) { nets.push(p); items.push({ kind: KIND.net, ...p, y: p.y + .35, size: pick(1.3, 1.7), aspect: .9 }) }
   }
   return items
 }
@@ -827,7 +826,7 @@ export function build({ scene, b, boxes = [] }) {
   ship.add(wake.mesh)
   const mirror = reflection(uniforms)
   group.add(mirror)
-  group.add(litter(streets(scene, boxes, b?.ground)))
+  group.add(litter(streets(scene, boxes)))
   const life = dayLife({ boxes, ground: b?.ground })
   group.add(life.group)
   const clear = sky(uniforms)

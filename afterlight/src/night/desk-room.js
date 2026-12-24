@@ -50,8 +50,8 @@ export function held(ctx, executor) {
   });
 }
 
-export async function room(ctx, {cast = ['mara', 'ines']} = {}) {
-  const set = await ctx.direct('office', cast);
+async function room(ctx) {
+  const set = await ctx.direct('office', ['mara', 'ines']);
   element(ctx, 'style', '', CSS);
   const own = bag();
   const add = object => ctx.add(object, set.scene);
@@ -291,5 +291,24 @@ export async function room(ctx, {cast = ['mara', 'ines']} = {}) {
     });
   }
 
-  return {set, own, add, cam, eye, hand, voss, lamp, say, button, place, tray, IDLE};
+  // ---- giving the room back ----
+  const endings = [];
+  /** Run by inRoom() however the piece ends: finished, skipped or stopped. */
+  const end = () => {
+    for (const fn of endings) fn();
+    if (set.actors.mara) set.actors.mara.root.visible = true;
+    if (actor) {
+      actor.staged = null;
+      for (const side of ['right', 'left']) person.reach(side, null);
+    }
+    hand(null);
+  };
+
+  return {set, own, add, cam, eye, hand, voss, lamp, say, button, place, tray, end, onEnd:fn => endings.push(fn)};
 }
+
+/** A piece that happens in her office: the room is put back whatever happens. */
+export const inRoom = body => async ctx => {
+  const at = await room(ctx);
+  try { return await body(ctx, at); } finally { at.end(); }
+};

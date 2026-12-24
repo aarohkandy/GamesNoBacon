@@ -162,7 +162,7 @@ function shaft(shared, random) {
 // out over the water, broken by what is left of the rain.
 function beam(shared) {
   const geometry = new THREE.PlaneGeometry(1, 2, 48, 6)
-  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, side: THREE.DoubleSide, uniforms: shared,
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, side: THREE.DoubleSide, forceSinglePass: true, uniforms: shared,
     vertexShader: `uniform vec3 beamDir; uniform float beamHalf; varying float along, across, end_;
       void main(){
         along = position.x + .5; across = position.y;

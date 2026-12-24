@@ -610,8 +610,9 @@ function defence(game, radio) {
   const near = Math.min(...us.map(q => dist(q, device)))
   const late = device.remaining < RULES.unlink + Math.max(0, near - 2.3) / 5.8
   const odds = them - us.length
-  // Two men down and alone, he usually keeps the gun; three down, always. Together they mostly go.
-  const chance = us.length === 1 ? (odds >= 3 ? 100 : 55) : 6
+  // Alone and three down he keeps the gun; two down he mostly still goes for it, or wires run out too
+  // often with no one near them. Together they nearly always go.
+  const chance = us.length === 1 ? (odds >= 3 ? 100 : 20) : 6
   const save = !human && !cutter && them > 0 &&
     (late || (odds >= 2 && (radio.switchRoll * 37 + radio.changeRoll) % 100 < chance) || (r.save && odds >= 2))
   if (save && !r.save) say(game, us.find(q => q.bot), 'save')

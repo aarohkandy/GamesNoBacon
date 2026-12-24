@@ -28,7 +28,7 @@ function flagCloth() {
   material.onBeforeCompile = shader => {
     shader.uniforms.wind = { get value() { return performance.now() / 1000 } }
     shader.vertexShader = 'uniform float wind;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\ntransformed += objectNormal * sin(wind * 1.6 - uv.x * 8.) * .045 * uv.x * uv.x;')
+      '#include <begin_vertex>\ntransformed += objectNormal * sin(wind * 1.6 - uv.x * 8.) * .03 * uv.x * uv.x;')
   }
   return material
 }
@@ -250,10 +250,10 @@ export function kit(b, world) {
   // an even hem, its free end sagging.
   function flag(u, h) {
     rod('wood', [u - .02, h - .7, .1], [u + .012, h + .66, .12], .017, 0xbfa880)
-    const wide = .64, g = new THREE.PlaneGeometry(wide, .44, 36, 10), p = g.getAttribute('position')
+    const wide = .56, g = new THREE.PlaneGeometry(wide, .38, 36, 10), p = g.getAttribute('position')
     for (let i = 0; i < p.count; i++) {
       const s = p.getX(i) / wide + .5, y = p.getY(i)
-      const fold = Math.sin(s * 19 + y * 4) * .042 * Math.min(1, s * 3)
+      const fold = Math.sin(s * 19 + y * 4) * .026 * Math.min(1, s * 3)
       p.setXYZ(i, s * wide * (.94 - .14 * s), y - s * s * .27, fold)
     }
     g.computeVertexNormals()
@@ -400,14 +400,15 @@ export function buildBarricade(boxes, atlas) {
       fill(b, k, w, h)
       if (name >= 0) {
         compose[layouts[gate][i][name]](b, k, w, h, bill)
-        if (i === 1 && name === 0) k.flag(w / 2 - .68, h)
+        // East box: out of the title camera's view, well to the right of the clock from the south start.
+        if (i === 2 && name === 0) k.flag(w * .15, h)
       }
     }
     // Planks and sacking over the top, for whoever looks down on it.
     const world = new THREE.Matrix4().makeTranslation(box.x, 0, box.z)
     for (let x = -box.w / 2 + .12; x < box.w / 2 - .05; x += .23) {
       add('wood', new THREE.BoxGeometry(.2, .035, box.d - .12 - rand() * .2), world,
-        at(x, h - .04 - rand() * .015, 0, 0, (rand() - .5) * .14), pick(timber), { flat: 1 })
+        at(x, h - .04 - rand() * .015, 0, 0, (rand() - .5) * .14), new THREE.Color(pick(timber)).multiplyScalar(.42), { flat: 1 })
     }
     const top = kit(b, world.clone())
     top.sacks(-box.w / 2 + .3 + rand() * .5, -box.w / 2 + 1.5 + rand() * .6, h - .2, -.18, .22, .36)

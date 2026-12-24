@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
-import { avenueLit } from '../lamps.js'
+import { avenueLit, lampRank } from '../lamps.js'
 import { perches, strew } from '../nights.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
@@ -83,18 +83,6 @@ function fin(angle) {
 // One metre of rope along +z from the origin: every rope is this, stretched.
 const unit = () => new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2)
 
-function glow(color) {
-  const size = 64, data = new Uint8Array(size * size * 4)
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const d = Math.hypot(x + .5 - size / 2, y + .5 - size / 2) / (size / 2)
-    data.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - d) ** 2.4)], (y * size + x) * 4)
-  }
-  const map = new THREE.DataTexture(data, size, size)
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
-}
-
 function stars() {
   const n = 600, at = new Float32Array(n * 3), colour = new Float32Array(n * 3)
   let seed = 9001
@@ -154,24 +142,57 @@ function shred() {
   return g
 }
 
-// Silver that the gas mantles below can warm: only what faces down takes it.
-function silverSkin(map, belly) {
+// The belly takes the street: a warm, uneven patch above every lamp post that is alight, soft at its
+// edge and dying up the flanks into the cold, and the red lamp's spill on the cloth round it. Worked
+// out here from where the lamps stand, so no light is added. `skin` holds the uniforms.
+const POSTS = [-25, -10, 4.9, 21.6]
+function silverSkin(map, skin) {
   const material = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.6, color: 0xc6cedb, roughness: .45, metalness: .6, fog: false })
   material.onBeforeCompile = shader => {
-    shader.uniforms.bellyGlow = belly
-    shader.fragmentShader = 'uniform float bellyGlow;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(.672, .761, .323) * diffuseColor.rgb * bellyGlow * smoothstep(0., .9, -inverseTransformDirection(normal, viewMatrix).y);')
+    Object.assign(shader.uniforms, skin)
+    shader.vertexShader = 'varying vec3 skinAt;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  skinAt = (modelMatrix * vec4(transformed, 1.)).xyz;')
+    shader.fragmentShader = 'varying vec3 skinAt;\nuniform float postLit[4], redOn;\nuniform vec3 redAt;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float under = smoothstep(-.3, .95, -inverseTransformDirection(normal, viewMatrix).y);
+      float warm = 0.;
+      ${POSTS.map((z, i) => `for (float x = -6.65; x < 7.; x += 13.3) warm += postLit[${i}] * exp(-dot(skinAt.xz - vec2(x, ${z.toFixed(2)}), skinAt.xz - vec2(x, ${z.toFixed(2)})) / 17.);`).join('\n      ')}
+      float patchy = .78 + .34 * sin(skinAt.x * 1.9 + 2. * sin(skinAt.z * .9)) * sin(skinAt.z * 1.6 + sin(skinAt.x * .7));
+      totalEmissiveRadiance += diffuseColor.rgb * under * vec3(.95, .68, .26) * min(warm, 1.2) * patchy * .62;
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, .09, .05) * redOn * exp(-dot(skinAt - redAt, skinAt - redAt) / 3.5);`)
   }
   material.customProgramCacheKey = () => 'balloon-belly'
   return material
 }
 
+// The sky light the balloon takes from the setts under it: a soft dark patch lying on the street.
+function shade(ground) {
+  const g = new THREE.PlaneGeometry(27, 14, 54, 28).rotateX(-Math.PI / 2), p = g.getAttribute('position')
+  const dark = new Float32Array(p.count * 4)
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.min(1, Math.max(0, (Math.hypot(p.getX(i) / 13.5, p.getZ(i) / 7) - .35) / .65))
+    dark[i * 4 + 3] = .5 * (1 - r * r * (3 - 2 * r))
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(dark, 4))
+  g.rotateY(HEADING).translate(HOME.x, 0, HOME.z)
+  for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) + .035)
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+  mesh.renderOrder = 1
+  return mesh
+}
+
+// A lamplighter's ladder standing flat to a wall: two rails and its rungs, 3.4 m, origin at its foot.
+function wallLadder() {
+  const parts = [-.2, .2].map(x => new THREE.BoxGeometry(.05, 3.4, .04).translate(x, 1.7, 0))
+  for (let i = 0; i < 10; i++) parts.push(new THREE.BoxGeometry(.4, .035, .03).translate(0, .3 + i * .31, 0))
+  return mergeGeometries(parts)
+}
+
 export function build(ctx) {
   const group = new THREE.Group()
-  const belly = { value: .16 }
+  const skin = { postLit: { value: [0, 0, 0, 0] }, redOn: { value: 0 }, redAt: { value: new THREE.Vector3() } }
   // It takes no fog: the mist lies below it and the moon must pick out its back.
   const cloth = fabric()
-  const silver = silverSkin(cloth, belly)
+  const silver = silverSkin(cloth, skin)
   const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: .75, metalness: .35, fog: false })
   const wood = scannedMaterial('timber', { roughness: .8 })
 
@@ -184,10 +205,8 @@ export function build(ctx) {
   // The red lamp, a third of a metre under the belly's east flank.
   const red = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .3, .16), fog: false }))
   red.position.set(2.2, -2.72, 1.45)
-  const redGlow = glow(0xff2a18)
-  redGlow.position.copy(red.position)
-  balloon.add(red, redGlow)
-  group.add(balloon)
+  balloon.add(red)
+  group.add(balloon, shade(ctx.b.ground))
 
   // The basket hangs still: wicker, its rim and posts, and the lamp under it.
   const car = [
@@ -280,14 +299,8 @@ export function build(ctx) {
   strew(group, roofs.filter((_, i) => i % 2), slackRope(), new THREE.MeshStandardMaterial({ color: 0x9a8862, roughness: .9 }), { lift: .06, size: [.8, 1.2] })
   strew(group, [...roofs.filter((_, i) => i % 2 === 0), ...posts], shred(),
     new THREE.MeshStandardMaterial({ map: cloth, color: 0xc6cedb, roughness: .42, metalness: .45, side: THREE.DoubleSide }), { lift: .05, tilt: .3, size: [.75, 1.25] })
+  strew(group, perches(ctx.boxes, { height: [.02, .02], every: 9, chance: .4, seed: 31 }), wallLadder(), wood, { lift: .09, tilt: .012 })
   ctx.night.addLamps(doors.map(([x, z, out]) => ({ x: x + out * .1, y: 2.02, z, color: [26, 14, 5], radius: 6, soft: .3, mark: 'wednesday-doors' })))
-
-  // Every ten seconds or so the upper fin drags on a chimney and grit comes down the east wall.
-  const GRIT = 90, grit = new Float32Array(GRIT * 3)
-  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(grit, 3)),
-    new THREE.PointsMaterial({ color: 0x8c7a6a, size: .07, transparent: true, opacity: .8, depthWrite: false }))
-  dust.frustumCulled = false
-  group.add(dust)
 
   const aim = v(0, 0, -39), at = v(0, 0, 0)
   let last = null, litAt = -10, was = true
@@ -303,21 +316,19 @@ export function build(ctx) {
     balloon.updateMatrixWorld()
     rig(time)
     // Dark stays dark: the belly is warmed only by lamps that are alight, with a swell as they return.
+    // Dark stays dark: only lamps that are alight warm the belly, pair by pair as they return.
     const lit = avenueLit()
     if (lit && !was) litAt = time
     was = lit
-    const swell = Math.max(0, 1 - Math.abs(time - litAt - .8) / .8)
-    const goal = lit ? .16 + .09 * swell : 0
-    belly.value += (goal - belly.value) * Math.min(1, step * 8)
+    const posts = skin.postLit.value
+    POSTS.forEach((z, i) => {
+      const goal = lit ? THREE.MathUtils.clamp((time - litAt - .25 * lampRank(z)) / .12, 0, 1) : 0
+      posts[i] += (goal - posts[i]) * (step ? Math.min(1, step * 8) : 1)
+    })
     const on = (time % 2.4) < 1.3
     red.visible = on
-    redGlow.scale.setScalar(on ? 1.9 : .01)
-    for (let i = 0; i < GRIT; i++) {
-      const fall = (time + .013 * i) % 9.7 - .02 * (i % 17)
-      const shown = fall > 0 && fall < 1.8
-      grit.set(shown ? [8.3 - .5 * Math.sin(i * 7.1) ** 2, 16 - 4.9 * fall * fall * (.6 + .4 * Math.sin(i * 3.3) ** 2), -10.5 + Math.sin(i * 5.7) * .7] : [0, -5, 0], i * 3)
-    }
-    dust.geometry.attributes.position.needsUpdate = true
+    skin.redOn.value = on ? 1 : 0
+    red.getWorldPosition(skin.redAt.value)
     aim.x = 6 * Math.sin(time * .2)
     at.set(BASKET.x, BASKET.y - 1.05, BASKET.z)
     const spot = ctx.lights.spot1

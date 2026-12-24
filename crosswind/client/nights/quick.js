@@ -15,9 +15,9 @@ export const row = {}
 const weave = scanMaps('hessian_230')
 
 const WEAVE = .34
-// The block-in's 7.4 m stands at x -4.3. From the first spawn slot that would hide a third of the
-// clock, so the cloth ends at -2.15 and the clock stands clear beside it.
-export const BANNER = { left: -8.4, right: -2.15, top: 19, bottom: 5.7, z: -6 }
+// From the first spawn slot the house fronts leave about 5 m of sky left of the clock at this
+// distance: the cloth fills that, so all four words are free and the clock stands clear beside it.
+export const BANNER = { left: -7.2, right: -2.2, top: 19, bottom: 5.7, z: -6 }
 const WIDE = BANNER.right - BANNER.left, DROP = BANNER.top - BANNER.bottom, MIDDLE = (BANNER.left + BANNER.right) / 2
 // Canvas: about 120 px a metre both ways.
 const W = 768, H = 1536
@@ -522,7 +522,7 @@ function tube(points, radius) {
 
 // The one lamp on it: a shaded depot floodlight on an arm from the corner of the next front, five
 // metres short of the cloth. Its light is one of the night's two spare spots, so nothing recompiles.
-export const FLOOD = { at: new THREE.Vector3(-7.45, 13.6, 4.1), aim: new THREE.Vector3(-5.2, 12.2, BANNER.z) }
+export const FLOOD = { at: new THREE.Vector3(-7.45, 13.6, 4.1), aim: new THREE.Vector3(-4.7, 12.2, BANNER.z) }
 const FOOT = new THREE.Vector3(-8.45, 14.05, 4.55) // where the arm is bolted on
 
 function floodlamp() {
@@ -564,27 +564,30 @@ function ropes(extra) {
   return join([...list, ...extra])
 }
 
-// Water running off the hem and the lower sides: short threads, thickest where the folds gather it.
+// Water running off the hem and the lower sides: a few thin drips, unevenly spaced, where the folds
+// gather it. Each swells slowly on the edge, then lets go.
 function water(uniforms) {
   const position = [], cloth = [], drop = [], point = new THREE.Vector3(), rng = random(88)
-  for (let n = 0; n < 520; n++) {
+  // Eleven places along the foot and three up the sides, one to four drops to a place.
+  for (let n = 0; n < 14; n++) {
     let u = rng() * WIDE, d = DROP
-    if (n % 3 === 1) u = SEAMS[Math.floor(rng() * SEAMS.length)] + (rng() - .5) * .2
-    // A few fall from the sides and from where the sheets overlap.
-    if (n % 9 === 2) u = rng() < .5 ? 0 : WIDE, d = DROP * (.45 + rng() * .55)
-    rest(u, d, point)
-    const seed = rng(), rate = .55 + rng() * .5
-    for (const end of [0, 1]) {
-      position.push(point.x, point.y - (d === DROP ? .1 : 0), point.z)
-      cloth.push(u - WIDE / 2, d, 0, 0)
-      drop.push(seed, rate, end)
+    if (n < 2) u = SEAMS[Math.floor(rng() * SEAMS.length)]
+    if (n > 10) u = rng() < .5 ? 0 : WIDE, d = DROP * (.6 + rng() * .4)
+    for (let k = Math.floor(rng() * 4); k >= 0; k--) {
+      rest(Math.min(WIDE, Math.max(0, u + (rng() - .5) * .07)), d, point)
+      const seed = rng(), rate = .22 + rng() * .38
+      for (const end of [0, 1]) {
+        position.push(point.x, point.y - (d === DROP ? .1 : 0), point.z)
+        cloth.push(u - WIDE / 2, d, 0, 0)
+        drop.push(seed, rate, end)
+      }
     }
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   geometry.setAttribute('cloth', new THREE.Float32BufferAttribute(cloth, 4))
   geometry.setAttribute('drop', new THREE.Float32BufferAttribute(drop, 3))
-  const material = new THREE.LineBasicMaterial({ color: 0x8b95a6, transparent: true, opacity: .45, depthWrite: false })
+  const material = new THREE.LineBasicMaterial({ color: 0x8b95a6, transparent: true, opacity: .32, depthWrite: false })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = 'attribute vec4 cloth;\nattribute vec3 drop;\n' + wind + shader.vertexShader
@@ -592,9 +595,9 @@ function water(uniforms) {
         vec2 unused;
         float life = fract(clothTime * drop.y + drop.x);
         // A bead swells on the hem, then lets go and falls.
-        float fall = max(0., life - .2) / drop.y;
+        float fall = max(0., life - .45) / drop.y;
         transformed = clothMove(position, cloth, unused);
-        transformed.y -= 4.9 * fall * fall + drop.z * (.05 + 1.1 * fall * step(.2, life));`)
+        transformed.y -= 4.9 * fall * fall + drop.z * (.03 + .3 * fall);`)
   }
   material.customProgramCacheKey = () => 'cloth-water'
   const lines = new THREE.LineSegments(geometry, material)

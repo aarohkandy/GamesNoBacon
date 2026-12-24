@@ -1,6 +1,7 @@
 import { castId, stageFor, actors as STAGE_PEOPLE } from '../story/stage.js';
 import { VOICES, MARA } from '../story/where.js';
 import { endings } from './endings.js';
+import { about } from './moves.js';
 
 // The shot list: which set a scene plays on, who is in it, and which camera
 // setup a line gets. Pure data and functions so it can be tested without WebGL.
@@ -177,7 +178,7 @@ export function planShots(node, line, {set, cast, choosing = false}) {
     }
     return {...beat, kind, on, second, set:at, cast:who};
   });
-  return choosing ? shots : withSpeaker(shots, caller, {away, set, cast, line});
+  return choosing || about[node.id]?.[line]?.hold ? shots : withSpeaker(shots, caller, {away, set, cast, line});
 }
 
 // ---- the speaker is in the picture ----

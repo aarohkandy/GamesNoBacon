@@ -9,14 +9,13 @@ import { litter } from './litter.js'
 // A field left out keeps today's value. fog: [colour, near, far]. sky: [zenith, horizon]. key: [colour,
 // intensity, position]. exposure (times today's). rain: 0..1.6. lampTint (avenue lamps). lampLevel.
 // fires: [brazier, north car, west car] lit or not.
-export const row = { fog: [0x9a9ca4, 30, 150], sky: [0x50627e, 0xd9bd98], key: [0xffc08a, 1.3, [30, 10, -12]], lampLevel: .3, rain: 0, fires: [false, false, false] }
+export const row = { fog: [0x9a9ca4, 30, 150], sky: [0x50627e, 0xd9bd98], key: [0xffc08a, 1.8, [30, 10, -12]], lampLevel: .3, rain: 0, fires: /** @type {(boolean|string)[]} */ (['off', 'off', false]) }
 
-// The wreck came out of the clock tower's own face, under the dial and to the east of it: from the south
-// gate nothing stands between it and the player (the west belfry is behind the last house of the avenue).
-// The tram hangs nose down and out over Clock Court, clear of 5.6 m, turned so that the low eastern sun
-// is on the side you see.
-export const WALL = { x: 4.6, y: 16.8, z: -37.98, r: 2.6 }
-export const TRAM = { x: 1.4, y: 13.2, z: -34.6, yaw: -.75, pitch: .72, roll: -.21, size: 1.28 }
+// The wreck came out of the station's west belfry, high over Clock Court, where the north gate's defenders
+// begin the day: it hangs nose down and out to the south, its long side to them and to the low eastern sun,
+// clear of 5.6 m.
+export const WALL = { x: -10.4, y: 13.1, z: -39.35, r: 2.3 }
+export const TRAM = { x: -10, y: 10.85, z: -34, yaw: .2, pitch: .42, roll: -.12, size: 1.05 }
 // The car as built, before `size`.
 const CAR = { w: 2.66, h: 3.35, length: 10.6 }
 const MODEL = { width: .447, height: .636, length: 2 }
@@ -53,7 +52,7 @@ function breach(group, ground) {
   group.add(mouth)
 
   const brick = live ? scannedMaterial('brick', { roughness: .9 }) : new THREE.MeshStandardMaterial({ roughness: .9 })
-  const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(.23, .11, .12), brick, 176 + ground.length * 2)
+  const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(.23, .11, .12), brick, 200 + ground.length * 2)
   bricks.name = 'No. 9 / torn brick'
   bricks.castShadow = true
   const at = new THREE.Object3D(), tone = new THREE.Color()
@@ -73,6 +72,12 @@ function breach(group, ground) {
     const clump = rand() < .2
     lay(WALL.x + (a.x + (b.x - a.x) * t) * out, WALL.y + (a.y + (b.y - a.y) * t) * out, WALL.z + rand() * .22,
       clump ? 2.2 + rand() : 1, clump ? 2.4 + rand() : 1, clump ? 2 : 1, (rand() - .5) * (clump ? .5 : 1.4), fired())
+  }
+  // What is left of the window frames, painted joinery standing out of the mouth at all angles.
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2, r = WALL.r * (.75 + rand() * .45)
+    lay(WALL.x + Math.cos(a) * r, WALL.y + Math.sin(a) * r, WALL.z + .3 + rand() * .5,
+      5 + rand() * 6, .55, .5, a + (rand() - .5) * 1.6, i % 3 ? 0xd9d2c0 : 0x4f4438)
   }
   // The heap on the string course below.
   for (let i = 0; i < 52; i++) lay(WALL.x + (rand() - .5) * 2.2, 9.38 + rand() * rand() * .5, WALL.z - .12 + rand() * .3,
@@ -163,9 +168,17 @@ function tram(group) {
     body.add(copy)
   }))
   belly(body)
-  // Its one lamp still has current.
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd596, fog: false }))
-  lamp.position.set(0, -.55, CAR.length / 2 + .02)
+  // Its one headlamp, shaken out of its seat, swings on the cable and still has current.
+  const paint = (geometry, hex) => {
+    const c = new THREE.Color(hex), count = geometry.getAttribute('position').count
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(), 3))
+    return geometry
+  }
+  const lamp = new THREE.Mesh(mergeGeometries([
+    paint(new THREE.CylinderGeometry(.025, .025, 1.2, 5).translate(0, -.6, 0), 0x000000),
+    paint(new THREE.SphereGeometry(.26, 12, 10).translate(0, -1.34, 0), 0xffffff)
+  ]), new THREE.MeshBasicMaterial({ color: 0xffd596, vertexColors: true, fog: false }))
+  lamp.position.set(.7, -1, CAR.length / 2 + .05)
   lamp.name = 'No. 9 / headlamp'
   body.add(lamp)
   return lamp
@@ -249,7 +262,9 @@ export function build(ctx) {
   const fall = { x: WALL.x + 2.2, z: -35.3, from: WALL.y - 2.6 }
   group.add(brick, ring)
 
-  const ember = ctx.lights.point
+  const ember = ctx.lights.point, sun = ctx.lights.spot1
+  // The cable hangs straight down whatever the car's own lean.
+  const upright = headlamp.parent.quaternion.clone().invert(), sway = new THREE.Quaternion(), lean = new THREE.Euler()
   return {
     group,
     update(time, _game) {
@@ -267,6 +282,16 @@ export function build(ctx) {
       ring.material.opacity = .4 * Math.max(0, 1 - spread / 1.8)
       // The lamp stutters; something inside the wall still smoulders.
       headlamp.material.color.set(0xffd596).multiplyScalar(Math.sin(time * 23) + Math.sin(time * 7.3) > 1.2 ? .25 : 2.4)
+      lean.set(.12 * Math.sin(time * 1.3), 0, .42 * Math.sin(time * 2.1))
+      headlamp.quaternion.copy(upright).multiply(sway.setFromEuler(lean))
+      // The sun, low between the eastern roofs, lies along the car's side and throws it on the stonework.
+      sun.color.set(0xffc08a)
+      sun.position.set(20, 16, -21)
+      sun.target.position.set(TRAM.x, TRAM.y, TRAM.z)
+      sun.distance = 60
+      sun.angle = .34
+      sun.penumbra = .7
+      sun.intensity = 3200
       ember.color.set(0xff6a20)
       ember.position.set(WALL.x, WALL.y - 1.6, WALL.z + .7)
       ember.distance = 8

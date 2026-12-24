@@ -7,6 +7,7 @@ import { VOICES, MARA } from '../src/story/where.js';
 import { stageAt, planShots, speakerId, isPerson, beatList, footing } from '../src/film/shots.js';
 import * as T from 'three';
 import { direct } from '../src/film/acting/direct.js';
+import { apart, GAP } from '../src/film/apart.js';
 import { stageFor, castId } from '../src/story/stage.js';
 
 // (an art that depends on the save is a paper on a desk: it names nobody)
@@ -174,4 +175,26 @@ test('feet on the ground: a mark at head height puts a walk-on on the floor unde
   assert.deepEqual(footing('watchman', {x:0, y:1.6, z:0}, [], .4), {y:.4, doubles:[]});
   assert.equal(footing('porter', {x:0, y:3.3, z:0}, [{position:{x:0, y:3, z:0}}], 0).y, 3.3, 'on a balcony, beside their own double');
   assert.equal(footing('old_man', {x:0, y:1.6, z:0}, [double], 0).y, 1.6, 'a lead stands where the set says');
+});
+
+// ---------------------------------------------------------------- nobody inside anybody
+const at = (x, z, stays, touching = false) => ({x, z, yaw:0, stays, touching});
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test('two chests are never nearer than 60 cm: one gives way on their own side', () => {
+  const mara = at(0, 0, 5), teo = at(.1, 0, 0), ines = at(0, .05, -.1);
+  apart([mara, teo, ines]);
+  assert.deepEqual([mara.x, mara.z], [0, 0], 'she keeps her mark');
+  for (const [a, b] of [[mara, teo], [mara, ines], [teo, ines]]) assert.ok(far(a, b) >= GAP - .01, far(a, b).toFixed(2));
+  assert.ok(teo.x > 0 && Math.abs(teo.z) < .4, 'he stays on his side');
+});
+
+test('a touch the line plays is left as it is, and a wall or the water is not stood in', () => {
+  const hug = [at(0, 0, 5, true), at(.3, 0, 0, true)];
+  assert.equal(apart(hug).length, 0);
+  const mara = at(0, 0, 5), teo = at(.2, 0, 0);
+  apart([mara, teo], (p, x) => x < 0); // everything on his side is water
+  assert.ok(teo.x < 0 && far(mara, teo) >= GAP - .01);
+  const boxed = at(.2, 0, 0);
+  assert.equal(apart([at(0, 0, 5), boxed], () => false).length, 0, 'no free floor: nobody is put in a wall');
 });

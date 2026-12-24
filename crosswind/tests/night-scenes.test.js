@@ -39,11 +39,14 @@ test('the searchlight cone never comes down to head height where a player stands
 // Node cannot compile GLSL, and a shader that does not compile simply is not drawn. These words are
 // reserved in GLSL but look like fine names in JavaScript.
 test('no night shader uses a reserved GLSL word as a name', () => {
-  const scene = new THREE.Scene()
-  buildNights(scene, 'storm')
-  scene.traverse(o => {
-    for (const source of [o.material?.vertexShader, o.material?.fragmentShader]) {
-      assert.doesNotMatch(source ?? '', /\b(float|int|vec[234]|mat[34])\s+([\w]+\s*,\s*)*(long|short|half|fixed|input|output|filter|active|common|partition|cast|using)\b/, o.name)
-    }
-  })
+  for (const map of ['storm', 'cape', 'ridge']) {
+    const scene = new THREE.Scene()
+    buildNights(scene, map)
+    scene.traverse(o => {
+      for (const source of [o.material?.vertexShader, o.material?.fragmentShader]) {
+        assert.doesNotMatch(source ?? '', /\b(float|int|vec[234]|mat[34])\s+([\w]+\s*,\s*)*(long|short|half|fixed|input|output|filter|active|common|partition|cast|using)\b/, map + ': ' + o.name)
+      }
+    })
+  }
+  setNight('quick')
 })

@@ -39,11 +39,24 @@ def check(song, name):
 # ================================================================ RAIN, "Orchid Row"
 # One tenor saxophone low in its range, brushes, single drops of piano. It plays four bars and listens four.
 
+LOW = ['G3:2 B3:1 E4:2 D4:1', 'B3:3 r:1 G3:1 B3:1', 'C#4:2 E4:1 E4:2 A4:1', 'F#4:4 r:2',
+       'B4:2 A4:1 G4:2 D4:1', 'F#4:2 E4:1 D4:3', 'E4:1 D4:1 C#4:1 A3:2 G3:1', 'B3:4 r:2']
+
+# (who plays, [(line, chord) a bar], bars of rest after it). No two turns are the same shape, so there is nothing
+# to count: 5 on 4 off, 3 on 5 off, 6 on 4 off, 2 on 3 off, 4 on 6 off, 6 on 3 off, 3 on 4 off, 4 on 2 off.
+def turns():
+    a1, b1, a2 = (list(zip(lines, chords)) for lines, chords in
+                  ((P.R_A1, P.R_A1c), (P.R_B1, P.R_B1c), (P.R_A2, P.R_A2c)))
+    two = list(zip(zip(P.R_A1, LOW), P.R_A1c))
+    return (('sax', a1[0:4] + [a1[3]], 4), ('sax', a1[5:8], 5), ('women', b1[0:6], 4), ('women', b1[6:8], 3),
+            ('piano', a2[0:4], 6), ('piano', a2[4:8] + a1[6:8], 3), ('two', two[0:3], 4), ('two', two[4:8], 2))
+
+
 def rain_form():
-    """Four sections of sixteen bars: half a phrase, four bars of rest, the other half, four bars of rest."""
-    form, phrases = [], (P.R_A1c, P.R_B1c, P.R_A2c, P.R_A1c)
-    for chords in phrases:
-        form += chords[:4] + ['Em', 'C', 'Am', 'B7'] + chords[4:] + ['Em', 'Am', 'Em', 'B7']
+    form = []
+    for who, bars, rest in turns():
+        form += [chord for line, chord in bars] + ['Em', 'C', 'Am', 'B7', 'Em', 'B7'][:rest]
+    assert len(form) == 64, len(form)
     return form
 
 
@@ -52,8 +65,8 @@ def rain():
     form = rain_form()
     sax = dict(gain=1.15, pan=.08, rev=.34, legato=1.0)
 
-    def backing(bar, name, brushes=True):
-        bass, tones = P.R[name][0], P.R[name][1].split()
+    def backing(bar, brushes=True):
+        bass, tones = P.R[form[bar - 1]][0], P.R[form[bar - 1]][1].split()
         s.n(W, 'bpizz', bass, bar, 0, 3, .55, 1.1, -.1, rev=.14)
         s.n(W, 'bpizz', m(bass) + 7, bar, 3, 2, .4, .95, -.1, rev=.14)
         if brushes:
@@ -64,39 +77,41 @@ def rain():
         s.n(W, 'piano', note, bar, float(s.rng.choice((1, 2, 4))), 1.5, float(s.rng.uniform(.16, .28)), .65,
             float(s.rng.uniform(-.6, .6)), rev=.4)
 
-    for section in range(4):
-        first = section * 16 + 1
-        for half in (0, 1):
-            start = first + half * 8
-            cut = slice(0, 4) if half == 0 else slice(4, 8)
-            if section == 0:            # the saxophone alone under an awning
-                three.bars(s, W, 'sax', start, P.R_A1[cut], .6, shift=-12, **sax)
-                for i in range(4):
-                    backing(start + i, form[start + i - 1])
-            elif section == 1:          # it lifts, and two women hold one soft note a bar behind it
-                three.bars(s, W, 'sax', start, P.R_B1[cut], .66, shift=-12, **sax)
-                for i in range(4):
-                    backing(start + i, form[start + i - 1], brushes=i % 2 == 0)
-                    if i % 2 == 0:
-                        tones = P.R[form[start + i - 1]][1].split()
-                        s.n(W, 'ch-a', tones[1], start + i, 0, 9, .28, .4, -.5, rev=.45, legato=1.0)
-            elif section == 2:          # the piano remembers the tune over a heart
-                three.bars(s, W, 'piano', start, P.R_A2[cut], .42, gain=1.25, rev=.45, legato=1.1)
-                for i in range(4):
-                    s.d(W, 'heart', start + i, 0, .46, .9)
-                    s.d(W, 'heart', start + i, 1, .3, .8, tune=2)
+    start = 1
+    for turn, (who, bars, rest) in enumerate(turns()):
+        for i, (line, chord) in enumerate(bars):
+            bar = start + i
+            if who == 'sax':            # the saxophone alone under an awning
+                backing(bar)
+                if turn == 0 and i == 4:        # the piano says the last of it back
+                    three.bars(s, W, 'piano', bar, [line], .34, gain=1.1, rev=.45, legato=1.1)
+                else:
+                    three.bars(s, W, 'sax', bar, [line], .6, shift=-12, **sax)
+            elif who == 'women':        # it lifts, and two women hold one soft note behind it
+                three.bars(s, W, 'sax', bar, [line], .66, shift=-12, **sax)
+                backing(bar, brushes=i % 2 == 0)
+                if i % 2 == 0:
+                    tones = P.R[chord][1].split()
+                    s.n(W, 'ch-a', tones[1], bar, 0, 9 if i + 1 < len(bars) else 5, .28, .4, -.5, rev=.45,
+                        legato=1.0)
+            elif who == 'piano':        # the piano remembers the tune over a heart; the last two bars the sax
+                if i < 4:
+                    three.bars(s, W, 'piano', bar, [line], .42, gain=1.25, rev=.45, legato=1.1)
+                else:
+                    three.bars(s, W, 'sax', bar, [line], .55, shift=-12, **sax)
+                s.d(W, 'heart', bar, 0, .46, .9)
+                s.d(W, 'heart', bar, 1, .3, .8, tune=2)
             else:                       # two saxophones, the second a third below
-                low = ['G3:2 B3:1 E4:2 D4:1', 'B3:3 r:1 G3:1 B3:1', 'C#4:2 E4:1 E4:2 A4:1', 'F#4:4 r:2',
-                       'B4:2 A4:1 G4:2 D4:1', 'F#4:2 E4:1 D4:3', 'E4:1 D4:1 C#4:1 A3:2 G3:1', 'B3:4 r:2']
-                three.bars(s, W, 'sax', start, P.R_A1[cut], .7, shift=-12, **sax)
-                three.bars(s, W, 'sax', start, low[cut], .46, shift=-12, gain=.65, pan=-.45, rev=.4)
-                for i in range(4):
-                    backing(start + i, form[start + i - 1])
-                    tones = P.R[form[start + i - 1]][1].split()
-                    s.n(W, 'cello', tones[0], start + i, 0, 5, .3, .55, -.45, rev=.35, legato=1.0)
-            # the rest: one drop of water off the awning
-            tones = P.R[form[start + 4]][1].split()
-            s.n(W, 'piano', up(tones[2], 1), start + 5, 4, 1, .13, .5, .5 if half else -.5, rev=.4)
+                high, under = line
+                three.bars(s, W, 'sax', bar, [high], .7, shift=-12, **sax)
+                three.bars(s, W, 'sax', bar, [under], .46, shift=-12, gain=.65, pan=-.45, rev=.4)
+                backing(bar)
+                s.n(W, 'cello', P.R[chord][1].split()[0], bar, 0, 5, .3, .55, -.45, rev=.35, legato=1.0)
+        start += len(bars)
+        # in the rest: one drop of water off the awning
+        tones = P.R[form[start]][1].split()
+        s.n(W, 'piano', up(tones[2], 1), start + 1, 4, 1, .13, .5, .5 if turn % 2 else -.5, rev=.4)
+        start += rest
     # ---- danger: something is in the street. Under 500 Hz, uneven, with holes in it
     for bar, name in enumerate(form, 1):
         bass = P.R[name][0]
@@ -144,9 +159,16 @@ def rain():
 
 def aphelion():
     s = held_longest(Song(60 / 210, 7, 64, three.LAYERS, seed=133))
+    # who sings, which bars of which tune, and the rest after: 4+4, 5+5, 3+4, 5+3, 2+4, 6+5, 3+3, 3+5
+    turns = (('psal', P.A_A1, P.A_A1c, 0, 4, 4), ('psal', P.A_A1, P.A_A1c, 4, 9, 5),
+             ('sleepers', P.A_B1, P.A_Bc, 0, 3, 4), ('sleepers', P.A_B1, P.A_Bc, 3, 8, 3),
+             ('psal', P.A_A2, P.A_A2c, 0, 2, 4), ('psal', P.A_A2, P.A_A2c, 2, 8, 5),
+             ('horn', P.A_A1, P.A_A1c, 0, 3, 3), ('horn', P.A_A1, P.A_A1c, 5, 8, 5))
     form = []
-    for chords in (P.A_A1c, P.A_Bc, P.A_A2c, P.A_A1c):
-        form += chords[:4] + ['C#m', 'D', 'C#m', 'D'] + chords[4:] + ['C#m', 'D', 'C#m', 'C#m']
+    for who, tune, chords, a, b, rest in turns:
+        # the ninth bar of the second turn is the wheel alone
+        form += chords[a:min(b, 8)] + ['C#m'] * max(0, b - 8) + ['C#m', 'D', 'C#m', 'D', 'C#m'][:rest]
+    assert len(form) == 64, len(form)
     WHEEL = (('slitlo', 0, 1., 0), ('slithi', 2, .7, -2), ('slitlo', 4, .85, 0), ('slithi', 5, .46, -2),
              ('slithi', 6, .6, -2))
 
@@ -155,38 +177,51 @@ def aphelion():
             s.d(W, drum, bar, beat, v * k, .85, -.3 if beat % 2 == 0 else .3, rev=.25, tune=tune)
 
     lead = dict(gain=1.2, pan=-.12, rev=.4, legato=1.0)
-    for section in range(4):
-        first = section * 16 + 1
-        for half in (0, 1):
-            start = first + half * 8
-            cut = slice(0, 4) if half == 0 else slice(4, 8)
-            # the turbine draws one breath and tries to turn
-            s.n(W, 'didge', 'C#2', start, 0, 7, .4, .5, -.2, rev=.25, legato=1.0)
-            for i in range(4):
-                bar = start + i
-                wheel(bar, .42 if section == 1 else .62)
-                bass = P.A[form[bar - 1]][0]
-                s.n(W, 'bpizz', bass, bar, 0, 3, .5, 1.05, rev=.18)
-                if i % 2:
-                    s.n(W, 'bpizz', m(bass) + 7, bar, 4, 2, .36, .9, rev=.18)
-            if section == 0:
-                three.bars(s, W, 'psal', start, P.A_A1[cut], .62, shift=-12, **lead)
-            elif section == 1:          # the sleepers wake enough to sing it, low
-                three.bars(s, W, 'alto', start, P.A_B1[cut], .5, shift=-12, gain=.8, pan=-.3, rev=.45)
-                three.bars(s, W, 'ten', start, P.A_B1[cut], .46, shift=-12, gain=.55, pan=.3, rev=.45)
-            elif section == 2:
-                three.bars(s, W, 'psal', start, P.A_A2[cut], .68, shift=-12, **lead)
-            else:
-                three.bars(s, W, 'horn', start, P.A_A1[cut], .46, shift=-12, gain=.7, pan=.3, rev=.45)
-                three.bars(s, W, 'psal', start, P.A_A1[cut], .6, shift=-12, **lead)
-            # it stops: a drip of steel, and one dry knock as the wheel settles
-            tones = P.A[form[start + 4]][1].split()
-            s.n(W, 'chimes', tones[2], start + 5, float(s.rng.integers(7)), 1, .13, .16,
-                float(s.rng.uniform(-.8, .8)), rev=.45)
-            if half == 0:
-                s.d(W, 'slitlo', start + 7, 4, .18, .5, -.2, rev=.3, tune=-2)
-    # ---- danger: two even steps against the seven, the flat second, iron far off. Low, with holes
+    start = 1
+    for turn, (who, tune, chords, a, b, rest) in enumerate(turns):
+        # the turbine draws one breath and tries to turn
+        s.n(W, 'didge', 'C#2', start, 0, 7, .4, .5, -.2, rev=.25, legato=1.0)
+        for i in range(b - a):
+            bar = start + i
+            wheel(bar, .42 if who == 'sleepers' else .62)
+            bass = P.A[form[bar - 1]][0]
+            s.n(W, 'bpizz', bass, bar, 0, 3, .5, 1.05, rev=.18)
+            if i % 2:
+                s.n(W, 'bpizz', m(bass) + 7, bar, 4, 2, .36, .9, rev=.18)
+        line = tune[a:min(b, 8)]
+        if who == 'psal':
+            three.bars(s, W, 'psal', start, line, .62 if turn < 2 else .68, shift=-12, **lead)
+        elif who == 'sleepers':     # the sleepers wake enough to sing it, low
+            three.bars(s, W, 'alto', start, line, .5, shift=-12, gain=.8, pan=-.3, rev=.45)
+            three.bars(s, W, 'ten', start, line, .46, shift=-12, gain=.55, pan=.3, rev=.45)
+        else:
+            three.bars(s, W, 'horn', start, line, .46, shift=-12, gain=.7, pan=.3, rev=.45)
+            three.bars(s, W, 'psal', start, line, .6, shift=-12, **lead)
+        start += b - a
+        # it stops: a drip of steel, and now and then one dry knock as the wheel settles
+        tones = P.A[form[start]][1].split()
+        s.n(W, 'chimes', tones[2], start + 1, float(s.rng.integers(7)), 1, .13, .16,
+            float(s.rng.uniform(-.8, .8)), rev=.45)
+        if rest >= 4:
+            s.d(W, 'slitlo', start + rest - 1, 4, .18, .5, -.2, rev=.3, tune=-2)
+        start += rest
+    # ---- danger, two passages that take turns every sixteen bars. First: two even steps against the seven, the
+    # flat second, iron far off. Second: no steps and no heart, only something heavy dragged in threes and a
+    # contrabass that leans a half step. Both low, with holes
     for bar, name in enumerate(form, 1):
+        if (bar - 1) // 16 % 2:
+            cell = (bar - 1) % 4
+            if cell in (0, 2):
+                s.n(D, 'bass', 'G#1' if cell == 0 else 'A1', bar, 0 if cell == 0 else 2, 5, .6, 1.25, -.1, rev=.3,
+                    legato=1.0)
+            if cell in (1, 3):
+                for k, beat in enumerate((0, 1.5, 3) if cell == 1 else (3, 4.5, 6)):
+                    s.d(D, 'tom', bar, beat, .5 + .09 * k, .9, -.3 + .3 * k, rev=.4, tune=-9)
+            if cell == 3:
+                s.d(D, 'brake', bar, 0, .42, .45, -.5, rev=.45, tune=-10)
+            if bar % 8 == 6:
+                s.d(D, 'scrape', bar, 2, .5, .16, .55, rev=.45, tune=-6)
+            continue
         turn16 = (bar - 1) // 16
         cell = ORDER[turn16][(bar - 1) % 4]
         low, rub, under = (('C#2', 'D2', 'G#1'), ('G#1', 'A1', 'C#2'), ('C#2', 'C2', 'A1'), ('E2', 'D2', 'B1'))[turn16]
