@@ -269,8 +269,10 @@ export function coats(f, w) {
   for (let i = 0; i <= n; i++) {
     const u = -span / 2 + .14 + i * (span - .28) / n
     f.beam([u, 1.88, .08], [u, 1.9, .2], .018, brass, 'iron', 6)
-    // One hook is bare: somebody already left for the depot.
-    if (i === 2) continue
+    // One hook is bare: somebody already left for the depot. On the gallery's south wall the hooks
+    // behind the counter are all bare, or the coats there pass for more men beside the guard.
+    const behindCounter = f.nz === -1 && Math.abs(f.x - 26.1) < 1
+    if (behindCounter ? f.pt(u, 0, 0)[0] < 26.2 : i === 2) continue
     coat(f, u + (i % 3 - 1) * .03, tints[i % 5], [.66, .78, .58, .72, .63][i % 5], i % 3 ? undefined : 0x56504a, i % 3 === 1 ? 0xc0493a : undefined)
   }
 }

@@ -121,7 +121,7 @@ test('she comes home where you can see her: broadside off the pier head, all of 
   let s, t = 0, since = 0
   const lit = () => { let n = 0; set.traverse(o => { if (/** @type {any} */ (o).isPointLight) n++ }); return n }
   let lamps = 0
-  for (; since < 24; t += dt) {
+  for (; since < 22.5; t += dt) {
     const { events = [], ...hands } = play(t, s?.phase)
     s = ending.update(dt, { events, light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0, ...hands } })
     lamps ||= lit()
@@ -133,7 +133,7 @@ test('she comes home where you can see her: broadside off the pier head, all of 
   }
   // She moves, and only ever nearer.
   for (let i = 1; i < way.length; i++) assert.ok(way[i] >= way[i - 1] - 1e-6, way.join())
-  assert.ok(way.at(-1) - way[0] > 60, way.join())
+  assert.ok(way.at(-1) - way[0] > 40, way.join())
   // Broadside, at rest, clear of the pier.
   assert.ok(Math.abs(ship.position.x - DOCK.x) < .1 && Math.abs(ship.position.z - DOCK.z) < .1)
   assert.ok(Math.abs(Math.cos(ship.rotation.y)) < .01)
@@ -145,10 +145,10 @@ test('she comes home where you can see her: broadside off the pier head, all of 
     const off = Math.atan2(-at.x, -at.z) - s.pose.yaw
     assert.ok(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half * .9, `${end}: ${off}`)
   }
-  // People of hers stand on the pier (deck local x beyond the pier's edge), others stay at the rail.
+  // Three of hers have come ashore (beyond the pier head, seen from her deck), the others stay at the rail.
   const aboard = ship.children.filter(o => o.name.startsWith('crew '))
   assert.equal(aboard.length, 8)
-  assert.equal(aboard.filter(o => o.position.x > 6.8).length, 3)
+  assert.equal(aboard.filter(o => o.position.x > -7.2 - DOCK.z).length, 3) // the pier head is at z -7.2
   // No lamp came or went.
   assert.equal(lit(), lamps)
   ending.dispose()

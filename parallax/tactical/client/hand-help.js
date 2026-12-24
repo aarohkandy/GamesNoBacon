@@ -53,7 +53,7 @@ export function createRings(root = document.body) {
     const arc = el('circle', { fill: 'none', stroke: '#ffe6c4', 'stroke-width': 3.5, 'stroke-linecap': 'round', transform: 'rotate(-90)' })
     svg.append(under, arc)
     const word = document.createElement('b')
-    word.style.cssText = 'position:absolute;top:208px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#eee8da;font:500 14px/1.3 Space,system-ui,sans-serif;text-shadow:0 0 6px #05070b,0 0 3px #05070b'
+    word.style.cssText = 'position:absolute;top:208px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#eee8da;font:600 clamp(18px,1.6vw,30px)/1.3 Space,system-ui,sans-serif;text-shadow:0 0 6px #05070b,0 0 3px #05070b'
     word.textContent = 'Hold still. Close your hand to wait.'
     ring.append(svg, word)
     root.append(ring)

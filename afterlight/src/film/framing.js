@@ -501,13 +501,20 @@ export function overFace(cam, who, other) {
   const eye = who.head(new T.Vector3()), head = other.head(new T.Vector3()), t = tan(cam.fov);
   const yaw = other.root.rotation.y, side = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const balls = [...BALLS.slice(0, 4).map(([down, r]) => [head.clone().setY(head.y - down), r + .015]),
-    ...[-.19, .19].map(x => [head.clone().addScaledVector(side, x).setY(head.y - .27), .11])]
+    ...[-.19, .19].map(x => [head.clone().addScaledVector(side, x).setY(head.y - .27), .11])];
+  // and a raised right arm (the one hand an actor tells of): the hand and half way down to the shoulder
+  const hand = other.hand?.(new T.Vector3());
+  if (hand && hand.y > head.y - .35) {
+    const shoulder = head.clone().addScaledVector(side, -.19).setY(head.y - .27);
+    balls.push([hand, .07], [shoulder.lerp(hand, .5), .07]);
+  }
+  const seen = balls
     .map(([p, r]) => { const s = inFrame(cam, p); return {x:s.x, y:s.y, z:s.z, ry:r / (s.z * t)}; }).filter(ball => ball.z > .05);
   const {right, up} = basis(cam.pos, eye), point = new T.Vector3();
   let hidden = 0;
   for (const [x, y] of FACE) {
     const s = inFrame(cam, point.copy(eye).addScaledVector(right, x).addScaledVector(up, y));
-    if (balls.some(ball => ball.z < s.z - .08 && ((s.x - ball.x) * ASPECT / ball.ry) ** 2 + ((s.y - ball.y) / ball.ry) ** 2 < 1)) hidden++;
+    if (seen.some(ball => ball.z < s.z - .08 && ((s.x - ball.x) * ASPECT / ball.ry) ** 2 + ((s.y - ball.y) / ball.ry) ** 2 < 1)) hidden++;
   }
   return hidden / FACE.length;
 }

@@ -130,6 +130,8 @@ function supported(object, people) {
   // a stretched rope is held by an end, not by its middle
   if (object.name === 'held:cord') return people.some(a => [-.5, .5].some(end => [...a.hands.values()]
     .some(hand => hand.position.distanceTo(tmp.set(0, end, 0).applyMatrix4(object.matrixWorld)) < .4)));
+  // a crate someone sits on stands on the floor under them
+  if (object.name === 'held:box' && Math.abs(at.y - .08 * object.scale.y - room.floor) < .02) return true;
   return people.some(a => [...a.fists.values()].includes(object)
     || [...a.hands.values()].some(hand => hand.position.distanceTo(at) < .4)
     // hanging from a fist, or from a hand the clips have raised

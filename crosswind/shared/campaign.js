@@ -29,7 +29,7 @@ export const MATCHES = [
     lost: ['THE DARK DID NOT TAKE SIDES', 'WE ARE COUNTING THE CHALK ON THE AVENUE', 'GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS']
   },
   {
-    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 4.15, wins: 3, live: 60,
+    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 4.6, wins: 3, live: 60,
     site: 'A', horn: 20,
     before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN ABOARD', 'IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES', 'THE TIDE GIVES THEM ONLY A MINUTE AT A TIME', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],

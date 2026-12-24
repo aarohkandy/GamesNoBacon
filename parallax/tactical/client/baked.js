@@ -13,7 +13,7 @@ export const PLACE_BAKE = {
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.
-const STRENGTH = { bounce: 40, sky: 2.5, floor: .4, contact: .7 }
+const STRENGTH = { bounce: 55, sky: 2.8, floor: .5, contact: .65 }
 
 const KNOWN = new Set(['position', 'normal', 'uv', 'uv1', 'color', 'tangent', 'bakeUv'])
 /** Indexed geometry with attributes of its own is rewritten in play by vertex number: it cannot be split up. */
@@ -50,7 +50,7 @@ function patch(material) {
           // the bounce is turned up for this city's near-black walls; bright things (dyed cloth) get less of the lift
           float pbPale = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
           vec3 pbLift = texture2D(pbBounce, vBakeUv).rgb * pbGain.x;
-          pbLift /= 1. + max(pbLift.r, max(pbLift.g, pbLift.b)) / 1.2; // beside a lamp the turned-up bounce would burn flat
+          pbLift /= 1. + max(pbLift.r, max(pbLift.g, pbLift.b)) / 2.2; // beside a lamp the turned-up bounce would burn flat
           reflectedLight.indirectDiffuse += pbLift * min(1., sqrt(.08 / max(pbPale, .001))) * diffuseColor.rgb * (1. - metalnessFactor) * RECIPROCAL_PI;
         }`)
   }

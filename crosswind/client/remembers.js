@@ -22,7 +22,7 @@ const PLACE = {
   Thursday: { x: -5, z: -32, yaw: 2.85, ahead: 11, right: 0, size: 1.12, lift: -1 },
   Friday: { x: 0, z: 29, yaw: 0, ahead: 6.8, right: 0 },
   Saturday: { x: 9, z: -31, yaw: 3.07, ahead: 11, right: 0, size: 1.2, lift: -1.35 },
-  Sunday: { x: 0, z: 34, yaw: -.06, ahead: 11, right: 0 }
+  Sunday: { x: 0, z: 34, yaw: -.06, ahead: 11, right: 0, lift: -.8 }
 }
 
 // What is said under each thing. public/voice/remember_<id>.m4a holds exactly these words.
@@ -66,6 +66,7 @@ function painted(w, h, paint) {
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
   return map
 }
 // Cloth, wood and paint: lit by the street, with a little of its own colour so that it reads at night.
@@ -249,7 +250,9 @@ const THINGS = {
   wed_won(lorry) {
     const group = make('their lorry, hung', [
       [iron(), [rod([-2.4, 5.6, 0], [-3.4, 14, 0], .06, 6), rod([2.4, 5.6, 0], [3.4, 14, 0], .06, 6), box(5.4, .22, .3, 0, 5.62, 0, .09)]],
-      [redBanner(), [cloth(3.4, 1.5, 8.6, { folds: 3 })]], [rope(), [rod([-1.7, 8.6, 0], [-3, 9.6, 0]), rod([1.7, 8.6, 0], [3, 9.6, 0])]]])
+      [redBanner(), [pennant(1.7, 3, -3.9, 6.9, .2), pennant(1.7, 3, 3.9, 6.9, .2)]], [iron(), [box(1.9, .12, .12, -3.9, 6.92, .2), box(1.9, .12, .12, 3.9, 6.92, .2)]],
+      [rope(), [rod([-3.9, 6.9, .2], [-4.6, 14, 0]), rod([3.9, 6.9, .2], [4.6, 14, 0])]]])
+    group.add(lampStrings([[7.4, .9, 5, 2.6, .2]]))
     lorry(group, copy => {
       // Upside down, broadside to the player, one end lower than the other.
       const hung = new THREE.Group()
@@ -280,14 +283,14 @@ const THINGS = {
       }
     }), glow: .42, cut: .5 })
     const flag = cloth(6.8, 2.7, 0, { x: 3.4, folds: 5, deep: .26, hem: u => tatter[Math.round(u * 40)] * 1.1 })
-    flag.rotateZ(-.34).translate(-3.3, 7.5, 0)
-    const group = make('our banner, burnt', [[burnt, [flag]], [rope(), [rod([-3.3, 7.5, 0], [-4.8, 14, 0]), rod([3.1, 5.25, 0], [3.3, 3.9, .1], .03)]],
-      [stuff(0x17110e, { glow: .1 }), [rod([-3.4, 7.55, 0], [3.2, 5.2, 0], .07, 6)]],
+    flag.rotateZ(-.22).translate(-3.3, 7.3, 0)
+    const group = make('our banner, burnt', [[burnt, [flag]], [rope(), [rod([-3.3, 7.3, 0], [-4.8, 14, 0]), rod([3.2, 5.8, 0], [3.4, 4.2, .1], .03)]],
+      [stuff(0x17110e, { glow: .1 }), [rod([-3.4, 7.35, 0], [3.4, 5.75, 0], .07, 6)]],
       [flame(0xff6a1c), Array.from({ length: 26 }, () => {
         const u = rand()
-        return ball(.03 + rand() * .06, -3 + u * 6, 5.1 - u * 2.2 + rand() * .5, rand() * .4)
+        return ball(.03 + rand() * .06, -3 + u * 6, 4.7 - u * 1.3 + rand() * .5, rand() * .4)
       })]])
-    group.add(glares(Array.from({ length: 7 }, (_, i) => [-2.6 + i, 4.9 - i * .34, .35]), 1.3, 0x7a2a08))
+    group.add(glares(Array.from({ length: 7 }, (_, i) => [-2.6 + i, 4.6 - i * .2, .35]), 1.3, 0x7a2a08))
     return group
   },
   // Wednesday held: every lamp in the city, lit.
@@ -312,11 +315,11 @@ const THINGS = {
         for (let k = 0; k < 4; k++) stroke(x + k * 27, y, x + k * 27 + 5, y + 96)
         stroke(x - 18, y + 74, x + 104, y + 20)
       }
-      // And the outline left where someone lay.
-      g.lineWidth = 9
-      g.beginPath(); g.arc(770, 385, 30, 0, 7)
-      g.moveTo(795, 405); g.lineTo(945, 420); g.moveTo(820, 408); g.lineTo(860, 355); g.moveTo(830, 410); g.lineTo(880, 465)
-      g.moveTo(945, 420); g.lineTo(1000, 385); g.moveTo(945, 420); g.lineTo(995, 470); g.stroke()
+      // And a cross for each of those who did not get up.
+      for (let i = 0; i < 3; i++) {
+        const x = 690 + i * 120
+        stroke(x, 350, x + 4, 462); stroke(x - 34, 386, x + 38, 384)
+      }
     }), glow: .8 })
     const board = new THREE.PlaneGeometry(7, 3.4).translate(0, 5.75, .14)
     const group = make('the count', [[slate, [board]],
@@ -399,19 +402,26 @@ const THINGS = {
   },
   // Saturday, soldiers let go: their greatcoats on a line under a white flag.
   sun_home() {
-    const coats = [], caps = [], line = []
+    const coats = [], caps = [], line = [], belts = [], buttons = []
     const shape = new THREE.Shape([[-.2, 1.9], [-.62, 1.72], [-.95, .75], [-.68, .68], [-.46, 1.25], [-.42, .75], [-.66, -.15], [.66, -.15], [.42, .75], [.46, 1.25], [.68, .68], [.95, .75], [.62, 1.72], [.2, 1.9], [0, 1.66]]
       .map(([x, y]) => new THREE.Vector2(x, y)))
     for (let i = 0; i < 5; i++) {
       const x = (i - 2) * 1.75, y = 3.75 + Math.abs(i - 2) * .12
       coats.push(new THREE.ExtrudeGeometry(shape, { depth: .16, bevelEnabled: false }).translate(x, y, 0))
+      belts.push(box(.9, .13, .04, x, y + .76, .19), box(.05, 1.6, .03, x, y + .8, .18),
+        box(.07, .62, .04, x - .17, y + 1.42, .19, .42), box(.07, .62, .04, x + .17, y + 1.42, .19, -.42))
+      for (const at of [1.45, 1.15, .5, .22]) buttons.push(ball(.05, x + .13, y + at, .21))
       caps.push(new THREE.CylinderGeometry(.27, .31, .22, 14).translate(x, y + 2.3, .1), box(.34, .05, .24, x, y + 2.19, .36))
       line.push(rod([x, y + 1.9, .08], [x, 6.3, .05], .016))
     }
     line.push(rod([-6, 6.6, .05], [6, 6.6, .05], .03))
     const white = stuff(0xe8e2d2, { map: painted(1024, 256, dye('#e6e0d0')), glow: .46 })
-    const group = make('their coats', [[stuff(0x7d7448, { glow: .34 }), coats], [stuff(0x4c4a30, { glow: .34 }), caps], [rope(), line.concat(guys(3.6, 8.9))],
-      [white, [cloth(7.2, 1.9, 8.9)]]])
+    const group = make('their coats', [[stuff(0x6a6440, { map: painted(256, 256, (g, w, h, rand) => {
+      g.fillStyle = '#6c6641'
+      g.fillRect(0, 0, w, h)
+      weave(g, w, h, rand, 3)
+    }), glow: .24 }), coats], [stuff(0x2e2416, { glow: .2 }), belts], [stuff(0xd0a648, { glow: .55, metal: .6, rough: .35 }), buttons], [stuff(0x4c4a30, { glow: .3 }), caps], [rope(), line.concat(guys(3.6, 8.3))],
+      [white, [cloth(7.2, 1.7, 8.3)]]])
     group.add(lampStrings([[9.6, .3, 9, 5, .5]]))
     return group
   },
@@ -436,22 +446,24 @@ const THINGS = {
     group.add(glares(points, .75, 0xc97a22))
     return group
   },
-  // Saturday held: their rifles, tied up in one great sheaf.
+  // Saturday held: their rifles, crossed and hung up in pairs.
   sun_held() {
-    const wood = [], steel = [], helmets = []
-    for (let i = 0; i < 22; i++) {
-      const a = i / 22 * Math.PI * 2, at = (part, z = 0) => part.rotateZ(a - Math.PI / 2).translate(0, 6.1, z)
-      const z = i % 2 ? .12 : -.02
-      wood.push(at(box(.95, .17, .09, .95, 0, 0), z), at(box(.5, .3, .1, .42, -.04, 0), z))
-      steel.push(at(rod([1.3, .05, 0], [2.75, .05, 0], .045, 6), z))
+    const wood = [], steel = [], straps = [], rosettes = []
+    // One rifle, muzzle up, from its butt.
+    const stock = new THREE.Shape([[-.26, 0], [.2, .06], [.13, .95], [.17, 1.05], [.15, 1.7], [.1, 2.75], [-.08, 2.75], [-.11, 1.7], [-.1, 1.1], [-.06, .9]]
+      .map(([x, y]) => new THREE.Vector2(x, y)))
+    for (const [x, z] of [[-2.7, 0], [0, .12], [2.7, 0]]) for (const lean of [-1, 1]) {
+      const turn = lean * .62
+      const put = (part, dz = 0) => part.translate(0, -1.75, 0).rotateZ(turn).translate(x, 5.7, z + dz + (lean > 0 ? .13 : 0))
+      wood.push(put(new THREE.ExtrudeGeometry(stock, { depth: .12, bevelEnabled: false })))
+      steel.push(put(rod([0, 1.5, .06], [0, 3.6, .06], .055, 8)), put(box(.3, .08, .06, .2, 1.5, .06)), put(box(.04, .2, .04, 0, 3.55, .06)),
+        put(new THREE.TorusGeometry(.13, .025, 6, 14, Math.PI).rotateZ(-Math.PI / 2).translate(.1, 1.15, .06)))
+      straps.push(put(rod([-.1, .5, .14], [-.3, 1.5, .14], .03)), put(rod([-.3, 1.5, .14], [-.07, 2.6, .14], .03)))
+      if (lean > 0) rosettes.push(new THREE.CircleGeometry(.3, 20).translate(x, 5.7, z + .42))
     }
-    for (const [x, y] of [[-3.5, 5], [-2.9, 4.1], [3.1, 4.4], [3.7, 5.4]]) {
-      helmets.push(new THREE.SphereGeometry(.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y, 0), new THREE.CylinderGeometry(.53, .53, .05, 16).translate(x, y, 0))
-      steel.push(rod([x, y + .4, 0], [x * .9, 9.4, 0], .015))
-    }
-    const group = make('their rifles', [[stuff(0x8a5a30, { glow: .3 }), wood], [stuff(0x8a9098, { glow: .3, rough: .4, metal: .6 }), steel], [stuff(0x666a3c, { glow: .3, rough: .7 }), helmets],
-      [redBanner(), [new THREE.CircleGeometry(.62, 24).translate(0, 6.1, .22)]], [rope(), [rod([0, 8, 0], [0, 15, 0], .05), rod([-6, 9.4, 0], [6, 9.4, 0], .03)]]])
-    group.add(lampStrings([[9.9, .3, 9, 5, .5]]))
+    const group = make('their rifles', [[stuff(0x9a6232, { glow: .32, rough: .6 }), wood], [stuff(0xa0a8b0, { glow: .3, rough: .35, metal: .7 }), steel],
+      [stuff(0xb7a070, { glow: .3 }), straps], [redBanner(), rosettes], [rope(), [-2.7, 0, 2.7].map(x => rod([x, 5.7, 0], [x, 15, 0], .03)).concat(rod([-6, 7.6, 0], [6, 7.6, 0], .03))]])
+    group.add(lampStrings([[8.6, .3, 9, 5, .5]]))
     return group
   },
   // Saturday lost: the army's colours are up in the city.
@@ -477,7 +489,7 @@ function lorryLoader() {
         o.material.fog = false
         o.material.emissive?.set(0x6a5a48)
         o.material.emissiveMap = o.material.map
-        o.material.emissiveIntensity = .5
+        o.material.emissiveIntensity = 1.3
       })
       hang(copy)
     }))

@@ -274,7 +274,7 @@ export function createFistDetector(options: FistOptions = {}) {
   // where each side's real hand was last, so that something else cannot walk off with its name
   let lastSeen: Partial<Record<Side, { t: number; wrist: Point; S: number }>> = {}
   // both fists
-  let joinedUntil = -1, joinStart = -1, bigReady = -Infinity, merged = 0
+  let joinedUntil = -1, joinStart = -1, bigReady = -Infinity
   // lean
   let lean: -1 | 0 | 1 = 0, neutral: number | null = null, poseAt = -Infinity
   let box: Frame['reach']
@@ -367,7 +367,6 @@ export function createFistDetector(options: FistOptions = {}) {
     for (const track of sides) { disarm(track); track.burstAt = t }
     bigReady = t + TIERS.big.cooldown * 1000
     joinStart = joinedUntil = -1
-    merged = 0
   }
 
   /** Hand sizes between a place in the picture (x and y in picture heights, mirrored) and the thing at this aim. */
@@ -823,10 +822,6 @@ export function createFistDetector(options: FistOptions = {}) {
       // fists plainly pulled apart again
       } else if (gap > cfg.joinDist * 1.5 && l.seen!.o < th.open && r.seen!.o < th.open) joinStart = joinedUntil = -1
     }
-
-    // merged hands read as one and may not match either track
-    merged = bigArmed(t) && all.length && all.every(s => s.o >= th.open) ? merged + 1 : 0
-    if (merged >= 2) big(t)
     return out
   }
 

@@ -43,7 +43,7 @@ export const PLACES = [
 
   { id: 'north-quay', map: 'ridge', name: 'Bathhouse to North Quay', spawn: { x: -31, z: -25, yaw: -1.33 }, stops: [
     stop(-19, -28, -9.6, -24.6, iri("The Bathhouse steam's gone. People were still in there at nine."),
-      [['prybar', -11.3, -21.6, 0], ['visor', -9, -28, 1], ['frightened', -13.1, -27, 2], ['stripped', -11.3, -21.6, 8]]),
+      [['prybar', -11.3, -21.6, 0], ['visor', -9, -28, 1], ['frightened', -13.3, -29.8, 2], ['stripped', -11.3, -21.6, 8]]),
     stop(-8, -23, -1.6, -30.7, iri('Three under one tarp. One hand won\'t do it. Join both.'),
       [['line', -2.2, -29.9, 0], ['stripped', -4.6, -32.4, 6]]),
     stop(4, -28, 13.8, -26.3, iri("That bell buoy. Somebody out there's steering by ear."),

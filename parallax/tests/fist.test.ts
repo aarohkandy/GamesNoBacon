@@ -311,3 +311,13 @@ describe('fist bursts', () => {
     expect(detector.state(1500).lostMs).toBeGreaterThan(900)
   })
 })
+
+// last in the file: the noise is one shared stream, and a test added higher up would shift it under the others
+describe('both fists', () => {
+  it('joins fists held side by side, one of them read as half closed, and not fists held apart', () => {
+    const pair = (left: number, o: number): Script => t => t < 300 ? [hand({ x: left }), hand({ x: 1 - left })]
+      : t < 1600 ? [hand({ x: left, o: 1.0 }), hand({ x: 1 - left, o })] : [hand({ x: left - .03, o: 1.85 }), hand({ x: 1.03 - left, o: 1.85 })]
+    for (const o of [1.0, 1.42]) expect(bursts(run(pair(.38, o), 2200).events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
+    expect(bursts(run(pair(.27, 1.0), 2200).events).map(s => s.hand).sort()).toEqual(['left', 'right'])
+  })
+})

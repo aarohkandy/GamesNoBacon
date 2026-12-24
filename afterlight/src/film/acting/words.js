@@ -54,6 +54,7 @@ export const RULES = [
   // ---- the few that would be caught by a wider word below
   [/^wring-sleeve/, 'wring'],
   [/^coil-rope/, 'job', {name:'coil', seed:1}],
+  [/^take-the-handset/, 'receive', {kind:'phone'}],
   [/^give-call-sign/, 'ear'],
   [/^rest-wrist-on-order/, 'rest'],
   [/^hold-(boat|gate-open|door-for|train-door)/, 'reachOut', {two:true}],

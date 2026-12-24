@@ -885,15 +885,16 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     wring() {
       const p = v(), q0 = v(), twist = () => Math.sin(t * 5.2);
       hand('left', target => {
-        at('Spine1', -.02, .02, .27, p);
+        at('Spine1', -.02, .09, .27, p);
         aim(target, p, dir(.95, .1, .3, d), dir(0, -.3 - .25 * twist(), 1, a), .45);
       });
       hand('right', target => {
-        const k = .25 + .2 * smooth(Math.sin(t * 1.3) * .5 + .5);
+        // up the sleeve, well short of the wrist: two hands together would read as clasped
+        const k = .14 * smooth(Math.sin(t * 1.3) * .5 + .5);
         joint(actor, 'L Forearm', p).lerp(joint(actor, 'L Hand', q0), k).addScaledVector(UP, .035).addScaledVector(f, .01);
         aim(target, p, dir(-.55, -.25 + .3 * twist(), .8, d), dir(-.2, -1, -.35 * twist(), a), .85);
       });
-      lookAt(out => at('Spine1', -.05, 0, .3, out));
+      lookAt(out => at('Spine1', -.05, .07, .3, out));
     },
   };
 
@@ -1089,7 +1090,7 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
         aim(target, spot, dir(-.45, .5, .7, d), dir(-.3, -.3, .9, a), [.55, .45, .6, .85, .9]);
       });
       track('left', [[-1, 'side']]);
-      lookAt(out => move());
+      lookAt(() => move());
     },
     /** her back to the shutter, both hands flat on it behind her, holding it */
     braceBack() {

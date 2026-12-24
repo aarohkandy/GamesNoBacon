@@ -4,7 +4,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-const clamp = THREE.MathUtils.clamp, smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b)
+const clamp = THREE.MathUtils.clamp
+// 0 at a, 1 at b, whichever of the two is larger (MathUtils.smoothstep only rises).
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s) }
 function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j)
@@ -98,7 +100,7 @@ export function sail(group, name, at, width, height, turn = 0) {
     }
     // Weather: tide marks and mildew from the foot, tar smears, the shadow side of each fold.
     c = mix(c, [132, 122, 96], smooth(.6, .05, y + .5 * (fbm(x * 2.5, 4) - .5)) * .6)
-    c = mix(c, [86, 76, 60], smooth(.66, .82, fbm(x * 3.1 + 11, y * 1.3)) * .45)
+    c = mix(c, [86, 76, 60], smooth(.7, .85, fbm(x * 3.1 + 11, y * 1.3)) * .4)
     if (fbm(x * 16, y * 16) > .72) c = shade(c, .86)
     const slope = (fold(x + .03, y) - fold(x - .03, y)) / .06
     return shade(c, 1 - clamp(slope * 1.1, 0, .26))
@@ -175,43 +177,48 @@ export function limewash(group, name, at, width, height, turn = 0) {
     width / 2 - Math.abs(x) - .45 * fbm(y * 4.5, x > 0 ? 12 : 21))
   const flaked = (x, y) => fbm(x * 3.4 + 2, y * 4.6) + .3 * smooth(.28, 0, inside(x, y)) + .14 * smooth(.4, 0, y)
   const map = paint(width, height, (x, y) => {
-    let c = shade([244, 242, 228], .9 + .16 * fbm(x * 1.6, y * 1.6))
+    let c = shade([255, 252, 238], .9 + .16 * fbm(x * 1.6, y * 1.6))
     c = shade(c, .93 + .13 * noise(x * 3 + y * 7, y * 38 - x * 5))
     // The courses of the masonry read through it.
     const course = Math.floor(y / .31), stagger = x / .66 + (course % 2) * .5 + 40
     if (y % .31 < .022 || Math.abs(stagger % 1 - .5) < .016) c = shade(c, .76)
     c = shade(c, .92 + .14 * hash(Math.floor(stagger - .5), course))
-    c = mix(c, [128, 126, 116], smooth(.5, .66, flaked(x, y)) * .7)
+    c = mix(c, [164, 160, 144], smooth(.7, .85, flaked(x, y)) * .7)
     // Green and black creeping up from the quay, and rust run down from two old irons.
-    c = mix(c, [92, 106, 74], smooth(.4, .02, y - .5 * (fbm(x * 4, 3) - .4)) * .7)
+    c = mix(c, [92, 106, 74], smooth(.3, .0, y - .4 * (fbm(x * 4, 3) - .4)) * .55)
     for (const [px, top] of [[-1.35, .98], [1.7, 1.1]]) {
       const run = Math.exp(-(((x - px - .03 * Math.sin(y * 9)) / .045) ** 2)) * smooth(top + .02, top - .02, y) * smooth(.1, top, y)
       c = mix(c, [128, 76, 42], run * .85)
     }
-    return mix(c, [92, 92, 84], smooth(.6, .8, fbm(x * 7 + 9, y * 1.1)) * .45)
+    return mix(c, [92, 92, 84], smooth(.68, .84, fbm(x * 7 + 9, y * 1.1)) * .4)
   })
   return sheet(group, name, at, turn, width, height, nx, ny, rough(width, height, nx, ny, (x, y) => .045 + .006 * fbm(x * 9, y * 9)),
-    map, (x, y) => inside(x, y) > 0 && flaked(x, y) < .72)
+    map, (x, y) => inside(x, y) > 0 && flaked(x, y) < .87)
 }
 
-/** Snow driven by the wind on to planking, caked thin above and banked at the foot. */
+/** Snow driven by the wind on to planking: lying along the joints, torn into streaks, banked at the foot. */
 export function snow(group, name, at, width, height, turn = 0) {
-  const nx = Math.ceil(width / .045), ny = Math.ceil(height / .045)
-  const top = x => height * (.83 + .34 * (fbm(x * 1.5, 3) - .5) - .12 * x / width)
-  const cover = (x, y) => Math.min(
-    top(x) - y + .12 * (noise(x * 5, y * 3) - .5),
-    width / 2 - Math.abs(x) - .7 * noise(y * 2.7, x > 0 ? 7 : 17) - .12 * noise(y * 9, x > 0 ? 2 : 5) + .25 * smooth(.6, 0, y))
-  const bank = x => .22 + .2 * fbm(x * 2, 9)
-  const depth = (x, y) => .015 + .012 * fbm(x * 8, y * 8) + .2 * smooth(bank(x), 0, y) * (.55 + .45 * fbm(x * 3, 1))
+  const nx = Math.ceil(width / .045), ny = Math.ceil(height / .022)
+  const bank = x => .34 + .26 * fbm(x * 1.6, 9)
+  // Above the drift: how much has stuck, more than nothing where it is over .5. The wind draws it out
+  // sideways, and each board's lower joint holds a ledge of it.
+  const stuck = (x, y) => {
+    const high = height * (.9 + .3 * (noise(x * 1.4, 3) - .5) - .1 * x / width)
+    const side = smooth(0, .7, width / 2 - Math.abs(x) - .35 * noise(y * 3, x > 0 ? 7 : 17))
+    const ledge = 1 - ((y / .19) % 1)
+    return (smooth(high + .2, high - .45, y) * .55 + .24 * ledge + 1.1 * (fbm(x * 1.9, y * 13) - .5) + .24) * (.35 + .65 * side)
+  }
+  const inside = (x, y) => y < bank(x) * smooth(0, .5, width / 2 - Math.abs(x)) || stuck(x, y) > .5
+  const depth = (x, y) => .016 + .008 * fbm(x * 8, y * 8) + .3 * Math.sqrt(Math.max(0, 1 - y / bank(x))) * smooth(0, .7, width / 2 - Math.abs(x))
   const map = paint(width, height, (x, y) => {
-    let c = shade([214, 222, 234], .9 + .14 * fbm(x * 2.2, y * 2.2))
-    c = shade(c, .93 + .1 * noise(x * 6 - y * 16, y * 30 + x * 4))
-    // The boards' joints and the grain show where it lies thin.
-    const thin = smooth(.35, 0, cover(x, y)) + .6 * smooth(.6, .78, fbm(x * 2.6 + 4, y * 3.4)) * smooth(bank(x), bank(x) + .2, y)
-    c = mix(c, [118, 112, 112], thin * .65)
-    if (y % .19 < .024 && noise(x * 5, Math.floor(y / .19)) > .3) c = mix(c, [92, 84, 84], .35 + thin * .5)
-    return mix(c, [150, 168, 196], smooth(.55, .75, fbm(x * 1.4 + 8, y * 5)) * .35)
+    let c = shade([224, 231, 242], .92 + .11 * fbm(x * 2.2, y * 2.2))
+    c = shade(c, .95 + .08 * noise(x * 7, y * 40))
+    if (y > bank(x)) {
+      // Each ledge is lit on top and shaded under the one above; thin snow takes the colour of the wood.
+      c = shade(c, 1 - .2 * smooth(.6, 1, (y / .19) % 1))
+      c = mix(c, [150, 150, 165], smooth(.62, .5, stuck(x, y)) * .7)
+    }
+    return mix(c, [160, 178, 206], smooth(.55, .75, fbm(x * 1.4 + 8, y * 5)) * .3)
   })
-  return sheet(group, name, at, turn, width, height, nx, ny, rough(width, height, nx, ny, depth),
-    map, (x, y) => cover(x, y) > 0, .96)
+  return sheet(group, name, at, turn, width, height, nx, ny, rough(width, height, nx, ny, depth), map, inside, .96)
 }

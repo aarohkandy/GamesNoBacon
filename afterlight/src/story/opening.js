@@ -36,8 +36,8 @@ export const opening = [
       '0 | ots:oldman | mara: offer-tag-and-lantern, worry, >oldman ; oldman: stand-with-hands-down, grief, >lantern | cut: at his door, he sees what she carries',
       '1 | insert:hands | mara: guide-his-hands-to-shutter, warm, >oldman ; oldman: take-lantern-two-hands, grief, >lantern | player holds: open the shutter',
       '1 | pov:memory | kitchen by day, floury hands, the same man young and laughing, coming close; 10 s, a thin ring at the frame edge empties; player looks',
-      '2 | cu:mara | mara: watch-him-not-the-light then hand-to-coat-pocket, grief, >oldman | cut: her hand finds the photograph in her pocket',
-      '2 | wide:lane | oldman: hold-lantern-to-coat, grief, >lantern | the light goes out; he holds it to his chest',
+      '2 | cu:mara | mara: hand-over-mouth@.5, grief, >oldman | cut: what he says reaches her',
+      '2 | wide:lane | oldman: hold-lantern-to-coat, grief, >lantern ; mara: hand-on-shoulder@.8, grief, >oldman | the light goes out; he holds it to his chest',
       '3 | low:bag | mara: kneel-open-bag, tired, >bag ; oldman: sit-on-step-lantern-in-lap, grief, >lantern | cut: one lit lantern left, and a stiff paper showing in the torn lining',
     ],
   }),
@@ -53,7 +53,9 @@ export const opening = [
       '0 | insert:order | mara: unfold-order-and-red-notebook, think, >order | cut: the two signatures fill the frame',
       ...reveal.slice(0, 3),
       '1 | insert:lantern | cut: the last lantern, lit, its ODA VENN tag beside the headline SHE OPENED THE GATE; both held before the paste',
-      ...reveal.slice(3),
+      '1 | cu:mara | mara: hand-over-mouth@.2, grief, >poster | cut: the paste flattens and Voss’s face is all that is left',
+      '2 | insert:poster | mara: point-at-poster@.6, anger, >poster | cut: the face on the poster fills the frame as she names it',
+      reveal.at(-1),
     ],
   }),
 
@@ -99,8 +101,8 @@ export const opening = [
       '4 | medium:teo | teo: hold-phone-at-red-wheel, nervous, >wheel | hard cut to the gate; water pouring past a grate, clock 1:04',
       '5 | insert:photo | mara: hold-photo-to-radio-light, worry, >photo | cut to Teo, same head tilt as the boy in the photo',
       '6 | ots:teo | teo: hold-up-order, fear, >order',
-      '7 | cu:teo | teo: hand-on-wheel, grief, >radio | cut: held on him, silence 3 s',
-      '8 | two:mara:sil | mara: set-lantern-on-console-between-socket-and-hands, grief, >lantern ; sil: stand-close, worry, >mara | choice: two places it can go; player holds one',
+      '7 | cu:teo | teo: wipe-face-at-the-phone, grief, >radio | cut: held on him, silence 3 s',
+      '8 | two:mara:sil | mara: set-lantern-on-console-between-socket-and-hands, grief, >lantern ; sil: reach-and-stop@.6, worry, >mara | choice: two places it can go; player holds one',
     ],
   }),
 
@@ -118,10 +120,10 @@ export const opening = [
       'open | pov:oda | window: our street lit below, far up the lit hill with the red-cross hospital',
       '0 | pov:voss | voss: hold-up-signed-paper, tired, >oda | young Voss in the doorway, same mole as the poster, navy collar',
       '1 | pov:window | oda: let-go-of-wheel then point-at-window-with-paper-boat, grief, >street | player holds: let go of the wheel; the view shakes side to side',
-      '2 | cu:voss | voss: stand-still-hand-shaking, worry, >oda',
+      '2 | cu:voss | voss: count-on-fingers, worry, >oda',
       '3 | two:wheel | oda: pull-alarm-rope, fear, >street | player holds: pull the rope; windows light one by one, theirs stays dark',
-      '3 | two:wheel | voss: take-one-side-of-wheel, worry, >oda ; oda: take-other-side, grief, >wheel | it will not move for one; player holds: turn the wheel together',
-      '4 | pov:window | oda: push-red-pencil-behind-ear, grief, >window | water at her chin; the window lights as the ring empties; black, 3 s of nothing',
+      '3 | two:wheel | voss: hand-on-shoulder@.4, worry, >oda ; oda: take-other-side, grief, >wheel | it will not move for one; player holds: turn the wheel together',
+      '4 | pov:window | oda: pull-alarm-rope, grief, >window ; voss: hand-over-mouth@1, grief, >oda | water at her chin; the window lights as the ring empties; black, 3 s of nothing',
     ],
   }),
 
@@ -150,10 +152,10 @@ export const opening = [
     writing: ['CLOCK TOWER behind her: 1:10', 'SLIP: CITY REQUISITION, M. VENN'],
     stage: [
       'open | cu:mara | mara: tuck-red-pencil-behind-ear, grief, >window | cut: the pencil settles behind her ear',
-      '0 | medium:mara | mara: hold-radio-handset, anger, >radio | behind her the clock tower reads 1:10',
+      '0 | medium:mara | mara: hold-radio-handset, anger, >radio ; sil: coil-rope, worry, >mara | behind her the clock tower reads 1:10',
       '1 | insert:radio | teo: lift-hand-off-wheel, nervous, >loudspeaker ; poster-face voice on his speaker',
       '2 | cu:teo | teo: put-both-hands-behind-back, worry, >radio',
-      '3 | two:sil:mara | sil: hold-out-open-wet-palm, worry, >mara ; mara: take-palm-or-hand-slip, think, >sil | two things: her hand, or the paper',
+      '3 | two:sil:mara | sil: wring-sleeve then hold-out-open-wet-palm, worry, >mara ; mara: reach-and-stop@1.8, think, >sil | two things: her hand, or the paper',
     ],
   }),
 
@@ -164,9 +166,9 @@ export const opening = [
   ], step('band', 'Reach for the radio', 'call'), {
     goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
-      '0 | two:sil:mara | sil: steer-one-handed, warm, >mara ; mara: rest-hand-over-hers, tired, >water',
-      '1 | cu:mara | mara: almost-smile, warm, >sil',
-      '2 | cu:sil | sil: tap-radio-dial, warm, >radio | on: she looks away first',
+      '0 | two:sil:mara | sil: steer-one-handed, warm, >mara ; mara: wring-sleeve, tired, >water',
+      '1 | two:sil:mara | mara: grip-her-wrist@.6, warm, >sil',
+      '2 | two:sil:mara | sil: hand-her-the-handset, warm, >mara ; mara: take-the-handset, warm, >sil | on: she looks away first',
     ],
   }),
 
@@ -198,7 +200,7 @@ export const opening = [
     stage: [
       '0 | insert:radio | sil: point-at-dial, neutral, >radio',
       '1 | cu:mara | mara: hold-handset, nervous, >window | through the glass, small lamps on the water',
-      '2 | two:sil:mara | sil: watch-bridge-ahead, worry, >bridge | the bridge arch grows in the window; that is the clock',
+      '2 | two:sil:mara | sil: take-wheel, worry, >bridge ; mara: hold-radio-to-chest, worry, >sil | the bridge arch grows in the window; that is the clock',
     ],
   }),
 
@@ -210,7 +212,7 @@ export const opening = [
     stage: [
       '0 | cu:mara | mara: speak-into-handset, nervous, >window',
       '1 | wide:water | six lamps swing toward us one after another ; woman: paddle-bathtub, neutral, >boat',
-      '1 | two:sil:mara | sil: half-laugh, warm, >mara ; mara: smile-without-meaning-to, warm, >water',
+      '1 | two:sil:mara | sil: hand-on-shoulder@.6, warm, >mara ; mara: cover-mouth@1.2, warm, >sil',
     ],
   }),
 
@@ -260,8 +262,8 @@ export const opening = [
   ], step('quay', 'Step ashore', 'stairs'), {
     goal: 'Cross the market to Teo.',
     stage: [
-      '0 | two:sil:mara | sil: look-back-at-lamps, warm, >water',
-      '1 | medium:mara | boy: catch-line-first-throw, neutral, >line ; mara: climb-ashore, tired, >stairs',
+      '0 | two:sil:mara | sil: point-at-lamps@.4, warm, >water ; mara: wring-sleeve, tired, >stairs',
+      '1 | medium:mara | boy: catch-line-first-throw, neutral, >line ; mara: climb-ashore, tired, >stairs ; sil: coil-rope, tired, >mara',
     ],
   }),
 
@@ -318,7 +320,7 @@ export const opening = [
   ], step('phone', 'Answer the city telephone', 'little'), {
     goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
-      '0 | medium:watchman | families: file-up-two-abreast, worry, >stairs',
+      '0 | medium:watchman | families: file-up-two-abreast, worry, >stairs ; watchman: point-up-at-roof@.8, tired, >mara ; sil: wring-sleeve, tired, >watchman',
       '1 | two:sil:mara | a floating stall wedges in the turnstiles ; sil: climb-toward-roof, worry, >roof',
       '2 | insert:parcel | watchman: offer-wrapped-fish-over-rail, warm, >mara ; mara: take-it, warm, >watchman',
     ],
@@ -399,7 +401,7 @@ export const opening = [
     interaction: 'vault', cue: 'door', goal: 'Find what Voss kept, then make her explain it.',
     writing: ['SHELF TAGS: names from our street, stamped OVERDUE', 'TAG: T. VENN, PUMPS. DUTY TONIGHT.', 'BILL: NELL, FISH, STORAGE, 8 YEARS', 'RECEIPT: RECEIVED, ODA VENN, signed M. VENN'],
     stage: [
-      'open | wide:vault | mara: unlock-service-door-with-post-key, nervous, >aisle | warm air; brass tags tick together',
+      'open | wide:vault | mara: hold-key, nervous, >aisle | the post key still in her hand; warm air; brass tags tick together',
       '0 | wide:office-window | voss: stand-at-lit-window, neutral, >mara ; mara: hold-coat-closed, worry, >office-window | a small figure high up, the only other person',
       '1 | crane:vault | mara: reach-and-stop-at-tags, grief, >tags | player walks; four things catch the light',
     ],

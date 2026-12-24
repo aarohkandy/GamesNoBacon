@@ -310,7 +310,7 @@ function wide(g, p) {
 }
 
 // No dull stretch: with nobody in his sight for a while, a mate calls it and a party of the
-// company comes that way.
+// company comes that way. On the boat night they are saving themselves for the horn: one comes.
 function watch(g) {
   const man = leader(g)
   if (!man?.alive) {
@@ -333,7 +333,7 @@ function watch(g) {
 
 function send(g, man) {
   const party = g.players.filter(q => q.team === g.foeTeam && q.alive && q.bot && q.id !== g.leaving?.id)
-    .sort((a, b) => distance(a, man) - distance(b, man)).slice(0, NIGHT.party)
+    .sort((a, b) => distance(a, man) - distance(b, man)).slice(0, g.horn ? 1 : NIGHT.party)
   if (!party.length) return
   const at = turned(bearing(man, party[0]) - man.yaw)
   const side = Math.abs(at) < .8 ? 'ahead of you' : Math.abs(at) > 2.35 ? 'behind you' : at > 0 ? 'on your left' : 'on your right'
@@ -349,7 +349,8 @@ function send(g, man) {
   event(g, { type: 'say', id: mate?.id ?? null, ...(!mate && { name: 'Radio' }), team: man.team, line: 'party', text: 'Company ' + side + ', by ' + from + '!' })
 }
 
-// Two of the company are already out in the street when a round opens, out of sight of our start.
+// Two of the company are already out in the street when a round opens, out of sight of our start,
+// wherever their way to us has such a place (Friday's has none).
 function picket(g) {
   const ours = spawns[g.foeTeam === 'a' ? 'b' : 'a'][0]
   const out = g.players.filter(q => q.team === g.foeTeam && q.bot)

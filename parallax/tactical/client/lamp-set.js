@@ -229,8 +229,8 @@ const WORDS = {
 const ENOUGH = 1, FULL = 3
 // The Morrow's way in, [seconds after the lamp opens, x, z, heading]: a light out past the harbour mouth, head on,
 // then she swings her whole side to the pier head and lies there, every window toward you.
-export const DOCK = Object.freeze({ x: -7.5, z: -14 })
-const COURSE = [[0, -2, -136, 0], [5, -3, -78, .05], [9, -1, -38, -.4], [12.5, -2.5, -22, -1.05], [16, DOCK.x, DOCK.z, -Math.PI / 2]]
+export const DOCK = Object.freeze({ x: -8.5, z: -12.5 })
+const COURSE = [[0, -2, -136, 0], [3.5, -3, -74, .05], [6.5, -1, -36, -.4], [9, -3, -22, -1.05], [12.5, DOCK.x, DOCK.z, -Math.PI / 2]]
 const way = new THREE.CatmullRomCurve3(COURSE.map(([, x, z]) => new THREE.Vector3(x, -1.5, z)), false, 'centripetal')
 function course(ship, k) {
   let i = 0
@@ -260,9 +260,9 @@ const LANE = [-2.8, 3.8, -2.8, -2.8, 3.8, -2.8, 3.8, -2.8]
 // Those coming home: [who, along her (z), lamp or waving, where on the pier they go to (world x, z, facing) or nowhere].
 /** @type {[string, number, string, number[]?][]} */
 const HOMEWARD = [
-  ['oda', -5.3, 'lantern', [-2.75, -6.3, Math.PI / 2]], ['company_4', -4.1, 'stand', [-.55, -6.5, Math.PI / 2]],
-  ['company_3', -6.6, 'lantern', [-3.6, -6.4, .5]], ['crew_3', -8, 'stand'], ['teo', -2.4, 'lantern'], ['sil', -.4, 'stand'],
-  ['striker_4', 1.9, 'lantern'], ['crew_4', 4.4, 'stand']]
+  ['oda', -6.3, 'lantern', [-2.75, -6.3, Math.PI / 2]], ['company_4', -5.1, 'stand', [-.55, -6.5, Math.PI / 2]],
+  ['company_3', -7.6, 'lantern', [-3.6, -6.4, .5]], ['crew_3', -9.1, 'stand'], ['teo', -3.1, 'lantern'], ['sil', -.9, 'stand'],
+  ['striker_4', 1.6, 'lantern'], ['crew_4', 4.5, 'stand']]
 const RAISED = [[-.55, .12, .82], [-.12, .98, .14]]
 // Both hands held out to whoever stands in front of you.
 const REACH = { armR: [[-.2, -.72, .66], [.22, .1, 1]], armL: [[.2, -.72, .66], [-.22, .1, 1]], wR: 1, wL: 1 }
@@ -288,8 +288,8 @@ function createHomeward(harbour) {
       ship.updateWorldMatrix(true, false)
       people.forEach(({ person, pose, ashore, path }, i) => {
         // Arms up as she comes in: lamps held high, empty hands waving.
-        const up = ease((k - 7 - i * .25) / 1.5)
-        const walk = path ? along(path, 1.25, k - 17 - i * 1.6) : null
+        const up = ease((k - 7.5 - i * .25) / 1.5)
+        const walk = path ? along(path, 1.35, k - 13.6 - i * 1.2) : null
         const landed = walk && walk.face === null
         if (landed) Object.assign(person.pose, REACH)
         else if (walk?.speed) Object.assign(person.pose, pose === 'stand' ? { wR: 0, wL: 0 } : POSE.lantern)
@@ -637,7 +637,7 @@ export function createEnding(stage, { save, say }) {
       else if (walk.face === null) {
         person.move(walk.x, walk.z, HEAD[i][2])
         // The two nearest the brow put their lamps by and take the hands of whoever comes off it.
-        if (i < 2 && k > 19 + i * 1.6 && waiting[i][0] !== 'Pia') Object.assign(person.pose, REACH)
+        if (i < 2 && k > 16.4 + i * 1.2 && waiting[i][0] !== 'Pia') Object.assign(person.pose, REACH)
       }
     })
   }
@@ -703,25 +703,25 @@ export function createEnding(stage, { save, say }) {
       // Over your shoulder while she crosses the harbour: the pier lifts its lamps and sets off. Then round to her,
       // and up a step, so that you see all of her over the heads of those who meet her.
       const back = waiting.length ? ease((k - 3) / 1.6) - ease((k - 6.2) / 1.6) : 0
-      const ahead = (wide ? Math.sin(Math.PI * ease(k / 8)) * .3 : 0) + .26 * ease((k - 8) / 6)
-      const rise = ease((k - 9) / 7)
+      const ahead = (wide ? Math.sin(Math.PI * ease(k / 8)) * .3 : 0) + .39 * ease((k - 8) / 5)
+      const rise = ease((k - 8) / 6)
       yaw = lerp(ahead, Math.PI, back)
       camX = -.3 * rise
       camY = lerp(1.55, 3.15, rise)
-      camZ = lerp(lerp(4, 3.6, rise), 8.3, back)
+      camZ = lerp(lerp(4, .2, rise), 8.3, back)
       pitch = lerp(lerp(.07, -.045, rise), -.05, back)
       raise(ease((k - 3.6) / 2.6))
       meet(k)
-      harbour.ferry.brow(ease((k - 15.6) / 1.4))
+      harbour.ferry.brow(ease((k - 12.2) / 1.4))
       once('choice', ENDING[choice])
       if (k > .8 && !said.horn1) { said.horn1 = true; horn(.45) }
-      if (k > 9 && !said.horn2) { said.horn2 = true; horn(.75) }
-      if (k > 16 && !said.horn3) { said.horn3 = true; horn(1) }
+      if (k > 7.8 && !said.horn2) { said.horn2 = true; horn(.75) }
+      if (k > 12 && !said.horn3) { said.horn3 = true; horn(1) }
       target = wide ? 1 : .92
-      dim = ease((k - 25.4) / 1.1)
+      dim = ease((k - 22.8) / 1.1)
       // A load too slow for the first black is finished in this one: nothing of hers is ever built in sight.
-      if (k > 26.5) prepare()
-      if (k > 26.6 && (ready || k > 39)) { board(); boarded = true; next('deck') }
+      if (k > 23.9) prepare()
+      if (k > 24 && (ready || k > 36)) { board(); boarded = true; next('deck') }
       // As she draws close your hands come down, so nothing stands between you and her.
       shown = k > 10 ? lowered(light) : quiet(light, 0)
     } else if (phase === 'deck') {
@@ -762,7 +762,7 @@ export function createEnding(stage, { save, say }) {
       // The Morrow comes: straight home for a narrow lamp; a wide one wakes the town first and she follows.
       course(ship, wide ? Math.max(0, coming - 1) * 1.05 : coming)
       // Alongside, she lies almost still.
-      const docked = ease((coming - 12.5) / 4), ride = 1 - .85 * docked
+      const docked = ease((coming - 9) / 3.5), ride = 1 - .85 * docked
       ship.position.y += Math.sin(t * .7) * .12 * ride
       ship.rotation.x = Math.sin(t * .5) * .008 * ride
       ship.rotation.z = Math.sin(t * .62) * .014 * ride
@@ -771,13 +771,13 @@ export function createEnding(stage, { save, say }) {
       const spreadOut = wide ? lerp(.95, .05, on) * ease(coming / 1.2) : 0
       tint.setRGB(1, 1, 1).lerp(wide ? white : warm, choice ? ease(coming / 2) : open)
       // The beam brings her in and then leaves the picture to her.
-      harbour.aim(on * (1 - .9 * docked), Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
+      harbour.aim(on * (1 - docked), Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
       // Waiting, it breathes toward you, and its rings fill and empty.
       harbour.lamp(level + hint * (.05 + .04 * Math.sin(t * 2.2)), spreadOut, at * on)
       harbour.fill(phase === 'join' ? Math.max(held / FULL, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)
       toHands.set(pose.x - Math.sin(pose.yaw) * .9, pose.y - .32, pose.z - Z - Math.cos(pose.yaw) * .9)
       harbour.reach(hint, lens, toHands)
-      harbour.shipLit(.3 + .7 * ease(coming / 13))
+      harbour.shipLit(.4 + .6 * ease(coming / 9))
       harbour.ferry.flare(clamp((-ship.position.z - 40) / 60, 0, 1))
       houses.light(wide ? earned + ease(coming / 8) * houses.total : earned)
       stage.fog.density = .0135 - level * (wide ? .005 : .003)

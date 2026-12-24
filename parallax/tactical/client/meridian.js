@@ -699,8 +699,11 @@ export function createHarbour(set) {
       const ship = morrow.group.position, dx = ship.x - LAMP.x, dz = ship.z - LAMP.z
       const on = Math.max(0, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)) ** 40
       found.target.position.set(ship.x, SEA + 3, ship.z)
+      // Far off it is a pencil; alongside, the great lamp's whole face is on her, stem to stern.
+      const near = THREE.MathUtils.smoothstep(-Math.hypot(dx, dz), -40, -17)
+      found.angle = .2 + .55 * near
       // Brighter as she comes near, so she stands in it beside the pier.
-      found.intensity = level * on * (1 - shared.dawn.value) * (16 + 90 * THREE.MathUtils.smoothstep(-Math.hypot(dx, dz), -70, -16))
+      found.intensity = level * on * (1 - shared.dawn.value) * (16 + 90 * THREE.MathUtils.smoothstep(-Math.hypot(dx, dz), -70, -16) + 70 * near)
     },
     fill: great.fill,
     sunrise(k) {
@@ -722,7 +725,7 @@ export function createHarbour(set) {
       great.update(dt)
       across.update(dt)
       // The beam finds her, and after a breath the ring answers.
-      if (great.power > .98) answered += dt
+      if (great.power > .85) answered += dt
       if (answered > 2) aphelion.lit.value = Math.min(1, aphelion.lit.value + dt / 11)
       great.uniforms.calm.value = Math.min(1, aphelion.lit.value * 1.3)
       folk.lit.value = aphelion.lit.value

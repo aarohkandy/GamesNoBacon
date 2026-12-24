@@ -1009,11 +1009,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // Only shown: it cuts in after 1.4 s of drawn time, done before camera.js gives up a very close face (3.5 s).
       // Started at once it was the first picture of the line, and the line's own shot was not seen until it had gone.
       // `shows` is told when it cuts in.
-      // Never over a line that is being said: that picture keeps its face (camera.js fault), so the thing is not cut to.
+      // Never over a line that is being said: that picture keeps its face (camera.js fault); the thing waits for the words.
       if (want.auto) {
         let made = null;
         const mine = later = {set:current, wait:1.4, age:0, on:false,
-          start() { mine.on = true; made = rig.shot?.said ? null : acts.start(mine.set, want); if (made) shows?.(); else mine.end(); },
+          start() {
+            const rest = line.length + .4 - (time - line.at);
+            if (rig.shot?.said && rest > 0) { mine.wait = rest; return; }
+            mine.on = true; made = acts.start(mine.set, want); if (made) shows?.(); else mine.end();
+          },
           end() { if (later === mine) later = null; made?.end(); }};
         return {progress() {}, event() {}, free() {}, end:mine.end};
       }

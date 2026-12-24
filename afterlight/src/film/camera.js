@@ -133,8 +133,13 @@ export function createCamera({camera, lens, canvas, fit}) {
           && !there.some(([other, body]) => other !== name && through(body, p, cam.pos, .16));
       };
       const yaw = actor.root.rotation.y, dx = cam.pos.x - eye.x, dz = cam.pos.z - eye.z;
+      const toward = a => (Math.sin(a) * dx + Math.cos(a) * dz) / (Math.hypot(dx, dz) || 1) > -.2;
+      // the body is not the face: the head goes on round to what the staging has them look at (cast.js: 1.7 at most)
+      const gaze = actor.staged?.look?.(actor);
+      const off = gaze ? Math.atan2(gaze.x - eye.x, gaze.z - eye.z) - yaw : 0;
+      const head = yaw + Math.max(-1.7, Math.min(1.7, Math.atan2(Math.sin(off), Math.cos(off))));
       return at.z > 0 && Math.abs(at.x) < .9 && Math.abs(at.y) < .9 && [0, .08, -.07].filter(open).length > 1
-        && (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / (Math.hypot(dx, dz) || 1) > -.2
+        && toward(yaw) && toward(head)
         && .25 / (2 * eye.distanceTo(cam.pos) * Math.tan(cam.fov * Math.PI / 360)) > .045;
     };
     const one = who ? there.find(([name]) => name === who) : there.find(face);
@@ -441,6 +446,9 @@ export function createCamera({camera, lens, canvas, fit}) {
     const last = frame({kind:'about', on:one, people:[]});
     const root = set.actors[one].root, turn = last.yaw - root.rotation.y;
     root.rotation.y += Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(turn), Math.cos(turn))));
+    // or their staged stance puts them straight back on the next frame
+    const stand = set.actors[one].staged?.business?.stand;
+    if (stand) stand.yaw = root.rotation.y;
     if (last.noProps && set.props) set.props.group.visible = false;
     canvas.dataset.refused = next.kind + ' ' + next.on + ' ' + wrong;
     return last;

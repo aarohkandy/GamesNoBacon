@@ -7,7 +7,7 @@ import { glows } from './meridian-folk.js'
 
 const L = 22, B = 2.8, DECK = 1.5
 /** Her deck's height over the waterline, and where the brow goes ashore: at `z` along her, out to `reach` abeam (+X). */
-export const BROW = Object.freeze({ deck: DECK, z: -5.3, reach: 7.2 })
+export const BROW = Object.freeze({ deck: DECK, z: -6.3, reach: 5.7 })
 // Half beam and sheer height along the hull, t = 0 stern .. 1 bow.
 const half = t => B * (t < .18 ? .72 + .28 * Math.sin(t / .18 * Math.PI / 2) : t > .62 ? Math.max(.02, Math.cos((t - .62) / .38 * Math.PI / 2)) ** .8 : 1)
 const sheer = t => DECK + .75 * Math.pow(Math.abs(t - .42) / .58, 2.2)
@@ -82,8 +82,8 @@ export function createMorrow() {
   const paint = batch(), wood = batch(), dark = batch()
   const I = new THREE.Matrix4()
   paint.add(hullGeometry(0, .46, 0)[0], I, 0x4a170f)
-  paint.add(hullGeometry(.46, .5, 0)[0], I, 0x9a958a)
-  paint.add(hullGeometry(.5, 1, 0)[0], I, 0x14181a)
+  paint.add(hullGeometry(.46, .54, 0)[0], I, 0x191512)
+  paint.add(hullGeometry(.54, 1, 0)[0], I, 0xb4ae9e)
 
   // Planked deck, plank by plank.
   for (let x = -B + .14; x < B; x += .22) {
@@ -97,7 +97,7 @@ export function createMorrow() {
   }
 
   // Saloon and wheelhouse, riveted white paint gone grey.
-  const house = (w, h, d, y, z, tint = 0x67645b) => {
+  const house = (w, h, d, y, z, tint = 0x8f8a7c) => {
     paint.add(new THREE.BoxGeometry(w, h, d), at(0, y + h / 2, z), tint)
     paint.add(new THREE.BoxGeometry(w + .34, .09, d + .34), at(0, y + h + .045, z), 0x35332f)
     paint.add(new THREE.BoxGeometry(w + .08, .11, d + .08), at(0, y + .06, z), 0x4f4a42)
@@ -168,6 +168,7 @@ export function createMorrow() {
     const z = -6.4 + i * 2.3, t = z / L + .5
     places.push([side * (half(t) * .995 + .025), .95, z, side * Math.PI / 2, .3, .3])
   }
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) places.push([side * 1.27, DECK + 3.05, 1.4 + i * .7, side * Math.PI / 2, .5, .55])
   const glass = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ fog: false }), places.length)
   const heads = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ color: 0x0a0604 }), places.length * 2)
   const frames = batch(), dummy = new THREE.Object3D()
@@ -239,7 +240,7 @@ export function createMorrow() {
   function setWindows(glow) {
     warmth.forEach((k, i) => {
       // The wheelhouse (24 to 27) is the brightest thing aboard: someone is steering.
-      colour.setRGB(1, .55, .22).multiplyScalar(.006 + glow * k * (i >= 24 && i < 28 ? 2.6 : 1.25))
+      colour.setRGB(1, .55, .22).multiplyScalar(.006 + glow * k * (i >= 24 && i < 28 || i >= 40 ? 2.6 : 1.25))
       glass.setColorAt(i, colour)
     })
     glass.instanceColor.needsUpdate = true

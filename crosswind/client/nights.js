@@ -163,6 +163,6 @@ export function buildNights(scene, mapName, quality = 'medium') {
   const remember = buildRemembers(scene, map)   // what last night left (remembers.js)
   return (time, game) => {
     built.current.update?.(time, game)
-    remember(time, night.key)
+    remember(time, game && night.key)   // not on the title: the camera stands where it hangs
   }
 }
