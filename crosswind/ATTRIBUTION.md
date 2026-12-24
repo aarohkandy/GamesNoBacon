@@ -58,6 +58,8 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 | Tram (`public/dress/street/street.glb`) | [Falkenried A - old tram](https://sketchfab.com/3d-models/543c7d2661b5408ea0c371ec713a21df) | RafalTlalka |
 | Lorries | [Opel Blitz Truck](https://sketchfab.com/3d-models/9fedd4afac6d400884b90a95451a4835) | lokeig |
 
+Changed from the original (CC BY): the destination boards in the tram texture were repainted to read SOUTH PIER.
+
 Poly Haven CC0 models (rescaled, decimated, textures resized; the cement sack is re-skinned in hessian and the radio's green paint repainted as walnut):
 
 | Asset | Artist |

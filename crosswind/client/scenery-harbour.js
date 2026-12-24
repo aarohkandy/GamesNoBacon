@@ -220,7 +220,10 @@ function glider(mesh, x, y, z, span, lift) {
 }
 
 function flocks(scene, random) {
-  const groups = [[-6, 13, 4, 17, .16, 5], [-46, 9, -14, 22, -.11, 9], [28, 17, -30, 26, .08, 6]].map(([x, y, z, radius, speed, count], n) => {
+  const groups = [
+    { x: -6, y: 13, z: 4, radius: 17, speed: .16, count: 5 }, { x: -46, y: 9, z: -14, radius: 22, speed: -.11, count: 9 },
+    { x: 28, y: 17, z: -30, radius: 26, speed: .08, count: 6 }
+  ].map(({ x, y, z, radius, speed, count }, n) => {
     const mesh = new District()
     for (let i = 0; i < count; i++) {
       glider(mesh, (random() - .5) * 11, (random() - .5) * 3.2, (random() - .5) * 11, .55 + random() * .2, (random() - .35) * .3)
@@ -296,10 +299,10 @@ function mistBanks(scene, random) {
     bank.scale.set(34 + random() * 26, 1, 22 + random() * 24)
     bank.renderOrder = 22
     scene.add(bank)
-    return [bank, z]
+    return { bank, z }
   })
   return time => {
-    for (const [i, [bank, z]] of banks.entries()) bank.position.z = z + 6 * Math.sin(time * .035 + i * 1.7)
+    for (const [i, { bank, z }] of banks.entries()) bank.position.z = z + 6 * Math.sin(time * .035 + i * 1.7)
   }
 }
 
@@ -308,15 +311,16 @@ export function buildHarbour(scene, random, quality) {
   const paint = new District()
   const iron = new District()
   // East of the town the stores stand shoulder to shoulder, two deep.
-  for (const [x, z, length, eaves, id] of [
+  /** @typedef {[number, number, number, number, string]} Store */
+  for (const [x, z, length, eaves, id] of /** @type {Store[]} */ ([
     [49, -52, 24, 10.5, 'brick'], [50, -25, 25, 13.5, 'masonry'], [48.5, 2, 25, 9.6, 'brick'], [50, 29, 24, 12.6, 'brick'], [49, 55, 23, 9, 'masonry'],
     [70, -40, 34, 18, 'brick'], [72, -2, 30, 15.5, 'brick'], [70, 34, 34, 21, 'masonry']
-  ]) warehouse(stone, paint, random, x, z, length - 1.2, 11, eaves, -Math.PI / 2, id)
+  ])) warehouse(stone, paint, random, x, z, length - 1.2, 11, eaves, -Math.PI / 2, id)
   // Across the basins north and south.
-  for (const [x, z, length, eaves, id] of [
+  for (const [x, z, length, eaves, id] of /** @type {Store[]} */ ([
     [-22, 70, 26, 9.5, 'brick'], [8, 72, 30, 13, 'masonry'], [39, 68, 24, 10, 'brick'], [-4, 90, 44, 20, 'brick'],
     [-30, -72, 24, 10, 'masonry'], [0, -74, 28, 12.5, 'brick'], [32, -70, 28, 9, 'brick'], [14, -94, 46, 21, 'masonry']
-  ]) warehouse(stone, paint, random, x, z, length - 1.5, 12, eaves, z > 0 ? Math.PI : 0, id)
+  ])) warehouse(stone, paint, random, x, z, length - 1.5, 12, eaves, z > 0 ? Math.PI : 0, id)
   // The wharves they stand on, and two moles that close the harbour mouth.
   for (const [x, z, hw, hd, yaw] of quayFootprints) {
     stone.block('stone', x, -5.9, z, hw * 2, 2.6, hd * 2, -yaw)

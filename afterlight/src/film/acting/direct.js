@@ -31,10 +31,14 @@ export function direct(actors, node, line, {choosing = false} = {}) {
     if (!beat) { actor.play('idle'); continue; }
     const kind = heldKind(beat.do);
     let thing = null;
+    let grip = null;
     if (kind) {
       thing = makeHeld(kind);
       actor.root.parent?.add(thing.object);
-      actor.person.hold(thing.object, thing.hand, thing.grip);
+      // a lantern hangs plumb whatever the wrist does: the hand closes on nothing and the lantern follows it
+      grip = thing.hangs ? new T.Object3D() : thing.object;
+      if (thing.hangs) actor.root.parent?.add(grip);
+      actor.person.hold(grip, thing.hand, thing.grip);
     }
     const target = beat.look && actors[castId(beat.look)];
     const low = new T.Vector3(), far = new T.Vector3();
@@ -50,10 +54,16 @@ export function direct(actors, node, line, {choosing = false} = {}) {
         low.y += out ? .15 : -.45;
         return low;
       },
+      after() {
+        if (!thing?.hangs) return;
+        thing.object.position.copy(grip.position);
+        thing.object.rotation.y = actor.root.rotation.y;
+      },
       clear() {
         if (!thing) return;
         actor.person.hold(null, thing.hand);
         thing.object.removeFromParent();
+        grip.removeFromParent();
         thing.dispose();
         thing = null;
       },

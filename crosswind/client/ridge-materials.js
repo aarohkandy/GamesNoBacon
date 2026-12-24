@@ -106,7 +106,7 @@ export function bakeStationLight(group, lights, low) {
     mesh.material.aoMapIntensity=.93
   }
   deck.material.lightMap=map
-  deck.material.lightMapIntensity=3
+  deck.material.lightMapIntensity=4.4
   paving.material.lightMap=map
   paving.material.lightMapIntensity=3.4
 }

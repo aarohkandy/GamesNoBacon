@@ -34,6 +34,65 @@ function stand(parent, source, v) {
   })
   holder.add(copy)
   parent.add(holder)
+  scar(holder)
+}
+
+// What the strike has done to it: bullet holes with bright torn edges and soot, laid on the
+// model's own surface by casting at it from both sides and both ends.
+function scarMap() {
+  const size=64, data=new Uint8Array(size*size*4)
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+    const u=(x+.5)*2/size-1, w=(y+.5)*2/size-1
+    const a=Math.atan2(w,u), d=Math.hypot(u,w)*(1+.22*Math.sin(a*7)+.13*Math.sin(a*13+2))
+    const i=(y*size+x)*4
+    const hole=d<.22, torn=!hole && d<.42
+    data.set(hole?[6,5,5,255]:torn?[150,140,126,235]:[22,18,15,Math.max(0,150*(1-d))],i)
+  }
+  const map=new T.DataTexture(data,size,size)
+  map.colorSpace=T.SRGBColorSpace
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+let scarMaterial
+function scar(holder) {
+  scarMaterial ??= new T.MeshStandardMaterial({ map: scarMap(), transparent: true, depthWrite: false, roughness: .55, metalness: .3,
+    polygonOffset: true, polygonOffsetFactor: -4, side: T.DoubleSide })
+  holder.updateMatrixWorld(true)
+  const box=new T.Box3().setFromObject(holder), size=box.getSize(new T.Vector3()), middle=box.getCenter(new T.Vector3())
+  let seed=(holder.position.x*977+holder.position.z*613)|0
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const ray=new T.Raycaster(), origin=new T.Vector3(), dir=new T.Vector3(), normal=new T.Vector3()
+  const front=new T.Vector3(0,0,1), turn=new T.Quaternion(), at=new T.Matrix4(), scale=new T.Vector3()
+  const marks=new T.InstancedMesh(new T.PlaneGeometry(1,1), scarMaterial, 48)
+  const inverse=holder.matrixWorld.clone().invert()
+  const targets=[...holder.children]
+  let n=0, cluster=new T.Vector3()
+  for(let i=0;i<120 && n<48;i++) {
+    const alongX=size.x>size.z
+    const side=rand()<.5?-1:1
+    // Bursts: each few shots land close together.
+    if(i%6===0) cluster.set(middle.x+(rand()-.5)*size.x*.8, box.min.y+size.y*(.25+rand()*.55), middle.z+(rand()-.5)*size.z*.8)
+    origin.copy(cluster)
+    origin.y+=(rand()-.5)*.35
+    if(alongX) { origin.x+=(rand()-.5)*.8; origin.z=middle.z+side*(size.z/2+1); dir.set(0,0,-side) }
+    else { origin.z+=(rand()-.5)*.8; origin.x=middle.x+side*(size.x/2+1); dir.set(-side,0,0) }
+    ray.set(origin,dir)
+    const [hit]=ray.intersectObjects(targets,true)
+    if(!hit?.face) continue
+    normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld)
+    if(normal.dot(dir)>0) normal.negate()
+    turn.setFromUnitVectors(front,normal)
+    const s=i%11===0 ? .38+rand()*.2 : .075+rand()*.06
+    at.compose(hit.point.addScaledVector(normal,.006),turn,scale.set(s,s,1)).premultiply(inverse)
+    marks.setMatrixAt(n++,at)
+  }
+  marks.count=n
+  marks.name='Strike damage'
+  marks.computeBoundingSphere()
+  holder.add(marks)
 }
 
 function tractionLight(frame) {

@@ -40,6 +40,8 @@ function slump(source) {
 }
 // Instance tints over the scans: fresh, weathered, tarred and damp.
 const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
+const tarred = [0x8a8278, 0x6e675e, 0xa29684, 0x7a6a58, 0x948a7a]
+const pale = [0xffffff, 0xfff0d0, 0xe6dccb, 0xf4e6c8, 0xd8cdb8]
 
 function scans(group, items) {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
@@ -100,21 +102,23 @@ function freight(b, frame, y, low) {
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
   // Sacking packed down the middle, so no gap between cases shows daylight.
   f.relief(0, y + h / 2 - .08, .08, long - .24, h - .2, .16, 0x3a372e, 'canvas', true)
-  const courses = partition(h, .44, .5, rand)
-  const rows = Math.max(1, Math.round(short / .56))
+  // 0 mixed cases, 1 heavy crates, 2 sacked grain, 3 tea chests.
+  const load = [0, 1, 3, 0, 2, 1][Math.abs(Math.round(b.x * 3 + b.z * 7)) % 6]
+  const courses = partition(h, [.44, .72, .36, .4][load], .5, rand)
+  const rows = Math.max(1, Math.round(short / [.56, .7, .5, .48][load]))
   let base = y
   courses.forEach((ht, k) => {
     const top = k === courses.length - 1
     for (let j = 0; j < rows; j++) {
       const dep = short / rows, v = -short / 2 + (j + .5) * dep
       let left = -long / 2
-      const widths = partition(long, k % 2 ? 1.25 : 1.02, .75, rand)
+      const widths = partition(long, [k % 2 ? 1.25 : 1.02, k % 2 ? 1.5 : 1.8, .68, .56][load], .75, rand)
       widths.forEach((w, i) => {
         const u = left + w / 2
         left += w
         // Nothing sees a case buried in the middle of the stack.
         if (!top && j > 0 && j < rows - 1 && i > 0 && i < widths.length - 1) return
-        if (top && courses.length > 1 && (i + j + ((b.x + b.z) | 0)) % 4 === 0) {
+        if (load === 2 ? k > 0 : top && courses.length > 1 && (i + j + ((b.x + b.z) | 0)) % 4 === 0) {
           for (let n = 0; n < 2; n++) {
             sack(f, u + (rand() - .5) * .07, base + (n + .5) * ht / 2, v + (rand() - .5) * .05, w * (.94 + rand() * .08), ht * .6, dep * .98,
               burlap[Math.floor(rand() * 5)])
@@ -123,12 +127,12 @@ function freight(b, frame, y, low) {
         }
         // Mostly plain pine; an army box only here and there.
         const army = rand() < .14
-        const kind = w > .95 ? army ? 'ammo' : 'long' : army ? 'case' : 'chest'
+        const kind = load === 3 ? 'chest' : w > .95 ? army ? 'ammo' : 'long' : army || load === 1 ? 'case' : 'chest'
         // Stacked in a hurry: gaps, a shove here and there, none quite flush.
         const slack = low ? .01 : rand() * .05
         const yaw = low ? 0 : (rand() - .5) * (rand() < .2 ? .12 : .03)
         put(kind, f, u + (rand() - .5) * slack, base, v + (rand() - .5) * slack * .6,
-          [w - .025 - slack, ht - .006, dep - .03 - slack], woods[Math.floor(rand() * woods.length)], yaw + (rand() < .5 ? Math.PI : 0))
+          [w - .025 - slack, ht - .006, dep - .03 - slack], (load === 1 ? tarred : load === 3 ? pale : woods)[Math.floor(rand() * 5)], yaw + (rand() < .5 ? Math.PI : 0))
       })
     }
     base += ht
@@ -311,14 +315,44 @@ function strikeLitter(frame, atlas, floorAt) {
       g.pt(size, lift(), -size), g.pt(-size, y, -size), atlas.leaf)
     n++
   }
-  // Setts prised out of the roadway.
-  for (const [x, z] of [[-4.3, 9.1], [-4.8, 6.1], [3.4, -20], [13.8, 28.1], [-29.4, 25.8]]) {
+}
+
+// Granite setts prised out of the roadway: rough hewn, half sunk, lying where they were thrown.
+function setts(group, floorAt) {
+  let seed = 4451
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
+  const geometry = new THREE.BoxGeometry(1, 1, 1, 3, 2, 3)
+  const p = geometry.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    // The same corner is shared by three faces, so the jitter comes from the position.
+    const n = k => Math.sin(x * 91.7 + y * 47.3 + z * 63.1 + k) * .5
+    const round = 1 - .2 * ([x, y, z].filter(k => Math.abs(k) > .4).length - 1) * .5
+    p.setXYZ(i, x * round + n(1) * .11, y * round + n(2) * .13, z * round + n(3) * .11)
+  }
+  const flat = geometry.toNonIndexed()
+  flat.computeVertexNormals()
+  const stone = scannedMaterial('cobbles', { roughness: .85 })
+  stone.aoMap = null
+  stone.color.setRGB(.62, .66, .74)
+  const sites = [[-4.3, 9.1], [-4.8, 6.1], [3.4, -20], [13.8, 28.1], [-29.4, 25.8]]
+  const mesh = new THREE.InstancedMesh(flat, stone, sites.length * 9)
+  const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tilt = new THREE.Euler()
+  const position = new THREE.Vector3(), scale = new THREE.Vector3(), colour = new THREE.Color()
+  let n = 0
+  for (const [x, z] of sites) {
     for (let i = 0; i < 9; i++) {
       const px = x + (rand() - .5) * 1.5, pz = z + (rand() - .5) * .9
-      const g = frame(px, pz).child(0, 0, rand() * 6.28)
-      g.relief(0, floorAt(px, pz) + .045, .07, .17, .09, .13, rand() < .5 ? 0x6d6e6c : 0x55585c, 'timber', true)
+      turn.setFromEuler(tilt.set((rand() - .5) * .7, rand() * 6.28, (rand() - .5) * .7))
+      scale.set(.14 + rand() * .06, .085 + rand() * .04, .1 + rand() * .04)
+      at.compose(position.set(px, floorAt(px, pz) + .025 + rand() * .02, pz), turn, scale)
+      mesh.setMatrixAt(n, at)
+      mesh.setColorAt(n++, colour.setScalar(.6 + rand() * .35))
     }
   }
+  mesh.name = 'Blackwater / cover / setts'
+  mesh.castShadow = mesh.receiveShadow = true
+  group.add(mesh)
 }
 
 // The same scanned cases for Cape Solis and Frostline: each box of the server's cover, filled.
@@ -363,5 +397,6 @@ export function buildCover(scene, floorAt, low) {
   group.name = 'Blackwater / strike cover'
   for (const mesh of group.children) mesh.name = mesh.name.replace('Blackwater / ', 'Blackwater / cover / ')
   scans(group, { ...placed })
+  setts(group, floorAt)
   scene.add(group)
 }

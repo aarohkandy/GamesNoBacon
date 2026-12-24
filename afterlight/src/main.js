@@ -579,12 +579,13 @@ function render(cut = false,firstEnding = false,kept = false) {
     syncPause();
     dialogue();
     // a slow set does not hold the line for ever: the last picture stays and the words go on
-    Promise.race([film.loading, new Promise(done => setTimeout(done, covered() ? 60000 : 2500))]).then(() => {
+    const moment = app.dataset.film === 'set' ? MOMENTS[node.id + ':' + line] : undefined;
+    // something to do needs its place on screen, however long that takes
+    Promise.race([film.loading, new Promise(done => setTimeout(done, moment || covered() ? 60000 : 2500))]).then(() => {
       if (token !== renderCount) return;
       delete app.dataset.staging;
       readLine();
-      const moment = MOMENTS[node.id + ':' + line];
-      if (moment && app.dataset.film === 'set') play(moment);
+      if (moment) play(moment);
       else offerLook();
       scheduleAuto();
     });

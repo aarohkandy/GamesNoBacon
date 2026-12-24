@@ -76,7 +76,7 @@ function finishes(clock) {
     side: T.DoubleSide, vertexColors: true, ...params
   })
   const result = {
-    paint: std({ map: wet, bumpMap: wet, bumpScale: .0014, roughnessMap: wet, roughness: .48, metalness: .36 }),
+    paint: std({ map: wet, bumpMap: wet, bumpScale: .0014, roughnessMap: wet, roughness: .38, metalness: .42, envMapIntensity: 1.5 }),
     char: std({ map: rust.map, normalMap: rust.normalMap, normalScale: new T.Vector2(.46, .46),
       roughnessMap: rust.roughnessMap, roughness: .79, metalness: .32 }),
     glass: std({ map: wet, bumpMap: wet, bumpScale: .00044, roughnessMap: wet,

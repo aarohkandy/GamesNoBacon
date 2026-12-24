@@ -99,7 +99,7 @@ function wireTools() {
   }
   const rubber = new THREE.MeshStandardMaterial({ color: 0x5a1d14, roughness: .62 })
   const copper = new THREE.MeshStandardMaterial({ color: 0xc07a48, roughness: .34, metalness: .85 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0x565a5e, roughness: .38, metalness: .9 })
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8b9095, roughness: .3, metalness: .9 })
   const grip = new THREE.MeshStandardMaterial({ color: 0x1c1512, roughness: .55 })
   // Insulated twin lead: up from the set, through the left fingers, across to the right.
   const run = [v(-.2, -.44, -.5), v(-.1, -.28, -.52), v(-.047, -.224, -.53), v(0, -.245, -.55), v(.043, -.222, -.53), v(.09, -.27, -.56), v(.14, -.44, -.62)]
@@ -127,7 +127,7 @@ function wireTools() {
   }
   const pivot = new THREE.Mesh(new THREE.CylinderGeometry(.0042, .0042, .013, 12).rotateX(Math.PI / 2), steel)
   cutters.add(pivot)
-  cutters.position.set(.043, -.225, -.533)
+  cutters.position.set(.04, -.215, -.535)
   // Jaws toward the join, flat side half turned to the eye.
   cutters.rotation.set(-.85, 0, Math.PI + .18)
   cutters.scale.setScalar(1.15)

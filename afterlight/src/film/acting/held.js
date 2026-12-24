@@ -19,7 +19,7 @@ export function makeHeld(kind) {
     body.scale.setScalar(scale);
     body.position.y = -box.max.y * scale; // hangs from its ring
     object.add(body);
-    return {object, hand:'right', grip:{type:'small'}, dispose:() => lantern.dispose?.()};
+    return {object, hand:'right', hangs:true, grip:{type:'small'}, dispose:() => lantern.dispose?.()};
   }
   const [geometry, material, grip] = kind === 'paper'
     ? [new T.BoxGeometry(.19, .002, .14), new T.MeshStandardMaterial({color:0xbdb198, roughness:.9}), {type:'flat'}]

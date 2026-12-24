@@ -89,7 +89,7 @@ function helmet(width) {
 function apron() {
   const sheet = new THREE.CylinderGeometry(.2, .23, .74, 14, 1, true, -1.15, 2.3).scale(1, 1, .8)
   return group(mesh(sheet, hide, 0, -.22, 0), mesh(new THREE.BoxGeometry(.24, .2, .012), hide, 0, .23, .155),
-    ...[-1, 1].map(s => mesh(new THREE.BoxGeometry(.03, .28, .012), hide, s * .1, .42, .13)))
+    ...[-1, 1].map(s => mesh(new THREE.BoxGeometry(.016, .13, .006), hide, s * .085, .37, .148)))
 }
 
 // Worn or carried by one person, built around the bone that holds it.
@@ -191,9 +191,11 @@ const looks = {
   oldman: { who: 'old_man', scale: .97, held: clock },
   nurse: { who: 'townsfolk_2', tool: 'bag' }
 }
+// The night crew, dealt in turn. crew_1's printed balaclava reads as a modern skull mask, so a yard hand stands in.
+const NIGHT = ['crew_2', 'crew_3', 'crew_4', 'striker_1']
 // The knitted scarves over the mouth read as tubes: faces stay open under hood and cap.
 const HIDDEN = /scarf/i
-const CAST = [...new Set(['crew_1', 'crew_2', 'crew_3', 'crew_4', ...Object.values(looks).map(l => l.who)])]
+const CAST = [...new Set([...NIGHT, ...Object.values(looks).map(l => l.who)])]
 
 // Cloth and skin take the flash the way dark wool does, so a burst shows folds and faces instead of white paper.
 function street(material) {
@@ -281,7 +283,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
   if (!loaded) return standIn(kind, tool)
   dressWorn()
-  const who = roam && deal >= 0 ? 'crew_' + (deal % 4 + 1) : look.who
+  const who = roam && deal >= 0 ? NIGHT[deal % 4] : look.who
   const person = kit.createPerson(who)
   const root = person.root, model = person.model
   root.name = 'crew ' + kind
@@ -323,7 +325,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     mask.rotation.x = -1.15
     mask.scale.setScalar(.9)
     mask.userData.mask = true
-    wear(mask, bone('Head'), 0, .14, .02)
+    wear(mask, bone('Head'), 0, .12, .015)
   }
   // The one Osei takes off.
   if (look.mask && story) {
@@ -407,6 +409,34 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     b.quaternion.slerp(q.premultiply(parent), Math.min(1, w))
   }
   const at = (b, out) => { b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(b.matrixWorld) }
+  // Two bones: the wrist to a point given in body space from `origin`, the elbow bent out and down.
+  const shoulder = v(), goal = v(), bend = v(), elbow = v(), pole = v()
+  function reach(side, origin, x, y, z, w, out = .7, down = -.7, ahead = .1) {
+    const upper = bone(side + ' UpperArm'), fore = bone(side + ' Forearm'), hand = bone(side + ' Hand')
+    at(upper, shoulder)
+    const a = at(fore, elbow).distanceTo(shoulder), b = at(hand, goal).distanceTo(elbow)
+    root.getWorldQuaternion(world)
+    at(origin, goal).add(bend.set(x, y, z).multiplyScalar(scale).applyQuaternion(world))
+    goal.sub(shoulder)
+    const d = Math.min(goal.length(), (a + b) * .99)
+    goal.normalize()
+    pole.set(side === 'L' ? out : -out, down, ahead).applyQuaternion(world)
+    pole.addScaledVector(goal, -pole.dot(goal)).normalize()
+    const near = (a * a - b * b + d * d) / (2 * d)
+    elbow.copy(goal).multiplyScalar(near).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - near * near)))
+    const back = world.clone().invert()
+    bend.copy(goal).multiplyScalar(d).sub(elbow).applyQuaternion(back)
+    const lower = bend.toArray()
+    point(upper, fore, elbow.applyQuaternion(back).toArray(), w)
+    point(fore, hand, lower, w)
+  }
+  // Turn a bone about a world axis. (Object3D.rotateOnWorldAxis assumes an unturned parent.)
+  const spun = new THREE.Quaternion(), frame = new THREE.Quaternion()
+  function spin(b, about, angle) {
+    b.parent.getWorldQuaternion(frame)
+    spun.setFromAxisAngle(about, angle).multiply(frame)
+    b.quaternion.premultiply(frame.invert().multiply(spun))
+  }
   const along = v(), across = v(), palm = v(), axis = v()
   // The way the fingers point and the way the palm faces, measured from the bones.
   function palmOf(side) {
@@ -421,7 +451,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     for (let f = 1; f < 5; f++) for (let j = 0; j < 3; j++) {
       const b = hands[side][f][j]
       b.updateWorldMatrix(true, false)
-      b.rotateOnWorldAxis(axis, amount * (j === 2 ? .7 : 1))
+      spin(b, axis, amount * (j === 2 ? .7 : 1))
     }
   }
 
@@ -468,7 +498,14 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       point(bone('Spine1'), bone('Spine2'), pose.spine, weight)
       point(bone('Spine2'), bone('Neck'), pose.spine, weight)
     }
-    if (pose.head) point(bone('Neck'), bone('Head'), pose.head, weight)
+    if (pose.head && !shielding) point(bone('Neck'), bone('Head'), pose.head, weight)
+    if (shielding) {
+      // Turned away and chin down, behind the arm.
+      const neck = bone('Neck')
+      neck.updateWorldMatrix(true, false)
+      spin(neck, UP, -.4)
+      spin(neck, want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .35)
+    }
     // Anyone brought to the ground goes down on one knee.
     const knelt = story && drop < .6 ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
     // Legs follow the pose unless the captured walk is carrying them.
@@ -488,24 +525,35 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     }
     model.position.y = -sink / scale
 
+    // Down on one knee they bow over what they hold.
+    const holding = !!pose.hands && drop > .6
+    if (holding) {
+      spin(bone('Neck'), want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .2)
+      spin(bone('Head'), want.set(1, 0, 0).applyQuaternion(world), .14)
+    }
     for (const [side, arm, w] of /** @type {[string, any, number][]} */ ([['R', pose.armR, pose.wR], ['L', pose.armL, pose.wL]])) {
       if (!arm) continue
       point(bone(side + ' UpperArm'), bone(side + ' Forearm'), arm[0], w)
       point(bone(side + ' Forearm'), bone(side + ' Hand'), arm[1], w)
     }
-    // Flat of the hand out against the light, fingers across the eyes.
-    if (shielding && pose.armL) point(bone('L Hand'), hands.L[2][0], [-1, .3, .1], pose.wL ?? 1)
+    // The forearm up across the face, the flat of the hand out against the light.
+    if (shielding && pose.armL) {
+      reach('L', bone('Head'), -.05, .065, .2, pose.wL ?? 1, .55, -.45, .7)
+      point(bone('L Hand'), hands.L[2][0], [-1, .18, -.12], pose.wL ?? 1)
+    }
     if (pose.hands) {
       // Cupped, palms up, the fingers toward each other, so the two make one bowl.
       for (const [side, sign, w] of /** @type {[string, number, number][]} */ ([['R', 1, pose.wR ?? 1], ['L', -1, pose.wL ?? 1]])) {
         const hand = bone(side + ' Hand')
-        point(hand, hands[side][2][0], [pose.hands[0] * sign, pose.hands[1], pose.hands[2]], w)
+        // Kneeling, the two are held side by side below the face.
+        if (drop > .6) reach(side, bone('Neck'), -sign * .1, -.27, .25, w)
+        point(hand, hands[side][2][0], [(drop > .6 ? .4 : pose.hands[0]) * sign, pose.hands[1], drop > .6 ? .9 : pose.hands[2]], w)
         palmOf(side)
         want.set(-sign * .45, 1, 0).applyQuaternion(root.getWorldQuaternion(world))
         want.addScaledVector(along, -want.dot(along)).normalize()
         const angle = Math.atan2(local.copy(palm).cross(want).dot(along), palm.dot(want))
         hand.updateWorldMatrix(true, false)
-        hand.rotateOnWorldAxis(along, angle * Math.min(1, w))
+        spin(hand, along, angle * Math.min(1, w))
         curl(side, .5)
       }
     } else {
@@ -633,7 +681,7 @@ export function createPlayerAvatar(team, id = 0) {
   group.name = `Operator ${team}/${id}`
   let body = null, gait = '', fallen = false
   function build() {
-    const who = team === 'a' ? ['crew_2', 'crew_3', 'crew_4'][id % 3] : ['striker_1', 'striker_2', 'striker_4'][id % 3]
+    const who = team === 'a' ? ['crew_2', 'crew_3', 'crew_4'][id % 3] : ['striker_1', 'striker_2', 'striker_3'][id % 3]
     body = createBody('player', { who, team }, false)
     body.group.rotation.y = Math.PI
     group.add(body.group)

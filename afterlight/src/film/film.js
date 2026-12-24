@@ -291,8 +291,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const stuff = set.tackle = new T.Group();
         stuff.visible = false;
         if (name === 'quay') { // the mooring line
-          const hemp = new T.MeshStandardMaterial({color:0x8a7452, roughness:1});
-          stuff.add(new T.Mesh(new T.BufferGeometry(), hemp));
+          const hemp = new T.MeshStandardMaterial({color:0xb59a6c, roughness:1, emissive:0x2a2014});
+          // built with a real tube, so the shader it compiles is the one it is drawn with
+          stuff.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(new T.Vector3(), new T.Vector3(0, 1, 0)), 1, .016, 7), hemp));
           stuff.children[0].frustumCulled = false;
         } else { // the lantern going into its socket on the engine casing
           const lantern = createLantern({quality});
@@ -1008,7 +1009,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
 
   function acting(set, dt) {
-    if (!act || act.set !== set) return;
+    if (!act) return;
+    if (act.set !== set) { act.set = set; act.fov = camera.fov; }
+    // your own hand on your own thing: nobody stands between
+    if (!act.offer && VIEWS[act.target] && act.world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
     const {target, world, paper, kind} = act;
     act.age += dt;
     act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
@@ -1048,12 +1052,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const sil = set.actors.sil;
       const a = sil ? sil.hand(new T.Vector3()) : set.anchor('gangway').p.clone().setY(1);
       const far = .62, b = new T.Vector3(.2 * far * tan, -.34 * far * tan, -far).applyMatrix4(camera.matrixWorld);
-      const end = a.clone().lerp(b, smooth(k * 1.5));
+      const end = a.clone().lerp(b, come); // thrown to you; holding takes up the slack
       const mid = a.clone().lerp(end, .5);
-      mid.y -= .08 + .5 * (1 - k);
+      mid.y -= .04 + .16 * (1 - k);
       const rope = set.tackle.children[0];
       rope.geometry.dispose();
-      rope.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, end), 20, .014, 7);
+      rope.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, end), 20, .017, 7);
       set.tackle.visible = true;
       spot.copy(end);
     } else if (!paper) thing(set, target, spot);
@@ -1283,7 +1287,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       return {
         at() {
           const point = mine.at.clone().project(camera);
-          const x = T.MathUtils.clamp((point.x + 1) / 2, .12, .88), y = T.MathUtils.clamp((1 - point.y) / 2, .16, .78);
+          const x = T.MathUtils.clamp((point.x + 1) / 2, .12, .88), y = T.MathUtils.clamp((1 - point.y) / 2 - .05, .16, .64);
           return {x:canvas.offsetLeft + x * canvas.clientWidth, y:canvas.offsetTop + y * canvas.clientHeight};
         },
         progress(p, done) { mine.p = p; if (done && !mine.done) mine.done = mine.age || .001; },

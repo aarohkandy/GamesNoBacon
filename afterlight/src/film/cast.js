@@ -15,7 +15,8 @@ const ALIAS = {voss:'ines', mum:'oda', oldman:'old_man', spare:'company_2'};
 // people far off are townsfolk, never a second Mara on the stairs
 const FAR = {spare:'townsfolk_3', sil:'townsfolk_1', ines:'townsfolk_2', teo:'townsfolk_4', mara:'townsfolk_6', oda:'townsfolk_5'};
 const LEADS = new Set(['mara', 'sil', 'teo', 'ines', 'oda', 'old_man']);
-function wanted(name, {silhouette = false, lite = false} = {}) {
+function wanted(name, {silhouette = false, lite = false, far = false} = {}) {
+  if (far) return {who:FAR[name] ?? name, lod:'far'};
   if (silhouette) return {who:FAR[name] ?? 'townsfolk_3', lod:'far'};
   const who = ALIAS[name] ?? name;
   return {who, lod:LEADS.has(who) && !lite ? 'hero' : 'near'};
@@ -82,10 +83,10 @@ export async function createActor(name, options = {}) {
   const head = bone('Head'), eyes = [bone('LEye'), bone('REye')].filter(Boolean), hand = bone('R Hand');
   const jaw = person.morphs.map(m => [m, Object.entries(m.morphTargetDictionary).find(([k]) => /(^|_)jawOpen$/i.test(k))?.[1]])
     .filter(([, i]) => i !== undefined);
-  const eye = new T.Vector3();
+  const eye = new T.Vector3(), ahead = new T.Vector3();
   let clip = 'idle', cue = '', felt = '', track = null, said = 0, talking = 0, loud = 0;
   person.update(.05);
-  if (options.silhouette) alive(person);
+  if (options.silhouette || options.far) alive(person);
 
   const actor = {
     root, name, person,
@@ -116,13 +117,17 @@ export async function createActor(name, options = {}) {
       // walking, sitting or busy with something: the body keeps to it and only the face talks
       const want = talking > 0 ? TALK[mood] ?? 'talk' : staged?.cue ?? (clock - heardAt < 1.5 ? (tone.still.startsWith('listen') ? tone.still : 'listen') : tone.still);
       if (want !== cue && (clip === 'idle' || clip === 'sit') && !staged?.busy) { cue = want; person.act(want); }
+      // no line and nothing to look at is a sitting: straight ahead, into the lens
+      if (still && !mood) look = actor.head(ahead).add(eye.set(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)));
       person.look(staged?.look?.(actor) ?? look, 1);
+      if (still && !mood) for (let i = 0; i < 20; i++) person.update(.05);
       if (speech?.track !== track) {
         track = speech?.track ?? null;
         person.say(track, () => said);
       }
       said = speech?.time ?? 0;
       person.update(still ? Math.min(dt, .001) : dt);
+      staged?.after();
       // no voice take (voices off): the mouth still moves with the words
       loud = T.MathUtils.damp(loud, speech ? 0 : mouth, 25, dt);
       if (!speech && loud > .02) for (const [mesh, i] of jaw) mesh.morphTargetInfluences[i] = Math.max(mesh.morphTargetInfluences[i], loud * .3);

@@ -99,7 +99,7 @@ function cabinSeats(b, front, van, broken) {
 export function buildWagon(b,v) {
   b.locate(v,2.05,1.44,4.75)
   const broken = v.burning
-  const color = [0x1f2024,0x243026,0x3c1c18,0x1c2533][v.tone % 4]
+  const color = [0x2e3038,0x34483a,0x5c2a22,0x2a3a54][v.tone % 4]
   const skin = broken ? 'char' : 'paint', chrome = broken ? ash : nickel
   b.box(0,.31,0,1.3,.2,4.1,charcoal,'rubber',.05)
   b.onAxle=true
