@@ -1,6 +1,6 @@
 // Carry it home: the director. Camera along the stops, waves, restart, lean, tracking pause, save.
 // No DOM here: the caller hands in the light source, the crew and the flash.
-import { Group, PointLight, Raycaster, Vector3 } from 'three'
+import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PointLight, Raycaster, Vector3 } from 'three'
 import { makeLantern } from './lamps.js'
 import { activateMap, mapId } from '../shared/arena.js'
 import { botRoute } from '../shared/bots.js'
@@ -19,6 +19,7 @@ const LOST_MS = 700, REEL = 1.4, HITS = 3, DWELL = 1.2, PATIENCE = 12
 const HITSTOP = .07, BREATH = .3, DEED_WAIT = 45
 // the walk up to the last one: how close, how long you stay with them, and the most it can ever take
 const NEAR = 1.9, HOLD = 3.2, PAYOFF_MOST = 9
+const FAR_HIGH = 1.9
 const TAKES = { wind: 6, thrice: 3 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // Distance from point p to the walk or sight line a..b.
@@ -150,7 +151,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     return { x: here.at.x + ux * far, z: here.at.z + uz * far }
   }
   // Somewhere you can see it: nothing built or parked may stand between your eye and the thing.
-  function openSpot(here, fars = [2.8, 2.2, 1.7], swing = 0) {
+  function openSpot(here, fars = [2.8, 2.2, 1.7], swing = 0, high = .25) {
     const solid = o => o.isMesh && o.material?.visible !== false && !o.material?.transparent
     const ray = new Raycaster(), eye = new Vector3(body.x, EYE, body.z), to = new Vector3()
     const ahead = Math.atan2(here.look.x - body.x, here.look.z - body.z) + swing
@@ -161,7 +162,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       for (const turned of swing ? [0, .15, -.15, .3, -.3] : [0, .2, -.2, .45, -.45, .9, -.9, 1.5, -1.5]) {
         const x = body.x + Math.sin(ahead + turned) * far, z = body.z + Math.cos(ahead + turned) * far
         if (!clearPath(body.x, body.z, x, z, .3)) continue
-        to.set(x, .25, z).sub(eye)
+        // Nor anyone sitting in the way of it.
+        if (high < 1.5 && (crew.members?.() || []).some(m => beside(m, body, { x, z }) < .8 && dist(m, body) > .5)) continue
+        to.set(x, high, z).sub(eye)
         const d = to.length()
         ray.set(eye, to.divideScalar(d))
         ray.far = d - .35
@@ -321,7 +324,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // In front of where you now stand, not of where the stop was: you walked in to see them.
     const want = place.deed
     const places = want.verb === 'carry' ? [-.55, .5, 0].map(turned => openSpot(here, [3, 2.4, 1.8], turned))
-      : [openSpot(here, want.verb === 'far' ? [10, 8.5, 7, 5.5] : undefined)]
+      // The far one hangs on a post, over everyone's heads.
+      : [want.verb === 'far' ? openSpot(here, [10, 8.5, 7, 5.5, 4.5], 0, FAR_HIGH) : openSpot(here, want.verb === 'relay' ? [5, 4, 3, 2.4] : undefined)]
     const lamps = places.map(at => {
       const lamp = makeLantern()
       let glass = /** @type {any} */ (null)
@@ -329,17 +333,23 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         const mesh = /** @type {any} */ (node)
         if (mesh.isMesh && mesh.material.emissive?.getHex()) glass = mesh.material = mesh.material.clone()
       })
-      lamp.position.set(at.x, .34, at.z)
+      lamp.position.set(at.x, want.verb === 'far' ? FAR_HIGH + .3 : .34, at.z)
       lamp.scale.setScalar(want.verb === 'far' ? 2.2 : 1.6)
+      if (want.verb === 'far') {
+        const post = new Mesh(new CylinderGeometry(.02, .03, FAR_HIGH + .3, 6).translate(0, -(FAR_HIGH + .3) / 2, 0), new MeshStandardMaterial({ color: 0x23221f, roughness: .6, metalness: .7 }))
+        post.name = 'post'
+        post.scale.setScalar(1 / 2.2)
+        lamp.add(post)
+      }
       theatre()?.add(lamp)
-      if (glass) glass.emissiveIntensity = .2
+      if (glass) glass.emissiveIntensity = want.verb === 'far' ? .9 : .2
       return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
     })
     const centre = places.at(-1)
     deed = { ...want, x: centre.x, z: centre.z, lamps, done: 0, after: 0, toss: 1.2, short: false, who: null }
     // Pia throws you hers.
-    if (want.verb === 'relay') deed.who = meet('Pia', openSpot(here, [5, 4, 3, 2.4], .3), { pose: 'cup' })
-    beacon?.position.set(centre.x, .6, centre.z)
+    if (want.verb === 'relay') deed.who = meet('Pia', centre, { pose: 'cup' })
+    beacon?.position.set(centre.x, want.verb === 'far' ? FAR_HIGH : .6, centre.z)
     phase = 'deed'
     clock = 0
     if (want.line) say(want.line)
@@ -348,6 +358,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     for (const l of deed.lamps) {
       l.lamp.removeFromParent()
       l.glass?.dispose()
+      const post = /** @type {any} */ (l.lamp.getObjectByName('post'))
+      post?.geometry.dispose()
+      post?.material.dispose()
     }
     deed.who?.dispose()
     if (beacon) beacon.intensity = 0
@@ -362,7 +375,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // The payment: the street's lamps come back and the windows round it wake.
     setLampMask()
     if (theatre()) lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, 7, 1.1)
-    flash.caught?.({ x: deed.x, y: .7, z: deed.z })
+    flash.caught?.({ x: deed.x, y: deed.verb === 'far' ? FAR_HIGH : .7, z: deed.z })
     sound.wake?.()
     photos.take(place.name, 3.5)
     if (deed.answer) say(deed.answer)
@@ -380,7 +393,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     const d = deed, yours = towards(d, { yaw: 0, pitch: 0 }, 179)
     turn(dt, d)
-    const at = Math.atan2(.35 - EYE, dist(d, body))
+    const at = Math.atan2((d.verb === 'far' ? FAR_HIGH : .35) - EYE, dist(d, body))
     pose.pitch += ((d.verb === 'relay' ? 0 : at * .8) - pose.pitch) * Math.min(1, dt * 1.8)
     const on = (aim, to = d, within = 18) => yours && towards(to, aim, within)
     // Whatever is still in the air or falling keeps moving. A lamp you miss here costs nothing.
@@ -420,7 +433,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (d.done >= .999) return lit()
     // it warms as you go
     const warm = Math.min(1, d.done)
-    for (const l of d.lamps) if (l.glass && !l.lit) l.glass.emissiveIntensity = .2 + warm * warm * .6
+    for (const l of d.lamps) if (l.glass && !l.lit) l.glass.emissiveIntensity = (d.verb === 'far' ? .9 : .2) + warm * warm * .6
     if (beacon) beacon.intensity = warm * warm * 1.5
     if (clock > DEED_WAIT) onward()
   }

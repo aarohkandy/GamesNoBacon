@@ -273,7 +273,7 @@ export function createLens(renderer, options = {}) {
       pass(dofPass, t.dof)
     }
     if (fresh) { // world only: hands are not burned into the eye
-      burnPass.uniforms.tMap.value = color.texture
+      burnPass.uniforms.tMap.value = t.hdr.texture
       burnPass.uniforms.tPrev.value = t.burn2.texture
       pass(burnPass, t.burn)
       soften.uniforms.tMap.value = t.burn.texture

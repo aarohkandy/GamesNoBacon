@@ -1,16 +1,17 @@
-// What a striker wears over his work clothes, so the teams differ by shape alone: a flat cap,
-// and a kitbag or haversack on a strap, some with a neckerchief. Each set is built once from
-// that person's own standing pose. Whatever lies on the body takes the body's skin weights,
-// so it moves with him and nothing pokes through.
+// What a striker wears over his work clothes, so he reads apart from a watchman at any range:
+// by shape (flat cap, kitbag or haversack on a strap) and by value (pale shirt sleeves, a light
+// cap and an apron against the Company's long dark coats). Each set is built once from that
+// person's own standing pose. Whatever lies on the body takes the body's skin weights, so it
+// moves with him and nothing pokes through.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const outfits = {
-  striker_1: { cap: 0x57493a, bag: 'kitbag', scarf: 0x7a2e1f },
-  striker_2: { cap: 0x3b3833, bag: 'haversack' },
-  townsfolk_5: { cap: 0x64503a, bag: 'haversack', scarf: 0x7d6231 },
-  crew_2: { cap: 0x45423d, bag: 'kitbag' },
+  striker_1: { cap: 0xc2b294, shirt: 0xded7c6, apron: 0xcbbb9a, bib: true, bag: 'kitbag', scarf: 0x7a2e1f },
+  striker_2: { cap: 0xa8a59a, shirt: 0xd2cfc4, apron: 0xc2baa6, bag: 'haversack' },
+  townsfolk_5: { cap: 0xb8a584, shirt: 0xe4dcc8, apron: 0xb4ab94, bib: true, bag: 'haversack', scarf: 0x7d6231 },
+  crew_2: { cap: 0xc4b79c, shirt: 0xd8ccb4, apron: 0xc6b490, bag: 'kitbag' },
 }
 
 // The pose the kit is built in here: feet at the origin, facing -z, his right hand towards +x.
@@ -73,13 +74,17 @@ function surface(person, bones, names) {
   return points
 }
 
-/** Colour, woven uv and skinning for one piece; `bind(point)` gives a vertex its weights. */
-function piece(geometry, colour, bind) {
+/**
+ * Colour, woven uv and skinning for one piece; `bind(point)` gives a vertex its weights unless
+ * the piece already carries them. `soil(point)` darkens it where work has.
+ */
+function piece(geometry, colour, bind, soil) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry
   const p = g.attributes.position, count = p.count
   if (!g.attributes.normal) g.computeVertexNormals()
   const n = g.attributes.normal
   const uv = new Float32Array(count * 2), tint = new Float32Array(count * 3)
+  const skinned = !!g.attributes.skinIndex
   const index = new Uint16Array(count * 4), weight = new Float32Array(count * 4)
   const c = new THREE.Color(colour), at = V()
   for (let i = 0; i < count; i++) {
@@ -88,15 +93,20 @@ function piece(geometry, colour, bind) {
     const flat = Math.abs(n.getY(i)) > 0.7
     uv[i * 2] = (side ? at.z : at.x) / 0.09
     uv[i * 2 + 1] = (flat ? at.z : at.y) / 0.09
-    tint.set([c.r, c.g, c.b], i * 3)
+    // blotches a hand's breadth across, so no two panels are one flat tone
+    const grime = (soil?.(at) ?? 1) * (0.93 + 0.07 * Math.sin(at.x * 47 + at.y * 31) * Math.sin(at.y * 59 - at.z * 43))
+    tint.set([c.r * grime, c.g * grime, c.b * grime], i * 3)
+    if (skinned) continue
     const bound = bind(at)
     index.set(bound.index, i * 4)
     weight.set(bound.weight, i * 4)
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   g.setAttribute('color', new THREE.BufferAttribute(tint, 3))
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
+  if (!skinned) {
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
+  }
   for (const name of Object.keys(g.attributes)) {
     if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].includes(name)) g.deleteAttribute(name)
   }
@@ -113,6 +123,65 @@ function ribbon(path, width, outward) {
     position.push(p.x + across.x, p.y + across.y, p.z + across.z, p.x - across.x, p.y - across.y, p.z - across.z)
     if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
   })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
+}
+
+// His shirt sleeves: the arms of his own body, a few millimetres out, with the same weights.
+function sleeves(person, bones) {
+  const position = [], skinIndex = [], skinWeight = [], normal = []
+  for (const mesh of person.meshes) {
+    if (!(mesh instanceof THREE.SkinnedMesh) || materialName(mesh) !== 'body') continue
+    const { skinIndex: joints, skinWeight: weights, position: source } = mesh.geometry.attributes
+    const cut = mesh.geometry.index
+    const points = [], arm = [], sum = new Map()
+    const key = p => Math.round(p.x * 2000) + ',' + Math.round(p.y * 2000) + ',' + Math.round(p.z * 2000)
+    for (let k = 0; k < source.count; k++) {
+      points.push(mesh.getVertexPosition(k, V()).applyMatrix4(mesh.matrixWorld))
+      let most = 0
+      for (let j = 1; j < 4; j++) if (weights.getComponent(k, j) > weights.getComponent(k, most)) most = j
+      const bone = mesh.skeleton.bones[joints.getComponent(k, most)]
+      arm.push(/(UpperArm|Forearm)$/.test(bone.userData.name ?? bone.name))
+    }
+    const faces = []
+    for (let i = 0; i < (cut ? cut.count : source.count); i += 3) {
+      const f = [0, 1, 2].map(k => cut ? cut.getX(i + k) : i + k)
+      if (!f.every(k => arm[k])) continue
+      faces.push(f)
+      // Normals are summed by place, so seams in the mesh do not open.
+      const n = points[f[1]].clone().sub(points[f[0]]).cross(points[f[2]].clone().sub(points[f[0]]))
+      for (const k of f) sum.set(key(points[k]), (sum.get(key(points[k])) ?? V()).add(n))
+    }
+    for (const f of faces) for (const k of f) {
+      const n = sum.get(key(points[k])).clone().normalize()
+      const p = points[k].clone().addScaledVector(n, 0.006)
+      position.push(p.x, p.y, p.z)
+      normal.push(n.x, n.y, n.z)
+      for (let j = 0; j < 4; j++) {
+        skinIndex.push(Math.max(0, bones.indexOf(mesh.skeleton.bones[joints.getComponent(k, j)])))
+        skinWeight.push(weights.getComponent(k, j))
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4))
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4))
+  return g
+}
+
+// A sheet from rows of points, top row first.
+function sheet(rows) {
+  const across = rows[0].length, position = [], index = []
+  for (const row of rows) for (const p of row) position.push(p.x, p.y, p.z)
+  for (let r = 0; r + 1 < rows.length; r++) for (let c = 0; c + 1 < across; c++) {
+    const a = r * across + c, b = a + across
+    index.push(a, b, a + 1, a + 1, b, b + 1)
+  }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   g.setIndex(index)
@@ -249,6 +318,57 @@ function build(person, name, bones) {
       kit.push(piece(new THREE.BoxGeometry(0.008, 0.13, 0.026).translate(at.x - 0.069, at.y + 0.01, at.z + z), leather, hold))
     }
     strap(1, canvas)
+  }
+  kit.push(piece(sleeves(person, bones), look.shirt, null))
+  // The apron, from the waist to the knee. It hangs from what stands out furthest above it.
+  const knee = where('R Calf'), waist = pelvis.y + 0.1, hem = knee.y - 0.02
+  const fall = y => THREE.MathUtils.clamp((waist - y) / (waist - hem), 0, 1)
+  const front = (top, bottom, rows, half) => {
+    const list = []
+    for (let r = 0; r <= rows; r++) {
+      const y = THREE.MathUtils.lerp(top, bottom, r / rows), wide = half(r / rows), row = []
+      for (let c = 0; c <= 8; c++) row.push(skin(middle + (c / 4 - 1) * wide, y, -1))
+      const forward = Math.min(...row.map(p => p.z))
+      row.forEach((p, c) => {
+        p.z = Math.min(p.z, forward + 0.035 * (c / 4 - 1) ** 2 + 0.004)
+        if (r) p.z = Math.min(p.z, list[r - 1][c].z + 0.006)
+      })
+      list.push(row)
+    }
+    return sheet(list)
+  }
+  const legBones = ['Pelvis', 'R Thigh', 'L Thigh'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
+  const onLegs = p => {
+    const thigh = Math.min(0.94, fall(p.y) * 1.6), right = THREE.MathUtils.smoothstep(p.x - middle, -0.07, 0.07)
+    return { index: [...legBones, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
+  }
+  // Blacked by work down the front and along the hem.
+  const worked = p => 1 - 0.22 * fall(p.y) - 0.16 * Math.max(0, 1 - Math.abs(p.x - middle) / 0.09) * fall(p.y)
+  kit.push(piece(front(waist, hem, 11, t => THREE.MathUtils.lerp(0.15, 0.19, t)), look.apron, onLegs, worked))
+  const belt = []
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24 * Math.PI * 2, x = Math.sin(t), z = -Math.cos(t)
+    let r = 0.11
+    for (const { p } of body) {
+      if (Math.abs(p.y - waist) > 0.05) continue
+      const dx = p.x - middle, dz = p.z - pelvis.z, d = Math.hypot(dx, dz)
+      if (d < 0.24 && (dx * x + dz * z) / d > 0.95) r = Math.max(r, d)
+    }
+    belt.push(V(middle + x * (r + 0.018), waist, pelvis.z + z * (r + 0.018)))
+  }
+  const tape = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt.slice(0, 24), true), 48, 0.012, 5, true)
+  kit.push(piece(tape, look.apron, nearest, () => 0.7))
+  if (look.bib) {
+    const top = spine.y + 0.06
+    kit.push(piece(front(top, waist, 7, t => THREE.MathUtils.lerp(0.09, 0.13, t)), look.apron, nearest, () => 0.92))
+    for (const side of [-1, 1]) {
+      const path = []
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6
+        path.push(skin(middle + side * THREE.MathUtils.lerp(0.085, 0.05, t), THREE.MathUtils.lerp(top, neck.y - 0.03, t), -1))
+      }
+      kit.push(piece(ribbon(path, 0.026, V(0, 0, -1)), look.apron, nearest, () => 0.75))
+    }
   }
   if (look.scarf) {
     const base = neck.y - 0.005

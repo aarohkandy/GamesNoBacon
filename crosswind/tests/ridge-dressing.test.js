@@ -18,10 +18,16 @@ test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
     }
   }
   assert.ok(!indoors(0, 1, 20) && !indoors(-23, 1, -10), 'the open yard and cableway stay under the sky')
-  const glsl = lampField(true)
-  assert.ok(!glsl.includes('NaN') && !glsl.includes('undefined'))
-  assert.equal((glsl.match(/RE_Direct\(/g) || []).length, rooms.reduce((n, r) => n + r.lamps.length, 0))
-  assert.ok(glsl.includes('frostBlock') && !lampField(false).includes('frostBlock('))
+  const { tables, field } = lampField(true)
+  assert.ok(!(tables + field).includes('NaN') && !(tables + field).includes('undefined'))
+  // One copy of the lighting model however many lamps there are: a copy per lamp
+  // made shaders so large that the graphics context was lost.
+  assert.equal(field.match(/RE_Direct\(/g).length, 1)
+  const total = rooms.reduce((n, r) => n + r.lamps.length, 0)
+  assert.ok(tables.includes(`vec4 frostLampAt[${total}]`))
+  assert.ok(tables.includes('frostBlock(') && field.includes('frostBlock('))
+  const flat = lampField(false)
+  assert.ok(!(flat.tables + flat.field).includes('frostBlock('))
 })
 
 test('Trodden lanes and vehicle tracks keep out of the walls', () => {

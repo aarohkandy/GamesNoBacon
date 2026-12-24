@@ -209,7 +209,7 @@ export function ridgeSigns() {
     for (const side of ['L','R']) {
       tile(site+side, 2.3, w => {
         const way = side==='L' ? -1 : 1
-        const at = side==='L' ? [w-92,120,100] : [92,120,w-100]
+        const at = side==='L' ? [w-92,120,(w-170)/2] : [92,120,(w+170)/2]
         enamel(w, ivory, black)
         disc(at[0],at[1],70,color)
         text(site,at[0],122,112,ivory,110,serif)

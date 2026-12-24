@@ -276,6 +276,7 @@ else:
     e_lamp = bake(direct, False, {'DIRECT', 'INDIRECT'})
     log('lamps')
     e_lamp += bake(bounce, False, {'INDIRECT'})
+    assert not (direct or bounce) or e_lamp.max() > 0, f'{len(direct + bounce)} lamps but a black lamp map: the render failed'
     log('key bounce')
     e_sky = bake([o for o, g, s in lamps if g == 'sky' and not s], True, {'DIRECT', 'INDIRECT'})
     extra = [o for o, g, s in lamps if g == 'sky' and s]

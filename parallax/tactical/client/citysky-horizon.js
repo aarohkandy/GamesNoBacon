@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { buildLoft } from './citysky-loft.js'
+import { lampState } from './blackout-light.js'
 
 // Contiguous strips of curtain wall carry their real span in metres, so
 // lighting remains aligned across the rounded corners of each floor.
@@ -106,7 +107,10 @@ function cityMaterial(flash) {
   })
   // The window pattern is procedural in local facade metres. Lighting is PBR
   // on every pane. Its tinted blinds depend on both a room and a floor mask.
+  // Off where the Needle Lane view is being rebuilt elsewhere, so that view's shading stays as it was.
+  const real = material.userData.real = { value: 1 }
   material.onBeforeCompile = shader=>{
+    shader.uniforms.cityReal = real
     shader.uniforms.cityFlash = flash
     shader.vertexShader=`
       attribute vec2 cladding;
@@ -120,7 +124,7 @@ function cityMaterial(flash) {
     shader.fragmentShader=`
       varying vec4 vCity;
       varying vec3 vCityPosition;
-      uniform float cityFlash;
+      uniform float cityFlash, cityReal;
       float suite(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
         q += dot(q,q.yzx+19.19);
@@ -142,7 +146,17 @@ function cityMaterial(flash) {
         diffuseColor.rgb=mix(diffuseColor.rgb*.3,vec3(.006,.01,.017),pane);
         roughnessFactor=mix(.7,.16,pane);
         metalnessFactor=.4;
-        totalEmissiveRadiance+=vec3(.9,.42,.13)*pane*step(.992,light)*(.25+.5*suite(cell*1.7+number));
+        totalEmissiveRadiance+=vec3(.9,.42,.13)*pane*step(.992,light)*(.25+.5*suite(cell*1.7+number))*(1.-cityReal);
+        // Floors you can count, and the few floors where somebody has a battery: uneven, mostly dark.
+        float slab=1.-smoothstep(.06,.06+aa.y*1.5,min(f.y,1.-f.y));
+        float mullion=1.-smoothstep(.03,.03+aa.x*1.5,min(f.x,1.-f.x));
+        float fine=1.-smoothstep(.25,.7,max(aa.x,aa.y));
+        totalEmissiveRadiance+=vec3(.010,.015,.025)*max(mix(.14,slab,fine),mullion*.35*fine)*cityReal;
+        float floorUp=step(.82,suite(vec2(cell.y,number*3.1)));
+        float on=step(mix(.985,.8,floorUp),suite(cell*.73+number*1.3));
+        float seen=suite(cell*1.7+number);
+        vec3 bulb=mix(vec3(.85,.45,.16),vec3(.45,.55,.62),step(.78,suite(cell+number*2.7)));
+        totalEmissiveRadiance+=bulb*on*mix(.14,pane*(.55+.45*step(.5,f.y+seen*.4)),fine)*(.12+.75*seen*seen)*cityReal;
       }
       if(zone>4.5){
         float beacon=step(5.5,zone)*(1.-step(6.5,zone));
@@ -160,11 +174,17 @@ function cityMaterial(flash) {
       float bright=pow(max(dot(normalize(cityRay),normalize(vec3(-.35,.36,-.84))),0.),8.);
       vapor+=vec3(.016,.024,.038)*bright;
       outgoingLight+=vec3(.032,.061,.092)*cityFlash*(.25+.75*bright);
+      // Real air takes distance towards the colour of the sky behind, never towards black.
+      vec3 air=vec3(.024,.033,.052)+vec3(.012,.017,.025)*bright*2.;
+      float deep=1.-exp(-.0105*max(cityDistance-40.,0.));
+      deep=mix(deep,1.,(1.-smoothstep(-2.,30.,vCityPosition.y))*.35);
+      vapor=mix(vapor,air,cityReal);
+      mist=mix(mist,deep*.92,cityReal);
       outgoingLight=mix(outgoingLight,vapor*(1.+.34*cityFlash),min(mist,.96));
       #include <opaque_fragment>
     `)
   }
-  material.customProgramCacheKey=()=> 'rain-district-blackout-1'
+  material.customProgramCacheKey=()=> 'rain-district-blackout-2'
   return material
 }
 
@@ -318,6 +338,8 @@ export function buildHorizon(scene,quality,random,flash) {
         serial++
       }
     }
-    scene.add(g.mesh(material,'Rain District / skyline sector '+side))
+    const sector=g.mesh(material,'Rain District / skyline sector '+side)
+    sector.onBeforeRender=()=>{ material.userData.real.value = lampState.place==='needle-lane' ? 0 : 1 }
+    scene.add(sector)
   }
 }

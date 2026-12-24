@@ -25,6 +25,7 @@ const placed = [
   // Candles behind glass: baked glow only, no fixture.
   [-20.4,4.5,32-.45,.16,4,0xffc084,false], [12.1,4.6,24.4,.14,4,0xffc084,false],
 ]
+/** @type {{ x: number, y: number, z: number, power: number, range: number, color: T.Color, fixture: boolean, stage: string, pole: boolean, lit: boolean, own?: boolean, key?: boolean, wake?: boolean, open?: boolean }[]} */
 export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, stage: '', pole: false, lit: !fixture || i%2 === 0 }))
 
 // One lamp behind each stop's crew, so they stand as silhouettes against its pool.
@@ -86,7 +87,7 @@ lamps.push({ x: 30.6, y: 3.1, z: -2.5, power: .7, range: 7, color: new T.Color(D
 lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SODIUM), fixture: false, stage: '', pole: false, lit: true })
 // Each place's own lamps (blackout-moods.js), after all the others so saved and title indices stay put.
 // On the ship there are no walls here to stop them: they only give the crew something to stand against.
-for (const [id, mood] of Object.entries(MOODS)) mood.lamps.forEach(([x, y, z, power, range, color, how = {}], i) =>
+for (const [id, mood] of Object.entries(MOODS)) mood.lamps.forEach((/** @type {any[]} */ [x, y, z, power, range, color, how = {}], i) =>
   lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: !!how.post, stage: id, pole: !!how.post, lit: false, own: true, key: i === 0 && mood.map === 'ridge', wake: !!how.wake, open: mood.map === 'cape' }))
 const tints = Object.fromEntries(Object.entries(MOODS).filter(([, m]) => m.tint).map(([id, m]) => [id, new T.Color(m.tint)]))
 /** The colour a lamp burns now: a place can cool or pale every other lamp until its own is lit. */

@@ -5,9 +5,10 @@ import { createWorldGun, muzzles } from './weapon-assets.js'
 export { createTagger } from './taggers.js'
 export { createPeriodView as createViewModel } from './weapon-view.js'
 
-export function createAvatar(team) {
+// `team` is the spawn letter; `side`, 'strikers' or 'company', is whose clothes he wears.
+export function createAvatar(team, side) {
   // Athletes carry the same 1947 arms as the first-person view.
-  const athlete = createAthlete(team, createWorldGun)
+  const athlete = createAthlete(team, createWorldGun, side)
   let gun, storm
   return {
     ...athlete,

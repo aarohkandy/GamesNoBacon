@@ -15,5 +15,10 @@ if [ -n "$BAKE_CHECK" ]; then  # no render: do the shipped maps still fit the se
 fi
 BLENDER_USER_RESOURCES=$work/blender-user "$blender" -b --factory-startup -t 16 \
   --python-exit-code 1 -P "$here/bake_blender.py" -- "$work" "$here/maps/$game/$set" "$cfg" 2>&1 |
-  grep -E '^\[|Error|Traceback|File ' || exit 1
+  tee "$work/blender.log" | grep -E '^\[|Error|Traceback|File ' || exit 1
+if grep -q 'Insufficient Memory\|MTLCommandBufferError\|out of memory' "$work/blender.log"; then
+  # Cycles goes on after the GPU refuses work and writes black maps: never let those pass for a bake
+  echo "Error: the GPU ran out of memory, these maps are unusable. Run again when the machine is less busy, or without --m3."
+  rm -rf "$here/maps/$game/$set"; exit 1
+fi
 if [ "$views" != - ]; then timeout 900 node "$here/view.mjs" "$game" "$set" "$views" 2>&1 | grep -v 404; fi

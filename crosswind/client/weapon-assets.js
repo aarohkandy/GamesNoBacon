@@ -27,7 +27,18 @@ export function whenLoaded(fill) {
 
 if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
   const loader = new GLTFLoader()
-  alsoWait(loadWeaponAssets(url => loader.loadAsync(url)))
+  // A file that fails once is asked for again; one that keeps failing stops the load with an error.
+  const load = async url => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await loader.loadAsync(url)
+      } catch (error) {
+        if (attempt >= 4) throw error
+        await new Promise(done => setTimeout(done, 300 * attempt * attempt))
+      }
+    }
+  }
+  alsoWait(loadWeaponAssets(load))
 }
 
 const HINGE = [-0.012, -0.035]

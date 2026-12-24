@@ -7,6 +7,7 @@ import { buildFacades } from './city-facades.js'
 import { buildRooms, addInteriorLighting } from './city-rooms.js'
 import { dressMaterial } from './dress-kit.js'
 import { makeDressAtlas } from './dress-posters.js'
+import { STATION_METRES, stationSurfaces } from './dress-station.js'
 
 function finishes(art) {
   const scanned = (key, gain, roughness) => {
@@ -48,6 +49,7 @@ function finishes(art) {
     glass:glossy(.22,.39), tile, iron,
     pane:lit(art.windows,.83,.19), sign:lit(art.signs,.95,.34), print:lit(art.signs,.24,.78),
     fixture:new THREE.MeshBasicMaterial({ vertexColors:true,color:new THREE.Color(3.8,3.8,3.8) }),
+    glazed:stationSurfaces().glazed, ironwork:stationSurfaces().ironwork,
     stain:new THREE.MeshBasicMaterial({ map:art.grime.texture, transparent:true,opacity:.54,depthWrite:false })
   }
 }

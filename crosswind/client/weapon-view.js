@@ -6,6 +6,7 @@ import { createFlashGate } from './flash.js'
 import { Build } from './weapon-guns.js'
 import { createRealGun, whenLoaded, COACH_HINGE } from './weapon-assets.js'
 import { createArms, createPose, surface } from './weapon-arms.js'
+import { sideOf } from './avatars.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
 const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
@@ -260,12 +261,12 @@ export function createPeriodView(camera) {
   // Every gun and both pairs of arms are built at load, never mid-match.
   const people = {}
   whenLoaded(() => {
-    for (const [team, kind] of [['a', 'striker'], ['b', 'company']]) {
+    for (const [side, kind] of [['strikers', 'striker'], ['company', 'company']]) {
       const arms = createArms(kind, group)
       const holds = {}
       for (const id in poses) holds[id] = hold(arms, id, take(id).gun)
-      arms.group.visible = team === 'a'
-      people[team] = { arms, holds, work: wireWork(arms) }
+      arms.group.visible = side === 'strikers'
+      people[side] = { arms, holds, work: wireWork(arms) }
     }
   })
   function take(id) {
@@ -481,7 +482,8 @@ export function createPeriodView(camera) {
 
     // Hands: the trigger hand works the bolt; the support hand swaps magazines.
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0
-    const person = people[team]
+    // The sleeves are those of the side he fights for, which is not always his spawn letter.
+    const person = people[sideOf(team, state.side)]
     for (const other of Object.values(people)) other.arms.group.visible = other === person && scoped < 0.6
     if (person) {
       const { arms, holds, work } = person

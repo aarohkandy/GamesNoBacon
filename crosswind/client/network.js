@@ -14,7 +14,7 @@ function token(value = undefined) {
 }
 
 export function createConnection({ onWelcome, onState, onPurchase, onStatus, onEnd, onLobby }) {
-  let socket, opts, resumeToken, retry, watchdog, interrupted
+  let socket, opts, resumeToken, retry, watchdog, interrupted, notice
   let joined = false, resumeAttempt
   function send(message) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -26,7 +26,16 @@ export function createConnection({ onWelcome, onState, onPurchase, onStatus, onE
     socket = null
     if (closing && closing.readyState <= WebSocket.OPEN) closing.close()
   }
+  // The notice lasts as long as the wait does: it is said again each second with the time left.
+  function waiting() {
+    clearTimeout(notice)
+    const left = Math.ceil((18000 - (Date.now() - interrupted)) / 1000)
+    if (left <= 0) return
+    onStatus('The line is down. Rejoining your team… ' + left + ' s. Esc to leave.')
+    notice = setTimeout(waiting, 1000)
+  }
   function stop() {
+    clearTimeout(notice)
     clearTimeout(retry)
     retire()
     opts = interrupted = null
@@ -52,7 +61,7 @@ export function createConnection({ onWelcome, onState, onPurchase, onStatus, onE
       if (opts.mode === 'lan' && resumeToken) {
         interrupted ??= Date.now()
         if (Date.now() - interrupted < 18000) {
-          onStatus('Connection interrupted. Rejoining your team…')
+          waiting()
           retry = setTimeout(connect, 900)
           return
         }
@@ -91,6 +100,7 @@ export function createConnection({ onWelcome, onState, onPurchase, onStatus, onE
           const resumed = joined
           joined = true
           interrupted = null
+          clearTimeout(notice)
           onWelcome(msg.game, msg.id, resumed)
           break
         }

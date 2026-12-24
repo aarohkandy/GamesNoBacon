@@ -2,9 +2,9 @@
 """m3.py: run a browser test on the owner's M3 Pro MacBook. Real graphics card, near real speed.
   m3.py shot <game> [--out DIR] [--timeout S] [--no-build] [--with PATH]... -- node script.mjs ...
   m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
-  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped; gathered into one
-                                                            window every 20 minutes, so ask only when it matters
-Up to 10 jobs at once, as memory allows. --with sends a file or folder under gamebacon/ along (never downloads/).
+  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped; waits for a speed
+                                                            window that the coordinator opens; ask when it matters
+Up to 6 jobs at once, as memory allows. --with sends a file or folder under gamebacon/ along (never downloads/).
 Blender: "blender -b file.blend -P script.py" renders on the M3 Pro's graphics cores with Cycles and Metal; use it for
 one or two frames at a time and farm.py bake for many. Set the device to METAL in your script.
 <game>: crosswind, parallax or afterlight. Every job gets its own fresh copy of the working tree, builds the game,
@@ -20,7 +20,7 @@ GB = "/Users/aaroh/gamebacon"
 CONF = f"{GB}/downloads/m3-ssh.conf"
 SSH = ["ssh", "-F", CONF, "m3"]
 STATE = f"{GB}/kit/.m3"
-SLOTS = 10
+SLOTS = 6
 NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=/kit/out", "--exclude=*.tmp", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
          "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
 
@@ -80,27 +80,32 @@ sys.exit(rc)
 
 def roomy():
     """Memory decides how many jobs run together; the reading comes from the owner's always-on screen."""
+    seen = f"{STATE}/mem.json"  # one reading serves everybody who waits
     try:
-        r = subprocess.run([*SSH, "curl -s -m 3 http://localhost:4700/now.json"], capture_output=True, text=True, timeout=15)
-        m = json.loads(r.stdout)["mem"]
-        return m["used"] < 14.5e9 and m["pressure"] != "critical"
+        if not (os.path.exists(seen) and time.time() - os.path.getmtime(seen) < 6):
+            r = subprocess.run([*SSH, "curl -s -m 3 http://localhost:4700/now.json"], capture_output=True, text=True, timeout=15)
+            json.loads(r.stdout)
+            with open(f"{seen}.{os.getpid()}", "w") as f: f.write(r.stdout)
+            os.replace(f"{seen}.{os.getpid()}", seen)
+        m = json.load(open(seen))["mem"]
+        return m["pressure"] == "normal" and m["used"] < 14.5e9  # above this it swaps and everything crawls
     except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         return True
 
 
 def take(kind):
     """A place for a job as long as there is memory. Speed jobs need the machine alone: they run at once when it is
-    empty, otherwise they gather, and every 20 minutes at most new jobs hold back so that all of them run in one go."""
+    empty, otherwise they wait for a speed window, which the coordinator opens."""
     os.makedirs(STATE, exist_ok=True)
-    asked, told, flag = time.time(), False, f"{STATE}/speed-waits"
+    asked, told, flag = time.time(), False, f"{STATE}/speed-window"
+    # M3_FIRST=1 (ray tracing for the look test): while such a job waits, other new jobs let it go ahead
+    first, ahead = bool(os.environ.get("M3_FIRST")), f"{STATE}/first-waits"
+    def behind():
+        try: return not first and time.time() - os.path.getmtime(ahead) < 5
+        except OSError: return False
     def window():
         try: return 0 <= time.time() - os.path.getmtime(flag) < 6
         except OSError: return False
-    # jobs begun before this rule know only five places; stay out of their speed measurements
-    old = lambda: any("m3.py perf" in l and not os.path.exists(f"{STATE}/perf-{l.split()[0]}")
-                      for l in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
-                      if "Python" in l)
-    if kind == "perf": open(f"{STATE}/perf-{os.getpid()}", "w").close()
     while True:
         held = []
         if kind == "perf":
@@ -111,9 +116,11 @@ def take(kind):
             else:
                 open(flag, "w").close()
                 return held
-            if window() or time.time() - asked > 1200: open(flag, "w").close()
-        elif not window():
-            for i in range(5 if old() else SLOTS):
+            # emptying the machine costs minutes of idling, so only the coordinator opens a speed window (touch speed-ok)
+            if os.path.exists(f"{STATE}/speed-ok"): open(flag, "w").close()
+        elif not window() and not behind():
+            if first: open(ahead, "w").close()
+            for i in range(SLOTS):
                 f = open(f"{STATE}/slot-{i}", "w")
                 try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except OSError: f.close(); continue
@@ -122,7 +129,7 @@ def take(kind):
         for f in held: f.close()
         if not told:
             print("waiting for a place on the M3", flush=True); told = True
-        time.sleep(2)
+        time.sleep(4)
 
 
 def main():

@@ -117,6 +117,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     b.copy(point).addScaledVector(a, gap).setY(root.position.y);
     standAt(b, turn ? Math.atan2(-a.x, -a.z) : root.rotation.y);
   }
+  /** face the thing, and step up to it only if it is out of reach */
+  const toward = (point, gap, far) => flatDistance(point, root.position) > far ? approach(point, gap) : standAt(root.position.clone(), face(point));
   const partner = () => others.filter(o => o !== actor).sort((x, y) =>
     flatDistance(x.root.position, root.position) - flatDistance(y.root.position, root.position))[0] ?? null;
   const theirs = (other, joint, out = v()) => other.person.joint(joint, out);
@@ -181,6 +183,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
       spot(centre);
       edge.copy(centre).addScaledVector(r, s * half);
+      if (thing.hangs) edge.y -= .16;
       if (along) way.copy(along(s)); else dir(-s * .25, .45, .85, way);
       dir(-s, palmUp, 0, palm);
       aim(target, edge, way, palm, curl);
@@ -209,6 +212,9 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     });
   };
   const play = clip => { actor.play(clip); self.busy = true; self.clip = clip; };
+  /** my side of a table's middle */
+  const near = (point, by = .16) => point.clone().addScaledVector(a.set(root.position.x - point.x, 0, root.position.z - point.z).normalize(), by);
+  const stoop = point => { if (point.y - (set?.floor ?? 0) < 1.02) play('work_table'); };
   const lookAt = fill => { const point = v(); self.gaze = () => fill(point) ?? point; };
   const between2 = (other, up, out) => out.copy(theirs(other, 'Spine2', a)).add(person.joint('Spine2', b)).multiplyScalar(.5).addScaledVector(UP, up);
 
@@ -305,11 +311,20 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     hug() {
       const other = partner();
       if (!other) return;
-      meet(other, .3);
+      meet(other, .35);
       for (const [side, s] of [['right', 1], ['left', -1]]) touch(side,
         out => theirs(other, 'Spine2', out).addScaledVector(f, .12).addScaledVector(r, s * .02).addScaledVector(UP, s * .06 - .02),
         {along:() => dir(-s, .1, .15, d), palm:() => dir(0, 0, -1, d), curl:.18});
       lookAt(out => theirs(other, 'R Clavicle', out));
+      shared.after = () => shared.hands?.get(other)?.hugBack(actor);
+    },
+    hugBack(other) {
+      if (held.size) return;
+      standAt(root.position.clone(), face(other.root.position));
+      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side,
+        out => theirs(other, 'Spine1', out).addScaledVector(f, .11).addScaledVector(r, s * .05),
+        {along:() => dir(-s, .05, .2, d), palm:() => dir(0, 0, -1, d), curl:.2});
+      lookAt(out => theirs(other, 'L Clavicle', out));
     },
     clasp() {
       const other = partner();
@@ -350,9 +365,9 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         return;
       }
       if (side) {                 // two people, a side each
-        w.stand(side * (w.r + .02), .42);
-        w.grasp('right', side > 0 ? 20 : 158);
-        w.grasp('left', side > 0 ? -28 : 206);
+        w.stand(side * w.r * .8, .38);
+        w.grasp('right', side > 0 ? 2 : 128);
+        w.grasp('left', side > 0 ? 52 : 178);
       } else if (phone) {
         w.stand(.1, .42);
         w.grasp('right', 30);
@@ -397,7 +412,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         return;
       }
       const spot = found.p.clone();
-      if (flatDistance(spot, root.position) > .6) approach(spot, .46);
+      toward(spot, .46, .6);
+      stoop(spot);
       spot.y += high;
       touch('right', out => out.copy(spot).addScaledVector(r, two ? .12 : 0), {palm:() => d.set(0, -1, 0).addScaledVector(f, spot.y > 1.25 ? 1.6 : 0), curl:.3});
       if (two) touch('left', out => out.copy(spot).addScaledVector(r, -.12), {curl:.3});
@@ -428,14 +444,14 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     },
     kneel({work, at:where, prop:kind}, words) {
       const found = anchorFor(where ?? words, 2.4);
-      if (found) approach(found.p, .5);
+      if (found) approach(found.p, .62);
       play('kneel');
       const spot = found ? found.p.clone() : null;
       const goal = out => spot ? out.copy(spot) : at('Pelvis', 0, -.28, .45, out);
       if (kind) present('right', kind, [.1, -.18, .3]);
       else for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => {
         goal(out).addScaledVector(r, s * .13);
-        if (work === 'open' && s > 0) { const k = smooth(Math.sin(t * 1.3) * .8 + .5); out.y += .12 * k; }
+        if (work === 'open' && s > 0) out.y += .045 * smooth(Math.sin(t * 1.3) * .8 + .5);
         else out.y += .015;
         return out;
       }, {along:() => dir(-s * .25, -.4, 1, d), curl:work ? .5 : .2});
@@ -444,10 +460,12 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     lean(args, words) {
       const found = anchorFor(words.includes('desk') ? 'table' : words, 1.8);
       if (found && /table|piano/.test(found.name)) {
-        approach(found.p, .5);
-        for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => out.copy(found.p).addScaledVector(r, s * .22),
+        approach(found.p, .76);
+        stoop(found.p);
+        const edge = near(found.p, .32);
+        for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => out.copy(edge).addScaledVector(r, s * .22),
           {along:() => dir(0, -.1, 1, d), curl:.1});
-      } else play(found ? 'lean_rail' : 'wait_1');
+      } else play(found && /rail|rope|bollard/.test(found.name) ? 'lean_rail' : 'wait_1');
     },
     walk({dist = 1, speed = 1, away = false, prop:kind}, words) {
       if (kind) B.ear({});
@@ -465,17 +483,15 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     frame() {
       const found = anchorFor('door', 2);
       if (found) {
-        // one hand on the post beside him
-        const post = found.p.clone().setY(1.42);
-        post.x += root.position.x < found.p.x ? -.52 : .52;
-        const yaw = root.rotation.y;
-        standAt(new V3(post.x + (post.x > found.p.x ? -.3 : .3), root.position.y, post.z + .18), yaw);
-        touch('right', out => out.copy(post), {along:() => dir(0, 1, .1, d), palm:() => d.set(found.p.x > post.x ? -1 : 1, 0, 0), curl:.75});
-      } else touch('right', out => at('R UpperArm', .24, .05, .2, out), {along:() => dir(0, 1, 0, d), palm:() => dir(0, 0, 1, d), curl:.6});
+        // one hand on the post beside him, in the doorway
+        const post = found.p.clone().addScaledVector(r, .5).setY(root.position.y + 1.32);
+        standAt(post.clone().addScaledVector(r, -.42).addScaledVector(f, -.1).setY(root.position.y), root.rotation.y);
+        touch('right', out => out.copy(post), {along:() => dir(0, 1, .1, d), palm:() => dir(1, 0, 0, d), curl:.75});
+      } else B.folded({low:true});
     },
     face({at:where, prop:kind}) {
       const spot = v();
-      const up = where === 'mouth' ? -.01 : where === 'eyes' ? .075 : .05;
+      const up = where === 'mouth' ? .004 : where === 'eyes' ? .075 : .05;
       if (where === 'ear') {
         const thing = kind ? prop(kind) : null;
         hand('right', target => {
@@ -488,8 +504,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         return;
       }
       hand('right', target => {
-        at('Head', where === 'eyes' ? .02 + Math.sin(t * 2.2) * .035 : .01, up, .105, spot);
-        aim(target, spot, dir(-.85, .5, -.1, d), dir(0, 0, -1, a), where === 'mouth' ? .2 : .35);
+        at('Head', where === 'eyes' ? .02 + Math.sin(t * 2.2) * .035 : .02, up, .118, spot);
+        aim(target, spot, dir(-.92, .38, -.05, d), dir(0, 0, -1, a), where === 'mouth' ? .06 : .35);
       });
     },
     ear({side = 'right'}) {
@@ -603,9 +619,19 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     read({kind, also}, words) {
       const what = kind ?? propOf(words) ?? 'paper';
       const thing = prop(what === 'lantern' || what === 'phone' ? 'photo' : /tag|photo|coin|phone/.test(what) || /photo|tag|receipt|ticket|slip/.test(words) ? (/photo/.test(words) ? 'photo' : 'tag') : /book/.test(what) ? 'book' : 'paper');
-      const small = thing.half[0] < .08;
-      const centre = between(thing, out => at('Spine2', 0, .015 + Math.sin(t * .7) * .006, small ? .29 : .33, out),
-        {tilt:-.85, curl:small ? [.45, .35, .6, .75, .8] : .28, spread:small ? .012 : -.008});
+      let centre;
+      if (thing.half[0] < .08) {
+        // pinched by one corner and tipped to the eyes, so the hand does not cover it
+        centre = v();
+        const spot = v();
+        const where = () => { at('Spine2', .02, .05 + Math.sin(t * .7) * .006, .3, centre); lay(thing.object, centre, upright(root.rotation.y, -.45)); };
+        ticks.push(where);
+        hand('right', target => {
+          where();
+          spot.copy(centre).addScaledVector(r, thing.half[0] + .012).addScaledVector(UP, -.035);
+          aim(target, spot, dir(-.9, .25, .3, d), dir(-.3, .1, -1, a), [.3, .35, .8, .9, .95]);
+        });
+      } else centre = between(thing, out => at('Spine2', 0, .015 + Math.sin(t * .7) * .006, .33, out), {tilt:-.85, curl:.28, spread:-.008});
       if (also) { const under = prop(also), p = v(); ticks.push(() => { at('Spine2', -.02, -.03, .32, p); lay(under.object, p, upright(root.rotation.y, -.85)); }); }
       lookAt(out => out.copy(centre));
     },
@@ -614,7 +640,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       const spot = v();
       let surface;
       if (found) {
-        if (flatDistance(found.p, root.position) > .55) approach(found.p, .46);
+        toward(found.p, .4, .5);
+        stoop(found.p);
         const upright_ = found.p.y > 1.25;
         surface = out => out.copy(found.p).addScaledVector(r, .08).addScaledVector(upright_ ? UP : f, Math.sin(t * 2.3) * .018).addScaledVector(r, Math.sin(t * 7) * .012);
         touch('left', out => out.copy(found.p).addScaledVector(r, -.17), {curl:.08});
@@ -636,7 +663,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     place({kind, take:lifting}, words) {
       const found = anchorFor(/socket|engine/.test(words) ? 'engine' : /bed|rack|drawer|bag/.test(words) ? words : 'table', 1.6)
         ?? anchorFor(words, 1.6);
-      if (found && flatDistance(found.p, root.position) > .65) approach(found.p, .5);
+      if (found) toward(found.p, .45, .55);
       const thing = prop(kind), start = v(), goal = v(), now = v(), n = v();
       shared.lantern = thing;
       const where = out => {
@@ -679,7 +706,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         const thing = prop(kind);
         if (kind === 'lantern') shared.lantern = thing;
         hand(side, target => {
-          at('Pelvis', s * .22, kind === 'lantern' ? .1 : .02, kind === 'lantern' ? .2 : .06, spot);
+          if (kind === 'lantern') at('Pelvis', s * .22, .1, .2, spot);
+          else at('Pelvis', s * (.2 + thing.half[0]), .04, .1, spot);
           aim(target, spot, dir(0, -.25, 1, d), dir(-s, 0, 0, a), .9);
         });
         grip(thing, side, {type:'small'});
@@ -708,7 +736,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         if (/ring/.test(words)) { B.work({mode:'shake', prop:'bell'}, words); return; }
         if (/handset/.test(words)) { B.hold({kind:'phone'}, words); return; }
       }
-      const found = anchorFor(words.includes('alarm') ? 'rope' : words, 3), other = partner();
+      const found = anchorFor(words.includes('alarm') ? 'rope' : words, 3);
       const high = words.includes('alarm');
       const cord = prop('cord'), front = v(), back = v(), far = v(), mid = v();
       const beat = () => t * (high ? 3.2 : 2.4);
@@ -722,7 +750,6 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         spot(back, 1);
         if (high) { far.copy(front).addScaledVector(UP, 1.6); back.addScaledVector(UP, -.35); }
         else if (found) far.copy(found.p);
-        else if (other) theirs(other, 'R Hand', far);
         else at('Pelvis', -.1, -.75, 1.5, far);
         const from = high ? far : far, to = back;
         mid.addVectors(from, to).multiplyScalar(.5);
@@ -739,7 +766,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     work({mode, prop:kind}, words) {
       const what = kind ?? propOf(words), found = anchorFor(words, 1.5);
       if (found) {
-        if (flatDistance(found.p, root.position) > .6) approach(found.p, .48);
+        toward(found.p, .42, .55);
+        stoop(found.p);
         const spot = v();
         const move = out => {
           out.copy(found.p);
@@ -772,14 +800,14 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         lookAt(out => spot(out));
         return;
       }
-      play('work_mid');
+      B.folded({low:true});
     },
     reachOut({palm, two, down}) {
       const other = partner();
       for (const [side, s] of two ? [['right', 1], ['left', -1]] : [['right', 1]]) touch(side,
         out => down ? at('Pelvis', s * .12, -.3, .5, out) : other && !two ? at('Spine1', s * .1, -.02, .46, out) : at('Spine1', s * .11, -.03, .38, out),
         {along:() => dir(-s * .1, down ? -.8 : 0, 1, d), palm:() => palm === 'up' ? d.set(0, 1, 0) : dir(-s, .2, 0, d), curl:.12});
-      if (down) play('crouch');
+      if (down) play('kneel');
       if (other) lookAt(out => other.head(out));
     },
     clip({clip}) {
@@ -797,6 +825,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       return self;
     },
     under(spot) { B.under(spot); },
+    hugBack(other) { axes(); B.hugBack(other); },
     lantern,
     /** place() puts everyone back on their marks on every line */
     reapply() { if (self.stand) { root.position.copy(self.stand.p); root.rotation.y = self.stand.yaw; root.updateMatrixWorld(true); } },

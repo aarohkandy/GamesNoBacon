@@ -113,7 +113,7 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide', skill = 
             wait = clock + 500
           }
         } else if (state.phase === 'deed') {
-          const d = state.deed, aim = () => screen(pose, d, .4)
+          const d = state.deed, aim = () => screen(pose, d, d.verb === 'far' ? 2 : .4)
           if (d.done >= 1 || relay) wait = clock + 100
           else if (d.verb === 'big') shoot(aim, 1.2, { big: true })
           else if (d.verb === 'give') shoot(aim, .3, { give: true })
@@ -195,7 +195,7 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
     const state = campaign.state
     if (!seen.includes(state.id)) seen.push(state.id)
     at().seconds += dt
-    if (state.deed) deeds[state.id] = state.deed
+    if (state.deed) deeds[state.id] ||= Object.assign(state.deed, { from: { x: state.pose.x, z: state.pose.z } })
     if (state.phase === 'payoff') {
       const bodies = crew.members().filter(m => m.state === 'stopped')
       payoffs.push({ id: state.id, gap: Math.min(...bodies.map(m => Math.hypot(m.x - state.pose.x, m.z - state.pose.z))) })
@@ -259,7 +259,7 @@ test('every place has its own lamp deed, and each can really be done', () => {
     assert.ok(result.lines.some(l => l.text === place.deed.answer.text), place.id)
   }
   const far = result.deeds['south-quay']
-  assert.ok(Math.hypot(far.x - .4, far.z - 24.6) > 5, `the far lamp is only at ${far.x.toFixed(1)},${far.z.toFixed(1)}`)
+  assert.ok(Math.hypot(far.x - far.from.x, far.z - far.from.z) > 4, `the far lamp is only ${Math.hypot(far.x - far.from.x, far.z - far.from.z).toFixed(1)} m off`)
 })
 
 test('no two fights are alike', () => {

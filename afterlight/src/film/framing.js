@@ -132,8 +132,7 @@ function judge(ctx, cam, {points, margin = .24, own = [], limit = .62}) {
   let full = 0;
   for (const [x, y] of GRID) {
     to.copy(ahead).addScaledVector(right, x * t * ASPECT).addScaledVector(up, y * t).normalize().multiplyScalar(reach).add(cam.pos);
-    if (solid.ray(cam.pos, to, .04) !== Infinity) full++;
-    else for (const actor of others) if (through(actor, cam.pos, to, .22)) { full++; blockers.add(actor); break; }
+    if (solid.ray(cam.pos, to, .04) !== Infinity || others.some(actor => through(actor, cam.pos, to, .22))) full++;
   }
   if (full > 2) bad += (full - 2) * 2;
   if (full >= 7) bad += 30;

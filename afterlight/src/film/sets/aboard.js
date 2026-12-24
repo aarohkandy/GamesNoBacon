@@ -127,6 +127,18 @@ export async function aboard(kit, deck, shore, { water, batched }) {
     object.rotation.order = 'YXZ';
     return at(object, p, [-PI / 2, turn, 0]);
   };
+  // the dawn list, as she has it on the boat before it is pasted up ashore
+  writing.add(/^PUBLIC LIST OF THE DEAD/, flat(paper(kit, .26, .34, (g, W, H) => {
+    g.fillStyle = '#17120c';
+    text(g, 'PUBLIC LIST', W / 2, H * .09, H * .075, { weight: '900', max: W * .9 });
+    text(g, 'OF THE DEAD', W / 2, H * .18, H * .075, { weight: '900', max: W * .9 });
+    g.fillRect(W * .08, H * .25, W * .84, 3);
+    text(g, 'T. VENM', W / 2, H * .41, H * .11, { font: FONT.type, weight: '700', max: W * .8 });
+    g.strokeStyle = '#9a1c14'; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(W * .18, H * .42); g.lineTo(W * .82, H * .39); g.stroke();
+    text(g, 'T. VENN', W / 2, H * .6, H * .13, { font: FONT.hand, color: '#9a1c14', max: W * .85 });
+    for (let i = 0; i < 5; i++) g.fillRect(W * .1, H * (.74 + i * .045), W * (i === 4 ? .4 : .8), 2);
+  }, { torn: false, curl: .004 }), [-1.84, .476, .5], PI));
   writing.add(/^SLIP:/, flat(paper(kit, .22, .12, (g, W, H) => {
     g.fillStyle = '#2a241a';
     text(g, 'CITY REQUISITION', W / 2, H * .2, H * .15, { font: FONT.type, weight: '700', max: W * .9 });

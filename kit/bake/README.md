@@ -27,6 +27,9 @@ Output: `kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.
 Re-run after the set's geometry or lights change. A mesh that changed or vanished is LOUD: the game prints
 `console.error` `STALE BAKE <game>/<set>: n/m meshes match ...` with the mesh names and sets `set.bakeStale`; `--check`
 says the same before you ship (it also lists meshes added since the bake). Copy `apply.js` again to get this in a game.
+Full bakes belong on the render boxes: one wheelhouse bake took 222 s there (203 s in Blender). On a busy M3 Pro the
+same bake waited 19 min for a place, then took 309 s and ran out of GPU memory, which leaves black maps; bake.py now
+FAILS on that. Use `--m3` when the servers are unavailable and the M3 is quiet. Truth mode retries by itself.
 Keep no more than two `--m3` sets going at once (bake.py runs up to three; five places are shared by everyone).
 Lamps in a bake are lights only: glowing windows and signs light nothing in a bake (they do in truth mode).
 

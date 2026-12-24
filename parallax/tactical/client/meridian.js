@@ -25,6 +25,8 @@ import { textured } from './blackout-textures.js'
 import { DAWN, SUN, RIM, rims, catchSun, createDawnLife } from './meridian-dawn.js'
 
 const SEA = -1.5
+// The far quay's lamps: metres from the harbour's middle, their height, and the angle between two of them.
+const QUAY_RANGE = 57.1, QUAY_HIGH = 2.9, QUAY_STEP = .17
 export const LAMP = Object.freeze({ x: 2.1, y: LENS_Y, z: -4.2 })
 
 function sky(shared) {
@@ -354,6 +356,16 @@ function town(beam) {
     }
   }
   gable.dispose()
+  // The lamps along the far quay (the wall shader below lights by them): posts, and bulbs the water doubles.
+  const bulbs = []
+  for (const [from, to] of arcs) for (let k = Math.ceil((from - .08) / QUAY_STEP); k * QUAY_STEP <= to + .08; k++) {
+    const x = Math.sin(k * QUAY_STEP) * QUAY_RANGE, z = -Math.cos(k * QUAY_STEP) * QUAY_RANGE - 6
+    stone.add(new THREE.CylinderGeometry(.06, .1, QUAY_HIGH - ground, 6), at(x, (QUAY_HIGH + ground) / 2, z), 0x101214)
+    stone.add(new THREE.CylinderGeometry(.06, .34, .22, 8), at(x, QUAY_HIGH + .24, z), 0x101214)
+    bulbs.push([x, QUAY_HIGH, z])
+  }
+  const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(.15, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.65, .6), fog: false }), bulbs.length)
+  bulbs.forEach(([x, y, z], i) => lamps.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z)))
   // The hills behind the town, one line all round the harbour.
   const crest = [], face = []
   for (let i = 0; i <= 126; i++) {
@@ -398,6 +410,15 @@ function town(beam) {
       {
         vec3 to = vAt - lampAt;
         float facing = max(0., dot(normalize(vOut), -normalize(to)));
+        // Weathering a couple of metres across, and the damp that climbs from the water: no two walls one flat colour.
+        vec3 from = vAt - home;
+        diffuseColor.rgb *= (.66 + .7*mNoise(vec2(from.x*.8 + from.z*.6, from.y*1.7)*.55)) * (.72 + .28*smoothstep(0., 3.5, from.y));
+        // The nearest quay lamp: its own pool on the flags and up the front beside it, falling off as it should.
+        float bearing = floor(atan(from.x, -(from.z + 6.))/${QUAY_STEP} + .5)*${QUAY_STEP};
+        vec3 bulb = vec3(sin(bearing)*${QUAY_RANGE}, ${QUAY_HIGH}, -cos(bearing)*${QUAY_RANGE} - 6.) - from;
+        float away2 = dot(bulb, bulb);
+        totalEmissiveRadiance += vec3(1.,.55,.2) * diffuseColor.rgb * (.15 + .85*max(0., dot(normalize(vOut), bulb*inversesqrt(away2))))
+          * 34./(5. + away2) * (.55 + .45*min(1., lampPower)) * (1. - .85*dawn);
         totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 4.5;
       }`)
       // A thinner haze than the scene's, so the far shore keeps its shape. At dawn: three depths,
@@ -480,7 +501,7 @@ function town(beam) {
   }
   const sunEdges = edges.mesh()
   sunEdges.visible = false
-  group.add(shells, windows, sunEdges)
+  group.add(shells, windows, sunEdges, lamps)
   // The two chimneys that smoke: one either side of the harbour mouth, in sight of her rail.
   const smoking = [-.42, .46].map(a => chimneys.reduce((best, c) => {
     const score = p => Math.abs(Math.atan2(p[0], -p[2]) - a) + Math.hypot(p[0], p[2]) * .004
@@ -540,7 +561,7 @@ export function createHarbour(set) {
       const ship = morrow.group.position, dx = ship.x - LAMP.x, dz = ship.z - LAMP.z
       const on = Math.max(0, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)) ** 40
       found.target.position.set(ship.x, SEA + 3, ship.z)
-      found.intensity = level * on * (1 - shared.dawn.value) * 420
+      found.intensity = level * on * (1 - shared.dawn.value) * 90
     },
     fill: great.fill,
     sunrise(k) {

@@ -16,19 +16,19 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   // ---------- where the camera can be sent ----------
   for (const [name, p, yaw = 0, view] of /** @type {[string, number[], number?, number[]?][]} */ ([
     ['market', [0, 1.5, -3]], ['arcade', [.25, 3.1, -6.5]], ['aisle', [0, .1, -1.1], 0, [1.2, 1.3, 1.6]], ['floor', [0, 0, -.7]],
-    ['gates', [.25, .95, -3.75]], ['gate', [.25, 1.1, -3.75]], ['turnstiles', [.25, 1.05, -3.6], 0, [.55, .35, 1.6]], ['roofpost', [1.66, 1.62, -3.3], 0, [-.5, .05, 1.15]],
+    ['gates', [.25, .95, -3.75]], ['gate', [.25, 1.1, -3.75]], ['turnstiles', [.4, .8, -3.3], 0, [.55, .35, 1.6]], ['roofpost', [1.66, 1.62, -3.3], 0, [-.5, .05, 1.15]],
     ['rope', [-1.06, 1.5, -3.02], 0, [.45, .1, .9]], ['boots', [.6, .08, .3], 0, [.55, .55, .75]], ['water', [6.2, -1.2, 0]], ['line', [4.2, .2, 1.3], -PI / 2],
     ['roof', [-2.3, 2.4, -3.3]], ['top', [.25, 3.6, -9.2]], ['houses', [-6.3, 2.4, -2.5], PI / 2], ['bridge', [8, .2, -6]],
-    ['pans', [3.2, .98, -.55], -PI / 2], ['slip', [4.5, .1, 1.7], -PI / 2], ['crane', [hoistX + .6, 2.4, -2.9], -PI / 2], ['net', [hoistX + 1.45, 1, -2.7], -PI / 2],
+    ['pans', [3.2, .98, -.55], -PI / 2], ['slip', [4.5, .1, 1.7], -PI / 2], ['crane', [hoistX - .02, 1.1, -2.72], -PI / 2], ['net', [hoistX + 1.45, 1, -2.7], -PI / 2],
     ['hands', [.7, 1.05, .2]], ['aprons', [1.95, 1.3, -1.2], -.35], ['screen', [1.95, 1.3, -1.2], -.35, [-.2, .1, .8]],
   ])) stage.at(name, p, yaw, view);
   stage.at('line', [0, .05, -.9], 0, [.9, 1.1, 1.3], ['ferry-carts']);
 
   // ---------- the turnstiles: the sign, a chain and padlock ----------
-  card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .94, h: .34, p: [.25, 1.3, -3.34] });
+  card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 1.08, -3.3] });
   stage.prop(b => {
-    b.add('iron', slab(1.0, .39, .022), { p: [.25, 1.3, -3.355] });
-    for (const x of [-.13, .63]) chain(b, [[x, 1.5, -3.36], [x, 1.62, -3.7]], .022);
+    b.add('iron', slab(.66, .28, .022), { p: [.3, 1.08, -3.315] });
+    for (const x of [.04, .56]) chain(b, [[x, 1.21, -3.32], [x, 1.32, -3.7]], .018);
     chain(b, [[-.82, .93, -3.42], [-.4, .74, -3.3], [.05, .84, -3.34], [.5, .7, -3.28], [.95, .82, -3.33], [1.34, .93, -3.44]], .036);
     b.add('brass', slab(.12, .11, .045, .02), { p: [.52, .63, -3.27] });
     b.add('iron', new T.TorusGeometry(.036, .011, 8, 20, PI), { p: [.52, .685, -3.27] });
@@ -37,8 +37,9 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
 
   // ---------- the roof post the queue shakes ----------
   stage.prop(b => {
-    b.add('timber', slab(.17, 2.9, .17, .03), { p: [0, 1.45, 0], tint: 0xd0c0a8 });
-    b.add('timber', slab(.5, .14, .2, .03), { p: [0, 2.94, 0] });
+    b.add('timber', slab(.17, 2.9, .17, .03), { p: [0, 1.45, 0], tint: 0x8a7a66 });
+    b.add('timber', slab(.5, .14, .2, .03), { p: [0, 2.94, 0], tint: 0x6a5c4c });
+    rod(b, 'timber', [0, 3.03, 0], [.89, 3.03, -.53], .06);
     for (const s of [-1, 1]) rod(b, 'timber', [s * .06, 2.45, 0], [s * .32, 2.9, 0], .032);
     // the split: a splinter standing off the grain, an iron band that has given way
     b.add('timber', new T.ConeGeometry(.03, .5, 4), { p: [.085, 1.72, .07], r: [.12, .4, -.16], tint: 0xf0dcc0 });
@@ -72,29 +73,29 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   });
 
   // ---------- the departure board, over the gates ----------
-  card({ match: /^DEPARTURE BOARD:/, text: () => 'DEPARTURES\nINLAND · FIRST TRAIN\n04:00', style: 'slate', font: 'ui-monospace, Menlo, monospace', color: '#e9d9a6', glow: .12, w: 1.25, h: .62, p: [.95, 2.5, -3.72] });
+  card({ match: /^DEPARTURE BOARD:/, text: () => 'DEPARTURES\nINLAND · FIRST TRAIN\n04:00', style: 'slate', font: 'ui-monospace, Menlo, monospace', color: '#e9d9a6', glow: .12, w: .66, h: .36, p: [.95, 2.5, -3.72] });
   stage.show(stage.prop(b => {
-    b.add('timber', slab(1.34, .7, .05, .015), { p: [.95, 2.5, -3.755] });
-    for (const x of [.45, 1.45]) chain(b, [[x, 2.86, -3.76], [x, 4.2, -3.9]], .02);
+    b.add('timber', slab(.72, .42, .05, .015), { p: [.95, 2.5, -3.755] });
+    for (const x of [.68, 1.22]) chain(b, [[x, 2.86, -3.76], [x, 4.2, -3.9]], .02);
   }), (node, entries) => entries.some(e => e.startsWith('DEPARTURE')));
 
   // ---------- the fingerpost ----------
   const arrows = (node, entries) => entries.some(e => e.startsWith('ARROWS'));
   stage.show(stage.prop(b => {
-    b.add('timber', slab(.11, 2.3, .11, .02), { p: [-1.95, 1.15, -1.85] });
-    b.add('brass', new T.SphereGeometry(.07, 14, 10), { p: [-1.95, 2.33, -1.85] });
+    b.add('timber', slab(.1, 1.75, .1, .02), { p: [-1.95, .875, -1.85] });
+    b.add('brass', new T.SphereGeometry(.065, 14, 10), { p: [-1.95, 1.8, -1.85] });
   }), arrows);
   const arrow = (label, y, left) => {
-    const w = .95, h = .24, tip = .16;
+    const w = .62, h = .17, tip = .11;
     const points = left ? [[-w / 2 - tip, 0], [-w / 2, h / 2], [w / 2, h / 2], [w / 2, -h / 2], [-w / 2, -h / 2]]
       : [[w / 2 + tip, 0], [w / 2, -h / 2], [-w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]];
     const shape = new T.Shape(points.map(p => new T.Vector2(...p)));
-    const x = -1.95 + (left ? -.36 : .36);
+    const x = -1.95 + (left ? -.22 : .22);
     stage.show(stage.prop(b => b.add('timber', new T.ExtrudeGeometry(shape, { depth: .03, bevelEnabled: true, bevelSize: .006, bevelThickness: .006 }), { p: [x, y, -1.79] })), arrows);
     card({ match: /^ARROWS:/, text: () => label, style: 'wood', w: w - .04, h: h - .04, p: [x, y, -1.752] });
   };
-  arrow('◀  DOCKS', 2.05, true);
-  arrow('BURIAL STEPS  ▶', 1.74, false);
+  arrow('◀  DOCKS', 1.62, true);
+  arrow('BURIAL STEPS  ▶', 1.4, false);
 
   // ---------- the ration office door, its green glass eye at a child's height ----------
   const DOOR = [2.66, 0, 1.12], facing = -PI / 2 + .35;
@@ -117,7 +118,7 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   eye.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(eye.geometry.attributes.position.count * 3).fill(1), 3));
   eye.position.set(0, .98, .045);
   door.add(eye);
-  card({ match: /^SIGN: RATION OFFICE/, text: () => 'RATION OFFICE', style: 'enamel', w: .84, h: .24, p: [0, 1.9, .06], parent: door });
+  card({ match: /^SIGN: RATION OFFICE/, text: () => 'RATION OFFICE', style: 'enamel', w: .62, h: .2, p: [0, 1.72, .06], parent: door });
   door.updateMatrixWorld(true);
   const onDoor = (x, y, z) => V(x, y, z).applyMatrix4(door.matrixWorld).toArray();
   stage.at('eye', onDoor(0, .98, .08), facing, [-.62, .12, -.1]);
@@ -129,10 +130,10 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     for (let i = 0; i < 5; i++) b.add('planks', slab(.19, 1.55 - i * .09 + r() * .2, .035, .01), { p: [-.42 + i * .21, .7 - i * .03, -.02 - r() * .02], r: [-.1, 0, (r() - .5) * .14], tint: new T.Color(0xffffff).multiplyScalar(.7 + r() * .4) });
     rod(b, 'timber', [-.6, .1, .05], [.66, 1.2, .02], .035);
     rod(b, 'timber', [-.55, 0, -.1], [-.4, 1.62, -.12], .045);
-  }, { p: [-1.75, 0, 1.15], r: [0, .85, 0] }), wrecked);
+  }, { p: [-1.75, 0, 1.15], r: [0, .4, 0] }), wrecked);
   const pinned = new T.Group();
   pinned.position.set(-1.75, 0, 1.15);
-  pinned.rotation.y = .85;
+  pinned.rotation.y = .4;
   group.add(pinned);
   card({ match: /^NOTICE:/, text: () => 'NOTICE\nEVACUATION\nSUCCESSFUL\nby order of the Office of Works', w: .34, h: .44, p: [-.2, 1.02, .07], r: [-.1, 0, .05], parent: pinned });
   card({ match: /^MINUTES:/, w: .24, h: .62, p: [.22, .9, .075], r: [-.1, 0, -.04], parent: pinned, draw: (g, W, H) => {
@@ -141,7 +142,7 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     names.forEach((name, i) => words(g, name, W * .1, H * (.1 + i * .044), W * .8, H * .042, { align: 'left', weight: '400' }));
   } });
   pinned.updateMatrixWorld(true);
-  stage.at('list', V(.02, .98, .08).applyMatrix4(pinned.matrixWorld).toArray(), .85, [.55, .1, .5], ['pump-ice']);
+  stage.at('list', V(.02, .98, .08).applyMatrix4(pinned.matrixWorld).toArray(), .4, [.3, .1, .6], ['pump-ice']);
 
   // ---------- the list on the crates, two names struck through ----------
   card({ match: /^LIST OF NAMES/, w: .26, h: .34, p: [-1.86, .625, -.58], r: [-PI / 2, .25, 0], draw: (g, W, H) => {
@@ -177,10 +178,10 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
 
   // ---------- the floor splitting, black water coming through ----------
   const split = ['stairs', 'rush'];
-  kit.std('blackwater', { color: 0x04080a, roughness: .04, metalness: .65 });
+  kit.std('blackwater', { color: 0x4a6068, roughness: .06, metalness: .92, envMapIntensity: 2.2 });
   const pool = new T.Shape();
   for (let i = 0; i <= 22; i++) {
-    const a = i / 22 * PI * 2, q = .42 * (.6 + .5 * r() + .25 * Math.sin(a * 3));
+    const a = i / 22 * PI * 2, q = .28 * (.6 + .5 * r() + .25 * Math.sin(a * 3));
     pool[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q * 1.35, Math.sin(a) * q * .75);
   }
   const water = new T.Mesh(kit.own(new T.ShapeGeometry(pool).rotateX(-PI / 2)), kit.materials.blackwater);
@@ -189,7 +190,13 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   water.receiveShadow = true;
   group.add(water);
   stage.show(water, split);
-  card({ ids: split, always: '', clear: true, w: 2.6, h: 1.3, px: 320, p: [.45, .009, .25], r: [-PI / 2, .35, 0], draw: (g, W, H) => paint('crack', g, W, H, 11, (g2, w, h, s) => {
+  stage.prop(b => {
+    for (let i = 0; i < 17; i++) {
+      const a = i / 17 * PI * 2 + r() * .3, x = .55 + Math.cos(a) * (.34 + r() * .12), z = .28 + Math.sin(a) * (.19 + r() * .1);
+      b.add('coping', slab(.09 + r() * .09, .05, .08 + r() * .07, .018), { p: [x, .012 + r() * .02, z], r: [(r() - .5) * .7, r() * PI, (r() - .5) * .7], tint: new T.Color().setScalar(.55 + r() * .5) });
+    }
+  }, { ids: split });
+  card({ ids: split, always: '', clear: true, w: 2.6, h: 1.3, px: 320, p: [.55, .009, .28], r: [-PI / 2, .35, 0], draw: (g, W, H) => paint('crack', g, W, H, 11, (g2, w, h, s) => {
     const run = (x, y, dx, dy, steps, width) => {
       g2.lineCap = 'round';
       for (let i = 0; i < steps; i++) {
@@ -200,8 +207,8 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
         x = nx; y = ny;
       }
     };
-    run(w / 2, h / 2, 34, 6, 11, 20);
-    run(w / 2, h / 2, -34, -5, 11, 20);
+    run(w / 2, h / 2, 34, 6, 11, 11);
+    run(w / 2, h / 2, -34, -5, 11, 11);
   }) });
 
   // ---------- a parcel of fish on the watchman's sill ----------
@@ -232,6 +239,8 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     screen(canvas.getContext('2d'), canvas.width, canvas.height, want, entries);
     texture.needsUpdate = true;
   });
+  const SCREENS = ['pump-arcade', 'pump-terraces', 'pump-ice'];
+  stage.show(glass, SCREENS);
   stage.prop(b => {
     const m = new T.Matrix4().makeRotationY(-.35).setPosition(1.95, 1.3, -1.2);
     const put = (name, g, x, y, z) => b.add(name, g, { matrix: m.clone().multiply(new T.Matrix4().makeTranslation(x, y, z)) });
@@ -240,7 +249,7 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     for (const x of [-.14, -.05, .04]) put('brass', cyl(.022, .022, .025, 14).rotateX(PI / 2), x + .14, -.232, .02);
     put('iron', cyl(.028, .045, 1.05, 12), 0, -.74, -.04);
     put('iron', lathe([[0, 0], [.2, 0], [.19, .03], [.05, .06], [0, .06]]), 0, -1.3, -.04);
-  });
+  }, { ids: SCREENS });
 
   // ---------- a set on the crates, pans on the stall ----------
   batchModel(kit, group, models.vintage_radio_transceiver, { p: [-2.3, .615, -.95], r: [0, .9, 0], s: .72 });

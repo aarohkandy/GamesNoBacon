@@ -15,15 +15,17 @@ import { buildDeck } from './orbital-deck.js'
 import { reactiveLight } from './lighting.js'
 import { setNight } from './night.js'
 import { createLens } from './lens.js'
+import { createFrame } from './frame.js'
 import { createFlash } from './flash.js'
 import { createAvatar, createViewModel } from './models.js'
 import { createEffects } from './effects.js'
 
 const { damp, lerp } = THREE.MathUtils
+// budget: pixels the street is drawn with. screen: pixels shown, filled in from the last few frames (frame.js).
 const presets = {
-  low: { density: .8, shadow: 1024, budget: 1280 * 800 },
-  medium: { density: 1.15, shadow: 2048, budget: 1440 * 810 },
-  high: { density: 1.75, shadow: 4096, budget: 2560 * 1440 }
+  low: { density: .8, shadow: 1024, budget: 1280 * 800, screen: 1600 * 900 },
+  medium: { density: 1.15, shadow: 2048, budget: 1440 * 810, screen: 1920 * 1200 },
+  high: { density: 1.75, shadow: 4096, budget: 2560 * 1440, screen: 2560 * 1600 }
 }
 const city = mapId === 'ridge'
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -42,9 +44,11 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, 1, .055, 1100)
   camera.rotation.order = 'YXZ'
+  const frame = createFrame(renderer, { scale: 1 }) // before any material: it sharpens the textures' own shaders
   const { key } = setNight(scene, renderer, city)
   const scenery=createScenery(scene,mapId,quality)
   const lens=createLens(renderer,{tonemap:'aces', balance:[.96,1.1,1.25]})
+  lens.use(frame)
   const carrier=city?null:launchKestrel(scene)
   const recovery=city?null:dockTern(scene,quality)
   const relay=createRelay(scene,mapId,notify)
@@ -81,10 +85,12 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   let preset
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
-    const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity) / (w * h)))
-    const scale = held || autoSize.scale
-    renderer.setPixelRatio(pixelRatio * scale)
-    lens?.sharpen(scale < 1 && !plain ? .25 : 0)
+    const fit = pixels => Math.sqrt(pixels / (w * h))
+    const shown = Math.min(devicePixelRatio, fit(preset.screen))
+    const drawn = Math.min(shown, preset.density, fit(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity))) * (held || autoSize.scale)
+    renderer.setPixelRatio(shown)
+    frame.setScale(Math.max(.5, drawn / shown)) // under half, there is not enough to fill the picture from
+    frame.sharpness = plain ? 0 : .75
     renderer.setSize(w, h, false)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
@@ -250,7 +256,9 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     // Shadow shaders are only built when a shadow map is actually drawn.
     scene.traverse(o => { const shadow = /** @type {any} */ (o).shadow; if (shadow && /** @type {any} */ (o).castShadow) shadow.needsUpdate = true })
     renderer.shadowMap.needsUpdate = true
+    camera.userData.still = true // these pictures are not part of what the next frame is made from
     walk(pose, 0, light)
+    camera.userData.still = false
     for (const o of culled) o.frustumCulled = true
     for (const o of hidden) o.visible = false
   }
@@ -279,7 +287,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     return pods
   }
   return { draw, walk, warm, precompile, pace, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-    width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
+    width:canvas.width,height:canvas.height,scale:frame.scale,quality:currentQuality,conserving:reduced}) }
 }
 
 // Smooth remote motion between 30 Hz snapshots without delaying local look.

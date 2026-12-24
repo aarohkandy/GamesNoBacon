@@ -178,8 +178,7 @@ async function startStory(opts) {
       onDone: () => endStory()
     })
     sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
-    // The night's own lamps are in the scene now; take their stand-ins out so the count stays the same.
-    for (const light of standIns.splice(0)) renderer.world.scene.remove(light)
+    keepLampCount()
   } catch (err) {
     source?.dispose()
     thrown = false
@@ -190,9 +189,20 @@ async function startStory(opts) {
   }
 }
 
-// How many lamps are in the scene is part of every shader. This holds the place of the one the story adds,
-// so the title and the loading screen compile the same shaders the night uses.
-const standIns = []
+// How many lamps are in the scene is part of every shader: one more than the title was built with, and the whole
+// street is built again in the middle of play, a freeze of seconds. Dark spares keep the places of the lamps the
+// story adds (campaign.js: a candle and a beacon) and step out one for one as they arrive.
+const spares = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 1))
+let lampCount = 0
+function keepLampCount() {
+  const { scene } = renderer.world
+  scene.remove(...spares)
+  let own = 0
+  scene.traverseVisible(o => { if (/** @type {any} */ (o).isPointLight) own++ })
+  lampCount ||= own + spares.length
+  if (own > lampCount) console.error(`Parallax: ${own} lamps, but the shaders were built for ${lampCount}. Add spares in main.js.`)
+  scene.add(...spares.slice(0, Math.max(0, lampCount - own)))
+}
 
 async function createNightCrew() {
   const { scene, flash } = renderer.world
@@ -261,6 +271,7 @@ function pauseStory(paused, note = '') {
 function endStory() {
   if (!story) return
   story.run?.dispose()
+  keepLampCount()
   story.source.dispose()
   story = null
   thrown = false
@@ -818,8 +829,7 @@ async function boot() {
     await loading('Waking the people who are out tonight…')
     await createNightCrew()
     lap('people')
-    standIns.push(new THREE.PointLight(0xffffff, 0, 1))
-    renderer.world.scene.add(...standIns)
+    keepLampCount()
     await loading('Lighting the street. This is the longest part.')
     await warmUp(TITLE)
     lap('secondDraw')

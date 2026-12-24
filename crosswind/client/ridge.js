@@ -128,7 +128,12 @@ export function buildRidge(scene, quality = 'high') {
     f.solid(u,2.617,.112,1.81,.05,.28,snow,'plaster')
     f.solid(u+.473,1.13,.119,.21,.056,.068,amber,'metal')
     f.face(u,.25,.076,1.15,.34,steel,'metal')
-    f.solid(u,2.35,.12,.8,.07,.07,0xffd9a0,'glow')
+    // A caged bulb under the lintel.
+    f.solid(u,2.415,.16,.16,.05,.14,iron,'metal')
+    f.solid(u,2.345,.16,.085,.09,.085,0xffd9a0,'glow')
+    for (const s of [-1,1]) f.solid(u+s*.062,2.34,.16,.012,.11,.012,iron,'metal')
+    const [x,,z]=f.p(u,0,.4), [ox,,oz]=f.p(u,0,1.4)
+    lights.push({kind:'lantern',x,y:2.34,z,nx:ox-x,nz:oz-z,power:4,range:4.5,color:[1,.66,.34]})
   }
 
   // The gables have independent timber end panels, a dark fascia, a separate

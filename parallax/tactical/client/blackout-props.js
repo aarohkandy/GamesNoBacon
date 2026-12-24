@@ -123,7 +123,7 @@ export function washing(add, rod, from, to, tints = [0xd8cdb4, 0x8fa3ad, 0xc9a45
     }
     g.dispose()
   }
-  ;[[.2, .5, .46, true, 1], [.37, .46, .42, true, 4], [.53, .42, .4, true, 8], [.77, .95, 1.05, false, 2]]
+  ;/** @type {[number, number, number, boolean, number][]} */ ([[.2, .5, .46, true, 1], [.37, .46, .42, true, 4], [.53, .42, .4, true, 8], [.77, .95, 1.05, false, 2]])
     .forEach(([t, w, h, shirt, seed], i) => hang(t, w*size, h*size, tints[i], shirt, seed))
 }
 

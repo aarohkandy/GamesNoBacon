@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
@@ -286,12 +286,19 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
     const mime = types[extname(path)]
     if (!mime) return fail(404)
     try {
-      const data = await readFile(join(root, path))
-      res.writeHead(200, {
-        'Content-Type': mime, 'Content-Length': data.length,
+      const file = join(root, path)
+      const { size, mtimeMs } = await stat(file)
+      // A reload or a change of arena asks for everything again; an unchanged file is answered
+      // with its tag alone.
+      const tag = '"' + size.toString(36) + '-' + Math.round(mtimeMs).toString(36) + '"'
+      const headers = {
+        'Content-Type': mime, 'ETag': tag, 'Last-Modified': new Date(mtimeMs).toUTCString(),
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
         'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'
-      })
+      }
+      if (req.headers['if-none-match']?.includes(tag)) return res.writeHead(304, headers).end()
+      const data = await readFile(file)
+      res.writeHead(200, { ...headers, 'Content-Length': data.length })
       res.end(data)
     } catch (err) {
       const missing = ['ENOENT', 'EISDIR', 'ENOTDIR'].includes(err.code)

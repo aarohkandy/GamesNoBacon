@@ -2,9 +2,11 @@
 // (ridge-interior.js models the fittings, ridge.js the windows), and nothing else
 // lights the station but the sun and the baked sky (ridge-bounce.js).
 //
-// They are written into three.js's light chunk as constants rather than added as
-// PointLights: a fragment only pays for the lamps near it, players and crates are
-// lit by the same code as the walls, and each cover box throws a real shadow.
+// They are written into three.js's light chunk as constant tables rather than added
+// as PointLights: one loop walks only the lamps of the room a fragment is in, players
+// and crates are lit by the same code as the walls, and cover throws a real shadow.
+// The loop matters: with a copy of RE_Direct per lamp, the first enemy to appear
+// compiled so large a shader that the graphics context was lost.
 import * as THREE from 'three'
 import { boxes } from '../shared/ridge.js'
 
@@ -55,10 +57,15 @@ export const doorways = [
   door(20.7, .35, 0, 1, 4.2), door(25.65, -18.3, 0, -1, 4), door(13.95, -10.5, -1, 0, 4)
 ]
 
-const n = v => v.toFixed(3)
-const vec = a => `vec3(${a.map(n).join(', ')})`
+const n = v => v.toFixed(4)
+const vec = a => `vec${a.length}(${a.map(n).join(', ')})`
+const table = (type, name, values) => `const ${type} ${name}[${values.length}] = ${type}[${values.length}](${values.join(', ')});\n`
+const cargo = boxes.filter(b => b.kind === 'bin')
+// How each kind spreads: a shade throws the light down, a skylight only looks down,
+// a stove or a dusk opening spills all round; a lit window is projected through its pane.
+const spread = { pendant: 0, lantern: 0, skylight: 1, stove: 2, clerestory: 2, window: 3 }
 
-const pars = `
+const block = `
 // Length of the way from a point to a lamp that lies inside a box of cargo.
 float frostBlock(vec3 from, vec3 to, vec3 lo, vec3 hi) {
   vec3 inv = 1. / (to - from);
@@ -70,105 +77,105 @@ float frostBlock(vec3 from, vec3 to, vec3 lo, vec3 hi) {
 }
 `
 
-// Cargo that could stand between this source and something it lights.
-function shade(source, range, cover, on) {
-  if (!on) return ''
-  const near = cover.filter(b => Math.hypot(b.x - source[0], b.z - source[2]) < range * .72)
-  return near.map(b => `open_ *= frostBlock(frostAt + frostN * .05, ${vec(source)},
-        ${vec([b.x - b.w / 2, -.1, b.z - b.d / 2])}, ${vec([b.x + b.w / 2, b.h - .02, b.z + b.d / 2])});`).join('\n      ')
-}
-
-const give = (colour, towards) => `directLight.color = ${colour};
-          directLight.direction = normalize((viewMatrix * vec4(${towards}, 0.)).xyz);
-          RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);`
-
-function lampGlsl(lamp, cover, shadows) {
-  const at = [lamp.x, lamp.y, lamp.z]
-  // A shade throws the light down; a skylight only looks down; a stove spills all round.
-  const cone = lamp.kind === 'pendant' || lamp.kind === 'lantern' ? 'mix(.1, 1., smoothstep(-.05, .62, L.y))'
-    : lamp.kind === 'skylight' ? 'smoothstep(-.05, .7, L.y)' : '1.'
-  // A wall lamp does not shine through the wall it is bolted to.
-  const wall = lamp.nx === undefined ? '' :
-    ` && dot(frostAt - ${vec([lamp.x - lamp.nx * .47, lamp.y, lamp.z - lamp.nz * .47])}, ${vec([lamp.nx, 0, lamp.nz])}) > 0.`
-  return `
-    {
-      vec3 to = ${vec(at)} - frostAt;
-      float d = length(to), k = d / ${n(lamp.range)};
-      if (k < 1.${wall}) {
-        vec3 L = to / d;
-        if (dot(frostN, L) > 0.) {
-          float fade = 1. - k * k * k * k;
-          float open_ = 1.;
-          ${shade(at, lamp.range, cover, shadows && lamp.kind !== 'window')}
-          ${give(`${vec(lamp.color.map(c => c * lamp.power))} * (fade * fade * open_ * ${cone} / (1. + d * d * .5))`, 'L')}
-        }
-      }
-    }`
-}
-
-// A lit window: a lamp standing back inside the room, seen through the pane, so the
-// patch it throws on the snow has the window's shape and its glazing bars.
-function windowGlsl(o, cover, shadows) {
-  const back = o.back ?? 1.15
-  const centre = [o.x, o.y, o.z], out = [o.nx, 0, o.nz], along = [o.nz, 0, -o.nx]
-  const source = [o.x - o.nx * back, o.y + .75, o.z - o.nz * back]
-  const bars = o.bars === false ? '1.' :
-    `(1. - .75 * (1. - smoothstep(.025, .035 + soft, abs(a)))) * (1. - .75 * (1. - smoothstep(.02, .03 + soft, abs(b - ${n(o.h * .19)}))))`
-  return `
-    {
-      vec3 rel = frostAt - ${vec(centre)};
-      float front = dot(rel, ${vec(out)}), d2 = dot(rel, rel);
-      float k = d2 / ${n(o.range * o.range)};
-      if (front > .01 && k < 1.) {
-        vec3 L = normalize(vec3(0., .2, 0.) - rel);
-        if (dot(frostN, L) > 0.) {
-          vec3 ray = frostAt - ${vec(source)};
-          vec3 pane = ${vec(source)} + ray * (${n(back)} / dot(ray, ${vec(out)})) - ${vec(centre)};
-          float a = dot(pane, ${vec(along)}), b = pane.y;
-          float soft = .025 + .035 * front;
-          float light = (1. - smoothstep(-soft, soft, abs(a) - ${n(o.w / 2)})) * (1. - smoothstep(-soft, soft, abs(b) - ${n(o.h / 2)}));
-          light *= ${bars};
-          // The room's own brightness spills a little all round the sharp patch.
-          light = light * .9 + .14 * smoothstep(0., .9, front);
-          float fade = 1. - k * k;
-          float open_ = 1.;
-          ${shade([o.x + o.nx * .25, o.y, o.z + o.nz * .25], o.range, cover, shadows)}
-          ${give(`${vec((o.color ?? amber).map(c => c * o.power))} * (fade * open_ * light / (1. + d2 * .2))`, 'L')}
-        }
-      }
-    }`
-}
-
-const source = (o, cover, shadows) => (o.kind === 'window' ? windowGlsl : lampGlsl)(o, cover, shadows)
-const cargo = boxes.filter(b => b.kind === 'bin')
-
+// The GLSL for the lamps: `tables` goes at global scope and `field` after three's
+// own lights. Outdoor lamps fill the front of the tables, then each room's.
 export function lampField(shadows, outside = []) {
-  const inside = rooms.map((room, i) => {
-    const cover = cargo.filter(b => b.x > room.min[0] && b.x < room.max[0] && b.z > room.min[2] && b.z < room.max[2])
-    return `
-  ${i ? 'else ' : ''}if (all(greaterThan(frostAt, ${vec(room.min)})) && all(lessThan(frostAt, ${vec(room.max)}))) {
-    ${room.lamps.map(lamp => source(lamp, cover, shadows)).join('')}
-  }`
-  }).join('')
+  const lamps = [], cover = []
+  const add = (o, boxesNear) => {
+    const window = o.kind === 'window'
+    // Cargo that could stand between this source and something it lights.
+    const sx = o.x + (window ? o.nx * .25 : 0), sz = o.z + (window ? o.nz * .25 : 0)
+    const from = cover.length
+    if (shadows) for (const b of boxesNear) {
+      if (Math.hypot(b.x - sx, b.z - sz) < o.range * .72) cover.push(cargo.indexOf(b))
+    }
+    const colour = (o.color ?? amber).map(c => c * o.power)
+    lamps.push({
+      at: [o.x, o.y, o.z, o.range],
+      colour: [...colour, spread[o.kind]],
+      face: [o.nx ?? 0, o.nz ?? 0, o.w ?? 0, o.h ?? 0],
+      extra: [o.back ?? 1.15, o.bars === false ? 0 : 1, from, cover.length]
+    })
+  }
+  for (const o of outside) add(o, cargo)
+  const ranges = rooms.map(room => {
+    const from = lamps.length
+    const near = cargo.filter(b => b.x > room.min[0] && b.x < room.max[0] && b.z > room.min[2] && b.z < room.max[2])
+    for (const lamp of room.lamps) add(lamp, near)
+    return [from, lamps.length]
+  })
+  const tables = (shadows ? block : '') +
+    table('vec4', 'frostLampAt', lamps.map(l => vec(l.at))) +
+    table('vec4', 'frostLampColour', lamps.map(l => vec(l.colour))) +
+    table('vec4', 'frostLampFace', lamps.map(l => vec(l.face))) +
+    table('vec4', 'frostLampExtra', lamps.map(l => vec(l.extra))) +
+    (cover.length ? table('vec3', 'frostLo', cargo.map(b => vec([b.x - b.w / 2, -.1, b.z - b.d / 2]))) +
+      table('vec3', 'frostHi', cargo.map(b => vec([b.x + b.w / 2, b.h - .02, b.z + b.d / 2]))) +
+      table('int', 'frostCover', cover) : '')
+  const where = rooms.map((room, i) => `${i ? 'else ' : ''}if (all(greaterThan(frostAt, ${vec(room.min)})) && all(lessThan(frostAt, ${vec(room.max)}))) {
+    frostFrom = ${ranges[i][0]}; frostTo = ${ranges[i][1]};
+  }`).join('\n  ')
+  const shade = !cover.length ? '' : `
+    for (int j = int(extra.z); j < int(extra.w); j++) {
+      int b = frostCover[j];
+      open_ *= frostBlock(frostAt + frostN * .05, shadeAt, frostLo[b], frostHi[b]);
+    }`
   // The first-person hands are drawn by a camera at the origin: they are not in a room.
-  return `
+  const field = `
 #if defined( RE_Direct )
 if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
   vec3 frostAt = ((vec4(geometryPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
   vec3 frostN = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix);
-  ${inside}
-  else {
-    ${outside.map(o => source(o, cargo, shadows)).join('')}
+  int frostFrom = 0, frostTo = ${outside.length};
+  ${where}
+  for (int i = frostFrom; i < frostTo; i++) {
+    vec4 at = frostLampAt[i], colour = frostLampColour[i], face = frostLampFace[i], extra = frostLampExtra[i];
+    vec3 rel = frostAt - at.xyz, shadeAt = at.xyz, L;
+    float d2 = dot(rel, rel), k = d2 / (at.w * at.w), power;
+    if (k >= 1.) continue;
+    if (colour.w < 2.5) {
+      vec3 out_ = vec3(face.x, 0., face.y);
+      // A wall lamp does not shine through the wall it is bolted to.
+      if (dot(face.xy, face.xy) > 0. && dot(rel + out_ * .47, out_) <= 0.) continue;
+      L = -rel * inversesqrt(d2);
+      if (dot(frostN, L) <= 0.) continue;
+      float fade = 1. - k * k;
+      float cone = colour.w < .5 ? mix(.1, 1., smoothstep(-.05, .62, L.y)) : colour.w < 1.5 ? smoothstep(-.05, .7, L.y) : 1.;
+      power = fade * fade * cone / (1. + d2 * .5);
+    } else {
+      // A lit window: a lamp standing back inside the room, seen through the pane, so
+      // the patch it throws on the snow has the window's shape and its glazing bars.
+      vec3 out_ = vec3(face.x, 0., face.y), along = vec3(face.y, 0., -face.x);
+      float front = dot(rel, out_);
+      L = normalize(vec3(0., .2, 0.) - rel);
+      if (front <= .01 || dot(frostN, L) <= 0.) continue;
+      vec3 back = vec3(0., .75, 0.) - out_ * extra.x, ray = rel - back;
+      vec3 pane = back + ray * (extra.x / dot(ray, out_));
+      float a = dot(pane, along), b = pane.y;
+      float soft = .025 + .035 * front;
+      float light = (1. - smoothstep(-soft, soft, abs(a) - face.z * .5)) * (1. - smoothstep(-soft, soft, abs(b) - face.w * .5));
+      light *= mix(1., (1. - .75 * (1. - smoothstep(.025, .035 + soft, abs(a)))) * (1. - .75 * (1. - smoothstep(.02, .03 + soft, abs(b - face.w * .19)))), extra.y);
+      // The room's own brightness spills a little all round the sharp patch.
+      light = light * .9 + .14 * smoothstep(0., .9, front);
+      power = (1. - k * k) * light / (1. + d2 * .2);
+      shadeAt += out_ * .25;
+    }
+    float open_ = 1.;${shade}
+    directLight.color = colour.rgb * (power * open_);
+    directLight.direction = normalize((viewMatrix * vec4(L, 0.)).xyz);
+    RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   }
 }
 #endif
 `
+  return { tables, field }
 }
 
 let stock
 // Must run before the first Frostline material compiles. One map per page load.
 export function lightRooms(low, outside = []) {
   stock ??= { begin: THREE.ShaderChunk.lights_fragment_begin, pars: THREE.ShaderChunk.lights_pars_begin }
-  THREE.ShaderChunk.lights_pars_begin = stock.pars + pars
-  THREE.ShaderChunk.lights_fragment_begin = stock.begin + lampField(!low, [...outside, ...doorways])
+  const { tables, field } = lampField(!low, [...outside, ...doorways])
+  THREE.ShaderChunk.lights_pars_begin = stock.pars + tables
+  THREE.ShaderChunk.lights_fragment_begin = stock.begin + field
 }

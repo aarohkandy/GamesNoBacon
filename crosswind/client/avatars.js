@@ -7,19 +7,56 @@ import { dressWorker } from './worker-kit.js';
 // to the hit zones in shared/physics.js (eye 1.55 standing, 1.02 crouched).
 export const layers = { near: 1, mirror: 2, shadow: 3 };
 const farRange = 18;
-// Strikers are dockers and tram men in work clothes; the Company watch wear long coats.
-const cast = { a: ['striker_1', 'striker_2', 'townsfolk_5', 'crew_2'], b: [1, 2, 3, 4].map(i => 'company_' + i) };
+// Strikers are dockers and tram men in work clothes; the Company watch wear long coats. A side
+// is not a team letter: on a hold night the player, a striker, spawns as team b.
+const cast = { strikers: ['striker_1', 'striker_2', 'townsfolk_5', 'crew_2'], company: [1, 2, 3, 4].map(i => 'company_' + i) };
+/** 'strikers' or 'company' from either spelling; without one, the old rule by team letter. */
+export const sideOf = (team, side) => side ? (String(side).toLowerCase() === 'company' ? 'company' : 'strikers') : team === 'b' ? 'company' : 'strikers';
+
+// A model file that fails once is fetched again. This is done at the fetch itself, because the
+// kit keeps a failed load for good.
+export function retrying(fetch, base, pause = 300) {
+  return async (input, init) => {
+    const url = String(input?.url ?? input);
+    if (!url.includes(base)) return fetch(input, init);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const response = await fetch(input, init);
+        if (!response.ok) throw new Error(url + ' answered ' + response.status);
+        return new Response(await response.arrayBuffer(), { status: 200, headers: response.headers });
+      } catch (error) {
+        if (attempt >= 4) throw new Error(url.slice(url.lastIndexOf('/') + 1) + ' did not load: ' + error.message, { cause: error });
+        await new Promise(done => setTimeout(done, pause * attempt * attempt));
+      }
+    }
+  };
+}
 // The kit is imported when first wanted, so the server and the tests need not resolve it.
 let kit, loading;
-/** @param {{ headless?: boolean, renderer?: any }} [options] */
+/**
+ * Rejects when a person cannot be loaded, after retries: a match must never start without bodies.
+ * @param {{ headless?: boolean, renderer?: any }} [options]
+ */
 export function loadHumans({ headless = typeof window === 'undefined', renderer } = {}) {
   if (headless && !renderer) return Promise.resolve();
-  loading ??= import('../../kit/people/people.js').then(async module => {
+  if (loading) return loading;
+  loading = import('../../kit/people/people.js').then(async module => {
     if (renderer) module.setRenderer(renderer);
-    const names = [...cast.a, ...cast.b];
-    await Promise.all(/** @type {const} */ (['near', 'far']).map(lod => module.preload(names, { lod })));
+    const names = [...cast.strikers, ...cast.company];
+    const fetch = globalThis.fetch;
+    globalThis.fetch = retrying(fetch, module.assetBase());
+    try {
+      await Promise.all(/** @type {const} */ (['near', 'far']).map(lod => module.preload(names, { lod })));
+    } finally {
+      globalThis.fetch = fetch;
+    }
     kit = module;
-  }).catch(error => { loading = null; console.error('Players failed to load', error); });
+  }).catch(error => {
+    loading = null;
+    throw new Error('The players could not be loaded (' + error.message + '). Reload the page to try again.', { cause: error });
+  });
+  // Whoever awaits it hears of a failure; a call that only starts the load must not throw unheard.
+  loading.catch(error => console.error(error));
   return loading;
 }
 
@@ -87,16 +124,16 @@ const holds = {
 
 const bandGeometry = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
 const bands = {
-  a: new THREE.MeshStandardMaterial({ color: 0xc4561f, roughness: 0.92, side: THREE.DoubleSide }),
-  b: new THREE.MeshStandardMaterial({ color: 0x3f9c94, roughness: 0.92, side: THREE.DoubleSide }),
+  strikers: new THREE.MeshStandardMaterial({ color: 0xc4561f, roughness: 0.92, side: THREE.DoubleSide }),
+  company: new THREE.MeshStandardMaterial({ color: 0x3f9c94, roughness: 0.92, side: THREE.DoubleSide }),
 };
 const up = new THREE.Vector3(0, 1, 0);
 // The team armband, on the left sleeve. Bones are in centimetres.
-function armband(person, team) {
+function armband(person, side) {
   const arm = person.bones['Bip01 L UpperArm'], fore = person.bones['Bip01 L Forearm'];
-  const band = new THREE.Mesh(bandGeometry, bands[team]);
+  const band = new THREE.Mesh(bandGeometry, bands[side]);
   band.name = 'armband';
-  const wide = team === 'b' ? 6.4 : 5.9;
+  const wide = side === 'company' ? 6.4 : 5.9;
   band.scale.set(wide, 7, wide);
   band.position.copy(fore.position).multiplyScalar(0.5);
   band.quaternion.setFromUnitVectors(up, fore.position.clone().normalize());
@@ -107,8 +144,8 @@ function armband(person, team) {
 
 // One person at two levels of detail. The near one acts; the far one copies its bones and
 // is also what casts the shadow and shows in the puddles.
-function createBody(team, variant) {
-  const name = cast[team][variant];
+function createBody(side, variant) {
+  const name = cast[side][variant];
   const near = kit.createPerson(name, { lod: 'near' }), far = kit.createPerson(name, { lod: 'far' });
   near.root.updateMatrixWorld(true);
   // Head bone at 1.52 m puts the crown inside the server's head zone.
@@ -117,9 +154,9 @@ function createBody(team, variant) {
     person.root.scale.setScalar(scale);
     person.root.rotation.y = Math.PI;
   }
-  const band = armband(near, team);
+  const band = armband(near, side);
   let worn = null;
-  if (team === 'a') {
+  if (side === 'strikers') {
     // His flat cap takes the place of any knitted one, and nobody hides his face.
     for (const mesh of [...near.meshes, ...far.meshes]) if (['knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
     near.root.updateMatrixWorld(true);
@@ -231,7 +268,8 @@ function stoop(body, drop, lean, facing) {
   return clavicles[0].getWorldPosition(_p).sub(_shoulder);
 }
 
-export function createAthlete(team, createTagger) {
+/** `side` is whose clothes are worn; `state.side` in update overrides it. */
+export function createAthlete(team, createTagger, side) {
   const group = new THREE.Group();
   group.name = 'Crosswind athlete ' + team;
   const shadow = new THREE.Mesh(contactGeometry(), groundMat);
@@ -252,16 +290,37 @@ export function createAthlete(team, createTagger) {
   const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
   let body, gun, current, held, range = 0, elapsed = 0, crouch = 0, deploy = 0, fall = 0;
+  let worn = sideOf(team, side);
+  // His body on either side, both made at once so that a change of side builds nothing.
+  const bodies = {};
   let prevAlive = true, variant = 0, rhythm = 0, seeded = false, health = null;
   let facing = null, key = '', gait = '', phase = 0, rate = 1, staggered = 0, lastFire = 10, reloading = false, planting = false;
 
-  function spawn() {
-    body = createBody(team, variant);
-    group.add(body.near.root, body.far.root);
+  function make(which) {
+    const made = createBody(which, variant);
+    group.add(made.near.root, made.far.root);
+    show(made, false);
+    return made;
+  }
+  // The body that is not worn stays in the scene, unseen and unposed, so the warm-up draws it once.
+  function show(of, visible) {
+    for (const { root } of [of.near, of.far]) {
+      root.visible = visible;
+      root.matrixWorldAutoUpdate = visible;
+    }
+  }
+  function don() {
+    body = bodies[worn] ??= make(worn);
+    show(body, true);
     held = facing = null;
     key = gait = '';
     phase = rhythm;
+    planting = reloading = false;
     body.near.act('idle');
+  }
+  function spawn() {
+    for (const which of Object.keys(cast)) bodies[which] ??= make(which);
+    don();
   }
 
   // Which clip the legs run, how fast, and which way the body turns to run it.
@@ -321,6 +380,7 @@ export function createAthlete(team, createTagger) {
     if (alive && !prevAlive) {
       // A fresh body: the kit has no way to stand a ragdoll up at once.
       body?.dispose();
+      if (body) delete bodies[worn];
       body = null;
       crouch = state.crouch ? 1 : 0;
       deploy = fall = staggered = 0;
@@ -330,6 +390,17 @@ export function createAthlete(team, createTagger) {
     }
     const died = !alive && prevAlive;
     prevAlive = alive;
+    const next = sideOf(team, state.side ?? side);
+    if (next !== worn) {
+      if (body) {
+        body.near.hold(null, 'right');
+        show(body, false);
+        // A man who has fallen cannot be stood up again for the next match.
+        if (fall > 0) { body.dispose(); delete bodies[worn]; }
+      }
+      worn = next;
+      if (body) don();
+    }
     // The person depends on the player id, so wait for a real state.
     if (!body && kit && (state.id != null || dt > 0)) spawn();
     const time = state.time ?? elapsed;
@@ -470,7 +541,7 @@ export function createAthlete(team, createTagger) {
 
   update({ alive: true }, 0);
   function dispose() {
-    body?.dispose();
+    for (const of of Object.values(bodies)) of.dispose();
     shadow.geometry.dispose();
     // Guns and people are shared. Flashes belong only to this rig,
     // with one material shared between each flash's two elements.

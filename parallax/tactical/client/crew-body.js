@@ -73,8 +73,10 @@ const tools = {
   // A long pole with a brass cup at the end, for putting lamps out.
   snuffer: () => group(
     mesh(new THREE.CylinderGeometry(.014, .019, 2.3, 8), wood, 0, .8, 0),
-    mesh(new THREE.ConeGeometry(.075, .15, 14, 1, true), maskShell, 0, 2.02, 0),
-    mesh(new THREE.CylinderGeometry(.02, .02, .1, 8), rust, 0, 1.92, 0)),
+    // The bell hangs off a crook at the top, mouth down: a lamp-snuffer, not a spear.
+    mesh(tube([[0, 1.9, 0], [0, 2.06, 0], [.06, 2.12, 0], [.15, 2.09, 0], [.17, 2.02, 0]], .014, 24), rust),
+    mesh(new THREE.ConeGeometry(.14, .2, 18, 1, true), maskShell, .17, 1.92, 0),
+    mesh(new THREE.TorusGeometry(.14, .012, 6, 24).rotateX(Math.PI / 2), steel, .17, 1.82, 0)),
   bag: () => group(mesh(new THREE.BoxGeometry(.3, .2, .13), hide, 0, -.17, 0),
     mesh(new THREE.TorusGeometry(.08, .012, 6, 16, Math.PI), hide, 0, -.07, 0))
 }
@@ -196,7 +198,7 @@ const looks = {
   // `pool`: who can be that kind at night. Each kind has its own people, so no two kinds read as one man.
   prybar: { who: 'striker_1', pool: ['striker_1', 'crew_2', 'townsfolk_4'], tool: 'prybar', crew: true, load: null },
   visor: { who: 'striker_2', pool: ['striker_2'], crew: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: 1.08, load: null },
-  thrower: { who: 'striker_3', pool: ['striker_3', 'townsfolk_1', 'striker_4'], crew: true, tool: 'lantern', load: 'blanket' },
+  thrower: { who: 'striker_3', pool: ['striker_3', 'townsfolk_1', 'striker_4'], crew: true, tool: 'lantern', load: null },
   stripped: { who: 'townsfolk_3', pool: ['townsfolk_3'], crew: true, tool: 'pipe', bare: true, load: null },
   snuffer: { who: 'crew_4', pool: ['crew_4', 'crew_3'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
   line: { who: 'striker_1', crew: true },
@@ -330,7 +332,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const made = [], morphs = []
   for (const mesh of person.meshes) {
     const name = mesh.name + ' ' + (mesh.parent?.name ?? '')
-    if (HIDDEN.test(name)) mesh.visible = false
+    // crew_2's knit cap draws as a burst white bag on this build of the kit: he goes bareheaded.
+    if (HIDDEN.test(name) || who === 'crew_2' && /knit/i.test(name)) mesh.visible = false
     mesh.frustumCulled = false
     mesh.receiveShadow = true
     mesh.castShadow = !/hair|lash/i.test(name)

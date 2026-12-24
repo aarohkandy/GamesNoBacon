@@ -3,6 +3,8 @@
 // People stand on the plate floor (y = 0); the wheel and back wall are towards -Z.
 import * as T from 'three';
 import * as L from './lib.js';
+import { createStage, slab } from './city-stage.js';
+import { stageSump } from './sump-stage.js';
 
 const { box, cyl, rod, tube, rng, V } = L;
 const PI = Math.PI;
@@ -11,7 +13,7 @@ const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
 const WATER = -.6;           // surface at +0 m; by +0.9 m (02:10) it is just over the plates
 const LAMP = 0xffc488;       // warm, but brown stays brown
 const RISE = .73;            // shown metres per port metre, so the people never wade past the boot
-const MODELS = ['Barrel_01'];
+const MODELS = ['Barrel_01', 'vintage_radio_transceiver', 'vintage_telephone_wall_clock'];
 
 export default async function sump(kit) {
   L.commonMaterials(kit);
@@ -252,14 +254,14 @@ export default async function sump(kit) {
 
   // The fitter's bench, mid-job.
   const B = V(-2.55, .86, -.55);
-  for (let i = 0; i < 3; i++) batch.add('timber', box(1.25, .07, .21), { p: [B.x, B.y - .035, B.z - .22 + i * .22], tint: i === 1 ? 0xb0a090 : 0xffffff });
-  for (const dx of [-.55, .55]) for (const dz of [-.25, .25]) batch.add('iron', box(.06, .8, .06), { p: [B.x + dx, .4, B.z + dz] });
-  batch.add('iron', box(1.15, .04, .5), { p: [B.x, .25, B.z] });
+  for (let i = 0; i < 3; i++) batch.add('timber', slab(1.25, .07, .21, .012), { p: [B.x, B.y - .035, B.z - .22 + i * .22], tint: i === 1 ? 0xb0a090 : 0xffffff });
+  for (const dx of [-.55, .55]) for (const dz of [-.25, .25]) batch.add('iron', slab(.06, .8, .06, .01), { p: [B.x + dx, .4, B.z + dz] });
+  batch.add('iron', slab(1.15, .04, .5, .008), { p: [B.x, .25, B.z] });
   rod(batch, 'plate', [B.x - .42, .875, B.z + .15], [B.x - .06, .875, B.z + .05], .018, { seg: 8 });
   batch.add('plate', new T.TorusGeometry(.045, .016, 6, 12, PI * 1.5), { p: [B.x - .46, .875, B.z + .162], r: [PI / 2, 0, 2.6] });
   batch.add('brass', cyl(.055, .065, .13, 14), { p: [B.x + .18, .925, B.z - .12] });
   rod(batch, 'brass', [B.x + .18, .98, B.z - .12], [B.x + .34, 1.1, B.z - .08], .008);
-  batch.add('girder', box(.22, .045, .29), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0], tint: redLead });   // the log book
+  batch.add('girder', slab(.22, .045, .29, .012), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0], tint: redLead });   // the log book
 
   batch.model(models.Barrel_01, { p: [-4.4, 0, -.7], tint: 0x6a6660 });
   batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0x56544e });
@@ -279,6 +281,12 @@ export default async function sump(kit) {
     hang(-4.5, 2.25, -.9, -SIDE, -.9, { power: 27, distance: 13 }),
     hang(4.5, 2.15, -.3, SIDE, -.3, { power: 18, distance: 11 }),
   ];
+  // and one let down on its chain near where people stand to talk: what their faces are lit by
+  const near = L.lantern(kit, batch, group, [-1.75, 2.4, 1.4], { power: 14, distance: 7 });
+  near.light.color.set(LAMP);
+  near.glow.visible = false;
+  rod(batch, 'iron', [-1.75, 2.62, 1.4], [-1.75, 5.73, 1.4], .009);
+  practicals.push(near);
   for (const scene of Object.values(models)) scene.traverse(o => { if (o.isMesh) o.material.userData.noShadow = true; });
   for (const name of ['staff', 'mug']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
@@ -324,6 +332,12 @@ export default async function sump(kit) {
   const water = L.createWater(kit, { y: WATER, size: 12.4, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x1d2124, 0x0b0d0f] });
   water.position.z = .2;          // under the floor too, for when it comes over
   group.add(water);
+  // The story's boards, bench things and walk-ons (sump-stage.js).
+  const props = new T.Group();
+  props.name = 'story';
+  group.add(props);
+  const stage = createStage(kit, props);
+  const staged = await stageSump(kit, props, stage, models, { bench: B, gauge: G, wheel: W, window: WIN });
   // The reflection is redrawn every third frame. It only needs the walls, pipes, wheel and staff;
   // the floor things and the people join once the water has come over the plates.
   const tall = ['brick', 'plate', 'girder', 'iron', 'staff', 'bulb'];
@@ -331,12 +345,12 @@ export default async function sump(kit) {
   let flooded = false;
   const reflection = {
     render(scene, camera, hidden) {
-      const dry = flooded ? [] : [...floorThings, ...scene.children.filter(o => o.isGroup && o !== group && o.visible)];
+      const dry = flooded ? [] : [...floorThings, props, ...scene.children.filter(o => o.isGroup && o !== group && o.visible)];
       mirror.render(scene, camera, [...hidden, ...dry]);
     },
   };
 
-  const hemi = new T.HemisphereLight(0x4a5e6a, 0x2a1e14, 1.1);
+  const hemi = new T.HemisphereLight(0x4a5e6a, 0x2a1e14, .22);
   // Window light, raking through the spokes so their shadows sweep the floor.
   const sun = L.createSpotKey({ color: 0x9fb8cc, intensity: 45, distance: 16, angle: .72, size: 512 });
   sun.position.set(WIN.x - .3, 3.45, -5.35);
@@ -349,14 +363,14 @@ export default async function sump(kit) {
   group.add(hemi, sun, sun.target, spill, roof);
 
   const skies = {
-    night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 45], spill: 8, hemi: [0x4a5e6a, 0x2a1e14, 1.1], roof: 0, fog: 0x0a1014, lamps: true, exposure: 1.45 },
-    first: { glass: [.62, .66, .74], sun: [0xc6cddc, 90], spill: 15, hemi: [0x8a96a4, 0x3a2e22, 1.5], roof: .5, fog: 0x151a1f, lamps: true, exposure: 1.4 },
-    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 3.4], roof: 2.6, fog: 0x2c3234, lamps: false, exposure: 1.45 },
+    night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 45], spill: 8, hemi: [0x4a5e6a, 0x2a1e14, .22], roof: 0, fog: 0x0a1014, lamps: true, exposure: 1.45 },
+    first: { glass: [.62, .66, .74], sun: [0xc6cddc, 90], spill: 15, hemi: [0x8a96a4, 0x3a2e22, .7], roof: .5, fog: 0x151a1f, lamps: true, exposure: 1.4 },
+    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 2], roof: 2.6, fog: 0x2c3234, lamps: false, exposure: 1.45 },
   };
   const set = {
     group, fog, time, practicals, background,
     exposure: 1.45,
-    envIntensity: .9,
+    envIntensity: .6,
     envAt: [0, 1.6, .3],
     mirrors: [reflection, { render() {} }, { render() {} }],
     hide: [water],
@@ -379,11 +393,16 @@ export default async function sump(kit) {
       water.position.y = mirror.height = y;
       flooded = y > -.05;
     },
-    tick(t) {
+    write: stage.write,
+    choose: staged.choose,
+    clock: staged.setClock,
+    tick(t, dt = .016) {
       wheel.rotation.z = -t * .24 - .015 * Math.sin(t * 2.3);
       needle.rotation.z = -.9 + .05 * Math.sin(t * 1.3) + .018 * Math.sin(t * 8.1);
+      staged.tick(t, needle);
+      stage.tick(dt);
     },
-    anchors: {
+    anchors: stage.merge({
       mara: { p: [.65, 0, .15], yaw: -PI / 2 },
       sil: { p: [-.65, 0, .15], yaw: PI / 2 },
       teo: { p: [-1.2, 0, -.55], yaw: -.78 },
@@ -394,7 +413,7 @@ export default async function sump(kit) {
       mug: { p: [MUG.x, MUG.y + .06, MUG.z], yaw: 0 },
       wheel: { p: W.toArray(), yaw: 0 },
       water: { p: [1.2, WATER, -2.1], yaw: 0 },
-    },
+    }),
     walk: {
       floorY: 0,
       polygon: [[-3.4, -.95], [3.4, -.95], [3.4, 3.6], [-3.4, 3.6]],

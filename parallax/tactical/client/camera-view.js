@@ -83,7 +83,7 @@ function handLight(pen, W, H, h, warm, now, seed) {
   const x = h.at.x * W, y = h.at.y * H, s = Math.max(h.at.size, .05) * H
   // the light falls on the player: skin, sleeves and the room near the hand
   glow(pen, x, y, s * (2.4 + warm * 1.4), GOLD, .5 + warm * .45, 'soft-light', .5)
-  glow(pen, x, y, s * (1.25 - warm * .3), AMBER, .08 + warm * .26)
+  glow(pen, x, y, s * (1.25 - warm * .3), AMBER, .2 + warm * .16)
   // the core: small and hot, only as the fist gathers; the knuckles stay readable round it
   glow(pen, x, y, s * .55, AMBER, warm * warm * .95, 'screen', .45)
   glow(pen, x, y, s * .2, GOLD, warm * warm * .85, 'lighter', .5)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { createAthlete } from '../client/avatars.js'
+import { createAthlete, retrying } from '../client/avatars.js'
 import './load-humans.js'
 import { createTagger } from '../client/taggers.js'
 import { eyeHeight } from '../shared/physics.js'
@@ -10,7 +10,13 @@ function pose(athlete, state, frames = 45) {
   for (let i = 0; i < frames; i++) athlete.update({ gun: 'vector', time: 0, id: 0, ...state }, 1 / 60)
   athlete.group.updateMatrixWorld(true)
 }
+// What is drawn: the body of the side he does not fight for waits in the scene, unseen.
 const skins = athlete => {
+  const list = []
+  athlete.group.traverseVisible(node => { if (node instanceof THREE.SkinnedMesh) list.push(node) })
+  return list
+}
+const all = athlete => {
   const list = []
   athlete.group.traverse(node => { if (node instanceof THREE.SkinnedMesh) list.push(node) })
   return list
@@ -19,7 +25,7 @@ const skins = athlete => {
 const bones = { head: 'Bip01 Head', hand_l: 'Bip01 L Hand', hand_r: 'Bip01 R Hand', foot_l: 'Bip01 L Foot', foot_r: 'Bip01 R Foot' }
 const bone = (athlete, name) => {
   let found
-  athlete.group.traverse(node => { if (!found && (node.userData.name ?? node.name) === (bones[name] ?? name)) found = node })
+  athlete.group.traverseVisible(node => { if (!found && (node.userData.name ?? node.name) === (bones[name] ?? name)) found = node })
   return found
 }
 const where = (athlete, name) => bone(athlete, name).getWorldPosition(new THREE.Vector3())
@@ -80,7 +86,7 @@ test('a striker wears a flat cap and a bag that move with him, a watchman neithe
     for (const mesh of worn) {
       mesh.computeBoundingBox()
       const box = mesh.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
-      assert.ok(box.min.y > 0.6 && box.max.y < head.y + 0.3, mesh.name + ' off the body ' + [box.min.y, box.max.y])
+      assert.ok(box.min.y > 0.3 && box.max.y < head.y + 0.3, mesh.name + ' off the body ' + [box.min.y, box.max.y])
     }
     // Far off he keeps both: they are what tells him apart.
     pose(striker, { id, range: 40 })
@@ -90,6 +96,45 @@ test('a striker wears a flat cap and a bag that move with him, a watchman neithe
     striker.dispose()
     watchman.dispose()
   }
+})
+
+test('clothes, armband and body follow the side, not the spawn letter', () => {
+  const names = athlete => skins(athlete).filter(mesh => mesh.visible && mesh.parent.visible).map(mesh => mesh.name)
+  const shown = athlete => {
+    const roots = athlete.group.children.filter(child => child.visible && child.type === 'Group' && child.name !== 'Tagger mount')
+    return [...new Set(roots.map(root => root.name.split('_')[0]))]
+  }
+  // A hold night: the striker spawns as team b.
+  const holder = createAthlete('b', createTagger, 'Strikers')
+  pose(holder, { id: 1 })
+  assert.deepEqual(shown(holder), ['striker'])
+  assert.ok(names(holder).includes('worker-kit'))
+  // The game may only say so once the match is on: nothing new is built then.
+  const late = createAthlete('b', createTagger)
+  pose(late, { id: 1 })
+  assert.deepEqual(shown(late), ['company'])
+  const built = all(late)
+  pose(late, { id: 1, side: 'strikers' })
+  assert.deepEqual(shown(late), ['striker'])
+  assert.deepEqual(all(late), built)
+  holder.dispose()
+  late.dispose()
+})
+
+test('a model file that fails is fetched again, and one that keeps failing is an error', async () => {
+  let calls = 0
+  const flaky = fails => async () => {
+    if (++calls <= fails) throw new TypeError('connection reset')
+    return new Response('glb')
+  }
+  const once = retrying(flaky(2), '/people/', 0)
+  assert.equal(await (await once('/people/people/striker_1_near.glb')).text(), 'glb')
+  assert.equal(calls, 3)
+  calls = 0
+  await assert.rejects(retrying(flaky(99), '/people/', 0)('/people/people/striker_1_near.glb'), /striker_1_near\.glb did not load/)
+  assert.equal(calls, 4)
+  calls = 0
+  await assert.rejects(retrying(async () => new Response('', { status: 404 }), '/people/', 0)('/people/cast.json'), /answered 404/)
 })
 
 test('both hands stay on the gun through aim, crouch and pitch', () => {

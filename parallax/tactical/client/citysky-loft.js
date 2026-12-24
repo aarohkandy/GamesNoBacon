@@ -26,10 +26,10 @@ export function buildLoft(g,x,z,w,d,h,family,seed,near) {
   const slant=[.035,.112,.013,.07,.009][family]*clock
   const twist=[.03,.08,.26,.016,.17][family]*clock
   const curve=t=>{
-    if(family===0)return 1.04-.59*t*t*t+.067*Math.sin(t*4.84)
+    if(family===0)return 1.04-.24*t*t*t+.04*Math.sin(t*4.84)
     if(family===1)return 1.07-.48*t+.105*Math.sin(t*4.7)
     if(family===2)return .91+.137*Math.sin(8*t+.28)-.06*t
-    if(family===3)return 1-.13*t-.36*Math.pow(t,8)
+    if(family===3)return 1-.08*t-.1*Math.pow(t,8)
     return .81+.23*Math.sin(t*3.44)
   }
   const at=(t,i,offset=0,rise=0)=>{
@@ -116,15 +116,22 @@ export function buildLoft(g,x,z,w,d,h,family,seed,near) {
   }
   // Tapered lantern and illuminated split roof. The edge LED follows the
   // sloping profile, while the beacon is set on the highest side of the roof.
-  const roof=family===0?.122:family===1?.065:.036
-  strip(1,1+roof,-.16,-.82,gunmetal,3)
-  lip(1+roof,.06,.14,light,near?5:7)
+  const roof=family===0?.035:family===1?.028:.018
+  strip(1,1+roof,-.04,-.1,gunmetal,3)
+  lip(1+roof,-.08,.14,sill,0)
   const crest=at(1+roof,slant>0?n/4:n*.75,-.45,.09)
-  const top=point(x+h*shear,h+(h+4)*roof,z)
+  const deck=at(1+roof,0,-.1).y
+  const top=point(x+h*shear,deck,z)
   for(let i=0;i<n;i+=2){
-    const a=at(1+roof,i,-.82),b=at(1+roof,i+1,-.82),c=at(1+roof,i+2,-.82)
-    stripe(a,b,c,top,gunmetal,0,0,1,1,0)
+    const a=at(1+roof,i,-.1),b=at(1+roof,i+1,-.1),c=at(1+roof,i+2,-.1)
+    stripe(a,b,c,top,sill,0,0,1,1,0)
   }
+  // Lift houses, tanks and an aerial: every roof differs.
+  for(let i=0;i<3;i++){
+    const u=((seed*7+i*5)%11)/11-.5, v=((seed*3+i*7)%13)/13-.5
+    g.shell(x+h*shear+u*w*.42,deck-.4,z+v*d*.42,w*(.16+((seed+i)%3)*.07),1.4+((seed*2+i)%4)*.9,d*(.14+((seed+i*2)%3)*.06),0,i===1?steel:gunmetal)
+  }
+  g.shell(x+h*shear-w*.2,deck,z+d*.16,.14,3+(seed%5)*1.3,.14,0,steel)
   if(near||family===0){
     const mast=h*(family===0?.14:.077)+.94
     g.shell(crest.x,crest.y,crest.z,.21,mast,.21,0,steel)

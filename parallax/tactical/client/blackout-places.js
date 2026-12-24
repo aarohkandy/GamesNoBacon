@@ -402,8 +402,10 @@ export function buildDeckPlaces(scene) {
     const x = 18.3, face = -.04
     add('paint', new T.BoxGeometry(2.9, .98, .08).translate(x, 2.95, face), 0x14222e)
     for (const y of [2.44, 3.46]) add('paint', new T.BoxGeometry(2.98, .05, .11).translate(x, y, face), 0x8a7a50)
-    for (const [text, y, pixel] of [['PORT', 3.2, .05], ['MERIDIAN', 2.78, .052]]) letters(text, pixel, (u, v) =>
+    const name = (text, y, pixel) => letters(text, pixel, (u, v) =>
       add('paint', new T.BoxGeometry(pixel*.94, pixel*1.08, .02).translate(x + u, y + v*1.12, face + .05), 0xa8a08c))
+    name('PORT', 3.2, .05)
+    name('MERIDIAN', 2.78, .052)
     for (let i = 0; i < 5; i++) add('wool', new T.TorusGeometry(.42 - i*.035, .055, 6, 22).rotateX(Math.PI/2).translate(15.7 + i*.02, .06 + i*.085, .25), 0x9a825a)
   }
 

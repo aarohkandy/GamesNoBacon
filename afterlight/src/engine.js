@@ -1,6 +1,11 @@
 const VERSION = 1;
 const START = 'returns';
 
+// A piece of the night writes what happened onto the choice taken next: 'cost+cracked'.
+// The saved path keeps the whole string; a mark becomes a flag, and readers of the history see the choice's own id.
+export const base = id => id.split('+')[0];
+const MARK = /^[a-z]+$/;
+
 function fixedState(flags, bonds) {
   return Object.freeze({ flags: Object.freeze(flags), bonds: Object.freeze(bonds) });
 }
@@ -9,7 +14,7 @@ function initialState() {
   return fixedState({}, { sil: 0, teo: 0, ines: 0 });
 }
 
-function apply(state, choice) {
+function apply(state, choice, marks = []) {
   const bonds = { ...state.bonds };
   for (const [name, delta] of Object.entries(choice.bond ?? {})) {
     if (!Object.hasOwn(bonds, name) || !Number.isInteger(delta)) {
@@ -17,7 +22,7 @@ function apply(state, choice) {
     }
     bonds[name] += delta;
   }
-  return fixedState({ ...state.flags, ...choice.set }, bonds);
+  return fixedState({ ...state.flags, ...choice.set, ...Object.fromEntries(marks.map(mark => [mark, true])) }, bonds);
 }
 
 /**
@@ -48,14 +53,20 @@ export class Game {
 
   get node() { return this.#nodes.get(this.#history.at(-1).id); }
   get state() { return this.#state; }
-  get history() { return this.#history.map(entry => ({ ...entry })); }
+  get history() {
+    return this.#history.map(({ id, choice }) => {
+      if (choice === null) return { id, choice };
+      const [pick, ...marks] = choice.split('+');
+      return marks.length ? { id, choice: pick, marks } : { id, choice: pick };
+    });
+  }
   get line() { return this.#line; }
   get choices() { return this.node.choices.filter(c => !c.when || c.when(this.#state)); }
   get ended() { return Boolean(this.node.ending) && this.#line === this.node.lines.length; }
   get endings() { return [...this.#endings.keys()]; }
 
   get completedDecisions() {
-    return Object.fromEntries([...this.#endings].map(([id, record]) => [id, { ...record.decision }]));
+    return Object.fromEntries([...this.#endings].map(([id, { decision }]) => [id, { id: decision.id, choice: base(decision.choice) }]));
   }
 
   completedState(id) {
@@ -71,7 +82,7 @@ export class Game {
   }
 
   get discoveries() {
-    return Object.fromEntries([...this.#seen].map(([id, choices]) => [id, [...choices]]));
+    return Object.fromEntries([...this.#seen].map(([id, choices]) => [id, [...new Set([...choices].map(base))]]));
   }
 
   advance() {
@@ -116,13 +127,15 @@ export class Game {
 
   #take(choiceId, discover) {
     const scene = this.node.id;
-    const choice = this.choices.find(c => c.id === choiceId);
+    const [pick, ...marks] = String(choiceId).split('+');
+    const choice = this.choices.find(c => c.id === pick);
+    if (!marks.every(mark => MARK.test(mark))) throw new Error(`Invalid mark in ${scene}: ${choiceId}`);
     if (!choice) throw new Error(`Unavailable choice in ${scene}: ${choiceId}`);
     if (!this.#nodes.has(choice.to)) throw new Error(`Unknown destination: ${choice.to}`);
     const seen = this.#seen.get(scene);
     if (!discover && !seen.has(choiceId)) throw new Error('Current path contains undiscovered choices');
 
-    this.#state = apply(this.#state, choice);
+    this.#state = apply(this.#state, choice, marks);
     this.#history.at(-1).choice = choiceId;
     this.#history.push({ id: choice.to, choice: null });
     this.#line = 0;
