@@ -44,7 +44,7 @@ function canvasCanopy(lorry) {
   const material = cloth.material.clone()
   material.name = 'Lorry canopy'
   material.normalScale.multiplyScalar(.6)
-  ;(material.map = dressMaterial('hessian_230').map.clone()).repeat.set(4, 4)
+  ;(material.map = dressMaterial('hessian_230').map.clone()).repeat.set(16, 16)
   material.color.setRGB(.55, .66, .8)
   // Its roughness sheet reads .74; this carries it to matt, rain and all.
   material.roughness = 1.3
