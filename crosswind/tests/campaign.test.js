@@ -91,3 +91,34 @@ test('the week counts, with the broadcast counting twice', () => {
   assert.equal(verdict({ ...newSave(), won: [true, false, false, false, false, false, true] }), 'settled')
   assert.equal(verdict({ ...newSave(), won: [true, true, true, true, true, true] }), 'won')
 })
+
+test('a lost night he sat out eases nothing on the retry', () => {
+  const start = newSave()
+  const idle = finishMatch(start, { ...report('b', 0), night: { tried: false } })
+  assert.equal(matchOptions(idle).foeLevel, matchOptions(start).foeLevel)
+  const fought = finishMatch(idle, { ...report('b', 0), night: { tried: true } })
+  assert.equal(fought.lost.times, 1)
+  // Sitting out afterwards neither adds a step nor takes back the one he earned.
+  assert.equal(finishMatch(fought, { ...report('b', 0), night: { tried: false } }).lost.times, 1)
+})
+
+// One round lost by the man in the seat's side, then the next one begins.
+function lose(g, seat, input) {
+  const run = until => { for (let i = 0; i < 20000 && !until(); i++) step(g, new Map([[seat.id, { ...input }]]), 1 / 30) }
+  run(() => g.phase === 'live')
+  run(() => seat.acted || !input.forward)
+  for (const p of g.players) if (p.team !== g.foeTeam) p.hp = 0, p.alive = false
+  run(() => g.phase === 'buy')
+}
+
+test('within a match the company eases only for a man who acted', () => {
+  const options = matchOptions({ ...newSave(), match: 1 })
+  for (const [input, eased] of [[{}, false], [{ forward: 1, yaw: 0 }, true]]) {
+    const g = createGame({ ...options, seed: 5 })
+    const seat = joinGame(g, { team: options.team, name: 'Seat' })
+    const before = g.foeLevel
+    lose(g, seat, input)
+    assert.equal(g.night.tried, eased)
+    assert.equal(g.foeLevel < before, eased, JSON.stringify(input))
+  }
+})

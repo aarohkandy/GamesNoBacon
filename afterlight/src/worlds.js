@@ -49,23 +49,22 @@ export function enterWorld(screen, options) {
     options.fallback(error);
   };
   // the clock card comes up with the cover and goes when the view has drawn. It swallows keys and clicks, so it goes
-  // at once if the game is paused (a paused view never draws) and never stays for ever
-  const given = performance.now();
+  // at once if the game is paused (a paused view never draws); the limit below ends it at the latest
   queueMicrotask(() => {
     if (closed || paused) return;
     options.card?.(() => new Promise(done => {
-      const look = () => shown || closed || paused || performance.now() - given > 90000 ? done() : setTimeout(look, 100);
+      const look = () => shown || closed || paused ? done() : setTimeout(look, 100);
       look();
     }))?.catch(error => console.warn('Afterlight clock card', error));
   });
-  // a view that has not drawn in 20 s is done without: the story's own buttons take over (main.js fallback)
+  // a slow view is waited for; one that has not drawn in 120 s hangs, and the story's own buttons take over (main.js)
   setTimeout(() => {
     if (shown || closed || paused) return;
     closed = true;
     world?.destroy();
     loading.remove();
-    options.fallback(new Error('Afterlight view not there after 20 s'));
-  }, 20000);
+    options.fallback(new Error('Afterlight view not there after 120 s'));
+  }, 120000);
   Promise.all([import('./immersive.js'),builders[options.kind](),painted()])
     .then(([{mountWorld},build]) => {
       if (closed) return;

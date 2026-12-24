@@ -16,7 +16,7 @@ const number = n => n < 20 ? ONES[n] : n < 100 ? TENS[n / 10 | 0] + (n % 10 ? ' 
   : n < 1000 ? ONES[n / 100 | 0] + ' hundred' + (n % 100 ? ' and ' + number(n % 100) : '') : String(n)
 const SAME = [[/'em\b/g, 'them'], [/\bmrs\.?/g, 'missus'], [/\bwe've\b/g, 'we have'], [/\bi've\b/g, 'i have'], [/\bi'm\b/g, 'i am'],
   [/\bit's\b/g, 'it is'], [/\bhe's\b/g, 'he is'], [/\bthey're\b/g, 'they are'], [/\bthere's\b/g, 'there is'], [/\bwire's\b/g, 'wire is'],
-  [/'til+\b|\btill\b|\buntil\b/g, 'till'], [/-/g, ' '], [/\bgas works\b/g, 'gasworks'], [/\bblack water\b/g, 'blackwater'], [/\broo\b/g, 'rue'],
+  [/'til+\b|\btill\b|\buntil\b/g, 'till'], [/-/g, ' '], [/\bgas works\b/g, 'gasworks'], [/\bblack water\b/g, 'blackwater'], [/\bunder water\b/g, 'underwater'], [/\broo\b/g, 'rue'],
   [/\bdavey\b/g, 'davy'], [/\bno\.? nine\b/g, 'number nine'], [/\bwatchmen\b/g, 'watchman'], [/\bsignalmen\b/g, 'signalman'], [/\bwires (in|going)\b/g, 'wire is $1']]
 const words = text => SAME.reduce((t, [a, b]) => t.replace(a, b), text.toLowerCase().replace(/’/g, "'").replace(/\d+/g, n => number(+n)))
   .replace(/[^a-z' ]/g, ' ').replace(/'/g, '').split(/\s+/).filter(Boolean)

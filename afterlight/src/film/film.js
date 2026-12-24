@@ -160,10 +160,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
   const factory = () => import('./sets/index.js');
-  // a place or a person that is not there in 20 s is done without: the scene goes on over its clock card
-  const within = promise => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error('Afterlight: not there after 20 s')), +globalThis.AFTERLIGHT_PATIENCE || 20000))]);
   let failed = false;
-  const late = new Set(); // places once waited for in vain: not waited for again while they are not there
   const unstand = () => { failed = false; host.querySelector(':scope > .cc-stand')?.remove(); };
   const stand = node => { unstand(); failed = true; standCard(host, node.time, node.place); };
 
@@ -270,7 +267,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   /** At a new scene, free everyone neither it nor a scene that can follow it needs (65 MB each). */
   function sweep(now) {
     const keep = new Set([...now.flatMap(([name, cast]) => cast.map(who => name + ' ' + who)), ...promised, ...chapter]);
-    for (const [name, people] of upcoming.map(opening)) for (const who of people) keep.add(name + ' ' + who);
+    // (a build still going keeps its people: nothing is disposed under it)
+    for (const [name, people] of [...upcoming.map(opening), ...raising]) for (const who of people) keep.add(name + ' ' + who);
     for (const made of sets.values()) made.then(set => {
       for (const [who, actor] of Object.entries(set.actors)) {
         if (keep.has(set.name + ' ' + who)) continue;
@@ -408,14 +406,33 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const mine = standing = {waits:new Set([wait]), open:true, gone:null};
     const all = async () => {
       // (a Set hands out what is added while it is being walked)
-      for (const one of mine.waits) await Promise.race([Promise.resolve(one).catch(() => {}), new Promise(done => setTimeout(done, 120000))]);
+      for (const one of mine.waits) await Promise.resolve(one).catch(() => {});
       mine.open = false;
     };
     return mine.gone = Promise.resolve(api.card(all)).catch(error => console.warn('Afterlight clock card', error)).finally(() => { mine.open = false; });
   }
   const painted = () => nextFrame().then(nextFrame);
+  // A slow place is waited for, however long, under the card; one that throws is done without (stand). The one limit
+  // is for a build that hangs: after 120 s the story goes on and does not wait for that place again. The build itself
+  // is never cut off, and if it ends after all the place is there.
+  const given = new Set();
+  const there = (name, cast) => builtPlaces.has(name) && cast.every(who => stocked.has(name + ' ' + who));
+  function within(places, made) {
+    if (places.some(([name, cast]) => given.has(name) && !there(name, cast))) {
+      made.catch(() => {});
+      return Promise.reject(new Error('Afterlight: still not there'));
+    }
+    let timer;
+    return Promise.race([made, new Promise((_, fail) => timer = setTimeout(() => {
+      // only what the player is still being kept waiting for is given up
+      for (const [name, cast] of places) if (urgent?.names.has(name) && !there(name, cast)) given.add(name);
+      fail(new Error('Afterlight: not there after 120 s'));
+    }, 120000))]).finally(() => clearTimeout(timer));
+  }
+  const raising = new Map(); // place -> the people its running build is for
   function stage(name, cast) {
-    const run = (building.get(name) ?? Promise.resolve()).then(() => build(name, cast));
+    const run = (building.get(name) ?? Promise.resolve())
+      .then(() => { raising.set(name, cast); return build(name, cast).finally(() => raising.delete(name)); });
     building.set(name, run.catch(() => {}));
     return run;
   }
@@ -842,17 +859,18 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (!spec.title) { lastNode = node.id; charted = false; }
       const rest = listed.filter(({place, people}) => !needed.has(place) && (!builtPlaces.has(place) || people.some(one => !stocked.has(place + ' ' + one))));
       const midway = Boolean(!spec.title && current && !fromTitle && (unbuilt || fromChart && rest.length));
-      const others = midway && !inScene ? rest : [];
+      const others = midway && !inScene ? rest.filter(one => !given.has(one.place)) : [];
       let going = null, covered = null, staged = null;
       const build = () => {
         if (going) return going;
-        const mine = [...needed.keys()].some(name => late.has(name) && !builtPlaces.has(name)) ? Promise.reject(new Error('Afterlight: still not there'))
-          : Promise.all([...needed].map(([name, who]) => stage(name, who)));
+        let got = null;
+        const mine = Promise.all([...needed].map(([name, who]) => stage(name, who))).then(built => got = built);
         // the rest of the chapter is a kindness: its failures are its own
         const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
         if (spec.title) return going = mine;
-        return going = jumpQueue([...needed.keys(), ...others.map(one => one.place)],
-          within(mine).then(built => within(extra).catch(() => {}).then(() => built)));
+        const all = [...needed, ...others.map(one => [one.place, one.people])];
+        return going = jumpQueue(all.map(([name]) => name),
+          within(all, mine.then(() => extra)).then(() => got, error => got ?? Promise.reject(error)));
       };
       curtain = midway;
       if (midway || !spec.title && unbuilt) {
@@ -860,17 +878,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
         cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
         // a place still to be built is seconds of black: the card goes up with the cover, and the build starts as
         // soon as it has been painted. New people only are quick; if they are not, the card comes after 3 s
-        if (api.card && [...needed.keys(), ...others.map(one => one.place)].some(name => !builtPlaces.has(name))) {
+        if (api.card && [...needed.keys(), ...others.map(one => one.place)].some(name => !builtPlaces.has(name) && !given.has(name))) {
           staged = painted().then(build);
           covered = card(staged);
         } else if (api.card) setTimeout(() => { if (request === token && cover.isConnected) covered = card(build()); }, 3000);
       }
       staged ??= build();
       // under the card, so that no black is left behind when it goes
-      staged.catch(error => {
-        if (/not there after/.test(error.message)) for (const name of needed.keys()) late.add(name);
-        if (request === token && !spec.title) stand(node);
-      });
+      staged.catch(() => { if (request === token && !spec.title) stand(node); });
       this.loading = staged.finally(() => covered).finally(() => {
         if (request !== token) return;
         curtain = false;
@@ -1024,7 +1039,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
         black = !held && Boolean(api.card);
       }
-      const start = () => jumpQueue([name], within(stage(name, cast)));
+      const start = () => jumpQueue([name], within([[name, cast]], stage(name, cast)));
       const staged = black ? painted().then(start) : start(), covered = black ? card(staged) : null;
       const set = await staged.finally(() => covered).finally(() => { if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove(); });
       for (const who of cast) promised.delete(name + ' ' + who);

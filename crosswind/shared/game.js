@@ -106,7 +106,7 @@ function resetPlayer(g, p, fresh) {
     crouch: false, aim: false, hp: 100, alive: true, gun, inventory,
     ...inventory[gun], cooldown: 0, reload: 0, interact: 0, action: '',
     lastShot: -100, lastHurt: -100, bloom: 0, burst: 0, trigger: false, attackers: {},
-    roundStats: emptyRound(),
+    roundStats: emptyRound(), from: null, acted: false,
     eliminatedAt: -100, killBy: '', lastSeq: 0
   })
 }
@@ -291,7 +291,9 @@ function answer(g) {
   const rounds = g.score.a + g.score.b
   const lead = g.score[me.team] - g.score[g.foeTeam]
   const shift = .45 * lead + (rounds ? .8 * (me.kills / rounds - 1) : 0)
-  g.foeLevel = Math.max(1, Math.min(10, g.foeBase + Math.max(-2, Math.min(3, shift))))
+  const level = Math.max(1, Math.min(10, g.foeBase + Math.max(-2, Math.min(3, shift))))
+  // Mercy is for someone who tries: it only eases after a round he took part in and still lost.
+  g.foeLevel = me.acted && g.winner === g.foeTeam ? level : Math.max(g.foeLevel, level)
 }
 
 function beginRound(g, fresh = false) {
@@ -325,7 +327,7 @@ function beginRound(g, fresh = false) {
     g.score = { a: 0, b: 0 }
     g.foeLevel = g.foeBase
     // What the night's letter needs to know, counted as it happens.
-    g.night = { wire: 0, cut: 0, cleared: 0, time: 0, home: 0, shot: 0, air: 0 }
+    g.night = { wire: 0, cut: 0, cleared: 0, time: 0, home: 0, shot: 0, air: 0, tried: false }
   } else answer(g)
   g.winner = null
   g.reason = ''
@@ -363,7 +365,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
 }
 
 function takeSlot(g, p, id, name) {
-  Object.assign(p, { id, creditId: id, name, bot: false, waiting: false, trigger: false, lastSeq: 0, interact: 0 })
+  Object.assign(p, { id, creditId: id, name, bot: false, waiting: false, trigger: false, lastSeq: 0, interact: 0, from: null, acted: false })
   event(g, { type: 'join', id, name, team: p.team })
   if (g.phase === 'buy') {
     activate(g)
@@ -493,6 +495,7 @@ function finish(g, winner, reason) {
   g.reason = reason
   g.phase = g.score[winner] >= g.wins ? 'finished' : 'end'
   g.remaining = RULES[g.phase]
+  if (leader(g)?.acted) g.night.tried = true
   if (g.foeTeam && winner === ours(g)) {
     // How the night was won: with our wire up, by cutting theirs, or by clearing the street.
     const key = reason === 'Signal unlinked' ? 'cut' : winner === 'a' && g.device ? 'wire'
@@ -572,6 +575,7 @@ function down(g, target, p, cause, head = false) {
 function shoot(g, p) {
   const gear = GEAR[p.gun]
   --p.ammo
+  p.acted = true
   p.cooldown = gear.interval
   p.lastShot = g.time
   const spread = shotSpread(p), kick = recoil(p)
@@ -685,6 +689,7 @@ function objective(g, p, input, dt) {
   const hold = panel ? TRAM_HOLD : wheel ? wheel.trigger.hold.seconds : s ? RULES.link : RULES.unlink
   const before = p.interact
   p.interact += dt / hold
+  p.acted = true
   if (p.interact < 1 - 1e-8) {
     // The wire is heard: once as hands go to it, then every second.
     if ((s || canUnlink) && (!before || Math.floor(before * hold) !== Math.floor(p.interact * hold))) {
@@ -728,7 +733,10 @@ function tickPlayer(g, p, input, dt) {
   if (!p.alive) return
   p.aim = Boolean(input.aim)
   if (g.phase === 'live') {
+    p.from ??= { x: p.x, z: p.z }
     movePlayer(p, input, dt)
+    // Off the start on his own feet; a shove from a mate does not count.
+    if ((input.forward || input.strafe) && distance(p, p.from) > 1.5) p.acted = true
     objective(g, p, input, dt)
     // The man walking home has lowered his gun.
     if (g.leaving?.id === p.id) p.action = 'Going home'

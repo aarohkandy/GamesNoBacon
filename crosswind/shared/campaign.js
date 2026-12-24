@@ -50,7 +50,7 @@ export const MATCHES = [
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 5.0, wins: 8,
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 5.0, wins: 5,
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT', 'BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
     lost: ['THE AIR WENT DEAD AT THE THIRD SENTENCE', 'PEOPLE HAVE LEFT THEIR SETS ON', 'THEY ARE STILL LISTENING. GO AGAIN']
@@ -295,7 +295,7 @@ export function matchOptions(save) {
   if (m.map === 'storm' && save.match > 0 && save.nights?.[0]?.tram) mask |= TRAM_BIT
   if (m.broken) mask |= bit(m.map, m.broken)
   if (m.shut) mask &= ~bit(m.map, m.shut)
-  // Each defeat on the same night takes one level off the company (not off your own people), three at most.
+  // Each defeat he fought through on the same night takes one level off the company (not off your own people), three at most.
   const eased = save.lost?.match === save.match ? Math.min(3, save.lost.times) : 0
   const options = { map: m.map, team: m.side === 'attack' ? 'a' : 'b', level: m.level,
     foeTeam: m.side === 'attack' ? 'b' : 'a',
@@ -330,7 +330,9 @@ export function finishMatch(save, state) {
   const next = { ...save, maskByMap: { ...save.maskByMap }, won: [...save.won], changes: [...save.changes], nights: [...(save.nights ?? [])] }
   next.won[save.match] = night.won
   next.nights[save.match] = night
-  const skill = judged(save, state, start)
+  // A night he sat out says nothing about him and earns him no mercy.
+  const tried = state.night?.tried !== false
+  const skill = tried ? judged(save, state, start) : null
   if (skill != null) next.skill = skill
   const before = save.maskByMap[m.map] || 0
   // What the night's own story did to the city is not a mark anyone made.
@@ -341,7 +343,7 @@ export function finishMatch(save, state) {
     next.changes.push({ match: save.match, map: m.map, id, name: e?.name || '', round: e?.round || 1 })
   }
   if (!night.won) {
-    next.lost = { match: save.match, times: (save.lost?.match === save.match ? save.lost.times : 0) + 1 }
+    next.lost = { match: save.match, times: (save.lost?.match === save.match ? save.lost.times : 0) + +tried }
     // A lost night still leaves its last mark. The door Friday is about stays shut.
     const kept = before | scripted | (m.shut ? bit(m.map, m.shut) : 0)
     const last = ledger.findLast(e => bit(m.map, e.change) & ~kept)
