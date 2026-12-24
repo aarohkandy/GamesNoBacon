@@ -14,6 +14,7 @@ import { paintPlan } from './radar.js'
 import { createTutorial } from './tutorial.js'
 import { story } from './story.js'
 import { press } from './front-page.js'
+import { foretold } from './remembers.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 // What a night leaves standing in the city, as the papers name it.
@@ -285,14 +286,18 @@ export function createCampaign({ start, leave }) {
       heading(match.day + '  ·  ' + match.title, won ? 'You held the night' : 'The night went to them', us + ' : ' + them),
       telegram(letter(index, night))
     ]
+    // First what this night has put in front of him next (remembers.js), then any marks it left. A
+    // plate with nothing on it is not shown: the city never answers 'nothing'.
+    const next = !replay && !stale && foretold(save, index)
+    if (next) parts.push(damage(next[0], [next[1]]))
     const ledger = state.ledger || []
-    if (won || replay || stale) parts.push(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
-    else {
+    if (won || replay || stale) {
+      if (ledger.length) parts.push(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
+    } else {
       // A lost night is put right by morning, all but its last mark.
       const mark = save.changes.at(-1)
-      const kept = mark?.match === index ? [ledgerLine({ ...mark, change: mark.id })] : []
-      parts.push(damage(kept.length && ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
-        kept, 'Nothing. It is put right by morning.'))
+      if (mark?.match === index) parts.push(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
+        [ledgerLine({ ...mark, change: mark.id })]))
     }
     const leaves = won && !replay && !stale && named(LANDMARKS.filter(l => l.from === index).map(l => l.id))
     if (leaves) parts.push(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))

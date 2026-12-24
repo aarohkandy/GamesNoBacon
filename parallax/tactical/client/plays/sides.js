@@ -1,8 +1,9 @@
 // Port Meridian, stop 1: two dangers at once, from two sides, and one of them for each hand. Three lanterns
 // stand in the road. Crowbars walk in to break them: throw at the man. Lamps are slung at them: turn your palm
-// to the man who threw. Then both together. Then two lamps in the air at once from opposite sides, which one
-// palm cannot cover: catch one, stop the other, or lose a lantern. After the first such pair the two can be sat
-// down, one throw each, and whoever learned that loses no second lantern. A broken lantern stays black.
+// to the man who threw. Then both together. Then two lamps in the air at once from opposite sides, one close
+// behind the other: palm to the first man until his lamp lands, then over to the second, or lose a lantern.
+// After the first such pair the two can be sat down, one throw each, and whoever learned that loses no second
+// lantern. A broken lantern stays black.
 
 export const at = { place: 'port-meridian', stop: 0 }
 
@@ -12,10 +13,13 @@ const WALKERS = [[22.9, -1], [26.4, 0]]
 const MEN = [[21.9, -1.5], [25.4, 2]]
 // [when, what, which]: bar = a crowbar from WALKERS[which] for the nearest lantern; lamp = MEN[which] slings one;
 // both = the two sling in the same instant; second = the other man steps out.
+// A palm held until a lamp lands must still leave time for the throw: no crowbar from WALKERS[0] (the short way,
+// about 2 s) arrives within a second of a lamp landing.
 const PLAN = /** @type {[number, string, number][]} */ ([
-  [1, 'bar', 0], [7, 'lamp', 1], [13, 'bar', 1], [14.2, 'lamp', 1], [20, 'lamp', 1], [20.4, 'bar', 0],
-  [25, 'second', 0], [29, 'both', 1], [32, 'open', 0], [35, 'bar', 0], [35.4, 'bar', 1], [37, 'lamp', 0], [42, 'both', 1], [43, 'bar', 0]])
-const HARD = 70, FLIGHT = 1.4
+  [1, 'bar', 0], [7, 'lamp', 1], [13, 'bar', 1], [14.2, 'lamp', 1], [20, 'lamp', 1], [21.2, 'bar', 0],
+  [25, 'second', 0], [29, 'both', 1], [32, 'open', 0], [35, 'bar', 0], [35.4, 'bar', 1], [37, 'lamp', 0], [42, 'both', 1], [44, 'bar', 0]])
+// LATER: the second lamp of a pair is slower by this, so one palm can be taken from the first man to the second.
+const HARD = 70, FLIGHT = 1.4, LATER = 1
 
 export function create(ctx) {
   const { crew, beacon, sound, flash, camera } = ctx
@@ -103,14 +107,14 @@ export function create(ctx) {
         else if (swing.wound) {
           m.cool = 9
           // the crew's lamps fly quicker in later places; ours is told to match
-          const seconds = FLIGHT * (ctx.place.pace || 1) * (camera ? 1.25 : 1)
-          flying.push({ side: swing.side, left: seconds })
+          const slow = (ctx.place.pace || 1) * (camera ? 1.25 : 1)
+          flying.push({ side: swing.side, left: FLIGHT * slow })
           if (swing.both) {
             const other = 1 - swing.side, l = target(other)
             if (l && men[other] !== null && up(find(men[other]))) {
               const [x, z] = MEN[other]
-              crew.lamps?.launch({ x, y: 1.6, z }, { x: l.x, y: .45, z: l.z }, FLIGHT, 'glass')
-              flying.push({ side: other, left: seconds })
+              crew.lamps?.launch({ x, y: 1.6, z }, { x: l.x, y: .45, z: l.z }, FLIGHT + LATER, 'glass')
+              flying.push({ side: other, left: (FLIGHT + LATER) * slow })
             }
           }
           swing = null
@@ -164,7 +168,7 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      if (flying.length > 1) return 'Catch one. Palm the other.'
+      if (flying.length > 1) return 'Palm him, then the other.'
       if (flying.length || swing) return camera ? 'Palm toward that man.' : 'Right button on him.'
       if (api.walkers.length) return camera ? 'Throw at the crowbar.' : 'Click on the crowbar.'
       if (api.men.length) return 'Now sit a thrower down.'

@@ -41,7 +41,7 @@ const SHOW = { far: 'fist', shield: 'palm', hold: 'fist', thrice: 'open', big: '
 const MISSING = {
   far: ['Rest an open hand there.', 'Hold longer, then let go.'], shield: ['Flat palm on the lamp.', 'Right button on the lamp.'],
   hold: ['Keep your fist closed.', 'Keep the button held.'], thrice: ['Three throws at it.', 'Three clicks on it.'],
-  big: ['Both fists, then open.', 'Button and Space, hold.'], relay: ['Close as it arrives.', 'Click as it arrives.'],
+  big: ['Fists side by side. Hold. Throw open.', 'Button and Space, hold.'], relay: ['Close as it arrives.', 'Click as it arrives.'],
   wind: ['Small throws, keep going.', 'Click again and again.'], give: ['Open your hand slowly.', 'Hold E: open slowly.'],
   carry: ['Fist closed, each lamp.', 'Hold, visit each lamp.']
 }
@@ -175,7 +175,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   const again = save.place > places.length
   if (again) Object.assign(save, { place: 0, osei: null, kept: nobody(), dark: Array(9).fill(0) })
   const map = mapId
-  let index, place, legs, stop, path, phase, clock, wave, hits, restarts, fade, stride, lean, shielded, flags, shake
+  let index, place, legs, stop, path, phase, clock, idle, wave, hits, restarts, fade, stride, lean, shielded, flags, shake
   const pose = { x: 0, y: EYE, z: 0, yaw: 0, pitch: 0, roll: 0 }
   const body = { x: 0, z: 0 }
   let card = '', done = false, intro = null, goal = null, offered = false
@@ -506,7 +506,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // No route: cut to the stop rather than stand still for ever.
     if (!path.length) path = [{ x: place.stops[i].at.x, z: place.stops[i].at.z }], Object.assign(body, path[0])
     phase = 'walk'
-    clock = hits = restarts = wave = spent = 0
+    clock = idle = hits = restarts = wave = spent = 0
     const line = place.stops[i].line
     if (line) say(line)
     // Pia walks ahead with what you gave her.
@@ -992,6 +992,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function fight(dt) {
     clock += dt
     spent += dt
+    // Time since the last attacker fell or left: the huddled wait counts only this.
+    idle = count(crew.alive()) ? 0 : idle + dt
     const here = place.stops[stop]
     const waves = here.waves || []
     // Nobody left to wait for: the next one comes now, not on the clock.
@@ -1008,7 +1010,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (reel || (!calm && (wave < waves.length || count(crew.alive()))) || clock < DWELL) return
     // Someone still huddled in the dark: give the player a while to give them light.
     const huddled = !calm && (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')
-    if (clock < PATIENCE && huddled) return
+    if (idle < PATIENCE && huddled) return
     if (huddled && !told.has('left')) told.add('left'), say(iri("We've left somebody back there in the dark."))
     // The pay-off: walk up to the one who fell last and see them.
     const last = !calm && paid !== stop + 1 && stoppedOne(fallen)

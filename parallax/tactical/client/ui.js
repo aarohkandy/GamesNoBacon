@@ -26,7 +26,7 @@ const GESTURES = {
   open: ['Hold, then let go', 'Close it, then throw it open'],
   palm: ['Hold the right button', 'Flat palm, hold it there'],
   give: ['Hold E: open slowly', 'Open your hand slowly'],
-  join: ['Hold the button and Space, then let go', 'Both fists together, then open']
+  join: ['Hold the button and Space, then let go', 'Fists side by side. Hold. Throw both open.']
 }
 function mousePicture(kind) {
   const lit = side => (side === 'left' ? kind !== 'palm' && kind !== 'give' : kind === 'palm') ? '#ffb765' : 'none'

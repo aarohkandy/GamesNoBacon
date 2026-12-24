@@ -44,7 +44,13 @@ if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lig
 				// people stand close and wear black: at the walls' exposure they would come out chalk
 				light.color *= 0.42;
 				#endif
-			} else ${SPOT}`)
+			} else {
+				${SPOT}
+				#ifdef BURST_PEOPLE
+				// the hand's lamp held on somebody (a lock, a raised palm) is several times what a face can show
+				if ( abs( spotLight.decay - handDecay ) < 0.002 ) light.color *= handOnPeople;
+				#endif
+			}`)
 
 export const ember = {
   // hang: seconds the rain stands still before the big one. boost: a caught flame in the fist. tape: its blaze.
@@ -71,7 +77,10 @@ export const retro = {
   retroPos: { value: new THREE.Vector3() },
   retroDir: { value: new THREE.Vector3(0, 0, -1) },
   retroPower: { value: 0 },
-  retroRoll: { value: 0 } // how much of a throw is still on a surface, for the roll-off
+  retroRoll: { value: 0 }, // how much of a throw is still on a surface, for the roll-off
+  // the hand's steady lamp, told apart by its falloff, and how much of it people take
+  handDecay: { value: 0 },
+  handOnPeople: { value: 1 }
 }
 
 // While a burst is on (k 0..1), very bright surfaces roll off instead of clipping to white, hue kept:
@@ -94,7 +103,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
   Object.assign(shader.uniforms, retro)
   shader.vertexShader = 'varying vec3 vRetroPos;\n' + shader.vertexShader.replace('#include <project_vertex>',
     '#include <project_vertex>\nvRetroPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-  shader.fragmentShader = '#define BURST_PEOPLE\nuniform vec3 retroPos, retroDir;\nuniform float retroPower, retroRoll;\nvarying vec3 vRetroPos;\n' +
+  shader.fragmentShader = '#define BURST_PEOPLE\nuniform vec3 retroPos, retroDir;\nuniform float retroPower, retroRoll, handDecay, handOnPeople;\nvarying vec3 vRetroPos;\n' +
     shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     {
       vec3 toFlash = retroPos - vRetroPos;
@@ -120,7 +129,7 @@ const KINDS = {
 // How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
 const LOCK_LIGHT = 26
 // A palm held up: metres its light reaches, how it falls off, candela.
-const PALM = { reach: 13, decay: 1.2, power: 22 }
+const PALM = { reach: 13, decay: 1.21, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
 const RAMP = [[0, 1, .76, .5], [.35, 1, .66, .36], [.7, 1, .5, .2], [1, .75, .22, .05]]
 
@@ -399,7 +408,8 @@ export function createFlash(scene, overlay) {
       point()
       cookie.draw(.9, [lockHand ? 1 : -1], .7, .9)
       spot.angle = THREE.MathUtils.clamp(Math.atan(2.1 / far), .12, .62)
-      spot.decay = 1.4
+      retro.handDecay.value = spot.decay = 1.41
+      retro.handOnPeople.value = .1
       spot.distance = shadowFar = far * 2.6
       spot.color.setRGB(1, .55 + .14 * lockK, .27 + .16 * lockK)
       // (eased off for someone close, or they come out chalk)
@@ -412,7 +422,8 @@ export function createFlash(scene, overlay) {
       point()
       cookie.draw(.9, [-1], 1)
       spot.angle = .92
-      spot.decay = PALM.decay
+      retro.handDecay.value = spot.decay = PALM.decay
+      retro.handOnPeople.value = .35
       spot.distance = shadowFar = PALM.reach
       spot.color.setRGB(1, .7, .4)
       spot.intensity = k * PALM.power * (1 + (reduced ? .8 : 4) * struckPalm * struckPalm)

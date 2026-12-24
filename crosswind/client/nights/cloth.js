@@ -85,7 +85,8 @@ export function sail(group, name, at, width, height, turn = 0) {
     const x = (u - .5) * width + drawn * (u < .5 ? 1 : -1) * Math.abs(u - .5) * 2
     return [x, y, fold(x, y)]
   }
-  const patches = [[-.62, .72, .24, .19, .12, [152, 104, 80]], [.18, .36, .3, .22, -.07, [184, 176, 156]], [-.15, 1.55, .17, .2, .2, [224, 214, 188]], [1.1, .5, .14, .11, -.25, [200, 184, 150]]]
+  // Each: x, y, half width, half height, tilt, tone.
+  const patches = /** @type {[number, number, number, number, number, number[]][]} */ ([[-.62, .72, .24, .19, .12, [152, 104, 80]], [.18, .36, .3, .22, -.07, [184, 176, 156]], [-.15, 1.55, .17, .2, .2, [224, 214, 188]], [1.1, .5, .14, .11, -.25, [200, 184, 150]]])
   const map = paint(width, height, (x, y) => {
     let c = shade([242, 232, 204], .93 + .14 * fbm(x * 1.7, y * 1.7))
     const panel = x / .58 + 20
@@ -203,10 +204,10 @@ export function snow(group, name, at, width, height, turn = 0) {
   // Above the drift: how much has stuck, more than nothing where it is over .5. The wind draws it out
   // sideways, and each board's lower joint holds a ledge of it.
   const stuck = (x, y) => {
-    const high = height * (.9 + .3 * (noise(x * 1.4, 3) - .5) - .1 * x / width)
+    const high = height * (.9 + .55 * (noise(x * 1.7, 3) - .5) - .12 * x / width)
     const side = smooth(0, .7, width / 2 - Math.abs(x) - .35 * noise(y * 3, x > 0 ? 7 : 17))
     const ledge = 1 - ((y / .19) % 1)
-    return (smooth(high + .2, high - .45, y) * .55 + .24 * ledge + 1.1 * (fbm(x * 1.9, y * 13) - .5) + .24) * (.35 + .65 * side)
+    return (smooth(high + .2, high - .45, y) * .55 + .24 * ledge + 1.35 * (fbm(x * 1.9, y * 13) - .5) + .24) * (.35 + .65 * side)
   }
   const inside = (x, y) => y < bank(x) * smooth(0, .5, width / 2 - Math.abs(x)) || stuck(x, y) > .5
   const depth = (x, y) => .016 + .008 * fbm(x * 8, y * 8) + .3 * Math.sqrt(Math.max(0, 1 - y / bank(x))) * smooth(0, .7, width / 2 - Math.abs(x))

@@ -5,7 +5,7 @@
 // only shows one. No lights, no shadows.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { MATCHES, loadSave } from '../shared/campaign.js'
+import { MATCHES, loadSave, letGo, verdict } from '../shared/campaign.js'
 import { alsoWait } from './materials.js'
 import { streetModel } from './wrecks-models.js'
 import { storage } from './launcher-mode.js'
@@ -52,6 +52,41 @@ export function remembered(save, day) {
   // Sunday answers to Saturday's soldiers before it answers to the score.
   if (day === 'Sunday') return 'sun_' + (last?.home > 0 ? 'home' : last?.shot > 0 ? 'shot' : won ? 'held' : 'lost')
   return day.slice(0, 3).toLowerCase() + (won ? '_won' : '_lost')
+}
+
+// The same things as the night's last page names them, before they are seen.
+export const SEEN = Object.freeze({
+  tue_won: 'Our red banner hung across Clock Court.',
+  tue_lost: 'The Company\u2019s flags hung over Clock Court.',
+  wed_won: 'Their lorry, hauled up over the avenue.',
+  wed_lost: 'Our banner, burnt, over the avenue.',
+  thu_won: 'Every lamp Abel has, lit over the Cape.',
+  thu_lost: 'The count of our dead, chalked up over the Cape.',
+  fri_won: 'Their boat\u2019s anchor, hung over the Portico.',
+  fri_lost: 'Their cargo, coming ashore over the Portico.',
+  sat_won: 'Bread for every house, hung over Frostline.',
+  sat_lost: 'The iron door, still shut, over Frostline.',
+  sun_home: 'The coats of the soldiers who went home, under a white flag.',
+  sun_shot: 'Black cloth and candles for the soldiers who were shot.',
+  sun_held: 'The soldiers\u2019 rifles, crossed and hung over the avenue.',
+  sun_lost: 'The army\u2019s colours over the avenue.'
+})
+// After Sunday there is no next night: there is Monday morning (story.js).
+const MORNING = {
+  won: 'The tram running again, and the street out to meet it.',
+  settled: 'The tram running, and three men left standing by.',
+  lost: 'The men walking back to work, heads down.'
+}
+
+/** What night `index` has put in front of the player next, for its last page: [heading, what].
+ *  `save` already holds the night. A lost night can be fought again, so it is said as what will
+ *  happen if the week moves on. */
+export function foretold(save, index) {
+  const won = save.won[index]
+  if (typeof won !== 'boolean') return null
+  const heading = won ? 'Tomorrow, because of tonight' : 'If the week moves on, you will find'
+  if (index < MATCHES.length - 1) return [heading, SEEN[remembered(save, DAYS[index + 1])]]
+  return [won ? 'Monday morning, because of this week' : heading, MORNING[verdict(save.match > index ? save : letGo(save))]]
 }
 
 // ---- paint ------------------------------------------------------------------------------------------

@@ -92,14 +92,14 @@ function mist(shared, random) {
   geometry.instanceCount = count
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, uniforms: shared,
     vertexShader: `${BEAM}
-      uniform float clock, lance; uniform vec3 tint; attribute vec4 centre; varying vec2 uvq; varying vec3 glow; varying float height;
+      uniform float clock, lance, hush; uniform vec3 tint; attribute vec4 centre; varying vec2 uvq; varying vec3 glow; varying float height;
       void main(){
         vec3 c = centre.xyz + vec3(sin(clock*.07+centre.z)*1.5, 0., cos(clock*.05+centre.x)*1.1);
         vec3 world = (modelMatrix*vec4(c,1.)).xyz;
         // Looking straight down the beam every puff would pile into one disc: thin them there.
         float along = abs(dot(normalize(world - cameraPosition), beamDir));
         float on = lampOn(c - vec3(0., ${LENS_Y}, 0.)) * (1. - .85*pow(max(along, 0.), 6.));
-        glow = vec3(1.,.68,.38)*tint*on*.11*(1. - .75*lance);
+        glow = vec3(1.,.68,.38)*tint*on*.11*(1. - .75*lance)*(1. - .8*hush);
         uvq = position.xy;
         vec4 mv = viewMatrix*vec4(world,1.);
         mv.xy += position.xy*centre.w*vec2(1., .55);
@@ -130,7 +130,7 @@ function shaft(shared, random) {
   geometry.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(seat), 4))
   geometry.instanceCount = count
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, uniforms: shared,
-    vertexShader: `uniform vec3 beamDir, tint; uniform float beamHalf, lampPower, clock, lance; attribute vec4 seat; varying vec2 uvq; varying vec3 glow;
+    vertexShader: `uniform vec3 beamDir, tint; uniform float beamHalf, lampPower, clock, lance, hush; attribute vec4 seat; varying vec2 uvq; varying vec3 glow;
       void main(){
         float spreadAt = tan(beamHalf), w = seat.x*spreadAt + .3;
         vec3 side = normalize(cross(beamDir, vec3(0.,1.,0.)));
@@ -143,7 +143,7 @@ function shaft(shared, random) {
         glow = vec3(1.,.68,.38) * lampPower * drift * .038 * min(1., .13/spreadAt + .25) / (1.+seat.x*.022)
           * (1. - .85*pow(max(along, 0.), 8.)) * smoothstep(1.5, 8., -mv.z)
           * smoothstep(3., 16., seat.x) // no ball of glow hugging the lantern
-          * (1. - .85*lance);
+          * (1. - .85*lance) * (1. - .85*hush);
         glow *= tint;
         uvq = position.xy;
         gl_Position = projectionMatrix*mv;
@@ -179,7 +179,7 @@ function beam(shared) {
         end_ = 1. - smoothstep(.985, .999, abs(dot(normalize(view), beamDir)));
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
-    fragmentShader: `uniform float lampPower, clock, beamHalf, lance, reach; uniform vec3 tint; varying float along, across, end_;
+    fragmentShader: `uniform float lampPower, clock, beamHalf, lance, reach, hush; uniform vec3 tint; varying float along, across, end_;
       void main(){
         // On the boat it is a ribbon with a bright thread in it, and it stops at her.
         float edge = mix(exp(-across*across*5.), exp(-across*across*40.)*2.4 + exp(-across*across*5.)*.55, lance) * (1. - abs(across));
@@ -187,7 +187,7 @@ function beam(shared) {
         float fade = exp(-along/55.) * smoothstep(1.3, 4., along) * (1. - smoothstep(75., 96., along));
         float thin = clamp(.14/(beamHalf+.06), .3, 1.);
         fade = mix(fade, smoothstep(1.3, 3., along) * (1. - smoothstep(reach - 3., reach + 1.5, along)), lance);
-        gl_FragColor = vec4(vec3(1.,.7,.38)*tint * edge*drift*fade*thin*end_*lampPower*lampPower*.42*(1. + .7*lance), 1.);
+        gl_FragColor = vec4(vec3(1.,.7,.38)*tint * edge*drift*fade*thin*end_*lampPower*lampPower*.42*(1. + .7*lance)*(1. - .9*hush), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }))
@@ -328,7 +328,7 @@ export function createGreatLamp() {
   // The glass: stacked prisms. Belt rings bulge outward, crown rings are sharp wedges.
   const filled = { value: 0 }
   const shared = { lampPower: { value: 0 }, clock: { value: 0 }, beamDir: { value: new THREE.Vector3(0, 0, -1) }, beamHalf: { value: .07 }, calm: { value: 0 },
-    lance: { value: 0 }, reach: { value: 90 }, tint: { value: new THREE.Color(1, 1, 1) } }
+    lance: { value: 0 }, hush: { value: 0 }, reach: { value: 90 }, tint: { value: new THREE.Color(1, 1, 1) } }
   const prisms = batch()
   const step = HALF * 2 / RINGS
   for (let i = 0; i < RINGS; i++) {

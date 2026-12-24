@@ -3,7 +3,7 @@ import type { Landmark } from './tracking'
 import { FrameClock, type DeliveredFrame } from './camera-timing'
 
 const TARGET_FPS = 24
-const BODY_EVERY = 200 // the body (the hands' window in follow.ts, and leaning) is looked at five times a second
+const BODY_EVERY = 500 // the body (the hands' window in follow.ts, and leaning) is looked at twice a second
 const FRAME_TIMEOUT = 4000
 const INITIALIZATION_TIMEOUT = 60000 // a busy laptop loads the models slowly
 
@@ -114,7 +114,7 @@ export class LocalCamera {
             bodyBusy = false
             worker.postMessage({ people: poses }) // where the player is, for the hands' window
           }
-          else console.warn('Body tracking stopped, no leaning', data.message)
+          else if (data.type === 'error') console.warn('Body tracking stopped, no leaning', data.message)
         }
       }
       // A little under the frame period, so timer jitter does not halve a 30 fps camera.
@@ -160,6 +160,12 @@ export class LocalCamera {
       worker.onmessage = ({ data }: MessageEvent<InferenceMessage>) => {
         if (signal.aborted) return
         if (data.type === 'ready') return ready()
+        if (data.type === 'body') {
+          // the hands' reader has a picture for the body; one at a time, and none if its model never came
+          if (!body || !bodyReady || bodyBusy) return data.image.close()
+          bodyBusy = true
+          return body.postMessage({ image: data.image, time: data.time, campaign: true, body: true } satisfies Capture, [data.image])
+        }
         if (data.type === 'error') {
           console.error('Local inference failed', data.message)
           return fail('Local tracking failed. Restart camera control or play with the keyboard.')
@@ -185,12 +191,13 @@ export class LocalCamera {
           else fail('Tracking stopped responding. Restart camera control.')
         }, answered ? FRAME_TIMEOUT : FRAME_TIMEOUT * 5)
       }
-      const feed = (to: Worker, every: number) => {
+      // One reader of the camera: the hands' worker reads it and hands small pictures back for the body.
+      const feed = () => {
         const copy = track.clone()
         signal.addEventListener('abort', () => copy.stop(), { once: true })
         const { readable } = new Processor!({ track: copy, maxBufferSize: 1 })
-        const message: Feed = { frames: readable, origin: performance.timeOrigin, every }
-        to.postMessage(message, [readable])
+        const message: Feed = { frames: readable, origin: performance.timeOrigin, body: body ? BODY_EVERY : 0 }
+        worker.postMessage(message, [readable])
       }
 
       const timeout = new Promise<never>((_, reject) => {
@@ -248,7 +255,7 @@ export class LocalCamera {
       }, { once: true })
       if (campaign && Processor && !this.options.page) {
         try {
-          feed(worker, 0)
+          feed()
           streaming = true
           watch()
         } catch (error) {
@@ -256,15 +263,6 @@ export class LocalCamera {
         }
       }
       if (!streaming) schedule()
-      else if (body) {
-        // one body feed, once its model is in
-        const start = window.setInterval(() => {
-          if (!bodyReady) return
-          window.clearInterval(start)
-          try { feed(body, BODY_EVERY) } catch (error) { console.warn('No leaning', error) }
-        }, 250)
-        signal.addEventListener('abort', () => window.clearInterval(start), { once: true })
-      }
     } catch (error) {
       if (signal.aborted) throw signal.reason
       this.stop()

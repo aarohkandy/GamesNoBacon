@@ -532,3 +532,50 @@ test('the throw lesson lists somewhere to throw, and a resting hand cannot pass 
   }
   assert.deepEqual([...asked], ['fist', 'release'])
 })
+
+test('a huddled child waits 12 s after the last attacker falls, not 12 s into the fight', () => {
+  routeLegs(PLACES[0])
+  let up = 1
+  const child = { id: 'kid', kind: 'frightened', state: 'walk', x: 0, z: 0, t: 0 }
+  const crew = {
+    spawn() {}, burst() {}, reset() {}, alive: () => up,
+    members: () => [child], update: () => []
+  }
+  const storage = store()
+  writeSave(storage, { ...freshSave(), seenIntro: true })
+  const run = createCampaign({
+    places: PLACES, storage, crew, flash: {}, camera: true,
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }
+  })
+  const step = seconds => { for (let i = 0; i < seconds * 20; i++) run.update(.05, i * 50) }
+  step(20)
+  assert.equal(run.state.phase, 'fight')
+  const stop = run.state.stop
+  up = 0
+  step(11)
+  assert.equal(run.state.phase, 'fight', 'still waiting for the child to be warmed')
+  assert.equal(run.state.stop, stop)
+  step(2)
+  assert.notEqual(run.state.phase, 'fight', 'moves on 12 s after the last attacker')
+})
+
+test('with nobody huddled, the stop moves on once the last attacker is gone', () => {
+  routeLegs(PLACES[0])
+  let up = 1
+  const crew = {
+    spawn() {}, burst() {}, reset() {}, alive: () => up,
+    members: () => [], update: () => []
+  }
+  const storage = store()
+  writeSave(storage, { ...freshSave(), seenIntro: true })
+  const run = createCampaign({
+    places: PLACES, storage, crew, flash: {}, camera: true,
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }
+  })
+  const step = seconds => { for (let i = 0; i < seconds * 20; i++) run.update(.05, i * 50) }
+  step(20)
+  assert.equal(run.state.phase, 'fight')
+  up = 0
+  step(2)
+  assert.notEqual(run.state.phase, 'fight')
+})

@@ -318,13 +318,25 @@ function street(material) {
     shader.fragmentShader = 'uniform vec4 coalAt[6];\nuniform float crewFilm, crewNight;\n' + shader.fragmentShader
       // Little light from everywhere, and what there is has the night's colour: the side away from a flame falls into it.
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n      reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(.45, .55, .8), crewNight);')
-      // A soft top for the brightest channel, hue kept. Then the place's own sky on one edge, so a dark figure stands
-      // off a dark street with no outline.
+      // A soft top on the light that lands on them, not on the colour that comes back: under a strong lamp skin, cloth
+      // and hair stay apart instead of all being pressed to one brightness. Then the place's own sky on one edge, so
+      // a dark figure stands off a dark street with no outline.
       .replace('#include <opaque_fragment>', `
       {
         float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * crewFilm;
-        float knee = mix(.16, .11, ${skin}), top = mix(.42, .3, ${skin});
-        if (peak > knee && ${eye} < .5 && crewNight > .5) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
+        if (${eye} < .5 && crewNight > .5) {
+          float lit = peak / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .08);
+          float knee = mix(.5, .4, ${skin}), top = mix(1.3, 1., ${skin});
+          if (lit > knee) {
+            float kept = (knee + (lit - knee) / (1. + (lit - knee) / (top - knee))) / lit;
+            outgoingLight *= kept;
+            peak *= kept;
+          }
+          // and pale things are never chalk
+          knee = mix(.3, .2, ${skin});
+          top = mix(.55, .38, ${skin});
+          if (peak > knee) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
+        }
         #ifdef USE_FOG
         vec3 rimN = inverseTransformDirection(normal, viewMatrix);
         float rimEdge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
@@ -339,8 +351,15 @@ function street(material) {
           vec3 to = coalAt[i].xyz - vRetroPos;
           float d2 = dot(to, to);
           float facing = clamp(dot(coalN, to * inversesqrt(d2 + 1e-4)) * 1.05 - .05, 0., 1.);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .48, .17) * (coalAt[i].w * facing / (d2 + .05)) * smoothstep(1.3, .6, d2);
+          // near things only: face, chest and fingers. Legs and boots stay in the night.
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .6, .32) * (coalAt[i].w * facing / (d2 + .05)) * smoothstep(.75, .25, d2);
         }
+        // No lamp paints a person orange: what lands on them is never redder than candlelight looks to an eye that
+        // is used to it, so a red scarf, a blue coat and dark hair stay themselves beside any flame.
+        vec3 onThem = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(.004));
+        vec3 soft = mix(onThem, max(onThem, onThem.r * vec3(1., .6, .36)), crewNight);
+        const vec3 LUMA = vec3(.21, .72, .07);
+        reflectedLight.directDiffuse = soft * (dot(onThem, LUMA) / max(dot(soft, LUMA), 1e-5)) * diffuseColor.rgb;
       }`)
   }
   material.customProgramCacheKey = () => key + '|crew'

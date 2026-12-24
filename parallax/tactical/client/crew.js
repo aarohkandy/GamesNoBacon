@@ -327,11 +327,11 @@ export function createCrew(scene, _flash) {
       const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
       const size = m.glow * (small < 1 ? .65 : .9)
       m.coal.scale.set(size, size * flicker * flare, size)
-      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .07 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
-      // A little in front, or the chin hides the face from its own light, and off to one side, so the flame models it:
+      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .09 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
+      // In front and above the hands, so it is the face that catches it, and off to one side, so the flame models it:
       // one cheek warm, the other left to the night.
       const yaw = m.body.group.rotation.y, side = m.id % 2 ? .15 : -.15
-      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * .08 + Math.cos(yaw) * side, m.coal.position.y + .08, m.coal.position.z + Math.cos(yaw) * .08 - Math.sin(yaw) * side, power)
+      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * .2 + Math.cos(yaw) * side, m.coal.position.y + .2, m.coal.position.z + Math.cos(yaw) * .2 - Math.sin(yaw) * side, power)
       if (far < best) { best = far; nearest = m }
     }
     while (lit < coals.length) coals[lit++].w = 0
@@ -632,7 +632,8 @@ export function createCrew(scene, _flash) {
         if (!lamp || m.state === 'stopped') continue
         // Its world position: the lamp hangs in its carrier's own space.
         lamp.getWorldPosition(flame).y -= .2
-        lamps.hold(flame, m.state === 'windup' ? 2.6 + m.t * 2 : 1.4)
+        // (20 cm from their own legs: much brighter and the carrier is what it lights)
+        lamps.hold(flame, m.state === 'windup' ? 2.6 + m.t * 2 : m.state === 'lit' ? .35 : .8)
       }
       glow(dt)
       for (const lamp of lamps.update(dt * lampScale / k)) {

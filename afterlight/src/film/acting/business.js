@@ -1061,8 +1061,7 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     jackTour() {
       const jacks = set?.data?.anchors?.jacks && set.anchor('jacks').p;
       if (!jacks) return;
-      toward(jacks, .5, .62);
-      stoop(jacks);
+      standAt(root.position.clone(), face(jacks)); // she stays where she is: a step put her between Mara and the camera
       const p = v(), way = v(), from = v();
       const spot = out => out.copy(jacks).add(a.set(-.11 + .11 * (since(1.2, .5) + since(2.6, .5)), .06, .04));
       hand('right', target => {

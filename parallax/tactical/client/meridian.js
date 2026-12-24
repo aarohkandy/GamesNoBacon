@@ -679,7 +679,8 @@ export function createHarbour(set) {
     group, houses: across, ship: morrow.group, shipLit: morrow.setWindows, ferry: morrow,
     /** Leave `object` out of the water's mirror: too small there to be worth drawing twice. */
     dry: object => { water.userData.mirror.skip.push(object) },
-    aim(lance, metres, tint) {
+    aim(lance, metres, tint, hush = 0) {
+      great.uniforms.hush.value = hush
       great.uniforms.lance.value = lance
       great.uniforms.reach.value = metres
       great.uniforms.tint.value.copy(tint)

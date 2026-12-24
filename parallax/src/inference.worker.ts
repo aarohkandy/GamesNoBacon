@@ -18,8 +18,8 @@ globalThis.fetch = async (input, init) => {
   return fetchAsset(request, { redirect: 'error' })
 }
 
-function send(message: InferenceMessage) {
-  self.postMessage(message)
+function send(message: InferenceMessage, transfer: Transferable[] = []) {
+  self.postMessage(message, { transfer })
 }
 
 function report(error: unknown) {
@@ -100,6 +100,7 @@ async function initialize() {
   const patch = (role === 'hands' || role === 'hands-gpu') && typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(CROP, CROP) : undefined
   const pen = patch?.getContext('2d')
   let recent: { x: number; y: number; size: number; time: number }[] = []  // in pixels of the whole picture
+  let rest = 0 // pictures to go before the next second look: it costs a whole second model
   function lookAgain(image: ImageBitmap, time: number, landmarks: Landmark[][], world: Landmark[][], box: Box) {
     const { width: w, height: h } = image
     const spot = (hand: Landmark[]) => ({
@@ -113,7 +114,9 @@ async function initialize() {
     const lately = recent.filter(r => time - r.time <= LATELY).map(r => ({ x: (r.x - box.x) * k, y: (r.y - box.y) * k, size: r.size * k, time: r.time }))
       .filter(r => !seen.some(s => near(s, r, .15)))
     const lost = lately.filter(r => !seen.some(s => near(s, r, .12))).sort((a, b) => b.time - a.time)[0]
-    if (lost && landmarks.length < 2 && pen && patch) {
+    if (rest) rest--
+    else if (lost && landmarks.length < 2 && pen && patch) {
+      rest = 2
       const side = Math.min(h, Math.max(.3 * w, lost.size * 4.5))
       const x0 = Math.max(0, Math.min(w - side, lost.x - side / 2)), y0 = Math.max(0, Math.min(h - side, lost.y - side / 2))
       pen.drawImage(image, x0, y0, side, side, 0, 0, CROP, CROP)
@@ -195,9 +198,9 @@ async function initialize() {
 
   let inputWidth = role === 'body' ? 320 : 480
   // The camera read here, newest frame only: what arrives while a model runs replaces the one before.
-  async function pull({ frames, origin, every }: Feed) {
+  async function pull({ frames, origin, body }: Feed) {
     const reader = frames.getReader()
-    let last = 0
+    let last = 0, asked = -Infinity
     for (;;) {
       const { value: frame, done } = await reader.read()
       if (done) return
@@ -207,13 +210,17 @@ async function initialize() {
       let view: View | undefined
       try {
         const { displayWidth: width, displayHeight: height } = frame
+        if (body && time - asked >= body) {
+          asked = time
+          const small = await createImageBitmap(frame, { resizeWidth: 320, resizeHeight: Math.round(height * 320 / width), resizeQuality: 'low' })
+          send({ type: 'body', image: small, time }, [small])
+        }
         if (follow) image = await cut(frame, view = look(width, height, time))
         else image = await createImageBitmap(frame, width > inputWidth ? { resizeWidth: inputWidth, resizeHeight: Math.round(height * inputWidth / width), resizeQuality: 'low' } : {})
       } finally {
         frame.close()
       }
-      run(image, time, true, role === 'body', view)
-      if (every) await new Promise(wait => setTimeout(wait, every))
+      run(image, time, true, false, view)
     }
   }
 
@@ -232,22 +239,34 @@ async function initialize() {
     if (view.box.w === image.width && view.box.h === image.height && image.width <= inputWidth) return run(image, time, campaign, body, view)
     cut(image, view).then(window => run(window, time, campaign, body, view), report).finally(() => image.close())
   }
-  if (role === 'hands' || role === 'hands-gpu') {
-    await load({ delegate: tracker, numHands: 1 }).catch(error => console.warn('One-hand tracking unavailable', error))
-    close = await makeHands(tracker, 1, 'IMAGE').catch(error => { console.warn('No second look for lost hands', error); return undefined })
-  }
-  // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
+  // Run each model once as it comes in, so the first real picture is not the one that waits for it to compile.
   // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
+  const blank = new OffscreenCanvas(480, 360) // the size real pictures come in
+  blank.getContext('2d')
   try {
-    const blank = new OffscreenCanvas(480, 360) // the size real pictures come in
-    blank.getContext('2d')
-    for (const task of loaded.values()) task.detectForVideo(blank, 0)
-    close?.detect(blank)
+    hands?.detectForVideo(blank, 0)
     net?.detect(grey)
   } catch (error) {
     console.warn('Hand warm-up skipped', error)
   }
   send({ type: 'ready' })
+  // The two helpers come in behind: play does not wait for them.
+  if (role === 'hands' || role === 'hands-gpu') {
+    try {
+      const one = await makeHands(tracker, 1)
+      one.detectForVideo(blank, 0)
+      loaded.set(tracker + 1, one)
+    } catch (error) {
+      console.warn('One-hand tracking unavailable', error)
+    }
+    try {
+      const again = await makeHands(tracker, 1, 'IMAGE')
+      again.detect(blank)
+      close = again
+    } catch (error) {
+      console.warn('No second look for lost hands', error)
+    }
+  }
 }
 
 initialize().catch(report)

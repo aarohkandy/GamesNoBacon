@@ -287,6 +287,9 @@ function createHomeward(harbour) {
     update(dt, k, look) {
       ship.updateWorldMatrix(true, false)
       people.forEach(({ person, pose, ashore, path }, i) => {
+        // Not drawn while she is only a light: they could not be seen, and the player waits at the lamp with her out there.
+        person.group.visible = k > 3
+        if (person.lamp) person.lamp.visible = k > 3
         // Arms up as she comes in: lamps held high, empty hands waving.
         const up = ease((k - 7.5 - i * .25) / 1.5)
         const walk = path ? along(path, 1.35, k - 13.6 - i * 1.2) : null
@@ -771,7 +774,7 @@ export function createEnding(stage, { save, say }) {
       const spreadOut = wide ? lerp(.95, .05, on) * ease(coming / 1.2) : 0
       tint.setRGB(1, 1, 1).lerp(wide ? white : warm, choice ? ease(coming / 2) : open)
       // The beam brings her in and then leaves the picture to her.
-      harbour.aim(on * (1 - docked), Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
+      harbour.aim(on, Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint, docked)
       // Waiting, it breathes toward you, and its rings fill and empty.
       harbour.lamp(level + hint * (.05 + .04 * Math.sin(t * 2.2)), spreadOut, at * on)
       harbour.fill(phase === 'join' ? Math.max(held / FULL, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)

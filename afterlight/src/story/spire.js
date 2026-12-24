@@ -45,11 +45,11 @@ export const spire = [
     writing: ['THREE JACKS: RED KITCHENS, GREEN CALLS, BLACK GATES', 'ORDER under her wrist: the witness line is empty', 'CLOCK: 1:33',
       'WITH THE PINK RECEIPT ONLY: posted notice headed LIGHT THIEVES, three family names'],
     stage: [
-      '0 | medium:voss | voss: strike-names-off-the-order, tired, >order ; mara: cover-mouth, warm, >voss | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
+      '0 | medium:voss | voss: strike-names-off-the-wall-list, tired, >order ; mara: cover-mouth, warm, >voss | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
       '1 | insert:jacks | voss: touch-each-jack, worry, >jacks ; mara: hold-coat-closed, worry, >jacks',
       '1 | two:voss:mara',
       '2 | medium:mara | mara: hold-coat-closed, nervous, >clock ; voss: hands-behind, tired, >mara',
-      '3 | two:voss:mara | voss: rest-wrist-on-order, tired, >mara ; mara: reach-and-stop-at-jacks, fear, >jacks | three wires: three things',
+      '3 | two:voss:mara | voss: drop-flat-hand, tired, >mara ; mara: reach-and-stop-at-jacks, fear, >jacks | three wires: three things',
     ],
   }),
 
@@ -523,7 +523,7 @@ export const spire = [
     stage: [
       'open | insert:arcade | people climb the stalls; then the shutters are gone',
       '0 | two:trader:mara | trader: hold-list-in-blue-apron, grief, >mara ; mara: cover-mouth, grief, >trader',
-      '1 | insert:list | trader: cross-two-names, grief, >list ; mara: hand-on-shoulder, grief, >trader',
+      '1 | insert:list | trader: cross-two-names-on-the-wall-list, grief, >list ; mara: hand-on-shoulder, grief, >trader',
       '1 | two:trader:mara',
       '2 | two:trader:mara | trader: offer-the-list, warm, >mara ; mara: take-envelope, grief, >trader',
       '3 | wide:pans | mara: walk-toward-houses, grief, >houses ; trader: sit-down-on-crate, tired, >mara',
