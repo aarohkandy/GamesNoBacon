@@ -215,8 +215,8 @@ export function litPlaces() {
   iron.finish(group, 'Cape Solis / door joinery', false)
   // level: 0 by day, 1 in a night row. Colours only, so nothing is compiled.
   const level = value => {
-    inside.color.setScalar(.06 + value * 1.05)
-    floor.color.setRGB(value * .82, value * .54, value * .28)
+    inside.color.setScalar(.06 + value * .12)   // dim: behind a guard it is dark
+    floor.color.setRGB(value * .25, value * .16, value * .08)
     stone.color.setRGB(value * .84, value * .62, value * .4)
   }
   level(0)

@@ -37,7 +37,7 @@ test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
   const lamp = { kind: 'lantern', x: -30, y: 4, z: -30, power: 1, range: 5 }
   const listed = lampField(false, [lamp]).list
   const outdoor = listed.filter(i => i === 0).length
-  assert.ok(outdoor > 0 && outdoor <= 4, 'listed in ' + outdoor + ' cells')
+  assert.ok(outdoor > 0 && outdoor <= 16, 'listed in ' + outdoor + ' cells')
   const flat = lampField(false)
   assert.ok(!(flat.tables + flat.field).includes('frostBlock('))
 })

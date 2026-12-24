@@ -17,7 +17,8 @@
 .inspect-copy p,.ring-instruction p {margin:8px auto;max-width:56ch;text-wrap:balance;color:#ecedeb;font:500 clamp(15px,1.12vw,20px)/1.44 var(--sans)}
 .inspection-actions {display:flex;align-items:center;justify-content:center;gap:28px;margin-top:15px}
 .inspect-copy button,.ring-instruction button {pointer-events:auto}
-.bell-action::before {background:linear-gradient(0deg,#010809fa,#01090cb5 19%,transparent 43%)}
+.bell-action::before {background:linear-gradient(0deg,#010809b0,#01090c66 19%,transparent 43%)}
+.bell-action {text-shadow:0 1px 3px #000,0 0 14px #000}
 .rope {position:absolute;top:62%;left:48.5%;width:clamp(136px,15vw,290px);height:38%;transform:translate(-50%,-50%);display:grid;place-items:center;cursor:grab;touch-action:none}
 .grip {width:64px;background:conic-gradient(#ffcb82 calc(1turn * var(--pull)),#041217b0 0);transform:translateY(calc(12.5vh * var(--pull)));color:white}
 .grip .glyph {width:32px;height:32px;filter:drop-shadow(0 1px 4px black)}

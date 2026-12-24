@@ -1,5 +1,5 @@
 // Turbine, stop 3: wind her by hand, on the beat: your light at the blade, once each time it comes round. Snuffers
-// come for the lanterns, then from both sides at once; whoever reaches one puts it out for good. Sixteen beats and
+// come for the lanterns, then from both sides at once; whoever reaches one puts it out for good. Eleven beats and
 // your hands go down and she runs by herself.
 import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
@@ -8,11 +8,11 @@ import { startFinale } from '../places-art/finale.js'
 
 export const at = { place: 'turbine', stop: 2, deed: false }
 
-const BEATS = 16, SNUFF_AT = [4, 9, 12, 12], LAMPS = [5, 11, 16]
+const BEATS = 11, SNUFF_AT = [3, 8, 8], LAMPS = [5, 11]
 // SETTLE: how long a blade takes to come round; light sent at it before then does nothing
 const HARD = 76, IDLE = 5, SLIP = 2.5, LISTEN = 9, SETTLE = 1.4
-// ahead of the stop: the three lanterns she lights, Marek at the brake, and where the snuffers come from
-const LANTERNS = [[-28.7, -17], [-25, -18.4], [-27, -16]], MAREK = { x: -23.3, z: -17.4 }
+// ahead of the stop: the two lanterns she lights, Marek at the brake, and where the snuffers come from
+const LANTERNS = [[-28.7, -17], [-27, -16]], MAREK = { x: -23.3, z: -17.4 }
 const FROM = [{ x: -29.4, z: -19.2 }, { x: -30.4, z: -17.6 }]
 // The first one stands 5 m off against the lit hull, turned to you, this long before he goes for his lantern
 // (about as far from it as the others start, so he is never early).
@@ -44,7 +44,7 @@ export function create(ctx) {
   const standing = () => coming()[0]?.m || null
   function snuff() {
     const n = came++, from = n ? FROM[n % 2] : FIRST
-    foes.push({ id: ctx.spawn('snuffer', from.x, from.z, n ? { now: true } : { now: true, stand: 0 }), lantern: n % 2 ? 2 : 0, goes: n ? 0 : t + FACE })
+    foes.push({ id: ctx.spawn('snuffer', from.x, from.z, n ? { now: true } : { now: true, stand: 0 }), lantern: n % 2, goes: n ? 0 : t + FACE })
   }
   const clang = () => ctx.sound?.crew?.([{ type: 'sound', name: 'ring', x: -27, z: -17 }])
 
@@ -56,7 +56,7 @@ export function create(ctx) {
     ctx.sound?.ting?.(beats / BEATS)
     clang()
     if (beats === 5) ctx.sound?.wake?.()
-    if (beats === 7) ctx.say(LINES.t3)
+    if (beats === 6) ctx.say(LINES.t3)
     while (came < SNUFF_AT.length && beats >= SNUFF_AT[came]) snuff()
     if (beats >= BEATS) {
       done = 0

@@ -373,7 +373,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const mark = element('div', '')
   mark.id = 'mark'
   mark.hidden = true
-  byId('story').append(scoreNote, mark)
+  byId('story').append(mark)
+  // Over the subtitle, in the same stack: where the eye already is, and never on top of a line.
+  byId('captions').prepend(scoreNote)
   // The choice (campaign.js `choice`): the question, and a card over each thing that answers it.
   const choiceBox = element('div', ''), choiceAsk = element('p', '')
   const choiceSigns = [0, 1].map(() => { const card = element('div', ''); card.append(element('b', ''), element('span', ''), element('em', '')); return card })
@@ -406,14 +408,18 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       card.style.top = 50 - 50 * Math.tan(sign.pitch) / Math.cos(sign.yaw) / half + '%'
     })
   }
-  let noteTimer, shownLine = '', waitingNote = ''
-  // It never talks over anybody: it comes up at the edge once the speaker has finished.
-  function note(text) {
-    if (subtitle || lines.length) { waitingNote = text; return }
+  let noteLeft = 0, shownLine = ''
+  // It comes with its window, above whatever is being said. `pane`: no window is in view, so it draws one.
+  // An empty text takes it down: a reward never follows you into another place.
+  function note(text, pane = false) {
     scoreNote.textContent = text
-    scoreNote.hidden = false
-    clearTimeout(noteTimer)
-    noteTimer = setTimeout(() => { scoreNote.hidden = true }, 4500)
+    scoreNote.hidden = !text
+    if (pane) {
+      const window = element('i', '')
+      window.append(element('b', ''))
+      scoreNote.prepend(window)
+    }
+    noteLeft = text ? 5 : 0
   }
   // The one line at the top: what to do, with its drawn hand or mouse (hand-help.js), or where you are going.
   // `camera` = hands are in charge now; a camera night with the mouse picked up reads the mouse's words.
@@ -437,8 +443,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const talking = () => !!subtitle || lines.length > 0
   function storyStart() {
     for (const id of ['settings', 'guide']) dialog(id).close()
-    scoreNote.hidden = true
-    waitingNote = ''
+    note('')
     instruct()
     lines.length = 0
     subtitle = null
@@ -469,7 +474,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       show('subtitle', settings.subtitles)
       spoken = subtitle
     }
-    if (waitingNote && !subtitle && !lines.length) note(waitingNote), waitingNote = ''
+    if (noteLeft > 0 && (noteLeft -= dt) <= 0) scoreNote.hidden = true
     byId('story-dim').style.opacity = String(dim)
     setText('story-card', card)
     show('hands-lost', waiting)

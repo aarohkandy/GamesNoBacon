@@ -1,9 +1,7 @@
 import * as THREE from 'three'
-import { District } from './scenery-mesh.js'
 import { massif, massifMaterial } from './ridge-peaks.js'
 import { village } from './ridge-village.js'
 
-const tau = Math.PI * 2
 function smooth(a, b, t) {
   const x = Math.min(1, Math.max(0, (t - a) / (b - a)))
   return x * x * (3 - 2 * x)
@@ -65,34 +63,6 @@ function groundMesh(scene, random, quality, material) {
   scene.add(pad)
 }
 
-function boulders(scene, random, contact, stone) {
-  const mesh = new District()
-  // Rock outcrops run into the slope; the shader lays snow on whatever faces up.
-  for (let i = 0; i < 59; ++i) {
-    const angle = random() * tau
-    const r = (40.2 + random() * 19) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)))
-    const x = r * Math.cos(angle), z = r * Math.sin(angle)
-    const h = .7 + random() * 2.6
-    const y = Math.min(ground(x, z), ground(x - h, z), ground(x + h, z), ground(x, z - h), ground(x, z + h))
-    // Nothing stands between the lookout and the village.
-    if (x < -37 && Math.abs(z - 8) < 34) continue
-    contact(x, z, 1.55 * h, h, .82)
-    mesh.stone(x, y - h * .42, z, h * 1.7, h * 1.19, h * 1.07, 0x72808a, random() - .5, 1)
-  }
-  const rocks = mesh.finish(scene, 'Weathered granite')
-  const positions = rocks.geometry.attributes.position
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i)
-    positions.setY(i, y + .16 * Math.sin(z * 3.2 + x * 2.4) + .093 * Math.sin(x * 5.9))
-    // Broken outlines, not ovals. Shared corners move together, so the faces stay closed.
-    positions.setX(i, x + .27 * Math.sin(y * 4.1 + z * 2.7))
-    positions.setZ(i, z + .27 * Math.sin(x * 3.3 + y * 5.2))
-  }
-  rocks.geometry.setAttribute('layer', new THREE.Float32BufferAttribute(new Float32Array(positions.count), 1))
-  rocks.material.dispose()
-  rocks.material = stone
-}
-
 // Bake soft grounding and directionally stretched shadows on the distant
 // snow. This avoids a second shadow map for the valley beyond the arena.
 function shadeField(stone) {
@@ -130,6 +100,5 @@ export function buildTerrain(scene, quality, random, stone) {
   scene.add(peaks)
   groundMesh(scene, random, quality, stone)
   village(scene, ground, random, contact, stone.uniforms, quality === 'low')
-  boulders(scene, random, contact, stone)
   return contact
 }

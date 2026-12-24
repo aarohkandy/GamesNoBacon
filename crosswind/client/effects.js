@@ -117,7 +117,8 @@ function createBatch(root) {
             float row = floor(p.y * 11. + k), side = step(0., p.x);
             float h = hash(vec2(row, k + side * 3.1)), tone = hash(vec2(row + 9., k + side));
             float across = abs(p.y) / .44;
-            float reach = (.2 + .75 * h * h) * (1. - .55 * across * across);
+            float tip = 1.25 - 1.1 * abs(fract(p.y * 11. + k) - .5);    // each splinter ends in a point
+            float reach = (.2 + .75 * h * h) * (1. - .55 * across * across) * tip;
             float torn = (1. - smoothstep(reach - .18, reach + aa, abs(p.x))) * (1. - smoothstep(.85, 1.1, across));
             float streak = noise(vec2(p.x * 4. + k, p.y * 34.));
             float crack = step(tone, .3);

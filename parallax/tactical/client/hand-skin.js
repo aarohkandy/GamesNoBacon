@@ -7,6 +7,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 /** Shared by both hands: the light inside each fist (glowAt/glowK) and the ember held between them. View space. */
 export const createGlow = () => ({
   glowAt: { value: [V(), V()] }, glowK: { value: [0, 0] },
+  // the hand that has just thrown: all of it lit from inside, not only what lies round the fist
+  warmK: { value: [0, 0] },
   emberAt: { value: V(0, -.2, -.45) }, emberK: { value: 0 },
 })
 
@@ -19,6 +21,7 @@ export function skin(material, glow) {
     Object.assign(shader.uniforms, glow)
     shader.fragmentShader = `uniform vec3 glowAt[2];
       uniform float glowK[2];
+      uniform float warmK[2];
       uniform vec3 emberAt;
       uniform float emberK;
       float handHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -62,6 +65,13 @@ export function skin(material, glow) {
           float core = smoothstep(.028, .006, d) * (1. - .8 * bone) * mix(.5, 1., thin);
           totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(.62, .38, .14);
           held = max(held, glowK[i] * exp(-d * d / .007));
+          // Just thrown from: the whole hand holds the light, deep red in the meat, brighter red where it is thin
+          // (between the fingers, their edges and tips), a warm heart in the palm.
+          float all = warmK[i] * grain * exp(-d * d * 90.);
+          vec3 blood = mix(vec3(.55, .045, .01), vec3(1., .2, .035), smoothstep(.45, .9, thin));
+          totalEmissiveRadiance += all * (1. - .55 * bone) * blood * (.07 + .5 * thin * thin * thin + .12 * edge * edge);
+          totalEmissiveRadiance += warmK[i] * grain * exp(-d * d * 700.) * (1. - .6 * bone) * vec3(.55, .2, .05);
+          held = max(held, warmK[i] * exp(-d * d * 90.));
         }
         // The ember in front of the palms: where its light falls behind a finger, the finger burns red from
         // inside; where it only grazes, the edge of the flesh catches it.
@@ -80,7 +90,7 @@ export function skin(material, glow) {
         diffuseColor.rgb *= 1. - .3 * min(1., held);
       }`)
   }
-  material.customProgramCacheKey = () => 'bare-hand-2'
+  material.customProgramCacheKey = () => 'bare-hand-3'
 }
 
 /** The baked sleeves stop half way down the forearm. A coat reaches the wrist: draw the cloth down to it, a

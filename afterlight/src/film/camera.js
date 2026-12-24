@@ -6,6 +6,7 @@ import { actionLost, coverage, frameShot, inFrame, MOST, nearCover, overFace, th
 import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
+import { closesFor, closeShot, ROOMS, SECS } from './closes.js';
 import { makeProp } from './props.js';
 import { faceLight } from './facelight.js';
 import { beatsFor } from './acting/direct.js';
@@ -335,7 +336,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     };
     const busy = actor => shot.kind === 'insert' && shot.subject && actor.hand(new T.Vector3()).distanceTo(shot.subject) < .4;
     const out = there.filter(([who, actor]) => {
-      if (who === speaker) return false;
+      if (who === speaker || shot.cover && shot.keep?.includes(who)) return false;
       if (close) return !shot.keep?.includes(who) && !inside(actor.head(new T.Vector3()), .98, .98);
       return !busy(actor) && headless(actor);
     });
@@ -356,7 +357,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (set.name === 'deck' && next.pos) keepSil(set, next);
     if (next.kind === 'choose' && !next.look) next.kind = 'profile';
     // a spoken line: the set's silent people step away from the lens, and the focus is on the face, and stays on it
-    if (next.said) {
+    if (next.said && !(next.cover && next.kind === 'insert')) {
       const who = set.actors[next.speaker]?.root.visible ? set.actors[next.speaker]
         : Object.values(set.actors).find(actor => actor.root.visible && !next.hide?.includes(actor.name));
       const cam = next.move ? ends(next.move)[1] : next;
@@ -501,6 +502,10 @@ export function createCamera({camera, lens, canvas, fit}) {
     return !speaking || !/^(insert|low)$/.test(shot.kind);
   }
 
+  // the line whose pictures are up (closes.js), the room already set, and the framing last shown
+  let cover = null, roomIn = '', lastFraming = '';
+  const whose = entry => entry.split(':')[0] === 'hands' ? entry : entry.split(':')[0];
+
   /**
    * Picks and cuts to the picture for a line. api.shotKey remembers it.
    * beat: one of the script's shots (shots.js planShots), or nothing.
@@ -588,6 +593,41 @@ export function createCamera({camera, lens, canvas, fit}) {
       return;
     }
     if (last) { const next = stageEnding(loaded, row, cast); done(next, 'ending'); cut(loaded, next); return; }
+    // the talk rooms: this line's own pictures, one after another (closes.js)
+    const list = !spec.choosing && !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && ROOMS.test(loaded.name)
+      && closesFor(node.id + ':' + spec.line);
+    if (loaded.name !== roomIn) roomIn = '';
+    const was = cover;
+    cover = null;
+    if (list) {
+      const key = node.id + ':' + spec.line;
+      const state = was?.key === key && was.set === loaded ? was : {key, set:loaded, i:0, t:0, list:[...list]};
+      if (state !== was) {
+        // never the framing that is already up: begin on the next one
+        if (lastFraming && state.list.length > 1 && whose(state.list[0]) === whose(lastFraming)) state.list.unshift(...state.list.splice(1, 1));
+        // the two of them once, as the room is first seen
+        if (loaded.name !== 'vault' && roomIn !== loaded.name) state.list.unshift('two');
+      }
+      state.put = () => {
+        for (const id of cast) if (loaded.actors[id]) loaded.actors[id].root.visible = true;
+        const entry = state.list[state.i];
+        const hand = entry.startsWith('move:') && moveFor(entry.slice(5), 'open');
+        const next = hand ? Object.assign(stageMove(loaded, hand), {kind:'wide', on:'', hide:hand.hide}) : closeShot(loaded, entry, frame);
+        if (!next) return false;
+        done(next);
+        next.cover = true;
+        next.speaker = next.kind === 'cu' ? next.on : next.kind === 'two' ? speaker : '';
+        if (hand) cut(loaded, next);
+        else show(loaded, next);
+        // a thing or a hand must not sit in the dark
+        if (next.kind === 'insert') loaded.key.intensity *= 6;
+        lastFraming = entry;
+        lastBig = '';
+        roomIn = loaded.name;
+        return true;
+      };
+      for (; state.i < state.list.length; state.i++) if (state.put()) { cover = state; return; }
+    }
     // a set with its own pictures of what a caller says (sets/bay.js): it knows where everything is
     const own = loaded.data.view?.(beat);
     if (own) {
@@ -740,10 +780,16 @@ export function createCamera({camera, lens, canvas, fit}) {
 
   return {
     get shot() { return shot; },
-    reset() { shot = null; relief = null; lastBig = ''; },
+    reset() { shot = null; relief = null; lastBig = ''; cover = null; roomIn = lastFraming = ''; },
     /** time passes; a face or a hand that moves takes the frame a little way with it */
-    advance(dt) {
+    advance(dt, busy = false) {
       shotTime += dt;
+      // the line's next picture, never under a hand at work
+      if (cover && !busy && cover.i < cover.list.length - 1 && (cover.t += dt) >= (cover.list[cover.i] === 'two' ? 2.2 : SECS)) {
+        cover.t = 0;
+        while (++cover.i < cover.list.length && !cover.put());
+        cover.i = Math.min(cover.i, cover.list.length - 1);
+      }
       if (relief && shotTime >= CLOSE_SECS) { const go = relief; relief = null; go(); }
       shot?.sharp?.head(shot.focusOn);
       if (!shot?.origin || shot.move) return;

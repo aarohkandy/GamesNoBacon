@@ -121,12 +121,11 @@ function panesOf(mesh) {
   return list
 }
 
-/** Up to `count` windows in sight of `eye` around heading `yaw`, lit warm, most central first. Returns [{position, mesh}]. */
-export function lightWindows(stage, eye, yaw, count = 1, spread = .5) {
+// Panes above head height that `eye` can see within `spread` of heading `yaw`, each with the face turned our way.
+function panesSeen(stage, eye, yaw, spread) {
   let glass = null
   stage.traverse(node => { if (node.name === 'Rain District / glass') glass = node })
   if (!glass) return []
-  room ||= new THREE.MeshBasicMaterial({ map: roomTexture(), color: new THREE.Color(1.7, 1.5, 1.2) })
   const found = []
   for (const pane of panesOf(glass)) {
     const dx = pane.at.x - eye.x, dz = pane.at.z - eye.z, far = Math.hypot(dx, dz)
@@ -138,20 +137,75 @@ export function lightWindows(stage, eye, yaw, count = 1, spread = .5) {
     const normal = new THREE.Vector3(pane.thin === 'x' ? side : 0, 0, pane.thin === 'z' ? side : 0)
     const front = pane.at.clone().addScaledVector(normal, .35)
     if (!visible(eye.x, eye.z, front.x, front.z, eye.y, front.y)) continue
-    found.push({ pane, normal, score: off + Math.abs(up - .2) + far * .012 })
+    found.push({ pane, normal, off, up, far })
   }
+  return found
+}
+
+function hang(stage, pane, normal, material) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pane.wide * .96, pane.tall * .96), material)
+  mesh.name = 'earned window'
+  mesh.position.copy(pane.at).addScaledVector(normal, .03)
+  mesh.lookAt(mesh.position.clone().add(normal))
+  stage.add(mesh)
+  return { position: mesh.position, mesh }
+}
+
+/** Up to `count` windows in sight of `eye` around heading `yaw`, lit warm, most central first. Returns [{position, mesh}]. */
+export function lightWindows(stage, eye, yaw, count = 1, spread = .5) {
+  room ||= new THREE.MeshBasicMaterial({ map: roomTexture(), color: new THREE.Color(1.7, 1.5, 1.2) })
+  const score = c => c.off + Math.abs(c.up - .2) + c.far * .012
   const out = []
-  for (const { pane, normal } of found.sort((a, b) => a.score - b.score)) {
+  for (const { pane, normal } of panesSeen(stage, eye, yaw, spread).sort((a, b) => score(a) - score(b))) {
     if (out.length >= count) break
     if (out.some(o => o.position.distanceTo(pane.at) < 1.2)) continue
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pane.wide * .96, pane.tall * .96), room)
-    mesh.name = 'earned window'
-    mesh.position.copy(pane.at).addScaledVector(normal, .03)
-    mesh.lookAt(mesh.position.clone().add(normal))
-    stage.add(mesh)
-    out.push({ position: mesh.position, mesh })
+    out.push(hang(stage, pane, normal, room))
   }
   return out
+}
+
+// The room behind the window you have just earned, `t` seconds after its lamp: the curtains draw back, somebody
+// comes to the glass and waves. Metres; row 0 is the sill. The real frame crosses the middle, so they stand beside it.
+function drawHome(data, w, h, wide, tall, side, t) {
+  const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
+  const open = .04 + .8 * ease((t - .5) / 1.3), k = Math.min(1, tall / 1.2)
+  const at = side * (wide * .5 + .25 - (wide * .5 + .02) * ease((t - 1.2) / 1.5))
+  const head = tall * .47, neck = head - .1 * k
+  const up = ease((t - 2.8) / .5), hx = at + side * (.2 + .07 * Math.sin(t * 7) * up) * k, hy = neck - .25 * k + .55 * k * up
+  const sx = at + side * .12 * k, sy = neck - .08 * k
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = ((x + .5) / w - .5) * wide, Y = (y + .5) / h * tall
+    let r = Math.max(.45, 1 - Math.hypot(X / wide, (Y / tall - .66) * .9)), g = r * .68, b = r * .34
+    const along = Math.max(0, Math.min(1, ((X - sx) * (hx - sx) + (Y - sy) * (hy - sy)) / ((hx - sx) ** 2 + (hy - sy) ** 2 || 1)))
+    if (Math.hypot(X - at, (Y - head) * .85) < .11 * k || Y < neck && Math.hypot((X - at) / (.21 * k), (Y - neck + .3 * k) / (.3 * k)) < 1 ||
+      Y < neck - .28 * k && Math.abs(X - at) < .2 * k || up && Math.hypot(X - sx - (hx - sx) * along, Y - sy - (hy - sy) * along) < .045 * k) r = g = b = .015
+    if (Math.abs(X) > open * wide * .5) {
+      const fold = .7 + .3 * Math.sin(X * 48)
+      r = .22 * fold, g = .07 * fold, b = .045 * fold
+    }
+    const i = (y * w + x) * 4
+    data[i] = 255 * r; data[i + 1] = 255 * g; data[i + 2] = 255 * b; data[i + 3] = 255
+  }
+}
+
+/** The one window a deed has earned: dark until now, near the middle of this view, with somebody behind it.
+ *  Returns {position, mesh, play(t)}, or null where no dark window is in front of you. */
+export function wakeWindow(stage, eye, yaw, pitch = 0) {
+  const taken = stage.children.filter(o => o.name === 'earned window')
+  const score = c => c.off + c.far * .025 + Math.abs(c.up - pitch - .22) * .5 - (c.pane.tall - 1) * .3
+  const best = panesSeen(stage, eye, yaw, .65)
+    .filter(c => c.pane.tall > .75 && c.far < 30 && c.up - pitch > -.1 && c.up - pitch < .55 && !taken.some(o => o.position.distanceTo(c.pane.at) < 1.2))
+    .sort((a, b) => score(a) - score(b))[0]
+  if (!best) return null
+  const w = 48, h = 64, data = new Uint8Array(w * h * 4), side = best.pane.at.x + best.pane.at.z > eye.x + eye.z ? 1 : -1
+  const draw = t => drawHome(data, w, h, best.pane.wide, best.pane.tall, side, t)
+  draw(0)
+  const map = new THREE.DataTexture(data, w, h)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const made = hang(stage, best.pane, best.normal, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.7, 1.5, 1.2) }))
+  return { ...made, play(t) { draw(t); map.needsUpdate = true } }
 }
 
 /** How many windows the night has earned: one per flag, three per place. */

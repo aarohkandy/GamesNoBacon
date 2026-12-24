@@ -6,7 +6,7 @@
 
 /* Her hands on the rope fill the frame (bell-rope.js); the market falls back, soft and dark. */
 .bell-hands {position:absolute;left:0;top:var(--bar);width:100%;height:calc(100% - var(--bar) * 2);z-index:-1;pointer-events:none}
-#game[data-view=bell] canvas.film {filter:blur(7px) brightness(.42) saturate(.85)}
+#game[data-view=bell] canvas.film {filter:blur(7px) brightness(.75) saturate(.85)}
 
 /* The night bag: the boat round it goes soft and falls off into the dark. */
 .satchel::after {content:"";position:absolute;inset:var(--bar) 0;z-index:-1;pointer-events:none;
@@ -37,11 +37,11 @@
 .at-tuned .at-knob {box-shadow:13px 15px 24px #000d,0 0 22px #ffb05c80,inset 0 0 4px #ffe7b8}
 
 /* The switchboard: one lamp up to the left, everything else dropping away from it. */
-#game[data-view=stations] canvas.film {filter:blur(6px) brightness(.4) saturate(.8)}
+#game[data-view=stations] canvas.film {filter:blur(6px) brightness(.8) saturate(.8)}
 .as-root {
   background:
     radial-gradient(ellipse 42% 52% at 10% 8%,#ffa95a24,transparent 70%),
-    radial-gradient(ellipse 96% 100% at 22% 26%,#02060700 22%,#010304f2 82%);
+    radial-gradient(ellipse 96% 100% at 22% 26%,#02060700 22%,#01030499 82%);
 }
 .as-panel {
   background:

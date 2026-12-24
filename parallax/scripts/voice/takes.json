@@ -55,20 +55,6 @@
   "peak": 0.593,
   "similarity": 0.925
  },
- "04b692dc": {
-  "who": "Neri",
-  "text": "Three I can cross off. Thank you.",
-  "seconds": 2.48,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "3. I can cross off. Thank you.",
-  "wer": 0,
-  "letters": 0.87,
-  "mos": 4.401,
-  "pitch_hz": 180,
-  "peak": 0.754,
-  "similarity": 0.89
- },
  "0a604316": {
   "who": "Mum",
   "text": "Oh, love. Your hands are freezing.",
@@ -278,6 +264,20 @@
   "pitch_hz": 289,
   "peak": 0.506,
   "similarity": null
+ },
+ "20d5fab0": {
+  "who": "Neri",
+  "text": "Ada. These two we never found.",
+  "seconds": 2.65,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Ada, these two we never found.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.138,
+  "pitch_hz": 193,
+  "peak": 0.468,
+  "similarity": 0.904
  },
  "25f44e99": {
   "who": "Stoker",
@@ -1245,6 +1245,20 @@
   "peak": 0.628,
   "similarity": 0.932
  },
+ "9a80591a": {
+  "who": "Neri",
+  "text": "Two I can cross off. Thank you.",
+  "seconds": 2.4,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "Two I can cross off. Thank you.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.469,
+  "pitch_hz": 212,
+  "peak": 0.723,
+  "similarity": 0.854
+ },
  "9b90db60": {
   "who": "Boatman",
   "text": "I've got you. One more, so I'm sure.",
@@ -1482,20 +1496,6 @@
   "pitch_hz": 99,
   "peak": 0.59,
   "similarity": 0.921
- },
- "bd21b175": {
-  "who": "Neri",
-  "text": "Abel. Ada. These are the ones we couldn't find.",
-  "seconds": 3.63,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "Abel, Ada, these are the ones we couldn't find.",
-  "wer": 0,
-  "letters": 1,
-  "mos": 4.508,
-  "pitch_hz": 187,
-  "peak": 0.614,
-  "similarity": 0.803
  },
  "bd49183a": {
   "who": "Toma",

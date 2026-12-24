@@ -277,6 +277,14 @@ function heldRain() {
 // The thrown light: a ragged tongue of flame with a short tail that shows the way it came. Built once, three of
 // them, drawn only while one is in the air.
 const SPAN = 20, TRAIL = .18
+// The player's own throw stands in the palm that long first, and its streak stays rooted there a moment.
+const HOLD = .14, ROOTED = .22
+// the hands are drawn with their own lens (render.js, 68 degrees): the point of the world seen where a palm is
+const HAND_TAN = Math.tan(34 * Math.PI / 180)
+export function inPalm(at, camera, out) {
+  const k = Math.tan(camera.fov * Math.PI / 360) / HAND_TAN
+  return out.set(at.x * k, at.y * k, at.z).applyMatrix4(camera.matrixWorld)
+}
 function tongue() {
   const geometry = new THREE.BufferGeometry()
   const points = new THREE.BufferAttribute(new Float32Array((SPAN * 2 + 4) * 3), 3)
@@ -294,11 +302,11 @@ function tongue() {
   geometry.setAttribute('position', points)
   geometry.setAttribute('form', new THREE.BufferAttribute(form, 3))
   const material = new THREE.ShaderMaterial({
-    uniforms: { gain: { value: 0 }, clock: { value: 0 } },
+    uniforms: { gain: { value: 0 }, clock: { value: 0 }, rooted: { value: 0 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute vec3 form; varying vec3 q;
       void main() { q = form; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `uniform float gain, clock; varying vec3 q;
+    fragmentShader: `uniform float gain, clock, rooted; varying vec3 q;
       void main() {
         vec3 c;
         if (q.z > .5) {
@@ -307,7 +315,10 @@ function tongue() {
           c = (vec3(1., .7, .32) * 5. * exp(-d * d * 11.) + vec3(1., .34, .05) * 1.1 * exp(-d * d * 3.6)) * max(0., 1. - r * r);
         } else {
           float k = q.y, flick = .78 + .22 * sin(k * 38. - clock * 55.) * sin(k * 17. - clock * 31.);
-          c = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 4.2 * k * sqrt(k) * exp(-q.x * q.x * 3.2) * max(0., 1. - q.x * q.x) * flick;
+          vec3 tail = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 4.2 * k * sqrt(k);
+          // rooted in the palm it never thins to nothing: thick and orange at the hand, hotter toward the head
+          vec3 root = mix(vec3(1., .42, .09), vec3(1., .66, .3), k) * mix(1.7, 3.2, k * k);
+          c = mix(tail, root, rooted) * exp(-q.x * q.x * 3.2) * max(0., 1. - q.x * q.x) * mix(flick, .5 + .5 * flick, rooted);
         }
         gl_FragColor = vec4(c * gain, 1.);
       }`
@@ -317,7 +328,7 @@ function tongue() {
   mesh.frustumCulled = false
   mesh.visible = false
   mesh.userData.skipDeckReflection = true
-  return { mesh, points, from: new THREE.Vector3(), over: new THREE.Vector3(), to: new THREE.Vector3(), head: new THREE.Vector3(), t: 9, seconds: .4, trail: TRAIL, live: false, shed: 0 }
+  return { mesh, points, from: new THREE.Vector3(), over: new THREE.Vector3(), to: new THREE.Vector3(), head: new THREE.Vector3(), t: 9, seconds: .4, hand: -1, hold: 0, trail: TRAIL, live: false, shed: 0 }
 }
 
 // Upright window panes of the Rain District's merged glass (36 vertices a box).
@@ -428,32 +439,36 @@ export function createImpact(scene) {
   }
 
   // Where along its curve a throw is `t` seconds after leaving the hand; it gathers speed and arrives hard.
-  const gone = (f, t) => Math.min(1, Math.max(0, t / f.seconds)) ** 1.15
+  const gone = (f, t) => Math.min(1, Math.max(0, (t - f.hold) / (f.seconds - f.hold))) ** 1.15
   const curve = (f, u, out) => out.set(0, 0, 0).addScaledVector(f.from, (1 - u) * (1 - u)).addScaledVector(f.over, 2 * u * (1 - u)).addScaledVector(f.to, u * u)
-  function fly(f, dt) {
+  function fly(f, dt, camera) {
+    const rooted = f.hand >= 0
+    // the hand is still moving: the light stays in it
+    if (rooted) inPalm(ember.palm[f.hand], camera, f.from)
     f.t += dt
     f.live = f.t < f.seconds + f.trail
     f.mesh.visible = f.live
-    const u1 = gone(f, f.t), u0 = gone(f, f.t - f.trail), was = gone(f, f.t - dt)
+    const u1 = gone(f, f.t), u0 = gone(f, f.t - (rooted ? ROOTED : f.trail)), was = gone(f, f.t - dt)
     curve(f, u1, f.head)
     if (!f.live) return
     f.mesh.material.uniforms.clock.value = f.t
     f.mesh.material.uniforms.gain.value = f.t < f.seconds ? Math.min(1, .4 + f.t / .08) : 1 - (f.t - f.seconds) / f.trail
     const at = f.points
     for (let i = 0; i < SPAN; i++) {
-      const k = i / (SPAN - 1), u = u0 + (u1 - u0) * k
+      // (rooted: more of the points near the hand, which is most of the streak on screen)
+      const k = i / (SPAN - 1), u = u0 + (u1 - u0) * (rooted ? k ** 1.7 : k)
       curve(f, u, p)
       tangent.copy(f.over).sub(f.from).multiplyScalar(1 - u).addScaledVector(along.copy(f.to).sub(f.over), u)
       view.copy(eyeAt).sub(p)
       // the same size on screen near and far, so it can be followed
-      const wide = THREE.MathUtils.clamp(view.length() * .021, .008, .3) * (.15 + .85 * k * k) * (f.seconds >= 1 ? 1.35 : 1)
+      const wide = THREE.MathUtils.clamp(view.length() * .021, .008, .3) * (rooted ? .75 + 2.4 * Math.exp(-7 * u) : .15 + .85 * k * k) * (f.seconds >= 1 ? 1.35 : 1)
       across.crossVectors(tangent, view).normalize().multiplyScalar(wide)
       at.setXYZ(i * 2, p.x - across.x, p.y - across.y, p.z - across.z)
       at.setXYZ(i * 2 + 1, p.x + across.x, p.y + across.y, p.z + across.z)
     }
     // the head, drawn out a little the way it is going
     view.copy(eyeAt).sub(f.head)
-    const size = THREE.MathUtils.clamp(view.length() * .056, .03, .7) * (f.seconds >= 1 ? 1.35 : 1)
+    const size = THREE.MathUtils.clamp(view.length() * .056, .03, .7) * (f.seconds >= 1 ? 1.35 : 1) * (f.t < f.hold ? .55 : 1)
     view.normalize()
     along.copy(tangent).addScaledVector(view, -tangent.dot(view))
     if (along.lengthSq() < 1e-6) along.set(0, 1, 0)
@@ -468,7 +483,7 @@ export function createImpact(scene) {
     at.needsUpdate = true
     // It sheds embers as it goes, and breaks into them where it lands.
     const landed = was < 1 && u1 >= 1
-    for (f.shed += u1 < 1 ? dt * (f.seconds >= 1 ? 9 : 70) : 0; f.shed >= 1 || landed && f.shed > -18; f.shed--) {
+    for (f.shed += u1 > 0 && u1 < 1 ? dt * (f.seconds >= 1 ? 9 : 70) : 0; f.shed >= 1 || landed && f.shed > -18; f.shed--) {
       const burst = f.shed < 1, s = burst ? 2.2 : .5
       emit(h.x, h.y, h.z, (Math.random() - .5) * s * 2, (Math.random() - .35) * s * 1.6, (Math.random() - .5) * s * 2, (burst ? .25 : .18) + Math.random() * .3)
     }
@@ -488,7 +503,9 @@ export function createImpact(scene) {
         // a long slow one dips over the stones before it climbs to what it was sent to
         if (end.seconds >= 1) f.over.y = Math.min(f.from.y, f.to.y) - .55
         f.head.copy(f.from)
-        Object.assign(f, { t: 0, seconds: end.seconds, trail: end.seconds >= 1 ? .4 : TRAIL, live: true, shed: 0 })
+        const hand = end.hand ?? -1
+        Object.assign(f, { t: 0, seconds: end.seconds, hand, hold: hand < 0 ? 0 : Math.min(HOLD, end.seconds * .4), trail: end.seconds >= 1 ? .4 : hand < 0 ? TRAIL : .24, live: true, shed: 0 })
+        f.mesh.material.uniforms.rooted.value = hand < 0 ? 0 : 1
         return f
       })[0] || null
     },
@@ -639,7 +656,7 @@ export function createImpact(scene) {
       }
 
       camera.getWorldPosition(eyeAt)
-      for (const f of thrown) if (f.live) fly(f, dt)
+      for (const f of thrown) if (f.live) fly(f, dt, camera)
       else f.mesh.visible = false
 
       // Embers: thrown off, slowed by the air, falling, dying out. They light nothing.

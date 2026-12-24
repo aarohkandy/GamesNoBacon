@@ -394,7 +394,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let urgent = null;
   // places only preload() has asked for (behind the title or the chapter chart) are not built under a story picture:
   // their first draws stop the page. Whatever a line, the walk or a night piece needs leaves this set and runs.
-  let playing = false, curtain = false, rehearsing = false;
+  let playing = false, curtain = false, rehearsing = false, keepers = /** @type {Set<string>|null} */ (null);
   let chapter = new Set(), listed = []; // the chapter's people and places
   let lastNode = null; // the scene of the last line
   const stocked = new Set(); // 'place who' that has been built and drawn once
@@ -482,7 +482,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     await stepAside(name);
     if (more) { await warmDraw(set); set.warmed = true; }
     // what a camera can be blocked by, worked out once behind the loading picture
-    if (!set.solid) {
+    if (!set.solid && !(keepers && !playing && !keepers.has(name))) { // not for a place prepared and let go again
       await slice();
       const marks = Object.keys(set.data.anchors).map(id => set.anchor(id).p);
       const steps = solidSteps(set.data.group, marks.reduce((sum, v) => sum.add(v), new T.Vector3()).divideScalar(marks.length || 1), set.floor);
@@ -677,7 +677,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     pace(gap);
     const dt = Math.min(.05, gap);
     time += dt;
-    rig.advance(dt);
+    rig.advance(dt, acting || Boolean(later?.on || walking || directed));
     // the script's next shot of this line, when its time comes (never over a verb)
     // A thing only shown: started after its wait, ended after its two seconds (acts.js). The line's shot does not run
     // on under it: a cut there would be given this shot's lens back when the thing went.
@@ -1268,23 +1268,32 @@ export function createFilm(host, {quality = 'high'} = {}) {
     async rehearse(nodes, first, step, until) {
       const all = api.places(nodes, true).sort((a, b) => first.has(b.place) - first.has(a.place));
       rehearsing = true;
-      for (const [i, {place:name, people}] of all.entries()) {
-        step(i, all.length);
-        if (dead || playing || performance.now() > until) break; // the story has begun: nothing is let go under it
-        try {
-          const set = await jumpQueue([name], stage(name, people));
-          if (first.has(name) || playing) continue;
-          for (const actor of Object.values(set.actors)) actor.dispose();
-          set.scene.traverse(o => o.shadow?.dispose());
-          set.dispose();
-          sets.delete(name);
-          building.delete(name);
-          builtPlaces.delete(name);
-          for (const key of stocked) if (key.startsWith(name + ' ')) stocked.delete(key);
-        } catch (error) { console.warn('Afterlight first start', name, error); }
-      }
-      step(all.length, all.length);
+      keepers = first;
+      let next = 0, done = 0;
+      step(0, all.length);
+      // one at a time: two queued twice the compiling, and the page stood still twice as long
+      const worker = async () => {
+        while (next < all.length && !dead && !playing && performance.now() < until) { // once the story has begun nothing is let go under it
+          const {place:name, people} = all[next++];
+          try {
+            const set = await stage(name, people);
+            if (!first.has(name) && !playing && set.name === name) { // another name: a neighbour stood in for it
+              for (const actor of Object.values(set.actors)) actor.dispose();
+              set.scene.traverse(o => o.shadow?.dispose());
+              set.props?.dispose?.();
+              set.data.dispose();
+              sets.delete(name);
+              building.delete(name);
+              builtPlaces.delete(name);
+              for (const key of stocked) if (key.startsWith(name + ' ')) stocked.delete(key);
+            }
+          } catch (error) { console.warn('Afterlight first start', name, error); }
+          step(++done, all.length);
+        }
+      };
+      await jumpQueue(all.map(one => one.place), worker());
       rehearsing = false;
+      keepers = null;
     },
     /** The night street (recording:3): how far its water has come and how many lamps are out; null anywhere else. */
     street: () => STREET && current?.name === 'memory' ? current.data.street?.() ?? null : null,

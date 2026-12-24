@@ -36,7 +36,7 @@ test('ground tags and the wire set honor raised thresholds only in Blackwater', 
       const count = mesh.geometry.instanceCount
       let marks = 0
       for (let i=0; i<count; i++) {
-        if (kinds.getW(i) !== 3) continue
+        if (kinds.getW(i) < 2.5 || kinds.getW(i) > 3.5) continue   // a mark, whatever it is in
         marks++
         assert.ok(Math.abs(starts.getY(i) - (raised + .014)) < 1e-5)
       }

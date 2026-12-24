@@ -289,7 +289,8 @@ dialog.panel { overflow: auto }
   --shadow: 0 1px 2px #000,0 0 10px #000c;
 }
 #map-block { position: absolute; top: var(--top); left: var(--edge); width: var(--map); display: grid; justify-items: stretch; gap: 3px; text-align: center }
-#radar { display: block; width: 100%; aspect-ratio: 1; border: 4px solid transparent; border-image: var(--metal) 24 / 4px round; filter: sepia(.75) saturate(1.1) }
+#radar,.radar-warm { display: block; width: 100%; aspect-ratio: 1; border: 4px solid transparent; border-image: var(--metal) 24 / 4px round }
+.radar-warm { position: fixed; left: 0; bottom: 0; width: 170px; opacity: .01; pointer-events: none; z-index: 2147483647 }
 /* A street name plate. */
 #location { justify-self: center; padding: .1em .8em; background: var(--paper); color: var(--ink); font: 800 var(--small)/1.35 var(--display); text-transform: uppercase; letter-spacing: .12em; white-space: nowrap; box-shadow: 0 2px 5px #000a }
 #site-keys { display: grid; gap: 2px; min-width: max-content; justify-self: start; text-align: left; font-size: var(--small); text-shadow: var(--shadow) }

@@ -20,6 +20,32 @@ const mapZ = z => size / 2 + (z - (bounds.minZ + bounds.maxZ) / 2) * scale
 const tau = Math.PI * 2
 const memory = 1.25
 
+// The radar's brass-brown cast (sepia .75, then saturate 1.1) is mixed into each colour as it is set. As a
+// CSS filter on the canvas it stopped the picture 0.2 s when the radar first came up (Chrome building a pipeline).
+const toned = new Map()
+function tone(colour) {
+  let out = toned.get(colour)
+  if (out) return out
+  let [r, g, b, a = 1] = colour[0] === '#'
+    ? colour.slice(1).match(/../g).map((h, i) => parseInt(h, 16) / (i === 3 ? 255 : 1))
+    : colour.match(/[\d.]+/g).map(Number)
+  const clip = v => Math.min(255, Math.max(0, v))
+  ;[r, g, b] = [.54475 * r + .57675 * g + .14175 * b, .26175 * r + .7645 * g + .126 * b, .204 * r + .4005 * g + .34825 * b].map(clip)
+  ;[r, g, b] = [1.0787 * r - .0715 * g - .0072 * b, -.0213 * r + 1.0285 * g - .0072 * b, -.0213 * r - .0715 * g + 1.0928 * b].map(clip)
+  toned.set(colour, out = `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${+a.toFixed(3)})`)
+  return out
+}
+
+function inked(ctx) {
+  const Real = globalThis.CanvasRenderingContext2D
+  if (!Real || !(ctx instanceof Real)) return ctx
+  for (const key of ['fillStyle', 'strokeStyle']) {
+    const own = Object.getOwnPropertyDescriptor(Real.prototype, key)
+    Object.defineProperty(ctx, key, { get: () => own.get.call(ctx), set: v => { own.set.call(ctx, typeof v === 'string' ? tone(v) : v) } })
+  }
+  return ctx
+}
+
 function circle(ctx, x, y, r) {
   ctx.beginPath()
   ctx.arc(x, y, r, 0, tau)
@@ -28,7 +54,7 @@ function circle(ctx, x, y, r) {
 function paintMap(canvas) {
   const floor = canvas.ownerDocument.createElement('canvas')
   floor.width = floor.height = size
-  const ctx = floor.getContext('2d')
+  const ctx = inked(floor.getContext('2d'))
   ctx.fillStyle = 'rgba(10, 20, 24, 0.90)'
   ctx.fillRect(0, 0, size, size)
   ctx.fillStyle = 'rgba(90, 110, 114, 0.72)'
@@ -186,8 +212,8 @@ function drawHeading(ctx, p) {
   ctx.translate(mapX(p.x), mapZ(p.z))
   ctx.rotate(-p.yaw)
   const light = ctx.createRadialGradient(0, 0, 5, 0, 0, 76)
-  light.addColorStop(0, '#dfff4580')
-  light.addColorStop(1, '#dfff4500')
+  light.addColorStop(0, tone('#dfff4580'))
+  light.addColorStop(1, tone('#dfff4500'))
   ctx.fillStyle = light
   ctx.beginPath()
   ctx.moveTo(0, 0)
@@ -400,8 +426,39 @@ function drawSites(ctx, game, team) {
   ctx.restore()
 }
 
+// Chrome builds a drawing pipeline the first time it paints each kind of thing, and on a Mac with nothing
+// cached each one stops the picture 0.2 s: here the sight cone's gradient and the brass frame.
+// So a copy is painted, all but invisibly, while the game loads.
+function warm(page) {
+  if (!page?.body || typeof requestAnimationFrame !== 'function') return
+  const copy = page.createElement('canvas')
+  copy.width = copy.height = size
+  copy.className = 'radar-warm'
+  copy.setAttribute('aria-hidden', 'true')
+  const ctx = copy.getContext('2d')
+  if (!ctx) return
+  page.body.append(copy)
+  const view = { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2, yaw: 0, team: 'a' }
+  // Long enough for the brass of its frame to arrive and be painted too.
+  let frames = 90
+  const paint = () => {
+    if (!frames--) return copy.remove()
+    ctx.clearRect(0, 0, size, size)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(margin, margin, span, span)
+    ctx.clip()
+    drawHeading(ctx, view)
+    ctx.restore()
+    drawPlayer(ctx, view, true, 0)
+    requestAnimationFrame(paint)
+  }
+  requestAnimationFrame(paint)
+}
+
 export function createRadar(canvas) {
-  const ctx = canvas.getContext('2d')
+  const ctx = inked(canvas.getContext('2d'))
+  warm(canvas.ownerDocument)
   const floor = paintMap(canvas)
   const car = boxes.find(b => b.kind === 'tram')
   const contacts = new Map()

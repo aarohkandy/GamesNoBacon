@@ -205,7 +205,7 @@ export function createViewModel(camera, source) {
     // no sprite: what you see is the flesh, and this light on the palm side showing through the gaps
     light.name = side + ' ember'
     group.add(light)
-    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1, heat: 0, recoil: 9, low: 0 }
+    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1, recoil: 9, low: 0 }
   })
   let time = 0, rig = null, pair = false
 
@@ -319,8 +319,10 @@ export function createViewModel(camera, source) {
       }
       // a thrown hand turns its palm in, so you see the light leave it
       if (hand.punch > .2 && !aim.follow) aim.palm.set(hand.side === 'left' ? .8 : -.8, .05, .38)
+      // just thrown from: it rolls its palm up to you, the light standing in it (flash.js says how long)
+      if (ember.turn[i] && !aim.follow) aim.palm.set(hand.side === 'left' ? .7 : -.7, .34, .62)
       const pose = hand.pose
-      const rate = hand.punch > .65 ? 30 : hand.lift > 0 ? 13 : 7, k = pose ? 1 - Math.exp(-rate * step) : 1
+      const rate = hand.punch > .65 ? 30 : ember.turn[i] ? 22 : hand.lift > 0 ? 13 : 7, k = pose ? 1 - Math.exp(-rate * step) : 1
       if (!pose) hand.pose = aim
       else {
         // a tracked hand is already smoothed and predicted: follow it closely, the arm as one piece
@@ -368,21 +370,20 @@ export function createViewModel(camera, source) {
       // flash.js puts the burst's source here, and says how bright it is this frame
       // on the skin of the palm, so the hand itself cuts it
       ember.palm[i].copy(heart).addScaledVector(p, -.008)
-      const thrown = charge > 0 || (ember.side && ember.side !== (i ? 1 : -1)) || !hand.punch ? 0 : ember.flash
-      // the flesh stays warm a moment after the light has gone, cooling from the thin edges
-      hand.heat = Math.max(thrown, hand.heat * Math.exp(-step / .35))
+      // the hand that threw glows from inside and cools (flash.js times it); a locking camera hand warms first
+      const warm = Math.max(ember.warm[i], lock ? .5 * lock.p * lock.p : 0)
+      glow.warmK.value[i] = warm
       // camera hands: warm once raised enough to count, and brighter from the first frame the fist opens
       const fill = ember.hang > 0 ? 1 : charge > 0 ? Math.min(1, gathered(charge) + (input.open || 0) * .5)
-        : Math.max(thrown, hand.heat > .03 ? hand.heat * .3 : 0, input.ready ? .07 : 0, i ? ember.boost * .9 : 0,
+        : Math.max(warm, input.ready ? .07 : 0, i ? ember.boost * .9 : 0,
           lock ? .2 + 1.3 * lock.p * lock.p : 0)
-      // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
-      if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
       const gutter = struck ? 1 - struck * (.6 + .35 * Math.sin(time * 61 + i * 2) * Math.sin(time * 23)) : 1
       glow.glowK.value[i] = damp(glow.glowK.value[i], fill * gutter, charge > 0 ? 20 : 40, step || 1)
       const lit = glow.glowK.value[i]
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))
-      hand.light.intensity = lit * lit * .012
+      // (the second part reaches the wrist and the cuff)
+      hand.light.intensity = lit * lit * .012 + warm * warm * .02
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
       else if (!strongest && (lock || i && !ember.lock[0])) ember.at.copy(heart)
     }

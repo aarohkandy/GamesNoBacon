@@ -1,6 +1,6 @@
-// Concourse, stop 3: three people who hid from every lamp walk to the light you keep on them. Your open hand on one
+// Concourse, stop 3: two people who hid from every lamp walk to the light you keep on them. Your open hand on one
 // draws them; swing it while it has them and they shy. A man with a crowbar walks in on one you are not drawing,
-// and later two at once: send your light at him, or that one runs and their jars go out.
+// and later another: send your light at him, or that one runs and their jars go out.
 import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { TIERS } from '../light-events.js'
@@ -10,7 +10,6 @@ export const at = { place: 'concourse', stop: 2 }
 // Where each stands, who they are, and where they sit down: fanned out 3.6 m off, so none hides another.
 export const LOST = [
   { x: 11.2, z: -10, look: 'child', to: { x: 15, z: -12.2 } },
-  { x: 12.2, z: -7.3, look: 'nurse', to: { x: 15.7, z: -11.4 } },
   { x: 15.3, z: -6.7, look: 'oldman', to: { x: 16.7, z: -10.9 } },
 ]
 const WALK = .45, DRAW = 30 * Math.PI / 180, FAST = 40 * Math.PI / 180, SHY = 1.5
@@ -20,7 +19,7 @@ const PATIENT = 48, ALONE = 64, END = 72
 const DRAWS = 1.1
 // When they come and how many; where from (by whom he is after: all clear paths); how long he stands, how fast
 // he walks, first time and second.
-const WAVES = [[7, 1], [19, 2]], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [1, 1.4]
+const WAVES = [[6, 1], [13, 1]], FROM = [[14.6, -10.6], [15.2, -10.6]], STANDS = .6, PACE = [1, 1.4]
 // The first one you meet steps out 5 m from your eye, whoever he is after.
 const FIRST = [15, -9.95]
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -45,7 +44,7 @@ export function create(ctx) {
     }
   })
   ctx.join(false)
-  // Neri has been reading the names; these are the ones she could not find.
+  // Neri has been reading the names; these are two she could not find.
   ctx.say(LINES.c1)
   const off = (m, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - m.x, ctx.pose.z - m.z) - aim.yaw))
   const member = p => ctx.crew.members().find(m => m.id === p.id)

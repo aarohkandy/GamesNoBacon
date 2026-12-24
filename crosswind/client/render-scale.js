@@ -12,14 +12,15 @@ export const PLACE_SCALE = { storm: .85, cape: 1, ridge: .85 }
 export const STEPS = [.85, .72, .62, .54]
 
 // Watches the time between frames and says which rung of the ladder to draw on: 0 is the map's own
-// share. Four late frames in forty (under 50 a second) is a step down, two when half are late. Ten
-// clean seconds is a step back up; a rung that is left again soon after is not tried a second time.
+// share. The first two seconds of a match are not counted: things are still arriving. Then four late
+// frames in forty (under 50 a second) is a step down, two when half are late. Ten clean seconds is a step back up; a rung that is left again soon after is not tried a second time.
 export function createGovernor(rungs) {
-  let rung = 0, best = 0, seen = 0, late = 0, clean = 0, rest = 30, climbed = 0, time = 0
+  let rung = 0, best = 0, seen = 0, late = 0, clean = 0, rest = 0, climbed = 0, time = 0
   return gap => {
     // A stall or a hidden tab says nothing about the size of the picture.
     if (!(gap > 0 && gap < 100)) return rung
     time += gap
+    if (time < 2000) return rung
     if (rest) { rest--; return rung }
     seen++
     if (gap > 20) late++

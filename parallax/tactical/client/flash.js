@@ -15,7 +15,7 @@
 // retroShader(shader, maskGLSL): make part of a material retroreflective.
 // Lights stay in the scene at intensity 0, so programs never recompile.
 import * as THREE from 'three'
-import { createImpact, flightTime, SHELL, shellUniforms, THROW_SPEED } from './impact.js'
+import { createImpact, flightTime, inPalm, SHELL, shellUniforms, THROW_SPEED } from './impact.js'
 import { TIERS } from './light-events.js'
 import { clearPath } from '../shared/physics.js'
 
@@ -63,6 +63,8 @@ export const ember = {
   // guard: how far a palm is raised as a shield, 0..1.
   // still: seconds the raised hand holds the rain (ferry.js): no light of its own.
   hang: 0, boost: 0, tape: 0, guard: 0, still: 0,
+  // the hand that threw, by hand: warm = its light from inside (models.js), turn = it shows you its palm
+  warm: [0, 0], turn: [0, 0],
   charge: 0, at: new THREE.Vector3(.17, -.14, -.5), flash: 0, side: 1,
   // Lock and go, by hand (left, right): how far along, and at what. kick: that hand has just thrown.
   lock: [0, 0], aim: [{ yaw: 0, pitch: 0 }, { yaw: 0, pitch: 0 }], kick: [0, 0],
@@ -339,6 +341,8 @@ export function createFlash(scene, overlay) {
   function launch(hand, kind, camera) {
     // a slow one goes to that alone
     const timed = aimed.find(p => p.seconds)
+    // where the palm is seen, not where it is: the hands have their own lens
+    if (!kind.slow) inPalm(palm, camera, mouth)
     let ends = (kind.slow ? aimed.filter(p => p.seconds >= 1).slice(0, 1) : aimed).map(p => new THREE.Vector3(p.x, p.y, p.z))
       .sort((a, b) => a.distanceToSquared(mouth) - b.distanceToSquared(mouth)).slice(0, 3)
     aimed = []
@@ -350,7 +354,10 @@ export function createFlash(scene, overlay) {
       ends = [end]
     }
     const bend = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(hand)
-    return impact.throwTo(ends.map(to => ({ from: mouth, to, bend, seconds: timed?.seconds || flightTime(Math.hypot(to.x - camera.position.x, to.z - camera.position.z)) })))
+    // both hands threw: one leaves each palm
+    if (!hand && ends.length === 1) ends = [ends[0], ends[0]]
+    return impact.throwTo(ends.map((to, i) => ({ from: mouth, to, bend, hand: kind.slow ? -1 : hand ? (hand < 0 ? 0 : 1) : i % 2,
+      seconds: timed?.seconds || flightTime(Math.hypot(to.x - camera.position.x, to.z - camera.position.z)) })))
   }
 
   // The source starts in the hand and swings out to its side, so what stands in the street throws a moving shadow.
@@ -403,6 +410,9 @@ export function createFlash(scene, overlay) {
     lastShadow = now
     shadow(renderer)
   }
+
+  // how far the street is down while the light is in the air (it starts as the light leaves the palm)
+  const under = () => own && full && !reduced && !shape.slow ? street * THREE.MathUtils.smoothstep(age, .08, .2) * (1 - THREE.MathUtils.smoothstep(age, .55, 1.1)) : 0
 
   function animate(dt, camera, renderer) {
     const alive = age < shape.life
@@ -491,8 +501,9 @@ export function createFlash(scene, overlay) {
     spill.color.setHex(0xffe6c2)
     spill.decay = 2
     // Then it travels: a lamp in the flying light, and where it lands a hard bloom that dies in a third of a second.
-    const since = carrier ? carrier.t - carrier.seconds : 9
-    if (own && since < .5) {
+    // (by the throw's own age: a tongue that has gone out stops counting, and its lamp stayed for good)
+    const since = !carrier ? 9 : (shape.slow ? carrier.t : age) - carrier.seconds
+    if (own && since < (shape.slow ? .5 : .7)) {
       spill.position.copy(carrier.head)
       // (short of them and a little above, so it is their front and the ground before them that take it)
       if (since >= 0) spill.position.lerp(camera.position, Math.min(.3, .8 / Math.max(1, spill.position.distanceTo(camera.position))))
@@ -503,17 +514,28 @@ export function createFlash(scene, overlay) {
       spill.color.setRGB(1, .6, .27)
       spill.distance = shape.slow ? 12 : 10
       spill.decay = 1.6
-      const power = (since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / (shape.slow ? .3 : .14))) * (1 + (since < 0 && !shape.slow ? 2.2 : 0) * lit)
+      // (still in the palm it is a third as strong, or the stones at your feet go white)
+      const leaving = shape.slow ? 1 : .35 + .65 * THREE.MathUtils.smoothstep(carrier.t, carrier.hold, carrier.hold + .1)
+      const power = (since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) * leaving : shape.slow ? 34 * Math.exp(-since / .3) : 24 * Math.exp(-since / .24)) * (1 + (since < 0 && !shape.slow ? 2.2 : 0) * lit)
       spill.intensity = Math.max(spill.intensity, power * (full ? 1 : .35) * (reduced ? .4 : 1))
     }
 
     // The gather: a hot core in the fist that only shows between the fingers, its light on sleeve and stones.
     const fist = Math.max(gathered(ember.charge), ember.boost * .9, ember.hang > 0 ? 1 : 0, lockK * .85)
-    const bright = own && level > .01
+    // The hand that threw: warm from inside at once, full as the light leaves, cold again half a second later.
+    const heat = !own || age > .8 ? 0 : (age < .1 ? .7 + 3 * age : age < .2 ? 1 : Math.max(0, 1 - (age - .2) / .55) ** 1.6) *
+      (full ? 1 : .5) * (reduced ? .4 : 1) / (1 - .45 * under())
+    for (let i = 0; i < 2; i++) {
+      const its = !side || (side < 0) === (i === 0)
+      ember.warm[i] = its ? heat : 0
+      ember.turn[i] = its && own && !shape.slow && age < .3 ? 1 : 0
+    }
+    // (a new gather takes its fist back)
+    const bright = heat > .01 && !(ember.charge > 0)
     if (bright) {
-      glow.color.setRGB(1, .9, .74)
-      // from the far side of the hand: the edges glow. In front of it, the wet on the skin turns to beads of light.
-      glow.intensity = level * .025
+      glow.color.setRGB(1, .45, .14)
+      // from the far side of the hand: the edges glow, warm
+      glow.intensity = heat * .012
       glow.position.copy(palm)
       glow.position.z -= .05
     } else {
@@ -528,6 +550,14 @@ export function createFlash(scene, overlay) {
     }
     // an open hand holds no object: the light is on the skin, nothing with an edge
     core.visible = !bright && fist > .02 && (ember.charge > 0 || ember.hang > 0)
+    // and the light itself starts in the palm, before it goes
+    const inHand = own && !shape.slow && !reduced && age < .2 ? Math.min(1, (.2 - age) / .08) : 0
+    if (inHand > 0) {
+      core.visible = true
+      core.position.copy(palm)
+      core.scale.setScalar(.009 + .006 * Math.min(1, age / .12))
+      core.material.uniforms.tone.value.setRGB(1, .6, .24).multiplyScalar(2.4 * inHand)
+    }
     if (!bright && ember.guard > fist) { // from the far side of the hand: its edges glow, its back stays dark
       glow.position.copy(ember.palm[0])
       // struck, it sits between the two hands and both catch it
@@ -617,8 +647,7 @@ export function createFlash(scene, overlay) {
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
         const flicker = gutter * (.3 + .12 * Math.sin(gutter * 41) * Math.sin(gutter * 17))
         // (down in a sixteenth of a second as it leaves, back by the time it has died)
-        const under = own && full && !reduced && !shape.slow ? street * THREE.MathUtils.smoothstep(age, 0, .06) * (1 - THREE.MathUtils.smoothstep(age, .55, 1.1)) : 0
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker) * (1 - .45 * under)
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker) * (1 - .45 * under())
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * Math.max(gathered(charge), ember.boost)) * (1 - .3 * ember.flash)
@@ -651,6 +680,8 @@ export function createFlash(scene, overlay) {
       lockK = 0
       ember.lock.fill(0)
       ember.kick.fill(0)
+      ember.warm.fill(0)
+      ember.turn.fill(0)
       age = 9
       burnAt = -1
       impact.reset()

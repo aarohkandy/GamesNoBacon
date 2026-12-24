@@ -12,7 +12,7 @@ import { personSeen } from './camera-light.js'
 import { OSEI } from './places.js'
 import * as blackoutLight from './blackout-light.js'
 import { choiceLines, keepsDeed, playFor } from './plays/index.js'
-import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
+import { createEnding, createPerson, lightWindows, wakeWindow, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
 import { around, createFerry, ferryOn, ferryRoad, FLIGHT, LAMP, LOOK, PIA_STAND, STAND, WALK } from './ferry.js'
 import { createFerryPia } from './ferry-pia.js'
@@ -68,7 +68,7 @@ const FAILED = {
   'needle-lane': iri('The pilot light died. The foundry stays cold.'),
   concourse: iri("The windows stayed dark. We couldn't read the names.")
 }
-const TAKES = { wind: 6, thrice: 3, hold: 3, big: 3, give: 2 }
+const TAKES = { wind: 6, thrice: 3, hold: 3, big: 2, give: 2 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // Distance from point p to the walk or sight line a..b.
 const beside = (p, a, b) => {
@@ -169,7 +169,7 @@ export function routeLegs(place) {
 export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = _closed => {},
   scene = /** @type {any} */ (null), still = () => false, photos = createPhotos(typeof document === 'undefined' ? storage : localStorage),
   // Score feedback has its own place on screen, never where people's words stand; `talking` is true while a line is up.
-  note = /** @type {(text: string) => void} */ (text => say({ who: '', text })), talking = () => false, hush = /** @type {(line: any) => void} */ (_line => {}) }) {
+  note = /** @type {(text: string, pane?: boolean) => void} */ (text => say({ who: '', text })), talking = () => false, hush = /** @type {(line: any) => void} */ (_line => {}) }) {
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
   const again = save.place > places.length
@@ -196,7 +196,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   let view = null, arrived = 0, told = new Set(), glanced = 0, short = 0
   // What the hands have done once; windows this run has lit; the one going dark; who will not make the boat.
   const learned = new Set(save.learned)
-  let darkened = [], saidDark = false, asked = null, lit3 = [], waking = null, dying = null, losses = 0, absent = new Set(), ended = 0, snapped = false, held3 = 0
+  let darkened = [], saidDark = false, asked = null, lit3 = [], later = [], waking = null, dying = null, losses = 0, absent = new Set(), ended = 0, snapped = false, held3 = 0
   const shove = { x: 0, z: 0 }
   // The hands this frame, for the acts that change once a fist is full; the acts already pointed at once.
   let hands = null, marking = '', fresh = false
@@ -212,8 +212,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   }
   const earn = text => {
     flags.caught = true
-    if (!tell('caught', text)) return
-    wake()
+    if (told.has('caught')) return
+    told.add('caught')
+    // (no dark window in front of you: the words bring a small one of their own)
+    note(text, !wake())
     // The first one of the night is explained, once, where people speak.
     if (!learned.has('window')) {
       learned.add('window')
@@ -221,13 +223,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     }
   }
   const keep = name => { if (name in save.kept && !absent.has(name)) save.kept[name] = true }
-  // One window comes on in front of you, with a flicker.
+  // One dark window comes on in front of you, with a flicker, and somebody comes to it.
   function wake() {
-    const found = theatre() ? warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, 1, .6) : []
-    if (!found.length) return
-    lit3.push(...found)
-    waking = { mesh: found[0].mesh, t: 0 }
+    const found = theatre() && wakeWindow(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, pose.pitch)
+    if (!found) return false
+    lit3.push({ ...found, woke: true })
+    waking = { ...found, t: 0 }
+    return true
   }
+  // The rest of the street waits until the one that woke has been seen.
+  const street = (n, spread) => { if (theatre()) later.push(() => lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, n, spread))) }
   // And one goes out, where you can watch it: it stays dark until you leave.
   function darken() {
     if (dying) return
@@ -244,8 +249,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (waking) {
       waking.t += dt
       waking.mesh.visible = waking.t > .9 || waking.t > .25 && blink(waking.t)
-      if (waking.t > .9) waking = null
+      waking.play(waking.t)
+      if (waking.t > 5) waking = null
     }
+    if (later.length && !(waking?.t < 3)) later.splice(0).forEach(run => run())
     if (dying) {
       dying.t += dt
       dying.mesh.visible = dying.t < .9 || dying.t < 2.2 && blink(dying.t)
@@ -279,9 +286,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   const standing = () => speakerSpot(body, pose.yaw, everyone()) || facing(place.stops.at(-1), 3.4)
   // Windows of the street lit warm; one that went dark tonight stays dark.
   function warmWindows(from, yaw, n, spread) {
-    const found = lightWindows(stage, from, yaw, n + darkened.length, spread), kept = []
+    const woke = lit3.filter(l => l.woke)
+    const found = lightWindows(stage, from, yaw, n + darkened.length + woke.length, spread), kept = []
     for (const w of found) {
-      if (kept.length < n && !darkened.some(p => p.distanceTo(w.position) < 1.2)) kept.push(w)
+      if (kept.length < n && !darkened.some(p => p.distanceTo(w.position) < 1.2) && !woke.some(l => l.position.distanceTo(w.position) < 1.2)) kept.push(w)
       else w.mesh.removeFromParent(), w.mesh.geometry.dispose()
     }
     return kept
@@ -341,7 +349,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (playing) source.join?.(true)
     playing = ferry = null
     played = []; cast = []; lanterns = []; heard = []
-    lit3 = []; waking = dying = null; losses = 0; absent = new Set(); ended = held3 = 0; snapped = false
+    note('')
+    lit3 = []; later = []; waking = dying = null; losses = 0; absent = new Set(); ended = held3 = 0; snapped = false
     shove.x = shove.z = 0
     closing = undefined
     low = lowered = 0
@@ -681,7 +690,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (!deed.ferry) setLampMask()
     // The last thing this place asks of your light: the whole place answers (places-art/finale.js).
     if (stop === stopsOf(place).at(-1)) startFinale(place.id, sound)
-    if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, deed.ferry ? 12 : 7, 1.1))
+    if (!deed.ferry) street(7, 1.1)
+    else if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, 12, 1.1))
     flash.caught?.({ x: deed.x, y: deed.verb === 'far' ? FAR_HIGH : .7, z: deed.z })
     sound.wake?.()
     if (!deed.ferry) photos.take(place.name, 3)
@@ -797,7 +807,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const bits = (flags.safe ? 1 : 0) | (flags.kind ? 2 : 0) | (flags.caught ? 4 : 0)
     save.windows[index] |= bits
     // What you earned, lit in front of you.
-    if (stage && bits) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, [1, 2, 4].filter(bit => bits & bit).length, .9))
+    if (stage && bits) street([1, 2, 4].filter(bit => bits & bit).length, .9)
     // What went dark at this place and was never won back: the Places list and the end say so.
     const lost = (flags.safe ? 0 : 1) | (flags.kind ? 0 : 2) | (flags.lost && !flags.caught ? 4 : 0)
     save.dark[index] = (save.dark[index] | lost) & ~save.windows[index] & 7
@@ -1152,7 +1162,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       },
       setLampMask,
       setLampDark: point => lights.setLampDark?.(point),
-      windows: (n = 1) => { if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, n, 1.1)) },
+      windows: (n = 1) => street(n, 1.1),
       earn, keep,
       crouch: (metres = 0) => { low = metres },
       join: on => source.join?.(on),

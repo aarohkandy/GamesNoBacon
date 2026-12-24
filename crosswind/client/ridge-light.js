@@ -89,7 +89,7 @@ float frostBlock(vec3 from, vec3 to, vec3 lo, vec3 hi) {
 
 // Outdoors the ground is cut into cells, and each holds the lamps that reach into it. Small ones: every lamp
 // listed costs every pixel of its cell a texture read, in reach or not.
-const cells = 12, side = 74 / cells
+const cells = 24, side = 74 / cells
 
 // The GLSL for the lamps: `tables` goes at global scope and `field` after three's
 // own lights.
@@ -152,12 +152,16 @@ vec4 frostTexel(int i) { return texelFetch(frostData, ivec2(i & ${WIDE - 1}, i >
 int frostInt(int base, int i) { return int(frostTexel(base + (i >> 2))[i & 3]); }
 ` + (shadows ? block : '')
   const where = rooms.map((room, i) => `${i ? 'else ' : ''}if (all(greaterThan(frostAt, ${vec(room.min)})) && all(lessThan(frostAt, ${vec(room.max)}))) {
-    frostFrom = ${ranges[i][0]}; frostTo = ${ranges[i][1]};
+    frostFrom = ${ranges[i][0]}; frostTo = ${ranges[i][1]}; frostRoom = true;
   }`).join('\n  ')
+  // Cargo shadow only where there is light enough to see one, easing in so that no edge shows.
   const shade = !cover.length ? '' : `
-    for (int j = int(extra.z); j < int(extra.w); j++) {
-      int b = frostInt(${at.cover}, j);
-      open_ *= frostBlock(frostAt + frostN * .05, shadeAt, frostTexel(${at.lo} + b).xyz, frostTexel(${at.hi} + b).xyz);
+    if (lit > .04) {
+      for (int j = int(extra.z); j < int(extra.w); j++) {
+        int b = frostInt(${at.cover}, j);
+        open_ *= frostBlock(frostAt + frostN * .05, shadeAt, frostTexel(${at.lo} + b).xyz, frostTexel(${at.hi} + b).xyz);
+      }
+      open_ = mix(1., open_, smoothstep(.04, .1, lit));
     }`
   // The first-person hands are drawn by a camera at the origin: they are not in a room.
   const field = `
@@ -168,6 +172,7 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
   ivec2 frostGround = ivec2(clamp((frostAt.xz + 37.) / ${n(side)}, 0., ${n(cells - 1)}));
   int frostAcross = frostGround.y * ${cells} + frostGround.x;
   int frostFrom = frostInt(${at.cell}, frostAcross), frostTo = frostInt(${at.cell}, frostAcross + 1);
+  bool frostRoom = false;
   ${where}
   for (int k_ = frostFrom; k_ < frostTo; k_++) {
     int i = frostInt(${at.list}, k_) * 4;
@@ -204,9 +209,20 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
       power = (1. - k * k) * light / (1. + d2 * .2);
       shadeAt += out_ * .25;
     }
+    // Too faint to see: leave before the shadow and the lighting model.
+    float lit = power * max(colour.r, max(colour.g, colour.b));
+    if (lit < .02) continue;
     float open_ = 1.;${shade}
     directLight.color = colour.rgb * (power * open_);
     directLight.direction = normalize((viewMatrix * vec4(L, 0.)).xyz);
+    // Out in the yard snow, timber and stone are too rough to show a lamp's glint: diffuse light alone.
+    // Indoors the sheen of the lamps on the boards is seen, so a room keeps the whole model.
+    #ifdef STANDARD
+    if (!frostRoom && material.metalness < .1 && material.roughness > .45) {
+      reflectedLight.directDiffuse += saturate(dot(geometryNormal, directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseContribution);
+      continue;
+    }
+    #endif
     RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   }
 }
