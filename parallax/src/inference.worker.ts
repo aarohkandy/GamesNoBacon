@@ -241,9 +241,10 @@ async function initialize() {
   }
   // Run each model once as it comes in, so the first real picture is not the one that waits for it to compile.
   // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
-  const blank = new OffscreenCanvas(480, 360) // the size real pictures come in
-  blank.getContext('2d')
+  let blank: OffscreenCanvas
   try {
+    blank = new OffscreenCanvas(480, 360) // the size real pictures come in
+    blank.getContext('2d')
     hands?.detectForVideo(blank, 0)
     net?.detect(grey)
   } catch (error) {
@@ -254,14 +255,14 @@ async function initialize() {
   if (role === 'hands' || role === 'hands-gpu') {
     try {
       const one = await makeHands(tracker, 1)
-      one.detectForVideo(blank, 0)
+      one.detectForVideo(blank!, 0)
       loaded.set(tracker + 1, one)
     } catch (error) {
       console.warn('One-hand tracking unavailable', error)
     }
     try {
       const again = await makeHands(tracker, 1, 'IMAGE')
-      again.detect(blank)
+      again.detect(blank!)
       close = again
     } catch (error) {
       console.warn('No second look for lost hands', error)

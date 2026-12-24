@@ -286,10 +286,7 @@ export function createCampaign({ start, leave }) {
       heading(match.day + '  ·  ' + match.title, won ? 'You held the night' : 'The night went to them', us + ' : ' + them),
       telegram(letter(index, night))
     ]
-    // First what this night has put in front of him next (remembers.js), then any marks it left. A
-    // plate with nothing on it is not shown: the city never answers 'nothing'.
-    const next = !replay && !stale && foretold(save, index)
-    if (next) parts.push(damage(next[0], [next[1]]))
+    // Any marks the night left. A plate with nothing on it is not shown: the city never answers 'nothing'.
     const ledger = state.ledger || []
     if (won || replay || stale) {
       if (ledger.length) parts.push(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
@@ -305,6 +302,9 @@ export function createCampaign({ start, leave }) {
     if (stale) parts.push(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
     const cutting = press.clipping(match.day)
     if (cutting) parts.splice(1, 0, cutting)
+    // Right under the result: what this night has put in front of him next (remembers.js).
+    const next = !replay && !stale && foretold(save, index)
+    if (next) parts.splice(1, 0, damage(next[0], [next[1]]))
     screen(parts, [
       [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
       ...(won || stale || replay ? [] : [giveUp(save)]),

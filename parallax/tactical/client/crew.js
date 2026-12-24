@@ -327,7 +327,7 @@ export function createCrew(scene, _flash) {
       const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
       const size = m.glow * (small < 1 ? .65 : .9)
       m.coal.scale.set(size, size * flicker * flare, size)
-      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .09 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
+      const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .12 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
       // In front and above the hands, so it is the face that catches it, and off to one side, so the flame models it:
       // one cheek warm, the other left to the night.
       const yaw = m.body.group.rotation.y, side = m.id % 2 ? .15 : -.15

@@ -82,7 +82,8 @@ export function findDesk(set) {
     if (rays > 900) break;
     const level = p.y > floor + 1.4 ? p.y : floor + 1; // an upper floor keeps its own heights
     const hit = under(p.x, p.z, level + .45);
-    if (!hit || hit.point.y < level - .55 || hit.point.y > level + .4 || !hit.face) continue;
+    // a blocker is an unseen box for the camera, not a top: a thing laid on one hung in the dark (ferry-ward, a black picture)
+    if (!hit || hit.object.name === 'blocker' || hit.point.y < level - .55 || hit.point.y > level + .4 || !hit.face) continue;
     if (hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y < .96) continue;
     // flat and empty all round, on top of whatever lies there: the sheet is never under anything
     rays += FOOT.length;

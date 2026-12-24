@@ -35,11 +35,12 @@ FAILS on that. Use `--m3` when the servers are unavailable and the M3 is quiet. 
 Keep no more than two `--m3` sets going at once (bake.py runs up to three; five places are shared by everyone).
 Lamps in a bake are lights only: glowing windows and signs light nothing in a bake (they do in truth mode).
 
-## Hook up (Parallax: not done; baked maps exist only after you bake)
-`bake.py --m3 parallax ridge`, copy `maps/parallax/ridge` to `GamesNoBacon/parallax/public/light/ridge/`, copy
-`apply.js` to `tactical/client/baked.js`, and in render.js after `createScenery`:
-`await applyBake({ group: scene, practicals: [] }, '/light/ridge/', renderer)`. Then remove the hemisphere and
-environment fill in night.js. Not yet tried in the game.
+## Hook up (Parallax: done, one bake per campaign place)
+    python3 kit/bake/bake.py parallax south-quay            # a set is a place id from places.js
+    cp kit/bake/maps/parallax/south-quay/{bake.json,uv.bin,lamp.webp,sky.webp,ao.webp} GamesNoBacon/parallax/public/light/south-quay/
+`tactical/client/baked.js` (its own loader, not apply.js) wears them: `PLACE_BAKE` there switches a place off, `STRENGTH`
+tunes it, `?nobake` gives the game without it. lamp.webp is the lamps' bounce only (direct light stays live), sky.webp
+is how much sky a surface sees. Instanced, transparent and by-vertex-rewritten meshes stay live.
 
 ## Hook up (Afterlight: already done, film.js calls applyBake for every set)
     cp kit/bake/apply.js GamesNoBacon/afterlight/src/film/baked.js

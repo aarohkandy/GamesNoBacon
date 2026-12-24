@@ -207,7 +207,7 @@ export function snow(group, name, at, width, height, turn = 0) {
     const high = height * (.9 + .55 * (noise(x * 1.7, 3) - .5) - .12 * x / width)
     const side = smooth(0, .7, width / 2 - Math.abs(x) - .35 * noise(y * 3, x > 0 ? 7 : 17))
     const ledge = 1 - ((y / .19) % 1)
-    return (smooth(high + .2, high - .45, y) * .55 + .24 * ledge + 1.35 * (fbm(x * 1.9, y * 13) - .5) + .24) * (.35 + .65 * side)
+    return (smooth(high + .2, high - .45, y) * .55 + .24 * ledge + 1.1 * (fbm(x * 1.9, y * 13) - .5) + .34) * (.35 + .65 * side)
   }
   const inside = (x, y) => y < bank(x) * smooth(0, .5, width / 2 - Math.abs(x)) || stuck(x, y) > .5
   const depth = (x, y) => .016 + .008 * fbm(x * 8, y * 8) + .3 * Math.sqrt(Math.max(0, 1 - y / bank(x))) * smooth(0, .7, width / 2 - Math.abs(x))

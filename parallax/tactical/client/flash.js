@@ -409,7 +409,7 @@ export function createFlash(scene, overlay) {
       cookie.draw(.9, [lockHand ? 1 : -1], .7, .9)
       spot.angle = THREE.MathUtils.clamp(Math.atan(2.1 / far), .12, .62)
       retro.handDecay.value = spot.decay = 1.41
-      retro.handOnPeople.value = .1
+      retro.handOnPeople.value = .32
       spot.distance = shadowFar = far * 2.6
       spot.color.setRGB(1, .55 + .14 * lockK, .27 + .16 * lockK)
       // (eased off for someone close, or they come out chalk)

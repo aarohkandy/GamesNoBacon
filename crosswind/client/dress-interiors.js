@@ -261,6 +261,20 @@ function coat(f, u, tint, hem, cap, scarf) {
   if (cap !== undefined) turned(f, u + .03, 1.93, .15, [[0, .09], [.018, .145], [.06, .125], [.092, .001]], cap, 'cloth', 16)
 }
 
+// A pale dust sheet thrown over three hooks, from u0 to u1: scalloped between them, falling in pleats.
+function dustSheet(f, u0, u1) {
+  const at = (t, v) => {
+    const top = 1.9 - .11 * Math.abs(Math.sin(t * Math.PI * 2))
+    const hem = .86 + .1 * Math.sin(t * 8 + 1) + .2 * t * t
+    const pleat = Math.sin(t * 29 + 2 * Math.sin(t * 7))
+    return f.pt(u0 + (u1 - u0) * (t + (t - .5) * .12 * v), top + (hem - top) * v, .17 + .05 * v * pleat + .012 * Math.sin(v * 9 + t * 4))
+  }
+  for (let i = 0; i < 36; i++) for (let j = 0; j < 8; j++) {
+    const a = i / 36, b = (i + 1) / 36, s = .84 + .16 * Math.cos((a + b) / 2 * 29 + 2 * Math.sin(a * 7))
+    f.quad('cloth', 0xd6cfbc, at(b, (j + 1) / 8), at(a, (j + 1) / 8), at(a, j / 8), at(b, j / 8), null, [s, s, s, s])
+  }
+}
+
 export function coats(f, w) {
   const span = Math.min(w - .7, 3.8)
   f.relief(0, 1.9, .09, span + .3, .13, .08, 0xa58a72, 'walnut')
@@ -269,11 +283,15 @@ export function coats(f, w) {
   for (let i = 0; i <= n; i++) {
     const u = -span / 2 + .14 + i * (span - .28) / n
     f.beam([u, 1.88, .08], [u, 1.9, .2], .018, brass, 'iron', 6)
-    // One hook is bare: somebody already left for the depot. On the gallery's south wall the hooks
-    // behind the counter are all bare, or the coats there pass for more men beside the guard.
+    // One hook is bare: somebody already left for the depot. On the gallery's south wall no coat hangs
+    // behind the counter, where it passed for another man beside the guard: a dust sheet is there.
     const behindCounter = f.nz === -1 && Math.abs(f.x - 26.1) < 1
     if (behindCounter ? f.pt(u, 0, 0)[0] < 26.2 : i === 2) continue
     coat(f, u + (i % 3 - 1) * .03, tints[i % 5], [.66, .78, .58, .72, .63][i % 5], i % 3 ? undefined : 0x56504a, i % 3 === 1 ? 0xc0493a : undefined)
+  }
+  if (f.nz === -1 && Math.abs(f.x - 26.1) < 1) {
+    const along = f.pt(1, 0, 0)[0] - f.pt(0, 0, 0)[0], u = x => (x - f.pt(0, 0, 0)[0]) / along
+    dustSheet(f, Math.min(u(24.15), u(26)), Math.max(u(24.15), u(26)))
   }
 }
 

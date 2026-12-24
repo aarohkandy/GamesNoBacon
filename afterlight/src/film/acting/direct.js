@@ -163,7 +163,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
       clock:() => t,
       // settling: the body and the hands arrive, but what is done with them has not begun. It is done on screen.
       after(step, settling = false) {
-        const now = performance.now(), dt = step ?? Math.min(.05, (now - clock) / 1000), on = settling ? 0 : dt;
+        const now = performance.now(), dt = step ?? Math.max(0, Math.min(.05, (now - clock) / 1000)), on = settling ? 0 : dt;
         if (entry === staged[0]) clock = now;
         t += on;
         if (later.length && t > 1.5) {

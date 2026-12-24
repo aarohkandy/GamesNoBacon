@@ -42,10 +42,8 @@ export const MOMENTS = {
   'recording:0':[shown({kind:'look', verb:'Look', target:'board'})],
   'recording:1':[shown({kind:'let', verb:'Hold', target:'wheel', world:'release'})],
   'recording:3':[{kind:'heavy', verb:'Turn', target:'wheel', world:'together', steady:.75, what:'the wheel'}],
-  'wake:0':[shown(hold('Speak', 'handset', undefined, {anchor:'radio'}))],
   // ---- the crossing ----
   'uniform:0':[shown(sheet('Give', ['CITY REQUISITION', 'One launch, one night', 'M. VENN'], {move:'give'}))],
-  'answer:0':[shown(hold('Speak', 'handset', undefined, {anchor:'radio'}))],
   'cables:0':[{kind:'haul', verb:'Haul', target:'line', world:'line', helper:'sil',
     hurt:'The wire ran through your glove. Your palm is burnt.', without:'Sil takes the line and hauls it in herself.'}],
   // ---- the market stairs ----
