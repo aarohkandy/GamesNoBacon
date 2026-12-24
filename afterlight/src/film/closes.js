@@ -17,6 +17,8 @@ const LINES = {
   'sixpence:2':['mara', 'hands:mara', 'ines'],
   'backhand:0':['ines', 'mara:x', 'ines'],
   'rent:0':['ines', 'mara', 'thing:key', 'ines'],
+  // out in the lane (camera.js): her arms are up at the poster, and from further off the coat's shoulders stood like card
+  'postage:1':['mara:t', 'mara:c'],
   'number:0':['ines', 'mara:x', 'ines'],
   'number:1':['ines', 'mara', 'ines'],
   'name:0':['ines', 'mara', 'thing:key'],

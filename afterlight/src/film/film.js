@@ -1549,6 +1549,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         set.data.door(0);
         set.data.shine(1);
         set.data.paste(false);
+        set.data.bring?.(); // her mother's tag is not seen before the bag
         position.copy(start.p);
         heading = yaw = Math.atan2(goal.p.x - start.p.x, goal.p.z - start.p.z);
         camera.fov = 40;

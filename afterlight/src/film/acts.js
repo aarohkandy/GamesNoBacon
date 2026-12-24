@@ -285,7 +285,7 @@ export function createActs({camera, lens, motion}) {
     // where it hits the water: short of you, and lower than anything you stand on
     W.copy(S).lerp(C, .6);
     W.y = Math.min(S.y, C.y) - .8;
-    let coil = 0, sag = .06;
+    let sag = .06;
     if (haul) { // fast to something under the water: slack as the wave falls, a bar as it rises
       if (act.pov.foul) W.copy(act.pov.foul);
       else {
@@ -303,9 +303,7 @@ export function createActs({camera, lens, motion}) {
       sag = .02;
       if (act.story) end.y -= .4 * smooth(since(act.story)); // she lands it at your feet
     } else if (act.flight <= 1) {
-      end.copy(S).lerp(C, act.flight);
-      end.y += Math.sin(Math.PI * Math.min(1, act.flight)) * .55;
-      coil = .2 * (1 - smooth(act.flight)); // the coil opens as it comes
+      end.copy(S).lerp(C, act.flight); // flat out of her hand: a rise and loops before her chest read as a noose
     } else { // short of you: it slaps the water and she drags it back
       const g = act.flight - 1;
       if (g < .3) end.copy(C).lerp(W, smooth(g / .3));
@@ -320,15 +318,10 @@ export function createActs({camera, lens, motion}) {
     mid.copy(S).lerp(end, .5);
     mid.y -= sag;
     const curve = new T.QuadraticBezierCurve3(S.clone(), mid.clone(), end.clone());
-    const points = [];
     axes();
-    for (let i = 0; i <= 30; i++) {
-      const u = i / 30, turns = u * Math.PI * 9, r = coil * Math.sin(Math.PI * Math.min(1, u * 1.4));
-      points.push(curve.getPoint(u).addScaledVector(right, Math.cos(turns) * r).addScaledVector(up, Math.sin(turns) * r));
-    }
     set.rope.geometry.dispose();
-    set.rope.geometry = new T.TubeGeometry(new T.CatmullRomCurve3(points), 90, .014, 7);
-    set.rope.visible = true;
+    set.rope.geometry = new T.TubeGeometry(curve, 90, .014, 7);
+    set.rope.visible = S.distanceTo(end) > .15; // no rope at all until it has left her hand
     spot.copy(end);
     if (haul && act.story) theirHand(set, end, since(act.story) / .6);
     if (!set.hand) return;

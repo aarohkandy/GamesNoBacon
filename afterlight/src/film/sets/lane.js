@@ -267,6 +267,8 @@ export default async function lane(kit) {
       worn.write(list);
       theirs = node?.id === 'returns';
     },
+    /** the walk to the door writes nothing: the lantern she brings there is his wife's, with her tag */
+    bring() { theirs = true; },
     tick(t, dt, camera) {
       worn.update();
       hang(group.parent, camera);
