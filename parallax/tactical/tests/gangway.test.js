@@ -1,5 +1,5 @@
-// Port Meridian's gangway (plays/gangway.js): two palms (two buttons) push it down, it stays when one lets go,
-// one alone does nothing, nobody pushing is helped and then it lets itself down, and it is over within a minute.
+// Port Meridian's gangway (plays/gangway.js): two palms (two buttons) push it down, one alone does it slower,
+// it stays when you let go, a hand lost for under a second still pushes, nobody pushing is helped and then it lets itself down, and it is over within a minute.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { words } from '../client/hand-help.js'
@@ -39,41 +39,59 @@ const camera = (left, right) => () => ({
   right: { ...idleHand(), present: right !== null, open: right ?? 1 },
 })
 
-test('mouse: both buttons sink it, one does not, and it stays where it was left', () => {
+test('mouse: one button sinks it, both faster, and it stays where it was left', () => {
   const { play, joins } = scene(), { press, light } = buttons()
   assert.deepEqual(joins, [false], 'no big burst from two buttons here')
   run(play, 1, light)
   assert.equal(play.p, 0, 'idle mouse hands are open, and push nothing')
   press('mousedown', 0)
   run(play, 1, light)
-  assert.equal(play.p, 0, 'one button')
+  const one = play.p
+  assert.ok(one > .05, 'one button: ' + one)
   press('mousedown', 2)
-  run(play, .1, light)
-  assert.ok(play.p > .01, 'it moves within 100 ms: ' + play.p)
-  run(play, 2, light)
-  press('mouseup', 0)
   run(play, 1, light)
+  assert.ok(play.p - one > one, 'both are faster')
+  press('mouseup', 0)
+  press('mouseup', 2)
+  run(play, 1.5, light)
   const left = play.p
-  assert.ok(left > .2 && left < .6, 'part way: ' + left)
+  assert.ok(left > .2 && left < .8, 'part way: ' + left)
   run(play, 3, light)
   assert.equal(play.p, left, 'it stays')
 })
 
-test('camera: two palms push (the block too), one palm and two fists do not', () => {
-  for (const light of [camera(1, null), camera(0, 0), camera(1, 0)]) {
+test('camera: two fists push nothing; one palm lands it within 8 s, two sooner', () => {
+  const fists = scene(true)
+  run(fists.play, 4, camera(0, 0))
+  assert.equal(fists.play.p, 0)
+  for (const [light, most] of [[camera(1, null), 8], [camera(0, 1), 8]]) {
     const { play } = scene(true)
-    run(play, 4, light)
-    assert.equal(play.p, 0)
+    run(play, .8, camera(null, null))
+    run(play, most, light)
+    assert.ok(play.landed, 'one palm, p ' + play.p)
   }
   const { play, said, joins, earned, walkers } = scene(true)
   assert.equal(play.goal(), words('push', true))
   assert.ok(play.filter({ type: 'shield' }) && play.filter({ type: 'burst' }), 'nothing is blocked or thrown here')
-  const took = run(play, 60, camera(.9, .9))
-  assert.ok(took && took < 30, 'pushed through in ' + took)
-  assert.ok(play.landed && earned.length === 1)
+  run(play, .8, camera(null, null))
+  run(play, 5.8, camera(.9, .9))
+  assert.ok(play.landed && earned.length === 1, 'two palms: ' + play.p)
+  assert.ok(run(play, 60, camera(.9, .9)), 'and the place ends')
   assert.deepEqual(said, ['Go up. We will not stop you again.', 'Bring her in. Then come and meet the children.'])
   assert.equal(joins.at(-1), true, 'the big burst is given back')
   assert.ok(walkers.length >= 4 && walkers.every(w => w.group.position.y > 5), 'they all got up to the roof')
+})
+
+test('camera: a hand lost for half a second goes on pushing, and stops when it stays away', () => {
+  const { play } = scene(true)
+  run(play, 2, camera(1, null))
+  const before = play.p
+  run(play, .5, camera(null, null))
+  assert.ok(play.p > before + .04, 'still pushing: ' + before + ' -> ' + play.p)
+  run(play, 1.5, camera(null, null))
+  const left = play.p
+  run(play, 1, camera(null, null))
+  assert.equal(play.p, left)
 })
 
 test('nobody pushing: it asks at 12 s, goes down by itself from 25 s, and is over within a minute', () => {

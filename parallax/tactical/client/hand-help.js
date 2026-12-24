@@ -117,11 +117,11 @@ export function createHelpLamp(doc = globalThis.document) {
   if (!doc) return { show() {}, mouse() {}, line() {}, dispose() {} }
   const sheet = doc.createElement('style')
   // under the night's words, which move in to sit inside it (as camera-light.js's softer frame does)
-  sheet.textContent = `#help-lamp{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity 1s;box-shadow:inset 0 0 6vmin 15vmin #fff3e0,inset 0 0 12vmin 21vmin rgb(255 228 196 / .55)}
-body.help-lamp #help-lamp{opacity:1}
-body.help-lamp :is(#goal,#score-note){margin:19vmin 0 0 19vmin;background:rgb(4 6 11 / .86);padding-top:.4em;padding-bottom:.4em;padding-right:.8em}
-body.help-lamp #captions{bottom:calc(19vmin + 2vh)}
-body.help-lamp #cam-mirror{margin:0 0 19vmin 19vmin}
+  sheet.textContent = `#help-lamp{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity 1s;box-shadow:inset 0 0 3vmin 7.5vmin #fff3e0,inset 0 0 6vmin 10.5vmin rgb(255 228 196 / .55)}
+body.help-lamp #help-lamp{opacity:1;transition-duration:1.5s}
+body.help-lamp :is(#goal,#score-note){margin:9.5vmin 0 0 9.5vmin;background:rgb(4 6 11 / .86);padding-top:.4em;padding-bottom:.4em;padding-right:.8em}
+body.help-lamp #captions{bottom:calc(9.5vmin + 2vh)}
+body.help-lamp #cam-mirror{margin:0 0 9.5vmin 9.5vmin}
 body.help-line #cam-mirror:not(.away) .why{display:none}
 body.mouse-beside #reticle[hidden]{display:block}`
   const frame = doc.createElement('div')

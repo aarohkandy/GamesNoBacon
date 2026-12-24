@@ -12,7 +12,7 @@ import { callouts } from './arena.js'
 // Set from sweeps of bot and newcomer matches (round2/leads/crosswind/rules/endings.mjs), so that on each
 // night 25 to 40 of 100 of the attackers' won rounds are by the held wire and a round runs about 35 to 60 s.
 export const NIGHTS = Object.freeze({
-  last: { leash: 8, push: 1, mates: .5, dull: 14, fuse: 26 },
+  last: { leash: 8, push: 1, mates: .5, dull: 14, fuse: 27 },
   wade: { leash: 15, noscout: true, push: 1.6, plant: true, mates: .5, fuse: 18, dull: 20 },
   cable: { leash: 18, push: 1.3, creep: 0, fuse: 19.4, dull: 14 },
   flare: { leash: 8, noscout: true, push: .2, creep: 20, carry: 30, mates: .65, fuse: 8, dull: 20 },

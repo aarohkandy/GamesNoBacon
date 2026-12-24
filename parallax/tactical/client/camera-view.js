@@ -628,7 +628,8 @@ export function createMirror(source, root = document.body) {
   const lamp = source.lamp ??= createScreenLight(root)
   const fresh = createFresh()
   const tip = /** @type {HTMLElement} */ (box.querySelector('.tip'))
-  let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = '', goneAt = -1, tipAt = -1
+  let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = '', goneAt = -1, tipAt = -1, darkSaid = false
+  const toldDark = new Set() // places where "It's dark" has had its one saying
   const thrown = { left: null, right: null }
   const stop = source.listen?.(events => {
     const now = performance.now()
@@ -654,7 +655,7 @@ export function createMirror(source, root = document.body) {
       const luma = meter(t)
       lamp.show(!source.away)
       if (!source.away && video.videoWidth) lamp.tick(luma, t)
-      lamp.hand(present, light.lostMs)
+      lamp.hand(present, light.lostMs, source.asking) // campaign.js says whether it is waiting for hands
       // the key is told once, the first time the screen lights up in play, for eight seconds
       if (tipAt < 0 && document.body.classList.contains('cam-lit')) tipAt = t
       tip.classList.toggle('on', tipAt >= 0 && t - tipAt < 8000)
@@ -674,7 +675,9 @@ export function createMirror(source, root = document.body) {
       if (goneAt >= 0) lost = false
       let words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || (lamp.lit ? DARK : "I can't see your hand. Lift it up.") : line
       // "It's dark" only once no hand has been seen for a few seconds: never over a working hand
-      if (words === DARK && (present || light.lostMs < 3000)) words = lost ? "I can't see your hand. Lift it up." : ''
+      if (words === DARK && (present || light.lostMs < 3000 || !darkSaid && toldDark.has(source.place))) words = lost ? "I can't see your hand. Lift it up." : ''
+      darkSaid = words === DARK
+      if (darkSaid) toldDark.add(source.place)
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''

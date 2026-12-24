@@ -84,12 +84,16 @@ function doorway(base) {
     base.beam([s*1.55,2.62,.2],[s*1.55,3.02,.62],.028,iron,'bronze')
     base.relief(s*1.55,3.12,.74,.2,.27,.22,0xffb86a,'lit',true)
     base.plane(s*1.55,3.3,.8,.3,.09,iron,'bronze')
+    // The lantern's glazing bars, so that it is a lamp and not a pale square.
+    base.plane(s*1.55,3.12,.752,.022,.27,iron,'bronze')
+    base.plane(s*1.55,3.1,.753,.2,.022,iron,'bronze')
   }
   base.relief(0,3.46,.52,2.9,.3,.56,0x9a9384,'trim')
   for (let step = 0; step < 2; ++step) base.relief(0,.08+(1-step)*.15,.58+step*.3,2.5+step*.34,.16,.62+step*.3,0x716b60,'trim')
 }
 
-function conservatory(frame, low) {
+// `frame` draws the masonry, which wears the houses' materials; `glass` the dome, which does not.
+function conservatory(frame, glass, low) {
   const f = frame(0,38.55,0,-1)
   f.relief(0,3.98,-.61,37.18,7.96,14.7,0x97806e,'brick',true)
   for (const y of [.82,3.23,7.71]) {
@@ -104,11 +108,7 @@ function conservatory(frame, low) {
     if (i) {
       // Three rooms have someone still in them; the rest are dark leaded glass.
       const lit = i === -4 || i === -1 || i === 3
-      lancet(base,x,2.02,1.72,5.31,lit,3,low)
-      if (lit) {
-        base.plane(x,4.9+(i&1)*.5,.101,1.56,1.5-(i&1)*.7,0x4d3f2e,'trim')
-        base.plane(x+(i<0?.3:-.36),2.62,.103,.62,1.18,0x2c241c,'trim')
-      }
+      lancet(base,x,2.02,1.72,5.31,lit,3,low,true)
     } else doorway(base)
     // Stepped buttresses with weathered caps.
     const at = x+1.4
@@ -130,7 +130,7 @@ function conservatory(frame, low) {
     wing.relief(0,13.64,.58,4.79,.55,7.26,flint,'trim',true)
     const gallery = wing.child(0,.292)
     for (const x of [-.84,.84]) {
-      lancet(gallery,x,8.36,1.17,4.68,true,2,low)
+      lancet(gallery,x,8.36,1.17,4.68,true,2,low,true)
       gallery.relief(x*1.96,7.04,.194,.476,14.1,.285,flint,'trim')
     }
     for (const [v,y,w,h] of [[.34,8.16,4.67,.3],[.33,14.49,3.58,.65],[.19,15.22,2.91,.92]]) {
@@ -148,7 +148,7 @@ function conservatory(frame, low) {
       }
     }
   }
-  dome(f,low)
+  dome(glass(0,38.55,0,-1),low)
 }
 
 function wheel(parent, name, radius, tube, studCount, finish, low, accents = false) {
@@ -184,8 +184,8 @@ function wheel(parent, name, radius, tube, studCount, finish, low, accents = fal
   return mesh
 }
 
-export function buildObservatory(frame, scene, low) {
-  conservatory(frame,low)
+export function buildObservatory(frame, scene, low, masonry = frame) {
+  conservatory(masonry,frame,low)
   const group = new THREE.Group()
   group.name = 'Blackwater / Vesper observatory'
   group.position.copy(centre)

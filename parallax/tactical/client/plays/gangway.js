@@ -1,14 +1,16 @@
-// Port Meridian: the gangway to the great lamp hangs in the air. Two palms held forward push it down: it sinks as
-// long as both push and stays where it is when one lets go. Then people walk up it, over the roof, to the lamp.
+// Port Meridian: the gangway to the great lamp hangs in the air. Two palms held forward push it down (one palm
+// pushes too, slower: far from the camera often only one is found). It stays where it is when you let go. Then people walk up it, over the roof, to the lamp.
 // Nothing can be lost here. With nobody pushing it asks, and in the end it lets itself down.
-// The mouse: both buttons held. (The block is off here: two palms forward are the push.)
+// The mouse: both buttons held (one is slower). (The block is off here: two palms forward are the push.)
 import { words } from '../hand-help.js'
 import { GANG, GANGWAY } from '../places-art/port-meridian.js'
 
 export const at = GANGWAY ? { place: 'port-meridian', stop: 0, deed: false } : []
 
+// one palm's share of two palms' force; seconds a lost hand goes on pushing
+const ONE = .7, GRACE = 1
 // seconds of pushing from hung to down; with no push for HELP it asks, for ALONE it goes by itself, as it does at MOST
-const FULL = 6.5, ALONE_TAKES = 7, HELP = 12, ALONE = 25, MOST = 36
+const FULL = 5, ALONE_TAKES = 7, HELP = 12, ALONE = 25, MOST = 36
 const PACE = 2.2 // metres a second over the gangway
 const [HX, HY, HZ] = GANG.hinge, [AX, AZ] = GANG.along, RUN = GANG.run
 // a point `d` metres from the hinge toward the free end, `w` to the side of the middle line, on the lowered gangway
@@ -113,11 +115,11 @@ export function create(ctx) {
     return { person, path, start: .7 + i * .8, done: false }
   }).filter(one => one.person)
 
-  let t = 0, p = 0, v = 0, pushed = false, pushing = false, single = false, last = 0, jolt = 0, joltAt = 0, clank = 0, land = 0, said = 0
+  let t = 0, p = 0, v = 0, pushed = false, pushing = false, lastTwo = -9, lastAny = -9, last = 0, jolt = 0, joltAt = 0, clank = 0, land = 0, said = 0
   const shudder = k => { jolt = k; joltAt = t; iron.clank(k) }
   const palm = h => !!h?.present && (h.shield || h.open >= .55)
 
-  // What the two hands do: both push, one alone (answered, but it will not give), or neither.
+  // What the two hands do: both push, one alone, or neither.
   function read(light) {
     const l = light.left, r = light.right
     if (!l || !r) return { two: false, one: false }
@@ -133,7 +135,7 @@ export function create(ctx) {
   // The hands show the push and strain at it; the light on them says it is heavy.
   function strain(light) {
     for (const [hand, sign] of /** @type {[any, number][]} */ ([[light.left, 1], [light.right, -1]])) {
-      if (!hand) continue
+      if (!hand?.present) continue
       hand.shield = true
       hand.charge = .5 + .25 * Math.sin(t * 23 + sign)
       hand.aim = { yaw: hand.aim.yaw + sign * Math.sin(t * 37) * .007, pitch: hand.aim.pitch + Math.sin(t * 29 + sign) * .009 }
@@ -183,20 +185,22 @@ export function create(ctx) {
     update(dt, { light }) {
       t += dt
       const { two, one } = read(light)
-      const push = two && !land && t > .8
+      // (a hand the camera loses for less than GRACE is still pushing)
+      if (two) lastTwo = t
+      if (two || one) lastAny = t
+      const force = land || t <= .8 ? 0 : t - lastTwo < GRACE ? 1 : t - lastAny < GRACE ? ONE : 0
+      const push = force > 0
       if (push !== pushing && !land) {
         pushing = push
         shudder(push ? 1 : .6)
         // it gives at once, then comes on with its weight
         if (push) p = Math.min(.999, p + .012), pushed = true, art?.spark('lip', 14, .8)
       }
-      if (one && !single && !land) shudder(.55)
-      single = one
       if (push) last = t
       const alone = !land && (t - last > ALONE || t > MOST)
       // letting itself down is the game's help, as anywhere: the place does not go dark for it
       if (alone) ctx.carried()
-      const want = land ? 0 : push ? 1 / FULL : alone ? 1 / ALONE_TAKES : t - last > HELP && p < .08 ? .012 : 0
+      const want = land ? 0 : push ? force / FULL : alone ? 1 / ALONE_TAKES : t - last > HELP && p < .08 ? .012 : 0
       v += (want - v) * Math.min(1, dt * (want ? 5 : 12))
       if (!want && v < .002) v = 0
       if (!land) p = Math.min(1, p + v * dt)

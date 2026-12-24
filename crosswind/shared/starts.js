@@ -19,9 +19,11 @@ export const STARTS = Object.freeze({
       // on Blackwater stands at the clock end for every night and made the three starts one picture.
       start('The Bar', [[-11.4, 22.6, -20, 23], [-9.8, 21.6, -15.3, 14], [-12, 20.8, -15.9, 13.8], [-10, 19.6, -15.3, 14], [-13.6, 22, -9.1, 15.4]], {
         own: true,
+        // The long way round, west for A and the south passage east for B: through the middle the
+        // strikers were met within four seconds and took three rounds in four.
         ways: {
-          A: [[[-23, 22], [-22.85, 14.4]], [[-32.5, 20.9], [-30.7, 6]], [[-16.25, 14.4], [-16.1, 9.5]]],
-          B: [[[-7.1, 15.7], [-7.4, 6.4]], [[-6.7, 23.65], [6.45, 25.1]], [[-2.7, 13.5], [-1.1, 6]]]
+          A: [[[-22.4, 22.1], [-30.7, 6]], [[-32.5, 20.9], [-30.7, 6]], [[-16.25, 14.4], [-16.1, 9.5]]],
+          B: [[[-6.7, 23.65], [6.45, 25.1]], [[-6.7, 23.65], [11.5, 11]], [[6.45, 25.1], [11.5, 11]]]
         } }),
       // Facing east, away from the clock and the hotel. No ways of its own: the bots' routes serve.
       start('Station Road', [[18.8, 27, 26.4, 29.4], [16.8, 27, 24.6, 28.9], [16.8, 29, 24.8, 29.6], [15.6, 25.4, 23, 28.4], [14.8, 27.4, 22.7, 28.7]], { own: true })
@@ -50,7 +52,7 @@ export const STARTS = Object.freeze({
           A: [[[-33, 12], [-32, 5.4]], [[-24, 26], [-23.25, 12]], [[-28.5, -4.7], [-33, -5]]],
           B: [[[-5.7, 13.3], [3.5, 4.2]], [[0, 17.25], [6, 12]], [[-14, 13.75], [-5.7, 13.3]]]
         } }),
-      start('Nursery', [[11, 27.8, 31, 27.8], [9.6, 29.8, -12, 29], [16.4, 28.8, 31, 22], [22.4, 28.6, 31, 8], [25.4, 23.8, 30, 0]], {
+      start('Nursery', [[11, 27.8, 31, 27.8], [9.6, 29.8, -12, 29], [16.4, 28.8, 31, 22], [22.4, 28.6, 31, 8], [25.4, 23.8, 30, 0]], { back: 16,
         ways: {
           A: [[[0, 17.25], [3.35, 10.25]], [[-16, 29], [-23.25, 12]], [[6, 12], [3.5, 4.2]]],
           B: [[[31, 17.5], [29.5, 9]], [[15, 12.4], [18.5, 2]], [[24, 18.4], [24.5, 2]]]
@@ -58,7 +60,7 @@ export const STARTS = Object.freeze({
     ],
     b: [
       { name: 'Observatory', seats: cape.b },
-      start('Radio Terrace', [[-10.4, -28.6, -34, -27], [-15.6, -29.4, 10, -29.4], [-18, -27.4, -34, -27.4], [-30.5, -23, -30.5, 0], [-10.8, -23.6, -10.8, 0]], {
+      start('Radio Terrace', [[-10.4, -28.6, -34, -27], [-15.6, -29.4, 10, -29.4], [-18, -27.4, -34, -27.4], [-30.5, -23, -30.5, 0], [-10.8, -23.6, -10.8, 0]], { back: 7,
         posts: {
           A: [[-29.5, -11.7], [-20, -8], [-28.5, -4.7], [-17, -6.85], [-33, -5]],
           B: [[22, -10], [28, -17], [27, -10], [23, -17], [28, -4]]
@@ -73,7 +75,7 @@ export const STARTS = Object.freeze({
   ridge: {
     a: [
       { name: 'Base Camp', seats: ridge.a },
-      start('Spruce Bend', [[-23.4, 24.6, -23.4, 5], [-15.6, 30.2, 4, 28], [-26.4, 26.4, 0, 26.4], [-19, 29.8, -34, 22], [-11.6, 28.4, -30, 26]], {
+      start('Spruce Bend', [[-23.4, 24.6, -23.4, 5], [-15.6, 30.2, 4, 28], [-26.4, 26.4, 0, 26.4], [-19, 29.8, -34, 22], [-11.6, 28.4, -30, 26]], { back: 10,
         ways: {
           A: [[[-32, 21], [-31.5, 13]], [[-23, 18.5], [-19, 8.5]], [[-33, 6], [-29, -2]]],
           B: [[[-7.5, 23.7], [-6.7, 12]], [[1.2, 22], [13.3, 27]], [[-11.7, 16.4], [-3.45, 6]]]
@@ -117,5 +119,6 @@ export const AT = Object.freeze({
 // Metres of clear sight a first look must have: a later start is never turned to a wall (game.js).
 export const OPEN = 14
 // On a later start the picket (game.js) stands this many metres further out: nearer than this it was
-// caught in the open and the company began those rounds two short.
+// caught in the open and the company began those rounds two short. A start may name its own `back`,
+// for the person's side: further, where someone was otherwise shot within four seconds.
 export const BACK = 5

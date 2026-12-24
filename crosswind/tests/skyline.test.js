@@ -66,7 +66,8 @@ test('Blackwater skyline uses finite, bounded meshes on all presets', () => {
       for (const a of Object.values(object.geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
     })
     // Three of these are the clock: a face and two hands that the nights move on their own.
-    assert.ok(calls <= 17, quality)
+    // Three more are the Vesper front's stone, brick and windows, which wear the houses' materials.
+    assert.ok(calls <= 20, quality)
     assert.ok(triangles > 20000 && triangles <= budget, 'Unexpected triangle count: ' + triangles)
   }
 })

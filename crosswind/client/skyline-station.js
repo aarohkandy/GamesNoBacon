@@ -15,15 +15,17 @@ function arc(f, mat, tint, x, y, z, inner, outer, a, b, segments) {
   }
 }
 
-export function lancet(f, x, base, width, height, lit, panels, low) {
+// `room`: a lit one is glazed like the avenue's houses (skyline.js dressVesper), its arch dark.
+export function lancet(f, x, base, width, height, lit, panels, low, room = false) {
   const r = width / 2, y = base + height - r
   const mid = (y + base) / 2, pane = lit ? 'lit' : 'glass'
   const colour = lit ? 0xc79458 : 0x3a4853
   // Dark reveals, leaded glass and separate rings of dressed arch stones.
   f.plane(x, mid, .035, width + .1, y - base, reveal, 'trim')
-  f.plane(x, mid, .054, width - .16, y - base, colour, pane, null, [.38,.38,.53,.53])
+  if (lit && room) f.plane(x, mid, .054, width - .16, y - base, 0xefe9dc, 'pane')
+  else f.plane(x, mid, .054, width - .16, y - base, colour, pane, null, [.38,.38,.53,.53])
   arc(f, 'trim', reveal, x, y, .037, 0, r + .15, 0, Math.PI, 14)
-  arc(f, pane, colour, x, y, .058, 0, r - .1, 0, Math.PI, 14)
+  arc(f, room ? 'glass' : pane, room ? 0x3a4853 : colour, x, y, .058, 0, r - .1, 0, Math.PI, 14)
   arc(f, 'trim', coping, x, y, .123, r + .04, r + .19, 0, Math.PI, 16)
   arc(f, 'trim', cornice, x, y, .128, r + .19, r + .225, 0, Math.PI, 16)
   for (const dir of [-1,1]) {

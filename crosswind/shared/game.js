@@ -431,7 +431,7 @@ function picket(g) {
   const out = g.players.filter(q => q.team === g.foeTeam && q.bot)
   for (let i = 0; i < 2 && i < out.length; i++) {
     const route = botRoute(ours, spawns[g.foeTeam][i])
-    const at = route.find(n => distance(ours, n) >= NIGHT.picket + 3 * i + (g.turn % TURNS ? BACK : 0) && !visible(ours.x, ours.z, n.x, n.z))
+    const at = route.find(n => distance(ours, n) >= NIGHT.picket + 3 * i + (startOf(g, g.foeTeam === 'a' ? 'b' : 'a')?.back ?? (g.turn % TURNS ? BACK : 0)) && !visible(ours.x, ours.z, n.x, n.z))
     if (at) Object.assign(out[i], { x: at.x, z: at.z, yaw: bearing(at, ours) })
   }
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { masonryBatch } from './city-mesh.js'
 import { scannedMaterial, SCAN_METRES } from './materials.js'
 import { buildTerminus, CLOCK } from './skyline-station.js'
@@ -137,12 +138,46 @@ function clockFace(parts, surfaces) {
   return face
 }
 
+// Give the Vesper's front the avenue's own stone, brick and windows (the same material objects, so
+// nothing new to compile), darkened and wet toward the ground. After prepareWindows on the city.
+export function dressVesper(scene, city) {
+  const house = name => /** @type {THREE.Mesh} */ (city.getObjectByName('Blackwater / ' + name))
+  const glazed = house('pane').geometry.attributes
+  let room = 0
+  while (room + 4 < glazed.position.count && !glazed.paneBox.getW(room)) room += 4
+  for (const mesh of /** @type {THREE.Mesh[]} */ (scene.getObjectByName('Blackwater / vesper').children)) {
+    const kind = mesh.name.split(' / ').pop()
+    const geometry = mesh.geometry, { position, color, uv } = geometry.attributes
+    if (kind === 'trim' || kind === 'brick') {
+      mesh.material = house(kind === 'trim' ? 'stone' : 'brick').material
+      for (let i = 0; i < position.count; i++) {
+        const k = .3 + .7 * THREE.MathUtils.smoothstep(position.getY(i), 1, 4)
+        color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+      }
+    } else if (kind === 'pane') {
+      mesh.material = house('pane').material
+      const at = new Float32Array(position.count * 2), box = new Float32Array(position.count * 4)
+      for (let i = 0; i < position.count; i++) {
+        const corner = i % 4, quad = (i - corner) / 4
+        uv.setXY(i, glazed.uv.getX(room + corner), glazed.uv.getY(room + corner))
+        at.set([corner === 1 || corner === 2 ? 1 : 0, corner > 1 ? 1 : 0], i * 2)
+        // Width, height (under 2, so a room and not a shop), seed, how brightly lit.
+        box.set([1.5, 1.9, (.17 + quad * .37) % 1, .9], i * 4)
+      }
+      geometry.setAttribute('paneAt', new THREE.BufferAttribute(at, 2))
+      geometry.setAttribute('paneBox', new THREE.BufferAttribute(box, 4))
+    }
+  }
+}
+
 export function buildSkyline(scene, quality = 'medium') {
   const city = masonryBatch(SCAN_METRES)
   const parts = { face: masonryBatch(SCAN_METRES), hour: masonryBatch(SCAN_METRES), minute: masonryBatch(SCAN_METRES) }
   buildTerminus(city.frame, quality === 'low', { face: parts.face.frame(CLOCK.x,CLOCK.z),
     hour: parts.hour.frame(CLOCK.x,CLOCK.z), minute: parts.minute.frame(CLOCK.x,CLOCK.z) })
-  const updateObservatory = buildObservatory(city.frame, scene, quality === 'low')
+  // The Vesper's front closes the South Gate's view: batched apart, to wear the houses' materials.
+  const vesper = masonryBatch({ ...SCAN_METRES, trim: SCAN_METRES.stone })
+  const updateObservatory = buildObservatory(city.frame, scene, quality === 'low', vesper.frame)
   blocks(city.frame, quality)
   const surfaces = {
     brick: scannedMaterial('brick', { vertexColors: true }),
@@ -162,6 +197,19 @@ export function buildSkyline(scene, quality = 'medium') {
     mesh.receiveShadow = false
     mesh.name = mesh.name.replace('Blackwater / ', 'Blackwater / terminus / ')
   }
+  const front = vesper.finish({ ...surfaces, pane: surfaces.lit })
+  front.name = 'Blackwater / vesper'
+  for (const mesh of /** @type {THREE.Mesh[]} */ ([...front.children])) {
+    const kind = mesh.name.split(' / ').pop()
+    mesh.castShadow = false
+    mesh.name = 'Blackwater / vesper / ' + kind
+    // Only the masonry and windows change dress; the rest is drawn with the terminus, no extra calls.
+    if (kind === 'trim' || kind === 'brick' || kind === 'pane') continue
+    const host = /** @type {THREE.Mesh} */ (group.getObjectByName('Blackwater / terminus / ' + kind))
+    host.geometry = mergeGeometries([host.geometry, mesh.geometry])
+    front.remove(mesh)
+  }
+  scene.add(front)
   scene.add(group)
   scene.add(clockFace(parts, surfaces))
   const update = buildStormSky(scene, quality)

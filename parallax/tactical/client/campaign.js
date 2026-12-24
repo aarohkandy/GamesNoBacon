@@ -1388,7 +1388,6 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const on = camera && !beside && !auto && !!stuckOn && stuckFor >= HELP_AT
     if (on) lamped = true
     else if (!(phase === 'intro' || phase === 'deed' && deed.ferry && !deed.ferry.flying || stuckOn.startsWith('night:'))) lamped = false
-    screen.show(lamped)
     screen.mouse(beside)
     // (personSeen: how light the player is, where the tracker says; unsaid counts as dark)
     return { on, help: on && time - seenAt > 2 ? (personSeen() ?? 0) < 75 ? HELP_DARK : HELP_LIT : '' }
@@ -1427,7 +1426,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function update(dt, now) {
     let { events, light } = source.update(dt, now)
     hands = light
-    if (done) return { pose, light, dim: 1, card, waiting: false, speed: 0 }
+    if (done) {
+      source.asking = false
+      return { pose, light, dim: 1, card, waiting: false, speed: 0 }
+    }
     tend(dt, now, light)
     if (phase === 'lamp') return lampFrame(dt, events, light)
     // the mouse alone lights her tin: a click on her is the gentle gift, not a throw
@@ -1601,6 +1603,11 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // The first night's line stands while it waits for lost hands: it is the first thing they are told to do.
     const line = help && (shown || stuckOn.startsWith('night:')) ? help : waiting && phase !== 'intro' ? '' : shown
     screen.line(!!help && line === help)
+    // Are hands being asked for this moment? The screen lamp (camera-light.js) comes up in full only then: never for
+    // speech alone, a walk, an ending or a task already done. (source.place: its "It's dark" is said once a place.)
+    source.place = place?.id
+    source.asking = !path.length && !['walk', 'payoff', 'end'].includes(phase) && !!(waiting || line || phase === 'choice' && choosing.told && !choosing.chosen)
+    screen.show(lamped && source.asking && time - seenAt >= 3)
     return { teach, pose: seen, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting: waiting && !helpOn, speed, ghost: want && !learned.has(want) && !(teach && want === 'open') ? want : null, ask: taught?.ask || null, still: !!held, goal: line, mark, choice: phase === 'choice' ? choiceView() : null }
   }
 
@@ -1698,6 +1705,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (auto?.need === 'night:lamp') light = { ...light, left: { ...light.left, present: true, shield: true }, right: { ...light.right, present: true, shield: true } }
     const s = ending.update(dt, { events, light })
     const { help } = helping(camera && time - mouseAt < 10)
+    source.place = 'great-lamp'
+    source.asking = ending.phase === 'join' || ending.phase === 'open'
+    screen.show(lamped && source.asking && time - seenAt >= 3)
     // (and where the ending asks for no hands, nothing about hands is written over it)
     screen.line(!!help || ending.phase !== 'join' && ending.phase !== 'open')
     // Out on the water the night is counted: what stayed dark is said, not hidden.

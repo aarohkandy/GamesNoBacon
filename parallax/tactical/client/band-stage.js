@@ -83,17 +83,18 @@ export function build(T, group, paint) {
     mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), to.sub(from).normalize())
     return mesh
   }
-  const soft = (() => {
+  const falloff = power => {
     const n = 64, data = new Uint8Array(n * n * 4)
     for (let i = 0; i < n * n; i++) {
       const d = Math.hypot((i % n + .5) / n - .5, (Math.floor(i / n) + .5) / n - .5) * 2
-      data.set([255, 255, 255, 255 * Math.max(0, 1 - d) ** 1.8], i * 4)
+      data.set([255, 255, 255, 255 * Math.max(0, 1 - d) ** power], i * 4)
     }
     const map = new T.DataTexture(data, n, n)
     map.magFilter = map.minFilter = T.LinearFilter
     map.needsUpdate = true
     return map
-  })()
+  }
+  const soft = falloff(1.8)
   // light lying on something: one card that only adds
   const wash = (w, h, x, y, z, flat = true, order = 1) => {
     const mesh = add(root, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: 0, map: soft, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide }), x, y, z)
@@ -237,6 +238,8 @@ export function build(T, group, paint) {
   // the beat's colour thrown on the walls round them: the front behind the dancers, and the house each side
   const walls = [wash(5.4, 4.4, 31.15, 2.4, 6.5, false, 2), wash(4.2, 4.2, 32.55, 2, 4.4, false, 2), wash(4.2, 4.2, 29.12, 2, 4.4, false, 2)]
   walls[1].rotation.y = walls[2].rotation.y = Math.PI / 2
+  // on the right (the front one spills there too) a long tail: with a firmer edge it stood as a flat round slab
+  walls[0].material.map = walls[2].material.map = falloff(3)
 
   let leaves = /** @type {any[]} */ ([]), curtain = /** @type {any} */ (null)
   // (no tape, no tool: these are friends)
@@ -433,7 +436,7 @@ export function build(T, group, paint) {
       pool.material.color.setRGB(r * v, g * v, b * v)
     })
     const [r, g, b] = PARTY[Math.floor(beat) % 4], thrown = party * (spot.soft ? .1 : .1 + .42 * stroke(beat, 1, 0, 3))
-    for (const wall of walls) wall.material.color.setRGB(r * thrown, g * thrown, b * thrown)
+    walls.forEach((wall, i) => wall.material.color.setRGB(r * thrown, g * thrown, b * thrown).multiplyScalar(i === 2 ? .5 : 1))
     stage(lamp, beat, dt)
     return { party, beat, loud }
   }

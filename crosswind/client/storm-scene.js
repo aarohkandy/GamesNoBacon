@@ -5,7 +5,7 @@ import { buildCity } from './city.js'
 import { buildFires, syncFireLight } from './fires.js'
 import { buildWrecks } from './wrecks.js'
 import { buildRainStreet, streetHeight } from './rainstreet.js'
-import { buildSkyline, stormFlash } from './skyline.js'
+import { buildSkyline, dressVesper, stormFlash } from './skyline.js'
 import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit, lampRank } from './lamps.js'
@@ -282,6 +282,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   const interior = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
   interior.removeFromParent()
   const windows = prepareWindows(/** @type {THREE.Mesh} */ (city.getObjectByName('Blackwater / pane')).geometry)
+  dressVesper(scene, city)
   const { list, switched, hung, carried } = sources(lamps.bulbs, windows, lanterns)
   const moving = new Set([...switched, ...hung, ...carried.map(c => c[0])])
   const steady = list.map((_, i) => i).filter(i => !moving.has(i))
