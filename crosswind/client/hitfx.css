@@ -53,3 +53,6 @@
 .fx-pins .wire b { border-color: #ff6a3c; background: #5a1c10cc }
 .fx-pins .change b { border-style: dashed }
 .fx-pins small { opacity: .75 }
+
+/* Going under: the street closes in from the edges. --open is how wide the clear middle still is. */
+.fx-dying{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;background:radial-gradient(ellipse farthest-corner at 50% 46%,transparent var(--open,66%),rgba(9,5,4,.6) calc(var(--open,66%) + 20%),rgba(6,3,2,.96) 100%)}

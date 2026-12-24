@@ -21,21 +21,21 @@ class Sep(nn.Module):
 
 
 class Net(nn.Module):
-    def __init__(self):
+    def __init__(self, a=16, b=40, c=80):
         super().__init__()
-        self.c = nn.Conv2d(1, 16, 3, 2, 1, bias=False)
-        self.n = nn.BatchNorm2d(16)
-        self.a = Sep(16, 32, 2)      # 30x40
-        self.b = Sep(32, 32)
-        self.c2 = Sep(32, 64, 2)     # 15x20
-        self.d = Sep(64, 64)
-        self.e = Sep(64, 64)
-        self.f = Sep(64, 64)
-        self.g = Sep(64, 64)
-        self.up = nn.Conv2d(64, 32, 1)
-        self.h = Sep(32, 32)
-        self.i = Sep(32, 32)
-        self.out = nn.Conv2d(32, 4, 1)
+        self.c = nn.Conv2d(1, a, 3, 2, 1, bias=False)
+        self.n = nn.BatchNorm2d(a)
+        self.a = Sep(a, b, 2)      # 30x40
+        self.b = Sep(b, b)
+        self.c2 = Sep(b, c, 2)     # 15x20
+        self.d = Sep(c, c)
+        self.e = Sep(c, c)
+        self.f = Sep(c, c)
+        self.g = Sep(c, c)
+        self.up = nn.Conv2d(c, b, 1)
+        self.h = Sep(b, b)
+        self.i = Sep(b, b)
+        self.out = nn.Conv2d(b, 4, 1)
         with torch.no_grad():
             self.out.bias[:] = torch.tensor([-4.0, -4.0, -4.0, 2.5])
 

@@ -41,7 +41,8 @@ export const FIST = {
   kClosed: .25, kOpen: .55, spread: .4, holdMs: 250,
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
   netFist: .45, netOpen: .45,  // this sure, and it is a fist, or an open hand
-  netBirth: .6,                // this sure of a fist before it starts a hand MediaPipe has never seen
+  netBirth: .35,               // this sure of a fist (and twice as sure as of anything else) starts a hand MediaPipe never saw
+  netSpeck: .075,              // MediaPipe hands smaller than this that the net sees nothing at are not hands
   netOver: .75,                // this sure of a fist, it outvotes a half-open reading of the same hand
   netReach: 2.5,               // how far (hand sizes) from where a hand was last it may be found again
   // loss and bad frames
@@ -536,7 +537,7 @@ export function createFistDetector(options: FistOptions = {}) {
     // a speck MediaPipe calls a hand and the net sees nothing at (a collar, a poster) must not take a hand's place
     if (frame.seen) for (let i = all.length - 1; i >= 0; i--) {
       const s = all[i]
-      if (s.S < cfg.armSize && !glimpses.some(g => Math.hypot(s.palm.x - g.x, s.palm.y - g.y) < 1.5 * g.S)) all.splice(i, 1)
+      if (s.S < cfg.netSpeck && !glimpses.some(g => Math.hypot(s.palm.x - g.x, s.palm.y - g.y) < 1.5 * g.S)) all.splice(i, 1)
     }
     for (const g of glimpses) {
       // the same hand as one MediaPipe reports: it only speaks up when it is sure of a fist and that reading is not
@@ -659,7 +660,7 @@ export function createFistDetector(options: FistOptions = {}) {
     for (const [side, s] of lost) if (!matched.has(side)) matched.set(side, s)
     // and a fist MediaPipe never found at all (a dim room, knuckles first)
     for (const g of glimpses) {
-      if (g.used || g.fist < cfg.netBirth || g.fist <= g.open) continue
+      if (g.used || g.fist < cfg.netBirth || g.fist <= 2 * g.open) continue
       if ([...matched.values()].some(m => Math.hypot(m.palm.x - g.x, m.palm.y - g.y) < 1.5 * Math.max(m.S, g.S))) continue
       const home: Side = 1 - g.x / aspect < .5 ? 'left' : 'right', away: Side = home === 'left' ? 'right' : 'left'
       const side = !tracks[home] ? home : !tracks[away] ? away : null

@@ -6,6 +6,7 @@
 //   const harbour = createHarbour(set)     set = a Group already inside the render scene
 //   harbour.lamp(level 0..1, spread 0..1, yaw?)   spread 0 = narrow, 1 = wide; yaw 0 = -Z, + = left;
 //                                                 omit yaw and the beam finds the Morrow
+//   harbour.fill(k 0..1)                  the lens's rings light from the bottom up: how long you have held
 //   harbour.ship.position / .rotation      move the Morrow (bow = +Z)
 //   harbour.shipLit(k 0..1)                her forty windows
 //   harbour.houses.light(count), .total    town windows; the first 27 are the bright earned ones
@@ -532,6 +533,7 @@ export function createHarbour(set) {
     lamp(level, spread = 0, yaw = Math.atan2(LAMP.x - morrow.group.position.x, LAMP.z - morrow.group.position.z)) {
       great.set(level, spread, yaw)
     },
+    fill: great.fill,
     sunrise(k) {
       driven = true
       shared.dawn.value = RIM.value = THREE.MathUtils.clamp(k, 0, 1)

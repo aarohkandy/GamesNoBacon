@@ -11,16 +11,17 @@ const WARM = new THREE.Color(1, .72, .42)
 // Clear crown glass: the pier shows through it, and only the ring edges and the glint that
 // faces you carry the core's light.
 const RINGS = 12
-function glassMaterial(power) {
+function glassMaterial(power, filled) {
   const material = new THREE.MeshStandardMaterial({
     color: 0x8fb3a4, metalness: .25, roughness: .04, envMapIntensity: 1.1,
     transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide
   })
   material.onBeforeCompile = shader => {
     shader.uniforms.lampPower = power
+    shader.uniforms.lampFill = filled
     shader.vertexShader = 'varying float vRing;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>\n vRing = (position.y - ${LENS_Y - HALF}) / ${(HALF * 2 / RINGS).toFixed(5)};`)
-    shader.fragmentShader = 'uniform float lampPower; varying float vRing;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
+    shader.fragmentShader = 'uniform float lampPower, lampFill; varying float vRing;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       {
         float facing = min(1., abs(dot(normal, normalize(vViewPosition))));
@@ -28,7 +29,11 @@ function glassMaterial(power) {
         float glint = pow(facing, 40.);
         float belt = 1. - .6*abs(vRing/${RINGS}.*2.-1.);
         totalEmissiveRadiance += vec3(1.,.64,.3) * (edge*.16 + glint*.55*belt + pow(1.-facing, 4.)*.06) * lampPower;
-        diffuseColor.a = clamp(diffuseColor.a*.5 + edge*.34 + glint*.16*lampPower + pow(1.-facing, 3.)*.3, 0., 1.);
+        // Your held light rising in the lens, ring by ring.
+        float full = step(.001, lampFill) * (1. - smoothstep(-.5, .5, vRing - lampFill*${RINGS}.));
+        float brim = step(.001, lampFill) * step(lampFill, .999) * exp(-pow((vRing - lampFill*${RINGS}.)*2.2, 2.));
+        totalEmissiveRadiance += vec3(1.,.55,.18) * (full*(.16 + edge*.5) + brim*1.6);
+        diffuseColor.a = clamp(diffuseColor.a*.5 + edge*.34 + glint*.16*lampPower + pow(1.-facing, 3.)*.3 + full*.22 + brim*.5, 0., 1.);
       }`)
   }
   material.customProgramCacheKey = () => 'great-lamp-glass'
@@ -253,6 +258,7 @@ export function createGreatLamp() {
     copper.mesh(metalMaterial(0x161f1a, { metalness: .3, roughness: .7, tarnish: 0x1c0f08, amount: .8 }), 'Great lamp / copper'))
 
   // The glass: stacked prisms. Belt rings bulge outward, crown rings are sharp wedges.
+  const filled = { value: 0 }
   const shared = { lampPower: { value: 0 }, clock: { value: 0 }, beamDir: { value: new THREE.Vector3(0, 0, -1) }, beamHalf: { value: .07 } }
   const prisms = batch()
   const step = HALF * 2 / RINGS
@@ -266,7 +272,7 @@ export function createGreatLamp() {
       return new THREE.Vector2(profile(v) + bulge - .012, v)
     }), 48), at(0, LENS_Y, 0))
   }
-  const lens = prisms.mesh(glassMaterial(shared.lampPower), 'Great lamp / lens')
+  const lens = prisms.mesh(glassMaterial(shared.lampPower, filled), 'Great lamp / lens')
   lens.renderOrder = 2
   group.add(lens)
 
@@ -304,5 +310,6 @@ export function createGreatLamp() {
     aim()
   }
   set(0, 0, 0)
-  return { group, set, uniforms: shared, get power() { return power }, update(dt) { clock += dt; shared.clock.value = clock; aim() } }
+  const fill = k => { filled.value = THREE.MathUtils.clamp(k, 0, 1) }
+  return { group, set, fill, uniforms: shared, get power() { return power }, update(dt) { clock += dt; shared.clock.value = clock; aim() } }
 }

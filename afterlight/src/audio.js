@@ -219,14 +219,14 @@ export class Soundscape {
   }
 
   /**
-   * The score for one story line. Oda's scenes get her tune. Grief is silent, and so is an ending
+   * The score for one story line. Mum's scenes get her tune (score 'oda'). Grief is silent, and so is an ending
    * in a hard mood. An ending that turns to dawn waits three lines, then plays the theme whole.
    */
   story(node, line = 0) {
     const turns = Boolean(node.ending) && (node.mood === 'dawn' || node.mood === 'warm');
     const waiting = turns && line < Math.min(3, node.lines.length - 1);
     const silent = waiting || node.mood === 'grief' || (Boolean(node.ending) && UNSCORED.includes(node.mood));
-    const hers = node.id === 'wick' || node.lines.some(entry => entry[0] === 'Oda');
+    const hers = node.id === 'wick' || node.lines.some(entry => entry[0] === 'Mum');
     // The theme belongs to those endings; anywhere else a dawn scene is only warm.
     const mood = turns ? (waiting ? 'warm' : 'dawn') : hers ? 'oda' : node.mood === 'dawn' ? 'warm' : node.mood;
     this.#cueScore(mood, silent);

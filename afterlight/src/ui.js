@@ -38,7 +38,7 @@ export const offered = choices => choices.filter(c => !c.timeout);
 export const choiceForKey = (key, choices) => /^[1-9]$/.test(key) ? offered(choices)[Number(key) - 1] : undefined;
 
 // Each person's name has its own quiet colour; everyone else is plain paper.
-const voices = {Mara:'#d8b47a', Sil:'#9dc0b6', Teo:'#a3bbd4', Ines:'#cda79c', Oda:'#d9d3a6'};
+const voices = {Mara:'#d8b47a', Sil:'#9dc0b6', Teo:'#a3bbd4', Voss:'#cda79c', Mum:'#d9d3a6'};
 export const speakerColour = name => voices[String(name).split(/[^A-Za-z]/)[0]] ?? '#c9c5b8';
 /** Seconds a subtitle stays: as long as its voice, and never shorter than it takes to read. */
 export const lineSeconds = (text, voiceSeconds = 0) =>

@@ -12,7 +12,7 @@ import { createInfoReader } from './lobby-info.js'
 import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
-import { createHitFX, bearingTo, killNotes, lastStanding, inChange } from './hitfx.js'
+import { createHitFX, bearingTo, killNotes, lastStanding, inChange, fallPose, FALL } from './hitfx.js'
 import { createCampaign } from './campaign-ui.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
@@ -127,6 +127,7 @@ function end(error = '') {
   audio = createAudio(mapId)
   audio.setVolume(ui.settings.volume)
   hitfx.clear()
+  bodies.length = 0
   game = previous = player = predicted = death = null
   connecting = false
   campaign.stop()
@@ -171,23 +172,58 @@ function spectate() {
   return true
 }
 
-const FALL = 600
-// The death beat: you stay where you fell and turn to the man who did it.
+// The death beat: you go down where you stood, turned to the man who did it.
 let death = null
-function deathView(t) {
-  const { body, by, away } = death
+// Where the dying man's eyes come to rest, and which way they look from there.
+function startDeath(at, body, by, away) {
   const yaw = by?.x != null ? bearingTo(body, by) : by?.bearing ?? body.yaw
-  // The knees go, then the head drops: slow off the mark, hard into the road, down in 600 ms.
-  const k = Math.min(1, t / FALL)
-  const drop = k * k * (1.6 - .6 * k)
-  const turn = Math.atan2(Math.sin(yaw - body.yaw), Math.cos(yaw - body.yaw)) * Math.min(1, t / 500) * .6
-  // Shoved sideways he rolls with it; shot from dead ahead or behind he still goes to one side.
-  const side = away && Math.abs(away) > .3 ? Math.sign(away) : 1
+  const chest = by?.x != null ? (by.y ?? 1.45) - .25 : null
+  // Low on the road if he can still be seen from there, else propped high enough to see him.
+  const low = chest == null ? .68 : [.68, 1.05, 1.38].find(h => visible(body.x, body.z, by.x, by.z, body.y + h, chest)) ?? .68
+  const rest = chest == null ? -.08 :
+    Math.max(-.14, Math.min(.2, Math.atan2(chest - body.y - low, Math.hypot(by.x - body.x, by.z - body.z)))) - .05
   return {
-    ...body, y: body.y - (eyeHeight(body) - .45) * drop, yaw: body.yaw + turn,
-    pitch: body.pitch * (1 - drop) + .12 * drop, roll: side * .95 * drop, fall: k,
-    vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
+    at, body, by, low, rest, turn: Math.atan2(Math.sin(yaw - body.yaw), Math.cos(yaw - body.yaw)),
+    // Carried to his right, the head goes over to the right.
+    side: away > .3 ? -1 : 1
   }
+}
+function deathView(t) {
+  const { body, low, side, turn, rest } = death
+  const height = eyeHeight(body)
+  const pose = fallPose(t, { height, low, side, turn, rest, pitch: body.pitch })
+  return {
+    ...body, y: body.y - height + pose.eye, yaw: body.yaw + pose.yaw, pitch: pose.pitch, roll: pose.roll,
+    zoom: pose.zoom, fall: Math.min(1, t / 360), vx: 0, vz: 0, aim: false, bloom: 0, burst: 0,
+    fallen: { ms: t, x: body.x, y: body.y, z: body.z, yaw: body.yaw + turn, gun: body.gun }
+  }
+}
+// The sounds of going down, each once, on the frame it happens.
+function dying(now) {
+  const own = death && !player.alive && now - death.at < FALL + DOWNED
+  const t = own ? now - death.at : 0
+  // Sight and hearing close over the first second and a half.
+  const gone = own ? Math.min(1, t / 1600) : 0
+  hitfx.dying(gone)
+  audio.muffle?.(gone)
+  if (own) {
+    const surface = inChange(game, death.body, 'flood') ? 'puddle' : surfaceAt(mapId, death.body.x, death.body.z)
+    if (t >= 480 && !death.fell) death.fell = true, audio.play('fall', { surface })
+    if (t >= 640 && !death.dropped) death.dropped = true, audio.play('gunDrop', { gun: death.body.gun, surface })
+  }
+  while (bodies[0]?.at <= now) audio.play('bodyFall', bodies.shift().sound)
+}
+// Other men still on their way to the ground, and when each gets there.
+const bodies = []
+function fell(id, view) {
+  const p = game.players.find(q => q.id === id)
+  if (!p || p.hidden || p.x == null) return
+  const where = spatial(view, p)
+  if (where.distance > 30) return
+  bodies.push({ at: performance.now() + 650, sound: {
+    ...where, at: [p.x, p.y, p.z], wall: visible(view.x, view.z, p.x, p.z) ? 0 : 1,
+    surface: inChange(game, p, 'flood') ? 'puddle' : surfaceAt(mapId, p.x, p.z)
+  } })
 }
 
 function listener(state) {
@@ -233,22 +269,28 @@ function cue(e, view) {
     audio.play('fire', { gun: e.gun, ...sound })
     if (e.hit === myId) {
       hitfx.hurt(distant ? e.bearing : bearingTo(view, e), view.yaw)
-      audio.play(e.kill ? 'eliminated' : 'hurt', { head: e.head })
+      const blow = game.events.find(h => h.type === 'hit' && h.id === myId && h.by === e.id)
+      const taken = { head: e.head, pan: sound.pan, strength: blow?.strength }
+      audio.play(e.kill ? 'eliminated' : 'hurt', taken)
     } else if (e.id === myId && e.hit) {
-      landed(e)
+      landed(e, view)
     } else if (!distant) {
       // Another man's hit is heard where he stands.
-      if (e.hit) audio.play('struck', { head: e.head, ...spatial(view, { x: e.tx, z: e.tz }) })
+      const other = e.hit && { head: e.head, kill: e.kill, ...spatial(view, { x: e.tx, z: e.tz }) }
+      if (other) audio.play('struck', other)
       else if (!local && passesNear(view, e)) audio.play('pass', { pan: sound.pan })
     }
   } else if (e.type === 'crush') {
     if (e.hit === myId) audio.play('eliminated')
-    else if (e.id === myId && e.hit) landed({ ...e, kill: true })
+    else if (e.id === myId && e.hit) landed({ ...e, kill: true }, view)
   } else if (e.type === 'hit') {
     if (e.id === myId) renderer.hurt(Math.atan2(e.dx, e.dz) - view.yaw, e.strength)
     else renderer.shove(e.id, e.dx, e.dz)
   } else if (e.type === 'death') {
-    if (e.id !== myId) renderer.shove(e.id, e.dx, e.dz)
+    if (e.id !== myId) {
+      renderer.shove(e.id, e.dx, e.dz)
+      fell(e.id, view)
+    }
   } else if (e.type === 'planting' || e.type === 'cutting') {
     if (e.id !== myId) audio.play(e.type, spatial(view, e))
     else audio.play(e.type)
@@ -267,9 +309,9 @@ function cue(e, view) {
 }
 
 // My shot (or falling load) found someone.
-function landed(e) {
+function landed(e, view) {
   hitfx.hit(e.head, e.kill)
-  audio.play(e.kill ? 'kill' : 'hit', { head: e.head })
+  audio.play(e.kill ? 'kill' : 'hit', { head: e.head, distance: e.tx == null ? undefined : spatial(view, { x: e.tx, z: e.tz }).distance })
   if (!e.kill) return
   const name = game.players.find(p => p.id === e.hit)?.name ?? 'Unknown'
   hitfx.kill(name, killNotes(game, e))
@@ -305,11 +347,9 @@ function snapshot(state) {
   if (oldMe?.alive && !player.alive) {
     const { yaw, pitch } = input.sample()
     const blow = game.events.find(e => e.type === 'death' && e.id === myId)
-    death = {
-      at: received, body: { ...player, yaw, pitch }, by: game.events.find(e => e.hit === myId && e.kill && e.type !== 'crush'),
-      // Positive: the blow carried him to his right.
-      away: blow ? Math.cos(yaw) * blow.dx - Math.sin(yaw) * blow.dz : 0
-    }
+    // Positive: the blow carried him to his right.
+    death = startDeath(received, { ...player, yaw, pitch }, game.events.find(e => e.hit === myId && e.kill && e.type !== 'crush'),
+      blow ? Math.cos(yaw) * blow.dx - Math.sin(yaw) * blow.dz : 0)
     ui.downed(game.feed.findLast(f => f.victim === player.name), death.by, death.body, FALL)
   }
   if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
@@ -378,6 +418,7 @@ function frame(now) {
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
   renderer.draw(state, view, dt, look)
   hitfx.update(view.yaw)
+  dying(now)
   if (marked !== game) {
     marked = game
     pins = objectiveMarks(game)

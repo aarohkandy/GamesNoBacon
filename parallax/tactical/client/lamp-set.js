@@ -1,11 +1,11 @@
 // The story's own things: named people, the windows the player earns, and the ending at the great lamp.
 // The director (campaign.js) owns time and input; this file only builds and moves what is seen.
 import * as THREE from 'three'
-import { createHarbour } from './meridian.js'
+import { createHarbour, LAMP } from './meridian.js'
 import { createBody } from './crew-body.js'
 import { makeLantern } from './lamps.js'
 import { textured } from './blackout-textures.js'
-import { createCloseUp } from './close-up.js'
+import { loadDeckCast, createReunion, LINE_AT } from './close-up.js'
 import { visible } from '../shared/physics.js'
 import { ENDING, OSEI } from './places.js'
 
@@ -174,20 +174,75 @@ const rod = (group, material, a, b, radius) => {
   group.add(mesh)
   return mesh
 }
-function glowTexture(stretch = false) {
-  const size = 64, data = new Uint8Array(size * size * 4)
-  for (let i = 0; i < size * size; i++) {
-    const x = (i % size + .5) / size * 2 - 1, y = (Math.floor(i / size) + .5) / size * 2 - 1
-    let a = Math.max(0, 1 - Math.hypot(x, y)) ** 2
-    // A broken reflection: the streak is chopped by ripples.
-    if (stretch) a = Math.max(0, 1 - Math.abs(x)) ** 2 * (1 - Math.abs(y)) * (.35 + .65 * Math.abs(Math.sin(y * 23 + Math.sin(y * 7) * 2)))
-    data.set([255, 255, 255, 255 * a], i * 4)
+// What to do at the lamp, and how far along you are: the one thing on screen while it waits for you.
+function createPrompt() {
+  const root = typeof document !== 'undefined' && document.getElementById('story')
+  if (!root) return null
+  const make = (tag, css) => Object.assign(document.createElement(tag), { style: css })
+  const node = make('div', 'position:absolute;left:50%;bottom:calc(6vh + 5.6rem);transform:translateX(-50%);width:max-content;max-width:90vw;display:grid;justify-items:center;gap:.7rem;text-align:center;font-weight:600;font-size:clamp(1.25rem,2.1vw,1.8rem);letter-spacing:.04em;color:#fff3df;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 22px #000')
+  node.setAttribute('role', 'status')
+  const text = make('p', 'margin:0')
+  const rail = make('div', 'width:16rem;height:5px;border-radius:3px;background:rgb(255 243 223 / .25);box-shadow:0 0 12px #000;overflow:hidden')
+  const fill = make('div', 'height:100%;background:#ffb454;transform-origin:left')
+  rail.append(fill)
+  node.append(text, rail)
+  // Under the pause sheet, over everything else.
+  const pause = root.querySelector(':scope > #story-pause')
+  if (pause) root.insertBefore(node, pause)
+  else root.append(node)
+  return {
+    /** No words hides it. */
+    show(words, progress = 0) {
+      node.hidden = !words
+      node.style.display = words ? 'grid' : 'none'
+      if (text.textContent !== words) text.textContent = words
+      fill.style.transform = `scaleX(${clamp(progress, 0, 1)})`
+    },
+    remove: () => node.remove()
   }
-  const map = new THREE.DataTexture(data, size, size)
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
 }
+const WORDS = {
+  mouse: {
+    ready: 'Hold the left button and Space, together', one: 'Both of them: left button and Space', holding: 'Hold it\u2026',
+    open: 'Keep holding. Press Shift, then let go', again: 'Hold left button and Space again', opening: 'Gently\u2026',
+    threw: 'That was a throw. Hold again, and press Shift before you let go'
+  },
+  hands: {
+    ready: 'Close both hands, and hold them', one: 'Both hands', holding: 'Hold it\u2026',
+    open: 'Now open your hands, slowly', again: 'Open your hands, slowly', opening: 'Gently\u2026',
+    threw: 'Too fast. Close them, then open slowly'
+  }
+}
+
+// A light thrown when it should have been given: it leaves your hands, falls across the harbour and drowns.
+function createEmber(set) {
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.4, 1), fog: false }))
+  const light = new THREE.PointLight(0xff9440, 0, 12, 1.6)
+  const velocity = new THREE.Vector3()
+  let age = 9
+  core.visible = false
+  set.add(core, light)
+  return {
+    throw(pose, aim) {
+      const yaw = pose.yaw - aim.yaw, pitch = pose.pitch + aim.pitch
+      velocity.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .22, -Math.cos(yaw) * Math.cos(pitch))
+      core.position.set(pose.x, pose.y - .35, pose.z - set.position.z).addScaledVector(velocity, .7)
+      velocity.multiplyScalar(11)
+      age = 0
+    },
+    update(dt) {
+      age += dt
+      velocity.y -= 7 * dt
+      core.position.addScaledVector(velocity, dt)
+      const left = core.position.y < -1.5 ? 0 : Math.max(0, 1 - age / 1.8)
+      core.visible = left > 0
+      core.scale.set(1, 1, 1).multiplyScalar(.3 + left)
+      light.position.copy(core.position)
+      light.intensity = 22 * left
+    }
+  }
+}
+
 /** The great lamp, the Morrow and her deck. `stage` is the render scene; everything else in it is hidden until dispose. */
 export function createEnding(stage, { save, say }) {
   const set = new THREE.Group()
@@ -223,66 +278,18 @@ export function createEnding(stage, { save, say }) {
     return createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(2.1 - x, -4.2 - z), pose: name === 'Pia' ? 'cup' : 'lantern', glow: lanterns[i] })
   })
 
-  let deck = null, mum = null, iri = null, faces = [], breaths = []
-  // Iri and her mother (close-up.js): built as the player arrives, used forty seconds later. Plain bodies stand in if not ready.
-  let finished = null, gone = false
-  if (typeof document !== 'undefined') Promise.all([createCloseUp('iri'), createCloseUp('mum')])
-    .then(([a, b]) => { if (gone) { a.dispose(); b.dispose() } else finished = { iri: a, mum: b } })
-    .catch(error => console.warn('dawn faces unavailable', error))
-  // Head and back tipped towards whoever is beside them: applied after the clip, every frame.
-  const parentTurn = new THREE.Quaternion(), tip = new THREE.Quaternion()
-  function lean(bone, axis, angle) {
-    bone.parent.getWorldQuaternion(parentTurn)
-    tip.setFromAxisAngle(axis, angle).multiply(parentTurn)
-    bone.quaternion.premultiply(parentTurn.invert().multiply(tip))
-    bone.updateWorldMatrix(false, true)
-  }
-  /** A woman at the rail, back half turned to us, looking at the town. `tilt` rests her head on the other one. */
-  function atRail(model, spare, x, z, face, tilt) {
-    const forward = new THREE.Vector3(Math.sin(face), 0, Math.cos(face))
-    const far = new THREE.Vector3(x + forward.x * 40, 1.5, Z + z + forward.z * 40)
-    let person
-    if (model) {
-      model.group.position.set(x, 0, z)
-      model.group.rotation.y = face
-      deck.add(model.group)
-      model.lamp(new THREE.Vector3(8, 2.4, Z - 9))
-      person = { group: model.group, head: model.head, update: dt => model.apply({ look: far, mood: 'dawn', clip: 'rail' }, dt), dispose: () => model.dispose() }
-    } else {
-      const plain = createPerson(deck, spare, { x, z, face, pose: 'stand' })
-      Object.assign(plain.pose, { body: 1, spine: [0, .92, .4], armR: [[-.2, -.7, .7], [.4, .05, .9]], armL: [[.2, -.7, .7], [-.4, .05, .9]], wR: 1, wL: 1 })
-      person = { group: plain.group, head: plain.body.head, update: plain.update, dispose: plain.dispose }
-    }
-    const lower = model && person.group.getObjectByName('spine_01'), across = new THREE.Vector3(forward.z, 0, -forward.x)
-    const stoop = person.update
-    person.update = dt => { stoop(dt); if (lower) lean(lower, across, .26) }
-    if (!tilt) return person
-    const spine = person.group.getObjectByName('spine_02'), neck = person.group.getObjectByName('neck_01')
-    let weight = 0
-    const upright = person.update
-    return { ...person, rest: w => { weight = w }, update: dt => {
-      upright(dt)
-      if (spine) lean(spine, forward, tilt * .35 * weight)
-      if (neck) lean(neck, forward, tilt * weight)
-    } }
-  }
-  // A neighbour on a crate, wrapped in a blanket, hands round a tin cup.
-  function seated(look, x, z, face, wool) {
-    const person = createPerson(deck, look, { x, z, face, pose: 'stand' })
-    Object.assign(person.pose, { body: 1, drop: .44, legs: [[.12, -.12, 1], [.05, -1, .08]], spine: [0, .97, .16], head: [0, 1, .12],
-      armR: [[-.12, -.8, .5], [.45, .15, .85]], armL: [[.12, -.8, .5], [-.45, .15, .85]], wR: 1, wL: 1 })
-    const sx = Math.sin(face), sz = Math.cos(face)
-    const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x - sx * .08, .22, z - sz * .08, .5, .44, .42)
+  // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
+  let deck = null, reunion = null, cast = null, gone = false
+  const loading = typeof document === 'undefined' ? Promise.resolve() : loadDeckCast().then(kit => { if (!gone) cast = kit })
+    .catch(error => console.warn('nobody on deck', error))
+  let arrived = typeof document === 'undefined'
+  loading.finally(() => { arrived = true })
+  const prompt = createPrompt()
+  const ember = createEmber(set)
+  // A crate under someone who sits.
+  function crate(x, z, face, top) {
+    const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x, top / 2, z, .46, top, .4)
     seat.rotation.y = face
-    const drape = new THREE.LatheGeometry([[.33, .34], [.29, .62], [.27, .86], [.21, 1.02], [.1, 1.1]].map(([r, y]) => new THREE.Vector2(r, y)), 20, .75, Math.PI * 2 - 1.5)
-    const blanket = new THREE.Mesh(drape, new THREE.MeshStandardMaterial({ color: wool, roughness: 1, side: THREE.DoubleSide, normalMap: textured('plaster').normalMap }))
-    blanket.position.set(x - sx * .04, -.04, z - sz * .04)
-    blanket.rotation.y = face
-    blanket.castShadow = blanket.receiveShadow = true
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(.045, .038, .09, 14), std('iron', [1, 1], { color: 0xb9b4a6, roughness: .35, metalness: .5 }))
-    cup.position.set(x + sx * .34, .86, z + sz * .34)
-    deck.add(blanket, cup)
-    return { group: person.group, head: person.body.head, update: person.update, dispose: person.dispose }
   }
   // Her deck at dawn: built only when the screen is black. You stand at the rail; they stand beside you.
   function board() {
@@ -319,20 +326,13 @@ export function createEnding(stage, { save, say }) {
       rod(deck, cap, [ax, 1.045, az], [bx, 1.045, bz], .042).castShadow = true
       rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
     }
-    // She is a step along the rail; her mum is beyond her.
-    mum = atRail(finished?.mum, 'nurse', 1.1, -.78, -2.87, 0)
-    iri = atRail(finished?.iri, 'thrower', .78, -.73, -2.9, .85)
-    faces = [mum, iri,
-      seated('oldman', -1.85, -1.7, 2.45, 0x6e2f2a),
-      seated('child', -2.45, -2.5, 2.2, 0x35506a),
-      seated(save.osei === 'give' ? 'visor' : 'prybar', -2.75, -1.15, 2.2, 0x6a5f3c)]
-    // Breath in the cold.
-    const puff = glowTexture()
-    breaths = faces.map((person, i) => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xffe2c4, transparent: true, depthWrite: false, opacity: 0 }))
-      deck.add(sprite)
-      return { sprite, person, phase: i * .43 }
-    })
+    // Iri and her mother a step along the rail, the neighbours on crates behind you.
+    reunion = cast && createReunion(cast, deck, { osei: save.osei === 'give', seat: crate })
+    // The dawn is behind them: a little of it comes back off the wet deck into their faces.
+    const bounce = new THREE.PointLight(0xffc7a0, 0, 4.5, 1.6)
+    bounce.position.set(.55, 1.75, .35)
+    bounce.name = 'bounce'
+    deck.add(bounce)
     // Shadows are switched on while the screen is black; the light itself comes up where you can see it.
     moon.castShadow = true
     moon.shadow.mapSize.set(2048, 2048)
@@ -360,19 +360,9 @@ export function createEnding(stage, { save, say }) {
     stage.environmentIntensity = lerp(.55, .75, k)
     harbour.sunrise?.(k)
   }
-  const mouth = new THREE.Vector3()
-  function breathe(since) {
-    for (const { sprite, person, phase: offset } of breaths) {
-      const k = ((since / 3.4 + offset) % 1) / .55
-      sprite.material.opacity = k < 1 ? .16 * Math.sin(Math.PI * k) : 0
-      person.head(mouth)
-      const face = person.group.rotation.y, out = .11 + Math.min(1, k) * .14
-      sprite.position.set(mouth.x + Math.sin(face) * out, mouth.y - set.position.y + .02 + Math.min(1, k) * .05, mouth.z - set.position.z + Math.cos(face) * out)
-      sprite.scale.setScalar(.04 + Math.min(1, k) * .15)
-    }
-  }
-
   let t = 0, phase = 'arrive', held = 0, waited = 0, open = 0, choice = null, narrowing = false, since = 0, said = {}
+  // Seconds left of the answer to a throw, and whether these are hands on a camera (a mouse has no landmarks and never loses one).
+  let thrown = 0, camera = false
   const pose = { x: 0, y: 1.55, z: Z + 11, yaw: 0, pitch: 0, roll: 0 }
   const once = (key, line) => { if (!said[key]) { said[key] = true; say(line) } }
   const next = to => { phase = to; since = 0 }
@@ -382,6 +372,39 @@ export function createEnding(stage, { save, say }) {
     if (light.lean) return light.lean > 0
     const a = light.left.landmarks?.[0], b = light.right.landmarks?.[0]
     return !!(a && b) && Math.abs(a.x - b.x) < .24
+  }
+
+  // Her deck, seen three ways: the sunrise over your own hands, then the two of them, then both together.
+  const OUT = { x: .12, y: 1.95, z: 1.1, yaw: -.24, pitch: -.14 }
+  const NEAR = { x: .84, y: 1.56, z: .96, yaw: -.6, pitch: -.15 }
+  const CLOSE = { x: 1.02, y: 1.5, z: .64, yaw: -.57, pitch: -.12 }
+  const WIDE = { x: .3, y: 1.86, z: 1.6, yaw: -.55, pitch: -.1 }
+  const mix = (a, b, k) => { for (const key of Object.keys(a)) pose[key] = lerp(a[key], b[key], k) }
+  const eye = new THREE.Vector3()
+
+  // The player's two fists at the lamp, and what a throw does there.
+  function atLamp(dt, events, light) {
+    camera ||= !light.left.present || !light.right.present || !!(light.left.landmarks || light.right.landmarks)
+    thrown = Math.max(0, thrown - dt)
+    const burst = events.find(e => e.type === 'burst')
+    if (burst && since > 1) {
+      if (thrown < 1.5) say({ who: 'Iri', text: "Don't throw it. Hold it, then let it out slowly." })
+      thrown = 4
+      held *= .3
+      ember.throw(pose, burst.aim)
+    }
+  }
+  function ask(light) {
+    if (!prompt) return
+    const words = WORDS[camera ? 'hands' : 'mouse']
+    const fists = (light.left.charge > 0 ? 1 : 0) + (light.right.charge > 0 ? 1 : 0)
+    if (phase === 'join') {
+      if (since < .8) prompt.show('')
+      else prompt.show(held > 0 ? words.holding : thrown ? words.threw : fists ? words.one : words.ready, held / 3)
+    } else if (phase === 'open') {
+      const opening = open > 0 && open < .9
+      prompt.show(opening ? words.opening : thrown ? words.threw : fists || camera ? words.open : words.again, open / .9)
+    } else prompt.show('')
   }
 
   function update(dt, { events, light }) {
@@ -407,6 +430,7 @@ export function createEnding(stage, { save, say }) {
       camZ = lerp(8.5, 4.6, ease(since / 4))
       pitch = .06
       once('ask', ENDING.ask)
+      atLamp(dt, events, light)
       const fists = both.charge > 0 && other.charge > 0
       waited += dt
       // Forgiving after a while: one fist will do, and after a minute the lamp takes the light itself.
@@ -415,13 +439,15 @@ export function createEnding(stage, { save, say }) {
       flame = Math.min(1, held / 3) * .45
       if (held >= 3 || waited > 75) next('open')
     } else if (phase === 'open') {
-      camZ = 4.6
+      camZ = lerp(4.6, 4, ease(open))
       pitch = .06
+      atLamp(dt, events, light)
       let now = 0
       for (const e of events) if (e.type === 'give') now = Math.max(now, e.open)
       // Camera hands that are simply open count too, slowly.
-      if (!now && since > 2 && both.present && other.present && both.open > .8 && other.open > .8) now = Math.min(1, open + dt / 1.5)
+      if (!now && since > 2 && !thrown && both.present && other.present && !both.charge && !other.charge && camera && both.open > .8 && other.open > .8) now = Math.min(1, open + dt / 1.5)
       if (!choice && now > open + .001 && open < .3) narrowing = together(light)
+      if (now > open) thrown = 0
       open = Math.max(open, now)
       if (since > 20) open = Math.min(1, open + dt / 3)
       flame = .45 + open * .55
@@ -431,64 +457,82 @@ export function createEnding(stage, { save, say }) {
       }
     } else if (phase === 'come') {
       const k = since
-      camZ = lerp(4.6, 2.4, ease(k / 14))
+      camZ = lerp(4, 2.4, ease(k / 14))
       pitch = .07
       // Narrow: she turns for home at once. Wide: the town first, and she limps in last.
       yaw = choice === 'wide' ? Math.sin(Math.PI * ease(k / 9)) * .42 : 0
       flame = 1
       once('choice', ENDING[choice])
       if (k > 16) dim = ease((k - 16) / 1.5)
-      if (k > 17.6) { board(); next('deck') }
+      // Held in the dark a moment longer if the people are still loading, never for good.
+      if (k > 17.6 && (arrived || k > 26)) { board(); next('deck') }
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
-      dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(1.12, 1.04, ease(since / 14))
-      pitch = -.14
-      yaw = -.24 + ease((since - 2) / 12) * .05
-      sunrise(ease(since / 12))
-      // Her head comes to rest on her mum's shoulder.
-      iri.rest?.(ease((since - 3) / 3.5))
+      dim = 1 - ease((since - .4) / 2.2)
+      sunrise(ease(since / 14))
       // The windows go out one by one as the sun comes up.
       const lit = choice === 'wide' ? houses.total : earned
-      houses.light(lit * (1 - .85 * ease((since - 3) / 13)))
-      breathe(since)
-      if (since > 3.5) once('after', ENDING.after)
-      if (since > 8 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
-      shown = onRail(light)
-      if (since > 14) dim = ease((since - 14) / 1.8)
-      done = since > 16
+      houses.light(lit * (1 - .8 * ease((since - 4) / 17)))
+      const bounce = deck.getObjectByName('bounce')
+      if (bounce) /** @type {THREE.PointLight} */ (bounce).intensity = 2.2 * ease(since / 6)
+      if (since > LINE_AT) once('after', ENDING.after)
+      if (since > 15.6 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
+      if (since > 21) dim = ease((since - 21) / 1.8)
+      done = since > 23
     }
 
-    pose.z = Z + camZ
-    pose.yaw = yaw
-    pose.pitch = pitch
-    // On her deck you stand a little high, so the two of them and the sun sit clear of the rail.
-    pose.x = phase === 'deck' ? .12 : 0
-    pose.y = phase === 'deck' ? 1.95 + Math.sin(since * 1.1) * .02 : 1.55
+    if (phase === 'deck') {
+      // Walk the eye from the rail to the two of them, lean in, and step back for the sun.
+      if (since < 2.4) mix(OUT, OUT, 0)
+      else if (since < 6) mix(OUT, NEAR, ease((since - 2.4) / 3.6))
+      else if (since < 15.4) mix(NEAR, CLOSE, ease((since - 6) / 8))
+      else mix(CLOSE, WIDE, ease((since - 15.4) / 5.5))
+      pose.z += Z
+      pose.y += Math.sin(since * 1.1) * .008
+      // Your hands lie on the rail while you look out; they are not in front of her face.
+      const onTheRail = since < 3.2 || since > 17.5
+      shown = onTheRail ? onRail(light) : away(light)
+    } else {
+      pose.x = 0
+      pose.y = 1.55
+      pose.z = Z + camZ
+      pose.yaw = yaw
+      pose.pitch = pitch
+    }
 
     // The lamp.
-    const level = choice ? 1 : flame
+    const gutter = thrown > 3 ? (thrown - 3) * (.6 + .4 * Math.sin(t * 40)) : 0
+    const level = choice ? 1 : flame * (1 - .7 * Math.min(1, thrown)) + gutter * .5
     const coming = phase === 'come' ? since : 0
     if (!deck) {
-      // Wide opens a soft fan over the whole town; narrow is one hard lance at the ship.
-      const spreadOut = choice === 'wide' ? ease(coming / 3) : choice === 'narrow' ? 0 : open * .5
-      harbour.lamp(level, spreadOut, choice === 'narrow' ? undefined : 0)
+      // Wide opens a soft fan over the whole town and comes to rest on her; narrow is one hard lance at the ship.
+      const spreadOut = choice === 'wide' ? ease(coming / 3) * (1 - .65 * ease((coming - 9) / 4)) : choice === 'narrow' ? 0 : open * .5
       const travel = choice === 'narrow' ? ease(coming / 13) : choice === 'wide' ? ease((coming - 5) / 12) : 0
       ship.position.set(lerp(-9, -7.5, travel), -1.5 + Math.sin(t * .7) * .12, lerp(-88, -27, travel))
       ship.rotation.set(Math.sin(t * .5) * .008, lerp(.5, .28, travel), Math.sin(t * .62) * (choice === 'wide' ? .03 : .014))
+      const at = Math.atan2(LAMP.x - ship.position.x, LAMP.z - ship.position.z)
+      harbour.lamp(level, spreadOut, choice === 'narrow' ? at : choice === 'wide' ? at * ease((coming - 9) / 4) : 0)
+      harbour.fill(phase === 'join' ? held / 3 : phase === 'open' || phase === 'come' ? 1 : 0)
       harbour.shipLit(.3 + travel * .7)
       houses.light(choice === 'wide' ? earned + ease(coming / 8) * houses.total : choice === 'narrow' ? earned * ease(coming / 3) : earned * level)
       stage.fog.density = .0135 - level * .003
     }
+    ember.update(dt)
     harbour.update(dt, pose)
     for (const person of crowd) person.update(dt)
-    for (const person of faces) person.update(dt)
+    reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
+    ask(light)
     return { pose, light: shown, dim, done, phase, choice }
   }
   // Your own hands, unlit for the first time, lying open on the rail.
   function onRail(light) {
     const rest = hand => ({ ...hand, present: true, lie: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: undefined })
     return { ...light, left: rest(light.left), right: rest(light.right), lean: 0 }
+  }
+  // Out of the picture altogether.
+  function away(light) {
+    const gone = hand => ({ ...hand, present: false, charge: 0, shield: false, joined: false, open: 1 })
+    return { ...light, left: gone(light.left), right: gone(light.right), lean: 0 }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.
   function quiet(light, rest) {
@@ -501,13 +545,12 @@ export function createEnding(stage, { save, say }) {
     get phase() { return phase },
     get choice() { return choice },
     dispose() {
-      for (const person of [...crowd, ...faces]) person.dispose()
-      faces = []
+      for (const person of crowd) person.dispose()
       crowd.length = 0
+      reunion?.dispose()
+      prompt?.remove()
       harbour.dispose()
       gone = true
-      // Loaded but never shown: the deck was not reached.
-      if (finished && !deck) { finished.iri.dispose(); finished.mum.dispose() }
       stage.remove(set)
       hidden.forEach(o => { o.visible = true })
       stage.fog = before.fog

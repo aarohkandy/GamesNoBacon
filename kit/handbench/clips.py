@@ -345,7 +345,22 @@ def m_rand(r, l, a, seconds=12):
         track.hold(rng.uniform(0, .25))
 
 
-MOTIONS = {'rand': m_rand, 'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
+def m_randthrow(r, l, a, seconds=12):
+    """Training only: fists thrown open every which way from anywhere, mostly what a bad room makes hard."""
+    rng = random.Random(random.random())
+    while min(r.t, l.t) < seconds:
+        track = r if r.t <= l.t else l
+        s = track.sign
+        base = (s * rng.uniform(.04, .3), rng.uniform(-.42, -.24), rng.uniform(1.34, 1.66))
+        palm = rng.choice(((0, -1, 0), (0, -1, 0), (-.6, -.7, 0), (.6, -.7, 0), (0, -.5, -.8), (1, -.3, 0)))
+        track.to(rng.uniform(.2, .45), pos=base, curl=rng.choice((FIST, FIST, .9, LOOSE)), palm=palm, point=(0, -.12, 1), spread=.3)
+        track.hold(rng.uniform(.1, .5))
+        d = [rng.uniform(-.13, .13), rng.uniform(-.14, 0), rng.uniform(-.13, .13)]
+        track.to(rng.uniform(.07, .18), ease='throw', curl=OPEN, spread=1.0, pos=tuple(b + x for b, x in zip(base, d)))
+        track.hold(rng.uniform(.15, .5))
+
+
+MOTIONS = {'randthrow': m_randthrow, 'rand': m_rand, 'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
            'talk2': m_talk2, 'slow': m_slow, 'fast': m_fast, 'stillmove': m_still_move, 'toward': m_toward, 'sideup': m_side_up,
            'loose': m_loose, 'shieldbig': m_shield_big, 'relaxed': m_relaxed, 'face': m_face, 'leave': m_leave}
 
@@ -390,7 +405,14 @@ def _train(i):
                 g.uniform(-.25, .4))
 
 
-TRAIN = [_train(i) for i in range(90)]
+def _throws(i):
+    g = random.Random(5000 + i)
+    return clip('randthrow', g.choice(('lamp', 'lamp', 'screen', 'dim', 'dim', 'bright', 'window')), g.choice(('light', 'dark')),
+                g.choice(('body_male', 'body_female')), (320, 240), g.choice((1, 2)), f'train-{i:03d}', g.random() < .5,
+                g.uniform(-.25, .4))
+
+
+TRAIN = [_train(i) for i in range(90)] + [_throws(i) for i in range(90, 210)]
 CLIPS = {c['name']: c for c in FIRST + MORE + WIDE + TRAIN}
 
 

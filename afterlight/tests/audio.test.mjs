@@ -337,7 +337,7 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
 const line = who => [who, 'A line.'];
 const node = (mood, extra = {}) => ({ id: mood, mood, lines: [line(''), line('Mara'), line(''), line('Teo'), line('')], ...extra });
 
-test('Oda has her tune, hard endings go without music, and the theme waits for dawn', async t => {
+test('Mum has her tune, hard endings go without music, and the theme waits for dawn', async t => {
   const { made, create } = stubAudio(t);
   const sound = create();
   await sound.start();
@@ -351,7 +351,7 @@ test('Oda has her tune, hard endings go without music, and the theme waits for d
   };
 
   assert.deepEqual(await hear(node('tension'), 0), ['tension', true]);
-  assert.deepEqual(await hear(node('hush', { lines: [line('Oda')] }), 0), ['oda', true]);
+  assert.deepEqual(await hear(node('hush', { lines: [line('Mum')] }), 0), ['oda', true]);
   assert.deepEqual(await hear(node('warm', { id: 'wick' }), 0), ['oda', true]);
   assert.deepEqual(await hear(node('grief'), 0), ['grief', false]);
   for (const mood of ['grief', 'rain', 'storm', 'tension']) {
@@ -378,8 +378,9 @@ test('Oda has her tune, hard endings go without music, and the theme waits for d
 
   // Every real story moment names a score that exists.
   for (const real of nodes) sound.story(real, 0);
-  const oda = nodes.filter(n => n.lines.some(l => l[0] === 'Oda') || n.id === 'wick').map(n => n.id);
-  assert.ok(oda.includes('recording') && oda.includes('wick'));
+  for (const id of ['recording', 'wick']) {
+    assert.deepEqual(await hear(nodes.find(n => n.id === id), 0), ['oda', true], id + ' plays her tune');
+  }
 });
 
 test('the sliders set ambience, music and effects, before or after audio starts', async t => {

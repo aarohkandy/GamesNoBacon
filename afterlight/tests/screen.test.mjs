@@ -59,8 +59,11 @@ test('a voice file that fails to load stops quietly and leaves the line time to 
 test('a subtitle stays at least as long as its voice, and each speaker keeps one colour', () => {
   assert.ok(lineSeconds('Yes.', 9) > 9);
   assert.ok(lineSeconds('word '.repeat(30)) > 10);
-  assert.equal(speakerColour('Oda · recording'), speakerColour('Oda'));
-  assert.equal(new Set(['Mara', 'Sil', 'Teo', 'Ines', 'Oda'].map(speakerColour)).size, 5);
+  assert.equal(speakerColour('Mum · recording'), speakerColour('Mum'));
+  const leads = ['Mara', 'Sil', 'Teo', 'Voss', 'Mum'];
+  assert.equal(new Set([...leads, 'Porter'].map(speakerColour)).size, 6, 'no lead shares the plain colour');
+  const speaking = new Set(nodes.flatMap(n => n.lines.map(l => l[0])));
+  assert.deepEqual(leads.filter(name => !speaking.has(name)), [], 'the names are the ones the story uses');
 });
 
 test('choices read like their keys, stay inside the picture and off people, at laptop and wide sizes', () => {

@@ -2,6 +2,9 @@
 // last-one-standing plate and the cap that leaves a struck head.
 import * as THREE from 'three'
 import { CHANGES, changed, inZone } from '../shared/changes.js'
+import { GEAR } from '../shared/gear.js'
+import { clearPath } from '../shared/physics.js'
+import { createRealGun, whenLoaded } from './weapon-assets.js'
 
 const TEAM = { a: 'Ember', b: 'Tide' }
 
@@ -33,6 +36,27 @@ export function lastStanding(previous, game) {
   return ['a', 'b'].filter(team => alive(game, team) === 1 && alive(previous, team) > 1)
 }
 
+// Dying, in milliseconds since the killing hit: the blow knocks his head back, the knees go,
+// he drops hard onto the road with his head a little over, and turns to whoever did it.
+export const FALL = 650
+const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)
+
+// height: his eyes standing. low: where they come to rest. side: which way the head goes over.
+// turn: how far round the man who shot him is. pitch and rest: where he was looking, and looks after.
+export function fallPose(ms, { height = 1.55, low = .68, side = 1, turn = 0, pitch = 0, rest = -.06 } = {}) {
+  const give = ease(ms / 130), k = Math.min(1, Math.max(0, (ms - 130) / 420))
+  const landed = Math.min(1, Math.max(0, (ms - 550) / 260))
+  const knock = Math.sin(landed * Math.PI) * (1 - landed)
+  const snap = ms < 90 ? ms / 90 : Math.max(0, 1 - (ms - 90) / 170)
+  return {
+    eye: height - .09 * give - (height - .09 - low) * k * k - .07 * knock,
+    roll: side * (.25 * ease(k) + .05 * knock),
+    yaw: turn * ease((ms - 240) / 560),
+    pitch: pitch + (rest - pitch) * ease((ms - 300) / 500) + .07 * snap - .16 * Math.sin(Math.PI * k) * (1 - landed),
+    zoom: ease((ms - 650) / 800)
+  }
+}
+
 export function createHitFX(root = document.getElementById('hud')) {
   const add = (className, html = '') => {
     const el = document.createElement('div')
@@ -45,6 +69,7 @@ export function createHitFX(root = document.getElementById('hud')) {
   const mark = add('fx-mark', '<i></i><i></i><i></i><i></i>')
   const stubs = add('fx-stubs')
   const plate = add('fx-last')
+  const dim = add('fx-dying')
   stubs.removeAttribute('aria-hidden')
   plate.removeAttribute('aria-hidden')
   stubs.setAttribute('role', 'status')
@@ -124,32 +149,46 @@ export function createHitFX(root = document.getElementById('hud')) {
     ], { duration: 2800 })
   }
 
+  // How far gone he is, 0 to 1: the edges of the world close in.
+  let gone = 0
+  function dying(k) {
+    if (Math.abs(k - gone) < .004 && !(k === 0 && gone)) return
+    gone = k
+    dim.style.opacity = String(k)
+    dim.style.setProperty('--open', 66 - 34 * k + '%')
+  }
+
   return {
-    hit, kill, hurt, last,
+    hit, kill, hurt, last, dying,
     update(yaw) { for (const smear of smears) place(smear, yaw) },
     clear() {
       for (const smear of smears) smear.el.remove()
       smears.clear()
       stubs.replaceChildren()
+      dying(0)
       for (const el of [mark, plate]) el.getAnimations().forEach(a => a.cancel())
     }
   }
 }
 
-// The struck man's flat cap: up and back off his head, tumbling to the cobbles.
-export function createCapSpin(scene) {
+function capMaker() {
   const wool = new THREE.MeshStandardMaterial({ color: 0x3b3128, roughness: 1 })
   const band = new THREE.MeshStandardMaterial({ color: 0x1d1814, roughness: .8 })
   const crown = new THREE.SphereGeometry(.14, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .5, 1.12)
   const under = new THREE.CircleGeometry(.14, 16).rotateX(Math.PI / 2).scale(1, 1, 1.12)
   const peak = new THREE.CylinderGeometry(.115, .115, .012, 14, 1, false, -Math.PI / 2, Math.PI).translate(0, .006, .105)
+  return () => new THREE.Group().add(new THREE.Mesh(crown, wool), new THREE.Mesh(under, band), new THREE.Mesh(peak, wool))
+}
+
+// The struck man's flat cap: up and back off his head, tumbling to the cobbles.
+export function createCapSpin(scene) {
+  const make = capMaker()
   const flying = []
 
   function spin(e, eye) {
     // Never throw one through the viewer's own lens.
     if (eye && Math.hypot(e.tx - eye.x, e.ty - eye.y, e.tz - eye.z) < .7) return
-    const cap = new THREE.Group()
-    cap.add(new THREE.Mesh(crown, wool), new THREE.Mesh(under, band), new THREE.Mesh(peak, wool))
+    const cap = make()
     cap.position.set(e.tx, e.ty + .09, e.tz)
     const away = new THREE.Vector3(e.tx - e.x, 0, e.tz - e.z).normalize()
     flying.push({
@@ -194,4 +233,54 @@ export function createCapSpin(scene) {
     spin, update,
     clear() { while (flying.length) flying.pop().cap.removeFromParent() }
   }
+}
+
+// What he drops when he goes down: his gun skids out onto the road ahead and his cap follows.
+// Both are placed from the time since the hit alone.
+export function createDeathProps(parent) {
+  const group = new THREE.Group()
+  group.name = 'Dropped'
+  const cap = capMaker()()
+  const guns = Object.fromEntries(Object.keys(GEAR).map(id => {
+    const { model } = createRealGun(id, { muzzle: [0, .022, -.57] })
+    // Its own copies of the skins: the street's lamps are patched onto these, never onto the pair in hand.
+    whenLoaded(() => model.traverse((/** @type {any} */ o) => {
+      if (o.isMesh) o.material = o.material.clone()
+    }))
+    const lie = new THREE.Group().add(model)
+    lie.visible = false
+    group.add(lie)
+    return [id, lie]
+  }))
+  group.add(cap)
+  group.visible = false
+  parent.add(group)
+  let reach = 1.6, key = null
+
+  // fall: { ms, x, y, z, yaw, gun, floor(x, z) }. null hides everything.
+  function update(fall) {
+    group.visible = !!fall
+    if (!fall) return
+    const fx = -Math.sin(fall.yaw), fz = -Math.cos(fall.yaw), rx = -fz, rz = fx
+    if (key !== fall.x + ':' + fall.z) {
+      key = fall.x + ':' + fall.z
+      // Nothing goes through a wall he was facing.
+      reach = [1.65, 1.25].find(d => clearPath(fall.x, fall.z, fall.x + fx * d, fall.z + fz * d, .15)) ?? .8
+    }
+    const place = (thing, ahead, across, height, rest) => {
+      const x = fall.x + fx * ahead + rx * across, z = fall.z + fz * ahead + rz * across
+      thing.position.set(x, Math.max(fall.floor(x, z) + rest, height), z)
+    }
+    const u = Math.min(1, Math.max(0, (fall.ms - 80) / 420)), skid = ease((fall.ms - 500) / 220)
+    for (const [id, lie] of Object.entries(guns)) lie.visible = id === fall.gun
+    const gun = guns[fall.gun]
+    place(gun, .35 + (reach - .5) * u + .15 * skid, .2 - .5 * u - .06 * skid, fall.y + 1.05 * (1 - u * u), .04)
+    // On its side, muzzle across the road.
+    gun.rotation.set(0, fall.yaw + 1.1 + (1 - u) * 1.4 + .2 * skid, Math.PI / 2 * u + .5 * (1 - u), 'YXZ')
+    const v = Math.min(1, Math.max(0, (fall.ms - 60) / 660))
+    place(cap, .25 + (reach - .2) * v, .08 + .3 * v, fall.y + 1.62 + 1.1 * v - 2.75 * v * v, .03)
+    cap.rotation.set((1 - v) * 7, fall.yaw + 2.3, (1 - v) * 3)
+  }
+
+  return { group, update }
 }

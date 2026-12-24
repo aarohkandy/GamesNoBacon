@@ -7,7 +7,7 @@ import { createAvatar, createViewModel } from './models.js'
 import { loadHumans } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
-import { createCapSpin } from './hitfx.js'
+import { createCapSpin, createDeathProps } from './hitfx.js'
 import { stillShadows } from './still-shadows.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
@@ -162,7 +162,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const memory = buildMemory(scene, district?.streetHeight)
   const lamps = storm ? await import('./lamps.js') : null
   const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
-  const caps = createCapSpin(squad)
+  const caps = createCapSpin(squad), dropped = createDeathProps(squad)
+  district?.rim?.(dropped.group)
   let capRound
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
@@ -323,7 +324,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     state.kick = damp(state.kick, 0, 30, dt)
     state.roll = damp(state.roll, -side * .00165, 13, dt)
     const focused = view.aim && !view.reload && !view.interact
-    const target = focused ? (view.gun === 'prism' ? 33 : 58) : baseFov
+    // Going under, the eye narrows onto the man who did it.
+    const target = focused ? (view.gun === 'prism' ? 33 : 58) : baseFov * (1 - .22 * (view.zoom || 0))
     const fov = direct || Math.abs(camera.fov - target) < .001 ? target : damp(camera.fov, target, 20, dt)
     const rise = aim.update(view, fov, viewportHeight, dt, direct)
     if (camera.fov !== fov) {
@@ -403,6 +405,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       capRound = game.round
       caps.update(dt)
     }
+    const fallen = game ? view.fallen : null
+    dropped.update(fallen && { ...fallen, floor: fallen.y <= .001 && district ? district.streetHeight : () => fallen.y })
     camera.updateMatrixWorld()
     memory(game, view)
     const dark = changes(game, state.time, camera)
