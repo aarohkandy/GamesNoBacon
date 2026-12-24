@@ -4,14 +4,13 @@ const games = [
     description: 'The grid went down at 21:14. Only your hands still hold light. Carry it through the rain and wake the lamps.',
     guide: {
       Hands: [
-        ['Get set', 'Choose Carry it home and allow the camera. Sit in a lit room with your hands beside your shoulders. The video stays on this computer.'],
-        ['Gather and throw', 'Close your whole hand to gather light. Throw it open toward the screen to let it go. The longer you hold, the stronger it is.'],
-        ['Both hands, and a shield', 'Close both hands and open them together for the big burst. Hold a flat palm toward the camera to shield yourself.'],
+        ['Get set', 'Choose Play with your hands and allow the camera. Sit an arm’s length away, with some light on your hands. The video stays on this computer.'],
+        ['Palm out to shoot', 'Hold an open palm toward a lamp, a person or an attacker. Light flies from it for as long as you hold it there.'],
+        ['Hands up to block', 'Raise both hands in front of your face to shield yourself. For one stronger shot, make a fist and open it. You never have to.'],
       ],
       Mouse: [
-        ['Gather and throw', 'Choose Play with mouse. Point, hold the left button to gather light and let go to throw it.'],
-        ['Shield', 'Hold the right button to shield yourself. Press it as a light reaches you to catch it.'],
-        ['Both hands, and a gift', 'Hold [Space] as well as the left button for the big burst. Hold [Shift] as you let go to give the light gently.'],
+        ['Hold to shoot', 'Choose Play with the mouse. Point, and hold the left button to send light.'],
+        ['Block', 'Hold the right button to shield yourself.'],
       ],
     },
   },
@@ -20,9 +19,9 @@ const games = [
     description: 'A northern port, 1947, the night of the tram strike. What you do to the city stays done.',
     guide: {
       Basics: [
-        ['Start with Strike Night', 'Seven matches in one city that remembers them. Play drops you into a single match, and Match setup picks the map, side and bots.'],
+        ['Start with Strike Night', 'Seven matches in one city that remembers them. Quick match is a single game, and Match setup picks the map, side and bots.'],
         ['Move and shoot', 'Move with [WASD], walk with [Shift], crouch with [Ctrl]. Click to fire, right-click for the sight, [R] to reload. Stop walking before you shoot.'],
-        ['Win five rounds', 'Ember holds [E] for three seconds at A or B to plant the wire. Tide holds [E] for four seconds to cut it.'],
+        ['Set the wire', 'The Strikers hold [E] at site A or B to set the wire, then guard it. The Company holds [E] at the wire to cut it.'],
       ],
       Tactics: [
         ['Before the round', 'Press [B] for the stores or [Q] for a quick buy. [Enter] skips the wait when you play solo.'],
