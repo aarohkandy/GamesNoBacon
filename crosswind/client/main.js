@@ -21,8 +21,10 @@ import { createHitFX, bearingTo, killNotes, lastStanding, inChange, fallPose, FA
 import { createCampaign } from './campaign-ui.js'
 import { story as shots } from './story.js'
 import { remark } from './remembers.js'
+import { createAirtime } from './airtime.js'
 import { night } from './nights.js'
 import { getReady, lookRound } from './prepare.js'
+import { retryLoad, loaded } from './retry-load.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
@@ -325,6 +327,9 @@ function passesNear(p, e) {
 
 // The round as it will be told afterwards: who raised the wire, who cut it, how I went.
 let story = { round: 0 }
+// What has been said, and by whom: one ledger for every spoken or written call (airtime.js).
+const airtime = createAirtime()
+const tonight = () => campaign.active ? night.key : game.seed
 function remember(e) {
   if (story.round !== game.round) story = { round: game.round }
   const who = id => id === myId ? 'You' : game.players.find(p => p.id === id)?.name
@@ -420,11 +425,14 @@ function cue(e, view) {
     // Not every voice on the wire is a player's: Abel calls the lamps.
     const p = game.players.find(q => q.id === e.id), name = p?.name ?? e.name
     if (e.id !== myId) {
-      const spoken = audio.play('say', { id: e.id, line: e.line, name, side: sideName(e.team, player.team), any: true, shout: e.shout, at: p && [p.x, p.y, p.z], wall: p && !visible(view.x, view.z, p.x, p.z) ? 1 : 0 })
+      const words = airtime.call(e.text, name ?? 'Radio', tonight(), fresh => audio.play('say', { id: e.id, line: e.line, name, side: sideName(e.team, player.team), any: true, fresh, shout: e.shout, at: p && [p.x, p.y, p.z], wall: p && !visible(view.x, view.z, p.x, p.z) ? 1 : 0 }))
       // A guard's shout is written up with the side it comes from, for whoever has the sound off.
-      if (name) ui.radio(e.shout && p?.x != null ? name + ', ' + sideFrom(view, p) : name, spoken ?? e.text)
+      if (name && words) ui.radio(e.shout && p?.x != null ? name + ', ' + sideFrom(view, p) : name, words)
     }
-  } else if (e.type === 'broadcast') { audio.play('broadcast', e)
+  } else if (e.type === 'broadcast') {
+    // A sentence already heard goes by; ui.js, painting after this, then has nothing to write up.
+    if (e.cut || airtime.use(e.text, 'wireless', tonight())) audio.play('broadcast', e)
+    else e.type = 'hushed'
   } else if (e.type === 'horn') {
     ui.notify('Their horn. They are all coming at once.')
     audio.play('horn')
@@ -445,8 +453,8 @@ function cue(e, view) {
       const change = { id: e.id, at: [at.x, at.y, at.z], wall: visible(view.x, view.z, at.x, at.z) ? 0 : 1, ...spatial(view, at) }
       audio.play('change', change)
     }
-    const call = radioLine(game, e, player.team)
-    if (call) ui.notify(call)
+    const call = radioLine(game, e, player.team), colon = call.indexOf(': ')
+    if (call && airtime.use(call.slice(colon + 2), call.slice(0, colon), tonight())) ui.notify(call)
   } else if (e.type === 'happening') {
     // The round's own event (shared/round-events.js): its one line, and the sound of the thing.
     const at = e.change && changeAt(e.change)
@@ -533,7 +541,7 @@ function snapshot(state) {
   campaign.update(game, player)
   // The man beside you says what hangs over the street, and who put it there.
   const word = remark(game, player, campaign.active && night.key, shots.running, received)
-  if (word) {
+  if (word && airtime.use(word.text, word.name, tonight())) {
     audio.play('remember', word)
     ui.radio(word.name, word.text)
   }
@@ -643,11 +651,13 @@ async function boot() {
     renderer = await createRenderer(canvas, ui.settings.quality, ready.progress(ui.loadProgress))
     settings(ui.settings)
     renderer.draw(null, null, 0, {x: 0, y: 0})
+    loaded()
     if (await ready.done(lookRound(renderer))) return   // a preparation frame goes no further
     ui.loading(false)
     requestAnimationFrame(frame)
     campaign.resume()
   } catch (err) {
+    if (await retryLoad(err)) return   // quietly, with the loading page still up
     console.error(err)
     ready?.fail(err)
     ui.showMenu('Could not load the arena. ' + err.message)

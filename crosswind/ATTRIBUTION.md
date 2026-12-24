@@ -1,5 +1,8 @@
 # Crosswind asset credits
 
+The Credits screen in the game (`index.html`) is the short, plain version of this file: add new credits to both.
+
+
 ## Blackwater surface scans
 
 Poly Haven makes its texture assets available under [Creative Commons CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Its [asset license](https://polyhaven.com/license) permits local distribution and modification. The original photographs and scans remain credited to their creators below.

@@ -14,7 +14,7 @@ const reveal = [
   '0 | cu:mara | mara: hold-tag, grief, >tag | cut: her breath stops; her own badge comes sharp behind',
   '1 | wide:wall | mara: look-up, grief, >newspaper | cut: her eyes lift to the wall; the player looks up, or after 6 s the camera does',
   '1 | cu:mara | mara: peel-newer-poster-over-newspaper, anger, >poster | cut: the paste flattens and Voss’s face is all that is left',
-  'choice | medium:mara | mara: hold-lantern-to-coat, tired, >lantern | hold one button: she buttons the coat over it',
+  'choice | medium:mara | mara: hold-lantern-to-coat, tired, >lantern | pick one: she buttons the coat over it',
 ];
 
 export const opening = [
@@ -92,7 +92,7 @@ export const opening = [
       '2 | medium:teo | teo: hold-phone-at-red-wheel, nervous, >wheel | hard cut to the gate; water pouring past a grate, clock 1:04',
       '3 | ots:teo | teo: hold-up-order, fear, >order',
       '4 | cu:teo | teo: wipe-face-at-the-phone, grief, >radio | cut: held on him, silence 3 s',
-      'choice | two:mara:sil | mara: set-lantern-on-console-between-socket-and-hands, grief, >lantern ; sil: reach-and-stop@.6, worry, >mara | choice: two places it can go; player holds one',
+      'choice | two:mara:sil | mara: set-lantern-on-console-between-socket-and-hands, grief, >lantern ; sil: reach-and-stop@.6, worry, >mara | choice: two places it can go; player picks one',
     ],
   }),
 

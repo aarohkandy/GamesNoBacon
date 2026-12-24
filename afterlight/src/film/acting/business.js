@@ -643,6 +643,7 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     },
     mouth(args, words) {
       if (/names|labels/.test(words)) { B.read({kind:'paper'}, words); return; }
+      if (/speak-from/.test(words)) { B.ear({}); return; } // a call from another post: the handset and its cord, as for every call
       if (!/microphone/.test(words)) { lookAt(out => at('Head', 0, .12, 1.5, out)); return; }
       const thing = prop('mic'), spot = v();
       hand('right', target => {
@@ -663,6 +664,7 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     },
     /** a round of movements of their own (jobs.js); `only` gives it to one free hand */
     job({name, seed, spot, only}) {
+      if (name === 'mug') name = 'pocket'; // the enamel mug shows its flat bottom and reads as a grey drum: empty hands
       const api = {at:plain, dir, lay, upright, prop, grip, root, spot, tick:fn => ticks.push(fn),
         hand:(side, fill) => !only || side === only ? hand(side, fill) : null};
       self.job = createJob(api, name, seed);

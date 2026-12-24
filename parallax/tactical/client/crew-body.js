@@ -875,7 +875,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       if (pose.recoil) { stagger = .8; gait = '' }
     }
     reeling = jolted
-    if (visor) visor.rotation.x = -1.95 * (pose.up || 0)
+    // Once it is up it is gone: pushed back it stood over their head as a lit slab. (Scale, not visibility, so
+    // that its shader is still built with everyone else's.)
+    if (visor) {
+      visor.rotation.x = -1.95 * (pose.up || 0)
+      for (const part of visor.parent.children) part.scale.setScalar((pose.up || 0) < .5 ? 1 : 0)
+    }
 
     const e = expression
     mood(shielding ? 'fear' : (e.brow || 0) < -.3 ? 'anger' : (e.brow || 0) > .35 ? 'fear' : drop > .6 ? 'grief' : story ? 'warm' : 'neutral')

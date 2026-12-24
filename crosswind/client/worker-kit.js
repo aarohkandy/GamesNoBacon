@@ -379,25 +379,6 @@ function crossing(person, body, cover, from) {
   })
 }
 
-// A band round a limb: `along` of the way from one joint to the next, clear of whatever is there.
-function round(person, body, from, to, along, long, give, flare = 0) {
-  const a = person.bones['Bip01 ' + from].getWorldPosition(V()), b = person.bones['Bip01 ' + to].getWorldPosition(V())
-  const axis = b.clone().sub(a), length = axis.length()
-  axis.normalize()
-  const centre = a.clone().addScaledVector(axis, length * along), off = V()
-  let r = 0.036
-  for (const { p } of body) {
-    const t = off.copy(p).sub(centre).dot(axis)
-    if (Math.abs(t) > long / 2) continue
-    const d = off.addScaledVector(axis, -t).length()
-    if (d < 0.085) r = Math.max(r, d)
-  }
-  r += give
-  return new THREE.CylinderGeometry(r + flare, r, long, 18, 1, true)
-    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, axis.clone().negate()))
-    .translate(centre.x, centre.y, centre.z)
-}
-
 // The parts of a polygon on each side of a level `s`, its new corners carrying a share of both ends.
 function halves(corners, s) {
   const sides = [[], []]
@@ -418,13 +399,30 @@ function halves(corners, s) {
 }
 
 // Sleeves made from the man's own arms and moving with them: the jacket down over the elbow, a
-// turned-back shirt cuff below it, then bare forearm. Returns [jacket, shirt, skin].
-function sleeves(person, bones) {
-  const out = [0, 1, 2].map(() => ({ position: [], normal: [], skinIndex: [], skinWeight: [] }))
+// turned-back shirt cuff below it, then bare forearm. Returns [jacket, shirt, skin, left armband,
+// right armband]; the armbands are cut from the same sleeve so they lie tight on it. A man in
+// his own coat sleeves (`jacketed` false) has only the armbands taken.
+function sleeves(person, bones, jacketed = true) {
+  const out = [0, 1, 2, 3, 4].map(() => ({ position: [], normal: [], skinIndex: [], skinWeight: [] }))
   const arms = ['L', 'R'].map(side => {
+    const shoulder = person.bones[`Bip01 ${side} UpperArm`].getWorldPosition(V())
     const elbow = person.bones[`Bip01 ${side} Forearm`].getWorldPosition(V())
-    return { elbow, axis: person.bones[`Bip01 ${side} Hand`].getWorldPosition(V()).sub(elbow).normalize() }
+    const upper = elbow.clone().sub(shoulder)
+    // how far from shoulder (0) to elbow (1) a point is
+    const along = p => p.clone().sub(shoulder).dot(upper) / upper.lengthSq()
+    return { elbow, along, axis: person.bones[`Bip01 ${side} Hand`].getWorldPosition(V()).sub(elbow).normalize() }
   })
+  const BAND = [0.47, 0.66]
+  const lay = (to, at, normal, bind) => {
+    to.position.push(at.x, at.y, at.z)
+    to.normal.push(normal.x, normal.y, normal.z)
+    const most = [...bind].sort((a, b) => b[1] - a[1]).slice(0, 4)
+    const total = most.reduce((t, [, w]) => t + w, 0) || 1
+    for (let j = 0; j < 4; j++) {
+      to.skinIndex.push(most[j]?.[0] ?? 0)
+      to.skinWeight.push((most[j]?.[1] ?? 0) / total)
+    }
+  }
   // How far down the forearm a point is, from its own elbow.
   const below = p => {
     const arm = p.distanceToSquared(arms[0].elbow) < p.distanceToSquared(arms[1].elbow) ? arms[0] : arms[1]
@@ -472,21 +470,27 @@ function sleeves(person, bones) {
         const middle = corners.reduce((t, c) => t + c.s, 0) / corners.length
         const bare = middle > ROLL, over = middle < ROLL - 0.075
         const to = out[bare ? 2 : over ? 0 : 1]
-        for (let i = 2; i < corners.length; i++) for (const c of [corners[0], corners[i - 1], corners[i]]) {
+        const worn = corners.map(c => {
+          if (!jacketed) return { p: c.p, n: c.n, bind: c.bind }
           // The fold stands proudest just above the edge; bare skin below it lies close.
           const fold = bare ? 0 : Math.max(0, 1 - Math.abs(c.s - ROLL + 0.012) / 0.03)
           const bunch = over ? Math.exp(-(((c.s + 0.02) / 0.085) ** 2)) : 0
           const wave = c.s * Math.PI * 2 / 0.052 + c.n.y * 2.4 + c.n.x * 1.3
-          const at = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : over ? 0.01 : 0.005) + 0.0025 * fold + bunch * (0.006 + 0.006 * Math.sin(wave)))
-          to.position.push(at.x, at.y, at.z)
+          const p = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : over ? 0.01 : 0.005) + 0.0025 * fold + bunch * (0.006 + 0.006 * Math.sin(wave)))
           // the light has to see the folds too
-          const turned = c.n.clone().addScaledVector(armOf(c.p).axis, -0.75 * bunch * Math.cos(wave)).normalize()
-          to.normal.push(turned.x, turned.y, turned.z)
-          const most = [...c.bind].sort((a, b) => b[1] - a[1]).slice(0, 4)
-          const total = most.reduce((t, [, w]) => t + w, 0) || 1
-          for (let j = 0; j < 4; j++) {
-            to.skinIndex.push(most[j]?.[0] ?? 0)
-            to.skinWeight.push((most[j]?.[1] ?? 0) / total)
+          const n = c.n.clone().addScaledVector(armOf(c.p).axis, -0.75 * bunch * Math.cos(wave)).normalize()
+          return { p, n, bind: c.bind }
+        })
+        if (jacketed) for (let i = 2; i < worn.length; i++) for (const c of [worn[0], worn[i - 1], worn[i]]) lay(to, c.p, c.n, c.bind)
+        if (!over) continue
+        const arm = armOf(corners[0].p)
+        let cuts = [worn.map((c, i) => ({ ...c, s: arm.along(corners[i].p) }))]
+        for (const level of BAND) cuts = cuts.flatMap(part => halves(part, level))
+        for (const part of cuts) {
+          const at = part.reduce((t, c) => t + c.s, 0) / part.length
+          if (at < BAND[0] || at > BAND[1]) continue
+          for (let i = 2; i < part.length; i++) for (const c of [part[0], part[i - 1], part[i]]) {
+            lay(out[arm === arms[0] ? 3 : 4], c.p.clone().addScaledVector(c.n, jacketed ? 0.004 : 0.007), c.n, c.bind)
           }
         }
       }
@@ -808,7 +812,7 @@ function watchKit(person, bones, look) {
     kit.push(piece(sheet(rows), PALE, nearest))
   }
   // The company's own band on the left arm.
-  kit.push(piece(round(person, body, 'L UpperArm', 'L Forearm', 0.52, 0.11, 0.014), 0xffffff, only('L UpperArm'), bright, dyedCompany))
+  kit.push(piece(sleeves(person, bones, false)[3], 0xffffff, null, bright, dyedCompany))
   // Two rows of brass buttons, down to the belt.
   const chest = where('Spine2')
   for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
@@ -1034,7 +1038,7 @@ function build(person, name, bones) {
     }
     strap(1, canvas)
   }
-  const [over, cloth, bare] = sleeves(person, bones)
+  const [over, cloth, bare, ...armbands] = sleeves(person, bones)
   kit.push(piece(over, look.jacket, null), piece(cloth, look.shirt, null), piece(bare, 0x8d6450, null, undefined, notCloth))
   // The red. A fat muffler round the neck,
   const base = neck.y - 0.018
@@ -1068,8 +1072,8 @@ function build(person, name, bones) {
     return Array.from({ length: 9 }, (_, i) => skin(middle + (i / 4 - 1) * half, y, 1).add(V(0, 0, 0.008 + 0.009 * Math.abs(Math.sin(i * 1.25 + k * 0.45)))))
   })
   kit.push(piece(sheet(corner), 0xffffff, nearest, p => 0.62 + 0.38 * Math.abs(Math.sin((p.x - middle) * 42 + p.y * 17)), dyedStrikers))
-  // A broad band on each arm.
-  for (const side of ['L', 'R']) red(round(person, body, side + ' UpperArm', side + ' Forearm', 0.56, 0.14, 0.024), only(side + ' UpperArm'))
+  // A band tight on each arm.
+  for (const band of armbands) red(band)
   return { cap, kit: mergeGeometries(kit), inverses: bones.map(bone => bone.matrixWorld.clone().invert()) }
 }
 

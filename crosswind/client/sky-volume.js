@@ -5,11 +5,11 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { layersFor, probeBoxes } from './light-table.js'
+import { retrying } from './avatars.js'
 
 // The baker's files: a length, a JSON header, then 32-bit words, all gzipped.
 async function unpack(url) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(response.status + '')
+  const response = await retrying(fetch, '')(url)
   let bytes = new Uint8Array(await response.arrayBuffer())
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
     bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())

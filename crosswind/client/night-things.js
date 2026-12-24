@@ -2,7 +2,7 @@
 // boat's flare bursting overhead, the white rags of the two boys who will not shoot. All of it is
 // built at load with plain materials and only shown, moved or hidden in play.
 import * as THREE from 'three'
-import { WINCH, FLARE, CRATE } from '../shared/night-rules.js'
+import { WINCH, FLARE, CRATE, WADE } from '../shared/night-rules.js'
 import { sites } from '../shared/arena.js'
 import { buildRoundThings } from './round-events.js'
 import { cableTop } from './nights/Wednesday.js'
@@ -293,36 +293,29 @@ function rags() {
   }
 }
 
-// Rings on the water where a man is running: white for our own side, red for theirs and seen
-// through walls, because sound goes round them.
+// A thin faint line on the water where one of theirs is heard running, seen through walls because sound
+// goes round them. Only the newest step of each is drawn, so the lines never pile up.
 function rings(ground) {
-  const here = new THREE.Group(), one = new THREE.Object3D()
-  const shape = new THREE.RingGeometry(.76, 1, 36).rotateX(-Math.PI / 2)
-  const make = (color, opacity, depthTest) => {
-    const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, depthTest, fog: false }), 48)
-    mesh.frustumCulled = false
-    mesh.renderOrder = 30
-    mesh.count = 0
-    here.add(mesh)
-    return mesh
-  }
-  const mine = make(0xdcebff, .75, true), theirs = make(0xff3a22, .85, false)
+  const one = new THREE.Object3D()
+  const mesh = new THREE.InstancedMesh(new THREE.RingGeometry(.965, 1, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xff7a5c, opacity: .35, transparent: true, depthWrite: false, depthTest: false, fog: false }), 48)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 30
+  mesh.count = 0
   return {
-    group: here,
+    group: new THREE.Group().add(mesh),
     update(time, game) {
-      let a = 0, b = 0
+      let n = 0
       for (const r of game.deed.rings ?? []) {
         const age = Math.max(0, game.time - r.at)
-        if (age > 1.1) continue
+        if (r.mine || age >= WADE.ring || n === 48) continue
         one.position.set(r.x, ground(r.x, r.z) + .09, r.z)
-        one.scale.setScalar(.35 + age * 1.5)
+        one.scale.setScalar(.5 + age * 2.2)
         one.updateMatrix()
-        const mesh = r.mine ? mine : theirs, i = r.mine ? a++ : b++
-        if (i < 48) mesh.setMatrixAt(i, one.matrix)
+        mesh.setMatrixAt(n++, one.matrix)
       }
-      mine.count = Math.min(48, a)
-      theirs.count = Math.min(48, b)
-      mine.instanceMatrix.needsUpdate = theirs.instanceMatrix.needsUpdate = true
+      mesh.count = n
+      mesh.instanceMatrix.needsUpdate = true
     }
   }
 }

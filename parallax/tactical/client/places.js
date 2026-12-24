@@ -30,8 +30,9 @@ export const PLACES = [
       [['prybar', -34.8, 19.3, 0], ['prybar', -35, 23.8, 0.8], ['prybar', -34.8, 19.3, 6]]),
     stop(-31.5, 13, -31.5, 3, iri('The mask is welding glass. Hold on to the light longer.'),
       [['visor', -29.8, 3.6, 0], ['prybar', -34.9, 3.6, 4]]),
-    stop(-21.8, 12, -13.1, 17, iri("Someone small, no tape. They're hiding. Open your hand slowly."),
-      [['frightened', -17.9, 16.6, 0], ['visor', -13.1, 17, 2], ['thrower', -11.8, 12, 5]]),
+    // `mouse`: the words for a mouse player, whose E is written on screen from the walk up (campaign.js).
+    { ...stop(-21.8, 12, -13.1, 17, iri("Someone small, no tape. They're hiding. Open your hand slowly."),
+      [['frightened', -17.9, 16.6, 0], ['visor', -13.1, 17, 2], ['thrower', -11.8, 12, 5]]), mouse: iri("Someone small, no tape. They're hiding.") },
   ], end: say('Aurel', "She wound that clock every night. I'm only learning.") },
 
   { id: 'needle-lane', map: 'ridge', name: 'Needle Lane to the Foundry', spawn: { x: -19, z: 15.5, yaw: -1.06 }, stops: [
@@ -50,7 +51,7 @@ export const PLACES = [
       [['line', -2.2, -29.9, 0], ['stripped', -4.6, -32.4, 6]]),
     stop(4, -28, 13.8, -26.3, iri("That bell buoy. Somebody out there's steering by ear."),
       [['stripped', 12.7, -23, 0], ['visor', 13.8, -29.7, 1], ['thrower', 14.8, -24.1, 3], ['stripped', 12.7, -23, 8]]),
-  ], end: say('Sena', "That's the tram crew. Their children are burning up on my ward.") },
+  ], end: say('Sena', 'Their children are burning up on my ward.') },
 
   { id: 'concourse', map: 'ridge', name: 'Monument to the Concourse', spawn: { x: -4.6, z: -23.2, yaw: -1.23 }, stops: [
     stop(6, -27, 15.8, -25.3, iri("I didn't know about the ward. Nobody told the radio."),

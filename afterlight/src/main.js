@@ -13,7 +13,7 @@ import { createFilm } from './film/film.js';
 import { STREET } from './film/street-on.js';
 import { consequence, costOf, hintFor } from './prices.js';
 import { beatAfter, knockAnswers, pressure } from './film/beats.js';
-import { bindHold, mountAct, MOMENTS } from './film/hold.js';
+import { mountAct, MOMENTS } from './film/hold.js';
 import { montage } from './film/kept.js';
 import { createNight } from './night/play.js';
 import { endings as stagings } from './film/endings.js';
@@ -73,7 +73,7 @@ let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 // playing inside the picture: the thing being done, and how long since the player last did anything
 let act = null, acted = 0, actTimer = 0, playing = false;
-let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
+let beaten = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
 // a place still being built: nothing moves the story on until the player can see it
@@ -207,7 +207,7 @@ function clearView() {
   clearTimeout(nextLine);
   clearTimeout(knockTimer);
   clearTimeout(keptTimer);
-  beaten = held = false;
+  beaten = false;
   knocks = 0;
   keeping = null;
   holds.splice(0).forEach(h => h.dispose());
@@ -501,8 +501,11 @@ function begin() {
     'This replaces your current autosave. Your discovered scenes and endings stay on the story chart.', 'Start over', startNew);
 }
 function take(choiceId) {
+  // the tower's line: the plug goes in first, so its caller is seen; the first jack picked keeps it (patch.js)
+  const plug = !suspended() && !committing && atChoices() && holds.find(h => h.seat);
+  if (plug && !plug.seat(choiceId)) return;
   // what a hand has done (the bag, the rope) is said once: behind a loading picture it waits, it is not dropped
-  if (covered() && (view !== 'choices' || game.node.patch)) { // the plug's hold is spent once: never drop it
+  if (covered() && (view !== 'choices' || game.node.patch)) { // the plug is in: never drop it
     const token = renderCount;
     setTimeout(() => { if (token === renderCount) take(choiceId); }, 200);
     return;
@@ -517,7 +520,7 @@ function take(choiceId) {
     if (suspended()) { committing = window.setTimeout(commit,200); return; }
     committing = 0;
     const chapter = game.node.chapter, did = consequence(game.node,choice);
-    const piece = !choice.timeout && !choice.hold && night.due('commit');
+    const piece = !choice.timeout && night.due('commit');
     if (piece) { nightPiece(piece, 'commit', () => decided(chapter, did), choice); return; }
     decided(chapter, did);
   };
@@ -649,23 +652,18 @@ function dialogue() {
   </button>`;
   scheduleAuto();
 }
-// which keys and which gesture choose: a held or tapped choice does nothing to a click
-function howToChoose(choices) {
-  const keys = choices.map((c,i) => i+1).join(' or '), held = choices.filter(c => c.hold);
-  if (!held.length) return `Click a choice, or press ${keys}`;
-  if (held.length < choices.length) return `Click or press ${keys} · one choice must be ${held[0].hold.mode === 'taps' ? 'tapped several times' : 'held down'}`;
-  return `Press and hold a choice, or hold key ${keys}`;
-}
 function decision(art) {
   const {node} = game;
-  const choices = offered(game.choices).map(c => node.interaction === 'lantern' ? {hold:{mode:'keep', seconds:1.2}, ...c} : c);
+  const choices = offered(game.choices);
+  // one rule for every choice: a click picks, and so does its number
+  const keys = choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1');
   const last = node.lines.at(-1);
   const who = node.prompt ? '' : last[0];
   screen.dataset.art = art;
   if (node.id === 'spire-shutters') film.flood?.prepare(); // the water, and the morning after it, made ready while chosen
   screen.innerHTML = `<section class="dilemma${node.patch ? ' patch' : ''}" aria-label="Decide">
     <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
-    <p class="choice-how">${node.patch ? `Drag the plug into a jack and hold it, or hold ${choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1')}` : howToChoose(choices)}</p>
+    <p class="choice-how">Click a ${node.patch ? 'jack' : 'choice'}, or press ${keys}</p>
     ${node.patch ? patchBoard(choices, c => hintFor(node,c)) : `<div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
       <span class="number">${i+1}</span>
       <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div>`}</section>`;
@@ -679,31 +677,12 @@ function decision(art) {
         // shot as their own line is, so the camera keeps their face clear
         changeScene(node.mood, {art:artFor(node.lines[line]), line, speaker:node.lines[line][0], text:'', peek:[on, line]});
       },
-      onProgress(p, down) {
-        held = down;
-        film.pressure(p ? {push:.2 * p, flame:1} : null);
-        sound.voyage(down ? p : null);
-      },
     }));
     return;
   }
-  // Some choices are held, let go or tapped (hold.js). The clock waits while a hand is on one.
-  for (const c of choices.filter(c => c.hold)) {
-    holds.push(bindHold(screen.querySelector(`[data-choice="${c.id}"]`), c, {
-      reducedMotion:reduced(), onCommit:() => take(c.id),
-      onProgress:(p, down) => {
-        held = down;
-        /** @type {HTMLElement} */ (screen.querySelector(`[data-choice="${c.id}"]`))?.style.setProperty('--held', String(p));
-        film.pressure(p ? {push:.25 * p, flame:1} : null);
-        if (c.hold.mode === 'keep') sound.voyage(down ? p : null);
-        else if (p) sound.cue('rotate');
-      },
-    }));
-  }
   // her mother's lantern is chosen over black water, not over whatever room it lay in
   if (node.interaction === 'lantern' && film.ok) {
-    const water = mountLanternWater(screen, {quality:prefs.quality === 'low' ? 'low' : 'high', motion:prefs.motion,
-      held:() => Math.max(0, ...[...screen.querySelectorAll('.answer')].map((/** @type {any} */ el) => +el.style.getPropertyValue('--held') || 0))});
+    const water = mountLanternWater(screen, {quality:prefs.quality === 'low' ? 'low' : 'high', motion:prefs.motion});
     holds.push({dispose:water.destroy});
   }
   // clear of the people: odd numbers to their left, even to their right
@@ -977,13 +956,11 @@ function startClock(seconds) {
     // turned off from the pause menu: the line goes and nothing happens on its own
     if (prefs.timers === 'off') { clock = null; el.remove(); film.pressure(null); sound.heartbeat(0); return; }
     // only time the player could watch counts: a stalled frame never eats the limit
-    if (!held && seen) clock.remaining -= Math.min(2,(now - clock.now)/1000);
+    if (seen) clock.remaining -= Math.min(2,(now - clock.now)/1000);
     clock.now = now;
-    if (!held) {
-      const squeeze = pressure(1 - clock.remaining / seconds);
-      film.pressure({push:reduced() ? 0 : squeeze.push, flame:squeeze.flame});
-      sound.heartbeat(squeeze.heartbeatHz);
-    }
+    const squeeze = pressure(1 - clock.remaining / seconds);
+    film.pressure({push:reduced() ? 0 : squeeze.push, flame:squeeze.flame});
+    sound.heartbeat(squeeze.heartbeatHz);
     if (clock.remaining <= 0) { take(fallback.id); return; }
     bar.style.transform = `scaleX(${clock.remaining / seconds})`;
   }
@@ -1231,7 +1208,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (action) command(action);
-  else if (choice && view === 'choices') take(choice);
+  else if (choice && deciding()) take(choice);
 });
 overlay.addEventListener('input',e => {
   if (panel !== 'settings' && panel !== 'audio') return;
@@ -1299,7 +1276,7 @@ window.addEventListener('keydown',event => {
   if (key === 'k' && view === 'end') { knock(); return; }
   if (key === 'v' && view === 'line') { command('voices'); return; }
   if (key === 'a' && view === 'line') { toggleAuto(); return; }
-  if (view === 'choices' && /^[1-9]$/.test(key)) {
+  if (deciding() && /^[1-9]$/.test(key)) {
     const action = choiceForKey(key,game.choices);
     if (action) take(action.id);
     return;

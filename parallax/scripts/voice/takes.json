@@ -1133,6 +1133,20 @@
   "peak": 0.621,
   "similarity": 0.921
  },
+ "0006720a": {
+  "who": "Iri",
+  "text": "Someone small, no tape. They're hiding.",
+  "seconds": 3.45,
+  "take": "c0-0 cut",
+  "takes": 6,
+  "heard": "Someone small, no tape. They're hiding.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.543,
+  "pitch_hz": 175,
+  "peak": 0.621,
+  "similarity": 0.921
+ },
  "8fb53a64": {
   "who": "Iri",
   "text": "They're asleep. Don't wake them. Leave each one a little.",
@@ -2015,13 +2029,13 @@
   "peak": 0.484,
   "similarity": 0.919
  },
- "f10b0b73": {
+ "3d2a789e": {
   "who": "Sena",
-  "text": "That's the tram crew. Their children are burning up on my ward.",
-  "seconds": 3.73,
-  "take": "c1-0",
+  "text": "Their children are burning up on my ward.",
+  "seconds": 2.02,
+  "take": "c1-0 cut",
   "takes": 11,
-  "heard": "That's the tram crew. Their children are burning up on my ward.",
+  "heard": "Their children are burning up on my ward.",
   "wer": 0,
   "letters": 1,
   "mos": 4.461,

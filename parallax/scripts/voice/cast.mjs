@@ -68,6 +68,7 @@ export const DIRECTION = [
   ["Orchid Row. Mrs Han's orchids will be freezing by now.", 'n', 'Dry and fond, a light joke that is also real worry.'],
   ['The mask is welding glass. Hold on to the light longer.', 'u', 'A quick practical warning.'],
   ["Someone small, no tape. They're hiding. Open your hand slowly.", 'q', 'Hushed, so as not to frighten them; coaching you.'],
+  ["Someone small, no tape. They're hiding.", 'q', 'Hushed, so as not to frighten them.'],
   ['Needle Lane. You can still smell the wet wool.', 'q', 'Quiet memory.'],
   ['Listen. That one pulled his tape off. Keep your light low.', 'u', 'Low and alert, warning you.'],
   ["The Foundry's cold. I've never once seen it cold.", 'q', 'Unsettled; the second sentence quieter.'],
@@ -161,7 +162,7 @@ export const DIRECTION = [
   // the people you meet, standing an arm or two away, dazed after the light
   ['She wound that clock every night. I\'m only learning.', 'q', 'To you, modest, missing her.'],
   ["Sold every candle by ten. Didn't think to keep one.", 'n', 'Rueful half laugh.'],
-  ["That's the tram crew. Their children are burning up on my ward.", 'u', 'To you, explaining why they attacked; upset.'],
+  ['Their children are burning up on my ward.', 'u', 'To you, explaining why they attacked; upset.'],
   ['Roster says Osei signed out nine lamps. For the fever ward.', 'n', 'Reporting what she has just found.'],
   ['Is your light for my sixty children, or for the ferry?', 'q', 'To you, asking which it will be; heavy and honest, a real question.'],
   ["Turbine's not broken. It just needs somebody to stay.", 'n', 'Quiet discovery.'],

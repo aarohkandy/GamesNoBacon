@@ -26,8 +26,8 @@ function end(id, title, place, time, art, mood, lines, opts = {}) {
 }
 
 // The tower's line goes to one caller (patch.js): `caller` is who the socket says, and whose picture plugging
-// it in shows ([cast id, the line of theirs it is taken from]). Held, like any line you have to keep open.
-const caller = (name, who, line) => ({caller:{name, see:[who, line]}, hold:{mode:'keep', seconds:2.2}});
+// it in shows ([cast id, the line of theirs it is taken from]).
+const caller = (name, who, line) => ({caller:{name, see:[who, line]}});
 
 const onRecord = s => s.flags.spireRecord;
 const wasSigned = s => s.flags.spireSigned;
@@ -58,7 +58,7 @@ export const spire = [
     ['Mara', 'Tonight they’ll open it again. Same desk. Same hand.', 'spire-live'],
     ['Teo', 'I’ll talk to them, Mar. Just don’t cut a record anyone can take out.', 'teo'],
   ], [
-    wire('cut', 'Lower the needle', 'case', { hold: { mode: 'keep', seconds: 2 }, set: { spireRecord: true }, bond: { teo: -1 }, hint: 'The city keeps it forever.' }),
+    wire('cut', 'Lower the needle', 'case', { set: { spireRecord: true }, bond: { teo: -1 }, hint: 'The city keeps it forever.' }),
     wire('private', 'Promise Teo there’ll be no record', 'case', { set: { spireRecord: false }, bond: { teo: 1 } }),
     wire('slip', 'Voss takes the microphone', 'orders', { timeout: true, set: { spirePatch: 'director' } }),
   ], { seconds: 10,

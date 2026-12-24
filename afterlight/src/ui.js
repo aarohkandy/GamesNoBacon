@@ -145,7 +145,7 @@ export function layoutChoices(root, film) {
 
 /**
  * A controller drives the same buttons and keys as the keyboard: stick or d-pad moves, A acts
- * (held for hold choices), B goes back, Start pauses. On the quay the stick walks.
+ * (held where a thing is held), B goes back, Start pauses. On the quay the stick walks.
  */
 export function bindPad(doc = document) {
   let down = {}, running = false;

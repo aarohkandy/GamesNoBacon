@@ -1,6 +1,7 @@
 // Written by scripts/voice/render.mjs: line key -> seconds of its take in public/audio/voices.
 /** @type {Record<string, number>} */
 export const TAKES = {
+  '0006720a': 3.45,
   '00524181': 5.89,
   '03f1d729': 3.14,
   '0a604316': 3.59,
@@ -26,6 +27,7 @@ export const TAKES = {
   '33c447e0': 4.17,
   '3baa4bf6': 4.71,
   '3c5c96fa': 4.21,
+  '3d2a789e': 2.02,
   '3d6c42bd': 3.89,
   '3da6dc4d': 3.61,
   '3f208612': 2.25,
@@ -145,7 +147,6 @@ export const TAKES = {
   'ebba31ff': 4.21,
   'ee2a4185': 2.46,
   'f04c7932': 3.42,
-  'f10b0b73': 3.73,
   'f2783d2c': 2.93,
   'f29b464c': 2.54,
   'f2c1a197': 5.41,
@@ -160,5 +161,5 @@ export const TAKES = {
   'fa38a06a': 4.71,
   'fc5c670b': 3.93,
   'fde3c0a0': 3.5,
-  'fef761b0': 2.44,
+  'fef761b0': 2.44
 }

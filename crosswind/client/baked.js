@@ -3,6 +3,7 @@
 // again as name + count and checked by its shape, so a changed mesh keeps its live light and says STALE BAKE.
 // The scene's own materials are patched in place, so no extra shader program is compiled.
 import * as T from 'three';
+import { retrying } from './avatars.js';
 
 // Its own sampler and uv attribute, because textured materials already use aoMap for their grain. A mesh that
 // shares a patched material but was never baked has no bakeUv and reads the white corner of the map.
@@ -45,11 +46,7 @@ const shapeHash = (a) => { let h = 0; for (let i = 0; i < a.count; i++) h = (Mat
 
 // Ask early: the files arrive while the place is built. url ends with a slash.
 export async function loadBake(url) {
-  const get = async file => {
-    const r = await fetch(url + file);
-    if (!r.ok) throw new Error(url + file + ' ' + r.status);
-    return r;
-  };
+  const get = file => retrying(fetch, '')(url + file);
   try {
     const [bake, packed, ao] = await Promise.all([get('bake.json').then(r => r.json()), get('uv.bin').then(inflate),
       new T.TextureLoader().loadAsync(url + 'ao.webp')]);

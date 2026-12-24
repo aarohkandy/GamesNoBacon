@@ -20,3 +20,13 @@ test('every runtime dependency is credited with its installed version', () => {
     assert.ok(credits.toLowerCase().includes(`[${name === 'three' ? 'three.js' : name}]`) && credits.includes(version), `${name} ${version}`)
   }
 })
+
+test('the credits on screen keep every CC BY credit and leave the build notes out', () => {
+  const page = read('index.html')
+  const screen = page.slice(page.indexOf('id="credits-text"'), page.indexOf('id="ask"'))
+  const rows = [...read('ATTRIBUTION.md').matchAll(/\[([^\]]+)\]\((https:\/\/sketchfab\.com\/[^)]+)\) \| (\S+) \|/g)]
+  assert.equal(rows.length, 6)
+  for (const [, title, url, author] of rows) assert.ok(screen.includes(`href="${url}"`) && screen.includes(title) && screen.includes(author), title)
+  for (const need of ['licenses/by/4.0', 'were changed', 'NSF EIA-0196217']) assert.ok(screen.includes(need), need)
+  assert.doesNotMatch(screen.replaceAll('three.js', 'three'), /MD5|client\/|public\/|\.(js|glb|jpg|py|txt)\b|channel|game server/i)
+})

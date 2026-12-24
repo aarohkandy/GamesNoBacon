@@ -132,15 +132,6 @@ test('reduced motion: one press commits', t => {
   }
 });
 
-test('the hands are on the right choices', () => {
-  const held = Object.fromEntries(nodes.flatMap(n => n.choices.filter(c => c.hold)
-    .map(c => [`${n.id}/${c.id}`, c.hold])));
-  const gap = {mode:'keep', seconds:3.5}, line = {mode:'keep', seconds:2.2};
-  assert.deepEqual(held, {
-    'pump-breath/socks':lettingGo, 'pump-breath/blue':lettingGo,
-    'ferry-gap/astern':gap, 'ferry-gap/convince':gap,
-    'spire-needle/cut':keep, 'ferry-lift/guide':taps,
-    // the tower's line is held on the caller who gets it (patch.js)
-    'spire-jack/pilot':line, 'spire-jack/nurse':line, 'spire-calls/channel':line, 'spire-calls/market':line, 'spire-calls/stairs':line,
-  });
+test('a click picks every choice: none is held, let go or tapped', () => {
+  assert.deepEqual(nodes.flatMap(n => n.choices.filter(c => c.hold).map(c => `${n.id}/${c.id}`)), []);
 });

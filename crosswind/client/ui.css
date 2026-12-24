@@ -231,11 +231,9 @@ dialog.panel { overflow: auto }
 .controls dt { font-weight: 700 }
 .controls dd { text-align: right }
 #credits-text { max-height: 62vh; overflow: auto; font-size: var(--small); user-select: text; -webkit-user-select: text; scrollbar-width: thin; padding-right: .6rem }
-#credits small { font-size: var(--small) }
+#credits-text summary { margin: .8rem 0 .2rem; cursor: pointer; text-decoration: underline }
 #credits-text h3 { font-size: 1.2rem; margin: 1rem 0 .4rem; border-bottom: 1px solid var(--rule) }
 #credits-text p { margin: .35rem 0 }
-#credits-text table { width: 100%; border-collapse: collapse; margin: .4rem 0 }
-#credits-text td { padding: .12rem .5rem .12rem 0; border-bottom: 1px solid #1c161022; vertical-align: top; overflow-wrap: anywhere }
 
 /* Stores and the roll */
 .buy-panel,.scoreboard { width: min(96vw,820px) }

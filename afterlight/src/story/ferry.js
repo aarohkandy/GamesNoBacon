@@ -131,7 +131,7 @@ const baths = [
     ['Sil', 'Or boost me through that hatch. The narrow beds come out first.', 'sil'],
   ], [
     ...fork(trustsTeo,
-      go('guide', 'Talk Teo down the dark stairs', 'count', { hold: { mode: 'taps', taps: 4 } }),
+      go('guide', 'Talk Teo down the dark stairs', 'count'),
       go('plead', 'Ask Teo to trust you again', 'note')),
     go('floor', 'Boost Sil through the floor hatch', 'beds'),
   ], { stage: [
@@ -301,8 +301,8 @@ const bridge = [
     ['Sil', 'Or pull the plugs. Sink my home in the gap. They walk on the roof.', 'ferry-stern'],
   ], [
     ...fork(trustsSil,
-      go('astern', 'Hold the throttle for Sil', 'glove', { hold: { mode: 'keep', seconds: 3.5 } }),
-      go('convince', 'Swear you’ll hold the throttle', 'following', { hold: { mode: 'keep', seconds: 3.5 } })),
+      go('astern', 'Hold the throttle for Sil', 'glove'),
+      go('convince', 'Swear you’ll hold the throttle', 'following')),
     go('sink', 'Sink the boat in the gap', 'keel'),
   ], { stage: [
     'open | wide:bridge | the two broken ends grind against the boat; people begin to cross',

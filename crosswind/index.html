@@ -219,16 +219,17 @@
     <p class="guide-lead">The wire is a telegraph set. One side tries to get it up and sending; the other tries to stop it.</p>
     <div class="objectives">
       <p><b class="ember">Setting it</b>Anyone on your side can set the wire: stand on site A or B and hold <kbd data-key="use">E</kbd> for <span data-rule="link">3</span> seconds. Then guard it for <span data-rule="send">25</span> seconds until it has sent. In a quick match this is the Strikers.</p>
-      <p><b class="tide">Stopping it</b>Hold both sites. If the wire goes up, stand at the set and hold <kbd data-key="use">E</kbd> for <span data-rule="unlink">9.5</span> seconds to cut it. Let go or move and you start again. In a quick match this is the Company.</p>
+      <p><b class="tide">Stopping it</b>Guard the sites. If the wire goes up, stand at the set and hold <kbd data-key="use">E</kbd> for <span data-rule="unlink">9.5</span> seconds to cut it. Let go or move and you start again. In a quick match this is the Company.</p>
     </div>
-    <p class="guide-lead">There are <span data-rule="buy">15</span> seconds at the stores before the first round and <span data-rule="rebuy">6</span> before each later one, and near your start they stay open <span data-rule="grace">8</span> seconds more. A round lasts <span data-rule="live">95</span> seconds. Dropping the whole other side also takes the round; if the time runs out with no wire up, the holders take it. A quick match is first to <span data-rule="quick">5</span> rounds. Strike Night is seven shorter or longer ones, one a night, and you are a Striker in all seven.</p>
+    <p class="guide-lead">There are <span data-rule="buy">15</span> seconds at the stores before the first round and <span data-rule="rebuy">6</span> before each later one, and near your start they stay open <span data-rule="grace">8</span> seconds more. A round lasts <span data-rule="live">95</span> seconds. Knocking out the whole other side wins the round. Once the wire is up, though, knocking out the side that set it is not enough: it must still be cut. If time runs out with no wire up, the side stopping it wins. A quick match is first to <span data-rule="quick">5</span> rounds.</p>
+    <p class="guide-lead">Strike Night is seven matches, one a night, each first to 3 rounds. You are a Striker every night: you set the wire on Monday, Wednesday, Friday and Sunday, and stop it on the other three. On Monday and Tuesday you are handed a gun and the stores stay shut. From Tuesday everyone starts every round with at least the Relief Carbine.</p>
     <div id="tram-guide" hidden>
       <svg class="icon"><use href="#i-switch"/></svg>
-      <div><b>Blackwater &nbsp;·&nbsp; Tram 17</b><p>Look for the brass switch marks near the middle of the plan. Hold <kbd data-key="use">E</kbd> at either rail switch to run Tram 17 east and open the middle lane.</p></div>
+      <div><b>Blackwater &nbsp;·&nbsp; Tram 17</b><p>Look for the brass switch marks near the middle of the plan. Hold <kbd data-key="use">E</kbd> at either rail switch to run Tram 17 east and open the middle lane. Not on Monday night, when the driver has the key.</p></div>
     </div>
     <dl class="controls">
       <div><dt>Move</dt><dd><kbd data-key="forward">W</kbd><kbd data-key="left">A</kbd><kbd data-key="back">S</kbd><kbd data-key="right">D</kbd></dd></div>
-      <div><dt>Fire / Sight</dt><dd><kbd>Left</kbd><kbd>Right</kbd></dd></div>
+      <div><dt>Fire / Aim</dt><dd>Mouse <kbd>Left</kbd><kbd>Right</kbd></dd></div>
       <div><dt>Walk quietly</dt><dd><kbd data-key="walk">Shift</kbd></dd></div>
       <div><dt>Reload</dt><dd><kbd data-key="reload">R</kbd></dd></div>
       <div><dt>Crouch</dt><dd><kbd data-key="crouch">C</kbd><span data-crouch-also></span></dd></div>
@@ -236,11 +237,11 @@
       <div><dt>Jump</dt><dd><kbd data-key="jump">Space</kbd></dd></div>
       <div><dt>Stores</dt><dd><kbd data-key="stores">B</kbd> open · <kbd data-key="quick">Q</kbd> quick buy</dd></div>
       <div><dt id="use-label">Wire / Cut</dt><dd>Hold <kbd data-key="use">E</kbd></dd></div>
-      <div><dt>The roll</dt><dd>Hold <kbd data-key="scores">Tab</kbd></dd></div>
-      <div><dt>Tell your squad</dt><dd><kbd data-key="callA">Z</kbd> A · <kbd data-key="callB">X</kbd> B</dd></div>
+      <div><dt>The roll (scores)</dt><dd>Hold <kbd data-key="scores">Tab</kbd></dd></div>
+      <div><dt>Call your team to</dt><dd><kbd data-key="callA">Z</kbd> A · <kbd data-key="callB">X</kbd> B</dd></div>
       <div><dt>Look</dt><dd>Mouse or arrow keys</dd></div>
-      <div><dt>Watching</dt><dd><kbd>Left</kbd> next man</dd></div>
-      <div><dt>After you fall</dt><dd><kbd data-key="use">E</kbd> play on as a mate</dd></div>
+      <div><dt>Watching</dt><dd>Click for the next team-mate</dd></div>
+      <div><dt>After you fall</dt><dd><kbd data-key="use">E</kbd> play on as the one you watch</dd></div>
       <div><dt>Match menu</dt><dd><kbd>Esc</kbd></dd></div>
       <div id="guide-ready" hidden><dt>Skip the buy clock</dt><dd><kbd>Enter</kbd> ready</dd></div>
       <div id="guide-fast" hidden><dt>Watch at 4×</dt><dd>Hold <kbd data-key="fast">F</kbd></dd></div>
@@ -248,8 +249,47 @@
   </dialog>
   <dialog class="panel credits-panel" id="credits" aria-labelledby="credits-title">
     <header><div><div class="kicker">Printed at the Strike Hall</div><h2 id="credits-title">Credits</h2></div><button class="close" data-close aria-label="Close credits">Close</button></header>
-    <p><small>Motion: The data used in this project was obtained from <a href="http://mocap.cs.cmu.edu" target="_blank" rel="noopener">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217.</small></p>
-    <div id="credits-text" tabindex="0">Fetching the credits sheet…</div>
+    <div id="credits-text" tabindex="0">
+      <h3>Guns and vehicles</h3>
+      <p>The Dockyard SMG: “<a href="https://sketchfab.com/3d-models/914b7507bfc0400192f68a0b32183e02" target="_blank" rel="noopener">Thompson submachine gun</a>” by Kirhl, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p>The Relief Carbine: “<a href="https://sketchfab.com/3d-models/d9edbccc56fe4b6db765ebc494dc2ceb" target="_blank" rel="noopener">M1 Carbine</a>” by roelandvermeulen, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p>The coach gun: “<a href="https://sketchfab.com/3d-models/04741a40f2224cffafc343b0236d5bbe" target="_blank" rel="noopener">Double Barrel Shotgun</a>” by Pepego, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p>The tram: “<a href="https://sketchfab.com/3d-models/543c7d2661b5408ea0c371ec713a21df" target="_blank" rel="noopener">Falkenried A - old tram</a>” by RafalTlalka, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p>The lorries: “<a href="https://sketchfab.com/3d-models/9fedd4afac6d400884b90a95451a4835" target="_blank" rel="noopener">Opel Blitz Truck</a>” by lokeig, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p>The saloon cars: “<a href="https://sketchfab.com/3d-models/9820520a86a9429db1b7c18efa3e2430" target="_blank" rel="noopener">1936 Cord 812 Look-alike 3D model</a>” by robinmikart, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p>All six were changed for this game: resized, parts separated or joined, simplified and their textures shrunk. The guns other players hold are a lighter copy. The tram has new destination boards and covered platform hoods. The saloon cars have new paint and finishes, with their side pipes and lettering removed.</p>
+      <h3>Scenery, surfaces and props</h3>
+      <p>From <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>, resized and in places recoloured. Artists: Amal Kumar, Charlotte Baglioni, Dairon Sanchez, Dario Barresi, Dimitrios Savva, Jack Mavar, James Ray Cock, Jenelle van Heerden, Jurita Burger, Kirill Sannikov, Kuutti Siitonen, MP, Mateusz Sadek, Maximilian Schuster, PierreB3D, Prabhjinder Singh, Rico Cilliers, Rob Tuytel, Sergej Majboroda, Serhii Khromov, colormass.</p>
+      <h3>People</h3>
+      <p>Characters, hands and their animations: <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a>, Copyright (c) 2020 Microsoft, MIT licence. Dressed and recoloured for this game.</p>
+      <p>Motion capture: The data used in this project was obtained from <a href="http://mocap.cs.cmu.edu" target="_blank" rel="noopener">mocap.cs.cmu.edu</a>. The database was created with funding from NSF EIA-0196217.</p>
+      <p>Voices: computer speech made with VoxCPM2 by OpenBMB (Apache 2.0). No real person is recorded or copied.</p>
+      <h3>Sound and music</h3>
+      <p>Guns, impacts and city sounds: The Free Firearm Sound Effects Library by Still North Media, and the USC School of Cinematic Arts / Sunset Editorial sound effects library, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>.</p>
+      <p>Street sounds and footsteps: the same USC library, radio aporee recordings (public domain) and Wikimedia Commons (public domain).</p>
+      <p>Old records (public domain, from the Great 78 Project): Peter Wyper, melodeon (1915); Wingates Temperance Prize Band, “Punchinello” (1915); John McCormack, “Keep the Home-Fires Burning” (1917).</p>
+      <p>Original music, played on VSCO 2 CE and VCSL instruments (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>), University of Iowa Musical Instrument Samples, and FluidR3 GM by Frank Wen (MIT licence, Copyright © 2000-2002, 2008 Frank Wen).</p>
+      <h3>Lettering</h3>
+      <p>SIL Open Font License 1.1: Archivo, Copyright 2020 The Archivo Project Authors. Archivo Black, Copyright 2017 The Archivo Black Project Authors. Barlow Condensed, Copyright 2017 The Barlow Project Authors. IBM Plex Mono, Copyright 2017 IBM Corp.</p>
+      <h3>Software</h3>
+      <p>MIT licence: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a>, Copyright © 2010-2026 three.js authors. meshoptimizer, Copyright (c) 2016-2026 Arseny Kapoulkine. KTX-Parse and zstddec, Copyright (c) 2020 Don McCurdy. ws, Copyright (c) 2011 Einar Otto Stangvik, 2013 Arnout Kazemier and contributors, 2016 Luigi Pinca and contributors. Vite, Copyright (c) 2019-present, VoidZero Inc. and Vite contributors.</p>
+      <p>Zstandard, Copyright (c) Meta Platforms, Inc. and affiliates, BSD 3-Clause licence.</p>
+      <p>Basis Universal, Copyright Binomial LLC, <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a>, changed for this game.</p>
+      <details>
+        <summary>Licence wording</summary>
+        <h3>MIT licence</h3>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+        <h3>BSD 3-Clause licence (Zstandard)</h3>
+        <p>Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.</p>
+        <p>Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:</p>
+        <p>Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.</p>
+        <p>Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.</p>
+        <p>Neither the name Facebook, nor Meta, nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.</p>
+        <p>THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p>
+      </details>
+    </div>
   </dialog>
   <dialog class="panel ask-panel" id="ask" aria-labelledby="ask-title">
     <div class="kicker">Strike Hall</div>

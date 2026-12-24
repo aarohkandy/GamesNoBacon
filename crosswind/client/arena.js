@@ -302,9 +302,9 @@ function harled() {
   return ['color', 'normal'].map(kind => {
     // The tests stand the map up on a mock canvas, with nothing to load images with.
     if (typeof document === 'undefined' || !document.createElementNS) return new THREE.Texture()
-    let done
-    alsoWait(new Promise(resolve => done = resolve))
-    const map = loader.load('/dress/tex/painted_plaster_wall-' + kind + '.jpg', done, undefined, done)
+    let done, fail
+    alsoWait(new Promise((resolve, reject) => { done = resolve; fail = reject }))
+    const map = loader.load('/dress/tex/painted_plaster_wall-' + kind + '.jpg', done, undefined, fail)
     map.wrapS = map.wrapT = THREE.RepeatWrapping
     map.anisotropy = 4
     if (kind === 'color') map.colorSpace = THREE.SRGBColorSpace

@@ -39,8 +39,6 @@ const defaults = {
   music: 1, voice: 1, fov: 70, invert: false, raw: true, edge: true, colours: 'usual', keys: {}
 }
 const yards = metres => Math.round(metres * 1.094)
-// Full text of the credits, printed on demand.
-const CREDITS = new URL('../ATTRIBUTION.md', import.meta.url).href
 const key = 'crosswind.preferences.v1'
 const number = new Intl.NumberFormat('en-US')
 export const pounds = value => '£' + number.format(value)
@@ -405,44 +403,6 @@ const playLabels = {
   host: 'Host match', join: 'Join match'
 }
 
-// The credits file is plain Markdown: headings, paragraphs, tables and links.
-function inline(text) {
-  const parts = []
-  for (const [, label, href, plain] of text.matchAll(/\[([^\]]+)\]\(([^)]+)\)|([^[]+|\[)/g)) {
-    if (plain) parts.push(plain.replace(/\*\*|`/g, ''))
-    else if (/^https?:/.test(href)) {
-      const link = element('a', label)
-      link.href = href
-      link.target = '_blank'
-      link.rel = 'noopener'
-      parts.push(link)
-    } else parts.push(label)
-  }
-  return parts
-}
-export function handbill(markdown) {
-  const out = []
-  let table = null
-  for (const line of markdown.split('\n')) {
-    if (line.startsWith('|')) {
-      const cells = line.slice(1, -1).split('|').map(cell => cell.trim())
-      if (cells.every(cell => /^:?-+:?$/.test(cell))) continue
-      if (!table) out.push(table = element('table', ''))
-      const row = table.insertRow()
-      for (const cell of cells) row.insertCell().append(...inline(cell))
-      continue
-    }
-    table = null
-    const heading = /^(#+)\s+(.*)/.exec(line)
-    const text = heading ? heading[2] : line.replace(/^[-*]\s+/, '')
-    if (!text.trim()) continue
-    const node = element(heading ? 'h3' : 'p', '')
-    node.append(...inline(text))
-    out.push(node)
-  }
-  return out
-}
-
 export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSetup }) {
   const settings = loadPreferences()
   let mode = launcherMode(window.location), screen = 'menu', connecting = false
@@ -612,20 +572,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     }
     children('[data-rule]', el => setNodeText(el, rules[el.dataset.rule]))
     setText('guide-length', game ? 'This one is first to ' + rules.wins + ' rounds' : 'First to ' + rules.wins + ' rounds')
-  }
-  let credited = false
-  async function printCredits() {
-    if (credited) return
-    credited = true
-    try {
-      const response = await fetch(CREDITS)
-      if (!response.ok) throw new Error('HTTP ' + response.status)
-      byId('credits-text').replaceChildren(...handbill(await response.text()))
-    } catch (err) {
-      credited = false
-      console.warn('Credits unavailable.', err)
-      setText('credits-text', 'The credits sheet did not arrive. Close and open it again.')
-    }
   }
   function changeScreen(next) {
     screen = next
@@ -840,7 +786,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   })
   button('guide-button').addEventListener('click', printRules)
   children('#pause [data-open=guide]', el => el.addEventListener('click', printRules))
-  button('credits-button').addEventListener('click', printCredits)
   button('retry').addEventListener('click', () => location.reload())
   for (const type of ['solo', 'lan']) {
     byId('mode-' + type).addEventListener('click', () => {

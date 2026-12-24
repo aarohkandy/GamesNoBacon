@@ -362,7 +362,8 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   phone.model(models.vintage_telephone_wall_clock, { p: [post[0], post[1] - .17, post[2] - .012], s: .78 });
   phone.build(group);
   stage.at('phone', [post[0], post[1], post[2] + .1]);
-  card({ always: 'TIDE CARD\n01:00  low\n02:10  HIGH\n03:20  low', w: .24, h: .3, p: [-3.06, 1.36, -1.19], r: [0, .22, 0] });
+  // two one-sided faces back to back, so a lens behind the card reads it too and never in mirror writing
+  for (const turn of [0, PI]) card({ always: 'TIDE CARD\n01:00  low\n02:10  HIGH\n03:20  low', w: .24, h: .3, p: [-3.06, 1.36, -1.19], r: [0, .22 + turn, 0] }).material.side = T.FrontSide;
   prop(b => { stand(b, -3.06, 1.2, -1.22); });
   stage.at('calendar', [-3.06, 1.36, -1.18], .22);
   stage.show(prop(b => { stand(b, -3.62, 1.1, -.8); b.add('timber', slab(.62, .46, .03, .01), { p: [-3.62, 1.28, -.83], r: [0, .55, 0] }); }), ['spire-orders']);

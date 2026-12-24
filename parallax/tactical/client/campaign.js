@@ -554,7 +554,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (!path.length) path = [{ x: standAt(place, i).x, z: standAt(place, i).z }], Object.assign(body, path[0])
     phase = 'walk'
     clock = idle = hits = restarts = wave = spent = 0
-    const line = place.quiet?.includes(i) ? null : place.stops[k ? i : place.way?.say ?? i].line
+    const spoken = place.stops[k ? i : place.way?.say ?? i]
+    const line = place.quiet?.includes(i) ? null : (!camera || time - mouseAt < 10) && spoken.mouse || spoken.line
     if (line) say(line)
     // Pia walks ahead with what you gave her.
     if (line?.who === 'Pia') guide = meet('Pia', ahead(2.6))
@@ -646,12 +647,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock = 0
     guide?.dispose()
     guide = null
-    const pia = meet('Pia', ahead(2.6))
+    let gone = 0
+    const route = path.filter((to, i) => (gone += dist(to, i ? path[i - 1] : body)) > 2.6 && dist(to, STAND) > 2.5)
+    // After the first lesson she is already in the street with her tin: that girl goes, not a second one.
+    const child = (crew.members?.() || []).find(m => m.look === 'child'), first = route[0] || PIA_STAND
+    const from = child && clearPath(child.x, child.z, first.x, first.z, .2) ? { x: child.x, z: child.z } : ahead(2.6)
+    if (child) crew.gone?.(child.id)
+    const pia = meet('Pia', from)
     if (pia) {
       cast.push(Object.assign(pia, { name: 'Pia' }))
       // She goes ahead the way you will, a little quicker, and stops at the side of the road (ferry-pia.js).
-      let gone = 0
-      const route = path.filter((to, i) => (gone += dist(to, i ? path[i - 1] : body)) > 2.6 && dist(to, STAND) > 2.5)
       ferry.pia = createFerryPia(pia, { route: [...route, PIA_STAND], speed: Math.max(1.2, SPEED * ferry.pace * 1.15), eye: STAND, glow: candle,
         lamp: { x: LAMP.x, y: FAR_HIGH, z: LAMP.z }, far: { x: -34.1, z: 5.1 } })
     }
@@ -1685,18 +1690,19 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     }
     if (phase === 'play') return playing.goal() || ''
     if (phase === 'deed') return deed.ferry ? deed.ferry.line(camera) : deed.done >= 1 || deed.lost ? '' : words(deedAct(), camera)
+    // The mouse's key for someone hiding is up before it is needed: from the walk to them until they are warmed.
+    const hiding = (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')
+    const key = !camera && !!place.stops[stop].mouse
+    if (key && phase === 'walk') return words('give', camera)
     // Walking; the choice (its own question, choiceView); and those who only want to watch.
     if (phase !== 'fight' || place.stops[stop].calm) return ''
-    if (!count(crew.alive())) {
-      const hiding = (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')
-      return hiding ? words('give', camera) : ''
-    }
+    if (!count(crew.alive())) return hiding ? words('give', camera) : ''
     if (tarp()) return words(bigReady() ? 'both' : 'join', camera)
     // (asked only while the one who threw it is in front of you)
     const seen = m => m.kind === 'thrower' && m.state !== 'stopped' && Math.abs(angle(heading(pose, m) - pose.yaw)) < .7
     if (flying) return (crew.members?.() || []).some(seen) ? words('shield', camera) : ''
     if (short || glanced) return words('longer', camera)
-    return words('atThem', camera)
+    return words(key && hiding ? 'give' : 'atThem', camera)
   }
 
   function lampFrame(dt, events, light) {

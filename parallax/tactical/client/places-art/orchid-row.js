@@ -30,7 +30,7 @@ const ARCH = [[NEAR, EAVE], [-37.55, 5.52], [-38.25, 6.3], [(NEAR + FAR)/2, RIDG
 const CANDLE = [-39.3, 1.55, 21.4]
 
 // Her panes under the two men's lamps (plays/glass.js), eight of the near wall: column, row, how near a lamp
-// is to it (0 to 1, fades by itself) and seconds since it was lost (0 while whole).
+// is to it (0 to 1, fades by itself) and seconds since it was lost (above 0) or saved (below 0); 0 while nothing.
 export const panes = new Float32Array(32)
 
 // What grows inside, painted once as shadows: r the far bed (soft), g what presses the glass (sharp),
@@ -308,6 +308,19 @@ void main(){
     for (int i = 0; i < 8; i++) {
       vec4 s = panes[i];
       if (s.x != id.x || s.y != id.y) continue;
+      // Saved: your light stays in it. Warm and whole, the leaves behind still dark against it.
+      if (s.w < 0.) {
+        float kept = -s.w;
+        vec2 q = (p - vec2(.37, .55))*vec2(1.3, .9);
+        float rim = min(min(p.x, .7333 - p.x), min(p.y, 1.1 - p.y));
+        vec3 gold = vec3(1., .6, .2)*(.34 + .8*exp(-dot(q, q)*5.))*(.85 + .3*fogged);
+        gold *= (1. - .65*smoothstep(.1, .65, shadow))*(1. - .75*press);
+        gold += vec3(1., .82, .5)*(bead + dew*.6)*.7 + vec3(1., .74, .34)*(1. - smoothstep(.012, .06, rim))*.9;
+        gold += vec3(1., .92, .72)*exp(-kept*3.)*1.6;
+        colour = mix(colour, gold, min(1., kept*8.));
+        solid = max(solid, .97);
+        continue;
+      }
       // A lamp on its way: its flame swells in this pane and its bars turn orange.
       float near_ = s.z*(.78 + .22*sin(time*10.));
       vec3 warm = vec3(1., .4, .07);
@@ -726,7 +739,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   return {
     frame(dt, time, state) {
       const end = since('orchid-row', dt)
-      for (let i = 0; i < 32; i += 4) { panes[i + 2] *= Math.exp(-dt*4); if (panes[i + 3] > 0) panes[i + 3] += dt }
+      for (let i = 0; i < 32; i += 4) { panes[i + 2] *= Math.exp(-dt*4); panes[i + 3] += Math.sign(panes[i + 3])*dt }
       for (const part of bloom) part.update(end)
       // (the flash reuses burst.at once the throw is over, so keep where it was)
       const thrown = Math.min(1, state.burst.k*2.5)

@@ -847,6 +847,11 @@ export function createCrew(scene, flash) {
       events.push({ type: 'lit', id: m.id, kind: m.look, x: m.x, z: m.z })
       return true
     },
+    // Somebody a story person takes over from: they are gone, so that nobody is in the street twice.
+    gone(id) {
+      const m = members.find(m => m.id === id)
+      if (m) remove(m), members = members.filter(o => o !== m)
+    },
     // The one the camera has walked up to: the ember's light is theirs.
     focus(id) { favourite = id },
     // Your light guttered: whoever is still coming gives ground and starts again.

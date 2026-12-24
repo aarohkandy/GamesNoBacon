@@ -341,7 +341,7 @@ const wheel = [
     ['Teo', s => teoWill(s) ? 'I’m looking. Say when and I’ll let go.' : 'No. I’m tying myself on. I’m not letting go.'],
     ['Voss', 'There’s a brake. Pull it and the wheel is finished.'],
   ], [
-    ...wager('socks', 'blue', 'Tell him to let go', teoWill, 'Trust him to follow your voice.', { hold: { mode: 'let', seconds: 2 } }),
+    ...wager('socks', 'blue', 'Tell him to let go', teoWill, 'Trust him to follow your voice.'),
     action('brake', 'Brake the wheel and dive in'),
     action('still', 'Too late', { timeout: true, to: id('blue') }),
   ], { seconds: 14,
