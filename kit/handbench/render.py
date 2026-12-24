@@ -455,6 +455,16 @@ sc.render.image_settings.file_format = 'PNG'
 out = os.path.join(HERE, 'frames', NAME)
 os.makedirs(out, exist_ok=True)
 sc.frame_start, sc.frame_end = 0, N - 1
+SCREEN = float(os.environ.get('SCREEN', 0))    # nits of the player's screen white: the game lights the hands
+if SCREEN:
+    # frame 0 without it first: post.py needs to know how much less the camera has to turn itself up
+    sc.frame_set(0)
+    sc.render.filepath = os.path.join(out, 'unlit.png')
+    bpy.ops.render.render(write_still=True)
+    # a 13 inch screen's warm border (255, 214, 166; 23 mm of 286 x 179) half a metre from the hands: 15 lux at
+    # 300 nits, taking the lamp room as 60 lux and the dim one as 10
+    glare = area((0, -.80, 1.42), (0, -.30, 1.50), .286, 1.24 * SCREEN / 300, (1, .67, .38))
+    glare.data.shape, glare.data.size_y = 'RECTANGLE', .179
 sel = opt('--frames', None)
 still = None
 for i in ([int(x) for x in sel.split(',')] if sel else range(N)):

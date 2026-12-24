@@ -85,33 +85,35 @@ const WIDE = { t: 0, from: [3.4, 5.6, 31.5], to: [2.6, 5.2, 28.5], at: [-.4, 9.5
 export const MORNING = {
   won: [
     WIDE,
-    { t: 7.5, from: [-6.6, 1.25, 6], to: [-6.3, 1.3, 7.2], at: [1, 2.6, -10], then: [1.2, 2.5, -3], fov: 46 },
-    { t: 14.5, from: [6.4, 1.7, 27.6], to: [5.8, 1.7, 27], at: [-1.6, 1.9, 16], fov: 50 },
-    { t: 21, from: [-3.6, 2.6, 30], to: [-3.3, 3.3, 30.4], at: [.4, 7.5, -20], then: [.2, 10.5, -30], fov: 46 }
+    { t: 5, from: [-6.6, 1.25, 6], to: [-6.3, 1.3, 7.2], at: [1, 2.6, -10], then: [1.2, 2.5, -3], fov: 46 },
+    { t: 10, from: [6.4, 1.7, 27.6], to: [5.8, 1.7, 27], at: [-1.6, 1.9, 16], fov: 50 },
+    { t: 14.8, from: [-3.6, 2.6, 30], to: [-3.3, 3.3, 30.4], at: [.4, 7.5, -20], then: [.2, 10.5, -30], fov: 46 }
   ],
   lost: [
     WIDE,
-    { t: 7.5, from: [6.4, 1.6, 28], to: [5.6, 1.6, 27.2], at: [-2, 1.4, 20], fov: 50 },
-    { t: 14.5, from: [1.6, 1.5, 8], to: [2.4, 1.5, 6.8], at: [9, 1.3, -.4], fov: 42 },
-    { t: 21, from: [-1.5, 2.2, 22], to: [-2.2, 2.5, 21], at: [-8.6, 4.6, 17], fov: 44 }
+    { t: 5, from: [6.4, 1.6, 28], to: [5.6, 1.6, 27.2], at: [-2, 1.4, 20], fov: 50 },
+    { t: 10, from: [1.6, 1.5, 8], to: [2.4, 1.5, 6.8], at: [9, 1.3, -.4], fov: 42 },
+    { t: 14.8, from: [-1.5, 2.2, 22], to: [-2.2, 2.5, 21], at: [-8.6, 4.6, 17], fov: 44 }
   ],
-  length: 29.5,
-  letter: [21.8, 1.8],   // when the first line is typed, and the time between lines
+  length: 25.5,
+  // When each line of the letter appears, then the name under it. The recorded lines (sound plays
+  // one on each 'letter' cue) are at most 3.3, 2.1 and 2.5 s long.
+  letter: [15.2, 18.8, 21.2, 23.8],
   skip: 2
 }
 
 // Where tram 17's middle is along Clock Avenue: in from the north end, to stop short of the barricade.
-export const tramAt = t => lerp(-17.5, 12.6, smooth(clamp((t - 3) / 21, 0, 1)))
+export const tramAt = t => lerp(-17.5, 12.6, smooth(clamp((t - 2) / 17, 0, 1)))
 
 // The people of the morning, as the match draws people: side, spot, facing, and what they do.
 // walk: [to x, to z, from second, seconds]. wave: the second a hand goes up. home: eyes on the road.
 export const CAST = {
   won: [
-    { side: 'a', at: [-.9, 21.7], yaw: 0, walk: [-5.2, 21.8, 16, 3.4], wave: 20.2 },
-    { side: 'a', at: [1.1, 21.6], yaw: 0, walk: [4.8, 21.4, 17, 3], wave: 22 },
-    { side: 'a', at: [-5.9, 12.2], yaw: -1.9, wave: 10.5 },
-    { side: 'a', at: [6.9, 19.7], yaw: 1.2, wave: 17.6 },
-    { side: 'a', at: [-6, -2.4], yaw: -1.5, wave: 8.2 },
+    { side: 'a', at: [-.9, 21.7], yaw: 0, walk: [-5.2, 21.8, 12, 3.4], wave: 17 },
+    { side: 'a', at: [1.1, 21.6], yaw: 0, walk: [4.8, 21.4, 13, 3], wave: 18.5 },
+    { side: 'a', at: [-5.9, 12.2], yaw: -1.9, wave: 10.8 },
+    { side: 'a', at: [6.9, 19.7], yaw: 1.2, wave: 13.5 },
+    { side: 'a', at: [-6, -2.4], yaw: -1.5, wave: 7 },
     { side: 'a', at: [5.9, 4.6], yaw: 1.75 },
     { side: 'a', at: [6.3, 25.4], yaw: .35 },
     // Riding on the platforms, carried along (z is measured from the tram's middle).
@@ -318,14 +320,14 @@ function finish() {
 }
 
 function typed(m) {
-  const [first, gap] = MORNING.letter
-  const count = m.t < first ? 0 : Math.min(m.lines.length, 1 + Math.floor((m.t - first) / gap))
-  const signed = m.t >= first + gap * m.lines.length
+  const times = MORNING.letter
+  const count = Math.min(m.lines.length, times.filter(t => m.t >= t).length)
+  const signed = m.t >= times[m.lines.length]
   const state = count + (signed ? 1 : 0)
   if (state === m.typed) return
   m.typed = state
   words([...m.lines.slice(0, count).map(line => ['p', line]), ...signed ? [['small', 'Ferris, Strike Hall']] : []], 'story-letter')
-  if (count && !signed) run.cue('letter', { line: count })
+  if (count && !signed) run.cue('letter', { line: count, won: m.won, settled: m.settled })
 }
 
 export const story = {
@@ -348,11 +350,11 @@ export const story = {
     const week = storage()
     storeSave(week, { ...loadSave(week), morning: true })
     const won = verdict(save) !== 'lost'
-    run.morning = { t: 0, won, done, mask: save.maskByMap?.storm || 0, lines: ending(save), players: [], typed: 0, shot: 0 }
+    run.morning = { t: 0, won, settled: verdict(save) === 'settled', done, mask: save.maskByMap?.storm || 0, lines: ending(save), players: [], typed: 0, shot: 0 }
     setNight('Morning')
     dress()
     words([], 'story-letter')
-    run.cue('morning', { won, seconds: MORNING.length })
+    run.cue('morning', { won, settled: run.morning.settled, seconds: MORNING.length })
   },
   /** A made-up moment of a match for the renderer to draw, while the title would otherwise be up. */
   stage(dt) {

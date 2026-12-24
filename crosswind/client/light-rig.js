@@ -138,24 +138,27 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
   }
 }
 
-// The flash of a shot: it lights the shooter's own patch of street and no further.
+// The flash of a shot lights the street for one frame: walls and setts some nine metres round jump
+// warm, then a weak tail, gone on the fourth frame. A flat falloff (0.5), so that reaching the far
+// wall does not burn what stands beside the gun; deep orange, so that nothing turns white.
+const FLASH = [1, .22, .07]
 export function createGunlight(host) {
-  // Orange and short: it must not whiten the sandbags it stands beside.
-  const light = new THREE.PointLight(new THREE.Color(1, .34, .06), 0, 3, 1.6)
+  const light = new THREE.PointLight(new THREE.Color(1, .34, .06), 0, 11, .5)
   light.name = 'Gunfire light'
   host.add(light)
-  let age = 1, peak = 0
+  let frame = FLASH.length, peak = 0
   const gate = createFlashGate()
   return {
     fire(position, strength) {
       if (!gate(performance.now() / 1000)) return
       light.position.copy(position)
-      age = 0
-      peak = strength * .3
+      frame = 0
+      peak = strength * .9
     },
-    update(dt) {
-      age += dt
-      light.intensity = age < 0.11 ? peak * (1 - age / 0.11) : 0
+    // Counted in frames, not seconds: the peak is one picture at any frame rate.
+    update(_dt) {
+      light.intensity = peak * (FLASH[frame] ?? 0)
+      frame++
     },
     dispose: () => light.removeFromParent()
   }

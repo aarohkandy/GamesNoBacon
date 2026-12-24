@@ -12,7 +12,7 @@ const WALL = -37.11, WIDE = 11 / 15, TALL = 1.1
 const pane = (column, row) => ({ z: 16 + (column + .5) * WIDE, y: 1.15 + (row + .5) * TALL })
 const PANES = [[pane(10, 1), pane(12, 0), pane(9, 0), pane(11, 2)], [pane(3, 1), pane(1, 0), pane(4, 0), pane(2, 2)]]
 // When each man starts his swing, and which man: apart at first, then both sides close together.
-const THROWS = [[2, 0], [6.5, 1], [11, 0], [15.5, 1], [20, 1], [21.8, 0], [26.5, 0], [28.3, 1]]
+const THROWS = [[2, 0], [6.5, 1], [11, 0], [15.5, 1], [20, 1], [21.8, 0], [26.5, 0], [28.3, 1], [33, 1], [34.4, 0], [38.5, 0], [39.5, 1]]
 
 // A pane with its middle gone: black, ringed with the broken edge, cracks running to the frame.
 function hole(seed) {
@@ -182,7 +182,7 @@ export function create(ctx) {
       api.ghost = !emptied ? firstSave ? undefined : 'palm' : !done && t - emptied > 4 ? 'fist' : undefined
       if (done && t - done > 4) { finish(); return true }
       // Sixteen seconds and they are still standing: they turn on you, and it is an ordinary fight.
-      if (emptied && !done && t - emptied > 16 || t > 75) {
+      if (emptied && !done && t - emptied > 16 || t > 76) {
         for (const m of ids.map(find).filter(up)) { m.aim = null; m.tag = undefined; m.untouchable = false; m.cool = 1.5 }
         finish()
         return true

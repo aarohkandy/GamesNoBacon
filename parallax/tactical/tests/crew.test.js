@@ -110,7 +110,7 @@ test('shield facing the thrower blocks the lamp, facing away does not', () => {
 
 test('stripped: quick, heard, and stopped by any light that reaches him', () => {
   const crew = one('stripped', 16)
-  const events = run(crew, 3)
+  const events = run(crew, 4.5)
   assert.ok(events.filter(e => e.name === 'step').length > 4)
   assert.ok(crew.members()[0].z > 20)
   assert.equal(shoot(crew, 'spark', 3, 24), 0, 'aimed beside him')
@@ -243,4 +243,25 @@ test('a lured one who is scared gets up again after four seconds', () => {
   run(crew, 2)
   assert.equal(crew.members().length, 1, 'not tidied away')
   assert.equal(m.state, 'walk')
+})
+
+test('they are busy when they arrive, notice one after another, and only then come', () => {
+  const crew = createCrew(new THREE.Scene())
+  crew.update(0, { player })
+  for (const x of [-5, -3, -1]) crew.spawn('prybar', x, 18)
+  const from = crew.members().map(m => m.z), seen = []
+  for (let t = 0; t < 7; t += 1 / 30) {
+    crew.update(1 / 30, { player })
+    crew.members().forEach((m, i) => { if (!m.act && seen[i] === undefined) seen[i] = t })
+    crew.members().forEach((m, i) => { if (m.act) assert.equal(m.z, from[i], 'busy people stay put') })
+  }
+  assert.equal(seen.filter(t => t !== undefined).length, 3)
+  assert.equal(new Set(seen.map(t => t.toFixed(1))).size, 3, seen.join(' '))
+})
+
+test('nobody stands nearer than a metre and a half to the eye', () => {
+  const crew = one('frightened')
+  const [m] = crew.members()
+  for (let i = 0; i < 400; i++) { crew.lure(m.id, player.x, player.z, 2); crew.update(1 / 30, { player }) }
+  assert.ok(Math.hypot(m.x - player.x, m.z - player.z) >= 1.49)
 })

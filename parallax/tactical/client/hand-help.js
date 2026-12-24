@@ -11,7 +11,7 @@ export function createAdvice() {
     else if (slowSince < 0) slowSince = t
     let line = ''
     const hands = light ? [light.left, light.right].filter(h => h.present && h.at) : []
-    if (luma < 45) line = 'It is too dark to see your hands. Put a lamp in front of you, or use the mouse.'
+    if (luma < 45) line = 'Come closer to the light. A lamp in front of you helps, and the mouse works too.'
     else if (slowSince >= 0 && t - slowSince > 3000) line = 'The camera is slow. A brighter room helps it, and the mouse works too.'
     else if (light && light.lostMs > 2500) line = 'I cannot see your hands. Lift them to your chest, an arm’s length back.'
     else if (turned) line = 'Turn your palm to the camera, not sideways.'

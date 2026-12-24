@@ -137,14 +137,9 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
   const detail = gain(1);            // drops and stray sounds, under the ambience slider
   detail.connect(ambience);
 
-  // Two convolvers so a room change can cross-fade without a click.
+  // A new convolver for each room, so a change cross-fades: swapping the buffer of one still ringing clicks.
   const send = gain(1);
-  const rooms = [0, 1].map(() => {
-    const feed = gain(0), verb = ctx.createConvolver();
-    send.connect(feed).connect(verb).connect(master);
-    return {feed, verb};
-  });
-  let room = '', slot = 0;
+  let room = '', wet = null;
 
   const files = new Map(), loops = new Map(), bags = new Map();   // loops: the beds now playing
   let here = [0, 0, 0], right = [1, 0, 0], scene = null, timer = 0, held = false, closed = false, voices = 0;
@@ -165,11 +160,14 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     if (!spec) throw new RangeError('Unknown room: ' + name);
     if (name === room) return;
     room = name;
-    slot ^= 1;
-    const now = ctx.currentTime, next = rooms[slot], old = rooms[slot ^ 1];
-    next.verb.buffer = impulse(ctx, spec);
-    glide(next.feed.gain, spec.wet, now, time);
+    const now = ctx.currentTime, old = wet, feed = gain(0), verb = ctx.createConvolver();
+    verb.buffer = impulse(ctx, spec);
+    send.connect(feed).connect(verb).connect(master);
+    wet = {feed, verb, rt: spec.rt};
+    glide(feed.gain, spec.wet, now, time);
+    if (!old) return;
     glide(old.feed.gain, 0, now, time);
+    setTimeout(() => { old.feed.disconnect(); old.verb.disconnect(); }, (time + old.rt) * 1000 + 200);
   }
 
   /** 0 outdoors .. 1 fully inside: the rain and harbour drop and lose their top. */

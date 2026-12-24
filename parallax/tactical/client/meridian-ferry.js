@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { batch, at, rand, metalMaterial } from './meridian-stone.js'
 import { textured } from './blackout-textures.js'
+import { createFolk, glows } from './meridian-folk.js'
 
 const L = 22, B = 2.8, DECK = 1.5
 // Half beam and sheer height along the hull, t = 0 stern .. 1 bow.
@@ -42,6 +43,34 @@ function hullGeometry(from, to, tint) {
   g.setIndex(indices)
   g.computeVertexNormals()
   return [g, tint]
+}
+
+// Her horn: low reeds swelling and dying over the water, at the settings' own volume.
+let air = null
+export function horn(level = 1) {
+  const Context = globalThis.AudioContext
+  if (!Context) return
+  let volume = .65
+  try { volume = JSON.parse(localStorage.getItem('parallax.tactical.preferences.v1'))?.volume ?? volume } catch { /* the default */ }
+  air ||= new Context()
+  air.resume?.()
+  const now = air.currentTime, out = air.createGain(), soft = air.createBiquadFilter()
+  soft.type = 'lowpass'
+  soft.frequency.value = 520
+  out.gain.setValueAtTime(0, now)
+  out.gain.linearRampToValueAtTime(.16 * level * volume, now + .35)
+  out.gain.setValueAtTime(.16 * level * volume, now + 2.1)
+  out.gain.exponentialRampToValueAtTime(.0004, now + 4.2)
+  soft.connect(out).connect(air.destination)
+  for (const [hz, type] of /** @type {[number, OscillatorType][]} */ ([[92, 'sawtooth'], [92.7, 'sawtooth'], [116, 'sawtooth'], [46, 'sine']])) {
+    const reed = air.createOscillator()
+    reed.type = type
+    reed.frequency.setValueAtTime(hz * .96, now)
+    reed.frequency.linearRampToValueAtTime(hz, now + .4)
+    reed.connect(soft)
+    reed.start(now)
+    reed.stop(now + 4.4)
+  }
 }
 
 export function createMorrow() {
@@ -152,21 +181,67 @@ export function createMorrow() {
   const masthead = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial())
   masthead.position.set(0, DECK + 8.3, 2.6)
   const cabin = new THREE.PointLight(0xffaa60, 0, 11, 1.8)
-  cabin.position.set(0, DECK + 2.9, -6.6)
+  cabin.position.set(2.9, DECK + 2.7, 1.2)
   group.add(masthead, cabin)
+
+  // Everyone who is coming home, out at the rail on the side the pier will see, and at the bow: each with a lantern.
+  const rail = []
+  for (let i = 0; i < 15; i++) {
+    const t = .1 + i / 15 * .74 + (random() - .5) * .025
+    rail.push({ x: half(t) - .42 - random() * .12, y: sheer(t) - .12 - (t > .25 && t < .7 ? .16 : 0), z: (t - .5) * L, face: Math.PI / 2 + (random() - .5) * .8, scale: random() < .15 ? .76 : .97 + random() * .1 })
+  }
+  for (const [x, t] of [[-.55, .9], [.45, .915], [-1.3, .84], [1.2, .85]])
+    rail.push({ x, y: sheer(t) - .12, z: (t - .5) * L, face: (random() - .5) * .7, scale: 1 })
+  const folk = createFolk(rail, 'Morrow / folk', 1931)
+  // Deck lamps: strung from the masthead to stem and stern, and hung along the rails.
+  const string = []
+  for (const [a, b, n] of /** @type {[number[], number[], number][]} */ ([
+    [[0, DECK + 8.1, 2.6], [0, sheer(1) + .75, L / 2 - .3], 11], [[0, DECK + 8.1, 2.6], [0, DECK + 2.6, -8.6], 13]])) {
+    for (let i = 1; i <= n; i++) {
+      const u = i / (n + 1)
+      string.push(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * .45, a[2] + (b[2] - a[2]) * u)
+    }
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
+    const t = .08 + i * .14
+    string.push(side * (half(t) + .04), sheer(t) + .5, (t - .5) * L)
+  }
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({ fog: false }), string.length / 3)
+  for (let i = 0; i < bulbs.count; i++) bulbs.setMatrixAt(i, new THREE.Matrix4().makeTranslation(string[i * 3], string[i * 3 + 1], string[i * 3 + 2]))
+  const halos = glows(string, .9, 0x6a3a14)
+  // Her red and green, and the one light seen long before the ship is: it keeps its size however far off she is.
+  for (const [x, colour] of [[-1.55, 0x1cff6a], [1.55, 0xff2a18]]) {
+    const side = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(3), fog: false }))
+    side.position.set(x, DECK + 3.55, 3.4)
+    group.add(side)
+  }
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: /** @type {THREE.PointsMaterial} */ (glows([], 1).material).map,
+    color: new THREE.Color(3, 2.1, 1.1), sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+  flare.position.set(0, DECK + 8.3, 2.6)
+  flare.scale.setScalar(.04)
+  group.add(folk.group, bulbs, halos, flare)
 
   const colour = new THREE.Color()
   // glow 0 = no harbour light left aboard .. 1 = every window lit
   function setWindows(glow) {
     warmth.forEach((k, i) => {
-      colour.setRGB(1, .55, .22).multiplyScalar(.006 + glow * k * 1.25)
+      // The wheelhouse (24 to 27) is the brightest thing aboard: someone is steering.
+      colour.setRGB(1, .55, .22).multiplyScalar(.006 + glow * k * (i >= 24 && i < 28 ? 2.6 : 1.25))
       glass.setColorAt(i, colour)
     })
     glass.instanceColor.needsUpdate = true
     masthead.material.color.setRGB(1, .8, .55).multiplyScalar(.3 + glow * 5)
-    cabin.intensity = 14 * glow
+    cabin.intensity = 24 * glow
+    for (let i = 0; i < bulbs.count; i++) bulbs.setColorAt(i, colour.setRGB(1, .62, .26).multiplyScalar(.05 + glow * glow * 4.5))
+    bulbs.instanceColor.needsUpdate = true
+    halos.material.opacity = glow * glow
   }
   setWindows(.12)
 
-  return { group, setWindows }
+  return {
+    group, setWindows,
+    raise: folk.raise,
+    /** 1: all there is to see of her is one light; 0: she is near enough to be a ship. */
+    flare(k) { flare.material.opacity = THREE.MathUtils.clamp(k, 0, 1) }
+  }
 }

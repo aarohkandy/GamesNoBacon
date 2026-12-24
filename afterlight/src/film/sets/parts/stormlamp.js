@@ -23,12 +23,14 @@ export function stormMaterials(kit) {
   m.stormGlass ?? kit.basic('stormGlass', { color: 0xffffff, transparent: true, opacity: .5, depthWrite: false });
 }
 
+/** @type {[string, number][]} */
+const ATTRIBUTES = [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]];
 const clamp = x => Math.max(0, Math.min(1, x));
 const ramp = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const noise = (x, y, z) => .5 + .25 * (Math.sin(x * 11.3 + y * 7.1) * Math.sin(z * 13.7 - y * 5.3) + Math.sin(x * 27 - z * 19 + y * 31));
 
-/** The geometry of one lantern in model units, sorted into the three bins. */
+/** The geometry of one lantern in model units, sorted into the three bins. @param {any} options */
 function lantern({ kind, seed, lit, hung, lean, foot }) {
   let s = seed >>> 0 || 1;
   const rand = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -78,7 +80,7 @@ function lantern({ kind, seed, lit, hung, lean, foot }) {
     }
     const take = (list, shade) => {
       const out = new T.BufferGeometry();
-      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
+      for (const [name, size] of ATTRIBUTES) {
         const from = g.attributes[name], to = new Float32Array(list.length * 3 * size);
         list.forEach((t, j) => {
           const i = shade ? t[0] : t;
@@ -184,7 +186,7 @@ function meshes(kit, bins, group, shadows = true) {
 
 const waiting = new WeakMap();
 
-/** A lantern merged into a set's batch, standing with its foot at `p`; `unit` 0.105 is a lamp 25 cm to its handle. */
+/** A lantern merged into a set's batch, standing with its foot at `p`; `unit` 0.105 is a lamp 25 cm to its handle. @param {any} kit @param {any} batch @param {number[]} p @param {any} [options] */
 export function stormLamp(kit, batch, p, { unit = .105, kind, lit = true, hung = false, lean, foot } = {}) {
   stormMaterials(kit);
   let held = waiting.get(batch);
@@ -204,7 +206,7 @@ export function stormLamp(kit, batch, p, { unit = .105, kind, lit = true, hung =
   for (const name of Object.keys(held)) held[name].push(...bins[name]);
 }
 
-/** A lantern on its own, to be moved or swung: the origin is the flame. */
+/** A lantern on its own, to be moved or swung: the origin is the flame. @param {any} kit @param {any} [options] */
 export function stormGroup(kit, { unit = .105, kind = 'brass', seed = 1, lit = true, hung = false, lean, yaw = 0 } = {}) {
   stormMaterials(kit);
   const bins = lantern({ kind, seed, lit, hung, lean });

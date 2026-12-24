@@ -38,6 +38,7 @@ const voice = new DialogueTrack(voiceCatalog,{
     film.listen(audio,url);
     return audio;
   },
+  wire:audio => sound.voiceLine(audio),
   onActivity:active => sound.setSpeaking(active),
   onError(error) {
     console.warn('Afterlight speech', error); // the subtitle already carries the line
@@ -46,6 +47,7 @@ const voice = new DialogueTrack(voiceCatalog,{
 });
 const voiced = voice.available;
 const replayAudio = createReplay(voiceCatalog,{
+  wire:audio => sound.voiceLine(audio),
   onActivity:active => sound.setSpeaking(active),
   onError(error) { console.warn('Afterlight replay', error); }, // the transcript is on screen already
 });

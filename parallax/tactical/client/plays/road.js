@@ -1,34 +1,36 @@
 // Port Meridian, stop 2: the road to the great lamp, in a gale. One flame, in a shut fist. Keep that fist shut,
-// carry the flame to each dark lamp, and stop or throw at them with the other hand. The wick catches slowly, and
-// each lamp lit brings more of them. The last one stands in the worst of the wind: cup it with the other palm.
-// Opening the carrying hand or a blow puts the flame out; lamps already lit stay lit.
+// carry the flame to five dark lamps, and stop or throw at them with the other hand. Each lamp lit brings more of
+// them, and the last two stand in the worst of the wind: cup them with the other palm. Opening the carrying hand
+// or a blow puts the flame out; lamps already lit stay lit, and what you do not light stays dark.
 import { Vector3 } from 'three'
 import { LINES } from '../places.js'
 
 export const at = { place: 'port-meridian', stop: 1, deed: false }
 
-const HELD = .6, GRACE = 1.5, DWELL = 3.2, LAST = 75
+const HELD = .6, GRACE = 1.5, DWELL = 3.4, LAST = 76
 const HANDS = /** @type {const} */ (['left', 'right'])
 // [who, x, z, lamps lit, seconds after]: they come for each lamp you light.
-const FOES = /** @type {[string, number, number, number, number][]} */ ([['thrower', 23, -12.7, 0, 2], ['prybar', 20.3, -10.4, 1, 1], ['thrower', 26.4, -12.9, 2, .5], ['prybar', 23, -12.7, 2, 3]])
+const FOES = /** @type {[string, number, number, number, number][]} */ ([['thrower', 23, -12.7, 1, 1], ['prybar', 20.3, -10.4, 2, .5], ['thrower', 26.4, -12.9, 3, .5], ['prybar', 23, -12.7, 4, .5], ['prybar', 20.3, -10.4, 4, 2.5]])
+// where the five stand: how far round from where you look, and how far off
+const SPOTS = [[-.55, 3.4], [.5, 3.4], [-.2, 5.4], [.75, 5], [.05, 4]]
 
 export function create(ctx) {
   const here = ctx.here
-  const lamps = [-.6, .55, 0].map(turned => {
-    const spot = ctx.openSpot(here, [4, 3.4, 2.8], turned)
+  const lamps = SPOTS.map(([turned, far]) => {
+    const spot = ctx.openSpot(here, [far, far - .6, far - 1.2], turned)
     const l = ctx.lamp(spot.x, .34, spot.z, 1.9)
     return { ...l, lit: false, dwell: 0, warm: new Vector3(spot.x, .9, spot.z) }
   })
   // With Osei on your side, his people take the left of the road: two of theirs never come.
   const osei = ctx.save.osei === 'give'
-  const foes = FOES.slice(0, osei ? 2 : 4).map(f => ({ f, at: 0, sent: false }))
+  const foes = FOES.slice(0, osei ? 3 : 5).map(f => ({ f, at: 0, sent: false }))
   const ids = []
   // The street goes down to the one lamp by the far end: the flame is what you see by.
   ctx.setLampDark(here.look)
   ctx.join(false)
   // carry: the hand with the flame. spent: that hand must open before it can take a flame again.
   let t = 0, carry = null, gone = 0, spent = { left: false, right: false }, outs = 0, cupped = 0, done = 0, said = {}
-  let flame = 0, idle = 0, threat = null, air = false, windy = false
+  let flame = 0, idle = 0, threat = null, air = false, windy = false, empty = 0
   const at = new Vector3()
 
   const speak = (key, line) => { if (!said[key]) { said[key] = true; ctx.say(line) } }
@@ -46,18 +48,18 @@ export function create(ctx) {
   function finish(yours) {
     done = .001
     ctx.join(true)
-    for (const l of lamps) if (!l.lit) l.glass && (l.glass.emissiveIntensity = 1)
+    for (const l of lamps) if (!l.lit) l.glass && (l.glass.emissiveIntensity = 0)
     ctx.setLampMask()
     if (yours) {
       ctx.earn('Window earned. You lit it.')
       ctx.windows(7)
       ctx.sound.wake?.()
       ctx.say(ctx.place.deed.answer)
+      ctx.photo(4)
     } else {
-      // Others finished it for you: dimmer lamps, no window, and one line says whose they were.
-      speak('p2', LINES.p2)
+      // Not brought home: what you lit stays lit, the rest stays black, no window.
+      ctx.say({ who: 'Iri', text: "It's gone out. We'll have to leave it dark." })
     }
-    ctx.photo(4)
   }
 
   const play = {
@@ -83,6 +85,7 @@ export function create(ctx) {
     update(dt, { light }) {
       t += dt
       const count = lamps.filter(l => l.lit).length
+      empty = carry ? 0 : empty + dt
       for (const foe of foes) {
         const [type, x, z, after, wait] = foe.f
         if (foe.sent || count < after) continue
@@ -125,7 +128,7 @@ export function create(ctx) {
       cupped = Math.max(0, cupped - dt)
       for (const h of HANDS) if (h !== carry && light[h]?.shield) cupped = .4
       // The last one will not take while the gale is on it.
-      windy = !!next && count === 2 && !cupped
+      windy = !!next && count >= 3 && !cupped
       if (windy) next.dwell = Math.max(0, next.dwell - dt * .3)
       else if (next) {
         next.dwell += dt
@@ -133,7 +136,7 @@ export function create(ctx) {
           next.lit = true
           idle = 0
           next.glass && (next.glass.emissiveIntensity = 2.4)
-          ctx.sound.ting?.(lamps.filter(l => l.lit).length / 3)
+          ctx.sound.ting?.(lamps.filter(l => l.lit).length / lamps.length)
           ctx.flash.caught?.({ x: next.x, y: .8, z: next.z })
           if (lamps.every(l => l.lit)) finish(true)
         }
@@ -145,7 +148,8 @@ export function create(ctx) {
         if (!l.glass) continue
         if (l.lit) l.glass.emissiveIntensity = 2.4
         else if (!done) {
-          const ask = l === dark && carry && idle > 5 ? .5 * Math.max(0, Math.sin(t * 5)) : 0
+          // ten seconds with no flame in your fist and it flickers by itself: that is where one goes
+          const ask = l === dark && (carry && idle > 5 || empty > 10) ? .7 * Math.max(0, Math.sin(t * 5)) : 0
           l.glass.emissiveIntensity = .15 + 1.6 * (l.dwell / DWELL) * (l === next ? 1 + .2 * Math.sin(t * 23) : 1) + ask
         }
         // A lit lamp throws real light, from whichever of the flying lamps' lights is idle.

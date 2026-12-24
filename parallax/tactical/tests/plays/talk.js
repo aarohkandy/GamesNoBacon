@@ -1,16 +1,20 @@
-// North Quay's answering light: a short press for a quick throw, a held one for a long.
-let down = 0, rest = 0
+// North Quay's answering light: watch the call once, then the same hand for the same lamp, short or held.
+let down = 0, rest = 0, side = 'r'
 
 export function drive({ playing, dt }) {
   const want = playing?.next
-  if (!want && !down) return null
   const at = { x: -3, y: 4, z: -60 }
+  if (!want && !down) return null
   if (rest > 0) return rest -= dt, { at }
+  if (!down) {
+    if (!playing.shown) return { at }
+    side = want.length > 1 ? want[0] : 'r'
+  }
   down += dt
-  if (down > (want === 'L' ? 1.2 : .15)) {
+  if (down > (want?.endsWith('L') ? 1.2 : .15)) {
     down = 0
     rest = .5
     return { at }
   }
-  return { at, fist: true }
+  return { at, fist: side === 'r', space: side === 'l' }
 }

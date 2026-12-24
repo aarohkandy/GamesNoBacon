@@ -165,19 +165,6 @@ def paint_body(name, spec, body_id, d):
     mud = np.clip((0.55 - zmap) / 0.5, 0, 1) * np.clip((noise(n, 140, 9) - 0.35) * 2.2, 0, 1) * cloth_mask * (ids >= 0)
     out = out * (1 - 0.45 * mud[..., None]) + np.array([0.16, 0.13, 0.1], np.float32) * (0.45 * mud[..., None])
     rough = np.clip(rough + (noise(n, 64, 10) - 0.5) * 0.16 * cloth_mask, 0, 1)
-    # worn clothes: a stitch line just inside every hem, cuff and seam, grime along the very edge, knees and
-    # elbows rubbed pale
-    deep = [ids >= 0]  # the outline of each cut piece; single odd pixels inside a piece must not grow
-    for _ in range(12):
-        m = deep[-1]
-        deep.append(m & np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
-    stitch = deep[8] & ~deep[11]
-    rim = (deep[0] & ~deep[7]) * np.clip(noise(n, 110, 12) * 1.6 - 0.2, 0, 1)
-    out = out * (1 - (0.3 * stitch + 0.28 * rim) * cloth_mask)[..., None]
-    rub = np.maximum(region("legs") * np.clip(1 - np.abs(zmap - 0.5) / 0.09, 0, 1),
-                     region("arms") * np.clip(1 - np.abs(zmap - 1.12) / 0.09, 0, 1))
-    rub = rub * np.clip(noise(n, 70, 13) * 2 - 0.5, 0, 1) * cloth_mask
-    out = out + (1 - out) * (0.13 * rub)[..., None]
     if spec.get("tape"):
         legs, arms, top = region("legs"), region("arms"), region("top")
         band = (legs & (zmap > 0.34) & (zmap < 0.385)) | (arms & (zmap > 1.17) & (zmap < 1.205)) | (top & (zmap > 1.13) & (zmap < 1.165))
@@ -251,12 +238,10 @@ def paint_head(name, spec, head_id, d):
     col *= 1 + (mott * (0.07 + 0.12 * a) * skinf)[..., None]
     if a > 0.2:  # liver spots (forehead, temples, cheekbones) and broken veins
         k = lambda c: max(1, int(c * a))
-        spots = dots(n, len(name) * 7 + years, [(0.5, 0.205, 0.13, 0.045, k(34)), (0.5, 0.31, 0.02, 0.035, k(4))],
-                     (3, 16), (0.45, 1.0))
-        # beside the eyes only a few small faint ones, or they read as a stuck-on patch
-        spots = np.maximum(spots, dots(n, len(name) * 13 + years, [
-            (0.365, 0.262, 0.028, 0.04, k(4)), (0.635, 0.262, 0.028, 0.04, k(4)),
-            (0.392, 0.325, 0.036, 0.028, k(5)), (0.608, 0.325, 0.036, 0.028, k(5))], (3, 8), (0.3, 0.7))) * skinf * a
+        spots = dots(n, len(name) * 7 + years, [(0.5, 0.205, 0.13, 0.045, k(34)),
+                     (0.365, 0.262, 0.028, 0.04, k(10)), (0.635, 0.262, 0.028, 0.04, k(10)),
+                     (0.392, 0.325, 0.036, 0.028, k(14)), (0.608, 0.325, 0.036, 0.028, k(14)),
+                     (0.5, 0.31, 0.02, 0.035, k(4))], (3, 16), (0.45, 1.0)) * skinf * a
         col = col * (1 - 0.28 * spots[..., None] * np.array([0.5, 0.9, 1.1], np.float32))
         red = np.clip((noise(n, 40, 23) - 0.5) * 2, 0, 1) * skinf * a * face
         col[..., 1] *= 1 - 0.06 * red

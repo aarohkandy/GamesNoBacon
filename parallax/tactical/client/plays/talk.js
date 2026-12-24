@@ -1,15 +1,19 @@
-// North Quay, stop 3: a light blinks far out in white fog. Say it back with quick and long throws and it comes
-// nearer; the third time the bow of the boat stands over you. Nothing is lost by getting it wrong.
+// North Quay, stop 3: a light blinks far out in white fog. Say it back and it comes nearer: first quick and long
+// throws, then the side his lamp is on picks the hand, then both at once. A wrong answer sends him further out;
+// three calls left unanswered, or six wrong ones, and he goes past. The bow of the boat only comes if you bring it.
 import { Mesh, PlaneGeometry } from 'three'
 import { LINES, PLACES } from '../places.js'
 
 export const at = { place: 'north-quay', stop: 2, deed: false }
 
-const CALLS = ['QQ', 'QL', 'QQL']
+// a call is its blinks: Q quick, L long; a small l or r in front is which lamp, and so which hand
+const CALLS = [['Q', 'Q'], ['Q', 'L'], ['Q', 'Q', 'L'], ['lQ', 'rQ', 'lQ'], ['rL', 'lQ', 'lQ', 'rL']]
+// this many answered brings the boat in at all; APART is half the width between his two lamps, in metres at 30 m
+const ENOUGH = 3, APART = 3.4
 // how long the far light stays lit, the dark between, and the quiet after a call before it is said again
 const ON = { Q: .3, L: 1.3 }, GAP = .45, QUIET = 3.6
 // each call gives up after this long, and the whole thing by HARD (the director's backstop is 80)
-const CALL_MOST = 22, HARD = 69
+const CALL_MOST = 15, HARD = 74, WRONG_MOST = 6, SILENT_MOST = 3
 // metres out, before the first answer and after each: her own line from the stop (places-art/north-quay.js)
 const FAR = [44, 34, 26], ALONGSIDE = 12, SHORT = 27
 const out = d => ({ x: 4 - .16 * d, z: -28 - .987 * d })
@@ -30,46 +34,54 @@ export function create(ctx) {
     if (wide === .5 || wide === 3.4) echoes.push(m)
   }
   const come = d => boat?.userData.boat(d)
-  const lights = !glint ? [] : [[5.5, .5], [1.1, 1]].map(([size, strength]) => {
+  // Two lamps, his left and his right: until a call names a side they burn together as one.
+  const lights = !glint ? [] : [[5.5, .5, -1], [1.1, 1, -1], [5.5, .5, 1], [1.1, 1, 1]].map(([size, strength, side]) => {
     const mesh = new Mesh(new PlaneGeometry(size, size), glint.material.clone())
     mesh.onBeforeRender = (_r, _s, camera) => { mesh.quaternion.copy(camera.quaternion); mesh.updateMatrixWorld() }
     mesh.userData.skipDeckReflection = true
     mesh.material.opacity = 0
     ctx.stage.add(mesh)
-    return { mesh, strength }
+    return { mesh, strength, side }
   })
   for (const m of echoes) m.visible = false
   come(60)
 
   let t = 0, call = 0, since = -1.6, clock = 0, thrown = '', last = 0, wrong = 0, answered = 0
   let dist = FAR[0], bright = 0, flicker = 0, dim = 0, wasOn = false, over = -1, woke = false, said = 0
-  let taughtQuick = false, taughtLong = false
+  let taughtQuick = false, taughtLong = false, missed = 0, silent = 0, away = 0, lit = '', quiet = 0
 
   const blink = (s, pattern) => {
     let from = 0
-    const length = [...pattern].reduce((n, k) => n + ON[k] + GAP, QUIET)
-    let at = s % length
+    let at = s % (length(pattern) + QUIET)
     for (const k of pattern) {
-      if (at >= from && at < from + ON[k]) return k
-      from += ON[k] + GAP
+      if (at >= from && at < from + ON[k.at(-1)]) return k
+      from += ON[k.at(-1)] + GAP
     }
     return ''
   }
+  const length = pattern => pattern.reduce((n, k) => n + ON[k.at(-1)] + GAP, 0)
   const ring = () => ctx.sound?.bell?.()
 
   function next(right) {
     if (right) {
       answered++
+      silent = 0
+      away = 0
       ring()
-      ctx.sound?.ting?.(answered / 2)
-      if (answered < 3) ctx.say(answered === 1 ? LINES.b2 : LINES.b3)
+      ctx.sound?.ting?.(answered / CALLS.length)
+      if (answered === 1) ctx.say(LINES.b2)
+      if (answered === ENOUGH) ctx.say(LINES.b3)
+      call++
+    } else {
+      // Nothing from you: he is further off, and the same call comes again.
+      silent++
+      away += 7
+      dim = 1.2
     }
-    call++
     thrown = ''
-    wrong = 0
-    since = right ? -1.8 : -.6
+    since = right ? -1.4 : -.6
     clock = 0
-    if (call >= CALLS.length) finish()
+    if (call >= CALLS.length || silent >= SILENT_MOST) finish()
   }
   function finish() {
     over = 0
@@ -82,30 +94,46 @@ export function create(ctx) {
     const long = e.hand === 'both' || (ctx.camera ? e.charge >= .95 : e.tier !== 'spark')
     if (long) taughtLong = true
     else taughtQuick = true
-    const want = CALLS[call]
-    thrown += long ? 'L' : 'Q'
+    const want = CALLS[call], step = want[thrown.length]
+    const side = step.length > 1 ? step[0] : ''
+    // The camera sometimes puts a throw to the wrong hand or misjudges a hold: after two misses it forgives that.
+    const fair = !side || e.hand === (side === 'l' ? 'left' : 'right') || ctx.camera && quiet >= 2
+    const right = fair && (step.at(-1) === (long ? 'L' : 'Q') || ctx.camera && quiet >= 3)
     last = t
     flicker = .18
-    // After two goes that did not match, the right number of throws is enough.
-    if (wrong < 2 && !want.startsWith(thrown)) {
-      wrong++
+    clock = 0
+    silent = 0
+    if (!right) {
+      // Seen: the lamp gutters and falls back out into the white.
+      missed++
+      quiet++
+      away += 6
       thrown = ''
-      dim = .9
-      since = -1.1
+      dim = 1.2
+      since = -1.3
       ctx.sound?.ting?.(0)
-    } else if (thrown.length >= want.length) next(true)
+      ctx.sound?.fizzle?.()
+      if (missed >= WRONG_MOST) finish()
+    } else {
+      thrown += 'x'
+      if (thrown.length >= want.length) quiet = 0, next(true)
+    }
   }
 
   const api = {
     restful: false,
-    /** For the headless player: the throw that is wanted now, 'Q', 'L' or null. */
+    /** For the headless player: the throw wanted now ('Q', 'lL'...) or null, and whether he has shown the call. */
     get next() { return over < 0 && call < CALLS.length ? CALLS[call][thrown.length] : null },
+    get shown() { return over < 0 && since >= length(CALLS[call] || []) },
+    get missed() { return missed },
     get answered() { return answered },
     get dist() { return dist },
     get bright() { return bright },
+    // the faint hand: the first time each length is asked, and again whenever ten seconds go by with nothing
     get ghost() {
       if (over >= 0) return null
-      return api.next === 'L' ? taughtLong ? null : 'fist' : taughtQuick ? null : 'fist'
+      if (clock > 10) return 'fist'
+      return api.next?.endsWith('L') ? taughtLong ? null : 'fist' : taughtQuick ? null : 'fist'
     },
     look: { ...out(FAR[0]), y: 4.2 },
     receiver: () => false,
@@ -122,31 +150,33 @@ export function create(ctx) {
       if (over < 0) {
         since += dt
         clock += dt
-        if (thrown && t - last > 4) thrown = '', since = 0
+        if (thrown && t - last > 5) thrown = '', since = 0
         // the light says its piece; while you are answering it only waits
         const on = since >= 0 && !thrown ? blink(since, CALLS[call]) : ''
-        if (on && !wasOn) ctx.sound?.ting?.(on === 'Q' ? 1 : .1)
+        if (on && !wasOn) ctx.sound?.ting?.(on.endsWith('Q') ? 1 : .1)
         wasOn = !!on
+        lit = on
         want = dim ? .04 : on || flicker ? 1 : .09
-        dist += (FAR[Math.min(2, answered)] - dist) * Math.min(1, dt * 2)
+        dist += (FAR[Math.min(2, answered)] + away - dist) * Math.min(1, dt * 2)
         if (clock > CALL_MOST) next(false)
         if (over < 0 && t > HARD) finish()
       } else {
         over += dt
-        if (!answered) {
+        lit = ''
+        if (answered < ENOUGH) {
           // Nobody answered him: the light goes away along the coast, and that is all.
           dist += dt * 4
           want = Math.max(0, .6 - over * .2)
           if (over > 1 && !woke) woke = true, ctx.say({ who: 'Iri', text: "He's gone past. He couldn't find us." })
           if (over > 4) return true
         } else {
-          const near = answered === 3 ? ALONGSIDE : SHORT
+          const near = answered === CALLS.length ? ALONGSIDE : SHORT
           const k = Math.min(1, over / 5.5), d = near + (54 - near) * (1 - k) ** 2
           come(d)
           dist += (d - dist) * Math.min(1, dt * 3)
           // our light goes out as her own lamp comes through
           want = Math.max(0, 1 - over / 1.6)
-          Object.assign(api.look, out(d), { y: answered === 3 ? 5 : 4.2 })
+          Object.assign(api.look, out(d), { y: answered === CALLS.length ? 5 : 4.2 })
           if (over < dt * 1.5) ring()
           if (over > 3.6 && !woke) {
             woke = true
@@ -158,27 +188,31 @@ export function create(ctx) {
             ctx.windows(6)
             ctx.earn('Window earned. You answered him.')
             ctx.say(PLACES.find(p => p.id === 'north-quay').deed.answer)
-            if (answered === 3) ctx.keep('sena')
+            if (answered === CALLS.length) ctx.keep('sena')
             ctx.photo(3.5)
           }
-          if (over > 6.6 && said < 2 && answered === 3) said = 2, ctx.say(LINES.b4)
+          if (over > 6.6 && said < 2 && answered === CALLS.length) said = 2, ctx.say(LINES.b4)
           if (over > 9.5) return true
         }
       }
       if (over < 0) Object.assign(api.look, out(dist), { y: 4.2 })
       bright += (want - bright) * Math.min(1, dt * 18)
       const spot = out(dist)
-      for (const { mesh, strength } of lights) {
-        mesh.position.set(spot.x, 4.3 + Math.sin(t * 1.1) * .25, spot.z)
-        mesh.material.opacity = bright * strength
+      const sided = over < 0 && call < CALLS.length && CALLS[call][0].length > 1
+      const gap = sided ? APART * dist / 30 : 0
+      for (const { mesh, strength, side } of lights) {
+        // his lamps stand across the line you look along
+        mesh.position.set(spot.x + side * gap * .987, 4.3 + Math.sin(t * 1.1 + side) * .25 * (sided ? 1 : 0), spot.z - side * gap * .16)
+        const on = !sided || !lit || lit[0] === (side < 0 ? 'l' : 'r')
+        mesh.material.opacity = (on ? bright : .09) * strength * (sided || side < 0 ? 1 : .4)
         mesh.updateMatrixWorld()
       }
       return false
     },
     goal() {
       if (over >= 0) return ''
-      if (ctx.camera) return ['Quick throw. Quick throw.', 'Quick, then hold long.', 'Two quick, one long.'][call]
-      return ['Click. Click.', 'Click, then hold long.', 'Two clicks, one long.'][call]
+      if (ctx.camera) return ['Quick throw. Quick throw.', 'Quick, then hold long.', 'Two quick, one long.', 'Same hand as his lamp.', 'Same side, same length.'][call]
+      return ['Click. Click.', 'Click, then hold long.', 'Two clicks, one long.', 'Left: Space. Right: click.', 'Same side, same length.'][call]
     },
     dispose() {
       for (const { mesh } of lights) {

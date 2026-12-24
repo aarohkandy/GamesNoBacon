@@ -17,6 +17,6 @@ export function drive({ playing, pose, crew, dt }) {
     at = { x: foe.x, y: 1.2, z: foe.z }
     click = (click + dt) % 1
     fist = click > .2 && click < .6
-  } else if (playing.lamps.filter(l => l.lit).length === 2) shield = true
+  } else if (playing.lamps.filter(l => l.lit).length >= 3) shield = true
   return { at, space, fist, shield }
 }

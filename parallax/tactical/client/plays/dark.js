@@ -1,12 +1,17 @@
 // Needle Lane, stop 2: the lamps go out. A closed fist is a torch: cloth, people and colour exist only where
 // it shines, and one of the shapes in it is a child. Men come on fast unseen and creep while you hold them in
-// the light; opening the fist throws. The child is warmed by opening slowly; light thrown at her passes by.
+// the light; opening the fist throws. First one at a time, then two from two sides, then the child: she is warmed
+// by opening slowly, three times over, while more of them come. Light thrown at her passes by. Five blows and
+// they have what they came for: she runs, and the street stays dark.
 import { LINES } from '../places.js'
 import { setLampMask } from '../blackout-light.js'
 
 export const at = { place: 'needle-lane', stop: 1 }
 
-const MEN = [[-10, -14, .6], [-12.7, -11.5, 5]], CHILD = [-11, -12.4], SECOND = [-12.7, -11.5]
+const A = [-10, -14], B = [-12.7, -11.5], C = [-11.8, -13.8], CHILD = [-11, -12.4]
+// each wave comes a moment after the one before is down
+const ROUNDS = [[[A], [B], [C]], [[A, B], [C, B], [A, B]]]
+const WARM = 3, BLOWS = 5
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {
@@ -19,16 +24,40 @@ export function create(ctx) {
   const tone = beacon?.color.clone()
   ctx.setLampDark(ctx.here.look)
 
-  let t = 0, round = 1, since = 0, men = [], child = null, secondAt = 0, found = false, warned = -9
-  let torch = null, torched = 0, everTorched = false, seenFirst = false, told2 = false, manDown = 0, leaving = 0, warmed = 0, sob = 0
-  const queue = [...MEN]
-  const bring = (x, z) => men.push(ctx.spawn('stripped', x, z))
+  let t = 0, round = 1, since = 0, men = [], child = null, found = false, warned = -9
+  let torch = null, torched = 0, everTorched = false, seenFirst = false, told2 = false, leaving = 0, warmed = 0, sob = 0
+  let wave = 0, clear = 0, warmth = 0, gave = false, blows = 0, gone = false, idle = 0, send = 0
+  const bring = ([x, z]) => men.push(ctx.spawn('stripped', x, z))
 
   const api = {
     ghost: /** @type {string | undefined} */ ('fist'),
     // What the headless player needs: who is up, and whether the child is waiting.
     get men() { return men.map(find).filter(up) },
     get child() { const c = child && find(child); return up(c) && !leaving ? c : null },
+    get warmth() { return warmth },
+    get blows() { return blows },
+    // A slow opening at her warms her a third of the way; only the last one lights her.
+    filter(e) {
+      if (e.type !== 'give') return false
+      if (e.open < .5) gave = false
+      const c = api.child
+      if (!c || off(c, e.aim) > 13) return false
+      if (e.open >= .95 && !gave) {
+        gave = true
+        warmth++
+        idle = 0
+        if (warmth < WARM) {
+          ctx.sound?.ting?.(warmth / WARM)
+          send = since + 1.2
+        }
+      }
+      return warmth < WARM
+    },
+    // His blow is the campaign's to answer; five of them and the night has gone against you here.
+    hurt() {
+      blows++
+      return false
+    },
     receiver(aim) {
       const c = api.child
       if (!c || off(c, aim) > 13 || api.men.some(m => off(m, aim) < off(c, aim))) return undefined
@@ -38,8 +67,17 @@ export function create(ctx) {
       t += dt
       since += dt
       if (t > .4 && t - dt <= .4) ctx.say(LINES.n1)
-      if (round === 1) while (queue.length && t >= queue[0][2]) bring(...queue.shift().slice(0, 2))
-      else if (secondAt && since >= secondAt) { bring(...SECOND); secondAt = 0 }
+      // The next of them, when the last are down.
+      if (round < 3 && !gone) {
+        clear = api.men.length ? 0 : clear + dt
+        if (wave < ROUNDS[round - 1].length && (wave === 0 ? since >= .6 : clear >= 1.2)) {
+          ROUNDS[round - 1][wave++].forEach(bring)
+          clear = 0
+        }
+      } else if (send && since >= send && !gone && !leaving) {
+        send = 0
+        bring(warmth === 1 ? B : A)
+      }
 
       // The torch: a closed fist, either hand.
       const held = ['right', 'left'].map(h => light[h]).find(h => h?.charge > 0)
@@ -70,11 +108,11 @@ export function create(ctx) {
           beacon.color.set(0xffb468)
           power = Math.min(1, torched * 5) * 34 * flicker
           beacon.position.set(torch.x, torch.y, torch.z)
-        } else if (warmed) {
+        } else if (warmed || warmth) {
           const k = find(child)
           if (k) beacon.position.set(k.x + .4, 1.3, k.z + .7)
-          power = 9 * flicker
-        } else if (!everTorched && t > 6 || since > 14 && torched === 0 && t % 4 < .7) {
+          power = (warmed ? 9 : warmth * 2.2) * flicker
+        } else if (!everTorched && t > 6 || idle > 10 && t % 3 < .7) {
           // Nobody has made a fist: one breath of light where somebody stands, so there is something to look for.
           const m = api.men[0] || c
           if (m) { beacon.position.set(m.x + .3, 2, m.z + .8); power = 4 * Math.abs(Math.sin(t * 4.5)) }
@@ -110,17 +148,23 @@ export function create(ctx) {
         }
       }
 
-      if (round === 1) {
-        if (!queue.length && (!api.men.length || since > 28)) {
-          round = 2
-          since = 0
-          child = ctx.spawn('frightened', ...CHILD, { look: 'child', untouchable: true })
-          secondAt = 3
+      idle = held ? 0 : idle + dt
+      if (round < 3) {
+        if (wave === ROUNDS[round - 1].length && !api.men.length || since > 26) {
+          round++
+          since = wave = clear = 0
+          if (round === 3) {
+            child = ctx.spawn('frightened', ...CHILD, { look: 'child', untouchable: true })
+            send = 7
+          }
         }
-      } else if (!warmed && !leaving) {
-        if (!secondAt && !api.men.length) manDown += dt
-        // Twenty seconds with the man down and no warmth: she runs home.
-        if (manDown > 20 || since > 42) { leaving = since; ctx.say(LINES.n5) }
+      } else if (!warmed && !leaving && since > 30) { leaving = since; ctx.say(LINES.n5) }
+      // Beaten: the men go off with the lamps and she runs after the dark.
+      if (!gone && !warmed && (blows >= BLOWS || t > 68)) {
+        gone = true
+        ctx.say(leaving || round === 3 ? LINES.n5 : { who: 'Iri', text: "It's gone out. We'll have to leave it dark." })
+        if (!leaving) leaving = since || .001
+        for (const id of men) crew.ember?.(id)
       }
       if (leaving) {
         const k = find(child)
@@ -134,13 +178,16 @@ export function create(ctx) {
 
       const show = !everTorched ? 'fist' : api.child && found && !warmed ? 'give' : since > 12 && torched === 0 && !warmed ? 'fist' : undefined
       api.ghost = show
-      const over = warmed && since - warmed > 6 || leaving && since - leaving > 4.5 || t > 75
+      const over = warmed && since - warmed > 6 || leaving && since - leaving > 4.5 || t > 76
       if (over) api.dispose()
       return !!over
     },
     goal() {
       if (warmed || leaving) return ''
-      if (api.child && found) return camera ? 'Open slowly. Warm her.' : 'Press E. Warm her.'
+      if (api.child && found && !api.men.length) {
+        if (warmth) return camera ? 'Again. She is cold.' : 'Press E again.'
+        return camera ? 'Open slowly. Warm her.' : 'Press E. Warm her.'
+      }
       return camera ? 'Make a fist. Look.' : 'Hold the button. Look.'
     },
     dispose() {

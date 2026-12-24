@@ -13,6 +13,7 @@ import { GEAR } from '../shared/gear.js'
 import { rooms } from '../shared/storm.js'
 import { boxes as ridgeBoxes } from '../shared/ridge.js'
 import { createBank, SOUND_FILES, GUN_FILES } from './audio-bank.js'
+import { createSpeech } from './voice.js'
 import { createCity } from './audio-city.js'
 import { surfaceAt } from './footing.js'
 import { night } from './nights.js'
@@ -20,7 +21,7 @@ import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
 
 /** What a call may say about where and how; every field has a sensible absence.
- * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number}} Cue */
+ * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number, line?:any, side?:string, name?:string, any?:boolean, text?:string, cut?:boolean, settled?:boolean}} Cue */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
 const level = db => 10 ** (db / 20)
@@ -93,7 +94,7 @@ function roomImpulse(ctx) {
 
 export function createAudio(arena = 'cape') {
   let ctx, master, dulled, dulledGain, self, world, beds, musicOut, voiceBus, roomSend, echo
-  let space, score, bank, city, port
+  let space, score, bank, city, speech, port
   let volume = 0.8, music = 1, voiceLevel = 1
   let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
   let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = '', breath = null, breathe = 0
@@ -166,8 +167,10 @@ export function createAudio(arena = 'cape') {
       bank = createBank(ctx, base)
       score = createScore(ctx, new URL('/score/', page.href), musicOut)
       city = createCity({ ctx, bank, space, out: world, beds, arena, base, hear })
+      speech = createSpeech({ ctx, out: voiceBus, base: page.href, place: (at, wall) => voice().place(at, wall), duck: s => makeRoom(s, 0.55) })
       loaded = Promise.all([
         space.load(),
+        speech.load(),
         bank.load(SOUND_FILES).then(() => city.start()),
         score.load([...new Set([...Object.values(STEMS), 'won', 'lost', 'matchwon', 'matchlost'])])
       ]).then(() => {}, err => console.warn('Some sounds could not be loaded.', err))
@@ -508,7 +511,8 @@ export function createAudio(arena = 'cape') {
     if (morningOn) stem = ''
     morningOn = false
   }
-  // Monday after the week, 29.5 s: tram 17 comes down Clock Avenue ringing, or the depot gate stays chained.
+  // Monday after the week, 25.5 s (client/story.js): tram 17 comes down Clock Avenue ringing and stops at
+  // the barricade, or the depot gate stays chained. The last letter is read over it from 15.2 s.
   function morning(won) {
     endScene()
     morningOn = true
@@ -518,16 +522,18 @@ export function createAudio(arena = 'cape') {
       if (voice) scene.push(voice)
     }
     if (won) {
-      put(file('city_tram_motor'), 0.5, 3, { attack: 4, length: 10 })
-      put(file('city_tram_pass'), 0.75, 9, { attack: 2 })
-      for (const [t, amount] of [[3, 0.14], [3.9, 0.14], [15, 0.32], [15.7, 0.32]]) put(file('city_tram_bell'), amount, t)
+      // The recording of a tram going by is loudest 9.5 s in, as this one passes the camera.
+      put(file('city_tram_pass'), 0.75, 0, { attack: 2, length: 16 })
+      put(file('city_tram_motor'), 0.4, 11, { attack: 2, length: 8.5 })
+      put(file('city_tram_idle'), 0.3, 18, { attack: 1, length: 5.5 })
+      for (const [t, amount] of [[2, 0.14], [2.9, 0.14], [11, 0.3], [11.7, 0.3]]) put(file('city_tram_bell'), amount, t)
     } else {
-      for (const [t, rate] of [[14, 0.42], [15.3, 0.38], [16.2, 0.45], [19.1, 0.4]]) put(take('metal'), 0.3, t, { rate, pan: 0.25, lp: 3000 })
+      for (const [t, rate] of [[10, 0.42], [11.3, 0.38], [12.2, 0.45], [14.6, 0.4]]) put(take('metal'), 0.3, t, { rate, pan: 0.25, lp: 3000 })
     }
     sceneMusic = setTimeout(() => {
-      setMusicLevel(MUSIC.after)
+      setMusicLevel(MUSIC.after * 0.6)
       score?.sting(won ? 'matchwon' : 'matchlost').catch(err => console.warn('Could not play the score.', err))
-    }, 21000)
+    }, 14800)
   }
 
   function sting(name, match) {
@@ -559,7 +565,10 @@ export function createAudio(arena = 'cape') {
       case 'pass': return nearMiss(pan)
       case 'step': {
         const own = !distance && !opts.at
-        if (!own && range(opts.at, distance) < 18) makeRoom()
+        if (!own && range(opts.at, distance) < 18) {
+          makeRoom()
+          speech?.quiet(0.5)
+        }
         space?.step(opts.surface, {
           // Another man's feet are information: well up on your own.
           own, gain: (opts.walk ? 0.4 : 1) * (own ? 1.15 : 2.1), wet: opts.surface === 'asphalt' ? 0.3 : 0,
@@ -579,15 +588,19 @@ export function createAudio(arena = 'cape') {
       case 'empty':
         hear(file(`gun_${GUN_FILES[gun] ?? 'pistol'}_dry`) ?? file('gun_pistol_dry'), world, 0.9, { rate: between(0.97, 1.03) })
         return
-      case 'hit': return landed(opts.head, opts.distance)
+      case 'say': return speech?.say({ ...opts, line: opts.line })
+      case 'broadcast': return speech?.broadcast({ text: opts.text, cut: opts.cut })
+      case 'letter': return speech?.letter({ line: opts.line, won: opts.won, settled: opts.settled })
+      case 'hit': speech?.quiet(0.5); return landed(opts.head, opts.distance)
       case 'kill':
+        speech?.quiet(0.7)
         landed(opts.head, opts.distance)
         // One small strike of the tram conductor's bell, and no more.
         hear(file('city_tram_bell'), self, 0.2, { delay: 0.15, rate: 1.3, length: 0.6 })
         return
       case 'struck': return struck(opts)
-      case 'hurt': return hurt(opts, false)
-      case 'eliminated': return hurt(opts, true)
+      case 'hurt': speech?.quiet(0.8); return hurt(opts, false)
+      case 'eliminated': speech?.quiet(2); speech?.stopReading(); return hurt(opts, true)
       case 'fall':
         body(opts.surface, 1.1, { to: self, rate: between(0.92, 0.98) })
         space?.play('cloth', { delay: 0.02, gain: 0.9 })
@@ -710,6 +723,7 @@ export function createAudio(arena = 'cape') {
     if (night.key !== key) {
       key = night.key
       city?.night(key)
+      if (key === 'Sunday') speech?.ready('broadcast_')
       space?.bed('wind_gust', WIND[key] ?? STILL[arena] ?? 0)
     }
     // A match beginning ends any scene still sounding.
@@ -826,6 +840,7 @@ export function createAudio(arena = 'cape') {
     city?.dispose()
     space?.dispose()
     score?.stop(0.1)
+    speech?.dispose()
     voices.clear()
     reloadSounds.clear()
     master = null

@@ -1,0 +1,163 @@
+// Port Meridian, stop 1: two dangers at once, from two sides, and one of them for each hand. Three lanterns
+// stand in the road. Crowbars walk in to break them: throw at the man. Lamps are slung at them: turn your palm
+// to the man who threw. Then both together. Then two lamps in the air at once from opposite sides, which one
+// palm cannot cover: catch one, stop the other, or lose a lantern. A broken lantern stays black.
+
+export const at = { place: 'port-meridian', stop: 0 }
+
+// where the three lanterns stand, and where each comes from: the crowbars, and the two who sling
+const LANTERNS = [[18.6, .9], [20.8, 1], [22.2, 3]]
+const WALKERS = [[19.4, -3.6], [22.4, -1.9]]
+const MEN = [[18.4, -3.1], [26.1, -1.4]]
+// [when, what, which]: bar = a crowbar from WALKERS[which] for the nearest lantern; lamp = MEN[which] slings one;
+// both = the two sling in the same instant; second = the other man steps out.
+const PLAN = /** @type {[number, string, number][]} */ ([
+  [1, 'bar', 0], [7, 'lamp', 1], [13, 'bar', 1], [14.2, 'lamp', 1], [20, 'lamp', 1], [20.4, 'bar', 0],
+  [25, 'second', 0], [29, 'both', 1], [35, 'bar', 0], [35.4, 'bar', 1], [37, 'lamp', 0], [42, 'both', 1], [43, 'bar', 0]])
+const HARD = 70, FLIGHT = 1.4
+
+export function create(ctx) {
+  const { crew, beacon, sound, flash, camera } = ctx
+  const lanterns = LANTERNS.map(([x, z]) => ({ x, z, out: false, ...{ glass: ctx.lamp(x, .34, z, 1.9).glass } }))
+  for (const l of lanterns) if (l.glass) l.glass.emissiveIntensity = 2.2
+  const lit = () => lanterns.filter(l => !l.out)
+  const find = id => crew.members().find(m => m.id === id)
+  const up = m => m && m.state !== 'stopped' && m.state !== 'lit'
+  /** @type {(number | null)[]} */
+  const men = [null, null]
+  const bring = side => {
+    const [x, z] = MEN[side], l = LANTERNS[side ? 2 : 0]
+    men[side] = ctx.spawn('thrower', x, z, { aim: [l[0], .45, l[1]], tag: 'glass', untouchable: true, now: true })
+    const m = find(men[side])
+    if (m) m.cool = 9
+  }
+  bring(1)
+
+  let t = 0, next = 0, done = 0, lost = 0, idle = 0, swing = null, warm = null, met = { bar: false, lamp: false }
+  let walkers = [], flying = []
+  const speak = (key, text) => { if (!met[key]) { met[key] = true; ctx.say({ who: 'Iri', text }) } }
+
+  function smash(x, z) {
+    const l = lit().sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]
+    if (!l) return
+    l.out = true
+    if (l.glass) l.glass.emissiveIntensity = 0
+    lost++
+    flash.gutter?.(.6)
+    sound.muffle?.(.7)
+    sound.crew?.([{ type: 'sound', name: 'break', x: l.x, z: l.z }])
+    speak('out', "It's gone out. We'll have to leave it dark.")
+  }
+  // The lamp one of them slings: at his own side's lantern, or whichever still burns.
+  const target = side => (lanterns[side ? 2 : 0].out ? lit()[0] : lanterns[side ? 2 : 0])
+  function sling(side, both) {
+    const l = target(side), m = find(men[side])
+    if (!l || !m) return
+    crew.tune(m.id, { aim: [l.x, .45, l.z] })
+    m.cool = 0
+    swing = { side, wound: false, both }
+    speak('lamp', camera ? 'Lamp coming. Hand flat, palm out. Hold it there.' : 'Lamp coming. Hold the right button. Keep it held.')
+  }
+
+  const api = {
+    ghost: /** @type {string | undefined} */ (undefined),
+    lanterns,
+    get lost() { return lost },
+    get walkers() { return walkers.map(w => find(w.id)).filter(up) },
+    // lamps in the air, soonest first: who threw it, and how many seconds are left
+    get threats() { return flying.map(f => ({ x: MEN[f.side][0], z: MEN[f.side][1], left: f.left })) },
+    hurt() { return false },
+    update(dt, { events, crewEvents }) {
+      t += dt
+      idle = events.length ? 0 : idle + dt
+      while (!done && next < PLAN.length && t >= PLAN[next][0]) {
+        // a man still winding up is let finish first
+        if (swing && (PLAN[next][1] === 'lamp' || PLAN[next][1] === 'both')) break
+        const [, what, which] = PLAN[next++]
+        if (what === 'second') bring(which)
+        else if (what === 'bar') {
+          const [x, z] = WALKERS[which]
+          walkers.push({ id: ctx.spawn('prybar', x, z, { now: true }), from: which })
+          speak('bar', "Crowbars. Don't hurt them. Just make them look away.")
+        } else sling(which, what === 'both')
+      }
+      // The thrown lamp leaves his hand: for a pair, the other leaves in the same instant.
+      if (swing) {
+        const m = find(men[swing.side])
+        if (!m) swing = null
+        else if (m.state === 'windup') { swing.wound = true; warm = m }
+        else if (swing.wound) {
+          m.cool = 9
+          // the crew's lamps fly quicker in later places; ours is told to match
+          const seconds = FLIGHT * (ctx.place.pace || 1) * (camera ? 1.25 : 1)
+          flying.push({ side: swing.side, left: seconds })
+          if (swing.both) {
+            const other = 1 - swing.side, l = target(other)
+            if (l && men[other] !== null) {
+              const [x, z] = MEN[other]
+              crew.lamps?.launch({ x, y: 1.6, z }, { x: l.x, y: .45, z: l.z }, FLIGHT, 'glass')
+              flying.push({ side: other, left: seconds })
+            }
+          }
+          swing = null
+        } else m.cool = 0
+      }
+      for (const f of flying) f.left -= dt
+      for (const e of crewEvents) {
+        const hit = e.type === 'glass', kept = (e.type === 'blocked' || e.type === 'catch') && e.tag === 'glass'
+        if (!hit && !kept) continue
+        flying.sort((a, b) => a.left - b.left).shift()
+        if (hit) smash(e.x, e.z)
+        else sound.ting?.(.7)
+      }
+      flying = flying.filter(f => f.left > -.4)
+
+      // The crowbars walk to a lantern, never to you.
+      for (const w of walkers) {
+        const m = find(w.id)
+        if (!up(m)) continue
+        const l = lit().sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]
+        if (!l || done) { crew.ember?.(w.id); continue }
+        if (Math.hypot(l.x - m.x, l.z - m.z) > 1) crew.lure(w.id, l.x, l.z, .8)
+        else {
+          smash(l.x, l.z)
+          // he has his flame and kneels with it
+          crew.ember?.(w.id)
+        }
+      }
+      // The one left burning longest without you shakes: that is what there is to guard.
+      for (const l of lit()) if (l.glass) l.glass.emissiveIntensity = idle > 10 ? 1 + 1.4 * Math.abs(Math.sin(t * 8)) : 2.2
+      if (beacon) {
+        const m = swing && warm
+        if (m) beacon.position.set(m.x - .4, 2.2, m.z + .6)
+        beacon.intensity = m ? 9 : 0
+      }
+
+      if (!done && (!lit().length || next === PLAN.length && !swing && !flying.length && !api.walkers.length || t > HARD)) {
+        done = t
+        for (const id of men) if (id !== null) crew.ember?.(id)
+        const left = lit().length
+        if (left) {
+          ctx.windows(left * 2)
+          sound.wake?.()
+        }
+        if (left === 3) ctx.earn('Window earned. All three lit.')
+      }
+      const near = api.walkers.length
+      api.ghost = done ? undefined : flying.length && !met.stopped ? 'palm' : near && t < 12 || idle > 10 ? 'fist' : undefined
+      if (events.some(e => e.type === 'shield')) met.stopped = true
+      return !!done && t - done > 3
+    },
+    goal() {
+      if (done) return ''
+      if (flying.length > 1) return 'Catch one. Palm the other.'
+      if (flying.length || swing) return camera ? 'Palm toward that man.' : 'Right button on him.'
+      if (api.walkers.length) return camera ? 'Throw at the crowbar.' : 'Click on the crowbar.'
+      return 'Keep the three lamps lit.'
+    },
+    dispose() {
+      if (beacon) beacon.intensity = 0
+    }
+  }
+  return api
+}

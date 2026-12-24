@@ -18,6 +18,11 @@ def one(clip):
     mean, sigma = LOOK[meta['light']]
     first = np.asarray(Image.open(f'{HERE}/frames/{clip}/0000.png').convert('RGB'), np.float32) / 255
     gain = float(np.clip(mean / max(first.mean(), .02), .5, 3.0))
+    unlit = f'{HERE}/frames/{clip}/unlit.png'
+    if os.path.exists(unlit):    # the screen lights the hands: the camera needs less gain, and shot noise falls with it
+        before = np.asarray(Image.open(unlit).convert('RGB'), np.float32).mean() / 255
+        sigma *= float(np.sqrt(min(1.0, before / max(first.mean(), 1e-4))))
+        print(clip, 'screen light: mean %.3f -> %.3f, noise %.1f' % (before, first.mean(), sigma))
     out = f'{HERE}/videos/frames/{clip}'
     os.makedirs(out, exist_ok=True)
     rng = np.random.default_rng(sum(clip.encode()))

@@ -7,9 +7,9 @@ import { LINES } from '../places.js'
 export const at = { place: 'relay-club', stop: 1, deed: false, choice: { give: LINES.r3, pass: LINES.r4 } }
 
 const HANDS = /** @type {const} */ (['left', 'right'])
-const FOES = /** @type {[string, number, number, number][]} */ ([['thrower', 11, 3.5, 1], ['thrower', 11.8, 1.8, 7], ['visor', 9.3, 1.8, 18]])
+const FOES = /** @type {[string, number, number, number][]} */ ([['thrower', 11, 3.5, 1], ['thrower', 11.8, 1.8, 7], ['visor', 9.3, 1.8, 16], ['thrower', 11, 3.5, 24], ['thrower', 11.8, 1.8, 31]])
 // The hands gather by themselves again after this long, or after three blows; the whole thing ends at LAST.
-const GATHER = 45, LAST = 75
+const GATHER = 55, LAST = 75
 const BALL = new Vector3(15.4, 3.05, 1.3), DOTS = 230
 
 // The club's ball and its spots, made again here from the same materials (no new shader): the art's own hang
@@ -142,14 +142,14 @@ export function create(ctx) {
     done = .001
     ctx.join(true)
     ctx.setLampMask()
-    ctx.keep('pia')
     if (returned) {
+      ctx.keep('pia')
       full = Math.max(full, .8)
       ctx.earn('Window earned. You gave it back.')
       ctx.windows(7)
-    }
-    ball?.fill(full)
-    flare = 1
+      ball?.fill(full)
+      flare = 1
+    } else ctx.say({ who: 'Iri', text: "It's gone out. We'll have to leave it dark." })
   }
 
   const play = {

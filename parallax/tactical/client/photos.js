@@ -19,6 +19,64 @@ export function exposure(data) {
   return Math.min(2.4, Math.max(1, 55 / (sum / (data.length / 4) || 1)))
 }
 
+// The game's picture, shrunk on the graphics card and handed over some frames later, top row first. Reading the
+// canvas back at once made the page wait for every frame still queued there: 120 ms, in the moment of the throw.
+const STEPS = [[W * 2, H * 2], [W, H]]
+let small = null
+
+function shrink(gl, width, height) {
+  small ||= STEPS.map(size => {
+    const target = gl.createFramebuffer(), store = gl.createRenderbuffer()
+    gl.bindRenderbuffer(gl.RENDERBUFFER, store)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, size[0], size[1])
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target)
+    gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store)
+    return target
+  })
+  const scale = Math.max(W / width, H / height), w = Math.round(W / scale), h = Math.round(H / scale)
+  const x = width - w >> 1, y = height - h >> 1, [mid, last] = STEPS
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, small[0])
+  gl.blitFramebuffer(x, y, x + w, y + h, 0, 0, mid[0], mid[1], gl.COLOR_BUFFER_BIT, gl.LINEAR)
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, small[0])
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, small[1])
+  gl.blitFramebuffer(0, 0, mid[0], mid[1], 0, last[1], last[0], 0, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, small[1])
+}
+
+/** @param {(data: Uint8ClampedArray<ArrayBuffer>) => void} done */
+function capture(gl, width, height, done) {
+  // three.js remembers what it bound last, so everything goes back as it was. A blit obeys the scissor.
+  const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)
+  const cut = gl.isEnabled(gl.SCISSOR_TEST), bytes = gl.createBuffer()
+  if (cut) gl.disable(gl.SCISSOR_TEST)
+  shrink(gl, width, height)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, bytes)
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 4, gl.STREAM_READ)
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read)
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw)
+  if (cut) gl.enable(gl.SCISSOR_TEST)
+  const ready = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  gl.flush()
+  const collect = () => {
+    if (!ready || gl.isContextLost()) return
+    const state = gl.clientWaitSync(ready, 0, 0)
+    if (state === gl.TIMEOUT_EXPIRED) return void requestAnimationFrame(collect)
+    gl.deleteSync(ready)
+    const data = new Uint8ClampedArray(W * H * 4)
+    if (state !== gl.WAIT_FAILED) {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, bytes)
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    }
+    gl.deleteBuffer(bytes)
+    done(data)
+  }
+  requestAnimationFrame(collect)
+}
+
 export function createPhotos(storage = globalThis.localStorage) {
   let list = []
   try { list = JSON.parse(storage?.getItem(KEY)) || [] }
@@ -26,7 +84,7 @@ export function createPhotos(storage = globalThis.localStorage) {
   if (!Array.isArray(list)) list = []
   // One picture for each place: the weightiest.
   list = list.filter(p => !list.some(o => o.label === p.label && (o.p > p.p || o.p === p.p && o.n > p.n)))
-  let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null, probe = null
+  let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null
 
   function keep(photo) {
     const same = list.findIndex(p => p.label === photo.label)
@@ -52,29 +110,29 @@ export function createPhotos(storage = globalThis.localStorage) {
     take(label, p = 1) {
       const source = typeof document === 'undefined' ? null : /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
       if (!source?.width || !this.wants(p, label)) return
+      const gl = source.getContext('webgl2')
+      if (!gl) return
       const n = order++, from = performance.now()
       let tries = 0
       // Runs after the game's own frame callback, while its picture is still in the canvas.
       const grab = () => {
         if (performance.now() - from < WAIT) return requestAnimationFrame(grab)
-        canvas ||= Object.assign(document.createElement('canvas'), { width: W, height: H })
-        probe ||= Object.assign(document.createElement('canvas'), { width: 48, height: 27 }).getContext('2d', { willReadFrequently: true })
-        const scale = Math.max(W / source.width, H / source.height), w = W / scale, h = H / scale
-        canvas.getContext('2d').drawImage(source, (source.width - w) / 2, (source.height - h) / 2, w, h, 0, 0, W, H)
-        probe.drawImage(canvas, 0, 0, 48, 27)
-        const data = probe.getImageData(0, 0, 48, 27).data
-        if (!mostlyBlack(data)) {
+        capture(gl, source.width, source.height, data => {
+          // On a 120 Hz screen every other frame draws nothing and reads as black, so the retries must
+          // not all land the same number of frames apart.
+          if (mostlyBlack(data)) return ++tries < TRIES ? void requestAnimationFrame(tries % 2 ? () => requestAnimationFrame(grab) : grab) : undefined
           // The dark places print nearly black on the sheet: lift a dim picture, never a bright one.
           const lift = exposure(data)
-          if (lift > 1) {
-            const g = canvas.getContext('2d')
-            g.filter = `brightness(${lift})`
-            g.drawImage(canvas, 0, 0)
-            g.filter = 'none'
+          for (let i = 0; i < data.length; i += 4) {
+            for (let c = 0; c < 3; c++) data[i + c] *= lift
+            data[i + 3] = 255
           }
-          return setTimeout(() => keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) }), 0)
-        }
-        if (++tries < TRIES) requestAnimationFrame(grab)
+          setTimeout(() => {
+            canvas ||= Object.assign(document.createElement('canvas'), { width: W, height: H })
+            canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(data, W, H), 0, 0)
+            keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) })
+          }, 0)
+        })
       }
       requestAnimationFrame(grab)
     },

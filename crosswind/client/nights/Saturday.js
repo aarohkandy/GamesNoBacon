@@ -497,7 +497,7 @@ export function build(ctx) {
       paint(first + 1, .2, .25, .37, alpha)
     })
     for (let i = 0; i < puffs; i++) {
-      const age = (time * (moving ? .17 : .085) + i / puffs) % 1, size = 2.6 + 7 * age
+      const age = (time * (moving ? .17 : .085) + i / puffs) % 1, size = 3.4 + 9 * age
       // The engine heads west, so the steam lies back eastwards, flatter while it runs.
       const x = funnelX + age ** 1.25 * (moving ? 40 : 24) + Math.sin(i * 7) * age
       const y = funnelY + .6 + Math.sqrt(age) * (moving ? 4.5 : 8) + Math.sin(i * 3 + age * 5) * .5 * age
@@ -505,7 +505,7 @@ export function build(ctx) {
       const turn = i * 2.4 + age * 1.3, c = Math.cos(turn) * size / 2, s = Math.sin(turn) * size / 2
       const n = prints.length + drifts * 2 + i
       at.set([x - c + s, y - s - c, z, x + c + s, y + s - c, z, x + c - s, y + s + c, z, x - c - s, y - s + c, z], n * 12)
-      puff(n, y, Math.max(0, 1 - age * 2.2), .85 * (1 - age) ** 1.2 * Math.min(1, age * 14))
+      puff(n, y, Math.max(0, 1 - age * 2.2), Math.min(1, 1.15 * (1 - age) ** 1.1) * Math.min(1, age * 14))
     }
     cloud.attributes.position.needsUpdate = true
     cloud.attributes.color.needsUpdate = true

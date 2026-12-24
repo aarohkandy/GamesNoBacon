@@ -30,6 +30,9 @@ const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 // Where the trigger hand sits before the eye, and where it comes to rest when he is down.
 const GRIP = new THREE.Vector3(.12, -.2, -.45), FALLEN_GRIP = new THREE.Vector3(-.04, -.23, -.45)
 const held = new THREE.Vector3()
+// What one round does to the view, in radians, and how fast it comes back (higher is sooner). The
+// pistol snaps, the automatics chatter, the bolt rifle and the shotgun shove and take their time.
+const PUNCH = { pulse: [.02, 26], gust: [.012, 32], vector: [.02, 24], prism: [.05, 10], coach: [.062, 9] }
 
 export function createAimFeedback(baseFov) {
   const base = Math.tan(baseFov * Math.PI / 360)
@@ -43,7 +46,9 @@ export function createAimFeedback(baseFov) {
     gap = snap ? target : damp(gap, target, target > gap ? 38 : 22, dt)
     info.gap = Math.round(gap * 2) / 2
     const kick = recoil(view)
-    rise = snap ? kick.pitch : damp(rise, kick.pitch, 40, dt)
+    // Up at once; back down more slowly, so that the climb is seen to come home.
+    rise = snap ? kick.pitch : damp(rise, kick.pitch, kick.pitch < rise ? 16 : 40, dt)
+    if (Math.abs(rise - kick.pitch) < 5e-4) rise = kick.pitch
     info.turn = snap ? kick.yaw : damp(info.turn, kick.yaw, 40, dt)
     return rise
   }
@@ -129,7 +134,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const aim = createAimFeedback(baseFov)
   // The player's own field of view, about the map's: 70 on the slider is the map as built.
   let wide = baseFov
-  const state = { time: 0, viewId: -1, height: 1.55, kick: 0, roll: 0, stride: 0, bob: 0 }
+  const state = { time: 0, viewId: -1, height: 1.55, kick: 0, recover: 30, roll: 0, stride: 0, bob: 0 }
   let preset, currentQuality, viewportHeight = 1
   function resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight)
@@ -271,7 +276,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     state.stride += speed * dt * 1.92
     state.bob = damp(state.bob, view.grounded ? speed * .0028 : 0, 14, dt)
     state.height = damp(state.height, eyeHeight(view), 18, dt)
-    state.kick = damp(state.kick, 0, 30, dt)
+    state.kick = damp(state.kick, 0, state.recover, dt)
     state.roll = damp(state.roll, -side * .00165, 13, dt)
     const focused = view.aim && !view.reload && !view.interact
     // Going under, the eye narrows onto the man who did it.
@@ -397,8 +402,11 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   function shot(e, local) {
     effects.shot(e, local)
     if (e.head && e.kill && e.hit && caps.spin(e, camera.position, wears.get(e.hit) === 'company')) bared.set(e.hit, false)
-    // About a degree and a half for a carbine, gone again in a tenth of a second.
-    if (local) state.kick = Math.min(.036, state.kick + Math.min(.032, Math.max(.017, GEAR[e.gun].kick * .9)))
+    if (local) {
+      const [punch, recover] = PUNCH[e.gun] ?? PUNCH.pulse
+      state.kick = Math.min(.07, state.kick + punch)
+      state.recover = recover
+    }
   }
   // from: where the attacker stands, as an angle to the left of where I look.
   function hurt(from, strength) {

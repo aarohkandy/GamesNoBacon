@@ -821,10 +821,10 @@ async function boot() {
       coming = PLACES[next] || { id: 'great-lamp', name: 'The great lamp' }
       loadedTo(.05)
     }
-    // The people start downloading now, while the street is being built. A failure is met below, at crew.ready.
-    loadBodies().catch(() => {})
     await loading('Building the street…')
     renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
+    // The people start downloading now, while the street is being built. A failure is met below, at crew.ready.
+    loadBodies().catch(() => {})
     if (mapId === 'ridge') {
       // Ahead of the right hand, below eye height.
       const at = aimDir(TITLE, { yaw: .25, pitch: -.2 })

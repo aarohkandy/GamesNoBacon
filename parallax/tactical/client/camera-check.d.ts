@@ -7,6 +7,8 @@ export type CheckInput = {
   model: 'loading' | 'ready' | 'failed'
   /** 0..255 */
   luma: number
+  /** the screen is lighting the player (camera-light.js) */
+  lit?: boolean
   fps: number
   /** detector.state(now) */
   light: LightState | null

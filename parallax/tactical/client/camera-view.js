@@ -3,6 +3,7 @@
 // Nothing here records, saves or sends a picture.
 import { createCheck, createFresh } from './camera-check.js'
 import { createAdvice } from './hand-help.js'
+import { createScreenLight } from './camera-light.js'
 
 const PALE = '255,232,200', GOLD = '255,212,150', AMBER = '255,192,116', NIGHT = '4,6,11'
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -279,6 +280,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   const video = source.video
   detector.profile = profile // a newcomer's hands are learned afresh
   const meter = lightMeter(video, 300)
+  const lamp = source.lamp ??= createScreenLight(root) // the source takes it down
   const fresh = createFresh()
   /** @type {'site' | 'mac' | 'windows' | 'system'} */
   let blocked = 'site'
@@ -354,7 +356,8 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         const s = fresh(side, detector.seen(side), now, fps)
         return s && light[side].present ? { o: s.o, size: s.S } : null
       }
-      const out = { stream, model: source.status?.model ?? 'ready', luma: meter(now), fps, blocked, canRetry: !!source.restart,
+      const luma = meter(now)
+      const out = { stream, model: source.status?.model ?? 'ready', luma, lit: lamp.tick(luma, now), fps, blocked, canRetry: !!source.restart,
         light, seen: { left: seen('left'), right: seen('right') }, burst, turned: now < turnedUntil }
       burst = false
       return out
@@ -485,7 +488,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 
 /** The advice rules of hand-help.js, said in a few words. */
 /** @type {[RegExp, string][]} */
-const SHORT = [[/dark/, 'Put a lamp in front of you.'], [/slow/, 'Camera is slow. The mouse works too.'], [/cannot see/, 'Hold your hands up to the camera.'],
+const SHORT = [[/to the light/, 'Come closer to the light.'], [/slow/, 'Camera is slow. The mouse works too.'], [/cannot see/, 'Hold your hands up to the camera.'],
   [/palm/, 'Turn your palm to the camera.'], [/inside/, 'Bring your hand back into the picture.'], [/closer/, 'Come a little closer.'], [/back/, 'Move your hand back a little.']]
 
 /** A small mark for one hand: dashed with a question mark when unseen, pale when seen, a warm fist when closed, rays when thrown. */
@@ -553,6 +556,7 @@ export function createMirror(source, root = document.body) {
   const video = source.video
   const advise = createAdvice()
   const meter = lightMeter(video, 900)
+  const lamp = source.lamp ??= createScreenLight(root)
   const fresh = createFresh()
   let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = '', goneAt = -1
   const thrown = { left: null, right: null }
@@ -575,7 +579,10 @@ export function createMirror(source, root = document.body) {
       const dt = Math.min(200, t - drawn)
       drawn = t
       const present = light.left.present || light.right.present
-      let line = advise({ luma: meter(t), fps: fps || 30, light, turned: !present && t < turnedUntil }, t)
+      const luma = meter(t)
+      lamp.show(!source.away)
+      if (!source.away && video.videoWidth) lamp.tick(luma, t)
+      let line = advise({ luma, fps: fps || 30, light, turned: !present && t < turnedUntil }, t)
       line = line && (SHORT.find(([match]) => match.test(line))?.[1] ?? line)
       // gone for a moment, not a blink between two frames
       if (!present && light.lostMs > 900) { lost = true; back = 0 } else if (lost && present) {
@@ -589,7 +596,7 @@ export function createMirror(source, root = document.body) {
       else if (goneAt < 0) goneAt = t
       box.classList.toggle('away', goneAt >= 0)
       if (goneAt >= 0) lost = false
-      const words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || 'Hold your hands up to the camera.' : line
+      const words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || (lamp.lit ? 'Come closer to the light.' : 'Hold your hands up to the camera.') : line
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''

@@ -64,7 +64,7 @@ describe('plain help', () => {
   it('says what is wrong only once it has lasted', () => {
     const advise = createAdvice()
     expect(advise({ luma: 20 }, 0)).toBe('')
-    expect(advise({ luma: 20 }, 1000)).toMatch(/dark/)
+    expect(advise({ luma: 20 }, 1000)).toMatch(/to the light/)
     expect(advise({ luma: 120 }, 1100)).toBe('')
     advise({ luma: 120, light: light(4000) }, 2000)
     expect(advise({ luma: 120, light: light(5000) }, 3000)).toMatch(/cannot see/)

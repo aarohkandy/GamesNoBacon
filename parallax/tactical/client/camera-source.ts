@@ -227,6 +227,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       camera.stop()
       video.remove()
       help?.dispose()
+      source.lamp?.dispose()
       mouse.dispose()
       for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) removeEventListener(type, take, true)
       listeners.clear()

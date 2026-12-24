@@ -31,6 +31,7 @@ const ui = createUI({
 })
 let game, previous, myId, watched, player, renderer, predicted
 let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
+let trigger = false
 let lastHUD = 0, connecting = false
 const strides = new Map()
 const input = createInput(canvas, ui, {
@@ -101,6 +102,10 @@ function settings(s) {
   if (audio.setMusic) {
     audio.setMusic(s.music)
     document.documentElement.dataset.music = '1'
+  }
+  if (audio.setVoice) {
+    audio.setVoice(s.voice)
+    document.documentElement.dataset.voice = '1'
   }
 }
 
@@ -365,8 +370,12 @@ function cue(e, view) {
     else audio.play(e.type)
   } else if (e.type === 'say') {
     // Not every voice on the wire is a player's: Abel calls the lamps.
-    const name = game.players.find(p => p.id === e.id)?.name ?? e.name
-    if (name && e.id !== myId) ui.radio(name, e.text)
+    const p = game.players.find(q => q.id === e.id), name = p?.name ?? e.name
+    if (e.id !== myId) {
+      const spoken = audio.play('say', { id: e.id, line: e.line, name, side: sideName(e.team, player.team), any: true, at: p && [p.x, p.y, p.z], wall: p && !visible(view.x, view.z, p.x, p.z) ? 1 : 0 })
+      if (name) ui.radio(name, spoken ?? e.text)
+    }
+  } else if (e.type === 'broadcast') { audio.play('broadcast', e)
   } else if (e.type === 'horn') {
     ui.notify('Their horn. They are all coming at once.')
     audio.play('horn')
@@ -498,6 +507,9 @@ function frame(now) {
   const age = Math.max(0, (now - received) / 1000)
   const state = interpolate(previous, game, Math.min(1, age * 30), myId)
   const sample = input.sample()
+  // A trigger pulled on nothing: no round in the gun and none to load.
+  if (sample.fire && !trigger && player.alive && game.phase === 'live' && player.ammo === 0 && player.reload <= 0) audio.play('empty', { gun: player.gun })
+  trigger = sample.fire
   if (now - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
   const tap = renderer.draw(state, view, dt, look)

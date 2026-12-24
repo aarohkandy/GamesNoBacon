@@ -289,7 +289,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('carry-label', night + ' with your hands')
     setText('mouse-label', night + ' with the mouse')
     const lit = save.windows.reduce((sum, bits) => sum + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
-    setText('windows-lit', lit + ' of ' + PLACES.length * 3 + ' windows lit')
+    const gone = save.dark.reduce((sum, bits) => sum + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
+    setText('windows-lit', lit + ' of ' + PLACES.length * 3 + ' windows lit' + (gone ? ', ' + gone + ' gone dark' : ''))
     show('places-button', save.place > 0)
     show('start-over', save.place > 0)
     byId('place-list').replaceChildren(...[...PLACES, { name: 'The great lamp' }].map((place, i) => {
@@ -300,8 +301,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       entry.disabled = !open
       const panes = element('span', '', 'panes')
       if (i < PLACES.length) {
-        panes.setAttribute('aria-label', [1, 2, 4].filter(bit => save.windows[i] & bit).length + ' of 3 windows lit')
-        for (const bit of [1, 2, 4]) panes.append(element('i', '', save.windows[i] & bit ? 'lit' : ''))
+        const dark = [1, 2, 4].filter(bit => save.dark[i] & bit).length
+        panes.setAttribute('aria-label', [1, 2, 4].filter(bit => save.windows[i] & bit).length + ' of 3 windows lit' + (dark ? ', ' + dark + ' went dark' : ''))
+        for (const bit of [1, 2, 4]) panes.append(element('i', '', save.windows[i] & bit ? 'lit' : save.dark[i] & bit ? 'dark' : ''))
       }
       entry.append(element('span', open ? place.name : 'Still dark'), panes)
       entry.addEventListener('click', () => carry(settings.hands === 'camera', i))
@@ -391,8 +393,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   gestureBox.id = 'gesture'
   scoreNote.hidden = gestureBox.hidden = true
   byId('story').append(scoreNote, gestureBox)
-  let noteTimer, shownGesture = ''
+  let noteTimer, shownGesture = '', waitingNote = ''
+  // It never talks over anybody: it comes up at the edge once the speaker has finished.
   function note(text) {
+    if (subtitle || lines.length) { waitingNote = text; return }
     scoreNote.textContent = text
     scoreNote.hidden = false
     clearTimeout(noteTimer)
@@ -410,6 +414,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function storyStart() {
     for (const id of ['settings', 'guide']) dialog(id).close()
     scoreNote.hidden = true
+    waitingNote = ''
     gesture(null)
     lines.length = 0
     subtitle = null
@@ -439,6 +444,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       show('subtitle', settings.subtitles)
       spoken = subtitle
     }
+    if (waitingNote && !subtitle && !lines.length) note(waitingNote), waitingNote = ''
     byId('story-dim').style.opacity = String(dim)
     setText('story-card', card)
     show('hands-lost', waiting)

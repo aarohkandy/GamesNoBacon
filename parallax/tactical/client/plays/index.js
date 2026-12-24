@@ -5,12 +5,13 @@ import * as glass from './glass.js'
 import * as lure from './lure.js'
 import * as rest from './rest.js'
 import * as road from './road.js'
+import * as sides from './sides.js'
 import * as sleepers from './sleepers.js'
 import * as stay from './stay.js'
 import * as talk from './talk.js'
 import * as wind from './wind.js'
 
-export const KINDS = /** @type {Record<string, any>} */ ({ dark, empty, glass, lure, rest, road, sleepers, stay, talk, wind })
+export const KINDS = /** @type {Record<string, any>} */ ({ dark, empty, glass, lure, rest, road, sides, sleepers, stay, talk, wind })
 
 // `at` is one entry or a list; `use` borrows another kind's create() (rest).
 const spots = () => Object.entries(KINDS).flatMap(([kind, m]) => [m.at || []].flat().map(at => ({ ...at, kind: at.use || kind })))

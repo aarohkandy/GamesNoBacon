@@ -82,13 +82,16 @@ test('every opening is aimed at its night\'s landmark', () => {
 test('the morning is 20 to 30 seconds, can be skipped after 2, and the letter fits in it', () => {
   assert.ok(MORNING.length >= 20 && MORNING.length <= 30 && MORNING.skip === 2)
   const lines = Math.max(...Object.values(VERDICTS).map(v => v.lines.length))
-  const [first, gap] = MORNING.letter
-  assert.ok(first + gap * lines + 1.5 <= MORNING.length, 'the signature is not left up long enough')
+  const times = MORNING.letter, first = times[0]
+  assert.equal(times.length, lines + 1, 'one time for each line and one for the name')
+  assert.ok(times.at(-1) + 1.5 <= MORNING.length, 'the signature is not left up long enough')
+  // Room for each recorded line (the longest of the two endings) before the next one starts.
+  for (const [i, long] of [3.3, 2.1, 2.5].entries()) assert.ok(times[i + 1] - times[i] >= Math.min(long, 2.4), 'line ' + (i + 1) + ' is cut off')
   for (const shots of [MORNING.won, MORNING.lost]) {
     assert.ok(shots.length >= 3 && shots.length <= 4)
     for (const [i, shot] of shots.entries()) {
       const long = (shots[i + 1]?.t ?? MORNING.length) - shot.t
-      assert.ok(long >= 5 && long <= 9, 'shot ' + i + ' is ' + long + ' s')
+      assert.ok(long >= 4.5 && long <= 11, 'shot ' + i + ' is ' + long + ' s')
     }
     // The letter is typed over the last one.
     assert.ok(first >= shots.at(-1).t)

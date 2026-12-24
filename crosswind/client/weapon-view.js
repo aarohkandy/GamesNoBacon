@@ -337,7 +337,7 @@ export function createPeriodView(camera) {
   const rq = new THREE.Quaternion(), lq = new THREE.Quaternion(), mq = new THREE.Quaternion()
   let still = 0, inspect = 0
   let time = 0, stride = 0, motion = 0, focus = 0, draw = 1, link = 0
-  let horizontal = 0, vertical = 0, lateral = 0, drift = 0, falling = 0, airborne = false, landing = 1, strength = 0
+  let horizontal = 0, vertical = 0, lateral = 0, drift = 0, falling = 0, airborne = false, landing = 1, strength = 0, pace = 0
   let warm = 4, activeId, current, lastOwner, lastShot, previousAge = 10, age = 10, ejected = true, heat = 0
 
   function equip(id) {
@@ -401,6 +401,7 @@ export function createPeriodView(camera) {
     if (newOwner) {
       lastOwner = state.id
       lateral = drift = falling = strength = horizontal = vertical = 0
+      pace = (state.vx ?? 0) * -Math.sin(state.yaw ?? 0) + (state.vz ?? 0) * -Math.cos(state.yaw ?? 0)
       airborne = false
       focus = state.aim ? 1 : 0
       draw = 0
@@ -448,6 +449,10 @@ export function createPeriodView(camera) {
     lateral = damp(lateral, clamp((state.vx ?? 0) * Math.cos(yaw) - (state.vz ?? 0) * Math.sin(yaw), -6, 6), 8, step)
 
     const free = 1 - focus
+    // The gun has weight: it hangs back as he starts, and carries on and dips as he stops.
+    const ahead = (state.vx ?? 0) * -Math.sin(yaw) + (state.vz ?? 0) * -Math.cos(yaw)
+    pace = damp(pace, ahead, 6, step)
+    const surge = clamp(ahead - pace, -4, 4) * free
     const roll = motion * Math.sin(stride) * free
     const bob = motion * Math.cos(stride * 2) * free
     const breath = (1 - 0.6 * motion) * Math.sin(time * 1.9) * free
@@ -478,11 +483,11 @@ export function createPeriodView(camera) {
     mount.position.set(
       free * (hx * span + horizontal * 0.3 + 0.012 * roll + 0.002 * lateral) - 0.07 * tilt - 0.05 * link - 0.1 * gaze,
       lerp(hy, -gun.sight, focus) + 0.0026 * breath + 0.007 * bob + vertical * 0.3 * free + (drift - settle) * free
-        + punch * back * 0.12 * free - 0.3 * lowering - 0.42 * link + 0.045 * tilt + 0.014 * seat + 0.03 * gaze,
-      lerp(hz, -pose.eye - gun.rear, focus) + punch * back * (1 - focus * 0.35) + 0.07 * lowering + 0.012 * motion * free + 0.035 * tilt
+        + punch * back * 0.12 * free - 0.004 * Math.abs(surge) - 0.3 * lowering - 0.42 * link + 0.045 * tilt + 0.014 * seat + 0.03 * gaze,
+      lerp(hz, -pose.eye - gun.rear, focus) + punch * back * (1 - focus * 0.35) + 0.07 * lowering + 0.012 * motion * free + 0.035 * tilt + 0.008 * surge
     )
     mount.rotation.set(
-      punch * rise * (1 - focus * 0.62) + free * (0.03 + vertical * 0.7 + 0.006 * breath) + 0.009 * bob
+      0.01 * surge + punch * rise * (1 - focus * 0.62) + free * (0.03 + vertical * 0.7 + 0.006 * breath) + 0.009 * bob
         + 0.3 * tilt - 0.6 * lowering - 0.55 * link + seat * 0.05 + 0.12 * gaze,
       free * (0.085 * span + horizontal * 0.9) + 0.012 * roll + twist * 0.035 + 0.2 * tilt - 0.15 * lowering + 0.75 * gaze - 1.1 * flip,
       free * -0.035 - 0.004 * lateral * free - 0.026 * roll + twist * 0.11 - 0.55 * tilt + 0.3 * lowering - 0.5 * gaze + 0.9 * flip,

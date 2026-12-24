@@ -235,6 +235,34 @@ function contactMesh() {
   return m
 }
 
+// What somebody is busy with before they see you. Geometry and materials are shared and already in play (a tool's
+// wood, a coil's hemp, a clock's face, a lamp's wick), so nothing new is built.
+const crateShape = () => {
+  const bits = []
+  const add = (w, h, d, x, y, z) => bits.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z))
+  for (const x of [-.18, .18]) for (const z of [-.15, .15]) add(.045, .42, .045, x, .21, z)
+  for (let i = 0; i < 4; i++) add(.094, .03, .34, -.147 + i * .098, .405, 0)
+  for (const y of [.09, .22, .34]) { for (const z of [-.17, .17]) add(.4, .085, .018, 0, y, z); for (const x of [-.2, .2]) add(.018, .085, .33, x, y, 0) }
+  return mergeGeometries(bits)
+}
+const sackShape = () => {
+  const g = new THREE.SphereGeometry(.2, 18, 12), at = g.attributes.position
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i), lump = 1 + .09 * Math.sin(x * 31 + z * 17) * Math.sin(y * 23 + x * 11)
+    // Flat where it stands, gathered at the neck.
+    const neck = y > .13 ? .35 : 1
+    at.setXYZ(i, x * lump * neck * 1.15, y < -.12 ? -.12 + (y + .12) * .15 : y * (y > .13 ? 1.5 : 1), z * lump * neck)
+  }
+  g.translate(0, .14, 0)
+  g.computeVertexNormals()
+  return g
+}
+const coil = () => mergeGeometries([0, 1, 2, 3].map(i => new THREE.TorusGeometry(.1 + i % 2 * .018, .009, 6, 28)
+  .rotateX(Math.PI / 2 + (i % 3 - 1) * .18).translate((i % 2) * .03 - .015, i * .012, (i % 3) * .02 - .02)))
+const slip = () => mergeGeometries([new THREE.PlaneGeometry(.15, .2), new THREE.PlaneGeometry(.15, .2).rotateY(Math.PI)])
+const ash = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .75, .12) })
+const PROPS = { crate: [crateShape(), wood], sack: [sackShape(), hemp], rope: [coil(), hemp], paper: [slip(), dial], smoke: [new THREE.SphereGeometry(.009, 8, 6), ash] }
+
 // ---- the cast ----
 const sizes = [1, 1.04, .95, 1.02, .975]
 // `who` is a kit/people cast name. `crew: true` takes the night crew in turn instead.
@@ -242,24 +270,27 @@ const sizes = [1, 1.04, .95, 1.02, .975]
 const looks = {
   // `pool`: who can be that kind at night. Each kind has its own people, so no two kinds read as one man, and
   // as many as it sends into one street, so nobody meets himself.
-  prybar: { who: 'striker_1', pool: ['striker_1', 'company_4', 'crew_2'], tool: 'prybar', crew: true, load: null },
-  visor: { who: 'striker_2', pool: ['striker_2', 'crew_3'], crew: true, slow: true, tool: 'hammer', mask: true, scale: 1.08, load: null },
-  thrower: { who: 'striker_3', pool: ['striker_3', 'striker_4', 'townsfolk_1'], crew: true, tool: 'lantern', load: null },
-  stripped: { who: 'townsfolk_5', pool: ['townsfolk_5', 'teo', 'sil'], crew: true, tool: 'pipe', bare: true, load: null },
-  snuffer: { who: 'company_3', pool: ['company_3', 'crew_4'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
+  prybar: { who: 'striker_1', pool: ['company_4', 'teo', 'oda'], tool: 'prybar', crew: true, load: null },
+  visor: { who: 'striker_2', pool: ['crew_3', 'sil'], crew: true, slow: true, tool: 'hammer', mask: true, scale: 1.08, load: null },
+  thrower: { who: 'striker_3', pool: ['striker_4', 'crew_4', 'sil'], crew: true, tool: 'lantern', load: null },
+  stripped: { who: 'townsfolk_5', pool: ['teo', 'oda', 'sil'], crew: true, tool: 'pipe', bare: true, load: null },
+  snuffer: { who: 'company_3', pool: ['company_3', 'crew_3'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
   line: { who: 'striker_1', crew: true },
-  tarpline: { who: 'crew_2' },
+  tarpline: { who: 'teo' },
   torch: { who: 'townsfolk_1', crew: true, tool: 'lantern' },
   // Pia is a child; the cast is all adults, so hers is the smallest woman, small, with a larger head.
   child: { who: 'townsfolk_6', scale: .77, head: 1.28, short: .85, held: tinCup },
   oldman: { who: 'old_man', scale: .97, held: clock },
   nurse: { who: 'townsfolk_2', tool: 'bag' }
 }
-// The night crew (anyone without a pool of their own), dealt in turn. crew_1's printed balaclava reads as a modern skull mask, so a yard hand stands in.
-const NIGHT = ['crew_2', 'crew_3', 'crew_4', 'striker_1']
+// The night crew: plain faces that are nobody in the story, and the story's own only when those have run out, so a
+// street never holds Marek twice. crew_1 (a printed skull mask), crew_2 and townsfolk_3 and _4 (knitted-wig kit
+// faults) are out.
+const GENERIC = ['crew_3', 'crew_4', 'striker_4', 'teo', 'sil', 'oda', 'company_3', 'company_4']
+const STORY = ['striker_1', 'striker_2', 'striker_3', 'townsfolk_1', 'townsfolk_5']
 // The knitted scarves over the mouth read as tubes: faces stay open under hood and cap.
 const HIDDEN = /scarf/i
-const CAST = [...new Set([...NIGHT, ...Object.values(looks).flatMap(l => [l.who, ...l.pool || []])])]
+const CAST = [...new Set([...GENERIC, ...Object.values(looks).flatMap(l => [l.who, ...l.pool || []])])]
 
 // What the coals in people's hands light: their own face, chest and fingers from below, and a neighbour
 // close by. xyz world, w power. Only people's shaders carry it, so six coals cost the street nothing.
@@ -376,12 +407,22 @@ const dealt = {}
 const about = {}
 let deals = 0
 // The two constables wear one uniform: together they read as twins, so they count as one.
-const present = who => about[who.replace(/^company_\d$/, 'company')] ??= { here: 0, last: 0 }
+const present = who => about[String(who).replace(/^company_\d$/, 'company')] ??= { here: 0, last: 0 }
+/** Whoever is not in the street: among equals a plain face before a story one, this kind's own before another's,
+ *  and then the one longest away. */
+function deal1(pool) {
+  const rank = who => [present(who).here, STORY.includes(who) ? 1 : 0, pool.includes(who) ? 0 : 1, present(who).last]
+  return [...new Set([...pool, ...GENERIC, ...STORY])].reduce((a, b) => {
+    const x = rank(a), y = rank(b), i = x.findIndex((n, k) => n !== y[k])
+    return i >= 0 && y[i] < x[i] ? b : a
+  })
+}
+const enters = who => { present(who).here++; present(who).last = ++deals; return who }
 
 // Outside code finds joints by these names.
 const ALIAS = { hand_l: 'L Hand', hand_r: 'R Hand', spine_01: 'Spine1', spine_02: 'Spine2', neck_01: 'Neck' }
 // Kneeling on one knee, left foot planted: [thigh, shin] per side.
-const KNEEL = { L: [[.14, -.12, 1], [.02, -1, .04]], R: [[-.1, -.99, .12], [-.04, -.04, -1]] }
+const KNEEL = { L: [[.14, -.12, 1], [.02, -1, .04]], R: [[-.3, -.94, .16], [.04, -.04, -1]] }
 
 // `roam` is a member of the night crew, dealt what comes next. Anyone else is a person the story names: always
 // the same person, and a face that turns to the player when they are close.
@@ -389,17 +430,12 @@ const DEALS = { visor: 4, stripped: 9, prybar: 24, thrower: 9, torch: 19 }
 export function createBody(kind, look = looks[kind] || looks.prybar, roam = false) {
   const story = !roam
   // 'tarpline' is the crew's three under one sheet; 'line' alone is one of them (the story's Marek).
-  if (kind === 'tarpline' && loaded) return tarpLine()
+  if (kind === 'tarpline') return loaded ? tarpLine() : standLine()
   const deal = look.crew ? (look.deal ?? (roam ? (dealt[kind] = (dealt[kind] ?? -1) + 1) : DEALS[kind] ?? 4)) : -1
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
-  if (!loaded) return standIn(kind, tool)
+  const who = enters(roam && deal >= 0 && look.deal === undefined ? deal1(look.pool || []) : look.who)
+  if (!loaded) return standIn(kind, tool, who)
   dressWorn()
-  // The one of the kind who is not here yet, else whoever has been away longest.
-  const pool = look.pool || NIGHT
-  const who = roam && deal >= 0 && look.deal === undefined
-    ? pool.reduce((a, b) => (present(b).here - present(a).here || present(b).last - present(a).last) < 0 ? b : a) : look.who
-  present(who).here++
-  present(who).last = ++deals
   const person = kit.createPerson(who)
   const root = person.root, model = person.model
   root.name = 'crew ' + kind
@@ -658,7 +694,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       spin(neck, want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .35)
     }
     // Anyone brought to the ground goes down on one knee.
-    const sat = pose.way === 'sat', knelt = sat || (story && drop < .6) ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
+    const sat = pose.way === 'sat', perch = pose.way === 'crate', knelt = sat || perch || (story && drop < .6) ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
     // Legs follow the pose unless the captured walk is carrying them.
     if (pose.legs && !(speed > .5 && drop < .3)) for (const [side, x] of /** @type {[string, number][]} */ ([['L', 1], ['R', -1]])) {
       // Two bones for both legs, or four: left then right, for a stance with one foot back.
@@ -675,7 +711,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     const down = THREE.MathUtils.smoothstep(drop, .6, .84)
     if (down > 0) {
       const hips = root.worldToLocal(at(bone('Pelvis'), from)).y
-      sink += ((hips - (sat ? .13 : .52)) * scale - sink) * down
+      sink += ((hips - (sat ? .13 : perch ? .55 : .52)) * scale - sink) * down
     }
     model.position.y = -sink / scale
     // Whatever is lowest rests on the ground, in every way of coming down: nothing floats, no shin goes under it.
@@ -725,6 +761,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     }
 
     press()
+    // A sitter on a crate may have a coil in their lap as well.
+    busy(pose.prop === 'mend' ? 'rope' : pose.prop)
+    if (pose.way === 'crate' && drop > .3) seat()
 
     const held = root.getObjectByName('held')
     // Only when the arms are posed to hold it.
@@ -739,6 +778,35 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     }
   }
 
+  // The thing in hand or underfoot, made the first time it is wanted.
+  const props = {}
+  const made1 = name => { const prop = mesh(...PROPS[name]); root.add(prop); return prop }
+  function seat() {
+    const crate = props.crate ??= made1('crate')
+    crate.visible = true
+    root.worldToLocal(at(bone('Pelvis'), from))
+    crate.position.set(from.x, 0, from.z - .03)
+    crate.scale.y = THREE.MathUtils.clamp((from.y - .11) / .42, .6, 1.25)
+  }
+  function busy(name) {
+    for (const key in props) props[key].visible = key === name
+    if (!name) return
+    const prop = props[name] ??= made1(name)
+    prop.visible = true
+    if (name === 'sack') prop.position.set(.02, 0, .52)
+    else {
+      root.worldToLocal(name === 'smoke' ? at(hands.R[1][2], from) : cup(from))
+      if (name === 'paper') { from.y += .07; prop.rotation.x = -.45 }
+      prop.position.copy(from)
+    }
+  }
+  // They get up and go; the crate or the sack stays where it was.
+  function leave() {
+    const left = ['crate', 'sack'].map(key => props[key]).filter(prop => prop?.visible)
+    for (const key of ['crate', 'sack']) delete props[key]
+    return left
+  }
+
   // Where two hands held together would carry something.
   function cup(out) {
     out.set(0, 0, 0)
@@ -748,7 +816,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const grip = (out, side) => at(hands[side.toUpperCase()][2][0], out)
   const hand = out => at(bone('R Hand'), out).lerp(at(hands.R[2][0], local), .8)
   return {
-    group: root, person, tool, hand, cup, grip, apply, expression, fallback: false, head: out => at(bone('Head'), out),
+    group: root, person, who, whos: [who], tool, hand, cup, grip, apply, expression, fallback: false, leave, head: out => at(bone('Head'), out),
     fade(opacity) { root.visible = opacity > .4 },
     // Kit geometry and materials are shared and stay; only what was made for this body goes.
     dispose() { present(who).here--; person.dispose(); for (const geometry of made) geometry.dispose() }
@@ -758,7 +826,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
 // Three neighbours under one wet tarpaulin: one body to the crew, three to the eye. Two hold its corners,
 // each their own way; the third crouches underneath, keeping the lamp dry.
 const bearers = [
-  { who: 'crew_2', deal: 1, load: null, at: [-1.15, .1], turn: .55,
+  { who: 'teo', deal: 1, load: null, at: [-1.15, .1], turn: .55,
     pose: { drop: .06, fist: 1, yaw: .8, nod: .24, spine: [.08, .96, .26], head: [.2, .82, .52], legs: [[.1, -.97, .2], [.03, -.99, -.1]],
       armL: [[.25, -.3, .92], [.5, .62, .6]], armR: [[-.14, -.99, .04], [-.06, -.98, .18]] } },
   { who: 'crew_4', deal: 8, load: null, tool: 'lantern', at: [-.02, .1], turn: -.1,
@@ -773,7 +841,7 @@ function tarpLine() {
   root.name = 'crew line'
   const three = bearers.map(one => {
     // Somebody already in the street does not also hold the sheet: the next who is not takes that corner.
-    const who = [one.who, 'striker_4', 'townsfolk_1', 'sil', 'teo'].find(w => !present(w).here) || one.who
+    const who = deal1([one.who])
     const body = createBody('bearer', { who, crew: true, deal: one.deal, load: one.load, tool: one.tool }, true)
     body.group.position.set(one.at[0], 0, one.at[1])
     body.group.rotation.y = one.turn
@@ -785,7 +853,7 @@ function tarpLine() {
   const corners = [new THREE.Vector3(), new THREE.Vector3()]
   let clock = 0, fallen = 0
   return {
-    group: root, tool: null, lamp: three[1].tool, fallback: false, cup: three[1].cup,
+    group: root, tool: null, lamp: three[1].tool, fallback: false, cup: three[1].cup, whos: three.map(b => b.who),
     hand: out => root.localToWorld(out.set(0, 1.9, .5)),
     head: out => root.localToWorld(out.set(0, 1.62, .1)),
     expression: {},
@@ -814,19 +882,24 @@ function tarpLine() {
 }
 
 // Before the cast has loaded, and in tests without a page: nothing to see, hands and head where a person's are.
-function standIn(kind, tool) {
+function standLine() {
+  const three = bearers.map(one => enters(deal1([one.who])))
+  const one = standIn('tarpline', null, three[0])
+  return Object.assign(one, { whos: three, dispose() { for (const who of three) present(who).here-- } })
+}
+function standIn(kind, tool, who) {
   const root = new THREE.Group()
   root.name = 'crew ' + kind
   if (tool) root.add(tool)
   return {
-    group: root, tool, fallback: true, expression: {}, head: out => root.localToWorld(out.set(0, 1.6, 0)),
+    group: root, tool, fallback: true, who, whos: [who], expression: {}, head: out => root.localToWorld(out.set(0, 1.6, 0)),
     hand: out => root.localToWorld(out.set(-.28, 1, .2)),
     apply(pose) {
       root.updateMatrixWorld(true)
       if (tool && (pose.wR ?? 0) > .5 && pose.armR[0][1] > .3) root.localToWorld(tool.position.set(0, 0, 0))
     },
     fade: opacity => { root.visible = opacity > .5 },
-    dispose() {}
+    dispose() { present(who).here-- }
   }
 }
 
@@ -848,7 +921,7 @@ export function createPlayerAvatar(team, id = 0) {
   group.name = `Operator ${team}/${id}`
   let body = null, gait = '', fallen = false
   function build() {
-    const who = team === 'a' ? ['crew_2', 'crew_3', 'crew_4'][id % 3] : ['striker_1', 'striker_2', 'striker_3'][id % 3]
+    const who = team === 'a' ? ['teo', 'crew_3', 'crew_4'][id % 3] : ['striker_1', 'striker_2', 'striker_3'][id % 3]
     body = createBody('player', { who, team }, false)
     body.group.rotation.y = Math.PI
     group.add(body.group)

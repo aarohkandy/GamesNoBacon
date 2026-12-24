@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { clearPath } from '../shared/physics.js'
-import { createCampaign, routeLegs, vantage, loadSave, writeSave, freshSave, SAVE_KEY } from '../client/campaign.js'
+import { createCampaign, routeLegs, vantage, speakerSpot, loadSave, writeSave, freshSave, SAVE_KEY } from '../client/campaign.js'
 import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
@@ -351,6 +351,32 @@ test('nothing finishes in silence: an ignored deed goes dark and says so, and Os
   assert.ok(needle.ghosts.has('fist'))
   assert.ok(needle.lines.some(t => /pilot light died/.test(t)), needle.lines.join(' | '))
   assert.equal(needle.save.kept.toma, false)
+})
+
+test('at every stop of every place a speaker stands at 2.5 m or more, never in front of anyone or behind them in line', () => {
+  const beside = (p, a, b) => {
+    const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)))
+    return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t)
+  }
+  let checked = 0
+  for (const place of PLACES) {
+    routeLegs(place)
+    for (const stop of place.stops) {
+      const yaw = Math.atan2(stop.at.x - stop.look.x, stop.at.z - stop.look.z)
+      // A small group where the place looks, the way a wave comes to sit.
+      const group = [-1.4, 0, 1.4].map(over => ({ x: stop.at.x - Math.sin(yaw) * 5 + Math.cos(yaw) * over, z: stop.at.z - Math.cos(yaw) * 5 - Math.sin(yaw) * over }))
+      const spot = speakerSpot(stop.at, yaw, group)
+      assert.ok(spot, `${place.id}: nowhere for a speaker`)
+      const far = Math.hypot(spot.x - stop.at.x, spot.z - stop.at.z)
+      assert.ok(far >= 2.5, `${place.id}: speaker ${far.toFixed(1)} m from the eye`)
+      for (const one of group) {
+        assert.ok(beside(one, stop.at, spot) >= .6, `${place.id}: someone stands between you and the speaker`)
+        assert.ok(beside(spot, stop.at, one) >= .6, `${place.id}: the speaker stands between you and the group`)
+      }
+      checked++
+    }
+  }
+  assert.ok(checked >= 20)
 })
 
 test('three hits restart the stop, and a lost hand freezes a camera fight', () => {

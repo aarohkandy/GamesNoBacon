@@ -41,7 +41,7 @@ const WORDS = {
   busy: ['Free up your camera.', 'Close other video apps.'],
   frozen: ['Wake your camera.', 'The picture stopped. Close other video apps.'],
   failed: ['Try that once more.', 'Hand tracking did not load. The mouse works.'],
-  dark: ['Turn on a light.', 'Put a lamp in front of you, not behind.'],
+  dark: ['Come closer to the light.', 'Hold your open hands up. A lamp in front of you helps.'],
   nohands: ['Looking for your hands.', 'Hold them open and still, facing the camera.'],
   onehand: ['Looking for your other hand.', 'Or just hold still. One is enough.'],
   turned: ['Spread your fingers.', 'All four straight, palm to the camera.'],
@@ -309,7 +309,8 @@ export function createCheck({ profile = null } = {}) {
       const wrong = step === 'throw' && good.length ? null
         : misplaced ?? (there.some(s => !hands[s].shape) ? (step === 'find' ? 'turned' : 'notclosed') : null)
       if (!good.length && dimmed) raw = 'dark'
-      else if (!there.length) raw = 'nohands'
+      // input.lit: the picture is dim enough that the screen is lighting the player (camera-light.js)
+      else if (!there.length) raw = input.lit ? 'dark' : 'nohands'
       else if (slowThrow) raw = 'slowopen'
       else if (wrong) raw = wrong
       else if (step === 'find' && good.length === 1) raw = 'onehand'
@@ -327,7 +328,7 @@ export function createCheck({ profile = null } = {}) {
       ...(shown ? { title: words[0], line: words[1] } : {}),
       // a slow camera is a side note: it never takes the place of what to do
       fault: shown ?? (slow ? 'slow' : null),
-      note: slow ? SLOW_NOTICE : '',
+      note: slow ? SLOW_NOTICE : input.lit && shown !== 'dark' ? 'Come closer to the light.' : '',
       progress,
       actions: stuck ? [...(input.canRetry === false ? [] : ['retry']), 'defaults', 'mouse'] : step === 'find' ? ['mouse'] : ['skip', 'mouse'],
       good: { left: !!hands.left?.good, right: !!hands.right?.good },

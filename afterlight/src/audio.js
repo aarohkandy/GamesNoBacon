@@ -56,14 +56,11 @@ const CUES = {
 };
 
 function ramp(param, level, now, length) {
-  // cancelAndHold avoids discontinuities when a second cut interrupts a fade.
-  if (typeof param.cancelAndHoldAtTime === 'function') {
-    param.cancelAndHoldAtTime(now);
-  } else {
-    const current = param.value;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(current, now);
-  }
+  // Pin the present value first. cancelAndHoldAtTime leaves a settled param with no anchor, and the next ramp
+  // is then drawn from an old event: the whole change lands in one sample (the dialogue duck did).
+  const current = param.value;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(current, now);
   param.linearRampToValueAtTime(level, now + length);
 }
 
@@ -181,6 +178,25 @@ export class Soundscape {
     }
   }
 
+  /**
+   * A spoken take played through the graph, so that it starts, pauses and is cut on a short ramp. Returns
+   * `level(value, seconds)`, or null while there is no running audio: the element then plays by itself.
+   * @param {HTMLAudioElement} audio
+   */
+  voiceLine(audio) {
+    const ctx = this.#ctx;
+    if (ctx?.state !== 'running') return null;
+    try {
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
+      return (level, seconds) => ramp(gain.gain, level, ctx.currentTime, seconds);
+    } catch (error) {
+      console.warn('Afterlight could not route a voice.', error);
+      return null;
+    }
+  }
+
   /** @param {boolean} speaking Whether a spoken line is audible. */
   setSpeaking(speaking) {
     if (speaking === this.#speaking) return;
@@ -193,9 +209,7 @@ export class Soundscape {
     } else {
       // Let a short line's attack finish. Use the audio clock for the hold
       // so the next speaker can cancel the entire release, even on pause.
-      const release = now + DUCK.hold;
-      gain.setValueAtTime(DUCK.level, release);
-      gain.linearRampToValueAtTime(1, release + DUCK.release);
+      gain.setTargetAtTime(1, now + DUCK.hold, DUCK.release / 3);
     }
   }
 
@@ -405,6 +419,7 @@ export class Soundscape {
     source.loop = true;
     source.playbackRate.value = rate;
     source.connect(gain).connect(this.#buses[bus]);
+    gain.gain.value = 0; // a ramp() in this same instant reads .value
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(level, now + fade);
     source.onended = () => {

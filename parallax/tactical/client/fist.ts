@@ -27,6 +27,7 @@ export const FIST = {
   sizeOfHand: .55,      // of the player's own open hand: anything smaller is not one of theirs
   armSize: .06,         // smaller than this (wrist to knuckle, picture heights) is a shape on a chin, not a fist
   riseMs: 250, openFrames: 2,      // a slower throw: fist to open this fast, open for two frames
+  easy: 0,             // ms. Above 0 the simple throw: a fist open again within this long, any speed, any way
   // a throw opens the hand, not a finger: three of the four must be out, and have come well out from the fist.
   // (Measured on 88 minutes of real people pointing, clicking and swiping: this is what tells them apart.)
   fingerOpen: 1.5, fingerRise: .4,
@@ -466,6 +467,8 @@ export function createFistDetector(options: FistOptions = {}) {
       const second = (v: number[]) => [...v].sort((a, b) => a - b)[1]
       const wholeHand = second(seen.ratios) >= Math.min(cfg.fingerOpen, th.open) && second(seen.ratios.map((v, i) => v - track.fingers[i])) >= cfg.fingerRise
       let thrown = wholeHand && track.quick && track.opened >= cfg.openFrames
+      // the simple throw asks only how long it took: that is all that tells it from a slow opening
+      if (cfg.easy) thrown = track.opened >= cfg.openFrames && track.openAt - track.fistAt <= cfg.easy
       // a flash that is not confirmed within two frames was not a throw
       if (track.windup >= 0 && (rise < cfg.windupRise || t - track.windup > 90)) track.windup = -1
       if (track.windup >= 0) {

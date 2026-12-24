@@ -105,6 +105,10 @@ Place beds and footsteps (`public/sound/`): USC Cinema / Sunset Editorial effect
 Score (`public/score/`): original music played on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples; accordion and reed organ from FluidR3 GM by Frank Wen (MIT, notice in `public/score/FluidR3-GM-MIT.txt`).
 Guns, hits, reloads, bodies, the city and the records are recordings (below). Only thunder, and the small room and street echoes, are made by code in `client/audio*.js`.
 
+## Voices
+
+`public/voice/`: speech made with VoxCPM2 (OpenBMB, Apache 2.0) from reference voices designed by the same model from written descriptions. No real person is recorded, referenced or cloned. Each file was transcribed back with Whisper large-v3 and matches the words listed for it in `public/voice/lines.json`.
+
 ## City sounds and period records
 
 `public/sound/city_*.m4a`: cuts from the USC School of Cinematic Arts / Sunset Editorial sound effects library, [CC0](public/sound/CC0-1.0.txt), via archive.org.

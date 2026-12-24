@@ -42,6 +42,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
+  // The people's textures ask this card which formats it reads; without it the kit opens a second context to ask.
+  if (typeof document !== 'undefined') import('../../../kit/people/people.js').then(m => m.setRenderer(renderer), () => {})
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, 1, .055, 1100)
   camera.rotation.order = 'YXZ'
@@ -267,9 +269,16 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     for (const o of culled) o.frustumCulled = true
     for (const o of hidden) o.visible = false
   }
+  // A see-through sheet seen from both sides is drawn twice by three, its shader looked up again each time, in
+  // every frame. Where it writes no depth, one pass looks the same.
+  const onePass = root => root.traverse(o => {
+    for (const m of [/** @type {any} */ (o).material ?? []].flat()) if (m.transparent && m.side === THREE.DoubleSide && !m.depthWrite) m.forceSinglePass = true
+  })
   // Hand every material to the driver at once and wait without blocking: it builds them side by side.
   // Shaders drawn into a target differ from shaders drawn to the screen, and the night draws into the lens.
   function precompile() {
+    onePass(scene)
+    onePass(overlay)
     const target = new THREE.WebGLRenderTarget(1, 1)
     renderer.setRenderTarget(target)
     const done = renderer.compileAsync(scene, camera)
@@ -287,6 +296,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     place(pose)
     scenery.update(state.time, camera, reduced)
     vapor(state.time, camera, reduced ? 'low' : currentQuality)
+    onePass(scene)
+    onePass(overlay)
     const roots = scene.children.filter(o => o.visible || all && dark(o)), parts = [], unhide = [], uncull = []
     for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).isMesh || /** @type {any} */ (o).isPoints || /** @type {any} */ (o).isLine || /** @type {any} */ (o).isSprite) parts.push(o) })
     const masks = parts.map(o => o.layers.mask), target = lens.double()

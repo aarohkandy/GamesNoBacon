@@ -1,0 +1,81 @@
+// The screen lights the player's hands. When the camera's picture is dim, the edges of the page glow warm
+// white, like lamplight round the picture, and go away again once the picture is good. On a 13 inch screen at
+// half a metre this is about 15 lux from where the camera sits: more than a dim room has, and it falls on the
+// palms, which a lamp off to one side mostly does not.
+//   const light = createScreenLight(); light.tick(luma, now) -> lit; light.dispose()
+
+/** Mean brightness of the camera picture (0..255): dim below `on`, good again above `off`. */
+export const GLARE = { on: 100, off: 125, after: 700, gone: 3000, again: 20000 }
+
+/** The rule alone: (luma, t) -> lit. A light that was needed again soon after it went out stays for good,
+ *  so a picture that is only good because of the light cannot make it blink. */
+export function createGlare() {
+  let lit = false, since = -1, wentOut = -Infinity, stays = false
+  return function glare(luma, t) {
+    const change = lit ? !stays && luma > GLARE.off : luma < GLARE.on
+    if (!change) since = -1
+    else if (since < 0) since = t
+    else if (t - since >= (lit ? GLARE.gone : GLARE.after)) {
+      lit = !lit
+      since = -1
+      if (!lit) wentOut = t
+      else if (t - wentOut < GLARE.again) stays = true
+    }
+    return lit
+  }
+}
+
+// Under the night's own words (#story), which move in to sit inside it; over the camera check and the
+// practice page, which make room.
+const STYLE = `
+body.cam-lit{--lit:13vmin}
+#cam-lamp{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity 1.2s;box-shadow:inset 0 0 calc(13vmin * .5) calc(13vmin * .8) #ffd6a6,inset 0 0 calc(13vmin * 1.2) calc(13vmin * .95) rgb(255 180 104 / .45)}
+body.cam-lit #cam-lamp{opacity:1}
+body:has(#calibrate,#rec) #cam-lamp{z-index:96}
+body:has(#story-pause:not([hidden])) #cam-lamp{opacity:0}
+body.cam-lit #calibrate.cam,body.cam-lit #rec{padding:calc(var(--lit) + 10px)}
+body.cam-lit :is(#goal,#score-note){margin:var(--lit) 0 0 var(--lit)}
+body.cam-lit #gesture{margin:0 var(--lit) var(--lit) 0}
+body.cam-lit #captions{bottom:calc(var(--lit) + 2vh)}
+body.cam-lit #cam-mirror{margin:0 0 var(--lit) var(--lit)}
+`
+
+/** The frame on the page. tick() as often as the picture is measured. */
+export function createScreenLight(root = document.body) {
+  if (!document.getElementById('cam-lamp-style')) {
+    const sheet = document.createElement('style')
+    sheet.id = 'cam-lamp-style'
+    sheet.textContent = STYLE
+    document.head.append(sheet)
+  }
+  const frame = document.createElement('div')
+  frame.id = 'cam-lamp'
+  frame.setAttribute('aria-hidden', 'true')
+  root.append(frame)
+  const glare = createGlare()
+  let lit = false, shown = true
+  const paint = () => document.body.classList.toggle('cam-lit', lit && shown)
+  return {
+    get lit() { return lit },
+    tick(luma, t) {
+      const next = glare(luma, t)
+      if (next !== lit) {
+        lit = next
+        paint()
+      }
+      return lit
+    },
+    /** Put out while there is no camera to light the hands for. */
+    show(on) {
+      if (on !== shown) {
+        shown = on
+        paint()
+      }
+    },
+    dispose() {
+      frame.remove()
+      document.body.classList.remove('cam-lit')
+      lit = false
+    }
+  }
+}

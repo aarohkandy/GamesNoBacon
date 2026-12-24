@@ -52,13 +52,13 @@ const POSES = {
     strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6], drop: .14,
       legs: [[.14, -.6, .8], [.03, -.95, -.3], [.1, -.85, -.5], [.04, -.8, -.6]] } },
   // The sledge across the body in both hands, head up by the shoulder.
-  visor: { carry: { armR: [[-.45, -.85, .25], [.5, -.2, .85]], armL: [[.4, -.7, .6], [-.7, .35, .6]], tool: [.7, .7, .15] },
+  visor: { carry: { armR: [[-.38, -.9, .2], [.15, -.55, .82]], armL: [[.35, -.86, .36], [-.6, -.4, .7]], tool: [.86, .28, .22] },
     windup: { armR: [[-1, .35, -.3], [-.15, 1, -.35]], armL: [[.3, .2, .9], [-.8, .5, .2]], tool: [-.5, .7, -.55], spine: [.18, .93, -.32], head: [0, 1, .15], drop: .12,
       legs: [[.22, -.82, .52], [.04, -1, -.05], [.18, -.92, -.35], [.08, -.9, -.43]] },
     strike: { armR: [[-.2, 0, 1], [.4, -.35, .85]], armL: [[.3, -.2, .9], [-.6, -.3, .75]], tool: [.45, -.3, .85], spine: [-.1, .85, .5], drop: .14,
       legs: [[.2, -.6, .8], [.03, -.95, -.3], [.12, -.85, -.5], [.05, -.8, -.6]] } },
   // A pole taller than he is, held upright in two hands with the cup over his head.
-  snuffer: { carry: { armR: [[-.3, -.85, .45], [.35, .15, .9]], armL: [[.3, -.6, .75], [-.75, .45, .5]], tool: [.03, 1, .04] },
+  snuffer: { carry: { armR: [[-.56, -.78, .28], [-.14, -.1, .98]], tool: [-.1, 1, .02] },
     windup: { armR: [[-.45, .55, -.5], [.1, 1, -.1]], armL: [[.25, .75, .4], [-.55, .8, -.1]], tool: [-.1, .75, -.65], spine: [0, .93, -.36], head: [0, .97, .2], drop: .1,
       legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
     strike: { armR: [[-.2, -.1, 1], [.2, -.3, .9]], armL: [[.25, -.1, 1], [-.45, -.3, .8]], tool: [0, .2, 1], spine: [0, .82, .57], drop: .14,
@@ -74,20 +74,48 @@ const POSES = {
   recoil: { armR: [[-.85, .15, -.45], [-.6, .65, .25]], armL: [[.75, .5, .15], [-.35, .9, .2]], spine: [.06, .8, -.6], head: [-.3, .75, -.6], drop: .12 },
   cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.75, -.55, -.35], [-.55, -.7, .35]], spine: [0, .92, -.38], head: [-.72, .69, -.05], drop: .12 },
   buckle: { armL: [[.3, -.9, .3], [-.1, -.85, .5]], armR: [[-.3, -.9, .3], [.1, -.85, .5]], spine: [0, .84, .54], head: [-.2, .75, .63], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
-  sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
-  spent: { hands: [.62, .2, .76], armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .95, .3], head: [0, .97, .25], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.66, .75]] },
+  spent: { hands: [.62, .2, .76], armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .95, .3], head: [0, .97, .25], drop: .84, legs: [[.17, .52, .84], [-.03, -.66, .75]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lured: { armR: [[-.2, -.9, .35], [.85, .25, .5]], spine: [0, .97, .22], head: [0, .96, .28] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] },
   // Down with it for a while, nobody stays one statue: the coal out in one hand with the other arm along a knee, or
   // both hands held out over it.
-  one: { armR: [[-.26, -.84, .47], [.22, .05, .97]], armL: [[.3, -.82, .48], [-.12, -.55, .83]], spine: [0, .97, .22], head: [0, .94, .34], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
-  warm: { armR: [[-.22, -.7, .68], [.3, -.2, .93]], armL: [[.22, -.7, .68], [-.3, -.2, .93]], spine: [0, .88, .47], head: [0, .9, .42], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  one: { armR: [[-.26, -.84, .47], [.22, .05, .97]], armL: [[.3, -.82, .48], [-.12, -.55, .83]], spine: [0, .97, .22], head: [0, .94, .34], drop: .84, legs: [[.17, .52, .84], [-.03, -.66, .75]] },
+  warm: { armR: [[-.22, -.7, .68], [.3, -.2, .93]], armL: [[.22, -.7, .68], [-.3, -.2, .93]], spine: [0, .88, .47], head: [0, .9, .42], drop: .84, legs: [[.17, .52, .84], [-.03, -.66, .75]] },
   // Up again and out of the road, the coal held in front.
   going: { armR: [[-.2, -.9, .38], [.2, -.05, .98]], spine: [0, .98, .18], head: [0, .97, .25] },
   standing: { armR: [[-.2, -.9, .42], [.55, .1, .83]], armL: [[.2, -.9, .42], [-.55, .1, .83]], spine: [0, 1, .06], head: [0, .98, .18] }
 }
+// Before they see you, each is busy with something of their own, half turned away.
+const SITTING = { drop: .84, legs: [[.16, -.04, 1], [-.02, -1, .06]], way: 'crate' }
+const IDLE = {
+  // Blowing into cold hands.
+  hands: { armR: [[-.22, -.93, .3], [.5, .44, .75]], armL: [[.22, -.93, .3], [-.5, .44, .75]], spine: [0, .97, .24], head: [0, .9, .42] },
+  slip: { armR: [[-.24, -.95, .18], [.52, .1, .85]], armL: [[.24, -.95, .18], [-.52, .1, .85]], spine: [0, .99, .1], head: [0, .83, .55], prop: 'paper' },
+  crate: { armR: [[-.2, -.75, .62], [.3, -.25, .92]], armL: [[.2, -.75, .62], [-.3, -.25, .92]], spine: [0, .9, .44], head: [0, .96, .28], ...SITTING },
+  // A line in the lap, hands going.
+  mend: { armR: [[-.18, -.9, .4], [.42, -.08, .9]], armL: [[.18, -.9, .4], [-.42, -.08, .9]], spine: [0, .92, .4], head: [0, .82, .57], prop: 'mend', ...SITTING },
+  smoke: { armR: [[-.2, -.94, .28], [.42, .8, .42]], armL: [[.3, -.95, .06], [-.45, -.72, .52]], spine: [0, 1, -.07], head: [.06, .99, .1],
+    legs: [[.12, -.99, .05], [.01, -1, 0], [-.03, -.97, .24], [0, -.98, -.2]], prop: 'smoke' },
+  sack: { armR: [[-.2, -.86, .47], [.12, -.82, .56]], armL: [[.2, -.86, .47], [-.12, -.82, .56]], spine: [0, .66, .75], head: [0, .75, .66],
+    drop: .3, legs: [[.2, -.8, .56], [.02, -.92, -.4]], prop: 'sack' }
+}
+const BUSY = ['slip', 'crate', 'smoke', 'mend', 'sack', 'hands']
+// The same, moving.
+function busy(name, t, h) {
+  const base = IDLE[name], swing = (v, x, y, z) => v.map((n, i) => n + [x, y, z][i])
+  const wave = Math.sin(t * (name === 'mend' ? 3.4 : 9) + h * 9), now = Math.sin(t * .9 + h * 20)
+  if (name === 'hands') return { ...base, armR: [base.armR[0], swing(base.armR[1], wave * .07, 0, 0)], armL: [base.armL[0], swing(base.armL[1], -wave * .07, 0, 0)] }
+  if (name === 'mend') return { ...base, armR: [base.armR[0], swing(base.armR[1], wave * .16, Math.max(0, wave) * .22, 0)], armL: [base.armL[0], swing(base.armL[1], wave * .06, 0, 0)] }
+  // A drag, then the hand goes down.
+  if (name === 'smoke' && now < .35) return { ...base, armR: [[-.2, -.98, .04], [.02, -.6, .8]] }
+  if (name === 'sack') return { ...base, spine: [0, base.spine[1] + now * .08, base.spine[2]] }
+  if (name === 'slip' && now > .85) return { ...base, head: [.25, .98, .15] }
+  return base
+}
+
 // Each one's own number, 0..1, so no two move on the same beat.
 const own = m => m.id * .6180339 % 1
 
@@ -132,12 +160,20 @@ export function createCrew(scene, _flash) {
   ember.visible = false // kept in the scene so its shaders are warm; each person holds a clone
   root.add(spill, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
-  const gazeAt = new THREE.Vector3()
+  const gazeAt = new THREE.Vector3(), beside = new THREE.Vector3()
 
   // Cue names match sound.crew(): windup, step, throw, break (plus ring, glance, drop, cry).
   const sound = (name, m, more) => events.push({ type: 'sound', name, kind: m.look, id: m.id, x: m.x, z: m.z, ...more })
   const hostile = m => m.kind !== 'frightened' && m.state !== 'stopped' && m.state !== 'lit'
-  const set = (m, state) => { m.state = state; m.t = 0 }
+  const set = (m, state) => { m.state = state; m.t = 0; wake(m) }
+  // They have seen you: what they were busy with stays where it is.
+  function wake(m) {
+    if (!m.act) return
+    m.act = null
+    m.seen = clock
+    m.pose.way = 'right'
+    for (const prop of m.body.leave?.() || []) { root.attach(prop); (m.left ??= []).push(prop) }
+  }
   const chestOf = m => chest.set(m.x, (m.look === 'child' ? .7 : m.state === 'hidden' ? .6 : 1.2), m.z)
 
   // The three under the sheet never walk, so they have to stand where all of them can be seen: in from the
@@ -158,6 +194,14 @@ export function createCrew(scene, _flash) {
     const body = createBody(look === 'line' ? 'tarpline' : look, undefined, true)
     const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
     Object.assign(m, tuned(opts))
+    // Not the three under the sheet, and nobody a situation has placed to throw.
+    if (type !== 'line' && type !== 'torch' && !m.aim && !m.tag) {
+      const h = own(m)
+      m.act = type === 'frightened' ? (m.id % 2 ? 'hands' : 'crate') : BUSY[m.id % BUSY.length]
+      // They notice one after another, never together.
+      m.notice = clock + Math.min(4.6, (type === 'stripped' ? .5 : 1.3) + members.filter(o => o.act).length + h * .7)
+      m.yaw += (m.id % 2 ? 1 : -1) * (.9 + h * .7)
+    }
     body.group.position.set(x, 0, z)
     body.group.rotation.y = m.yaw
     root.add(body.group)
@@ -174,6 +218,7 @@ export function createCrew(scene, _flash) {
   }
   function remove(m) {
     root.remove(m.body.group)
+    for (const prop of m.left || []) root.remove(prop)
     if (m.coal) root.remove(m.coal)
     m.body.dispose()
   }
@@ -237,6 +282,13 @@ export function createCrew(scene, _flash) {
     e.blink = 0
     e.brow = 0
     e.mouth = 0
+    if (m.act) {
+      // Eyes on their own work.
+      const turn = m.body.group.rotation.y
+      e.look = (m.gaze ??= new THREE.Vector3()).set(m.x + Math.sin(turn) * .8, m.pose.drop > .6 ? .5 : 1, m.z + Math.cos(turn) * .8)
+      return
+    }
+    if (m.seen !== undefined && clock - m.seen < 1.2 && m.state === 'walk') { e.look = gazeAt.set(eye.x, eye.y, eye.z); e.brow = -.3; return }
     if (m.state === 'stopped') {
       e.blink = t < 2.5 ? 1 : Math.max(t > 2.75 && t < 2.9 ? 1 : 0, 0)
       e.brow = t < 2.5 ? -.8 : .45
@@ -296,6 +348,7 @@ export function createCrew(scene, _flash) {
     m.hold = null
     if (m.state === 'stopped' && m.t < 0) return m.body.apply(m.pose, 0)
     if (m.going) { want = m.speed > .1 ? POSES.going : POSES.standing; rate = 3.5 }
+    else if (m.act) { want = busy(m.act, clock, h); rate = 6; if (want.way) pose.way = want.way }
     else if (m.state === 'stopped') {
       // Nobody's knees give on the same beat.
       const t = m.t < .24 ? m.t : .24 + (m.t - .24) / (.85 + .4 * h)
@@ -328,7 +381,9 @@ export function createCrew(scene, _flash) {
     pose.jolt = m.jolt > 0
     pose.recoil = m.state === 'stopped' && m.t < .24 && m.kind !== 'line'
     // The visor is knocked up by the light and stays up.
-    pose.up = (pose.up || 0) + ((m.state === 'stopped' || m.state === 'lit' ? 1 : 0) - (pose.up || 0)) * (dt ? 1 - Math.exp(-14 * dt) : 0)
+    // (And it is up while they are busy with something else.)
+    const up = m.act || m.state === 'stopped' || m.state === 'lit' ? 1 : 0
+    pose.up = m.act && !dt ? 1 : (pose.up || 0) + (up - (pose.up || 0)) * (dt ? 1 - Math.exp(-14 * dt) : 0)
     const k = dt ? 1 - Math.exp(-rate * dt) : 1
     const ease = (from, to) => from ? from.map((v, i) => v + (to[i] - v) * k) : [...to]
     for (const [arm, w] of [['armR', 'wR'], ['armL', 'wL']]) {
@@ -340,18 +395,27 @@ export function createCrew(scene, _flash) {
     if (want.legs) {
       const legs = want.legs.length > 2 ? want.legs : [...want.legs, ...want.legs]
       pose.legs = pose.legs ? legs.map((v, i) => ease(pose.legs[i], v)) : legs.map(v => [...v])
-    } else if (want === poses.carry || want === POSES.lured || want === POSES.huddle || want === POSES.recoil || want === POSES.cover) pose.legs = null
+    } else if (m.act || want === poses.carry || want === POSES.lured || want === POSES.huddle || want === POSES.recoil || want === POSES.cover) pose.legs = null
     pose.body = (pose.body || 0) + ((lower ? 1 : 0) - (pose.body || 0)) * k
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
     pose.hands = want.hands
+    pose.prop = m.act ? want.prop || null : null
     if (m.going) pose.legs = null
     pose.speed = m.speed
     pose.drop += bounce
     express(m)
     m.body.apply(pose, dt)
     pose.drop -= bounce
+    const tool = m.body.tool
     holdTool(m.body, pose.toolDir, dt ? k : 1)
+    // While busy the tool stands or lies beside them; on noticing it comes up into the hand.
+    const laid = m.act ? 1 : Math.max(0, 1 - (clock - (m.seen ?? -9)) / .5)
+    if (tool && laid > 0) {
+      const lamp = tool.name === 'Lantern'
+      tool.position.lerp(beside.set(-.55, lamp ? .33 : .035, lamp ? .2 : -.2), laid)
+      if (m.act) tool.rotation.set(lamp ? 0 : Math.PI / 2, 0, 0)
+    }
   }
 
   // No two come down alike: on the left knee, on the right, or sat back with their knees up.
@@ -442,6 +506,12 @@ export function createCrew(scene, _flash) {
     m.speed = 0
     const lure = m.lure
     m.lure = null
+    if (m.act) {
+      if (!(clock >= m.notice || far < 3.4 || m.jolt > 0 || lure || m.aim || m.tag || m.state !== 'walk')) return
+      wake(m)
+    }
+    // Head first, then the rest of them.
+    if (!lure && m.state === 'walk' && clock - (m.seen ?? -9) < .4) return
     // Somebody a play is working with is not lost to one fright: they get up again.
     if (m.state === 'hidden' && m.stays && m.t > 4) { set(m, 'walk'); m.turned = 0 }
     if (lure && (m.state === 'walk' || m.state === 'lured')) {

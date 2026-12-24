@@ -13,10 +13,14 @@ export class DialogueTrack {
   #volume = .72;
   #stamp = 0;
   #watchdog;
+  #wire;
 
-  constructor(catalog, {create = url => new Audio(url), onActivity, onError}) {
+  // wire(audio) may give level(value, seconds) for that element (Soundscape.voiceLine): no word is then cut
+  // on or off in one sample. Without it the element's own volume is used.
+  constructor(catalog, {create = url => new Audio(url), wire = () => null, onActivity, onError}) {
     this.#catalog = catalog;
     this.#create = create;
+    this.#wire = wire;
     this.#onActivity = onActivity;
     this.#error = onError;
   }
@@ -36,7 +40,8 @@ export class DialogueTrack {
 
   setVolume(value) {
     this.#volume = Math.max(0,Math.min(1,value));
-    if (this.#clip) this.#clip.audio.volume = this.#volume;
+    if (this.#clip?.level) this.#clip.level(this.#volume, .03);
+    else if (this.#clip) this.#clip.audio.volume = this.#volume;
     this.#activity(Boolean(this.#clip && this.#volume && !this.#paused));
   }
 
@@ -45,9 +50,13 @@ export class DialogueTrack {
     this.#paused = value;
     if (!this.#clip) return;
     if (value) {
-      this.#stamp++;
+      const stamp = ++this.#stamp;
       clearTimeout(this.#watchdog);
-      this.#clip.audio.pause();
+      const {audio, level} = this.#clip;
+      if (level) {
+        level(0, .015);
+        setTimeout(() => { if (stamp === this.#stamp) audio.pause(); }, 25);
+      } else audio.pause();
       this.#activity(false);
     } else this.#play();
   }
@@ -69,6 +78,8 @@ export class DialogueTrack {
       }
     }, Math.ceil(this.remaining * 1000) + 5000);
     arm(this.#clip.audio.currentTime || 0);
+    // a resume within the 25 ms of a pause: the element never stopped, so no 'playing' comes
+    if (this.#clip.level && this.#clip.audio.paused === false) this.#clip.level(this.#volume, .008);
     this.#clip.audio.play().catch(error => {
       if (stamp !== this.#stamp) return;
       this.stop();
@@ -83,8 +94,10 @@ export class DialogueTrack {
     const duration = this.#catalog[id];
     if (!(duration > 0)) return;
     const audio = this.#create('./assets/voices/' + id + '.m4a');
-    this.#clip = {audio,duration};
-    audio.volume = this.#volume;
+    const level = this.#wire(audio);
+    this.#clip = {audio,duration,level};
+    if (level) audio.onplaying = () => { if (this.#clip?.audio === audio && !this.#paused) level(this.#volume, .008); };
+    else audio.volume = this.#volume;
     audio.onended = () => { if (this.#clip?.audio === audio) this.stop(); };
     audio.onerror = () => {
       if (this.#clip?.audio !== audio) return;
@@ -99,12 +112,14 @@ export class DialogueTrack {
     this.#stamp++;
     clearTimeout(this.#watchdog);
     if (!this.#clip) return;
-    const {audio} = this.#clip;
+    const {audio, level} = this.#clip;
     this.#clip = null;
-    audio.onended = audio.onerror = null;
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
+    audio.onended = audio.onerror = audio.onplaying = null;
+    const release = () => { audio.pause(); audio.removeAttribute('src'); audio.load(); };
+    if (level && !audio.paused && !audio.ended) {
+      level(0, .015);
+      setTimeout(release, 25);
+    } else release();
     this.#activity(false);
   }
 }

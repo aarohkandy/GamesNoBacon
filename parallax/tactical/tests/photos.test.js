@@ -16,15 +16,20 @@ test('dim pictures are lifted, bright ones left alone', () => {
 })
 
 test('the gallery never stores a black frame, and waits for the light', async () => {
-  let frames = [], clock = 0, lit = 0, saved = null
-  const context = { drawImage() {}, getImageData: () => ({ data: picture(lit) }) }
+  let frames = [], clock = 0, lit = 0, saved = null, waits = 0
+  // The game's own context: every call and constant answers, the fence is ready on the second look.
+  const gl = new Proxy({
+    TIMEOUT_EXPIRED: 1, WAIT_FAILED: 2, isContextLost: () => false, isEnabled: () => false, fenceSync: () => ({}),
+    clientWaitSync: () => ++waits % 2 ? 1 : 3, getBufferSubData: (_, __, data) => data.fill(200, 0, data.length * lit / 100)
+  }, { get: (known, key) => key in known ? known[key] : typeof key === 'string' && /^[A-Z]/.test(key) ? key : () => ({}) })
   Object.assign(globalThis, {
     requestAnimationFrame: fn => frames.push(fn),
-    document: { getElementById: () => ({ width: 960, height: 540 }), createElement: () => ({ getContext: () => context, toDataURL: () => 'data:lit' }) }
+    ImageData: class {},
+    document: { getElementById: () => ({ width: 960, height: 540, getContext: () => gl }), createElement: () => ({ getContext: () => ({ putImageData() {} }), toDataURL: () => 'data:lit' }) }
   })
   const now = performance.now
   performance.now = () => clock
-  const run = () => { for (let i = 0; i < 30 && frames.length; i++) { clock += 17; frames.shift()() } }
+  const run = () => { for (let i = 0; i < 60 && frames.length; i++) { clock += 17; frames.shift()() } }
   const photos = createPhotos({ getItem: () => null, setItem: (_, v) => { saved = JSON.parse(v) } })
   photos.take('night', 1)
   run()
@@ -40,6 +45,7 @@ test('the gallery never stores a black frame, and waits for the light', async ()
   performance.now = now
   delete globalThis.document
   delete globalThis.requestAnimationFrame
+  delete globalThis.ImageData
 })
 
 test('one picture for each place: the weightiest, and old doubles are thinned', () => {

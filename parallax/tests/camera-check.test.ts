@@ -123,6 +123,10 @@ describe('camera check, faults while finding', () => {
       }
     })
   }
+  it('says to come to the light while the screen is lighting a player it cannot see', () => {
+    expect(run(() => ({ lit: true, luma: 70 }), 3).view).toMatchObject({ fault: 'dark', title: 'Come closer to the light.' })
+    expect(run(() => ({ ...both({ o: 1.2 }), lit: true }), 3).view).toMatchObject({ fault: 'turned', note: 'Come closer to the light.' })
+  })
   it('says slow within 2 s when the camera crawls, and still lets good hands through', () => {
     const r = run(good(), 10, { fps: 8 })
     expect(r.first('slow')).toBeLessThanOrEqual(2)
@@ -352,7 +356,7 @@ describe('camera check, words', () => {
     expect(says(LIMITS.near[0] - .001)).toBe('')
     expect(says(.13, LIMITS.side[0] - .001)).toContain('inside')
     expect(says(.13, LIMITS.side[0] + .001)).toBe('')
-    expect(says(.13, .5, LIMITS.dark[0] - 1)).toContain('dark')
+    expect(says(.13, .5, LIMITS.dark[0] - 1)).toContain('to the light')
     expect(says(.13, .5, 120, LIMITS.slow[0] - 1)).toContain('slow')
   })
 })
