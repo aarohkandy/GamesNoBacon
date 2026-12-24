@@ -146,7 +146,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     feed({ ...frame, time: frame.capturedAt, body: frame.poses[0], poses: lean ? frame.poses : [] })
   }, recover, { campaign: true, body: true,
     // ?gpu=1, ?feed=page and ?lean=1 are for comparing on a real machine
-    gpu: options.gpu ?? params.get('gpu') === '1', page: params.get('feed') === 'page' })
+    gpu: options.gpu ?? params.get('gpu') !== '0', page: params.get('feed') === 'page' })
   document.body.append(video)
   // A picture can stop moving without any error (another program takes the camera, a driver hangs).
   let seenTime = -1, movedAt = 0

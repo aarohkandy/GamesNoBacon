@@ -42,6 +42,10 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   debug.actors = actors;
   debug.set = set;
   const beats = beatsFor(node, line, choosing);
+  // Voss's last word here: the switch hand crossed the whole face, so the arms hang for this line only
+  if (!choosing && node.id === 'pump-sleepers' && line === 3 && beats.has('ines')) beats.set('ines', {...beats.get('ines'), do:'', job:'hang'});
+  // the order stood edge-on against Voss's nose: on this line Mara's hand is empty and down
+  if (!choosing && node.id === 'spire-pledge' && line === 1 && beats.has('mara')) beats.set('mara', {...beats.get('mara'), do:'stand-with-hands-down'});
   const all = Object.entries(actors);
   const said = node.lines?.[Math.min(line, (node.lines?.length ?? 1) - 1)]?.[1] ?? '';
   const starts = thoughts(said);
@@ -105,7 +109,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
       continue;
     }
     const last = actor.job;
-    const name = last?.place === place && !taken.has(last.name) && (!last.needs || spot?.[last.needs]) ? last.name
+    const name = beat?.job ? beat.job : last?.place === place && !taken.has(last.name) && (!last.needs || spot?.[last.needs]) ? last.name
       : pickJob({who:id, place, taken, spot, feel:beat?.feel});
     taken.add(name);
     business.run('job', {name, seed, spot}, '');

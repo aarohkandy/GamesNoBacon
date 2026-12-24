@@ -55,6 +55,8 @@ export const JOBS = {
   off:{phases:[[3.6, 'hip', 'hip'], [3.2, 'pocket', 'pocket'], [3, null, null], [3.4, 'collar', 'collar']]},
   off2:{phases:[[3.2, 'pocket', 'pocket'], [3, 'neck', 'neck'], [3.6, null, null], [2.8, 'pocket', 'pocket']]},
   off3:{phases:[[3, null, null], [3.4, 'collar', 'collar'], [3.2, 'hip', 'hip'], [3.4, 'pocket', 'pocket']]},
+  // both arms hanging: asked for by name (direct.js), for a line where any raised hand is in the way
+  hang:{phases:[[60, null, null]]},
   tired:{phases:[[3.2, 'eyes', 'hip'], [3.4, 'pocket', 'hip'], [3, 'neck', 'pocket'], [3.4, null, 'hip']]},
 };
 

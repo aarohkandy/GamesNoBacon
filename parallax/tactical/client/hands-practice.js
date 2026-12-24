@@ -244,7 +244,7 @@ async function useCamera() {
   note.textContent = 'Starting the camera and the hand model...'
   listenUp() // inside the click, so the browser allows sound
   try {
-    const created = await createCameraSource({ targets, gpu: query.get('gpu') === '1', calibrate: query.get('calibrate') === '1', help: false })
+    const created = await createCameraSource({ targets, gpu: query.get('gpu') !== '0', calibrate: query.get('calibrate') === '1', help: false })
     overrides(created.detector.config)
     source?.dispose()
     source = withMirror(created) // your own picture, big while learning: a hand that is seen lights up

@@ -159,7 +159,7 @@ export function chartCamera(layout, selected, width, height, fitAll = false) {
     const space = size - extent * zoom
     return space >= 0 ? space / 2 : clamp(size / 2 - anchor * zoom, space, 0)
   }
-  return {x:place(width,layout.width,p.x), y:place(room,layout.height,p.y + 10), zoom, fit}
+  return {x:layout.width * zoom - width < 70 ? (width - layout.width * zoom) / 2 : place(width,layout.width,p.x), y:place(room,layout.height,p.y + 10), zoom, fit} // a small overflow is shared by both sides, so no label is cut
 }
 
 // A direct route can bypass an entire column (e.g. walk past the vault).
