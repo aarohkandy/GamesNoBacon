@@ -23,12 +23,14 @@ try {
   page.on('console', message => {
     if (message.type() === 'error' || /face unavailable/.test(message.text())) problems.push(message.text().slice(0, 300));
   });
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.goto(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`);
   const missing = await page.evaluate(async () => {
     const T = await import('three');
-    const {createActor} = await import('/src/film/cast.js');
-    const {createSet} = await import('/src/film/sets/index.js');
-    const {createLookLight} = await import('/src/film/kit/skin.js');
+    // paths held in variables: they are served by the game server, not resolvable from this file
+    const castPath = '/src/film/cast.js', setsPath = '/src/film/sets/index.js', skinPath = '/src/film/kit/skin.js';
+    const {createActor} = await import(castPath);
+    const {createSet} = await import(setsPath);
+    const {createLookLight} = await import(skinPath);
     const renderer = new T.WebGLRenderer();
     renderer.setSize(800, 340);
     renderer.shadowMap.enabled = true;

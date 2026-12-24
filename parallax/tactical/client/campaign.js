@@ -1294,7 +1294,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       writeSave(storage, save)
       onDone(photos.show())
     }
-    return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: null }
+    return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: s.ghost || null }
   }
 
   // The camera source asks: is someone there to give to, and which chests can a shot snap to?

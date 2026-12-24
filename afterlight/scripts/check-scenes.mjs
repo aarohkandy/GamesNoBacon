@@ -57,7 +57,9 @@ for (const node of nodes) {
 }
 // With timers off (a setting) the timeout choices are gone: can every ending still be reached?
 {
-  const seen = new Set(), queue = [['returns', {flags:{}, bonds:{sil:0, teo:0, ines:0}}]], found = new Set();
+  const seen = new Set(), found = new Set();
+  /** @type {[string, {flags: Record<string, any>, bonds: Record<string, number>}][]} */
+  const queue = [['returns', {flags:{}, bonds:{sil:0, teo:0, ines:0}}]];
   while (queue.length) {
     const [id, state] = queue.pop();
     const key = id + JSON.stringify(state);
@@ -81,6 +83,7 @@ for (const node of nodes) {
 
 // ---- what each moment shows ----
 // What the place heading says the picture should be. Independent of the list in shots.js.
+/** @type {[RegExp, string[]][]} */
 const HEADINGS = [
   [/nine years ago/, ['memory']],
   [/wheelhouse|wireless/i, ['wheelhouse']],
@@ -94,6 +97,7 @@ const HEADINGS = [
   [/chimney|tiled roof|viaduct|The Thread|reservoir|Garden|Mud flats|The hill$|High road|bypass|Palm house roof/i, ['heights']],
 ];
 // Words that place the speaker somewhere. Said on a set not listed, a person reads the line.
+/** @type {[RegExp, string[]][]} */
 const WORDS = [
   [/hill stairs|turnstile|watchman|fishmonger|the stalls?\b|night market/i, ['market']],
   [/(your|her|my) desk|\bdrawer\b|petty cash|the clerk|office printer/i, ['office', 'vault', 'tower']],

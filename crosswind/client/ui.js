@@ -9,6 +9,7 @@ import { openCampaign } from './campaign-ui.js'
 import { BINDINGS, bindable, crouchNote, keyName, setKeys } from './input.js'
 import { MATCHES, ledgerLine } from '../shared/campaign.js'
 import { setNight } from './nights.js'
+import { press } from './front-page.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 const arenaOrder = Object.keys(ARENAS)
@@ -612,14 +613,17 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     // The machine keeps a build's shaders after its first start, so only that one is slow.
     if (done >= 1) storage().setItem('crosswind.loaded.' + mapId, import.meta.url)
     byId('load-fill').style.transform = 'scaleX(' + Math.min(1, done).toFixed(3) + ')'
+    press.progress(done)
     setText('load-label', 'Preparing ' + arenaName + ' \u00b7 ' + doing)
   }
   function loading(active) {
     show('loading', active)
     byId('menu').inert = active
+    const paper = press.loading(active)
     if (!active) return
     setText('load-label', 'Preparing ' + arenaName)
     setText('load-note', storage().getItem('crosswind.loaded.' + mapId) === import.meta.url ? '' : 'First start takes a little longer.')
+    return paper
   }
   function showMenu(error = '') {
     // An error while the loading screen is still up is a failed load, not a failed match.
@@ -850,6 +854,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     renderMode()
     // A match from this form belongs to no night of the week.
     setNight('quick')
+    if (mode === 'solo') await press.play()
     try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber }) }
     catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
   })

@@ -225,6 +225,9 @@ def scan(game=".", assets=True):
                     continue
                 if st.st_mode & 0o170000 == 0o100000:
                     found[name + "/" + os.path.relpath(p, root)] = [st.st_mtime_ns, st.st_size]
+    for e in os.scandir(os.path.join(REPO, "kit")):  # and the single files beside it that games import (first-start.js, frame.js ...)
+        if e.is_file(follow_symlinks=False) and e.name.endswith((".js", ".mjs", ".json")):
+            found["GamesNoBacon/kit/" + e.name] = [e.stat().st_mtime_ns, e.stat().st_size]
     return found
 
 
@@ -274,7 +277,7 @@ def snapshot(now, games):
     snap = {}
     for p in now:
         part = p.split("/")
-        if not (part[0] == "kit" and p.endswith(CODE) or p.startswith("GamesNoBacon/kit/people/") and p.lower().endswith(SOURCE)
+        if not (part[0] == "kit" and p.endswith(CODE) or p.startswith("GamesNoBacon/kit/") and p.lower().endswith(SOURCE)
                 or part[0] == "GamesNoBacon" and len(part) > 2 and part[1] in games and p.lower().endswith(SOURCE)):
             continue
         path = os.path.join(GB, p)
@@ -727,7 +730,7 @@ def main():
     # files the mirror has not caught up on: small ones and named ones travel with the job
     stale = sorted((p for p in now if state["files"].get(p) != now[p]), key=lambda p: (p in state["files"], now[p][1]))
     named = {os.path.relpath(f, GB) for f in inputs if inside(f, GB)}
-    mine = ("GamesNoBacon/" if game == "." else f"GamesNoBacon/{game}/", "kit/", "GamesNoBacon/kit/people/") + (("downloads/",) if mode == "bake" else ())
+    mine = ("GamesNoBacon/" if game == "." else f"GamesNoBacon/{game}/", "kit/", "GamesNoBacon/kit/") + (("downloads/",) if mode == "bake" else ())
     # files of this game the box has never had: a job without them quietly loads nothing
     absent = [] if game == "." else [p for p in stale if p.startswith(mine[0]) and p not in state["files"]]
     if absent:
@@ -842,11 +845,11 @@ def main():
     # base = a RAM copy of the mirror, refreshed here. A job gets real copies of what it might rewrite (a job writing
     # through a hard link would change every other job's file) and links only to node_modules and downloads.
     skip, link = "", ""
-    if kind == "browser":
+    if kind == "browser":  # what rsync skips and what find links must be the same files: in find -path, * crosses slashes, in rsync only ** does
         types = ("glb", "bin", "m4a", "mp3", "wav", "ogg", "hdr", "exr", "ktx2")
         trees, images = ("assets", "public"), ("png", "jpg")
         skip = " ".join([f"--exclude='*.{e}'" for e in types] +
-                        [f"--exclude='/GamesNoBacon/*/{t}/**.{e}'" for t in trees for e in images])
+                        [f"--exclude='/GamesNoBacon/**/{t}/**.{e}'" for t in trees for e in images])
         any_of = lambda flag, pats: "\\( " + " -o ".join(f"{flag} '{x}'" for x in pats) + " \\)"
         link = (f"find GamesNoBacon kit -path 'GamesNoBacon/{game}' -prune -o -type f -not -path '*/node_modules/*' -not -path '*/.dist-*' \\( {any_of('-name', ['*.' + e for e in types])} -o "
                 f"{any_of('-path', [f'GamesNoBacon/*/{t}/*' for t in trees])} {any_of('-name', ['*.' + e for e in images])} \\) "

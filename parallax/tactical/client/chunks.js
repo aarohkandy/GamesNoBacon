@@ -33,7 +33,7 @@ export function chunk(mesh, places = []) {
     piece.matrixAutoUpdate = false
     Object.assign(piece.userData, mesh.userData)
     mesh.add(piece)
-    if (place !== null) own.push([piece, place])
+    if (place !== null) { piece.userData.place = place; own.push([piece, place]) }
   }
   mesh.layers.disableAll()
   return here => { for (const [piece, place] of own) piece.visible = !here || here === place }

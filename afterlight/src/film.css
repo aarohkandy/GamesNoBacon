@@ -127,7 +127,7 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 
 /* The one prompt (hold.js): a ring that fills, its verb, one short hint. Always at the bottom centre, in the dark
    under the picture, the same place every time; never beside a thing or over a face. */
-#screen .act {position:absolute;left:50%;top:auto;translate:-50% 0;bottom:max(6px,calc(var(--bar) / 2 - 28px));z-index:3;display:grid;grid-template-columns:auto auto;column-gap:14px;align-content:center;align-items:center;justify-content:center;width:max-content;max-width:94vw;min-height:56px;margin:0;padding:0;border:0;background:none;color:#f6efdf;text-align:left;cursor:pointer;touch-action:none;text-shadow:0 1px 3px #000,0 0 14px #000;animation:fade-in .35s both}
+#screen .act {position:absolute;left:50%;top:auto;translate:-50% 0;bottom:max(6px,calc(var(--bar) / 2 - 28px));z-index:3;display:grid;grid-template-columns:auto auto;column-gap:14px;align-content:center;align-items:center;justify-content:center;width:max-content;max-width:94vw;min-height:56px;margin:0;padding:0;border:0;background:none;color:#f6efdf;text-align:left;cursor:pointer;touch-action:none;text-shadow:0 1px 3px #000,0 0 14px #000;animation:fade-in .35s backwards}
 .act svg {grid-row:span 2;width:50px;height:50px;rotate:-90deg;filter:drop-shadow(0 0 6px #000c);transition:scale .08s}
 .act circle {fill:#05090a66;stroke:#f3e7cc80;stroke-width:1.5}
 .act circle.fill {fill:none;stroke:var(--gold);stroke-width:3;stroke-dasharray:var(--p,0) 1}
@@ -145,6 +145,7 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 .act.done {opacity:0;pointer-events:none;transition:opacity .4s}
 @keyframes act-turn {from {rotate:-90deg} to {rotate:270deg}}
 @keyframes act-nudge {from {scale:1} to {scale:1.22}}
-/* the words stand clear of it, and nothing offers to go on while a hand is wanted */
+/* the words stand clear of it, and nothing offers to go on while a hand is wanted, or while the story still
+   waits for what the hand did (the gate wheel and the water after it) */
 #game:has(.act:not(.done)) .subtitle {bottom:calc(max(var(--bar),72px) + 2.4vh)}
-#game:has(.act:not(.done)) .dialogue .next {visibility:hidden}
+#game:has(.act) .dialogue .next {visibility:hidden}

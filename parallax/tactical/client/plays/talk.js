@@ -13,7 +13,7 @@ const ENOUGH = 3, APART = 3.4
 // how long the far light stays lit, the dark between, and the quiet after a call before it is said again
 const ON = { Q: .3, L: 1.3 }, GAP = .45, QUIET = 3.6
 // each call gives up after this long, and the whole thing by HARD (the director's backstop is 80)
-const CALL_MOST = 15, HARD = 74, WRONG_MOST = 6, SILENT_MOST = 3
+const CALL_MOST = 15, HARD = 66, WRONG_MOST = 6, SILENT_MOST = 3
 // metres out, before the first answer and after each: her own line from the stop (places-art/north-quay.js)
 const FAR = [44, 34, 26], ALONGSIDE = 12, SHORT = 27
 const out = d => ({ x: 4 - .16 * d, z: -28 - .987 * d })

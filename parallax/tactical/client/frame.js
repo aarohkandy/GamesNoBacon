@@ -250,9 +250,16 @@ export function createFrame(renderer, options = {}) {
     return p
   }
 
+  // A still thing's motion shader is built the first time one of its kind moves, which is in front of the player
+  // when a ring starts to turn. Three throwaway meshes, one a side, have all of them built on the first frame.
+  const nothing = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
+  let early = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map(side => new THREE.Mesh(nothing, new THREE.MeshBasicMaterial({ side })))
+
   function drawMotion(scene, camera) {
     const list = survey(scene), used = []
     for (const p of motion.children) p.visible = false
+    for (const o of early) proxyFor(o).visible = true
+    early = []
     for (const o of list.meshes) {
       const world = o.matrixWorld.elements
       let was = list.was.get(o), moved = false

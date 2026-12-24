@@ -7,20 +7,20 @@ import { mountAct } from '../film/hold.js';
 import { createHand } from '../film/hand.js';
 import * as things from './desk-things.js';
 import { inRoom, held } from './desk-room.js';
-import { LINES } from './lines.js';
 
 const {V, DESK} = things;
 const PI = Math.PI;
 const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 
-// the recording's own words (story 'recording'), so the takes already made are the ones heard
-Object.assign(LINES, {
+// the recording's own words (story 'recording'), so the takes already made are the ones heard. They are not new
+// lines, so they stay out of LINES: say() takes the [speaker, text] pair itself.
+const RECORDED = {
   vs0:['Voss', 'Open it, Oda.'],
   vs1:['Mum', 'My children are down there.'],
   vs2:['Voss', 'So are six hundred people. Up there are fourteen thousand.'],
   vs3:['Voss', 'Please.'],
   vs4:['Mum', 'Teo. Mara. Wake up.'],
-});
+};
 
 /** A camera of the piece's, and a second one kept the same so a cut-off hand can be posed to it. */
 function eyes(ctx) {
@@ -162,21 +162,21 @@ async function gateRoom(ctx) {
 
   await holdTo(ctx, 'Tell her to open it', .8);
   face.name = 'fear'; face.weight = .5;
-  await ctx.say('vs0', {mood:'grief'});
+  await ctx.say(RECORDED.vs0, {mood:'grief'});
   look(window_); // past you: the street window
   face.name = 'grief'; face.weight = .75;
   await ctx.wait(.5);
-  await ctx.say('vs1', {mood:'grief'});
+  await ctx.say(RECORDED.vs1, {mood:'grief'});
   look(at);
   set.data.water?.(.12);
   await holdTo(ctx, 'Give her the numbers', 1);
-  await ctx.say('vs2', {mood:'hush'});
+  await ctx.say(RECORDED.vs2, {mood:'hush'});
   face.name = 'anger'; face.weight = .5;
   await ctx.wait(.6);
   set.data.water?.(.24);
   await holdTo(ctx, 'Say please', 1.8);
   face.name = 'grief'; face.weight = .9;
-  await ctx.say('vs3', {mood:'grief'});
+  await ctx.say(RECORDED.vs3, {mood:'grief'});
   await ctx.wait(1.2);
 
   // the bell
@@ -190,7 +190,7 @@ async function gateRoom(ctx) {
   cam([.6, 2.1, -2.6], [5.2, .2, -11], 30, 1.8);
   await ctx.wait(1.4);
   set.data.pull?.(0);
-  await ctx.say('vs4', {mood:'grief'});
+  await ctx.say(RECORDED.vs4, {mood:'grief'});
   await ctx.wait(.4);
 
   // ---- turn it, from this side ----

@@ -73,7 +73,8 @@ test('every line a piece says is written, and no take collides with the story', 
     const source = await readFile(join(night, file), 'utf8');
     for (const [, name] of source.matchAll(/\bsay\(\s*'(\w+)'/g)) assert.ok(LINES[name], file + ' says ' + name);
     for (const [, list] of source.matchAll(/\bsay:\s*\[([^\]]*)\]/g))
-      for (const [, name] of list.matchAll(/'(\w+)'/g)) assert.ok(LINES[name], file + ' says ' + name);
+      // `as:'name'` names whose mouth moves, not a line key
+      for (const [, name] of list.replace(/\bas:\s*'\w+'/g, '').matchAll(/'(\w+)'/g)) assert.ok(LINES[name], file + ' says ' + name);
   }
 });
 

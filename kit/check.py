@@ -17,15 +17,15 @@ def run(c):
     try: r = subprocess.run(c, shell=True, capture_output=True, text=True, timeout=240); return c, r.returncode, r.stdout + r.stderr
     except subprocess.TimeoutExpired as e: return c, 124, f"longer than 240 s\n{(e.stdout or b'').decode(errors='ignore')[-600:]}"
 t0 = time.time()
-with cf.ThreadPoolExecutor(14) as x: done = list(x.map(run, jobs))
+with cf.ThreadPoolExecutor(32) as x: done = list(x.map(run, jobs))
 crowd, bad = [], []
-for c, rc, out in done:
-    if rc:
-        again = run(c); (bad if again[1] else crowd).append(again if again[1] else (c, rc, out))
+failed = [d for d in done if d[1]]
+with cf.ThreadPoolExecutor(3) as x:  # once more with room around them
+    for first, again in zip(failed, x.map(run, [d[0] for d in failed])): (bad if again[1] else crowd).append(again if again[1] else first)
 count = lambda word: sum(int(n) for _, _, o in done for n in re.findall(rf"^# {word} (\d+)", o, re.M))
 for c, rc, out in bad:
     lines = [l for l in out.splitlines() if re.search(r"^\s*not ok|error|Error|✗|FAIL|expected|actual|longer than", l)] or out.splitlines()[-12:]
     print(f"\nFAILED ({rc}): {c}\n" + "\n".join("  " + l.strip()[:220] for l in lines[:14]))
-for c, *_ in crowd: print(f"passes alone, failed beside others: {c}")
+for c, *_ in crowd: print(f"passes with room around it, failed in the crowd: {c}")
 print(f"\ncheck {game}: {'FAILED, ' + str(len(bad)) + ' of' if bad else 'all passed,'} {len(jobs)} jobs; tests {count('pass')} passed, {count('fail')} failed; {time.time() - t0:.0f} s")
 sys.exit(1 if bad else 0)

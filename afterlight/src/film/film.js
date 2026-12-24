@@ -1025,8 +1025,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         black = !held && Boolean(api.card);
       }
       const start = () => jumpQueue([name], within(stage(name, cast)));
-      const staged = black ? painted().then(start) : start(), shown = black ? card(staged) : null;
-      const set = await staged.finally(() => shown).finally(() => { if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove(); });
+      const staged = black ? painted().then(start) : start(), covered = black ? card(staged) : null;
+      const set = await staged.finally(() => covered).finally(() => { if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove(); });
       for (const who of cast) promised.delete(name + ' ' + who);
       if (request !== token || dead) throw new Error('Another picture took over');
       unstand();

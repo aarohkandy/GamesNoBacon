@@ -42,7 +42,7 @@ const creased = `
     float close = clamp(1.6 - length(fwidth(vCloth)) * 110.0, 0.0, 1.0);
     float dye = clothNoise(vCloth * 19.0 + 3.1), fleck = clothNoise(vCloth * 130.0);
     diffuseColor.rgb *= mix(1.0, (0.85 + 0.3 * dye) * (1.0 + (fleck - 0.5) * 0.5 * close), woven);
-    float height = woven * ((clothNoise(vCloth * vec3(15.0, 38.0, 15.0)) - 0.5) * 0.011 + (clothNoise(vCloth * vec3(48.0, 26.0, 48.0)) - 0.5) * 0.0035 * close);
+    float height = woven * ((clothNoise(vCloth * vec3(15.0, 38.0, 15.0)) - 0.5) * 0.0075 + (clothNoise(vCloth * vec3(48.0, 26.0, 48.0)) - 0.5) * 0.0035 * close);
     vec3 alongX = dFdx(-vViewPosition), alongY = dFdy(-vViewPosition);
     vec3 r1 = cross(alongY, normal), r2 = cross(normal, alongX);
     float det = dot(alongX, r1);
@@ -248,8 +248,9 @@ function sleeves(person, bones) {
     const faces = []
     for (let i = 0; i < (cut ? cut.count : source.count); i += 3) {
       const f = [0, 1, 2].map(k => cut ? cut.getX(i + k) : i + k)
-      // two corners are enough: with all three, slivers of the old body showed at shoulder and wrist
-      if (f.filter(k => arm[k]).length < 2) continue
+      // at the shoulder two corners are enough, or slivers of the old body show; lower down that leaves teeth
+      const held = f.filter(k => arm[k]).length
+      if (held < 3 && !(held === 2 && below(points[f[0]]) < -0.15)) continue
       faces.push(f)
       // Normals are summed by place, so seams in the mesh do not open.
       const n = points[f[1]].clone().sub(points[f[0]]).cross(points[f[2]].clone().sub(points[f[0]]))

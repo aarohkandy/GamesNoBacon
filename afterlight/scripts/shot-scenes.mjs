@@ -21,7 +21,7 @@ const out = resolve(root, 'test-results/scenes');
 const {chromium} = createRequire(resolve(root, 'package.json'))('playwright'); // require, so farm.py can redirect it
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const workers = +(process.env.WORKERS || 6);
-const deadline = Date.now() + 1000 * (process.env.BUDGET || 840);
+const deadline = Date.now() + 1000 * Number(process.env.BUDGET || 840);
 rmSync(out, {recursive:true, force:true});
 mkdirSync(out, {recursive:true});
 execFileSync('node', [resolve(root, 'scripts/build.mjs')]);
@@ -36,7 +36,7 @@ const hands = nodes.filter(n => n.interaction && (!only || only.test(n.interacti
 const server = createGameServer(resolve(root, 'dist'));
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
-const url = 'http://127.0.0.1:' + server.address().port;
+const url = 'http://127.0.0.1:' + /** @type {import('node:net').AddressInfo} */ (server.address()).port;
 const results = [];
 const save = () => writeFileSync(resolve(out, 'results.json'), JSON.stringify(results, null, 1));
 const soon = (promise, ms, what) => new Promise((done, fail) => {
@@ -88,30 +88,34 @@ async function films(queue) {
     await page.route('**/__harness', route => route.fulfill({contentType:'text/html', body:HARNESS()}));
     await page.goto(url + '/__harness');
     await page.evaluate(async () => {
+      const w = /** @type {any} */ (window);
       const frames = [];
-      window.requestAnimationFrame = f => frames.push(f);
-      window.cancelAnimationFrame = () => {};
+      w.requestAnimationFrame = f => frames.push(f);
+      w.cancelAnimationFrame = () => {};
       let now = performance.now();
-      window.step = n => { for (let i = 0; i < n; i++) { now += 50; frames.splice(0).forEach(f => f(now)); } };
-      const {createFilm} = await import('/src/film/film.js');
-      const {nodes} = await import('/src/story/index.js');
-      window.film = createFilm(document.getElementById('stage'), {quality:'high'});
-      window.scenes = new Map(nodes.map(n => [n.id, n]));
+      w.step = n => { for (let i = 0; i < n; i++) { now += 50; frames.splice(0).forEach(f => f(now)); } };
+      // paths held in variables: they are served by the harness, not resolvable from this file
+      const filmPath = '/src/film/film.js', storyPath = '/src/story/index.js';
+      const {createFilm} = await import(filmPath);
+      const {nodes} = await import(storyPath);
+      w.film = createFilm(document.getElementById('stage'), {quality:'high'});
+      w.scenes = new Map(nodes.map(n => [n.id, n]));
     });
     for (const c of queue) {
       if (Date.now() > deadline) break;
       const file = `${String(c.index).padStart(3, '0')}-${c.set}-${c.node}.jpg`;
       try {
         const seen = await soon(page.evaluate(async c => {
-          const node = window.scenes.get(c.node);
-          window.film.motion = true;
-          window.film.show(c.title ? {title:true, art:'title', mood:'title', node} :
+          const w = /** @type {any} */ (window);
+          const node = w.scenes.get(c.node);
+          w.film.motion = true;
+          w.film.show(c.title ? {title:true, art:'title', mood:'title', node} :
             {node, state:c.state, art:c.art, line:c.line, speaker:c.speaker, text:c.text, mood:node.mood, choosing:c.choosing});
-          await window.film.loading;
-          window.step(4);
+          await w.film.loading;
+          w.step(4);
           document.getAnimations().forEach(a => a.finish());
-          const canvas = document.querySelector('canvas.film');
-          return canvas ? {ready:canvas.dataset.ready, cast:canvas.dataset.cast, hidden:canvas.style.visibility === 'hidden', move:window.film.shotKey}
+          const canvas = /** @type {HTMLCanvasElement | null} */ (document.querySelector('canvas.film'));
+          return canvas ? {ready:canvas.dataset.ready, cast:canvas.dataset.cast, hidden:canvas.style.visibility === 'hidden', move:w.film.shotKey}
             : {ready:'no canvas', hidden:true};
         }, c), 200000, c.combo);
         const wrong = seen.hidden ? 'BLACK: canvas hidden' : seen.ready !== c.set ? `WRONG SET: shows ${seen.ready}, wants ${c.set}` : '';

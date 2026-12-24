@@ -13,6 +13,7 @@ import { setNight } from './nights.js'
 import { paintPlan } from './radar.js'
 import { createTutorial } from './tutorial.js'
 import { story } from './story.js'
+import { press } from './front-page.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 // What a night leaves standing in the city, as the papers name it.
@@ -140,7 +141,9 @@ export function createCampaign({ start, leave }) {
   // The title says where the week stands, in the button and in the night behind it.
   function nameButton() {
     // Another window can write the week while a night is on: that night keeps its own sky.
-    if (!active) setNight(MATCHES[Math.min(loadSave(week).match, MATCHES.length - 1)].day)
+    const next = MATCHES[Math.min(loadSave(week).match, MATCHES.length - 1)].day
+    if (!active) setNight(next)
+    press.preload(next)
     const label = document.getElementById('campaign')?.firstChild
     if (!label) return
     const save = loadSave(week)
@@ -234,8 +237,9 @@ export function createCampaign({ start, leave }) {
     })
   }
 
-  function begin(index, options, replay = false) {
+  async function begin(index, options, replay = false) {
     const { map, team, level, ...match } = options
+    await press.play(MATCHES[index].day)
     try {
       start({ team, level, match })
     } catch (err) {
@@ -290,6 +294,8 @@ export function createCampaign({ start, leave }) {
     if (leaves) parts.push(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
     if (replay) parts.push(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
     if (stale) parts.push(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
+    const cutting = press.clipping(match.day)
+    if (cutting) parts.splice(1, 0, cutting)
     screen(parts, [
       [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
       ...(won || stale || replay ? [] : [giveUp(save)]),

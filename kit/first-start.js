@@ -14,8 +14,8 @@
 const LIMIT = 60000, SLOW = 12000
 
 async function version() {
-  const full = await navigator.userAgentData?.getHighEntropyValues(['fullVersionList']).catch(() => null)
-  return full?.fullVersionList?.map(b => b.brand + ' ' + b.version).sort().join() || navigator.userAgent
+  const full = await /** @type {any} */ (navigator).userAgentData?.getHighEntropyValues(['fullVersionList']).catch(() => null)
+  return full?.fullVersionList?.map(/** @param {any} b */ b => b.brand + ' ' + b.version).sort().join() || navigator.userAgent
 }
 
 // A frame nobody is looking at gets no animation frames; the timer keeps it going.
@@ -214,8 +214,8 @@ async function show(game, measured) {
     removeEventListener('message', hear)
     // Give the card its memory back now, not when the browser gets round to it.
     try {
-      const canvas = frame.contentDocument?.querySelector('canvas#game')
-      /** @type {HTMLCanvasElement} */ (canvas)?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+      const canvas = /** @type {HTMLCanvasElement | null | undefined} */ (frame.contentDocument?.querySelector('canvas#game'))
+      canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
     } catch { /* a page that never became ours */ }
     frame.remove()
     entry.seconds = (performance.now() - began) / 1000

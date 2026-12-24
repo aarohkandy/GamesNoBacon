@@ -22,7 +22,7 @@ export function create(ctx) {
   const marek = ctx.meet('Marek', MAREK)
   let t = 0, beats = 0, hand = null, rejects = 0, still = 0, slip = 0, wobble = 0, since = 9, jammed = 0
   let came = 0, done = -1, said = 0, photoed = false, out = 0, over = 0
-  /** @type {{ id: any, lantern: number }[]} */
+  /** @type {{ id: any, lantern: number, gone?: boolean }[]} */
   const foes = []
   const dead = lanterns.map(() => false)
 

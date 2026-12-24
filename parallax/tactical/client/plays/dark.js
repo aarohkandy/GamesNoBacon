@@ -10,7 +10,7 @@ export const at = { place: 'needle-lane', stop: 1 }
 
 const A = [-10, -14], B = [-12.7, -11.5], C = [-11.8, -13.8], CHILD = [-11, -12.4]
 // each wave comes a moment after the one before is down
-const ROUNDS = [[[A], [B], [C]], [[A, B], [C, B], [A, B]]]
+const ROUNDS = /** @type {number[][][][]} */ ([[[A], [B], [C]], [[A, B], [C, B], [A, B]]])
 const WARM = 3, BLOWS = 5
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -27,7 +27,7 @@ export function create(ctx) {
   let t = 0, round = 1, since = 0, men = [], child = null, found = false, warned = -9
   let torch = null, torched = 0, everTorched = false, seenFirst = false, told2 = false, leaving = 0, warmed = 0, sob = 0
   let wave = 0, clear = 0, warmth = 0, gave = false, blows = 0, gone = false, idle = 0, send = 0
-  const bring = ([x, z]) => men.push(ctx.spawn('stripped', x, z))
+  const bring = (/** @type {number[]} */ [x, z]) => men.push(ctx.spawn('stripped', x, z))
 
   const api = {
     ghost: /** @type {string | undefined} */ ('fist'),

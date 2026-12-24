@@ -110,8 +110,10 @@ export async function runPiece(piece, env, signal) {
   // stopped from outside: the voice goes at once, before whatever comes next starts its own
   signal.addEventListener('abort', () => { if (saying) voice?.stop(); saying = null; }, {once:true});
   function say(name, {mood = node?.mood, gap = .25} = {}) {
-    if (!LINES[name]) return Promise.reject(new Error('No night line: ' + name));
-    const [speaker, text] = LINES[name];
+    // a key from LINES, or a [speaker, text] pair for a line already recorded in the story
+    const pair = typeof name === 'string' ? LINES[name] : name;
+    if (!pair) return Promise.reject(new Error('No night line: ' + name));
+    const [speaker, text] = pair;
     quiet();
     if (signal.aborted) return Promise.reject(aborted());
     const recorded = env.catalog?.[dialogueId(speaker, text)] || 0;

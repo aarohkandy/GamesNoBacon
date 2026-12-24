@@ -24,7 +24,9 @@ function fixture(quality,city=true){
     const trace=scene.getObjectByName('Relay / gallery / trace')
     const visibleMeshes=()=>{
       const hits=[]
-      scene.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent)hits.push(o)})
+      // A place's own dressing (the Night Market's stalls stand before this shutter) is the story's, which never
+    // opens it; what is checked here is the shutter against the walls.
+    scene.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent&&!o.userData.place)hits.push(o)})
       return hits
     }
     return {scene,update,doors,trace,visibleMeshes,labels}

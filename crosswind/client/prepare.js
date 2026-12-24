@@ -4,10 +4,12 @@
 import { firstStart } from '../../kit/first-start.js'
 import { MATCHES } from '../shared/campaign.js'
 import { setNight } from './nights.js'
-import picture from '../preview.jpg'
+
+// The title picture, from a real frame of the game; the build copies it in.
+const picture = new URL('../preview.jpg', import.meta.url).href
 
 // seconds: about what an arena takes on a machine that has never seen it (M3 Pro).
-const ARENAS = [['storm', 'Blackwater', 30], ['cape', 'Cape Solis', 17], ['ridge', 'Frostline', 18]]
+const ARENAS = /** @type {[string, string, number][]} */ ([['storm', 'Blackwater', 30], ['cape', 'Cape Solis', 17], ['ridge', 'Frostline', 18]])
 
 const loads = ARENAS.map(([map, name, seconds]) => {
   const places = [{ id: 'quick', name: 'Quick match', sub: name },

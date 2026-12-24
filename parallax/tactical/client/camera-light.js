@@ -33,7 +33,9 @@ body.cam-lit{--lit:13vmin}
 body.cam-lit #cam-lamp{opacity:1}
 body:has(#calibrate,#rec) #cam-lamp{z-index:96}
 body:has(#story-pause:not([hidden])) #cam-lamp{opacity:0}
-body.cam-lit #calibrate.cam,body.cam-lit #rec{padding:calc(var(--lit) + 10px)}
+body.cam-lit #calibrate.cam,body.cam-lit #rec{padding:calc(var(--lit) - 1vmin) calc(var(--lit) + 8px);gap:6px}
+body.cam-lit #calibrate.cam .words{min-height:clamp(96px,13vh,130px);gap:4px}
+body.cam-lit #calibrate.cam .ways{min-height:34px}
 body.cam-lit :is(#goal,#score-note){margin:var(--lit) 0 0 var(--lit)}
 body.cam-lit #gesture{margin:0 var(--lit) var(--lit) 0}
 body.cam-lit #captions{bottom:calc(var(--lit) + 2vh)}

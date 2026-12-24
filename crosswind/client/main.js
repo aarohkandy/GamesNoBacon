@@ -556,7 +556,7 @@ async function boot() {
   let ready
   try {
     ready = await getReady(audio)   // the first start of a build: every place, once
-    ui.loading(true)
+    await ui.loading(true)
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     renderer = await createRenderer(canvas, ui.settings.quality, ready.progress(ui.loadProgress))
     settings(ui.settings)
