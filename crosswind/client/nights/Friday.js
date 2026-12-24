@@ -8,9 +8,7 @@ import { crane } from '../scenery-harbour.js'
 import { buildLaunch } from '../scenery-launch.js'
 import { softPuff } from '../scenery-steamer.js'
 import { setSky } from '../scenery-sky.js'
-import { perches } from '../nights.js'
 import { CRATE } from '../../shared/night-rules.js'
-import { lay, tackle } from './cape-strew.js'
 
 // The air is clear to 60 m and the eye opens a little, so that a navy coat stands off a wall in shade
 // (with light-table.js's shade for this night).
@@ -238,20 +236,14 @@ export function build(ctx) {
   const curtains = new THREE.Mesh(sheet, curtain)
   curtains.name = 'Night / water'
   group.add(curtains)
-  // The tackle that dockers cut away from the launch hangs from every gutter, wet, and drips: rope, chain and weed.
-  const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
-  lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
   const SPRAY = 80
-  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 1300 + hangs.length * 2 + SPRAY * 3)
+  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 1300 + SPRAY * 3)
   drops.frustumCulled = false
   /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean, cx?: number, cz?: number }[]} */
   const falls = Array.from({ length: 1300 }, (_, i) => {
     const top = keel(hash(i, 11) * 17 - 9)
     return { x: top.x + (hash(i, 12) - .5) * 2.4, z: top.z + (hash(i, 13) - .5) * 2.4, top: top.y, start: hash(i, 14), cx: top.x, cz: top.z }
   })
-  // Two threads off the lower end of each rope, falling the rest of the way to the setts.
-  const dripping = hangs.flatMap((p, i) => [0, 1].map(k => ({ x: p.x + p.nx * .1 + (k - .5) * .05, z: p.z + p.nz * .1, top: Math.max(.6, p.y - 2.3), start: hash(i, 20 + k), slow: true })))
-  falls.push(...dripping)
   group.add(drops)
   const splash = new THREE.MeshBasicMaterial({ map: wetPatch(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
   const rings = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), splash, 3)
@@ -348,13 +340,12 @@ export function build(ctx) {
     if (rings.instanceColor) rings.instanceColor.needsUpdate = true
 
     for (let i = 0; i < 60; i++) {
-      // Most of them scrape along the ground; every third is up and tumbling.
-      const up = i % 3 === 0, speed = .7 + hash(i, 4) * .8, spin = hash(i, 5) * 6.3
+      // They all scrape along the ground: one up against the evening sky read as a floating white square.
+      const speed = .7 + hash(i, 4) * .8, spin = hash(i, 5) * 6.3
       const gust = time * speed + .8 * Math.sin(time * .9 + spin)
-      const y = up ? .3 + hash(i, 3) * 6 + Math.sin(time * 1.3 + spin) * .5 : .03 + .12 * Math.max(0, Math.sin(time * 2.7 + spin * 3)) ** 8
+      const y = .03 + .12 * Math.max(0, Math.sin(time * 2.7 + spin * 3)) ** 8
       dummy.position.set(wrap(hash(i, 1) * 60 - 30 + gust * 1.6, 30), y, wrap(hash(i, 2) * 60 - 30 + gust * .5, 30))
-      if (up) dummy.rotation.set(time * 2.1 * speed + spin, time * 1.3 + spin, time * .7)
-      else dummy.rotation.set(-Math.PI / 2 + .12 * Math.sin(time * 5 + spin), 0, spin + Math.sin(time + spin))
+      dummy.rotation.set(-Math.PI / 2 + .12 * Math.sin(time * 5 + spin), 0, spin + Math.sin(time + spin))
       dummy.scale.setScalar(1)
       dummy.updateMatrix()
       paper.setMatrixAt(i, dummy.matrix)

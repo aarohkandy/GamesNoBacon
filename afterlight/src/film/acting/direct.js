@@ -44,8 +44,6 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   const beats = beatsFor(node, line, choosing);
   // Voss's last word here: the switch hand crossed the whole face, so the arms hang for this line only
   if (!choosing && node.id === 'pump-sleepers' && line === 3 && beats.has('ines')) beats.set('ines', {...beats.get('ines'), do:'', job:'hang'});
-  // the order stood edge-on against Voss's nose: on this line Mara's hand is empty and down
-  if (!choosing && node.id === 'spire-pledge' && line === 1 && beats.has('mara')) beats.set('mara', {...beats.get('mara'), do:'stand-with-hands-down'});
   const all = Object.entries(actors);
   const said = node.lines?.[Math.min(line, (node.lines?.length ?? 1) - 1)]?.[1] ?? '';
   const starts = thoughts(said);

@@ -847,33 +847,10 @@ export function createAthlete(team, createTagger, side) {
         height = viewer.y - at.y - ((beat > 3 && beat < 3.3) || (beat > 3.55 && beat < 3.85) ? 0.35 * away : 0);
       } else turn = beat < 2 ? 0.1 : -0.7;
     } else if (habit === 2) turn = 0.55 * Math.sin(time * 0.55 + rhythm), height = 1.15;
-    else if (beat < 3.2) far = 0.45, height = 1.2;
     else turn = 0.6 * Math.sin(time * 0.4 + rhythm);
     at.x -= Math.sin(yaw + turn) * far;
     at.y += height;
     at.z -= Math.cos(yaw + turn) * far;
-  }
-  // Both hands cupped before his mouth, rubbing one on the other.
-  function cupped(beat, yaw) {
-    const head = body.near.bones['Bip01 Head'].getWorldPosition(_b);
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
-    const rub = 0.012 * Math.sin(beat * 13);
-    for (const [i, target] of [hand, other].entries()) {
-      const side = i ? -1 : 1;
-      target.position.set(head.x + fx * 0.15 + rx * 0.035 * side, head.y - 0.03 + rub * side, head.z + fz * 0.15 + rz * 0.035 * side);
-      along[i].set(-rx * 0.35 * side + fx * 0.15, 0.9, -rz * 0.35 * side + fz * 0.15).normalize();
-      palm[i].set(-rx * side - fx * 0.3, 0.1, -rz * side - fz * 0.3).normalize();
-    }
-  }
-  // The gun on its sling behind his right shoulder, muzzle up. A pistol goes in the pocket.
-  function sling() {
-    if (gun === 'pulse' || !current) { socket.visible = false; return; }
-    group.updateWorldMatrix(false, true);
-    group.worldToLocal(body.near.bones['Bip01 Spine2'].getWorldPosition(socket.position));
-    const f = within(facing);
-    socket.position.x += Math.sin(f) * 0.17 + Math.cos(f) * 0.13;
-    socket.position.z += Math.cos(f) * 0.17 - Math.sin(f) * 0.13;
-    socket.quaternion.setFromUnitVectors(muzzle, _a.set(Math.cos(f) * 0.12, 1, -Math.sin(f) * 0.12).normalize());
   }
   function hang() {
     group.updateWorldMatrix(false, true);
@@ -966,11 +943,10 @@ export function createAthlete(team, createTagger, side) {
     fall = alive ? 0 : Math.min(1, fall + step * 1.7);
     // While the stores are open nobody can shoot. Each man waits his own way, so that no two side by
     // side match: 0 looks to his magazine, 1 looks round and nods, 2 crouches and peers ahead,
-    // 3 slings his gun and blows into his hands. Looks only.
+    // 3 holds his gun low and looks about. Looks only.
     const lowered = alive && state.phase === 'buy';
     const habit = lowered && speed < 0.2 ? (Number(state.id) || variant) % 4 : -1;
     const own = time + rhythm * 3, beat = own % 7;
-    const blowing = habit === 3 && beat < 3.2;
     // the round starts: hold the gun afresh, whatever he was doing with it
     if (waited && !lowered) held = undefined;
     waited = lowered;
@@ -1010,7 +986,7 @@ export function createAthlete(team, createTagger, side) {
     }
     // Going home: the gun hangs from one hand, muzzle down, and he looks at the road.
     const leaving = alive && state.action === 'Going home';
-    const wanted = current && alive && !leaving && !(deploy > 0.5) && habit !== 3 ? gun : null;
+    const wanted = current && alive && !leaving && !(deploy > 0.5) ? gun : null;
     if (wanted !== held) {
       if (wanted) near.hold(socket, 'right', holds[gun]);
       else near.hold(null, 'right');
@@ -1071,12 +1047,10 @@ export function createAthlete(team, createTagger, side) {
           palm[i].set(inward * 0.45, -0.88, 0.1).applyQuaternion(_q).applyQuaternion(bow);
         }
       }
-      if (blowing) cupped(beat, yaw);
-      const working = kneeling || blowing;
-      if (working !== planting) {
-        near.reach('right', working ? hand : null);
-        near.reach('left', working ? other : null);
-        planting = working;
+      if (kneeling !== planting) {
+        near.reach('right', kneeling ? hand : null);
+        near.reach('left', kneeling ? other : null);
+        planting = kneeling;
       }
     }
     // Off his feet and along the road, turning as he goes.
@@ -1110,7 +1084,6 @@ export function createAthlete(team, createTagger, side) {
         if (held) socket.position.add(moved.applyQuaternion(group.getWorldQuaternion(_q).invert()));
       }
       socket.visible = true;
-      if (habit === 3) sling();
       // Straight ahead and straight back the kit's walk already keeps a foot still.
       holdFeet(body, locks, group.getWorldPosition(_a).y, speed > 0.25 && !staggered && (sideways || crouch > 0.5), step, facing);
     } else if (kneeling) {
