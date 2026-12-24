@@ -101,6 +101,7 @@ const rows = {
   'ferry-breach': ['quay', 'day', .4, 'crane', 'ledger', 0x3c2a24, 1, 'mara sil', true],
 };
 
+/** @type {Record<string, any>} */
 export const endings = Object.fromEntries(Object.entries(rows).map(([id, [set, light, water, shot, kind, color, count, who, teoAlive]]) =>
   [id, { set, light, water, framing: shot, prop: { kind, color, count }, who: who.split(' '), teoAlive }]));
 

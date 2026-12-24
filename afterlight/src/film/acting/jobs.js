@@ -107,7 +107,7 @@ export function findSpot(stage, root, floor) {
   const ray = new T.Raycaster(), from = new V3(), to = new V3(), down = new V3(0, -1, 0);
   const hit = (a, dir, far) => { ray.set(a, dir); ray.far = far; return ray.intersectObjects(meshes, false)[0]; };
   const found = {};
-  for (const [side, s] of [['right', 1], ['left', -1]]) {
+  for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) {
     for (const [out, ahead] of [[.3, .2], [.36, .08], [.22, .34], [.42, .26]]) {
       from.copy(root.position).addScaledVector(r, s * out).addScaledVector(f, ahead).setY(floor + HIGH);
       to.copy(from).setY(floor + .5);
@@ -127,7 +127,7 @@ export function findSpot(stage, root, floor) {
       if (solid.ray(from, to, .24) === Infinity) continue;
       const real = hit(from, dir, .66);
       if (!real || real.distance < .3 || real.distance > .62) continue;
-      const point = real.point.clone().addScaledVector(dir, -.015);
+      const point = /** @type {T.Vector3 & {n?: T.Vector3}} */ (real.point.clone().addScaledVector(dir, -.015));
       point.n = dir.clone();
       (found.post ??= {})[side] = point;
       break;
@@ -156,6 +156,7 @@ export function createJob(api, name, seed = 0) {
   const job = JOBS[name] ?? JOBS.pocket;
   // the leaning hand is the side the thing is on
   const flip = job.needs && api.spot?.[job.needs]?.side === 'left';
+  /** @type {[number, string|null, string|null][]} */
   const phases = flip ? job.phases.map(([s, a, b]) => [s, b, a]) : job.phases;
   const total = phases.reduce((n, p) => n + p[0], 0);
   const offset = ((seed * 1.7) % 1) * 1.5;
@@ -206,7 +207,7 @@ export function createJob(api, name, seed = 0) {
     return {i, at};
   }
   const owned = {right:false, left:false};
-  for (const [side, s, column] of [['right', 1, 1], ['left', -1, 2]]) {
+  for (const [side, s, column] of /** @type {[string, number, number][]} */ ([['right', 1, 1], ['left', -1, 2]])) {
     const now = blank(), was = blank();
     owned[side] = null !== api.hand(side, target => {
       const {i, at} = when(state.t);

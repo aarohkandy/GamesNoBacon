@@ -40,6 +40,8 @@ export function pickRadio(time, place = '', visited = [], heard = read()) {
 /**
  * Have `line` ready and on the audio clock, `delay` seconds from now: it then starts while the page is busy
  * building. `cancel()` takes it back if it has not started; once it has, it is heard to the end.
+ * @param {any} line
+ * @param {{context:any, level:any, delay:number, onStart?:() => void, onEnd?:() => void}} options
  */
 export async function cueRadio(line, {context, level, delay, onStart, onEnd}) {
   const data = await (await fetch('./assets/voices/' + line.id + '.m4a')).arrayBuffer()

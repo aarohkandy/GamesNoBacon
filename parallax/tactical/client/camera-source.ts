@@ -43,8 +43,8 @@ export function createSteady() {
 /** The webcam as an input source. Asks for the camera; rejects with a readable message.
  *  With onSource the source is handed over before the camera starts, `status` says how far it is, and a
  *  camera that will not start is told there instead of rejecting; restart() tries again.
- *  Campaign cadence: 30 fps, 640 px, hands on every frame. The body is only watched when leaning is asked
- *  for (?lean=1). A player with no saved hands is first taken through a five second calibration, and the
+ *  Campaign cadence: 30 fps, hands on every frame, in a window of a 1280 px picture that follows the body
+ *  (src/follow.ts). Leaning on the body is only done when asked for (?lean=1). A player with no saved hands is first taken through a five second calibration, and the
  *  mouse takes over the moment it is used.
  *  Frames stay in this page and its worker: nothing is recorded, saved or sent. */
 export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean; calibrate?: boolean; help?: boolean; onSource?: (source: any) => void } = {}) { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -60,14 +60,15 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   const detector = createFistDetector({ screenAspect: () => innerWidth / innerHeight, ...options })
   let queue: LightEvent[] = []
   const listeners = new Set<(events: LightEvent[]) => void>()
-  const stats = { fps: 0, ageMs: 0, error: '', tracker: '', trackMs: 0, drawnAgeMs: 0, drawMs: 16.7 }
+  const stats = { fps: 0, ageMs: 0, error: '', tracker: '', trackMs: 0, drawnAgeMs: 0, drawMs: 16.7, span: null as number | null }
+  const lean = options.body ?? params.get('lean') === '1'
   let captured = 0
   let lastFrame = 0
   // Tracked points and times only, for tuning; never a picture.
   let dots: object[] | null = null
   const feed = (frame: Frame) => {
     const events = detector.push(frame)
-    dots?.push({ time: frame.time, hands: frame.hands, world: frame.world, seen: frame.seen, width: frame.sourceWidth, height: frame.sourceHeight, events: events.map(e => e.type === 'burst' ? e.type + ':' + e.tier : e.type) })
+    dots?.push({ time: frame.time, hands: frame.hands, world: frame.world, seen: frame.seen, width: frame.sourceWidth, height: frame.sourceHeight, reach: frame.reach, events: events.map(e => e.type === 'burst' ? e.type + ':' + e.tier : e.type) })
     queue.push(...events)
     for (const listener of listeners) listener(events)
   }
@@ -132,11 +133,13 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     lastFrame = now
     stats.ageMs += (now - frame.capturedAt - stats.ageMs) * .1
     captured = frame.capturedAt
+    stats.span = (frame as { span?: number | null }).span ?? null
     if (frame.tracker) stats.tracker = frame.tracker
     if (frame.ms) stats.trackMs += (frame.ms - stats.trackMs) * .1
     // Events carry the capture time, so capture-to-fire latency is measurable.
-    feed({ ...frame, time: frame.capturedAt })
-  }, recover, { campaign: true, body: options.body ?? params.get('lean') === '1',
+    // the body is always watched, for the hands' window; leaning on it only when asked for
+    feed({ ...frame, time: frame.capturedAt, poses: lean ? frame.poses : [] })
+  }, recover, { campaign: true, body: true,
     // ?gpu=1, ?feed=page and ?lean=1 are for comparing on a real machine
     gpu: options.gpu ?? params.get('gpu') === '1', page: params.get('feed') === 'page' })
   document.body.append(video)
@@ -167,7 +170,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   }
   for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) addEventListener(type, take, true)
   const help = options.help === false ? null : createHelp(video)
-  let helpAt = 0, goneAt = -1
+  let helpAt = 0, goneAt = -1, locked = false  // has this player let the light go by resting a hand yet
   const steady = createSteady()
 
   const source: any = { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -199,10 +202,12 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       }
       const light = steady(detector.state(now), dt)
       if (events.some(e => e.type === 'fizzle')) help?.fizzled(now)
+      locked ||= events.some(e => e.type === 'burst' && e.by === 'lock')
+      help?.ring(light)
       if (now - helpAt > 200) {
         helpAt = now
         // a recovered camera is not yet a slow one
-        help?.tick(light, stats.fps || 30, now)
+        help?.tick(light, stats.fps || 30, now, !locked && !!options.targets?.().length, stats.span)
       }
       return { events, light }
     },

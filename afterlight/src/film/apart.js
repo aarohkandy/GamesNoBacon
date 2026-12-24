@@ -9,7 +9,9 @@ export const GAP = .6;
 const TURNS = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180].map(d => d * Math.PI / 180);
 
 /** people: [{x, z (chest), yaw, stays (higher keeps the spot), touching}]. free(person, x, z, level): may
-    they stand there? Level 0 asks everything, 1 lets the camera go, 2 trusts the walkable floor alone. Moves the ones that must, in place, and returns them with `by`, whom they gave way to. */
+    they stand there? Level 0 asks everything, 1 lets the camera go, 2 trusts the walkable floor alone. Moves the ones that must, in place, and returns them with `by`, whom they gave way to.
+ * @param {any[]} people
+ * @param {(person:any, x:number, z:number, level:number) => boolean} [free] */
 export function apart(people, free = () => true) {
   const done = [], moved = [];
   for (const p of [...people].sort((a, b) => b.stays - a.stays)) {

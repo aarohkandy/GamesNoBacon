@@ -211,6 +211,8 @@ export function objectiveLine(game, me) {
     const changed = cityChanges(game)
     return changed.length ? 'The city tonight: ' + changed.map(c => c.name).join(' · ') : ''
   }
+  // A story night's standing order says where they are coming from and why it matters.
+  if (game.order) return game.order.text
   const device = game.device
   // `site` is the one site in play on a night when the other is shut.
   const both = game.site ? 'Site ' + game.site : null

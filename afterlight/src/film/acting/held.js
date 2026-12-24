@@ -92,7 +92,7 @@ function build(kind) {
     if (r) mesh.rotation.set(r[0], r[1], r[2]);
     object.add(mesh);
   }
-  object.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  object.traverse((/** @type {any} */ o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
   return object;
 }
 

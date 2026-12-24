@@ -2,6 +2,7 @@ import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/task
 import type { Capture, Feed, InferenceMessage } from './inference-protocol'
 import type { Landmark } from './tracking'
 import { HandCadence } from './camera-timing'
+import { createFollow, toPicture, type Box, type Sighting } from './follow'
 import { createLightNet, NET_H, NET_W } from './light-net.js'
 import { LIGHT_NET } from './light-net-weights.js'
 
@@ -74,7 +75,7 @@ async function initialize() {
   }
   let forced: Choice | undefined // only for measuring on a real machine
   let alone = -1, looked = -Infinity
-  function track(image: ImageBitmap, time: number) {
+  function track(image: ImageBitmap, time: number, box: Box) {
     const one = loaded.get(tracker + 1)
     const single = !!one && alone >= 0 && time - alone >= ALONE && time - looked < LOOK
     if (!single) looked = time
@@ -85,7 +86,7 @@ async function initialize() {
     const found = task.detectForVideo(image, time)
     const count = found.landmarks?.length ?? 0
     const landmarks = [...(found.landmarks ?? [])], worldLandmarks = [...(found.worldLandmarks ?? [])]
-    if (close && !forced) lookAgain(image, time, landmarks, worldLandmarks)
+    if (close && !forced) lookAgain(image, time, landmarks, worldLandmarks, box)
     const ms = performance.now() - start
     if (count !== 1) alone = -1
     else if (alone < 0) alone = time
@@ -98,8 +99,8 @@ async function initialize() {
   let close: HandLandmarker | undefined
   const patch = (role === 'hands' || role === 'hands-gpu') && typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(CROP, CROP) : undefined
   const pen = patch?.getContext('2d')
-  let recent: { x: number; y: number; size: number; time: number }[] = []
-  function lookAgain(image: ImageBitmap, time: number, landmarks: Landmark[][], world: Landmark[][]) {
+  let recent: { x: number; y: number; size: number; time: number }[] = []  // in pixels of the whole picture
+  function lookAgain(image: ImageBitmap, time: number, landmarks: Landmark[][], world: Landmark[][], box: Box) {
     const { width: w, height: h } = image
     const spot = (hand: Landmark[]) => ({
       x: [0, 5, 9, 13, 17].reduce((a, i) => a + hand[i].x * w, 0) / 5,
@@ -108,8 +109,10 @@ async function initialize() {
     })
     const near = (a: { x: number; y: number }, b: { x: number; y: number }, within: number) => Math.hypot(a.x - b.x, a.y - b.y) < within * w
     const seen = landmarks.filter(hand => hand.length === 21).map(spot)
-    recent = recent.filter(r => time - r.time <= LATELY && !seen.some(s => near(s, r, .15)))
-    const lost = recent.filter(r => !seen.some(s => near(s, r, .12))).sort((a, b) => b.time - a.time)[0]
+    const k = w / box.w  // the window moves, so what is remembered is kept in the picture's own pixels
+    const lately = recent.filter(r => time - r.time <= LATELY).map(r => ({ x: (r.x - box.x) * k, y: (r.y - box.y) * k, size: r.size * k, time: r.time }))
+      .filter(r => !seen.some(s => near(s, r, .15)))
+    const lost = lately.filter(r => !seen.some(s => near(s, r, .12))).sort((a, b) => b.time - a.time)[0]
     if (lost && landmarks.length < 2 && pen && patch) {
       const side = Math.min(h, Math.max(.3 * w, lost.size * 4.5))
       const x0 = Math.max(0, Math.min(w - side, lost.x - side / 2)), y0 = Math.max(0, Math.min(h - side, lost.y - side / 2))
@@ -124,7 +127,7 @@ async function initialize() {
         }
       }
     }
-    recent.push(...seen)
+    recent = [...lately, ...seen].map(r => ({ x: r.x / k + box.x, y: r.y / k + box.y, size: r.size / k, time: r.time }))
   }
 
   // The second pair of eyes: fist and open hand found in the whole picture, for when MediaPipe loses them.
@@ -145,21 +148,41 @@ async function initialize() {
     return net.detect(grey).map(q => ({ x: (q.x - x) / w, y: (q.y - y) / h, size: q.size / h, p: q.p }))
   }
 
+  // The campaign's hand models look at a window that follows the player (follow.ts); everything is sent on
+  // in terms of the whole picture, so nothing downstream knows there was a window.
+  const follow = role === 'hands' || role === 'hands-gpu' ? createFollow() : undefined
+  type View = Sighting & { width: number; height: number }
+
+  /** The window of the picture, cut at full size and brought to the size the models are given. */
+  function cut(source: ImageBitmapSource, { box: { x, y, w, h } }: View) {
+    const to = Math.min(inputWidth, w)
+    return createImageBitmap(source, x, y, w, h, { resizeWidth: to, resizeHeight: Math.round(h * to / w), resizeQuality: w > 2 * to ? 'medium' : 'low' })
+  }
+  const look = (width: number, height: number, time: number): View => ({ ...follow!.next(width, height, time), width, height })
+
   const cadence = new HandCadence()
-  function run(image: ImageBitmap, time: number, campaign: boolean, wantBody: boolean) {
+  function run(image: ImageBitmap, time: number, campaign: boolean, wantBody: boolean, view?: View) {
     try {
       // Browser negotiation and adaptive resizing can change the input size.
       // Read the actual bitmap before either model consumes it.
-      const { width: sourceWidth, height: sourceHeight } = image
+      const { width: sourceWidth, height: sourceHeight } = view ?? image
       const body = wantBody ? pose?.detectForVideo(image, time) : undefined
       try {
         const poses = body?.landmarks ?? []
-        const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(image, time) : undefined
+        const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(image, time, view?.box ?? { x: 0, y: 0, w: image.width, h: image.height }) : undefined
         const before = performance.now()
-        const seen = found && campaign ? glimpse(image) : undefined
+        let seen = found && campaign ? glimpse(image) : undefined
         if (found) found.ms += performance.now() - before // the page's tracking time is both pairs of eyes
-        send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: found?.landmarks ?? [],
-          world: found?.worldLandmarks, seen, tracker: found?.tracker, ms: found?.ms, looked: found?.looked } })
+        let marks: Landmark[][] = found?.landmarks ?? []
+        if (view) {
+          const { box, width, height } = view
+          marks = marks.map(hand => toPicture(hand, box, width, height))
+          seen = seen?.map(q => ({ ...q, x: (box.x + q.x * box.w) / width, y: (box.y + q.y * box.h) / height, size: q.size * box.h / height }))
+          follow!.hands(marks, time)
+        }
+        send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: marks,
+          world: found?.worldLandmarks, seen, tracker: found?.tracker, ms: found?.ms, looked: found?.looked,
+          reach: view?.reach, span: view?.span } })
       } finally {
         body?.close()
       }
@@ -170,7 +193,7 @@ async function initialize() {
     }
   }
 
-  let inputWidth = 480
+  let inputWidth = role === 'body' ? 320 : 480
   // The camera read here, newest frame only: what arrives while a model runs replaces the one before.
   async function pull({ frames, origin, every }: Feed) {
     const reader = frames.getReader()
@@ -181,18 +204,21 @@ async function initialize() {
       // on the page's clock; MediaPipe wants each time later than the one before
       const time = last = Math.max(last + 1, performance.timeOrigin + performance.now() - origin)
       let image: ImageBitmap
+      let view: View | undefined
       try {
         const { displayWidth: width, displayHeight: height } = frame
-        image = await createImageBitmap(frame, width > inputWidth ? { resizeWidth: inputWidth, resizeHeight: Math.round(height * inputWidth / width), resizeQuality: 'low' } : {})
+        if (follow) image = await cut(frame, view = look(width, height, time))
+        else image = await createImageBitmap(frame, width > inputWidth ? { resizeWidth: inputWidth, resizeHeight: Math.round(height * inputWidth / width), resizeQuality: 'low' } : {})
       } finally {
         frame.close()
       }
-      run(image, time, true, role === 'body')
+      run(image, time, true, role === 'body', view)
       if (every) await new Promise(wait => setTimeout(wait, every))
     }
   }
 
-  self.onmessage = ({ data }: MessageEvent<Capture | Feed | { width: number } | { force: Choice | undefined }>) => {
+  self.onmessage = ({ data }: MessageEvent<Capture | Feed | { people: Landmark[][] } | { width: number } | { force: Choice | undefined }>) => {
+    if ('people' in data) return void follow?.people(data.people)
     if ('frames' in data) return void pull(data).catch(report)
     if ('width' in data) return void (inputWidth = data.width)
     if ('force' in data) {
@@ -200,7 +226,11 @@ async function initialize() {
       return void (force ? load(force) : Promise.resolve()).then(() => { forced = force; send({ type: 'ready' }) }, report)
     }
     const { image, time, campaign = false, body = true } = data
-    run(image, time, campaign, body)
+    if (!follow || !campaign) return run(image, time, campaign, body)
+    const view = look(image.width, image.height, time)
+    // the whole picture, already the models' size: nothing to cut
+    if (view.box.w === image.width && view.box.h === image.height && image.width <= inputWidth) return run(image, time, campaign, body, view)
+    cut(image, view).then(window => run(window, time, campaign, body, view), report).finally(() => image.close())
   }
   if (role === 'hands' || role === 'hands-gpu') {
     await load({ delegate: tracker, numHands: 1 }).catch(error => console.warn('One-hand tracking unavailable', error))

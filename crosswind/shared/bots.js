@@ -657,6 +657,9 @@ function deadlineTarget(game, p, called, saving) {
   return target
 }
 
+// Sent after the man in the seat on a story night (game.js, watch).
+const hunting = (game, p) => !!game.hunt && game.time < game.hunt.until && game.hunt.ids.includes(p.id)
+
 function decide(game, p, b, radio, skill, elapsed) {
   const now = game.time
   b.think = now + skill.decision * (.78 + .48 * b.random())
@@ -665,6 +668,7 @@ function decide(game, p, b, radio, skill, elapsed) {
     b.retreat = findCover(p, b.focus)
     if (b.retreat) return b.retreat
   }
+  if (hunting(game, p)) return point(game.hunt)
   const allies = game.players.filter(q => q.team === p.team && q.alive)
   if (p.team === 'b' && game.device) {
     const r = defence(game, radio)
@@ -1098,6 +1102,11 @@ export function botInput(game, p, dt) {
     b.cutAt = now
   }
   hearCall(game, p, b, skill, elapsed)
+  const sent = hunting(game, p)
+  if (sent && b.sent !== game.hunt.at) {
+    b.sent = game.hunt.at
+    b.think = 0
+  }
   if (operate(game, p, b, radio)) {
     b.moving = false
     u.interact = true
@@ -1111,12 +1120,12 @@ export function botInput(game, p, dt) {
     b.peek = null
     b.hideUntil = now + 1.3
   }
-  const change = !urgent && chooseChange(game, p, b, radio, skill, elapsed)
+  const change = !urgent && !sent && chooseChange(game, p, b, radio, skill, elapsed)
   if (change && work(p, b, skill, change, u, dt, now)) {
     b.moving = false
     return u
   }
-  const panel = choosePanel(game, p, b, radio, skill, elapsed)
+  const panel = sent ? null : choosePanel(game, p, b, radio, skill, elapsed)
   if (panel !== b.panel) {
     b.panel = panel
     b.think = 0
@@ -1174,7 +1183,7 @@ export function botInput(game, p, dt) {
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
   // Run out of the start, then creep once into contested ground. A radio call is urgent.
-  if (!urgent && !b.focus && !b.called && !game.device && !game.horned && elapsed < skill.creep && advanced(p) > CONTESTED &&
+  if (!urgent && !sent && !b.focus && !b.called && !game.device && !game.horned && elapsed < skill.creep && advanced(p) > CONTESTED &&
       !following(game, p)) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse

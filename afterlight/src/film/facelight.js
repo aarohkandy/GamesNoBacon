@@ -38,6 +38,7 @@ export function litEyes(root) {
 
 /** The lamps of the place as they are now, the lantern in the shot among them. */
 function lampsOf(set, shot) {
+  /** @type {any[]} */
   const found = [];
   let out = 0, wired = 0;
   for (const entry of set.data.practicals ?? []) {

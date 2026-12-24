@@ -22,6 +22,7 @@ const LEVEL = {
 };
 const sheet = new Map(readFileSync(new URL('direction.txt', import.meta.url), 'utf8').split('\n')
   .filter(l => /^\d/.test(l)).map(l => { const [n, level, direction] = l.split('|'); return [+n, { level, direction }]; }));
+/** @type {any[]} */
 const rows = [...order].map((id, i) => {
   const d = sheet.get(i + 1);
   if (!d) throw new Error('No direction for line ' + (i + 1) + ': ' + clips[id].text);

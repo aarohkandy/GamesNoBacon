@@ -10,6 +10,8 @@ export type CheckInput = {
   /** the screen is lighting the player (camera-light.js) */
   lit?: boolean
   fps: number
+  /** shoulder width in picture heights, when the body is seen (follow.ts) */
+  span?: number | null
   /** detector.state(now) */
   light: LightState | null
   seen: { left: { o: number; size: number } | null; right: { o: number; size: number } | null }
@@ -30,7 +32,7 @@ export type CheckView = {
 }
 export type HandState = 'unseen' | 'open' | 'closed' | 'half' | 'far' | 'near' | 'side' | 'top' | 'low'
 export function createFresh(): <T extends object>(side: 'left' | 'right', reading: T | null, t: number, fps?: number) => T | null
-export const LIMITS: Record<'dark' | 'slow' | 'far' | 'near' | 'side' | 'top' | 'low', [number, number]>
+export const LIMITS: Record<'dark' | 'slow' | 'far' | 'near' | 'side' | 'top' | 'low' | 'away' | 'close', [number, number]>
 export function createCheck(options?: { profile?: Profile | null }): {
   push(input: CheckInput, t: number): CheckView
   retry(): void

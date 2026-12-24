@@ -21,6 +21,7 @@ const WHEELS = {
   'Sump':{c:[3.5, 1.15, -4.94], n:[0, 0, 1], r:.3}, // the red-lead valve on the back wall
 };
 // words for things -> anchor names a set may have
+/** @type {[RegExp, string[]][]} */
 const THINGS = [
   [/desk|table|console|chair|bill|drawer/, ['table', 'drawer']], [/valve|wheel/, ['valve', 'redwheel', 'wheel']],
   [/radio|dial|telephone|sorter/, ['radio']], [/board|jacks|switch|plug/, ['board', 'jacks', 'switch']],
@@ -195,7 +196,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     const centre = v(), edge = v(), way = v(), palm = v();
     ticks.push(() => { spot(centre); lay(thing.object, centre, upright(root.rotation.y, tilt)); });
     const half = Math.max(.04, thing.half[0]) + spread;
-    for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
+    for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(side, target => {
       spot(centre);
       edge.copy(centre).addScaledVector(r, s * half);
       if (thing.hangs) edge.y -= .16;
@@ -218,7 +219,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     return thing;
   }
   /** @param {any} side @param {any} spot
-   *  @param {{along?:any, palm?:any, curl?:number, within?:number}} [how] */
+   *  @param {{along?:any, palm?:any, curl?:number|number[], within?:number}} [how] */
   const touch = (side, spot, {along, palm, curl = .15, within = 0} = {}) => {
     const p = v(), w = v(), n = v(), shoulder = v();
     let near = true;
@@ -282,7 +283,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       touching(other);
       const {thing, spot} = sharedThing(what, other, -.08);
       const p = v(), n = v();
-      if (two) for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
+      if (two) for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(side, target => {
         spot(p);
         if (thing.hangs) p.y -= .17;
         p.addScaledVector(r, s * (thing.half[0] + .005)).addScaledVector(f, -.02);
@@ -305,7 +306,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       // his to keep: she only lays her hands over his
       const {thing, spot} = sharedThing('lantern', other, -.08, shared.hands.get(other));
       const p = v(), n = v();
-      for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(side, target => {
         spot(p);
         if (thing.hangs) p.y -= .1;
         p.addScaledVector(r, s * (thing.half[0] + .012)).addScaledVector(f, -.015);
@@ -341,7 +342,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       if (!other) return;
       meet(other, .35);
       touching(other);
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side,
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side,
         out => theirs(other, 'Spine2', out).addScaledVector(f, .16).addScaledVector(r, s * .02).addScaledVector(UP, s * .06 - .02),
         {along:() => dir(-s, .1, .15, d), palm:() => dir(0, 0, -1, d), curl:.18});
       lookAt(out => theirs(other, 'R Clavicle', out));
@@ -350,7 +351,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     hugBack(other) {
       if (held.size) return;
       standAt(root.position.clone(), face(other.root.position));
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side,
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side,
         out => theirs(other, 'Spine1', out).addScaledVector(f, .11).addScaledVector(r, s * .05),
         {along:() => dir(-s, .05, .2, d), palm:() => dir(0, 0, -1, d), curl:.2});
       lookAt(out => theirs(other, 'L Clavicle', out));
@@ -469,7 +470,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         // cradled: the lantern stands in the lap, its ring up
         lookAt(out => at('Pelvis', 0, .15, .34, out));
       } else {
-        for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => at('Pelvis', s * .13, .05, .28, out),
+        for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => at('Pelvis', s * .13, .05, .28, out),
           {along:() => dir(-s * .3, -.2, 1, d), palm:() => d.set(0, -1, 0), curl:.3});
       }
     },
@@ -487,7 +488,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       const spot = found ? found.p.clone() : null;
       const goal = out => spot ? out.copy(spot) : at('Pelvis', 0, -.28, .45, out);
       if (kind) present('right', kind, [.1, -.18, .3]);
-      else for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => {
+      else for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => {
         goal(out).addScaledVector(r, s * .13);
         if (work === 'open' && s > 0) out.y += .045 * smooth(Math.sin(t * 1.3) * .8 + .5);
         else out.y += .015;
@@ -501,7 +502,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         approach(found.p, .76);
         stoop(found.p);
         const edge = near(found.p, .32);
-        for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => out.copy(edge).addScaledVector(r, s * .22),
+        for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => out.copy(edge).addScaledVector(r, s * .22),
           {along:() => dir(0, -.1, 1, d), curl:.1});
       } else play(found && /rail|rope|bollard/.test(found.name) ? 'lean_rail' : 'wait_1');
     },
@@ -579,13 +580,13 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       grip(thing, 'right');
     },
     behind() {
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => at('Pelvis', s * .035, -.01 + s * .02, -.15, out),
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => at('Pelvis', s * .035, -.01 + s * .02, -.15, out),
         {along:() => dir(-s * .8, -.55, -.1, d), palm:() => dir(0, 0, 1, d), curl:.35});
     },
     // nobody stands with their hands clasped: a low fold is a job of their own instead (direct.js)
     folded({low}) {
       if (low) { self.needsJob = true; return; }
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => at('Spine1', -s * .185, .05 + s * .04, .165 - s * .02, out),
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => at('Spine1', -s * .185, .05 + s * .04, .165 - s * .02, out),
         {along:() => dir(-s, -.05, -.25, d), palm:() => dir(0, 0, -1, d), curl:.4});
     },
     /** a round of movements of their own (jobs.js); `only` gives it to one free hand */
@@ -598,7 +599,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     up(args, words) {
       if (/both-hands|hands-up|own-hand|sheet|lanterns/.test(words)) {
         const lamps = /lanterns/.test(words);
-        for (const [side, s] of [['right', 1], ['left', -1]]) {
+        for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) {
           touch(side, out => at('Head', s * .3, -.02, .18, out), {along:() => dir(s * .1, 1, .1, d), palm:() => dir(0, 0, 1, d), curl:lamps ? .85 : .12});
           if (lamps) { const thing = prop('lantern'); hang(thing, side); }
           if (/own-hand/.test(words)) break;
@@ -624,7 +625,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         return;
       }
       // one hand up at the collar, one lower over what is under the coat: two hands on a coat, never two hands together
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => at('Spine2', -s * .03, s > 0 ? .05 : -.17 + Math.sin(t * .9) * .012, .165 - s * .012, out),
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => at('Spine2', -s * .03, s > 0 ? .05 : -.17 + Math.sin(t * .9) * .012, .165 - s * .012, out),
         {along:() => dir(-s * .85, .5, -.1, d), palm:() => dir(0, 0, -1, d), curl:/coat|button/.test(words) ? .55 : .2});
       lookAt(out => at('Head', 0, -.5, .5, out));
     },
@@ -665,13 +666,14 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     count(args, words) {
       if (/coin/.test(words)) { const thing = prop('coin'); grip(thing, 'left', {type:'flat', curl:[.2, .25, .3, .4, .45]}); }
       const wide = /gap|swing/.test(words);
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => wide
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => wide
         ? at('Spine2', s * (.2 + .05 * Math.sin(t * 1.4)), -.08, .34, out)
         : at('Spine2', s * .055, -.14 + (s > 0 ? .05 + .018 * Math.abs(Math.sin(t * 4)) : 0), .3 + (s > 0 ? .012 * Math.floor((t * 1.6) % 4) : 0), out),
         {along:() => wide ? dir(-s * .1, .4, 1, d) : dir(-s * .8, s > 0 ? -.35 : .15, .6, d),
           palm:() => wide ? dir(-s, 0, 0, d) : s > 0 ? d.set(0, -1, 0) : d.set(0, 1, 0), curl:wide ? .1 : s > 0 ? [.5, .05, .8, .85, .9] : .15});
       lookAt(out => at('Spine2', 0, -.18, .32, out));
     },
+    /** @param {{kind?:string, also?:string}} args */
     read({kind, also}, words) {
       const what = kind ?? propOf(words) ?? 'paper';
       const thing = prop(what === 'lantern' || what === 'phone' ? 'photo' : /tag|photo|coin|phone/.test(what) || /photo|tag|receipt|ticket|slip/.test(words) ? (/photo/.test(words) ? 'photo' : 'tag') : /book/.test(what) ? 'book' : 'paper');
@@ -729,7 +731,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         return out.lerpVectors(lifting ? goal : start, lifting ? start : goal, k);
       };
       ticks.push(() => lay(thing.object, where(now), upright()));
-      for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(side, target => {
         where(c);
         c.y -= .17;
         c.addScaledVector(r, s * (thing.half[0] + .006));
@@ -738,6 +740,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       lay(thing.object, where(now), upright());
       lookAt(out => where(out).addScaledVector(UP, -.15));
     },
+    /** @param {{kind?:string, two?:boolean}} args */
     hold({kind, two}, words) {
       const what = kind ?? propOf(words);
       if (!what) { self.needsJob = true; return; }
@@ -758,7 +761,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     },
     hang({kind, both}) {
       const spot = v();
-      for (const [side, s] of both ? [['right', 1], ['left', -1]] : [['right', 1]]) {
+      for (const [side, s] of both ? /** @type {[string, number][]} */ ([['right', 1], ['left', -1]]) : /** @type {[string, number][]} */ ([['right', 1]])) {
         const thing = prop(kind);
         if (kind === 'lantern') shared.lantern = thing;
         hand(side, target => {
@@ -779,7 +782,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       };
       ticks.push(place);
       // fasten it, then let go
-      for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(side, target => {
         if (t > 2.4) return false;
         if (neck) at('Spine2', s * .08, .09, .13, c); else at('Pelvis', .17 + s * .06, .09, .13, c);
         aim(target, c, dir(-s * .5, neck ? -.6 : -.1, .5, d), dir(-s, 0, -.3, a), .7);
@@ -815,11 +818,12 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         cord.object.scale.set(1, long, 1);
         lay(cord.object, mid, q.setFromUnitVectors(UP, a.normalize()));
       });
-      for (const [side, s] of [['right', 1], ['left', -1]]) touch(side, out => spot(out, s),
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side, out => spot(out, s),
         {along:() => dir(-s, high ? 0 : -.1, .15, d), palm:() => high ? dir(0, 0, 1, d) : d.set(0, s > 0 ? 1 : -1, .3), curl:.9});
       for (const tick of ticks.slice(-3)) tick();
       self.busy = false;
     },
+    /** @param {{mode?:string, prop?:string}} args */
     work({mode, prop:kind}, words) {
       const what = kind ?? propOf(words), found = anchorFor(words, /poster|wall|gauge|flywheel/.test(words) ? 3.2 : 1.5);
       if (found) {
@@ -846,7 +850,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
         if (what === 'lantern') shared.lantern = thing;
         const spot = out => plain('Spine1', .03, (thing.hangs ? .12 : -.04) + habit[3], .3 + thing.half[2] * .4, out);
         ticks.push(() => lay(thing.object, spot(p), upright(root.rotation.y + Math.sin(t * 1.1) * .2, thing.hangs ? 0 : -.3 + Math.sin(t * 1.9) * .1)));
-        for (const [side, s] of [['right', 1], ['left', -1]]) hand(side, target => {
+        for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(side, target => {
           spot(c);
           if (thing.hangs) c.y -= .18;
           c.addScaledVector(r, s * Math.max(.035, thing.half[0]) + (s > 0 ? Math.sin(t * 3.1) * .012 : 0));
@@ -859,9 +863,10 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       }
       self.needsJob = true;
     },
+    /** @param {{palm?:string, two?:boolean, down?:boolean}} args */
     reachOut({palm, two, down}) {
       const other = partner();
-      for (const [side, s] of two ? [['right', 1], ['left', -1]] : [['right', 1]]) touch(side,
+      for (const [side, s] of two ? /** @type {[string, number][]} */ ([['right', 1], ['left', -1]]) : /** @type {[string, number][]} */ ([['right', 1]])) touch(side,
         out => down ? at('Pelvis', s * .12, -.3, .5, out) : other && !two ? at('Spine1', s * .1, -.02, .42, out) : at('Spine1', s * .11, -.03, .34, out),
         {along:() => dir(-s * .1, down ? -.8 : 0, 1, d), palm:() => palm === 'up' ? d.set(0, 1, 0) : dir(-s, .2, 0, d), curl:.12});
       if (down) play('kneel');

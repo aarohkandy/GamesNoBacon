@@ -22,7 +22,7 @@ if (full === source) throw new Error('title-still: the line that sizes the pictu
 writeFileSync(film, full)
 execFileSync('node', ['scripts/build.mjs'], { cwd: game, stdio: 'inherit' })
 
-const { createGameServer } = await import(pathToFileURL(join(game, 'scripts/server.mjs')))
+const { createGameServer } = await import(/** @type {any} */ (pathToFileURL(join(game, 'scripts/server.mjs'))))
 const server = createGameServer(join(game, 'dist'))
 await new Promise(done => server.listen(0, '127.0.0.1', done))
 const browser = await chromium.launch({ args: ['--mute-audio'] })

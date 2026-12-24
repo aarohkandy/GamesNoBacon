@@ -69,7 +69,7 @@ export function mountLanternWater(screen, {quality = 'high', motion = true, held
   // the metal and glass only: the flame's halo sprites reach below the base
   const box = new T.Box3();
   lantern.group.updateMatrixWorld(true);
-  lantern.group.traverse(o => { if (o.isMesh && o.name !== 'Living flame') box.expandByObject(o); });
+  lantern.group.traverse((/** @type {any} */ o) => { if (o.isMesh && o.name !== 'Living flame') box.expandByObject(o); });
   const size = box.getSize(new T.Vector3());
   const scale = 1 / size.y;
   lantern.group.scale.setScalar(scale);

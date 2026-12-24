@@ -92,7 +92,7 @@ export function mountBellRope(root, pulled) {
     }
   }).catch(error => console.warn('Afterlight bell hands unavailable', error))
     // programs are linked before the first draw; until then the market shows through the empty canvas
-    .then(() => closed || ready(renderer, scene, camera, null, null))
+    .then(() => /** @type {any} */ (closed || ready(renderer, scene, camera, null, null)))
     .then(() => { if (!closed) frame = requestAnimationFrame(draw); })
     .catch(error => console.warn('Afterlight bell hands', error));
 

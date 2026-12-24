@@ -97,6 +97,36 @@ function idle(kind: string): Script {
   }
 }
 
+describe('lock and go', () => {
+  const TAN = Math.tan(36 * Math.PI / 180)
+  const aimAt = (x: number, y: number) => { const yaw = Math.atan((x * 2 - 1) * TAN * 16 / 9); return { yaw, pitch: Math.atan((1 - y * 2) * TAN * Math.cos(yaw)) } }
+  const there = { options: { targets: () => [aimAt(.66, .45)] } }
+  const resting = (pose: object = {}) => () => [hand({ x: .66, y: .45, ...pose })]
+
+  it('lights what an open hand rests on, once, after about half a second', () => {
+    const { events } = run(resting(), 3000, there)
+    const shots = bursts(events)
+    expect(shots).toHaveLength(1)
+    expect(shots[0]).toMatchObject({ by: 'lock', tier: 'lance', aim: aimAt(.66, .45) })
+    expect(shots[0].at).toBeGreaterThanOrEqual(400)
+    expect(shots[0].at).toBeLessThan(800)
+  })
+
+  it('does nothing with nothing under the hand, with the hand closed, or with a hand on the move', () => {
+    expect(bursts(run(resting({ x: .3 }), 3000, there).events)).toHaveLength(0)
+    expect(bursts(run(resting(), 3000).events)).toHaveLength(0)
+    expect(bursts(run(resting({ o: 1.0 }), 3000, there).events)).toHaveLength(0)
+    expect(bursts(run(t => [hand({ x: .66 + .1 * Math.sin(t / 100), y: .45 })], 3000, there).events)).toHaveLength(0)
+  })
+
+  it('bridges a short loss, still puts the shield up, and fires again only after the hand has left', () => {
+    expect(bursts(run(t => t > 200 && t < 400 ? [] : resting()(), 1200, there).events)).toHaveLength(1)
+    expect(run(resting(), 1200, there).events.some(e => e.type === 'shield' && e.on)).toBe(true)
+    const there_and_back = (t: number) => [hand({ x: t > 1500 && t < 2500 ? .25 : .66, y: .45 })]
+    expect(bursts(run(there_and_back, 4000, there).events)).toHaveLength(2)
+  })
+})
+
 describe('fist bursts', () => {
   it('fires every snap on the second open frame at 30 fps', () => {
     const r = measureSnaps(30, 100, { jitter: 4 })

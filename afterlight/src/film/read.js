@@ -211,6 +211,9 @@ function shade(width, height) {
  * The paper of a moment (moments.js), laid down to be read. want: {paper:'order'|'tag'|'photo'} or
  * {opts:{words, mark, row, wide, move, back, sign}}. Returns {update(k, at), end()}, or null if there is no such paper.
  * update: every frame. k 0..1 is how far the hand has got; `at` receives the point a ring should stand on.
+ * @param {any} set
+ * @param {any} want
+ * @param {{camera?:any, lens?:any}} [view]
  */
 export function readPaper(set, want, {camera, lens} = {}) {
   const opts = want.opts ?? {}, kind = want.paper;

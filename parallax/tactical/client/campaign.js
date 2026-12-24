@@ -34,7 +34,6 @@ export const KEPT = ['pia', 'aurel', 'sena', 'toma', 'neri', 'marek', 'lio', 'os
 const FOR = { 'south-quay': 'pia', 'orchid-row': 'aurel', 'needle-lane': 'toma', 'north-quay': 'sena', concourse: 'neri', 'relay-club': 'pia', turbine: 'marek', 'flight-deck': 'lio' }
 const ORDER = Object.keys(FOR).concat('port-meridian')
 const nobody = () => Object.fromEntries(KEPT.map(name => [name, false]))
-const NAME = name => name[0].toUpperCase() + name.slice(1)
 // The gesture each of the lesson's asks is teaching.
 const ASKS = { call: 'raise', fist: 'fist', release: 'open', prybars: 'open', lamp: 'palm', pia: 'give' }
 // What the hand does for a deed: the faint picture while it is stuck, and the words that name what is missing.
@@ -47,6 +46,14 @@ const MISSING = {
   carry: ['Fist closed, each lamp.', 'Hold, visit each lamp.']
 }
 const iri = text => ({ who: 'Iri', text })
+// Each name FOR can give, as a whole line, so every one has a take (scripts/voice/lines.mjs reads literal text only).
+const NOT_COMING = {
+  pia: iri("Pia won't be coming down to the boat now."), aurel: iri("Aurel won't be coming down to the boat now."),
+  toma: iri("Toma won't be coming down to the boat now."), sena: iri("Sena won't be coming down to the boat now."),
+  neri: iri("Neri won't be coming down to the boat now."), marek: iri("Marek won't be coming down to the boat now."),
+  lio: iri("Lio won't be coming down to the boat now.")
+}
+const ONE_DARK = iri('One window back there stayed dark.'), SOME_DARK = iri('Some windows back there stayed dark.')
 // The lesson, once it has waited: what is still missing, [camera, mouse].
 const NEEDED = {
   raise: ['Hands up, by your shoulders.', 'Move the mouse.'], fist: ['Close one hand, tight.', 'Hold the left button.'],
@@ -254,7 +261,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       absent.add(name)
       save.kept[name] = false
       darken()
-      say(iri(NAME(name) + " won't be coming down to the boat now."))
+      say(NOT_COMING[name])
     }
   }
   const learn = (...what) => { for (const g of what) learned.add(g) }
@@ -1282,7 +1289,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const s = ending.update(dt, { events, light })
     // Out on the water the night is counted: what stayed dark is said, not hidden.
     const dark = save.dark.reduce((n, bits) => n + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
-    if (s.phase === 'come' && dark && !saidDark) saidDark = true, say(iri(dark === 1 ? 'One window back there stayed dark.' : dark + ' windows back there stayed dark.'))
+    if (s.phase === 'come' && dark && !saidDark) saidDark = true, say(dark === 1 ? ONE_DARK : SOME_DARK)
     if (s.phase === 'come' && (ended += dt) > 9 && !snapped) snapped = true, photos.take('The great lamp', 10)
     if (s.choice && save.ending !== s.choice) {
       save.ending = s.choice

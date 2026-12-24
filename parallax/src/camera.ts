@@ -66,7 +66,8 @@ export class LocalCamera {
       audio: false,
       video: {
         facingMode: { ideal: 'user' },
-        width: { ideal: this.options.campaign ? 640 : 960 }, height: { ideal: this.options.campaign ? 480 : 720 }, frameRate: this.options.campaign ? { ideal: 60 } : { ideal: 30, max: 30 },
+        // the campaign asks for a large picture: its hand models are given a window cut from it (follow.ts)
+        width: { ideal: this.options.campaign ? 1280 : 960 }, height: { ideal: 720 }, frameRate: this.options.campaign ? { ideal: 60 } : { ideal: 30, max: 30 },
       },
     }).then(stream => {
       const release = () => stream.getTracks().forEach(track => track.stop())
@@ -79,6 +80,11 @@ export class LocalCamera {
       signal.throwIfAborted()
       const track = stream.getVideoTracks()[0]
       if (!track || track.readyState !== 'live') throw named('missing', 'The camera disconnected. Try again.')
+      // some cameras can only send the large picture slowly: a quick small one is worth more
+      if (this.options.campaign && (track.getSettings?.().frameRate ?? 30) < 24) {
+        await track.applyConstraints({ width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }).catch(() => {})
+        signal.throwIfAborted()
+      }
       video.muted = true
       video.playsInline = true
       video.srcObject = stream
@@ -103,7 +109,11 @@ export class LocalCamera {
         body.onerror = event => console.warn('Body tracking unavailable, no leaning', event.message)
         body.onmessage = ({ data }: MessageEvent<InferenceMessage>) => {
           if (data.type === 'ready') bodyReady = true
-          else if (data.type === 'frame') { poses = data.frame.poses; bodyBusy = false }
+          else if (data.type === 'frame') {
+            poses = data.frame.poses
+            bodyBusy = false
+            worker.postMessage({ people: poses }) // where the player is, for the hands' window
+          }
           else console.warn('Body tracking stopped, no leaning', data.message)
         }
       }
@@ -220,9 +230,8 @@ export class LocalCamera {
         // the very first picture compiles the model, which can take far longer than the rest
         frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), answered ? FRAME_TIMEOUT : FRAME_TIMEOUT * 5)
         const { videoWidth: width, videoHeight: height } = video
-        const size: ImageBitmapOptions = campaign && width > 480
-          ? { resizeWidth: 480, resizeHeight: Math.round(height * 480 / width), resizeQuality: 'low' }
-          : clock.bitmapOptions(width, height)
+        // the campaign's worker cuts its window from the whole picture itself
+        const size: ImageBitmapOptions = campaign ? {} : clock.bitmapOptions(width, height)
         createImageBitmap(video, size).then(image => {
           if (signal.aborted) return image.close()
           const capture: Capture = { image, time, campaign, body: !campaign && this.options.body }

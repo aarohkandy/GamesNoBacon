@@ -67,7 +67,7 @@ function mote(pen, x, y, size, alpha) {
 /** The light in a real hand. It lies on the skin, gathers into a small hot core as the hand closes. */
 function handLight(pen, W, H, h, warm, now, seed) {
   // at is in fractions of the mirrored picture, size in picture heights: the same for every camera shape
-  const x = h.at.x * W, y = h.at.y * H, s = Math.max(h.at.size, .05) * H
+  const at = h.cam ?? h.at, x = at.x * W, y = at.y * H, s = Math.max(at.size, .05) * H
   // the light falls on the player: skin, sleeves and the room near the hand
   glow(pen, x, y, s * (2.4 + warm * 1.4), GOLD, .5 + warm * .45, 'soft-light', .5)
   glow(pen, x, y, s * (1.25 - warm * .3), AMBER, .2 + warm * .16)
@@ -357,7 +357,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         return s && light[side].present ? { o: s.o, size: s.S } : null
       }
       const luma = meter(now)
-      const out = { stream, model: source.status?.model ?? 'ready', luma, lit: lamp.tick(luma, now), fps, blocked, canRetry: !!source.restart,
+      const out = { stream, model: source.status?.model ?? 'ready', luma, lit: lamp.tick(luma, now), fps, blocked, canRetry: !!source.restart, span: source.stats?.span,
         light, seen: { left: seen('left'), right: seen('right') }, burst, turned: now < turnedUntil }
       burst = false
       return out
@@ -457,13 +457,14 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         const want = here ? held(hand) : 0
         gathered[side] = here ? gathered[side] + (want - gathered[side]) * (still() ? 1 : clamp(dt / 120)) : 0
         if (!here) continue
-        last[side] = { x: hand.at.x, y: hand.at.y }
+        const on = hand.cam ?? hand.at
+        last[side] = { x: on.x, y: on.y }
         if (v.hands[side] !== 'low') handLight(pen, w, h, hand, gathered[side], now, i * .37)
       }
       while (flashes.length && now - flashes[0].t > 700) flashes.shift()
       for (const f of flashes) flash(pen, w, h, f.x * w, f.y * h, now - f.t)
       if (live) feather(pen, w, h, .05)
-      for (const side of ['left', 'right']) if (live && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].at, v.hands[side], v.good[side])
+      for (const side of ['left', 'right']) if (live && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].cam ?? light[side].at, v.hands[side], v.good[side])
     }
 
     function frame() {
@@ -638,7 +639,8 @@ export function createMirror(source, root = document.body) {
         const warm = here ? held(hand) : 0
         states[side] = flung ? 'thrown' : !here ? 'unseen' : warm > .5 ? 'closed' : 'seen'
         if (here && hand.at) {
-          thrown[side] && Object.assign(thrown[side], { x: hand.at.x, y: hand.at.y })
+          const on = hand.cam ?? hand.at
+          thrown[side] && Object.assign(thrown[side], { x: on.x, y: on.y })
           handLight(pen, w, h, hand, warm, t, i * .37)
         }
         if (flung && thrown[side].x !== undefined) flash(pen, w, h, thrown[side].x * w, thrown[side].y * h, t - thrown[side].t)

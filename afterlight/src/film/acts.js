@@ -385,7 +385,7 @@ export function createActs({camera, lens, motion}) {
     ray.far = .9;
     for (const pitch of lie ? [.95, 1.2] : [.4, .65, .95]) for (const turn of [0, .7, -.7]) {
       ray.set(aim.copy(desk.p).add(tmp.set(0, .07, 0)), toEye(desk.az + turn, pitch));
-      const hit = ray.intersectObjects(set.scene.children, true).some(h => h.object.isMesh && !h.object.isSkinnedMesh && seen(h.object));
+      const hit = ray.intersectObjects(set.scene.children, true).some(h => /** @type {any} */ (h.object).isMesh && !/** @type {any} */ (h.object).isSkinnedMesh && seen(h.object));
       if (!hit) return {desk, lie, pitch, az:desk.az + turn, size};
     }
     return {desk, lie, pitch:1.2, az:desk.az, size};

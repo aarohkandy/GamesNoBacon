@@ -247,6 +247,8 @@ W, H = spec['size']
 cam = bpy.data.cameras.new('cam')
 cam.sensor_width, cam.sensor_fit = 36, 'HORIZONTAL'
 fov = math.radians((64 if W / H < 1.5 else 72) + rng.uniform(-3, 3))
+if spec.get('fov'):
+    fov = math.radians(spec['fov'])
 cam.angle = fov
 cam.clip_start = .05
 co = bpy.data.objects.new('cam', cam)

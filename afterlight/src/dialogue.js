@@ -17,6 +17,8 @@ export class DialogueTrack {
 
   // wire(audio) may give level(value, seconds) for that element (Soundscape.voiceLine): no word is then cut
   // on or off in one sample. Without it the element's own volume is used.
+  /** @param {any} catalog
+   *  @param {{create?:(url:string) => any, wire?:(audio:any) => any, onActivity?:any, onError?:any}} options */
   constructor(catalog, {create = url => new Audio(url), wire = () => null, onActivity, onError}) {
     this.#catalog = catalog;
     this.#create = create;

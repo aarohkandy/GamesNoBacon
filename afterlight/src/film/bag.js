@@ -28,6 +28,7 @@ function noise(seed) {
   return () => (n = n * 16807 % 2147483647) / 2147483647;
 }
 
+/** @param {{makeCanvas?:any, textures?:Record<string, any>, lantern?:any, table?:boolean, height?:number}} options */
 export function buildNightBag({makeCanvas, textures = {}, lantern, table = true, height = .6}) {
   const group = new T.Group(), bag = new T.Group();
   group.name = 'night-bag';
@@ -261,7 +262,7 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
   mesh(new T.BoxGeometry(.02, .018, .016), hide, 0, .028, -.001, pencil);
 
   // ---- letters standing in the bag, half of it still empty -------------------------------------------
-  const envelope = (cw, ch, [name, street], seed, due) => paint(cw, ch, g => {
+  const envelope = (cw, ch, /** @type {string[]} */ [name, street], seed, due) => paint(cw, ch, g => {
     g.fillStyle = ['#e6dcc2', '#d9ceb0', '#ece3cd', '#cfc3a4', '#e0d4b6'][seed % 5];
     g.fillRect(0, 0, cw, ch);
     const r = noise(seed + 2);

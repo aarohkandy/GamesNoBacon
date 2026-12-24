@@ -38,7 +38,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel" hidden></pre><div id="coach" role="status" hidden><small></small><span></span></div><canvas id="map" width="240" height="180"></canvas>
 <div class="dot" hidden></div><div class="dot" hidden></div><div id="timing" hidden></div>
 <button id="dots" hidden><b>Record my practice</b><br>Ten minutes of prompts. Saves tracked points and times only, never the picture, to a file on this computer. Stop any time.</button>
-<div id="start"><div><b>Sit an arm's length back (60 to 90 cm), with a lamp or window in front of you, hands at chest height or higher.</b><br>Close your fist: light gathers. Throw it open: it bursts.<br>Lift a flat palm by your face: shield. Both fists together, then open: the big one.<br>
+<div id="start"><div><b>Sit or stand anywhere from 60 cm to 2 m back, shoulders in the picture, with a lamp or window in front of you, hands at chest height or higher.</b><br>Close your fist: light gathers. Throw it open: it bursts.<br>Lift a flat palm by your face: shield. Both fists together, then open: the big one.<br>
 Your camera stays on this computer. Nothing is recorded or sent.</div>
 <button id="camera">Use my camera</button><button id="mouse">Use the mouse</button><div id="note" role="status"></div></div>`)
 
@@ -101,14 +101,15 @@ function framing(light) {
   if (source.stats.error) return 'Tracking stalled. Restarting it now...'
   if (luma < 50) return 'Too dark to see your hands well. Turn on a light in front of you'
   if (performance.now() < sideways) return 'Turn your palm to the camera, not sideways'
+  if (source.stats.span !== null && source.stats.span < .17) return 'Come a little closer to the camera'
   for (const { present, landmarks: lm } of [light.left, light.right]) {
     if (!present || !lm) continue
-    const size = Math.hypot((lm[0].x - lm[9].x) * 4 / 3, lm[0].y - lm[9].y)
-    if (size < .07) return 'Come a little closer to the camera'
+    const size = Math.hypot((lm[0].x - lm[9].x) * (source.video.videoWidth / source.video.videoHeight || 4 / 3), lm[0].y - lm[9].y)
+    if (size < .038) return 'Come a little closer to the camera'
     if (size > .3) return 'Move your hand back a little'
     if (lm[9].x < .06 || lm[9].x > .94 || lm[9].y > .94 || lm[9].y < .06) return 'Keep your hand inside the picture'
   }
-  return light.lostMs > 1500 ? 'I cannot see your hands. Sit an arm\'s length back and lift them into the picture, with light in front of you.' : ''
+  return light.lostMs > 1500 ? 'I cannot see your hands. Lift them into the picture, facing the camera, with light in front of you.' : ''
 }
 function guide(light, events, now) {
   if (step < STEPS.length && now >= praiseUntil && STEPS[step][1](light, events)) {
@@ -293,12 +294,14 @@ function draw(light) {
   const open = kind === 'camera' ? source.detector.openness() : null
   pen.clearRect(0, 0, 240, 180)
   // Your own picture, mirrored and dimmed, so you can frame yourself. It is drawn here and goes nowhere.
-  const video = kind === 'camera' && frames++ % 4 === 0 ? source.video : null
+  const shape = kind === 'camera' && source.video.videoWidth ? source.video : null
+  const tall = shape ? 240 * shape.videoHeight / shape.videoWidth : 180, top = (180 - tall) / 2
+  const video = frames++ % 4 === 0 ? shape : null
   if (video?.videoWidth) {
     pen.save()
     pen.globalAlpha = .55
     pen.scale(-1, 1)
-    pen.drawImage(video, -240, 0, 240, 180)
+    pen.drawImage(video, -240, top, 240, tall)
     pen.restore()
   }
   hands.forEach((hand, i) => {
@@ -308,11 +311,11 @@ function draw(light) {
       pen.lineWidth = 2
       pen.beginPath()
       for (let finger = 0; finger < 5; finger++) {
-        pen.moveTo((1 - lm[0].x) * 240, lm[0].y * 180)
-        for (let j = 1; j <= 4; j++) pen.lineTo((1 - lm[finger * 4 + j].x) * 240, lm[finger * 4 + j].y * 180)
+        pen.moveTo((1 - lm[0].x) * 240, top + lm[0].y * tall)
+        for (let j = 1; j <= 4; j++) pen.lineTo((1 - lm[finger * 4 + j].x) * 240, top + lm[finger * 4 + j].y * tall)
       }
       pen.stroke()
-      for (const p of lm) pen.fillRect((1 - p.x) * 240 - 1.5, p.y * 180 - 1.5, 3, 3)
+      for (const p of lm) pen.fillRect((1 - p.x) * 240 - 1.5, top + p.y * tall - 1.5, 3, 3)
     }
     const dot = dots[i]
     dot.hidden = !hand.present || (kind === 'mouse' && i === 0 && !hand.charge && !hand.shield)

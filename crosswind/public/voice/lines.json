@@ -43,6 +43,10 @@
   "COME AND SEE: THE STANDPIPE IS RUNNING AND THE STREET IS UNDER WATER.",
   "Come and see, the standpipe is running and the street is underwater."
  ],
+ "broadcast_2": [
+  "NAN RUE CAME OUT INTO THE STREET WHEN DAVY RUE COULD NOT.",
+  "Nan Roo came out into the street when Davy Roo could not."
+ ],
  "broadcast_20": [
   "COME AND SEE: THE CHANDLERY IS BURNED THROUGH.",
   "Come and see. The chandlery is burned through."
@@ -490,6 +494,10 @@
  "letter_tuesday_before_1": [
   "THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET",
   "They have opened the standpipe to wash us off the street."
+ ],
+ "letter_tuesday_before_11": [
+  "DAVY CANNOT STAND YET. NAN RUE ASKED FOR HIS PLACE",
+  "Davy cannot stand yet. Nan, Rue asked for his place."
  ],
  "letter_tuesday_before_12": [
   "DAVY RUE WALKS WITH YOU FROM TONIGHT. LOOK OUT FOR HIM",

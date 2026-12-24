@@ -137,7 +137,7 @@ async function films(queue) {
 
 // ---- the real game, at every hands-on scene: its lines, then the change into the thing you do ----
 function savedAt(id, line = 0) {
-  const queue = [['returns', {flags:{}, bonds:{sil:0, teo:0, ines:0}}, []]], seen = new Set();
+  const queue = /** @type {[string, {flags:Record<string, any>, bonds:{sil:number, teo:number, ines:number}}, any[]][]} */ ([['returns', {flags:{}, bonds:{sil:0, teo:0, ines:0}}, []]]), seen = new Set();
   const byId = new Map(nodes.map(n => [n.id, n]));
   for (const [at, state, path] of queue) {
     if (at === id) {
@@ -162,7 +162,7 @@ async function play(node) {
   const {browser, page, trouble} = await open({width:960, height:540});
   const view = () => page.evaluate(() => document.getElementById('game').dataset.view);
   const settled = () => page.waitForFunction(() => {
-    const game = document.getElementById('game'), canvas = document.querySelector('canvas.film');
+    const game = document.getElementById('game'), canvas = /** @type {HTMLCanvasElement|null} */ (document.querySelector('canvas.film'));
     return game.dataset.staging === undefined && (game.dataset.film === 'black' || canvas?.dataset.ready);
   });
   const picture = async (stage, selector) => {
@@ -242,8 +242,8 @@ async function rayPage() {
     let now = performance.now();
     window.step = n => { for (let i = 0; i < n; i++) { now += 50; frames.splice(0).forEach(f => f(now)); } };
     window.__dry = true;
-    const {createFilm} = await import('/src/film/film.js');
-    const {nodes} = await import('/src/story/index.js');
+    const {createFilm} = await import(/** @type {string} */ ('/src/film/film.js'));
+    const {nodes} = await import(/** @type {string} */ ('/src/story/index.js'));
     window.film = createFilm(document.getElementById('stage'), {quality:'high'});
     window.scenes = new Map(nodes.map(n => [n.id, n]));
     window.present = async m => {
@@ -476,7 +476,8 @@ const RAYS = async () => {
       }
       // is the lens inside something, or nearly touching it
       let closest = .15, touching = null;
-      const all = [...things.map(o => ({mesh:o})), ...[...baked.values()].flat().map(p => ({part:p}))];
+      /** @type {{mesh?:any, part?:any}[]} */
+      const all = [...things.map(o => ({mesh:o})),...[...baked.values()].flat().map(p => ({part:p}))];
       for (const {mesh, part} of all) {
         if (mesh?.isInstancedMesh) continue; // ponytail: instanced dressing is only checked by the sight rays
         const bounds = part ? part.bounds : box.setFromObject(mesh);
@@ -547,7 +548,7 @@ const OTHERS = async m => {
     const from = new T.Vector3(...p), far = A.distanceTo(from);
     ray.set(A, from.sub(A).normalize());
     ray.far = far;
-    return !ray.intersectObject(set.data.group, true).some(h => h.object.isMesh && h.distance > .12 && !h.object.material?.transparent && h.object.visible && h.distance < far - .2);
+    return !ray.intersectObject(set.data.group, true).some(h => /** @type {any} */ (h.object).isMesh && h.distance > .12 && !/** @type {any} */ (h.object).material?.transparent && h.object.visible && h.distance < far - .2);
   });
 };
 

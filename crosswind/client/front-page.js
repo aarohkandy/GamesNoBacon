@@ -15,7 +15,7 @@ const PAPERS = {
     deck: 'Company lamp hunts pickets on Clock Avenue',
     one: 'The last tram leaves at nine with company men aboard. Under the station clock they have rigged an arc lamp, and since dusk its beam has been searching the street for strikers.',
     two: 'Tonight the strikers must get their own story out. Stand the telegraph set at A or B and guard it until it has sent. If it goes through, the whole coast will hear it.',
-    oneMore: 'The Strike Committee has pistols and two sorts of gun from the docks, and means to use the dark while it has it.',
+    oneMore: 'Pickets carry pistols and two sorts of gun from the docks, and mean to use the dark while it lasts.',
     twoMore: 'If it does not, the tram goes through with all its lights on and the week begins with a beating.',
     order: 'Set the wire at A or B. First to three rounds.',
     caption: 'The company’s lamp over Clock Avenue last evening.'

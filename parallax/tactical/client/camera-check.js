@@ -6,9 +6,11 @@
 
 /** [goes wrong beyond, is put right back at]. The gap between the two keeps a noisy reading from flickering.
  *  dark, fps, far, near and the side edges start where hand-help.js speaks (a test holds them to it).
- *  @type {Record<'dark' | 'slow' | 'far' | 'near' | 'side' | 'top' | 'low', [number, number]>} */
+ *  far and near are hand sizes in the camera's picture; away and close are shoulder widths in picture heights,
+ *  which still tell how near the player is when no hand can be found.
+ *  @type {Record<'dark' | 'slow' | 'far' | 'near' | 'side' | 'top' | 'low' | 'away' | 'close', [number, number]>} */
 export const LIMITS = {
-  dark: [45, 52], slow: [14, 16], far: [.07, .078], near: [.32, .28],
+  dark: [45, 52], slow: [14, 16], far: [.038, .043], near: [.32, .28], away: [.17, .19], close: [1.25, 1.1],
   side: [.05, .075], top: [.06, .09], low: [.8, .77]  // low: below the chest a fist does not count (FIST.loweredY)
 }
 /** ms a fault must last before it is worth a word */
@@ -74,7 +76,7 @@ export function createFresh() {
 export function createCheck({ profile = null } = {}) {
   let step, learned, skipped, O, fists, palms, hold, holdStart, holdSeen, oneSince, oneSeen, alone,
     stepStart, stuck, frames, seenIn, shown, words, shownAt, since, last, goodSince, hereSince, fist, opened, slowThrow,
-    flags, dimmed, slowed, slowSince, wasActive, wakeSince, found, goodLast, hereLast
+    flags, away, close, dimmed, slowed, slowSince, wasActive, wakeSince, found, goodLast, hereLast
 
   function retry() {
     learned = profile
@@ -84,7 +86,7 @@ export function createCheck({ profile = null } = {}) {
     fists = []
     alone = false
     flags = { left: {}, right: {} }
-    dimmed = slowed = wasActive = false
+    away = close = dimmed = slowed = wasActive = false
     slowSince = wakeSince = -1
     found = { left: false, right: false }
     enter('find')
@@ -112,13 +114,13 @@ export function createCheck({ profile = null } = {}) {
   const beyond = (was, value, [on, off], under) => under ? value < (was ? off : on) : value > (was ? off : on)
 
   /** What is wrong with where this hand is, or ''. */
-  function placed(side, at) {
+  function placed(side, at, low) {
     const f = flags[side]
     f.far = beyond(f.far, at.size, LIMITS.far, true)
     f.near = beyond(f.near, at.size, LIMITS.near)
     f.side = beyond(f.side, Math.min(at.x, 1 - at.x), LIMITS.side, true)
     f.top = beyond(f.top, at.y, LIMITS.top, true)
-    f.low = beyond(f.low, at.y, LIMITS.low)
+    f.low = beyond(f.low, low, LIMITS.low)
     return f.far ? 'far' : f.near ? 'near' : f.side ? 'side' : f.low ? 'low' : f.top ? 'top' : ''
   }
 
@@ -248,6 +250,8 @@ export function createCheck({ profile = null } = {}) {
     if (t - stepStart >= STUCK) stuck = true
 
     dimmed = beyond(dimmed, input.luma ?? 255, LIMITS.dark, true)
+    away = beyond(away, input.span ?? 1, LIMITS.away, true)
+    close = beyond(close, input.span ?? 0, LIMITS.close)
     const fps = input.fps ?? 30
     slowed = fps > 0 && beyond(slowed, fps, LIMITS.slow, true)
     if (!slowed) slowSince = -1
@@ -261,7 +265,8 @@ export function createCheck({ profile = null } = {}) {
         flags[side].shape = false
         continue
       }
-      let where = placed(side, h.at)
+      // on the picture for size and edges; within the player's own reach for how low (the two are one without zoom)
+      let where = placed(side, h.cam ?? h.at, h.at.y)
       // a curled or flying hand measures short: distance was settled while finding
       if (where === 'far' && step !== 'find') where = ''
       const loose = flags[side].shape ? LOOSE : 0
@@ -310,7 +315,7 @@ export function createCheck({ profile = null } = {}) {
         : misplaced ?? (there.some(s => !hands[s].shape) ? (step === 'find' ? 'turned' : 'notclosed') : null)
       if (!good.length && dimmed) raw = 'dark'
       // input.lit: the picture is dim enough that the screen is lighting the player (camera-light.js)
-      else if (!there.length) raw = input.lit ? 'dark' : 'nohands'
+      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit ? 'dark' : 'nohands'
       else if (slowThrow) raw = 'slowopen'
       else if (wrong) raw = wrong
       else if (step === 'find' && good.length === 1) raw = 'onehand'

@@ -135,20 +135,20 @@ export function runCalibration(source, root = document.body) {
     }
     // your own picture, mirrored and dim as the room, with light where the game sees your hands
     function draw(state) {
-      const video = source.video
+      const video = source.video, h = 640 * (video.videoHeight / video.videoWidth || .75), top = (480 - h) / 2
       if (video.videoWidth) {
-        const h = 640 * video.videoHeight / video.videoWidth
         pen.save()
         pen.filter = 'saturate(.35) brightness(.7)'
-        pen.translate(640, (480 - h) / 2)
+        pen.translate(640, top)
         pen.scale(-1, 1)
         pen.drawImage(video, 0, 0, 640, h)
         pen.restore()
       }
-      for (const h of [state.left, state.right]) {
-        if (!h.present || !h.at) continue
-        const x = h.at.x * 640, y = h.at.y * 480, r = h.at.size * 480 * 1.3
-        const warm = Math.max(h.closing ?? 0, h.flare ?? 0, h.charge ? .5 : 0)
+      for (const hand of [state.left, state.right]) {
+        const at = hand.cam ?? hand.at
+        if (!hand.present || !at) continue
+        const x = at.x * 640, y = top + at.y * h, r = at.size * h * 1.3
+        const warm = Math.max(hand.closing ?? 0, hand.flare ?? 0, hand.charge ? .5 : 0)
         const glow = pen.createRadialGradient(x, y, 0, x, y, r * (1 + warm * .6))
         glow.addColorStop(0, `rgba(255,${190 - warm * 110 | 0},${130 - warm * 100 | 0},${.18 + warm * .55})`)
         glow.addColorStop(1, 'rgba(255,90,20,0)')

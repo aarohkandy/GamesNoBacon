@@ -123,3 +123,7 @@ File-by-file sources: `public/sound/LICENCES-city-and-records.txt`.
 
 Characters (`../kit/people/`): Microsoft Rocketbox avatar library, [MIT](../kit/people/LICENSE-rocketbox.txt), Copyright (c) Microsoft Corporation; dressed and re-coloured for this project. Basis Universal texture transcoder, Binomial LLC, Apache 2.0.
 Character motion: Microsoft Rocketbox avatar animations (MIT), and motion capture from mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Licence texts are in `../kit/people/assets/clips/`.
+
+## Press photographs
+
+`public/press/*.webp`, the pictures on the newspaper page, are our own ray-traced renders of the game's scenes, so the assets above appear in them. The onlookers are the Microsoft Rocketbox people listed under Players.

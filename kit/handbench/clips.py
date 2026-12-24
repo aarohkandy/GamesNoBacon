@@ -427,6 +427,24 @@ def m_slowopen(r, l, a):
     l.down(.5)
 
 
+def m_far(r, l, a):
+    """For distance: open hands held still, moved slowly, then four throws. See far.py."""
+    r.up(.5)
+    l.up(.5)
+    l.until(r.t)
+    start = r.t + .2
+    for t in (r, l):
+        t.hold(2.2)
+    a.append(dict(type='hold', hand='both', kind='still', t_close=start, t_start=start, t_open=start, t_end=r.t, open_ms=0))
+    for rp, lp in (((-.34, -.30, 1.58), (.14, -.30, 1.44)), ((-.12, -.30, 1.42), (.34, -.30, 1.56)), (UP['right'], UP['left'])):
+        r.to(.7, pos=rp)
+        l.to(.7, pos=lp)
+    for track, d in ((r, 'forward'), (l, 'still'), (r, 'still'), (l, 'forward')):
+        other = l if track is r else r
+        track.until(other.t)
+        move_throw(track, a, .1, d, hold=.5)
+
+
 def drink(track, rng):
     """Pick a cup off the desk, drink, put it down, let go."""
     s = track.sign
@@ -527,7 +545,7 @@ def m_mix(r, l, a, seconds=11):
 MOTIONS = {'held': m_held, 'oneheld': m_oneheld, 'lrl': m_lrl, 'slowopen': m_slowopen, 'drink': m_drink,
            'leavethrow': m_leavethrow, 'mix': m_mix, 'randthrow': m_randthrow, 'rand': m_rand, 'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
            'talk2': m_talk2, 'slow': m_slow, 'fast': m_fast, 'stillmove': m_still_move, 'toward': m_toward, 'sideup': m_side_up,
-           'loose': m_loose, 'shieldbig': m_shield_big, 'relaxed': m_relaxed, 'face': m_face, 'leave': m_leave}
+           'loose': m_loose, 'shieldbig': m_shield_big, 'relaxed': m_relaxed, 'face': m_face, 'leave': m_leave, 'far': m_far}
 
 
 def clip(motion, light='bright', skin='light', body='body_male', size=(640, 480), clutter=1, tag=None, sleeves=False, back=0.0):
@@ -610,7 +628,10 @@ def _held():
 
 
 HELD = _held()
-CLIPS = {c['name']: c for c in FIRST + MORE + WIDE + TRAIN + SEQ + HELD}
+# distance from the camera to the player's hands, in metres (the hands are .30 in front of the shoulders, the camera .84 by default)
+FAR = [dict(clip('far', light, 'light', 'body_male', (1280, 720), tag=f'far-{int(d * 100):03d}-{light}', back=d + .30 - .84), fov=68, dist=d)
+       for d in (.6, 2.0, 1.5, 1.0, 2.5) for light in ('bright', 'dim')]
+CLIPS = {c['name']: c for c in FIRST + MORE + WIDE + TRAIN + SEQ + HELD + FAR}
 
 
 def build(name):

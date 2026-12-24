@@ -107,7 +107,7 @@ const failing: [string, Scene][] = [
   ['edge', both({ x: .02 })],
   ['edge', both({ y: .9 })],
   ['near', both({ size: .4 })],
-  ['far', both({ size: .05 })],
+  ['far', both({ size: .03 })],
   ['turned', both({ o: 1.2 })],
   ['turned', { ...both({ o: 1.4 }), turned: true }]
 ]
@@ -207,8 +207,8 @@ describe('camera check, noise at a limit', () => {
     ['x at the edge', () => both({ x: LIMITS.side[0] + (random() - .5) * .02 })],
     ['openness at open', () => both({ o: 1.5 + (random() - .5) * .1 })],
     ['light at dark', () => ({ luma: LIMITS.dark[0] + (random() - .5) * 8 })],
-    ['a hand that flickers', () => random() < .5 ? {} : both({ size: .05 })],
-    ['two faults by turns', () => random() < .5 ? both({ size: .05 }) : both({ x: .01 })]
+    ['a hand that flickers', () => random() < .5 ? {} : both({ size: .03 })],
+    ['two faults by turns', () => random() < .5 ? both({ size: .03 }) : both({ x: .01 })]
   ]
   for (const [name, scene] of noisy) {
     it(name, () => {
@@ -241,7 +241,7 @@ describe('camera check, only what is true now', () => {
     return titles
   }
   it('does not flicker when stuck and a hand is good only now and then', () => {
-    for (const scene of [both({ o: 1.2 }), both({ size: .06 }), {}]) expect(stuckFor(scene).length).toBeLessThanOrEqual(3)
+    for (const scene of [both({ o: 1.2 }), both({ size: .03 }), {}]) expect(stuckFor(scene).length).toBeLessThanOrEqual(3)
   })
   it('an open hand reading near the limit passes without flickering', () => {
     for (const mean of [1.47, 1.49]) {

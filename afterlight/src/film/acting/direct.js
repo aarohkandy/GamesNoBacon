@@ -66,6 +66,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   const there = all.filter(([, a]) => a.root.visible).map(([, a]) => a);
   if (!there.length) return;
   const shared = {hands:new Map()};
+  /** @type {any[]} */
   const staged = [];
   for (const [id, actor] of all) {
     if (!actor.root.visible) continue;
