@@ -440,7 +440,7 @@ body:has(#veil.on) #story-card, #veil:not(.on) .card { visibility: hidden }
 #mark { position: absolute; width: 0; height: 0; margin: -34px 0 0 -17px; border: 17px solid transparent; border-bottom: 0; border-top: 22px solid #ffb765; filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 10px #ffb765); animation: point .9s ease-in-out infinite alternate }
 @keyframes point { to { transform: translateY(-12px) } }
 /* What you just earned, larger than speech and above it (two ids: the lit frames' margins are for the corner). */
-#captions #score-note { margin: 0; padding: .3rem 1.1rem .4rem; background: #07050ab3; border-radius: 8px; font-weight: 700; font-size: clamp(1.45rem, 2.5vw, 2.3rem); color: #ffcf8a; text-shadow: 0 1px 3px #000, 0 0 12px #000; animation: arrive .4s ease-out }
+#captions #score-note { margin: 0; padding: .15rem 1rem .25rem; background: #07050aa6; border-radius: 8px; font-weight: 700; font-size: clamp(1.45rem, 2.5vw, 2.3rem); color: #ffcf8a; text-shadow: 0 1px 3px #000, 0 0 12px #000; animation: arrive .4s ease-out }
 /* No window to look at: a small dark one that lights, and somebody comes to it. */
 #score-note i { display: block; position: relative; overflow: hidden; width: 2.4em; height: 3em; margin: .15em auto .3em; border: .1em solid #6b5540; background: #0d141f; animation: pane 1s .3s forwards }
 #score-note i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 47%, #2a1a10 47% 53%, transparent 53%), linear-gradient(transparent 32%, #2a1a10 32% 37%, transparent 37%) }

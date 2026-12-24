@@ -1,7 +1,7 @@
 // Shared set dressing: PBR materials, a merging batcher with true-scale UVs, wet ground,
 // water, planar mirrors, rain, splashes, sky, distant city and lamps.
 import * as T from 'three';
-import { ready, nextFrame as frame } from '../ready.js';
+import { ready, settled, nextFrame as frame } from '../ready.js';
 import { steady } from '../stand-ins.js';
 import { dryGLSL } from './dry.js';
 import { stormLamp, stormMaterials } from './parts/stormlamp.js';
@@ -1019,7 +1019,7 @@ async function pipelines(renderer, scene, at) {
     renderer.render(scene, camera);
     renderer.setRenderTarget(before);
     group.forEach((o, k) => { o.layers.disable(30); o.frustumCulled = culled[k]; });
-    await frame();
+    await settled(renderer);
     const took = performance.now() - began;
     size = took < 24 ? size * 2 : took > 40 ? Math.max(1, size >> 1) : size;
   }

@@ -68,10 +68,10 @@ export function skin(material, glow) {
           // Just thrown from: the whole hand holds the light, deep red in the meat, brighter red where it is thin
           // (between the fingers, their edges and tips), a warm heart in the palm.
           float all = warmK[i] * grain * exp(-d * d * 90.);
-          vec3 blood = mix(vec3(.55, .045, .01), vec3(1., .2, .035), smoothstep(.45, .9, thin));
-          totalEmissiveRadiance += all * (1. - .55 * bone) * blood * (.07 + .5 * thin * thin * thin + .12 * edge * edge);
-          totalEmissiveRadiance += warmK[i] * grain * exp(-d * d * 700.) * (1. - .6 * bone) * vec3(.55, .2, .05);
-          held = max(held, warmK[i] * exp(-d * d * 90.));
+          vec3 blood = mix(vec3(.5, .022, .004), vec3(1., .13, .015), smoothstep(.45, .9, thin));
+          totalEmissiveRadiance += all * (1. - .6 * bone) * blood * (.15 + .38 * thin * thin * thin + .1 * edge * edge);
+          totalEmissiveRadiance += warmK[i] * grain * exp(-d * d * 800.) * (1. - .6 * bone) * vec3(.36, .11, .02);
+          held = max(held, warmK[i] * exp(-d * d * 60.) * 1.5);
         }
         // The ember in front of the palms: where its light falls behind a finger, the finger burns red from
         // inside; where it only grazes, the edge of the flesh catches it.

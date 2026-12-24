@@ -11,7 +11,7 @@ import { feelingFor } from './acting/feelings.js';
 import { stageAt, daylight, tide, planShots, peekShot, speakerId, footing } from './shots.js';
 import { solidSteps } from './framing.js';
 import { standCard } from '../clock-card.js';
-import { paced, ready, nextFrame } from './ready.js';
+import { paced, ready, settled, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { createDrowning } from './drowning.js';
@@ -346,8 +346,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const kinds = set.data.mirrors?.length ? [lensKind, mirrorKind] : [lensKind];
     let size = 1;
     for (let g = 0; g < drawn.length && !dead;) {
+      // on the first start every draw may be a new pipeline: no floor on the group, or the page stands for seconds
       const behind = curtained();
-      size = behind ? Math.max(size, Math.ceil(drawn.length / 24)) : Math.min(size, 4);
+      size = behind ? Math.max(size, keepers ? 1 : Math.ceil(drawn.length / 24)) : Math.min(size, 4);
       const began = performance.now();
       const first = set.anchor(Object.keys(set.data.anchors)[0]).p;
       warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
@@ -378,8 +379,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       renderer.setRenderTarget(before);
       if (set.data.lean) lamps(set);
-      await nextFrame();
-      const took = performance.now() - began, [quick, slow] = behind ? [24, 40] : [18, 22];
+      await settled(renderer);
+      const took = performance.now() - began, [quick, slow] = behind ? keepers ? [50, 100] : [24, 40] : [18, 22];
       size = took < quick ? size * 2 : took > slow ? Math.max(1, size >> 1) : size;
       await stepAside(set.name);
     }

@@ -214,7 +214,7 @@ export default async function lane(kit) {
   // hardly any sky down here: what shows is what a lamp reaches
   const moon = new T.DirectionalLight(0x8ea6c4, .28);
   moon.position.set(1.5, 10, 3);
-  group.add(moon, new T.HemisphereLight(0x52647e, 0x16120e, .14));
+  group.add(moon, new T.HemisphereLight(0x52647e, 0x16120e, .28));
   // the bracket lamp half way down, throwing its shadows toward the door
   const key = L.createSpotKey({ intensity: 46, distance: 13, angle: 1.15 });
   key.position.set(HALF - .6, 2.98, -4.78);

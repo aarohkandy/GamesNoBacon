@@ -317,7 +317,7 @@ function tongue() {
           float k = q.y, flick = .78 + .22 * sin(k * 38. - clock * 55.) * sin(k * 17. - clock * 31.);
           vec3 tail = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 4.2 * k * sqrt(k);
           // rooted in the palm it never thins to nothing: thick and orange at the hand, hotter toward the head
-          vec3 root = mix(vec3(1., .42, .09), vec3(1., .66, .3), k) * mix(1.7, 3.2, k * k);
+          vec3 root = mix(vec3(1., .27, .035), vec3(1., .56, .2), k) * mix(.55, 2.5, k);
           c = mix(tail, root, rooted) * exp(-q.x * q.x * 3.2) * max(0., 1. - q.x * q.x) * mix(flick, .5 + .5 * flick, rooted);
         }
         gl_FragColor = vec4(c * gain, 1.);
@@ -452,7 +452,9 @@ export function createImpact(scene) {
     curve(f, u1, f.head)
     if (!f.live) return
     f.mesh.material.uniforms.clock.value = f.t
-    f.mesh.material.uniforms.gain.value = f.t < f.seconds ? Math.min(1, .4 + f.t / .08) : 1 - (f.t - f.seconds) / f.trail
+    // (still in the palm it is the skin and flash.js's core that show: drawn over the hand a head is a white sticker)
+    f.mesh.material.uniforms.gain.value = f.t >= f.seconds ? 1 - (f.t - f.seconds) / f.trail
+      : rooted ? THREE.MathUtils.smoothstep(f.t, f.hold * .6, f.hold * 1.2) : Math.min(1, .4 + f.t / .08)
     const at = f.points
     for (let i = 0; i < SPAN; i++) {
       // (rooted: more of the points near the hand, which is most of the streak on screen)
@@ -461,7 +463,7 @@ export function createImpact(scene) {
       tangent.copy(f.over).sub(f.from).multiplyScalar(1 - u).addScaledVector(along.copy(f.to).sub(f.over), u)
       view.copy(eyeAt).sub(p)
       // the same size on screen near and far, so it can be followed
-      const wide = THREE.MathUtils.clamp(view.length() * .021, .008, .3) * (rooted ? .75 + 2.4 * Math.exp(-7 * u) : .15 + .85 * k * k) * (f.seconds >= 1 ? 1.35 : 1)
+      const wide = THREE.MathUtils.clamp(view.length() * .021, .008, .3) * (rooted ? .75 + 2 * Math.exp(-7 * u) : .15 + .85 * k * k) * (f.seconds >= 1 ? 1.35 : 1)
       across.crossVectors(tangent, view).normalize().multiplyScalar(wide)
       at.setXYZ(i * 2, p.x - across.x, p.y - across.y, p.z - across.z)
       at.setXYZ(i * 2 + 1, p.x + across.x, p.y + across.y, p.z + across.z)

@@ -121,6 +121,8 @@ const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'
 let facing = false, behind = null;
 film.card = until => {
   if (facing) return behind = until();
+  // the ending's picture follows black: no hour and place announce it, should it still have to be built
+  if (view === 'end') return until();
   const history = game.history;
   if (!history.length) forgetRadio();
   const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;

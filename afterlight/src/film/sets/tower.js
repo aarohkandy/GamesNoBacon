@@ -356,7 +356,7 @@ export default async function tower(kit) {
     day(name);
     dark = name !== 'day' && name !== 'first';
     // by night the room is black but for her red lamp: the sky and the moon through the panes only hint
-    if (name !== 'day') { hemi.intensity = name === 'first' ? hemi.intensity * .6 : .08; sun.intensity *= name === 'first' ? .5 : .2; }
+    if (name !== 'day') { hemi.intensity = name === 'first' ? hemi.intensity * .6 : .22; sun.intensity *= name === 'first' ? .5 : .2; }
     sunAt = sun.intensity; hemiAt = hemi.intensity;
     // one shadow lamp: from the cap by day; by night it lies on the floor under the windows, the city's answer from below
     if (dark) { key.position.set(0, .12, -2.3); key.target.position.set(-.2, 1.9, .2); key.color.set(0xffa860); }

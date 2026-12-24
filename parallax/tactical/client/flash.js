@@ -355,7 +355,7 @@ export function createFlash(scene, overlay) {
     }
     const bend = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(hand)
     // both hands threw: one leaves each palm
-    if (!hand && ends.length === 1) ends = [ends[0], ends[0]]
+    if (!hand && !kind.slow && ends.length === 1) ends = [ends[0], ends[0]]
     return impact.throwTo(ends.map((to, i) => ({ from: mouth, to, bend, hand: kind.slow ? -1 : hand ? (hand < 0 ? 0 : 1) : i % 2,
       seconds: timed?.seconds || flightTime(Math.hypot(to.x - camera.position.x, to.z - camera.position.z)) })))
   }
@@ -523,7 +523,7 @@ export function createFlash(scene, overlay) {
     // The gather: a hot core in the fist that only shows between the fingers, its light on sleeve and stones.
     const fist = Math.max(gathered(ember.charge), ember.boost * .9, ember.hang > 0 ? 1 : 0, lockK * .85)
     // The hand that threw: warm from inside at once, full as the light leaves, cold again half a second later.
-    const heat = !own || age > .8 ? 0 : (age < .1 ? .7 + 3 * age : age < .2 ? 1 : Math.max(0, 1 - (age - .2) / .55) ** 1.6) *
+    const heat = !own || age > .8 ? 0 : (age < .1 ? .7 + 3 * age : age < .2 ? 1 : Math.max(0, 1 - (age - .2) / .55) ** 1.1) *
       (full ? 1 : .5) * (reduced ? .4 : 1) / (1 - .45 * under())
     for (let i = 0; i < 2; i++) {
       const its = !side || (side < 0) === (i === 0)
@@ -551,12 +551,12 @@ export function createFlash(scene, overlay) {
     // an open hand holds no object: the light is on the skin, nothing with an edge
     core.visible = !bright && fist > .02 && (ember.charge > 0 || ember.hang > 0)
     // and the light itself starts in the palm, before it goes
-    const inHand = own && !shape.slow && !reduced && age < .2 ? Math.min(1, (.2 - age) / .08) : 0
+    const inHand = own && !shape.slow && !reduced && age > .06 && age < .2 ? Math.min(1, (age - .06) / .05, (.2 - age) / .08) : 0
     if (inHand > 0) {
       core.visible = true
       core.position.copy(palm)
-      core.scale.setScalar(.009 + .006 * Math.min(1, age / .12))
-      core.material.uniforms.tone.value.setRGB(1, .6, .24).multiplyScalar(2.4 * inHand)
+      core.scale.setScalar(.007 + .005 * Math.min(1, age / .12))
+      core.material.uniforms.tone.value.setRGB(1, .45, .12).multiplyScalar(1.15 * inHand)
     }
     if (!bright && ember.guard > fist) { // from the far side of the hand: its edges glow, its back stays dark
       glow.position.copy(ember.palm[0])

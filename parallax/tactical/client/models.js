@@ -375,7 +375,7 @@ export function createViewModel(camera, source) {
       glow.warmK.value[i] = warm
       // camera hands: warm once raised enough to count, and brighter from the first frame the fist opens
       const fill = ember.hang > 0 ? 1 : charge > 0 ? Math.min(1, gathered(charge) + (input.open || 0) * .5)
-        : Math.max(warm, input.ready ? .07 : 0, i ? ember.boost * .9 : 0,
+        : Math.max(warm * .55, input.ready ? .07 : 0, i ? ember.boost * .9 : 0,
           lock ? .2 + 1.3 * lock.p * lock.p : 0)
       const gutter = struck ? 1 - struck * (.6 + .35 * Math.sin(time * 61 + i * 2) * Math.sin(time * 23)) : 1
       glow.glowK.value[i] = damp(glow.glowK.value[i], fill * gutter, charge > 0 ? 20 : 40, step || 1)
@@ -383,7 +383,7 @@ export function createViewModel(camera, source) {
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))
       // (the second part reaches the wrist and the cuff)
-      hand.light.intensity = lit * lit * .012 + warm * warm * .02
+      hand.light.intensity = lit * lit * .012 + warm * warm * .014
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
       else if (!strongest && (lock || i && !ember.lock[0])) ember.at.copy(heart)
     }

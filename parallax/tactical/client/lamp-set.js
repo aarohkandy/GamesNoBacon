@@ -189,13 +189,35 @@ function drawHome(data, w, h, wide, tall, side, t) {
 }
 
 /** The one window a deed has earned: dark until now, near the middle of this view, with somebody behind it.
- *  Returns {position, mesh, play(t)}, or null where no dark window is in front of you. */
-export function wakeWindow(stage, eye, yaw, pitch = 0) {
+ *  Step it once a frame (one ray through the town is 20 ms); it ends with {position, mesh, small, play(t)}, or
+ *  null where no dark window is in front of you. */
+export function* wakeWindow(stage, eye, yaw, pitch = 0) {
   const taken = stage.children.filter(o => o.name === 'earned window')
   const score = c => c.off + c.far * .025 + Math.abs(c.up - pitch - .22) * .5 - (c.pane.tall - 1) * .3
-  const best = panesSeen(stage, eye, yaw, .65)
+  // Nothing built or hung may stand in the way (washing, awnings): the middle of the pane and three points round it.
+  const solid = []
+  stage.updateMatrixWorld()
+  stage.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && o.material?.visible !== false && !o.material?.transparent) solid.push(o) })
+  const ray = new THREE.Raycaster(), from = new THREE.Vector3(eye.x, eye.y, eye.z), to = new THREE.Vector3()
+  function* clear({ pane, normal }) {
+    for (const [across, above] of [[0, 0], [-.3, 0], [.3, 0], [0, -.3]]) {
+      to.copy(pane.at).addScaledVector(normal, .12)
+      to[pane.thin === 'x' ? 'z' : 'x'] += across * pane.wide
+      to.y += above * pane.tall
+      const far = to.sub(from).length()
+      ray.set(from, to.divideScalar(far))
+      ray.far = far - .02
+      const hit = ray.intersectObjects(solid, false).length
+      yield
+      if (hit) return false
+    }
+    return true
+  }
+  const seen = panesSeen(stage, eye, yaw, .65)
     .filter(c => c.pane.tall > .75 && c.far < 30 && c.up - pitch > -.1 && c.up - pitch < .55 && !taken.some(o => o.position.distanceTo(c.pane.at) < 1.2))
-    .sort((a, b) => score(a) - score(b))[0]
+    .sort((a, b) => score(a) - score(b)).slice(0, 8)
+  let best = null
+  for (const c of seen) if (yield* clear(c)) { best = c; break }
   if (!best) return null
   const w = 48, h = 64, data = new Uint8Array(w * h * 4), side = best.pane.at.x + best.pane.at.z > eye.x + eye.z ? 1 : -1
   const draw = t => drawHome(data, w, h, best.pane.wide, best.pane.tall, side, t)
@@ -205,7 +227,8 @@ export function wakeWindow(stage, eye, yaw, pitch = 0) {
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
   const made = hang(stage, best.pane, best.normal, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.7, 1.5, 1.2) }))
-  return { ...made, play(t) { draw(t); map.needsUpdate = true } }
+  // too far to make out who is in it: the words should show one of their own
+  return { ...made, small: best.far > 11, play(t) { draw(t); map.needsUpdate = true } }
 }
 
 /** How many windows the night has earned: one per flag, three per place. */

@@ -336,7 +336,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     };
     const busy = actor => shot.kind === 'insert' && shot.subject && actor.hand(new T.Vector3()).distanceTo(shot.subject) < .4;
     const out = there.filter(([who, actor]) => {
-      if (who === speaker || shot.cover && shot.keep?.includes(who)) return false;
+      if (who === speaker || shot.cover && shot.keep?.includes(who) && (shot.kind !== 'insert' || shot.on === 'hands')) return false;
       if (close) return !shot.keep?.includes(who) && !inside(actor.head(new T.Vector3()), .98, .98);
       return !busy(actor) && headless(actor);
     });
@@ -609,11 +609,12 @@ export function createCamera({camera, lens, canvas, fit}) {
         if (loaded.name !== 'vault' && roomIn !== loaded.name) state.list.unshift('two');
       }
       state.put = () => {
+        const hidden = cast.filter(id => loaded.actors[id] && !loaded.actors[id].root.visible);
         for (const id of cast) if (loaded.actors[id]) loaded.actors[id].root.visible = true;
         const entry = state.list[state.i];
         const hand = entry.startsWith('move:') && moveFor(entry.slice(5), 'open');
         const next = hand ? Object.assign(stageMove(loaded, hand), {kind:'wide', on:'', hide:hand.hide}) : closeShot(loaded, entry, frame);
-        if (!next) return false;
+        if (!next) { for (const id of hidden) loaded.actors[id].root.visible = false; return false; }
         done(next);
         next.cover = true;
         next.speaker = next.kind === 'cu' ? next.on : next.kind === 'two' ? speaker : '';

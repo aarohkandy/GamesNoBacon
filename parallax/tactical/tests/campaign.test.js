@@ -482,7 +482,8 @@ test('three hits restart the stop, and a lost hand freezes a camera fight', () =
   writeSave(storage, { ...freshSave(), seenIntro: true })
   const run = createCampaign({
     places: PLACES, storage, crew, flash: {}, camera: true,
-    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs } }) }
+    // (the hand is in view until it is lost)
+    source: { update: () => ({ events: [], light: { left: { ...idleHand(), present: !lostMs }, right: idleHand(), lean: 0, lostMs } }) }
   })
   const step = seconds => { let view; for (let i = 0; i < seconds * 20; i++) view = run.update(.05, i * 50); return view }
   step(20)
@@ -645,6 +646,48 @@ test('nobody is trapped: with no hands at all the first night goes by itself to 
   assert.ok(time < 240, 'the whole way took ' + time)
 })
 
+test('nobody is trapped: with no hands and no mouse, Orchid Row to the great lamp and the ending goes by itself', t => {
+  routeLegs(PLACES[1])
+  const storage = store(), scene = new THREE.Scene(), crew = createCrew(scene)
+  writeSave(storage, { ...freshSave(), place: 1, seenIntro: true })
+  let run = null, time = 0, reload = false, finished = false, since = 0, last = '', worst = ['', 0]
+  const lines = new Set(), seen = [], helped = new Set()
+  const boot = () => createCampaign({
+    places: PLACES, storage, crew, scene, flash: { burst: () => true }, camera: true,
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 5000 } }) },
+    onReload: () => reload = true, onDone: () => finished = true
+  })
+  run = boot()
+  t.after(() => run.dispose())
+  while (!finished && time < 1800) {
+    // the other map is a new page
+    if (reload) {
+      reload = false
+      routeLegs(PLACES[Math.min(8, loadSave(storage).place)])
+      run.dispose()
+      run = boot()
+    }
+    const view = run.update(.05, (time += .05) * 1000)
+    if (view.goal) lines.add(view.goal)
+    const state = run.state
+    for (const step of state.helped) helped.add(step)
+    if (!seen.includes(state.id)) seen.push(state.id), t.diagnostic(state.id + ' at ' + time.toFixed(0) + ' s')
+    const key = `${state.id} ${state.stop} ${state.phase} ${state.play || ''}`
+    if (key !== last) last = key, since = time
+    else if (time - since > worst[1]) worst = [key, time - since]
+  }
+  t.diagnostic(`ended after ${(time / 60).toFixed(1)} min; longest step ${worst[1].toFixed(0)} s (${worst[0]}); helped: ${[...helped].join(' ')}`)
+  assert.ok(finished, 'stuck: ' + last)
+  assert.deepEqual(seen, [...PLACES.slice(1).map(p => p.id), 'great-lamp'])
+  assert.ok(worst[1] < 90, worst.join(' '))
+  for (const step of ['night:play', 'night:fight', 'night:deed', 'night:choice', 'night:lamp']) assert.ok(helped.has(step), step + ' never helped: ' + [...helped])
+  assert.ok(lines.has(HELP_DARK), [...lines].join(' | '))
+  const save = loadSave(storage)
+  assert.equal(save.place, PLACES.length + 1)
+  assert.ok(save.ending, 'no ending')
+  assert.deepEqual(save.dark, save.dark.map(() => 0), 'a place was left dark')
+})
+
 test('the mouse beside the camera: moving it answers the call, and nothing freezes while it is used', t => {
   const window = new EventTarget(), had = [globalThis.addEventListener, globalThis.removeEventListener]
   globalThis.addEventListener = window.addEventListener.bind(window)
@@ -682,7 +725,8 @@ test('a huddled child waits 12 s after the last attacker falls, not 12 s into th
   writeSave(storage, { ...freshSave(), seenIntro: true })
   const run = createCampaign({
     places: PLACES, storage, crew, flash: {}, camera: true,
-    source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }
+    // (somebody is there, hand in view: nothing is done for them)
+    source: { update: () => ({ events: [], light: { left: { ...idleHand(), present: true }, right: idleHand(), lean: 0, lostMs: 0 } }) }
   })
   const step = seconds => { for (let i = 0; i < seconds * 20; i++) run.update(.05, i * 50) }
   step(20)

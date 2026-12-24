@@ -440,7 +440,7 @@ export default async function sump(kit) {
   group.add(hemi, sun, sun.target, spill, roof);
 
   const skies = {
-    night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 45], spill: 8, hemi: [0x4a5e6a, 0x2a1e14, .22], roof: 0, fog: 0x0a1014, lamps: true, exposure: 1.45 },
+    night: { glass: [.3, .42, .55], sun: [0x9fb8cc, 45], spill: 12, hemi: [0x4a5e6a, 0x2a1e14, .22], roof: 0, fog: 0x0a1014, lamps: true, exposure: 1.45 },
     first: { glass: [.62, .66, .74], sun: [0xc6cddc, 90], spill: 15, hemi: [0x8a96a4, 0x3a2e22, .7], roof: .5, fog: 0x151a1f, lamps: true, exposure: 1.4 },
     day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 2], roof: 2.6, fog: 0x2c3234, lamps: false, exposure: 1.45 },
   };
@@ -463,7 +463,7 @@ export default async function sump(kit) {
     glowing.value = on ? 1 : 0;
     lampSet.lampCol.value[practicals.length].setFromColor(new T.Color(GREEN)).multiplyScalar(on ? 1.6 : 0);
     // the two warm lamps on the right are low in every scene: the brick behind people must not out-shine them
-    if (night) { hemi.intensity = on ? .1 : .16; lampTo(practicals[0], .55); lampTo(practicals[2], .8); lampTo(near, on ? .6 : 1); }
+    if (night) { hemi.intensity = on ? .26 : .32; lampTo(practicals[0], .55); lampTo(practicals[2], .8); lampTo(near, on ? .6 : 1); }
     if (group.parent) /** @type {any} */ (group.parent).environmentIntensity =on ? .2 : .6;
     set.rig = on ? { key: .45, rim: .8 } : undefined;
   };

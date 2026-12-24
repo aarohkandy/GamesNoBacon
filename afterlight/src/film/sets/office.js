@@ -116,7 +116,7 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: office_ ? [1.1, 1.5, 2.1] : [.6, .8, 1.15], spill: office_ ? 9 : ward ? 3 : 46, fill: office_ ? .05 : ward ? .09 : .035, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
+    night: { pane: office_ ? [1.9, 2.6, 3.6] : [.6, .8, 1.15], spill: office_ ? 15 : ward ? 3 : 46, fill: office_ ? .12 : ward ? .09 : .035, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 1, lamps: 1, exposure: 1.2 },
     // by day a soft window key, little fill so one side of a face stays in shade, and the desk lamp low
     day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 2.8, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
@@ -500,8 +500,8 @@ function desk(kit, batch, group, r, lamp, black, racks = false) {
   spot.shadow.radius = 2;
   group.add(spot, spot.target);
   lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6, day: .7 });
-  if (black) { // light through the green shade: an edge on whatever stands by the lamp
-    const green = new T.PointLight(0x5fe096, .55, 2.4, 2);
+  if (black) { // light through the green shade: on the shade and what lies by the lamp, short of any face (it dyed hers green)
+    const green = new T.PointLight(0x5fe096, .55, .6, 2);
     green.position.set(lx + .02, DESK + .48, lz + .06);
     group.add(green);
     lamp({ p: [lx, DESK + .48, lz], light: green, power: .2, day: 0 });

@@ -75,14 +75,18 @@ void main(){
 
 const DOF = DEPTH + `uniform sampler2D tMap; uniform float focus, aperture, aspect;
 float coc(float z){return clamp(abs(1.-focus/z)*aperture,0.,1.);}
+// the nearest thing the half-size picture took its colour from here: at an outline that is the person, not the room behind
+float nearZ(vec2 uv){ vec2 e=1.25/vec2(textureSize(tDepth,0)); return min(min(viewZ(uv-e),viewZ(uv+e)),min(viewZ(uv+vec2(e.x,-e.y)),viewZ(uv+vec2(-e.x,e.y)))); }
 void main(){
-  float c=coc(viewZ(vUv)), w=1.; vec3 sum=texture(tMap,vUv).rgb;
+  float z0=viewZ(vUv), c=coc(z0), front=z0*.92, w=nearZ(vUv)<front?.02:1.; vec3 sum=texture(tMap,vUv).rgb*w;
   for(int i=1;i<25;i++){
     float r=sqrt(float(i)/24.), a=float(i)*2.39996;
     vec2 uv=vUv+vec2(cos(a)/aspect,sin(a))*r*.012*max(c,.25);
-    float k=clamp(coc(viewZ(uv))*1.5-r+.6,0.,1.); sum+=texture(tMap,uv).rgb*k; w+=k;
+    // what stands in front spreads over this only as far as it is itself out of focus, else it glows round its edge
+    float z=nearZ(uv), k=clamp(coc(z)*1.5-r+(z<front?0.:.6),0.,1.); sum+=texture(tMap,uv).rgb*k; w+=k;
   }
-  gl_FragColor=vec4(sum/w,smoothstep(.02,.35,c));
+  float amount=smoothstep(.02,.35,c);
+  gl_FragColor=vec4(sum/w*amount,amount); // already weighted: enlarging must not carry a sharp texel's colour outwards
 }`
 
 const TONE = `#include <tonemapping_pars_fragment>
@@ -106,7 +110,7 @@ void main(){
   vec3 hdr=texture(tMap,vUv).rgb;
   float overlay=hasOverlay>0.?step(textureLod(tDepth,vUv,0.).x,.99999):0.; // after clearDepth only the overlay has depth
   if(useAO>0.) hdr*=mix(texture(tAO,vUv).x,1.,max(overlay,smoothstep(1.2,4.,luma(hdr))));
-  if(useDof>0.){ vec4 d=texture(tDof,vUv); hdr=mix(hdr,d.rgb,d.a*(1.-overlay)); }
+  if(useDof>0.){ vec4 d=texture(tDof,vUv)*(1.-overlay); hdr=hdr*(1.-d.a)+d.rgb; }
   if(useBloom>0.) hdr+=texture(tBloom,vUv).rgb*strength;
   vec3 c=tone(hdr);
   c=pow(max(c*gain+lift*(1.-c),0.),invGamma);

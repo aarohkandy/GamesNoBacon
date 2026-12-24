@@ -10,6 +10,18 @@ const offscreen = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType});
 // (tests build sets under node, which has no frames to wait for)
 export const nextFrame = () => new Promise(done => { if (!globalThis.requestAnimationFrame) return done(); requestAnimationFrame(done); AbortSignal.timeout(100).addEventListener('abort', done); });
 
+/** Waits, without stopping the page, until the card has done all it was given. A first draw builds its pipeline there,
+    and more handed over before that is done piles up into seconds in which nothing on screen moves. */
+export async function settled(renderer) {
+  const gl = renderer.getContext(), sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!sync) return;
+  gl.flush();
+  const since = performance.now();
+  do await nextFrame();
+  while (!gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - since < 10000);
+  gl.deleteSync(sync);
+}
+
 /**
  * A few objects per frame, so the picture that is up keeps moving, then wait until every program is linked.
  * setup: puts the scene in the state it will be drawn in and returns the undo; both happen inside one slice.

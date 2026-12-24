@@ -86,9 +86,9 @@ export default async function deck(kit) {
       [-60, -76, 45, PI / 4, 2], [46, -74, 50, -PI / 4, 2], [46, 52, 45, -3 * PI / 4, 2], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
-  const moon = new T.DirectionalLight(0x93aecb, .5);
+  const moon = new T.DirectionalLight(0x93aecb, .85);
   moon.position.set(-6, 11, -2);
-  group.add(moon, new T.HemisphereLight(0x45586e, 0x161210, .1));
+  group.add(moon, new T.HemisphereLight(0x45586e, 0x161210, .24));
   const orchard = orchardAfloat(kit, group, models, rng(63));
   // Warm spill from the wheelhouse lamp keys both faces and throws soft shadows.
   const key = L.createSpotKey({ intensity: 9, distance: 12, angle: 1 });

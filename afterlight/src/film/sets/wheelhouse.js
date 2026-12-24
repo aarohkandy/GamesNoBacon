@@ -279,9 +279,9 @@ export default async function wheelhouse(kit) {
   mist.raycast = () => {};
   group.add(mist);
 
-  group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, .06));
+  group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, .18));
   // Cold harbor light through the front glass.
-  const moon = new T.DirectionalLight(0x8aa4c4, .35);
+  const moon = new T.DirectionalLight(0x8aa4c4, .65);
   moon.position.set(-3, 3, -6);
   group.add(moon);
   const key = L.createSpotKey({ intensity: .35, distance: 7, angle: 1.2 });

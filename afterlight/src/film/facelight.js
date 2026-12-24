@@ -249,7 +249,7 @@ export function faceLight(set, shot, clear) {
 
   // the edge: another lamp that stands behind them, else a breath of the cold night on the dark side
   set.key.intensity = 0;
-  const second = list.filter(l => l !== lamp && !l.sun && l.p.distanceTo(head) < 5
+  const second = list.filter(l => l !== lamp && !l.sun && l.p.distanceTo(head) < Math.min(5, l.light?.distance || 5)
     && Math.abs(wrap(Math.atan2(l.p.x - head.x, l.p.z - head.z) - camAz)) > 105 * DEG).sort((a, b) => reach(b, head) - reach(a, head))[0];
   set.rimColor ??= set.rim.color.clone();
   // an edge on the hair, never more than half the key and always from well behind
