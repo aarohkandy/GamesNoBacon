@@ -23,7 +23,7 @@ const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d
 const poses = {
   // the pistol is held in two hands, near the eye; `size` is its scale against the hands, and the
   // shoulders sit higher than under a long gun, so that both sleeves run off the screen thick
-  pulse: { hip: [0.098, -0.084, -0.41], eye: 0.4, size: 1.2, pistol: true, turn: 0.15, shoulders: [[0.27, -0.37, -0.02], [-0.2, -0.43, -0.08]], kick: [0.035, 0.17, 15], travel: 0.04, grip: [-0.085, 0.098], trigger: [-0.043, 0.052], wrap: [-0.35, -0.1, -0.05, 0.028, 0.026, -0.012] },
+  pulse: { hip: [0.104, -0.09, -0.445], eye: 0.47, size: 1.28, pistol: true, turn: 0.15, shoulders: [[0.27, -0.37, -0.02], [-0.2, -0.43, -0.08]], kick: [0.035, 0.17, 15], travel: 0.04, grip: [-0.091, 0.105], trigger: [-0.046, 0.055], wrap: [0.02, -0.15, -0.05, 0.018, 0.02, 0.014] },
   gust: { hip: [0.17, -0.16, -0.57], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032], front: [-0.058, -0.152] },
   vector: { hip: [0.18, -0.17, -0.55], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.024], fore: -0.2 },
   prism: { hip: [0.18, -0.17, -0.57], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], wrap: [-0.3, 0.12, -0.05, 0.03, 0.012, -0.032], fore: -0.23 },
@@ -31,7 +31,7 @@ const poses = {
 }
 // Where each gun's working parts are, measured on the models.
 const guns = {
-  pulse: { muzzle: [0, 0.0036, -0.094], sight: 0.0235, rear: 0.12, port: [0.017, 0.01, 0.012] },
+  pulse: { muzzle: [0, 0.0038, -0.1], sight: 0.0251, rear: 0.128, port: [0.018, 0.01, 0.013] },
   gust: { muzzle: [0, 0.0245, -0.39], sight: 0.055, rear: 0.085, port: [0.024, 0.02, -0.01] },
   vector: { muzzle: [0, 0.0045, -0.514], sight: 0.031, rear: 0.052, port: [0.022, 0.012, -0.01] },
   prism: { muzzle: [0, 0.0065, -0.758], sight: 0.048, rear: -0.06, port: [0.024, 0.012, -0.02] },
@@ -81,7 +81,7 @@ function solveHold(arms, id, gun) {
   if (spec.pistol) {
     // The support hand closes over the firing hand's fingers from the near side, thumb forward.
     left = createPose(arms.sides.L, {
-      knuckle: [-0.021, gy + 0.004, gz - 0.034], forward: [0.62, -0.3, -0.72], palm: [0.75, 0.45, 0.45],
+      knuckle: [-0.019, gy - 0.002, gz - 0.026], forward: [0.62, -0.3, -0.72], palm: [0.75, 0.45, 0.45],
       thumb: [[0.55, 0.2, -0.8], [0.3, -0.02, -0.95], [0.15, -0.05, -1]], curl: [[34, 46, 30], [42, 52, 34], [46, 56, 36], [50, 58, 38]]
     })
   } else if (spec.front) {

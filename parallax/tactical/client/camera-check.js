@@ -6,6 +6,7 @@
 // Words ask for what to do, and never claim to know what an unseen hand is doing.
 import { FIST } from './fist.ts'
 import { words } from './hand-help.js'
+import { personSeen } from './camera-light.js'
 
 /** Where the lamp to hold the palm on hangs in the mirrored picture, as fractions of it: below a face, at the chest. */
 export const TARGET = { x: .5, y: .62 }
@@ -231,6 +232,8 @@ export function createCheck({ profile = null } = {}) {
 
   function push(input, t) {
     if (step === 'ready') return done()
+    // how light the player is, not the window behind them, where the tracker has said
+    const luma = personSeen() ?? input.luma ?? 255
     const { stream, model, light } = input
     const ways = input.canRetry === false ? ['mouse'] : ['retry', 'mouse']
     const hard = stream !== 'on' && stream !== 'asking' ? stream : model === 'failed' ? 'failed' : null
@@ -252,7 +255,7 @@ export function createCheck({ profile = null } = {}) {
       }
       if (wakeSince < 0) wakeSince = t
       const late = t - wakeSince >= STUCK
-      dimmed = beyond(dimmed, input.luma ?? 255, LIMITS.dark, true)
+      dimmed = beyond(dimmed, luma, LIMITS.dark, true)
       cue(dimmed ? 'dark' : null, t)
       return view('waking', late ? 'loading' : 'waking', { actions: late ? ways : ['mouse'], ...(shown ? { title: words[0], line: words[1], fault: shown } : {}) })
     }
@@ -264,7 +267,7 @@ export function createCheck({ profile = null } = {}) {
     if (stepStart < 0) stepStart = t
     if (t - stepStart >= STUCK) stuck = true
 
-    dimmed = beyond(dimmed, input.luma ?? 255, LIMITS.dark, true)
+    dimmed = beyond(dimmed, luma, LIMITS.dark, true)
     away = beyond(away, input.span ?? 1, LIMITS.away, true)
     close = beyond(close, input.span ?? 0, LIMITS.close)
     const fps = input.fps ?? 30
@@ -310,10 +313,12 @@ export function createCheck({ profile = null } = {}) {
     if (!moved) {
       const misplaced = ['far', 'near', 'side', 'low', 'top'].find(k => there.some(s => hands[s].where === k))
       const wrong = step === 'palm' && good.length ? null : misplaced ?? (there.some(s => !hands[s].shape) ? 'turned' : null)
-      if (!good.length && dimmed) raw = 'dark'
-      // input.lit: the picture is dim enough that the screen is lighting the player (camera-light.js)
-      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit ? 'dark' : 'nohands'
+      // hands are found in a dim room too (dark-picture.js): a hand in view is told what it is doing wrong
+      if (!there.length && dimmed) raw = 'dark'
+      // input.lit: the screen is lighting a player who is still dim (camera-light.js). A lit room is not "dark".
+      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit && luma < 75 ? 'dark' : 'nohands'
       else if (wrong) raw = wrong
+      else if (!good.length && dimmed) raw = 'dark'
       cue(raw, t)
     }
     // no bar fills under hands that are not doing it

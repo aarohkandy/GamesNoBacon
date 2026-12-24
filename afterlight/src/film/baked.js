@@ -11,7 +11,7 @@ import { steady } from './stand-ins.js';
 // Which places wear their bake: only those a blind judge found better with it. false = no maps in assets/bake.
 export const BAKED = {
   quay: false, lane: false, kitchen: true, stairs: false, deck: false, wheelhouse: false, memory: false,
-  sump: true, office: false, vault: true, ward: false, heights: false, tower: false, market: false,
+  sump: false, office: false, vault: true, ward: false, heights: false, tower: false, market: false,
 };
 
 const MARK = 2.001; // light.decay that tells the shader "my diffuse is already in the lightmap"

@@ -228,17 +228,23 @@ function pistolMaterial(source) {
   if (material) return material
   dressed.set(source, material = source.clone())
   material.name = 'pistol-1947'
-  material.envMapIntensity = 1.5
+  material.envMapIntensity = 1.05
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+    // how far down the grip a point lies, in the gun's own metres
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vDrop;\nvoid main() {\n\tvDrop = -position.y;')
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vDrop;\nvoid main() {').replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 float grey = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
 float steely = smoothstep(.3, .7, metalnessFactor);
 // steel: the scan's own wear carried on a dull gunmetal; wood: its own grain, redder and lifted
-vec3 gunmetal = vec3(.92, .96, 1.04) * (.07 + .55 * grey);
-vec3 walnut = pow(diffuseColor.rgb, vec3(.85)) * vec3(1.75, 1.2, .8);
+vec3 gunmetal = vec3(1.02, .99, .95) * (.05 + .42 * grey);
+vec3 walnut = pow(diffuseColor.rgb, vec3(.9)) * vec3(1.45, .96, .62);
 diffuseColor.rgb = mix(walnut, gunmetal, steely);
-roughnessFactor = mix(.5, clamp(roughnessFactor * .7 + .12, .28, .46), steely);
-metalnessFactor = steely * .9;`)
+roughnessFactor = mix(.5, clamp(roughnessFactor * .7 + .2, .38, .52), steely);
+metalnessFactor = steely * .9;
+// the grip's frame is browned and dull from years in a fist, or its back strap shines like a rod
+float butt = steely * smoothstep(.028, .05, vDrop);
+diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .4, .36), butt);
+roughnessFactor = mix(roughnessFactor, .66, butt);`)
   }
   material.customProgramCacheKey = () => 'pistol-1947'
   return material

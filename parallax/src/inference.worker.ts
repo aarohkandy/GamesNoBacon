@@ -5,6 +5,7 @@ import { HandCadence } from './camera-timing'
 import { createFollow, toPicture, type Box, type Sighting } from './follow'
 import { createLightNet, NET_H, NET_W } from './light-net.js'
 import { LIGHT_NET } from './light-net-weights.js'
+import { createDarkFix, personLuma } from './dark-picture.js'
 
 // The browser worker is the only place where inference runs. Permit reads of
 // packaged assets, blocking even the SDK's optional diagnostics transport.
@@ -25,6 +26,8 @@ function send(message: InferenceMessage, transfer: Transferable[] = []) {
 function report(error: unknown) {
   send({ type: 'error', message: error instanceof Error ? error.message : String(error) })
 }
+
+type Picture = ImageBitmap | OffscreenCanvas
 
 // The campaign runs the body in a worker of its own, so the hands never wait for it.
 const role = self.name || '' // '' (both, as the first camera mode wants), 'hands', 'hands-gpu' or 'body'
@@ -75,7 +78,7 @@ async function initialize() {
   }
   let forced: Choice | undefined // only for measuring on a real machine
   let alone = -1, looked = -Infinity
-  function track(image: ImageBitmap, time: number, box: Box) {
+  function track(image: Picture, time: number, box: Box) {
     const one = loaded.get(tracker + 1)
     const single = !!one && alone >= 0 && time - alone >= ALONE && time - looked < LOOK
     if (!single) looked = time
@@ -101,7 +104,7 @@ async function initialize() {
   const pen = patch?.getContext('2d')
   let recent: { x: number; y: number; size: number; time: number }[] = []  // in pixels of the whole picture
   let rest = 0 // pictures to go before the next second look: it costs a whole second model
-  function lookAgain(image: ImageBitmap, time: number, landmarks: Landmark[][], world: Landmark[][], box: Box) {
+  function lookAgain(image: Picture, time: number, landmarks: Landmark[][], world: Landmark[][], box: Box) {
     const { width: w, height: h } = image
     const spot = (hand: Landmark[]) => ({
       x: [0, 5, 9, 13, 17].reduce((a, i) => a + hand[i].x * w, 0) / 5,
@@ -138,7 +141,7 @@ async function initialize() {
   const small = net ? new OffscreenCanvas(NET_W, NET_H).getContext('2d', { willReadFrequently: true }) : undefined
   const grey = new Uint8Array(NET_W * NET_H)
   /** Centres in picture coords 0..1, size in picture heights, [fist, half, open]. */
-  function glimpse(image: ImageBitmap) {
+  function glimpse(image: Picture) {
     if (!net || !small) return undefined
     // fitted inside, not stretched: a hand must keep its shape on a wide camera
     const scale = Math.min(NET_W / image.width, NET_H / image.height)
@@ -149,6 +152,27 @@ async function initialize() {
     const { data } = small.getImageData(0, 0, NET_W, NET_H)
     for (let i = 0; i < grey.length; i++) grey[i] = (data[i * 4] * 77 + data[i * 4 + 1] * 150 + data[i * 4 + 2] * 29) >> 8
     return net.detect(grey).map(q => ({ x: (q.x - x) / w, y: (q.y - y) / h, size: q.size / h, p: q.p }))
+  }
+
+  // In a dark room the hand models are given a cleaned, lifted picture at half the size (dark-picture.js).
+  const fix = patch ? createDarkFix() : undefined
+  const sheet = (w: number, h: number) => new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
+  const probe = fix ? sheet(32, 24) : undefined, cleaned = fix ? sheet(2, 2) : undefined
+  let luma = 255, pictures = 0
+  function readable(image: ImageBitmap): Picture {
+    if (!fix || !probe || !cleaned) return image
+    if (pictures++ % 6 === 0) {
+      probe.drawImage(image, 0, 0, 32, 24)
+      luma = personLuma(probe.getImageData(0, 0, 32, 24).data, 32, 24)
+    }
+    if (!fix.judge(luma)) return image
+    const w = image.width >> 1, h = image.height >> 1
+    if (cleaned.canvas.width !== w || cleaned.canvas.height !== h) { cleaned.canvas.width = w; cleaned.canvas.height = h }
+    cleaned.drawImage(image, 0, 0, w, h)
+    const pixels = cleaned.getImageData(0, 0, w, h)
+    fix.apply(pixels.data, w, h)
+    cleaned.putImageData(pixels, 0, 0)
+    return cleaned.canvas
   }
 
   // The campaign's hand models look at a window that follows the player (follow.ts); everything is sent on
@@ -169,12 +193,13 @@ async function initialize() {
       // Browser negotiation and adaptive resizing can change the input size.
       // Read the actual bitmap before either model consumes it.
       const { width: sourceWidth, height: sourceHeight } = view ?? image
+      const picture = readable(image)
       const body = wantBody ? pose?.detectForVideo(image, time) : undefined
       try {
         const poses = body?.landmarks ?? []
-        const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(image, time, view?.box ?? { x: 0, y: 0, w: image.width, h: image.height }) : undefined
+        const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(picture, time, view?.box ?? { x: 0, y: 0, w: picture.width, h: picture.height }) : undefined
         const before = performance.now()
-        let seen = found && campaign ? glimpse(image) : undefined
+        let seen = found && campaign ? glimpse(picture) : undefined
         if (found) found.ms += performance.now() - before // the page's tracking time is both pairs of eyes
         let marks: Landmark[][] = found?.landmarks ?? []
         if (view) {
@@ -185,7 +210,7 @@ async function initialize() {
         }
         send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: marks,
           world: found?.worldLandmarks, seen, tracker: found?.tracker, ms: found?.ms, looked: found?.looked,
-          reach: view?.reach, span: view?.span } })
+          reach: view?.reach, span: view?.span, luma: fix ? luma : undefined } })
       } finally {
         body?.close()
       }

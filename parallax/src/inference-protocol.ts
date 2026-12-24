@@ -8,7 +8,9 @@ export type Feed = { frames: ReadableStream<VideoFrame>; origin: number; body: n
 /** 3D hand points, which hardware tracked them, how long that took, and how many hands it was looking for. */
 export type HandExtras = { world?: Landmark[][]; seen?: { x: number; y: number; size: number; p: number[] }[]; tracker?: string; ms?: number; looked?: number
   /** The campaign's follow zoom (follow.ts): the frame to measure aim and throws in, and how near the player is. */
-  reach?: { x: number; y: number; w: number; h: number }; span?: number | null }
+  reach?: { x: number; y: number; w: number; h: number }; span?: number | null
+  /** How light the player is, 0..255 (dark-picture.js personLuma). */
+  luma?: number }
 export type InferenceMessage =
   | { type: 'ready' }
   | { type: 'body'; image: ImageBitmap; time: number }

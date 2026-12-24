@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createGlare, GLARE } from '../tactical/client/camera-light.js'
+import { createGlare, GLARE, personLight, personSeen } from '../tactical/client/camera-light.js'
 
 const run = (glare: (luma: number, t: number) => boolean, luma: number, from: number, ms: number) => {
   let lit = false
@@ -31,5 +31,14 @@ describe('the screen lights the hands', () => {
     run(glare, 140, 2100, GLARE.gone + 200)
     expect(run(glare, 40, 8000, 2000)).toBe(true)
     expect(run(glare, 200, 11000, 30000)).toBe(true)
+  })
+})
+
+describe('how light the player is', () => {
+  it('is what the tracker last said, or nothing', () => {
+    personLight(40)
+    expect(personSeen()).toBe(40)
+    personLight(null)
+    expect(personSeen()).toBeNull()
   })
 })

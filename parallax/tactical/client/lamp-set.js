@@ -254,7 +254,7 @@ const LANE = [-2.8, 3.8, -2.8, -2.8, 3.8, -2.8, 3.8, -2.8]
 /** @type {[string, number, string, number[]?][]} */
 const HOMEWARD = [
   ['oda', -6.3, 'lantern', [-2.75, -6.3, Math.PI / 2]], ['company_4', -5.1, 'stand', [-.55, -6.5, Math.PI / 2]],
-  ['company_3', -7.6, 'lantern', [-3.6, -6.4, .5]], ['crew_3', -9.1, 'stand'], ['teo', -3.1, 'lantern'], ['sil', -.9, 'stand'],
+  ['company_3', -7.6, 'lantern', [-3.6, -6.4, .5]], ['crew_3', -9.1, 'stand'], ['teo', -3.1, 'lantern'], ['townsfolk_6', -.9, 'stand'],
   ['striker_4', 1.6, 'lantern'], ['crew_4', 4.5, 'stand']]
 const RAISED = [[-.55, .12, .82], [-.12, .98, .14]]
 // Both hands held out to whoever stands in front of you.

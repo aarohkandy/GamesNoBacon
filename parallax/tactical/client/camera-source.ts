@@ -49,8 +49,9 @@ export function createSteady() {
  *  Frames stay in this page and its worker: nothing is recorded, saved or sent. */
 export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean; calibrate?: boolean; help?: boolean; onSource?: (source: any) => void } = {}) { // eslint-disable-line @typescript-eslint/no-explicit-any
   // Loaded on demand: fist.ts re-exports this file, and Node tools that load the detector must not pull in DOM or worker code.
-  const [{ LocalCamera }, { createMouseSource }, { createHelp, createRings }, { runCalibration }] = await Promise.all(
-    [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js')])
+  const [{ LocalCamera }, { createMouseSource }, { createHelp, createRings }, { runCalibration }, { personLight }] = await Promise.all(
+    [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js'), import('./camera-light.js')])
+  personLight(null)
   const params = new URLSearchParams(location.search)
   const video = document.createElement('video')
   video.muted = true
@@ -135,6 +136,8 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     captured = frame.capturedAt
     stats.span = (frame as { span?: number | null }).span ?? null
     if (frame.tracker) stats.tracker = frame.tracker
+    const { luma } = frame as { luma?: number }
+    if (luma !== undefined) personLight(luma)
     if (frame.ms) stats.trackMs += (frame.ms - stats.trackMs) * .1
     // Events carry the capture time, so capture-to-fire latency is measurable.
     // the body is always watched, for the hands' window; leaning on it only when asked for

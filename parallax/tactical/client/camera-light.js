@@ -7,6 +7,15 @@
 /** Mean brightness of the camera picture (0..255): dim below `on`, good again above `off`. */
 export const GLARE = { on: 100, off: 125, after: 700, gone: 3000, again: 20000 }
 
+/** Below this the player is in the dark, and it is fair to say so: the screen glows long before that. */
+const UNLIT = 75
+
+// The tracker's reading of how light the player is (dark-picture.js personLuma). It counts for more than the
+// whole picture's mean: a bright window behind them does not light their hands.
+let person = null
+export const personLight = luma => { person = luma ?? null }
+export const personSeen = () => person
+
 /** The rule alone: (luma, t) -> lit. A light that was needed again soon after it went out stays for good,
  *  so a picture that is only good because of the light cannot make it blink. */
 export function createGlare() {
@@ -58,9 +67,10 @@ export function createScreenLight(root = document.body) {
   let lit = false, shown = true, held = false
   const paint = () => document.body.classList.toggle('cam-lit', (lit || held) && shown)
   return {
-    get lit() { return lit },
+    /** True when the screen is lighting a player who is still in the dark. */
+    get lit() { return lit && (person ?? 0) < UNLIT },
     tick(luma, t) {
-      const next = glare(luma, t)
+      const next = glare(person ?? luma, t)
       if (next !== lit) {
         lit = next
         paint()
