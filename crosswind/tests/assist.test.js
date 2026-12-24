@@ -34,7 +34,8 @@ test('a tag just before a Wi-Fi drop still earns the returning player the assist
 test('taking the same seat back before the last tag preserves one assist and its original expiry', () => {
   for (const expired of [false,true]) {
     const { game, first, target, finish } = assistRound()
-    if (expired) game.time += 8
+    // Hit again just now, so the 8 s wait does not let the hurt man get his breath back (game.js).
+    if (expired) target.lastHurt = game.time += 8
     const restored = resumeGame(game, first)
     finish()
     assert.equal(target.alive, false)

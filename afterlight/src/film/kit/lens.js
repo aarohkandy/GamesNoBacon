@@ -1,5 +1,5 @@
 // lens.js: HDR (MSAA) -> half-res AO -> first-person overlay -> bloom -> ACES/AgX grade -> screen (three r187, WebGL2).
-// const lens = createLens(renderer, {tonemap:'aces'|'agx'|'neutral', grade:{lift,gamma,gain,saturation}, ao:{intensity,radius},
+// const lens = createLens(renderer, {tonemap:'aces'|'agx'|'neutral', grade:{lift,gamma,gain,saturation,mid}, ao:{intensity,radius},
 //   bloom:{strength,threshold}, grain, vignette, dof:{focus,aperture}})   renderer.toneMappingExposure is the exposure.
 // balance:[r,g,b] is the camera's white balance, before the tone curve (default suits warm lamps; [1,1,1] = off).
 // lens.setQuality('low'|'medium'|'high')   low = grade only; medium/high add AO + bloom.
@@ -103,7 +103,7 @@ void main(){
 }`
 
 const FINAL = TONE + LUMA + `uniform sampler2D tMap, tBloom, tAO, tDof, tBurn, tDepth;
-uniform float hasOverlay, useAO, useBloom, useDof, strength, saturation, vignette, grain, seed, burn, age;
+uniform float hasOverlay, useAO, useBloom, useDof, strength, saturation, vignette, grain, seed, burn, age, mid;
 uniform vec3 lift, invGamma, gain;
 float hash(vec2 p){ vec3 q=fract(p.xyx*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 void main(){
@@ -117,6 +117,9 @@ void main(){
   c=max(mix(vec3(luma(c)),c,saturation),0.);
   vec2 v=vUv-.5;
   c*=1.-vignette*smoothstep(.18,.75,dot(v,v)*1.6+abs(v.y)*.12);
+  // midtones of the dark come up (gamma "mid" under middle grey): black stays black, .5 and above are untouched
+  float y=luma(c);
+  if(y<.5) c*=mix(1.,.5*pow(y*2.,1./mid)/max(y,1e-4),smoothstep(0.,.08,y));
   if(burn>0.){
     vec3 b=texture(tBurn,vUv).rgb; // fixed to the screen, like the retina
     vec3 tint=mix(vec3(1.,.95,.86),vec3(.5,.36,1.),smoothstep(.02,.45,age));
@@ -158,7 +161,7 @@ export function createLens(renderer, options = {}) {
   const soften = shader(UP, { tMap: null, texel: new THREE.Vector2() })
   const final = shader(FINAL, {
     tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .035,
-    saturation: .94, vignette: .28, grain: .035, seed: 0, burn: 0, age: 0,
+    saturation: .94, vignette: .28, grain: .035, seed: 0, burn: 0, age: 0, mid: 1.2,
     lift: new THREE.Vector3(.004, .006, .012), invGamma: new THREE.Vector3(1, 1, 1), gain: new THREE.Vector3(1.01, 1, .985)
   })
   const u = final.uniforms, threshold = { value: 1.6 }
@@ -179,6 +182,7 @@ export function createLens(renderer, options = {}) {
     vec(u.gain.value, g.gain)
     if (g.gamma !== undefined) { vec(u.invGamma.value, g.gamma); const i = u.invGamma.value; i.set(1 / i.x, 1 / i.y, 1 / i.z) }
     num(u.saturation, g.saturation)
+    num(u.mid, g.mid)
     num(u.grain, next.grain)
     num(u.vignette, next.vignette)
     num(ao.uniforms.intensity, next.ao?.intensity)

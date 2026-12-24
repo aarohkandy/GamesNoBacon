@@ -12,7 +12,9 @@ import { perches } from '../nights.js'
 import { CRATE } from '../../shared/night-rules.js'
 import { lay, tackle } from './cape-strew.js'
 
-export const row = { fog: [0x8a5a50, 45, 200], sky: [0x34456a, 0xe08c52], key: [0xff9455, 2.8, [-46, 17, 22]], probe: [.62, 0x8ea2d0], rain: 0 }
+// The air is clear to 60 m and the eye opens a little, so that a navy coat stands off a wall in shade
+// (with light-table.js's shade for this night).
+export const row = { fog: [0x826266, 60, 220], sky: [0x34456a, 0xe08c52], key: [0xffa26a, 2.8, [-46, 17, 22]], probe: [.62, 0x8ea2d0], exposure: 1.18, rain: 0 }
 
 const rad = THREE.MathUtils.degToRad
 const v = (x, y, z) => new THREE.Vector3(x, y, z)

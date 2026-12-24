@@ -22,6 +22,9 @@ import { hitSurface } from './shot-surface.js'
 import { createScore } from './score/score.js'
 import { createBoySound, BOY_SOUNDS } from './boy-sound.js'
 
+/** The mixer's way in for radar.js: a short look-there from the round's event. */
+export const eventCue = { play: null }
+
 /** What a call may say about where and how; every field has a sensible absence.
  * @typedef {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean, kind?:string, delay?:number, attack?:number, won?:boolean, night?:string, seconds?:number, line?:any, side?:string, name?:string, any?:boolean, text?:string, cut?:boolean, settled?:boolean, file?:string, shout?:boolean, shells?:boolean, again?:boolean, speed?:number}} Cue */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
@@ -495,6 +498,26 @@ export function createAudio(arena = 'cape') {
     }
   }
 
+  // The round's event, said from where it is: short, hardly fading with distance, so the head turns.
+  // Changes to the city have their own sound (change, above).
+  /** @param {Cue} o */
+  function lookThere({ id, at }) {
+    const pan = ear.set ? sideOf(at) * 0.9 : 0, amount = 1 / (1 + range(at, 0) * 0.02)
+    const put = (buffer, gain, delay = 0, rate = 1, length = 0) => hear(buffer, world, gain * amount, { delay, rate, pan, length })
+    makeRoom(1.2, 0.5)
+    if (id === 'tram') {
+      put(take('metal'), 0.8, 0, 0.5)
+      put(file('city_tram_motor'), 1, 0.08, 1.2, 1.2)
+    } else if (id === 'flare') {
+      put(file('city_steam_burst'), 1, 0, 1.7, 0.9)
+    } else if (id === 'crate' || id === 'dressings') {
+      put(take('kit'), 1.3, 0, 0.7)
+      put(take('wood'), 1, 0.12, 0.6)
+    } else if (id === 'post') {
+      for (const delay of [0, 0.09, 0.3, 0.39]) put(file('gun_carbine_dry'), 1, delay, 1.2)
+    }
+  }
+
   // The big banner on the quick match in Blackwater: let fall 0.7 s into a round, snapping taut at 1.25 s,
   // and the street behind its shutters answering.
   function banner() {
@@ -713,6 +736,7 @@ export function createAudio(arena = 'cape') {
         city?.ring(pan)
         return
       case 'change': return change(opts)
+      case 'eventPlace': return lookThere(opts)
       case 'strand':
       case 'spared':
       case 'boyCut': return boy?.play(name, opts)
@@ -880,6 +904,7 @@ export function createAudio(arena = 'cape') {
     return ctx && ctx.state !== 'closed' ? ctx.close() : Promise.resolve()
   }
 
+  eventCue.play = cue => play('eventPlace', cue)
   if (globalThis.document) setTimeout(build, 0)
   return {
     unlock, setVolume, setMusic, setVoice, play, muffle, duck, update, voice, dispose,

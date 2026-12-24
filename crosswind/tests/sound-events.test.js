@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame } from '../shared/game.js'
 import { snapshot } from '../server/host.js'
-import { createAudio } from '../client/audio.js'
+import { createAudio, eventCue } from '../client/audio.js'
 
 function scene() {
   const g = createGame({ mode: 'lan', map: 'storm' })
@@ -322,4 +322,19 @@ test('the story cues: a tram with its bell when the week was won, a chain when l
   assert.equal(names().filter(n => n.startsWith('impact_metal')).length, 4)
   audio.play('morningEnd', {})
   audio.play('opening', { night: 'Saturday', seconds: 4 })
+})
+
+test('the round event is heard from the side it is on', async t => {
+  const { audio, starts } = await mixer(t)
+  audio.update({ phase: 'menu', ear: { x: 0, y: 0, z: 0, yaw: 0 }, speed: 0 }, 0)
+  // The panner, if the source has one, is a step or two down its chain.
+  const pan = node => node.pan.value || (node.outputs[0] ? pan(node.outputs[0]) : 0)
+  for (const id of ['tram', 'flare', 'crate', 'dressings', 'post']) {
+    for (const x of [-20, 20]) {
+      starts.length = 0
+      eventCue.play({ id, at: [x, 1, 0] })
+      assert.ok(starts.length, id)
+      for (const s of starts) assert.equal(Math.sign(pan(s.node)), Math.sign(x), id + ' ' + s.name)
+    }
+  }
 })

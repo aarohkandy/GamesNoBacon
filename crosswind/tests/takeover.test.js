@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { buy, canTake, createGame, joinGame, leaveGame, step, takeOver } from '../shared/game.js'
 import { newSave, matchOptions } from '../shared/campaign.js'
 import { sites } from '../shared/arena.js'
+import { GEAR } from '../shared/gear.js'
 import { queueInput, snapshot } from '../server/host.js'
 import { bestMate, seesEnemy, wallShare, watchEye } from '../client/watch.js'
 
@@ -26,7 +27,8 @@ for (const team of ['a', 'b']) test(`side ${team}: E puts the player into the bo
   die(me)
   const body = { x: bot.x, z: bot.z, yaw: bot.yaw, gun: bot.gun, name: bot.name }
   assert.equal(takeOver(g, me, bot.id), true)
-  assert.deepEqual([me.alive, me.hp, me.armor, me.ammo, me.reserve], [true, 41, 12, 3, 7])
+  // His wounds and spares are the body's; he is never handed less than 70 health or an empty gun.
+  assert.deepEqual([me.alive, me.hp, me.armor, me.ammo, me.reserve], [true, 70, 12, GEAR[me.gun].mag, 7])
   assert.deepEqual({ x: me.x, z: me.z, yaw: me.yaw, gun: me.gun, name: me.as }, body)
   assert.deepEqual([me.name, me.money, me.kills, me.deaths], ['Seat', 1234, 2, 1])
   assert.deepEqual([bot.alive, bot.taken, bot.kills], [false, true, 9])

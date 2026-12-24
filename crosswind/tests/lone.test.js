@@ -13,12 +13,13 @@ const monday = () => {
 }
 
 test('nights 1 and 2 start him with a good gun and one thing to buy; from Wednesday the stores', () => {
-  for (const match of [0, 1]) {
+  // Monday issues the Dockyard SMG; from Tuesday nobody has less than the Relief Carbine.
+  for (const [match, gun] of [[0, 'gust'], [1, 'vector']]) {
     const options = matchOptions({ ...newSave(), match })
-    assert.equal(fromClient(options).issue, 'gust')
+    assert.equal(fromClient(options).issue, gun)
     const g = createGame({ ...options, seed: 7717 }), me = joinGame(g, { team: options.team, name: 'Seat' })
-    assert.equal(me.primary, 'gust')
-    assert.equal(me.gun, 'gust')
+    assert.equal(me.primary, gun)
+    assert.equal(me.gun, gun)
     assert.ok(me.ammo > 0)
     assert.match(buyPrompt(me, true, 'solo', g.gear, options), /<kbd>Q<\/kbd> Waistcoat: you last longer, £650/)
     assert.doesNotMatch(buyPrompt(me, true, 'solo', g.gear, options), /Buy gear/)
@@ -28,7 +29,7 @@ test('nights 1 and 2 start him with a good gun and one thing to buy; from Wednes
   const wednesday = matchOptions({ ...newSave(), match: 2 })
   assert.equal(wednesday.issue, undefined)
   const g = createGame(wednesday), me = joinGame(g, { team: wednesday.team, name: 'Seat' })
-  assert.equal(me.primary, null)
+  assert.equal(me.primary, 'vector')
   assert.match(buyPrompt(me, true, 'solo', g.gear, wednesday), /Buy gear/)
 })
 

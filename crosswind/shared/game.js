@@ -119,6 +119,8 @@ function resetPlayer(g, p, fresh) {
   }
   // Option `issue`: the man in the seat never begins a round without this gun.
   if (g.issue && !p.bot) p.primary ||= g.issue
+  // Option `floor`: nobody on either side begins a round with less than this gun, fallen or not.
+  if (g.floor && !(GEAR[p.primary]?.price >= GEAR[g.floor].price)) p.primary = g.floor
   const gun = p.primary || 'pulse'
   const inventory = { pulse: supply('pulse', g.short) }
   if (p.primary) inventory[gun] = supply(gun, g.short)
@@ -504,14 +506,16 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   foeTeam = null, foeLevel = level,
   // Campaign nights. Every one is off unless the night asks for it.
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
-  fund = 0, surrender = false, short = false, broadcast = null, rule = null, issue = null, lone = false,
+  fund = 0, surrender = false, short = false, broadcast = null, rule = null, issue = null, lone = false, floor = null,
   // Scenery only: what stands in the street. A night names its own.
   landmarks = QUICK_LANDMARKS[map] ?? [],
   // What last night left by the start, solid where remembered.js says.
   remembers = null, happenings = false } = {}) {
   activateMap(map)
+  // The stores sell nothing below the floor, and never hide the floor itself.
+  const sold = floor ? [floor, ...gear].filter(id => GEAR[id].price >= GEAR[floor].price) : gear
   const game = {
-    startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
+    startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...sold])], floor, live,
     lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, issue, lone, happenings, landmarks: [...landmarks], remembers,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, turn: -1, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
@@ -602,6 +606,10 @@ export function leaveGame(g, id) {
   g.players[index] = { ...p, bot: true, mate: false, name: names[index], id: index + 1, interact: 0, trigger: false, as: null, latch: false }
 }
 
+// What a person is owed when he is nearly done for: a man he takes over has at least `takeHp` health;
+// below `low` and not hit for `calm` seconds he gets his breath back to `back`.
+export const SECOND_CHANCE = Object.freeze({ takeHp: 70, low: 25, calm: 5, back: 40 })
+
 // A dead player goes on as a living team-mate's bot, as in Counter-Strike. The two bodies change
 // places: the seat (id, name, money, score) stays the player's, so joining, leaving and the next
 // round need know nothing of it. A bot with his hands on a job is not for taking, so no half-set
@@ -621,6 +629,11 @@ export function takeOver(g, p, id) {
   // until it is let go, so the press that took him starts nothing.
   Object.assign(p, { as: q.name, life: (p.life || 0) + 1, latch: true, eliminatedAt: -100, killBy: '',
     interact: 0, action: '', from: null, trigger: false })
+  // A second chance: never a dying man, never an empty gun, and his long gun if he carries one.
+  p.hp = Math.max(p.hp, SECOND_CHANCE.takeHp)
+  if (p.primary && p.gun !== p.primary) select(p, p.primary)
+  p.ammo = GEAR[p.gun].mag
+  p.reload = 0
   event(g, { type: 'takeover', id: p.id, team: p.team, name: q.name })
   return true
 }
@@ -1048,6 +1061,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
   for (let i = 0; i < g.players.length; ++i) {
     const p = g.players[(i + g.ticks) % g.players.length]
     if (!p.alive) continue
+    if (!p.bot && p.hp < SECOND_CHANCE.low && g.time - p.lastHurt >= SECOND_CHANCE.calm) p.hp = SECOND_CHANCE.back
     // A first lesson: round one's bots can be told to hold their breath.
     const waiting = g.round === 1 && g.live - g.remaining < g.botWait
     let input = p.bot && g.phase === 'live' ? (waiting ? null : botInput(g, p, dt)) : inputs.get(p.id)

@@ -95,10 +95,8 @@ export const moves = {
   // the girl, at a child's height; not bare: she speaks, so the face light stays on her
   rush:{
     // up the flight itself, from the open gate: backs and lanterns climbing into the flood
-    0:move(still([.6, 1.5, -2.4], [.25, 2.2, -8]), still([.55, 1.52, -2.65], [.25, 2.22, -8]), 34, 9, {hold:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
-    // boots passing, from a step, the light above
-    2:move(still([.45, .5, -3.55], [.25, 1.9, -8]), still([.42, .55, -3.75], [.25, 2, -8]), 34, 8, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
-    1:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {hide:['mara', 'sil']})},
+    open:move(still([.6, 1.5, -2.4], [.25, 2.2, -8]), still([.55, 1.52, -2.65], [.25, 2.22, -8]), 34, 9, {hold:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']}),
+    0:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {hide:['mara', 'sil']})},
   // up from her desk to every lantern she ever charged rent on, out of the window
   rent:{open:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
 };

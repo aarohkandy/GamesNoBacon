@@ -64,6 +64,41 @@ export function loadHumans({ headless = typeof window === 'undefined', renderer 
   return loading;
 }
 
+// A thin warm edge on living enemies, so that they are seen (main.js sets `foe` on the state: 1 an
+// enemy, 2 one who has just hit the player). Both sides' bodies may share a material, so the mark is on
+// the mesh: the material stretches that draw's normal matrix by it and the shader reads the stretch
+// back (every normal is normalised, so nothing else sees it). One shader, built at load with the rest.
+const edged = new WeakSet()
+function edge(material) {
+  if (edged.has(material) || !material.isMeshStandardMaterial || material.transparent) return
+  edged.add(material)
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey(), render = material.onBeforeRender
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vFoe;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFoe = dot(normalMatrix[0], modelViewMatrix[0].xyz) - 1.0;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vFoe;')
+      .replace('#include <opaque_fragment>', `{
+        // About two pixels in from the outline at any range, from the smooth normal (not the weave).
+        float foeFacing = saturate(dot(nonPerturbedNormal, normalize(vViewPosition))), foeSquare = foeFacing * foeFacing;
+        float foeEdge = (1.0 - smoothstep(0.8, 2.0, foeSquare / max(fwidth(foeSquare), 1e-4))) * (1.0 - smoothstep(0.45, 0.75, foeFacing));
+        // Barely there close to, full from about 16 m; whoever has just hit you, full at any range.
+        float foeFar = vFoe > 0.75 ? 1.0 : mix(0.15, 1.0, smoothstep(5.0, 16.0, length(vViewPosition)));
+        // A light on him, not paint: a third of what he was shows through. Kept low in red, or the tone curve turns it pink.
+        outgoingLight = mix(outgoingLight, outgoingLight * 0.35 + vec3(0.72, 0.085, 0.012), foeEdge * foeFar * step(0.25, vFoe));
+      }
+      #include <opaque_fragment>`)
+  }
+  material.customProgramCacheKey = () => key + ' foe'
+  material.onBeforeRender = function (renderer, scene, camera, geometry, object, group) {
+    render.call(this, renderer, scene, camera, geometry, object, group)
+    const mark = object.userData.foe
+    if (mark && !/reflected/i.test(camera.name)) object.normalMatrix.multiplyScalar(1 + 0.5 * mark)
+  }
+}
+
 const groundMat = new THREE.MeshBasicMaterial({
   vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
 });
@@ -216,6 +251,12 @@ function createBody(side, variant) {
     if (mesh.material.name === 'cap') caps.push(mesh);
   }
   for (const mesh of near.meshes) mesh.castShadow = false;
+  const skin = [];
+  for (const { root } of [near, far]) root.traverse((/** @type {any} */ mesh) => {
+    if (!mesh.isMesh) return;
+    skin.push(mesh);
+    for (const material of [mesh.material].flat()) edge(material);
+  });
   let away;
   function range(distance) {
     const next = distance > farRange;
@@ -243,7 +284,7 @@ function createBody(side, variant) {
     }
   }
   return {
-    near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, band: worn?.band, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern, skirt: worn?.kit?.morphTargetInfluences,
+    near, far, skin, scale, ankle, range, mirror, caps, cap: worn?.cap, band: worn?.band, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern, skirt: worn?.kit?.morphTargetInfluences,
     dispose() {
       // The person frees the skeletons it was made with, not those of what was put on him.
       worn?.cap?.skeleton.dispose();
@@ -984,6 +1025,9 @@ export function createAthlete(team, createTagger, side) {
       near.hold(null, 'right');
       held = null;
     }
+    // Never on the dead.
+    const foe = alive ? state.foe || 0 : 0;
+    for (const mesh of body.skin) mesh.userData.foe = foe;
     // A man keeps his cap when he falls, unless it was shot off him and lies on the street.
     for (const mesh of body.caps) mesh.visible = !state.bared && (mesh === body.cap || range <= farRange || body.far.meshes.includes(mesh));
     body.band?.scale.setScalar(state.bared ? 0 : 1);

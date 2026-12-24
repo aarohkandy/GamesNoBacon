@@ -23,14 +23,14 @@ export const MATCHES = [
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
   },
   {
-    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.6, wins: 3, broken: 'hydrant', rule: 'wade', issue: 'gust',
+    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.6, wins: 3, broken: 'hydrant', rule: 'wade', issue: 'vector',
     big: 'THE STREET IS FLOODED. WALK, OR THEY HEAR YOU',
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD THE SQUARE AND THE GALLERY'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
     lost: ['THE SQUARE IS THEIRS AND THE GALLERY WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
   },
   {
-    day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 5.1, wins: 3, broken: 'fusebox',
+    day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 4.9, wins: 3, broken: 'fusebox',
     big: 'THEIR BALLOON LIGHTS YOU UP. CUT ITS CABLE',
     lamps: true, rule: 'cable',
     before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THEY SENT A BALLOON UP WITH ONE RED LAMP. IT SITS ON THE AVENUE ROOFS', 'THE LAMPLIGHTERS PUT THE FUSES BACK, A FEW SECONDS AT A TIME', 'OLD ABEL WILL CALL BEFORE THE LAMPS COME UP', 'CROSS IN THE DARK. STAY OFF THE AVENUE WHILE IT IS LIT'],
@@ -46,7 +46,7 @@ export const MATCHES = [
     lost: ['THEY ARE ASHORE', 'SOME OF THEM WERE AT SCHOOL WITH OUR BOYS', 'THEY LOOKED AT THE GROUND AS THEY PASSED']
   },
   {
-    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 4.6, wins: 3, money: 2400,
+    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 5.4, wins: 3, money: 2400,
     big: 'A CRANE IS LOWERING GUNS. GET TO THEM FIRST',
     fund: 1500, shut: 'bond', rule: 'crate',
     before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'SHOOT THE TAG ON THE STORE DOOR TO BURN IT OPEN. THEN EVERY MAN CAN BUY AGAIN'],
@@ -54,7 +54,7 @@ export const MATCHES = [
     lost: ['THE FUND STAYS BEHIND THEIR IRON DOOR', 'THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT', 'IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU']
   },
   {
-    day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 7.2, wins: 3, gear: ['pulse', 'prism'],
+    day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 6.8, wins: 3, gear: ['pulse', 'prism'],
     big: 'TWO OF THEIR BOYS WILL NOT SHOOT. SEND THEM HOME',
     surrender: true, short: true, rule: 'boys',
     before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'THEIR TRAIN IS STOPPED ON THE VIADUCT WITH EVERY WINDOW LIT', 'RIFLES AND PISTOLS ONLY, AND NOT MANY CARTRIDGES', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU', 'IF ONE OF THEM ASKS TO GO, YOU WILL HAVE TO DECIDE'],
@@ -62,7 +62,7 @@ export const MATCHES = [
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 3.1, wins: 3, rule: 'clock',
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 2.4, wins: 3, rule: 'clock',
     big: 'ONLY ONE SITE CAN SEND, AND THE CLOCK MOVES IT',
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT', 'BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
@@ -346,6 +346,8 @@ export function matchOptions(save) {
   for (const key of ['money', 'gear', 'live', 'botWait', 'lastTram', 'escort', 'lamps', 'site', 'horn', 'fund', 'surrender', 'short', 'rule', 'issue', 'lone']) {
     if (m[key] !== undefined) options[key] = m[key]
   }
+  // From Tuesday everybody, both sides, begins every round with at least the Relief Carbine.
+  if (save.match > 0) options.floor = 'vector'
   const mate = mateFor(save, save.match)
   if (mate) options.mate = mate
   if (save.match === MATCHES.length - 1) options.broadcast = broadcastFor(save)

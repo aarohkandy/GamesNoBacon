@@ -9,7 +9,7 @@ import { holdLamps } from './facelight.js';
 import { handPlace } from './acts.js';
 
 const TOWER = 2.8, WINDOW = 6.6, BELL = 9, WIDE = 10.5, MARKET = 11.7, END = 14.6;
-const CAP = 24; // seconds of unpaused wall clock: after that the story goes on whatever happened
+const HOLD = 8, CAP = 34; // seconds of unpaused wall clock: after that the story goes on whatever happened
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
 const lerp = T.MathUtils.lerp;
@@ -228,12 +228,18 @@ function bell(mats) {
   return {pivot, swing};
 }
 
-function marketPart(set) {
+/** All the morning needs of a market: made with the set, wherever the story is. */
+function marketBase(set) {
   const group = set.data.group, mats = {}, meshes = {};
   for (const o of group.children) if (o.isMesh && o.name) { mats[o.name] ??= o.material; meshes[o.name] ??= o; }
   for (const name of ['wicker', 'root', 'timber', 'brass', 'rope']) if (!mats[name]) throw new Error('flood: the market has no ' + name);
   const lampsIn = [];
   for (const o of group.children) if (o.material?.uniforms?.lampCol) lampsIn.push(o.material.uniforms.lampCol.value);
+  return {set, mats, meshes, lampsIn, morning:morningPart(set, mats)};
+}
+/** And what the water needs besides. */
+function marketPart(base) {
+  const {set, mats} = base, group = set.data.group;
   const lampAt = group.children.find(o => o.material?.name === 'water')?.material.uniforms;
   if (!lampAt) throw new Error('flood: the market has no sea');
   const water = waterMesh(set, {pos:lampAt.lampPos.value, col:set.data.practicals.slice(0, 8).map(p => new T.Color(p.color).multiplyScalar(p.power))});
@@ -255,7 +261,7 @@ function marketPart(set) {
   things.traverse(o => { o.frustumCulled = false; o.raycast = () => {}; });
   things.visible = false;
   set.scene.add(things);
-  return {set, mats, meshes, lampsIn, things, water, floating, ring, cloth, morning:morningPart(set, mats)};
+  return {...base, things, water, floating, ring, cloth};
 }
 
 // ---------- the morning after, in the same place: the water gone and its mark left ----------
@@ -282,13 +288,16 @@ function morningPart(set, mats) {
     if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.matrixAutoUpdate && o.name === o.material.name && !bare.test(o.name)
       && o.material.isMeshStandardMaterial && !o.material.transparent) built.push(o);
   });
+  const tide = new T.Group(); // beside the set's own group: its camera blockers are not to see them
   const marks = built.map(o => {
     const mark = new T.Mesh(o.geometry, stain);
+    o.updateWorldMatrix(true, false);
     mark.matrixAutoUpdate = false;
+    mark.matrix.copy(o.matrixWorld);
     mark.renderOrder = 1;
     mark.raycast = () => {};
     mark.visible = false;
-    o.add(mark);
+    tide.add(mark);
     return mark;
   });
   // what the water carried and put down again
@@ -309,7 +318,7 @@ function morningPart(set, mats) {
   litter.visible = false;
   // grey light from the whole sky; dark until the morning, and in the count of lamps from the start
   const sun = new T.HemisphereLight(0xc3ced8, 0x655c4e, 0);
-  set.scene.add(litter, sun);
+  set.scene.add(litter, sun, tide);
   return {marks, litter, sun};
 }
 
@@ -344,10 +353,25 @@ function soundOf(ctx) {
   const roar = layer(brown, 'lowpass', 260), deep = layer(brown, 'bandpass', 64, 1.4), rush = layer(white, 'bandpass', 700, .5),
     body = layer(brown, 'lowpass', 900), spray = layer(white, 'highpass', 3200);
   const to = (param, value) => param.setTargetAtTime(value, ctx.currentTime, .09);
+  const rain = layer(white, 'bandpass', 2400, .4);
   let drip = 0;
   return {
     level:v => to(out.gain, v),
+    toll() {
+      const now = ctx.currentTime;
+      for (const [f, loud, long] of [[294, .07, 3.2], [587, .03, 2], [702, .018, 1.4]]) {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(loud, now + .02);
+        gain.gain.exponentialRampToValueAtTime(.0001, now + long);
+        osc.connect(gain).connect(out);
+        osc.start(now);
+        osc.stop(now + long + .1);
+      }
+    },
     at(t) {
+      to(rain.gain, .05 * smooth(2.6, 3.6, t) * (1 - smooth(6.6, 7.4, t)));
       const far = smooth(.7, 6.4, t) * (1 - smooth(7.6, 10.4, t)), near = smooth(6.5, 7.2, t) * (1 - smooth(9.4, 11.6, t));
       to(roar.gain, .75 * far); to(deep.gain, 1.6 * far); to(roar.filter.frequency, 180 + 420 * smooth(4, 7, t));
       const lap = .65 + .35 * Math.sin(t * 3.1) * Math.sin(t * 1.3);
@@ -382,15 +406,18 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
   let made = null, building = null, run = null, held = 0, where, dawn = null;
   // added to a set once, however often its build is abandoned: a second sky light would recompile the place
   const added = new WeakMap(), part = (set, make) => added.get(set) ?? added.set(set, make(set)).get(set);
-  const report = {ready:0, worst:0, ended:''};
+  const report = {ready:0, worst:0, wait:0, ended:''};
+  // the market in two parts: what the morning needs (made as the set loads), and what the water needs besides
+  const dry = new WeakMap(), base = set => dry.get(set) ?? dry.set(set, marketBase(set)).get(set);
+  const waterPart = set => part(set, () => marketPart(base(set)));
   const eye = new T.PerspectiveCamera(35, 2.39, .08, 600), p = V(), q = V(), look = V(), knob = V(), tmp = V();
 
   /** For the proof scripts, on the canvas: what happened, how long making ready took, the worst frame while it ran. */
-  const mark = what => { renderer.domElement.dataset.flood = `${what} ready=${report.ready} worst=${report.worst}`; };
+  const mark = what => { renderer.domElement.dataset.flood = `${what} ready=${report.ready} worst=${report.worst} wait=${report.wait}`; };
 
-  /** The market as the morning finds it. Returns {again(), undo()}: again() after each time the set relights itself. */
-  function daybreak() {
-    const {set, mats, lampsIn, morning} = made.market, data = set.data, group = data.group, undo = [];
+  /** The market as the morning finds it. Returns {set, again(), undo()}: again() after each time the set relights itself. */
+  function daybreak({set, mats, lampsIn, morning}) {
+    const data = set.data, group = data.group, undo = [];
     const keep = (object, key, value) => { const was = object[key]; object[key] = value; undo.push(() => { object[key] = was; }); };
     const dim = (color, k) => { const was = color.clone(); color.multiplyScalar(k); undo.push(() => color.copy(was)); };
     const none = geometry => { geometry.setDrawRange(0, 0); undo.push(() => geometry.setDrawRange(0, Infinity)); };
@@ -432,6 +459,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     for (const o of group.children) { const u = o.material && renderer.properties.get(o.material).uniforms; if (u?.uSky) { fill = u; break; } }
     const hill = group.getObjectByName('hill'), air = new T.Color(0x78828a);
     return {
+      set,
       again() { // what light('first' or 'day') writes each time the set is shown
         fill?.uSky.value.set(0xb6bfc6).multiplyScalar(2.3);
         if (fill) fill.uLamps.value = .08;
@@ -475,24 +503,25 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
   }
   const showTower = () => {
     const {set, swaps, added} = made.tower, hand = set.hand.root, was = hand.visible;
+    const before = swaps.map(([points]) => points.material), shown = added.map(o => o.visible);
     for (const [points, , material] of swaps) points.material = material;
     for (const o of added) o.visible = true;
     hand.visible = true;
-    hand.position.set(.3, .9, -.55);
+    if (!run) hand.position.set(.3, .9, -.55);
     if (set.data.lean) lamps(set, false);
     return () => {
       if (set.data.lean) lamps(set);
-      for (const [points, material] of swaps) points.material = material;
-      for (const o of added) o.visible = false;
+      swaps.forEach(([points], i) => { points.material = before[i]; });
+      added.forEach((o, i) => { o.visible = shown[i]; });
       hand.visible = was;
     };
   };
   const showMarket = () => {
     const {set, things, cloth, morning} = made.market;
-    const shown = [things, cloth.mesh, morning.litter, ...morning.marks];
+    const shown = [things, cloth.mesh, morning.litter, ...morning.marks], before = shown.map(o => o.visible);
     for (const o of shown) o.visible = true;
     lamps(set, false);
-    return () => { for (const o of shown) o.visible = false; lamps(set); };
+    return () => { shown.forEach((o, i) => { o.visible = before[i]; }); lamps(set); };
   };
 
   async function build(stages) {
@@ -504,7 +533,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     if (made?.tower.set !== towerSet || made.market.set !== marketSet) {
       night();
       made = null;
-      const next = {tower:part(towerSet, towerPart), market:part(marketSet, marketPart)};
+      const next = {tower:part(towerSet, towerPart), market:waterPart(marketSet), done:false};
       made = next;
       try {
         carryWicks(towerSet);
@@ -523,28 +552,37 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
           stay();
         }
       } catch (error) { made = null; throw error; }
+      next.done = true;
       report.ready = Math.round(performance.now() - began);
     }
-    mark('ready');
+    if (!run && !report.ended) mark('ready');
   }
 
   /** Everything the piece touches, kept so that it can be put back. */
-  function takeOver(undo) {
+  const keeper = undo => (object, key) => { const was = object[key]; undo.push(() => { object[key] = was; }); };
+  const colorKeeper = undo => color => { const was = color.clone(); undo.push(() => color.copy(was)); return was; };
+  /** Nobody in the place, none of the film's own lamps: put back afterwards. */
+  function clear(set, undo) {
+    const keep = keeper(undo);
+    for (const light of [set.key, set.rim, set.flame, set.look?.key, ...set.wicks]) if (light) keep(light, 'intensity');
+    for (const actor of Object.values(set.actors)) { keep(actor.root, 'visible'); actor.root.visible = false; }
+    set.key.intensity = set.rim.intensity = set.flame.intensity = 0;
+    if (set.look) set.look.key.intensity = 0;
+  }
+  function takeTower(tower, undo) {
     night(); // chosen again after an ending: the water comes through a dry market
-    const keep = (object, key) => { const was = object[key]; undo.push(() => { object[key] = was; }); };
-    const keepColor = color => { const was = color.clone(); undo.push(() => color.copy(was)); return was; };
-    const {tower, market} = made;
-    for (const set of [tower.set, market.set]) {
-      for (const light of [set.key, set.rim, set.flame, set.look?.key, ...set.wicks]) if (light) keep(light, 'intensity');
-      for (const actor of Object.values(set.actors)) { keep(actor.root, 'visible'); actor.root.visible = false; }
-      set.key.intensity = set.rim.intensity = set.flame.intensity = 0;
-      if (set.look) set.look.key.intensity = 0;
-    }
+    const keep = keeper(undo), keepColor = colorKeeper(undo);
+    clear(tower.set, undo);
     keep(tower.set.hand.root, 'visible');
     for (const [points, was, material] of tower.swaps) { points.material = material; undo.push(() => { points.material = was; }); }
     for (const o of tower.added) { o.visible = true; undo.push(() => { o.visible = false; }); }
     for (const light of [tower.set.key]) { keep(light.position, 'x'); keep(light.position, 'y'); keep(light.position, 'z'); }
     keepColor(tower.set.key.color);
+  }
+  function takeMarket(market, undo) {
+    const keep = keeper(undo), keepColor = colorKeeper(undo);
+    night();
+    clear(market.set, undo);
     for (const axis of ['x', 'y', 'z']) { keep(market.set.rim.position, axis); keep(market.set.rim.target.position, axis); }
 
     // the market: nobody in it, dry setts, the gates shut
@@ -637,7 +675,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
 
   // her hand on the right-hand lever; it opens, and goes
   function towerShot(t, time, dt) {
-    const {set, levers} = made.tower, k = t / TOWER;
+    const {set, levers} = run.tower, k = t / TOWER;
     move(LEVER[0], LEVER[1], smooth(0, 1, k));
     set.data.update?.(time, dt, camera);
     set.key.position.set(1.3, 1.9, .35);
@@ -658,13 +696,13 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     render(set, time, dt);
   }
 
-  // from the window: the quarter's streets go dark from the far end toward us
+  // from the window: the quarter's streets go dark from the far end toward us, and stay dark while anything is waited for
   function paneShot(t, time, dt) {
-    const {set, uOut} = made.tower;
+    const {set, uOut} = run.tower;
     set.hand.root.visible = false;
     set.key.intensity = 0;
-    move(PANE[0], PANE[1], smooth(TOWER, WINDOW, t));
-    uOut.value = t < TOWER + .5 ? 0 : (t - TOWER - .5) * 2; // a row each half second
+    move(PANE[0], PANE[1], smooth(TOWER, WINDOW, t) + run.wait * .05); // on, slowly, while it waits
+    uOut.value = run.dark; // a row each half second; slower while the market is not there
     set.data.update?.(time, dt, camera);
     lens.set({dof:null});
     render(set, time, dt);
@@ -672,7 +710,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
 
   // down there: the water under the gate; then the apron
   function marketShot(t, time, dt) {
-    const {set, water, floating, ring, cloth} = made.market, kit = run.kit, data = set.data;
+    const {set, water, floating, ring, cloth} = run.market, kit = run.kit, data = set.data;
     const last = t >= MARKET, ringing = t >= BELL && t < WIDE;
     const [shot, from, to] = last ? [APRON, MARKET, END] : ringing ? [RING, BELL, WIDE] : [GATE, WINDOW, MARKET];
     move(shot[0], shot[1], smooth(from, to, t));
@@ -759,11 +797,34 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
     render(set, time, dt);
   }
 
-  function step(dt, time) {
-    const t = run.t = Math.min(END, run.t + dt), last = t >= END || run.skipped;
+  function step(dt, time, gap) {
+    let t = Math.min(END, run.t + dt);
+    // the market is not there yet: stay on the dark window, rain and a far bell, then give up without it
+    if (t >= WINDOW && !run.market) {
+      if (made?.done) {
+        run.kit = takeMarket(made.market, run.undo);
+        run.market = made.market;
+      } else {
+        t = WINDOW - .001;
+        const tolls = Math.floor((run.wait + 3) / 4);
+        run.wait += Math.min(gap, 1);
+        report.wait = Math.round(run.wait * 10) / 10;
+        if (Math.floor((run.wait + 3) / 4) > tolls) run.sound?.toll();
+        if (run.wait > HOLD && !run.skipped) {
+          paneShot(t, time, dt);
+          picture(); // the dark window stays up until the ending's own picture
+          finish('late');
+          return;
+        }
+      }
+    }
+    run.t = t;
+    if (t > TOWER + .5) run.dark += dt * (made?.done ? 2 : .8);
+    renderer.domElement.dataset.floodAt = t.toFixed(1); // for the route scripts' pictures
+    const last = t >= END || run.skipped;
     run.sound?.at(t);
     const once = (when, key, fn) => { if (t >= when && !run.done.has(key)) { run.done.add(key); fn(); } };
-    for (let row = 0; row < 6; row++) once(TOWER + .5 + row * .5, 'row' + row, () => run.game.fizz());
+    for (let row = 0; row < 6; row++) once(run.dark > row ? 0 : Infinity, 'row' + row, () => run.game.fizz());
     once(WINDOW + .35, 'burst', () => run.game.cue('splash'));
     once(7.8, 'gate', () => run.game.fizz());
     once(9.1, 'right', () => run.game.fizz());
@@ -794,26 +855,29 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
   return {
     /** While the choice stands: `stages` builds or fetches [tower, market]. Safe to call again. */
     prepare(stages) {
-      if (building || run) return;
-      mark('preparing');
+      if (building) return;
+      if (!run) { report.ended = ''; mark('preparing'); }
       building = build(stages).catch(error => {
         if (error !== GONE) console.warn('Afterlight flood not prepared', error);
         mark(error === GONE ? 'dropped' : 'failed');
       })
         .finally(() => { building = null; });
     },
-    ready:towerSet => Boolean(!building && !run && made && made.tower.set === towerSet),
+    /** A market set as it is loaded, before its programs are compiled: the morning's things, hidden. */
+    stock(set) { try { base(set); } catch (error) { console.warn('Afterlight morning', error); } },
     get age() { return run?.t ?? 0; },
     report,
     /** `sound`: the game's Soundscape. `volume()`: 0..1 with mute in it. `paused()`. Resolves when it is over. */
-    play({sound, volume, paused}) {
+    play(towerSet, {sound, volume, paused}) {
       return new Promise(resolve => {
-        run = {resolve, t:0, done:new Set(), game:sound, undo:[], kit:null, sound:null, timer:0, skipped:false};
+        run = {resolve, t:0, wait:0, dark:0, done:new Set(), game:sound, undo:[], tower:null, market:null, kit:null, sound:null, timer:0, skipped:false};
         report.worst = 0;
+        report.wait = 0;
         report.ended = '';
         try {
-          run.kit = takeOver(run.undo);
-          holdLamps(made.tower.set, null);
+          run.tower = part(towerSet, towerPart);
+          takeTower(run.tower, run.undo);
+          holdLamps(towerSet, null);
           if (sound.context) run.sound = soundOf(sound.context);
           const over = run;
           let waited = 0, last = performance.now();
@@ -831,13 +895,14 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
       });
     },
     skip() { if (run) run.skipped = true; },
-    /** A set has just been relit for `id`'s picture. The market takes the morning on for the flood's endings (if it
-        was made ready while the choice stood; otherwise it stays as built), and drops it for anything else. */
+    /** A set has just been relit for a picture of the story at `id`. The market is the morning after for the two
+        endings the choice leads to, however the player got there, and itself for anything else. */
     morning(set, id) {
-      if (run || made?.market.set !== set) return;
+      if (run || set.name !== 'market') return;
       try {
-        if (!MORNING.has(id)) night();
-        else (dawn ??= daybreak()).again();
+        if (!MORNING.has(id)) { if (dawn?.set === set) night(); return; }
+        if (dawn && dawn.set !== set) night();
+        (dawn ??= daybreak(base(set))).again();
       } catch (error) { console.warn('Afterlight morning', error); }
     },
     /** One frame of it, in place of the film's own. False when the film should draw as usual. */
@@ -845,7 +910,7 @@ export function createFlooding({renderer, camera, lens, lamps, carryWicks, softw
       if (!run) return held > 0 && performance.now() - held < 8000;
       try {
         if (run.t > .2) report.worst = Math.max(report.worst, Math.round(gap * 1000));
-        step(Math.min(.25, gap), time);
+        step(Math.min(.25, gap), time, gap);
       } catch (error) {
         console.warn('Afterlight flood stopped', error);
         finish(String(error));

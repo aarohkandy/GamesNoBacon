@@ -43,6 +43,8 @@ let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
 let trigger = false
 let lastHUD = 0, connecting = false
 const strides = new Map()
+// Who has hit the player, and until when their edge stays at full strength (avatars.js).
+const struck = new Map()
 const input = createInput(canvas, ui, {
   pause, resume, spectate, pulse, hasMatch: () => !!game,
   takeOver: () => {
@@ -350,6 +352,7 @@ function changeAt(id) {
 }
 function cue(e, view) {
   const local = e.id === view.id
+  if (e.type === 'hit' && e.id === myId && e.by != null) struck.set(e.by, performance.now() + 1500)
   if (['link', 'unlink', 'death', 'result'].includes(e.type)) remember(e)
   if (e.type === 'shot' || e.type === 'distantShot' || e.type === 'distantStep') {
     const distant = e.type !== 'shot'
@@ -448,7 +451,6 @@ function cue(e, view) {
     // The round's own event (shared/round-events.js): its one line, and the sound of the thing.
     const at = e.change && changeAt(e.change)
     if (at) audio.play('change', { id: e.change, at: [at.x, at.y, at.z], wall: visible(view.x, view.z, at.x, at.z) ? 0 : 1, ...spatial(view, at) })
-    else if (e.what === 'tram') audio.play('tramBell')
     ui.notify(e.text, 4500)
   } else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))
 }
@@ -587,6 +589,8 @@ function frame(now) {
   trigger = sample.fire
   if (now - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
+  // The warm edge: living enemies only, never mates; 2 for whoever has just hit the player.
+  for (const p of state.players) p.foe = ui.prefs.edge && p.alive && p.team !== view.team ? (struck.get(p.id) > now ? 2 : 1) : 0
   boyHands.boy = !!state.deed?.boy
   boyHands.strands = state.deed?.strands ?? 0
   boyHands.cut = state.deed?.cut != null && boyHands.strands === 3

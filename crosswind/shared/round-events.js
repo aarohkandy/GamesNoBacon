@@ -74,7 +74,7 @@ const ANYWHERE = {
   crate: {
     at: 1, lead: 0, text: 'A CRATE OF GUNS IS COMING DOWN. First man to it arms his side',
     // Not where the story has its own crate, hands one man his gun, or keeps the Vector off the shelf.
-    can: g => g.deed?.rule !== 'crate' && !g.issue && g.gear.includes('vector'),
+    can: g => g.deed?.rule !== 'crate' && !g.issue && !g.floor && g.gear.includes('vector'),
     fire() {}
   },
   dressings: {

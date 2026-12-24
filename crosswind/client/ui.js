@@ -36,7 +36,7 @@ export const sideName = (team, mine, campaign = globalThis.document?.body?.datas
   (campaign ? team === mine : team === 'a') ? 'Strikers' : 'Company'
 const defaults = {
   name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65,
-  music: 1, voice: 1, fov: 70, invert: false, raw: true, colours: 'usual', keys: {}
+  music: 1, voice: 1, fov: 70, invert: false, raw: true, edge: true, colours: 'usual', keys: {}
 }
 const yards = metres => Math.round(metres * 1.094)
 // Full text of the credits, printed on demand.
@@ -89,7 +89,7 @@ function loadPreferences() {
       if (Number.isFinite(saved[id]) && saved[id] >= 0 && saved[id] <= 1) prefs[id] = saved[id]
     }
     if (Number.isFinite(saved.fov) && saved.fov >= 60 && saved.fov <= 90) prefs.fov = saved.fov
-    for (const id of ['invert', 'raw']) if (typeof saved[id] === 'boolean') prefs[id] = saved[id]
+    for (const id of ['invert', 'raw', 'edge']) if (typeof saved[id] === 'boolean') prefs[id] = saved[id]
     if (saved.colours === 'other') prefs.colours = saved.colours
     for (const [action] of BINDINGS) {
       const code = saved.keys?.[action]
@@ -804,7 +804,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       el.addEventListener('change', () => { settings[id] = el.value; changed() })
     })
   }
-  for (const id of ['invert', 'raw']) {
+  for (const id of ['invert', 'raw', 'edge']) {
     const el = input(id)
     el.checked = settings[id]
     el.addEventListener('change', () => { settings[id] = el.checked; changed() })

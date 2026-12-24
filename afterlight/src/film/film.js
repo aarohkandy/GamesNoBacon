@@ -419,7 +419,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
   // The clock card stands wherever black would last. It swallows the keys, so it never waits for ever. A second wait
   // while a card is up joins it, so there are never two in a row
-  let standing = null;
+  let standing = null, sent = null; // sent: the two places the water needs, once asked for
   function card(wait) {
     if (standing?.open) { standing.waits.add(wait); return standing.gone; }
     const mine = standing = {waits:new Set([wait]), open:true, gone:null};
@@ -478,6 +478,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     await stepAside(name);
     const set = await loadSet(name);
     await stepAside(name);
+    if (name === 'market') flooding.stock(set); // compiled with the place: its morning after the water, hidden
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
     if (cast.some(who => !set.actors[who])) throw new Error('Afterlight person missing in ' + name);
@@ -1168,9 +1169,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
     },
     /** The ending's three pictures (mourn.js). Everything is built and drawn under a black cover before the first;
         show(i) puts picture i up and end() gives the set back. */
-    async mourn(who, saw) {
+    async mourn(who, saw, ending) {
       const {set:name, node} = mournScene(who);
       const set = await api.direct(name, who === 'teo' ? ['mara', 'teo'] : ['mara'], {node});
+      flooding.morning(set, ending); // staged under its own name, but it is that morning
       // direct() runs the picture at once: covered again before its first frame
       const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
       try {
@@ -1363,15 +1365,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
       prepare() {
         flooding.prepare(async stay => {
           // never behind a card (a save can open on the choice): the choice has to be on screen first
-          await Promise.resolve(api.loading).catch(() => {});
-          while (standing?.open || host.querySelector(':scope > .world-loading.cover')) await new Promise(done => setTimeout(done, 200));
-          stay(); // chosen already: asking now would put these in front of the ending's own place, and leave its card up
-          return jumpQueue(['tower', 'market'],
-            within([['tower', []], ['market', ['mara']]], Promise.all([stage('tower', []), stage('market', ['mara'])])));
+          const until = performance.now() + 30000, later = ms => new Promise(done => setTimeout(done, ms));
+          await Promise.race([Promise.resolve(api.loading).catch(() => {}), later(30000)]);
+          while ((standing?.open || host.querySelector(':scope > .world-loading.cover')) && performance.now() < until) await later(200);
+          stay(); // the story has gone on: asking now would put these in front of the ending's own place
+          sent = Promise.all([stage('tower', []), stage('market', ['mara'])]);
+          return jumpQueue(['tower', 'market'], within([['tower', []], ['market', ['mara']]], sent));
         });
       },
-      play:opts => !dead && active && !paused && current && canvas.style.visibility === 'visible' && flooding.ready(current)
-        ? flooding.play(opts) : null,
+      // only the tower has to be there: the market is waited for inside the piece, and the morning needs neither
+      play(opts) {
+        if (dead || !active || paused || current?.name !== 'tower' || canvas.style.visibility !== 'visible') return null;
+        api.flood.prepare(); // chosen before it was asked for, or an earlier try was let go
+        if (sent) jumpQueue(['tower', 'market'], sent); // the market is waited for now, whatever took the front since
+        return flooding.play(current, opts);
+      },
       skip:() => flooding.skip(),
       get age() { return flooding.age; },
       get report() { return flooding.report; },

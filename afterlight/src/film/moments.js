@@ -54,16 +54,15 @@ export const MOMENTS = {
   'advance-tag:0':[shown(sheet('Slam', ['T. VENN', 'PUMPS', 'DUTY TONIGHT'], {move:'slam'}))],
   'advance-tag:2':[sign('Sign', 'RELEASED FROM DUTY', 'T. VENN', 'and eleven others', 'signed:')],
   'sixpence:0':[shown(sheet('Lay', ['NELL, FISH', 'STORAGE', '8 YEARS', 'OVERDUE'], {move:'lay'}))],
-  'sixpence:2':[sheet('Take', ['NELL', 'TEN POUNDS'], {move:'take', wide:true})],
+  'sixpence:1':[sheet('Take', ['NELL', 'TEN POUNDS'], {move:'take', wide:true})],
   'backhand:0':[shown(read('Read', 'RECEIPT', 'RECEIVED', 'ODA VENN', 'signed M. VENN'))],
   'rent:0':[shown(read('Read', 'ORDER', 'OPEN THE SEA GATE', 'tonight', 'VOSS'))],
   'number:1':[{...sheet('Correct', ['LOST', '609', '611'], {mark:'strike', row:0}), kind:'let'}],
-  'name:1':[{...hold('Close', 'book', {shut:true}), kind:'let'}],
+  'name:0':[{...hold('Close', 'book', {shut:true}), kind:'let'}],
   'authority:0':[shown(read('Read', 'POWER', 'PUMPS', 'TOWER', 'FERRIES'))],
   // Voss asks, and it is your own hand that takes it, before anything is chosen
   'authority:1':[{...hold('Take', 'key', {move:'take'}), what:'the key', hands:true, stay:true}],
-  'signature:0':[shown(sign('Sign', 'KEY TAG', 'Holder of the key'))],
-  'signature:1':[hold('Hang', 'key', {move:'hang'})],
+  'signature:0':[shown(sign('Sign', 'KEY TAG', 'Holder of the key')), hold('Hang', 'key', {move:'hang'})],
   'refusal:0':[hold('Push', 'key', {move:'give'})],
 
   // ---- the pumps ----

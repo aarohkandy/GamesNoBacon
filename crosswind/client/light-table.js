@@ -116,7 +116,7 @@ export const MAPS = {
     day: { sun: [20, 16, 28], color: 0xffbe7c, power: 1.65, exposure: 1.2, sky: { zenith: [.22, .36, .72], horizon: [.44, .58, .82], gain: 2.2 } },
     // Nights whose shade is set here: how much sky light, as a part of a day's, in the hue of the
     // row's probe. The eye opens at night; .18 of a dark teal was 2 percent of day, and black.
-    shade: { Thursday: .85, Friday: 1.5 },
+    shade: { Thursday: .85, Friday: 2.3 },
     probes: { min: [-38, -.1, -38], max: [38, 16, 38], spacing: 1.8, layers: 10 },
     roomSpacing: 1.25
   }

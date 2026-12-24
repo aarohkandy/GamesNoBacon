@@ -216,7 +216,8 @@ export function faceLight(set, shot, clear) {
   // never behind a wall, a shelf or the lamp's own cage: the key casts shadows
   const toKey = new T.Vector3(Math.sin(camAz + rel) * Math.cos(elevation), Math.sin(elevation), Math.cos(camAz + rel) * Math.cos(elevation));
   const open = free(set, clear, head, head.clone().addScaledVector(toKey, 1.3));
-  put(key, camAz + rel, elevation, T.MathUtils.clamp(open - .1, .55, 1.2), Math.max(want * .6, want - already));
+  // a third of a stop over the lamp's own measure: newcomers lost the speaker's face in the dark
+  put(key, camAz + rel, elevation, T.MathUtils.clamp(open - .1, .55, 1.2), Math.max(want * .6, want - already) * 2 ** (1 / 3));
   key.color.copy(lamp.color).lerp(WHITE, .22);
   key.angle = close ? .6 : .75;
   // the return off the lit wall or table: from the dark side, low, never from the lens

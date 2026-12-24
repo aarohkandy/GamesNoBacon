@@ -398,6 +398,50 @@ function round(person, body, from, to, along, long, give, flare = 0) {
     .translate(centre.x, centre.y, centre.z)
 }
 
+// An armband cut out of the sleeve itself and laid 4 mm over it: it lies on the cloth all round and
+// bends as the sleeve does. `along` of the way from shoulder to elbow, `wide` metres.
+function armband(person, side, sleeve, along, wide) {
+  const where = bone => person.bones[`Bip01 ${side} ${bone}`].getWorldPosition(V())
+  const shoulder = where('UpperArm'), axis = where('Forearm').sub(shoulder), length = axis.length()
+  axis.normalize()
+  const from = length * along - wide / 2, to = from + wide
+  const { position, normal, skinIndex, skinWeight } = sleeve.attributes
+  const out = { position: [], normal: [], skinIndex: [], skinWeight: [] }
+  for (let i = 0; i < position.count; i += 3) {
+    const corners = [0, 1, 2].map(k => {
+      const p = V().fromBufferAttribute(position, i + k), bind = new Map()
+      for (let j = 0; j < 4; j++) {
+        const bone = skinIndex.getComponent(i + k, j)
+        bind.set(bone, (bind.get(bone) ?? 0) + skinWeight.getComponent(i + k, j))
+      }
+      return { p, n: V().fromBufferAttribute(normal, i + k), s: p.clone().sub(shoulder).dot(axis), bind }
+    })
+    // this arm's sleeve only
+    if (corners.some(c => c.p.clone().sub(shoulder).addScaledVector(axis, -c.s).length() > 0.11)) continue
+    for (const low of halves(corners, from)) for (const part of halves(low, to)) {
+      const middle = part.reduce((t, c) => t + c.s, 0) / part.length
+      if (middle < from || middle > to) continue
+      for (let k = 2; k < part.length; k++) for (const c of [part[0], part[k - 1], part[k]]) {
+        const at = c.p.clone().addScaledVector(c.n, 0.004)
+        out.position.push(at.x, at.y, at.z)
+        out.normal.push(c.n.x, c.n.y, c.n.z)
+        const most = [...c.bind].sort((a, b) => b[1] - a[1]).slice(0, 4)
+        const total = most.reduce((t, [, w]) => t + w, 0) || 1
+        for (let j = 0; j < 4; j++) {
+          out.skinIndex.push(most[j]?.[0] ?? 0)
+          out.skinWeight.push((most[j]?.[1] ?? 0) / total)
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.position, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(out.normal, 3))
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.skinIndex, 4))
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.skinWeight, 4))
+  return g
+}
+
 // The parts of a polygon on each side of a level `s`, its new corners carrying a share of both ends.
 function halves(corners, s) {
   const sides = [[], []]
@@ -978,14 +1022,17 @@ function build(person, name, bones) {
   if (look.bag === 'kitbag') {
     const bag = new THREE.CapsuleGeometry(0.11, 0.34, 6, 20, 10)
     const p = bag.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), round = Math.atan2(z, x)
-      // soft and unevenly packed: creased, with boots and a tin making corners, slumped at the foot
-      // (no finer than the mesh can carry, or it bristles)
-      const lump = 1 + 0.07 * Math.sin(y * 14 + round * 2) * Math.sin(y * 9 + 1) + 0.035 * Math.sin(round * 3 + y * 21)
-        + (y < 0 ? -y * 0.4 : 0)
-      p.setXYZ(i, x * lump * 1.08, Math.max(y, -0.25 + 0.02 * Math.sin(round * 2)), z * lump * 0.66)
+    // soft and unevenly packed: creased, with boots and a tin making corners, slumped at the foot
+    // (no finer than the mesh can carry, or it bristles)
+    const lumpy = (p, lift) => {
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i) + lift, z = p.getZ(i), round = Math.atan2(z, x)
+        const lump = 1 + 0.07 * Math.sin(y * 14 + round * 2) * Math.sin(y * 9 + 1) + 0.035 * Math.sin(round * 3 + y * 21)
+          + (y < 0 ? -y * 0.4 : 0)
+        p.setXYZ(i, x * lump * 1.08, Math.max(y, -0.25 + 0.02 * Math.sin(round * 2)), z * lump * 0.66)
+      }
     }
+    lumpy(p, 0)
     bag.computeVertexNormals()
     const tie = new THREE.TorusGeometry(0.043, 0.01, 6, 16).rotateX(Math.PI / 2).translate(0, 0.27, 0)
     const mouth = new THREE.CylinderGeometry(0.058, 0.032, 0.075, 14, 2, true).translate(0, 0.31, 0)
@@ -998,7 +1045,9 @@ function build(person, name, bones) {
     const low = backAt(spine.y - 0.2), high = backAt(spine.y + 0.12)
     const rest = y => THREE.MathUtils.lerp(low, high, THREE.MathUtils.clamp((y - spine.y + 0.2) / 0.32, 0, 1)) + 0.04
     // a red cloth knotted round its middle: from behind the bag hides most of what else is red
-    const wrap = new THREE.CylinderGeometry(0.128, 0.128, 0.15, 24, 2, true).scale(1.08, 1, 0.7).translate(0, 0.02, 0)
+    const wrap = new THREE.CylinderGeometry(0.115, 0.115, 0.15, 24, 8, true)
+    lumpy(wrap.attributes.position, 0.02)
+    wrap.computeVertexNormals()
     const parts = /** @type {[THREE.BufferGeometry, number, (() => number[])?][]} */ ([[bag, 0x3f3727], [tie, 0x2e281b], [mouth, 0x383224], [wrap, 0xffffff, dyedStrikers]])
     for (const [g, colour, dyed] of parts) {
       g.applyMatrix4(lay)
@@ -1064,7 +1113,7 @@ function build(person, name, bones) {
   })
   kit.push(piece(sheet(corner), 0xffffff, nearest, p => 0.62 + 0.38 * Math.abs(Math.sin((p.x - middle) * 42 + p.y * 17)), dyedStrikers))
   // A broad band on each arm.
-  for (const side of ['L', 'R']) red(round(person, body, side + ' UpperArm', side + ' Forearm', 0.56, 0.14, 0.024), only(side + ' UpperArm'))
+  for (const side of ['L', 'R']) red(armband(person, side, over, 0.66, 0.11), null)
   return { cap, kit: mergeGeometries(kit), inverses: bones.map(bone => bone.matrixWorld.clone().invert()) }
 }
 

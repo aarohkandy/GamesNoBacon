@@ -805,7 +805,7 @@ function mourn(done, failed) {
   screen.innerHTML = '';
   app.dataset.film = 'set';
   const token = renderCount;
-  film.mourn(who,game.state.flags.light === 'played').then(pictures => {
+  film.mourn(who,game.state.flags.light === 'played',game.node.id).then(pictures => {
     if (token !== renderCount) { pictures.end(); return; }
     let i = -1;
     const next = () => {
@@ -896,6 +896,8 @@ function render(cut = false,firstEnding = false,kept = false) {
   film.prepare?.(node.choices.map(c => byId.get(c.to)).filter(Boolean));
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
   if (view === 'line') {
+    // the choice at the end of this scene sends water through the market: start on it as soon as the scene stands
+    if (node.id === 'spire-shutters') film.flood?.prepare();
     reminder='';
     // no line starts before its set is on screen: subtitle, voice and auto-play wait together
     const token = renderCount;

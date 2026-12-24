@@ -3,6 +3,7 @@ import { CHANGES } from '../shared/changes.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { PANELS } from '../shared/tram.js'
 import { flareLit } from '../shared/round-events.js'
+import { eventCue } from './audio.js'
 
 const ink = '#10191d'
 const bone = '#f8f6e8'
@@ -20,6 +21,8 @@ const mapX = x => size / 2 + (x - (bounds.minX + bounds.maxX) / 2) * scale
 const mapZ = z => size / 2 + (z - (bounds.minZ + bounds.maxZ) / 2) * scale
 const tau = Math.PI * 2
 const memory = 1.25
+// How long the round's event blinks on the map after its line.
+const BLINK = 5
 
 // The radar's brass-brown cast (sepia .75, then saturate 1.1) is mixed into each colour as it is set. As a
 // CSS filter on the canvas it stopped the picture 0.2 s when the radar first came up (Chrome building a pipeline).
@@ -363,6 +366,47 @@ function drawChanges(ctx, mask) {
   }
 }
 
+// Where the round's event is; nothing for the clock's. `sounded`: main.js already plays the change there.
+// The spots of the changes are the ones main.js sounds them from (changeAt).
+const MOVES = { shutter: { x: 20.7, z: 0 }, drift: { x: -31.65, z: -8.3 } }
+export function eventPlace(game) {
+  const r = game.city?.round
+  if (!r) return null
+  if (r.id === 'flare') return { x: -4, z: 4 } // where night-things.js sends it up
+  if (r.id === 'crate' || r.id === 'dressings') return { x: r.x, z: r.z }
+  if (r.id === 'post') return sites.find(s => s.id === r.site) ?? null
+  if (r.id === 'tram') {
+    const tram = boxes.find(b => b.kind === 'tram')
+    return tram ? { x: tram.x + (game.tram?.shift ?? 0), z: tram.z } : null
+  }
+  const change = CHANGES[mapId]?.find(c => c.id === r.id)
+  if (!change) return null
+  const { zone, trigger } = change
+  const spot = MOVES[r.id] ?? (r.id === 'crane' || r.id === 'sluice'
+    ? { x: (zone.minX + zone.maxX) / 2, z: (zone.minZ + zone.maxZ) / 2 } : trigger.shoot ?? trigger.hold)
+  return { x: spot.x, z: spot.z, sounded: true }
+}
+
+function drawEvent(ctx, place, age) {
+  // On two thirds of every 0.45 s.
+  if (age % 0.45 >= 0.3) return
+  ctx.save()
+  ctx.translate(mapX(place.x), mapZ(place.z))
+  for (const [width, colour] of [[11, ink], [5, bone]]) {
+    ctx.lineWidth = width
+    ctx.strokeStyle = colour
+    circle(ctx, 0, 0, 22)
+    ctx.stroke()
+    ctx.beginPath()
+    for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      ctx.moveTo(x * 22, y * 22)
+      ctx.lineTo(x * 33, y * 33)
+    }
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function drawCall(ctx, x, y, radius, color, age) {
   const pulse = Math.max(0, age) / 1.1
   if (pulse < 1) {
@@ -466,6 +510,7 @@ export function createRadar(canvas) {
   let lastScan = -Infinity
   let round
   let team
+  let told = null, from = -Infinity
   return function draw(game, view) {
     const { time, players } = game
     if (round !== game.round || team !== view.team || time < lastScan) {
@@ -489,6 +534,18 @@ export function createRadar(canvas) {
       }
     }
 
+    // Once, when the line is said: the sound from there, and the blink starts.
+    const event = game.city?.round
+    if (!event || event.phase === 'wait') {
+      told = null
+      from = -Infinity
+    } else if (game.phase === 'live' && told !== game.round + event.id && time - event.since < 2) {
+      const place = eventPlace(game)
+      told = game.round + event.id
+      from = place ? time : -Infinity
+      if (place && !place.sounded) eventCue.play?.({ id: event.id, at: [place.x, 1, place.z] })
+    }
+
     ctx.save()
     ctx.setTransform(canvas.width / size, 0, 0, canvas.height / size, 0, 0)
     ctx.clearRect(0, 0, size, size)
@@ -504,6 +561,11 @@ export function createRadar(canvas) {
       ctx.restore()
     }
     drawSites(ctx, game, team)
+    const age = time - from
+    if (game.phase === 'live' && age >= 0 && age < BLINK) {
+      const place = eventPlace(game)
+      if (place) drawEvent(ctx, place, age)
+    }
     for (const [id, contact] of contacts) {
       if (time - contact.time >= memory) contacts.delete(id)
       else drawContact(ctx, contact, time)
