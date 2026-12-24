@@ -324,6 +324,14 @@ function finishNewMaterials(group) {
     const uv = plaster.geometry.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * SCAN_METRES.concrete / 2, uv.getY(i) * SCAN_METRES.concrete / 2)
   }
+  // Brick: the same course everywhere but not so bumpy, and a duller sheen.
+  const brick = /** @type {import('three').Mesh} */ (group.getObjectByName('Solis / brick'))
+  if (brick) {
+    const material = /** @type {import('three').MeshStandardMaterial} */ (brick.material)
+    material.normalScale?.setScalar(.5)
+    material.roughness = Math.max(material.roughness, .9)
+    material.envMapIntensity = Math.min(material.envMapIntensity ?? 1, .5)
+  }
   // Sills and string courses are small: at full strength the stone's noise chews every one alike.
   const stone = /** @type {import('three').Mesh} */ (group.getObjectByName('Solis / stone'))
   if (stone) {

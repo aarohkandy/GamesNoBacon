@@ -12,10 +12,10 @@ import { litter } from './litter.js'
 export const row = { fog: [0x9a9ca4, 30, 150], sky: [0x50627e, 0xd9bd98], key: [0xffc08a, 1.8, [30, 10, -12]], lampLevel: .3, rain: 0, fires: /** @type {(boolean|string)[]} */ (['off', 'off', false]) }
 
 // The wreck came out of the station's west belfry, high over Clock Court, where the north gate's defenders
-// begin the day: it hangs nose down and out to the south, its long side to them and to the low eastern sun,
-// clear of 5.6 m.
-export const WALL = { x: -10.4, y: 13.1, z: -39.35, r: 2.3 }
-export const TRAM = { x: -10, y: 10.85, z: -34, yaw: .2, pitch: .42, roll: -.12, size: 1.05 }
+// begin the day. It hangs nose down, angled east of the corner house (x -8.5, which would cut it in two),
+// its long side to their first view and to the low eastern sun, clear of 5.6 m. Its tail is in the hole.
+export const WALL = { x: -9.2, y: 11.4, z: -39.35, r: 1.8 }
+export const TRAM = { x: -6, y: 9.4, z: -34.8, yaw: .5, pitch: .36, roll: -.1, size: 1.05 }
 // The car as built, before `size`.
 const CAR = { w: 2.66, h: 3.35, length: 10.6 }
 const MODEL = { width: .447, height: .636, length: 2 }
@@ -175,10 +175,10 @@ function tram(group) {
     return geometry
   }
   const lamp = new THREE.Mesh(mergeGeometries([
-    paint(new THREE.CylinderGeometry(.025, .025, 1.2, 5).translate(0, -.6, 0), 0x000000),
-    paint(new THREE.SphereGeometry(.26, 12, 10).translate(0, -1.34, 0), 0xffffff)
+    paint(new THREE.CylinderGeometry(.025, .025, .5, 5).translate(0, -.25, 0), 0x000000),
+    paint(new THREE.SphereGeometry(.26, 12, 10).translate(0, -.62, 0), 0xffffff)
   ]), new THREE.MeshBasicMaterial({ color: 0xffd596, vertexColors: true, fog: false }))
-  lamp.position.set(.7, -1, CAR.length / 2 + .05)
+  lamp.position.set(.7, -.8, CAR.length / 2 + .05)
   lamp.name = 'No. 9 / headlamp'
   body.add(lamp)
   return lamp

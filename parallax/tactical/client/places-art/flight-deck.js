@@ -165,7 +165,7 @@ export function build({ T, add, rod, rand, group, sheet, card }) {
   own.customProgramCacheKey = () => key + '-deck'
   // Old repairs, sewn on by hand, and the seams between the bolts of cloth.
   for (const [x, y, w, h, turn] of [[5.0, 2.4, .5, .42, .06], [6.35, .9, .34, .3, -.1], [9.5, 2.75, .62, .36, .03], [10.1, 1.2, .28, .44, .12], [8.05, 3.05, .3, .22, -.05]]) {
-    add('wool', new T.BoxGeometry(w, h, .012).rotateZ(turn).translate(x, y, WALL + .075), [0x66563e, 0x5a4e3e, 0x72603f][Math.floor(rand()*3)])
+    add('wool', new T.BoxGeometry(w, h, .012).rotateZ(turn).translate(x, y, WALL + .075), [0x9a8664, 0x8c7a5c, 0xa8906a][Math.floor(rand()*3)])
     for (const [dx, dy, long, up] of [[0, h/2, w, 0], [0, -h/2, w, 0], [-w/2, 0, h, 1], [w/2, 0, h, 1]])
       for (let k = -long/2 + .03; k < long/2; k += .055) add('skin', new T.BoxGeometry(up ? .03 : .008, up ? .008 : .03, .006).translate(dx + (up ? 0 : k), dy + (up ? k : 0), 0).rotateZ(turn).translate(x, y, WALL + .085), 0x2a1c12)
   }

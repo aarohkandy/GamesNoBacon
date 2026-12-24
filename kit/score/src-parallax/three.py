@@ -256,7 +256,7 @@ def works():
                 s.d(F, 'tom' if i < 3 else 'tomlo', bar, 3.5 + i * .25, .45 + .09 * i, .85, -.5 + .2 * i)
         if bar % 8 == 1:
             s.n(F, 'tuba', root - 12, bar, 0, 5, .7, .7, rev=.4)
-    finish('works', s, (-21., -25., -22.5), rt=1.3, dark=5200, seed=61, mud=.2, cut=(.12, .35, .45))
+    finish('works', s, (-21., -25., -22.5), rt=1.3, dark=5200, seed=61, mud=.2, cut=(.7, .35, .9))
 
 
 # ================================================================ THE WARD, "Names Under the Clock"
@@ -343,7 +343,7 @@ def ward():
                             'C3:2 G#2:2', 'G2:2 r:2'], .5, gain=1.0, pan=-.3, rev=.4, legato=1.03)
     for bar in (29, 30):
         tones = H_CH[H_FORM.split()[bar - 1]][1].split()
-        s.n(W, 'viola', tones[1], bar, 0, 4, .32, .55, .45, rev=.45, legato=1.0)
+        s.n(W, 'viola', tones[1], bar, 0, 3, .32, .55, .45, rev=.45, legato=1.0)
     # ---- danger, in four eights: the clock doubles; then only beats and a fever in the low strings; then the
     # clock is gone and the heart races; then it is back with the bass walking the ground
     eighths = tuple(i * .5 for i in range(5))      # it runs for half the bar and catches
@@ -361,7 +361,7 @@ def ward():
             s.n(D, 'trem', root, bar, 0, 3.5, .5, .75, -.35, rev=.4, legato=1.0)
             s.n(D, 'trem', root + (1 if bar % 4 == 3 else 7), bar, 1.5, 2.5, .38, .55, .35, rev=.4, legato=1.0)
         if part == 2:
-            s.n(D, 'trem', root + (bar % 2), bar, 0, 2.5, .32 + .05 * (bar - 17), .6, .3, rev=.4, legato=1.02)
+            s.n(D, 'trem', root + (bar % 2), bar, 0, 1.7, .32 + .05 * (bar - 17), .6, .3, rev=.3, legato=1.0)
         if part == 3:
             for beat, off in ((0, 0), (1.5, 12), (2.5, 7), (3, 0)):
                 s.n(D, 'bpizz', m(bass) + off, bar, beat, 1, .6 if beat == 0 else .44, 1.0, .1, rev=.25)
@@ -398,7 +398,7 @@ def ward():
         if bar % 4 == 0:
             for i in range(8):
                 s.d(F, 'tom' if i < 4 else 'tomlo', bar, 2 + i * .25, .38 + .07 * i, .85, -.5 + .14 * i)
-    finish('ward', s, (-21.5, -25., -22.5), rt=1.3, dark=5200, seed=67, mud=.3)
+    finish('ward', s, (-21.5, -25., -22.5), cut=(.75, .35, .6), rt=1.3, dark=5200, seed=67, mud=.3)
 
 
 # ================================================================ THE SLEEPERS, "Leave Each One a Little"
@@ -444,7 +444,7 @@ def sleep():
     # nothing at all for three bars
     # further off, a flute
     bars(s, W, 'flute', 22, [L_FLUTE[0], 'C5:.5 B4:1.5 r:1'], .5, gain=.8, pan=.3, rev=.6, legato=1.0)
-    bars(s, W, 'flute', 26, L_FLUTE[4:7], .5, gain=.8, pan=.3, rev=.6, legato=1.0)
+    bars(s, W, 'flute', 26, L_FLUTE[4:6] + ['A4:2 r:1'], .5, gain=.8, pan=.3, rev=.6, legato=1.0)
     for bar in (22, 23, 26, 27, 28):
         rock(s, bar, .4, full=bar == 27, bass_only=bar in (23, 28))
     # she starts it once more and falls asleep over it; the harp puts down the notes she left
@@ -493,7 +493,7 @@ def sleep():
         if bar % 8 == 0:
             for i in range(6):
                 s.d(F, 'tom' if i % 2 else 'tomlo', bar, 1.5 + i * .25, .36 + .07 * i, .8, -.5 + .2 * i)
-    finish('sleep', s, (-22., -25., -22.5), rt=1.5, dark=6500, seed=73, mud=.15)
+    finish('sleep', s, (-22., -25., -22.5), cut=(.75, .35, .6), rt=1.5, dark=6500, seed=73, mud=.15)
 
 
 if __name__ == '__main__':

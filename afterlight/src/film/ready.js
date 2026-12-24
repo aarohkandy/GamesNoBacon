@@ -38,6 +38,13 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
     if (gone()) return;
     // alone, without its children: compile() would count a light under it a second time, on top of the scene's
     run(() => renderer.compile(Object.create(part, {children:{value:[]}}), camera, scene));
+    const glass = [].concat(part.material).filter(m => m.transmission > 0 && m.side === T.DoubleSide);
+    if (glass.length) run(() => {
+      const turn = side => { for (const m of glass) { m.side = side; m.needsUpdate = true; } };
+      turn(T.BackSide);
+      renderer.compile(Object.create(part, {children:{value:[]}}), camera, scene);
+      turn(T.DoubleSide);
+    });
     await breathe();
   }
   for (const [object, material, side, map, alphaMap, alphaTest] of gone() ? [] : shadowCasts()) {

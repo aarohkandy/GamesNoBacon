@@ -58,7 +58,7 @@ test('the rain keeps falling and lightning still strikes while the grid is down'
   const time=find('windblown rain').material.uniforms.time
   skyUniforms.flash.value=0
   tick(9.43,camera)
-  assert.equal(skyUniforms.flash.value,.5)
+  assert.equal(skyUniforms.flash.value,.2)
   tick(12,camera)
   assert.equal(time.value,12)
   assert.equal(find('taxi hulls'),undefined)

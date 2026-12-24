@@ -279,7 +279,8 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
       add('iron', new T.ConeGeometry(.12, .09, 8).translate(x + lx, h + .15, z + lz), 0x4a4540)
       for (let k = 0; k < 3; k++) rod('iron', [x + lx + Math.cos(k*2.1)*.07, h, z + lz + Math.sin(k*2.1)*.07], [x + lx + Math.cos(k*2.1)*.07, h + .12, z + lz + Math.sin(k*2.1)*.07], .006, 0x4a4540, 3)
       tops[i] = [x + lx, h + .055, z + lz]
-      if (i && i % 3 !== 2) {
+      // no rope from the third post to the fourth: the way to the next stop goes between them
+      if (i && i % 3 !== 2 && i !== 3) {
         const [px, ph, pz] = tops[i-1]
         const mid = [(px + x)/2, (ph + h)/2 - .5, (pz + z)/2]
         rod('trim', [px, ph - .12, pz], mid, .012, 0x6a5a3c, 3)

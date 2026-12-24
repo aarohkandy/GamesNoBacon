@@ -13,7 +13,7 @@ const { box, cyl, tube, rng } = L;
 const PI = Math.PI;
 const FRONT = 2.86; // the saloon wall, facing the bow
 
-export async function aboard(kit, deck, shore, { water, batched }) {
+export async function aboard(kit, deck, shore, { water }) {
   const writing = createWriting(deck), ashore = createWriting(shore);
   const r = rng(91);
   const models = await kit.models(['vintage_radio_transceiver', 'wooden_crate_02']);

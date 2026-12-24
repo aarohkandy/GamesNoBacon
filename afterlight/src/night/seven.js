@@ -1,9 +1,8 @@
 // Number Seven (PLAN 4.1). Before she boards: the old man's door on South Quay, and his kitchen in the dark.
-// He could not see for crying; she was the only one who watched. Her lantern is in her hand, it is the only
-// warm light in the room, and the player holds it on what she saw.
+// He could not see for crying; she was the only one who watched. The picture is out of her eyes: the lantern in
+// her hand is just under it, it is the only warm light in the room, and the player holds it on what she saw.
 import * as T from 'three';
 import { mountAct } from '../film/hold.js';
-import { take, put } from '../film/acting/held.js';
 import { seat } from '../film/acting/seat.js';
 import { nightKitchen, darkDoor, roomProxy } from './seven-night.js';
 
@@ -26,13 +25,9 @@ const CHAIR = V(-1.17, .47, -.53), CHAIR_YAW = 1.32;
 const STYLE = `
 .night > .seven-veil {position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .7s}
 .night > .seven-veil.on {opacity:1}
-.night > .seven-touch {position:absolute;inset:0;touch-action:none;cursor:none}
-.night > .seven-dwell {position:absolute;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;pointer-events:none;opacity:0;transition:opacity .25s}
-.night > .seven-dwell.on {opacity:1}
-.seven-dwell circle {fill:none;stroke:#f3e7cc40;stroke-width:1}
-.seven-dwell .fill {stroke:var(--gold);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p,0));rotate:-90deg;transform-origin:center}
-.night > .seven-spot {position:absolute;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border:1px solid transparent;border-radius:50%;color:transparent;pointer-events:none;font:420 14px/1.3 var(--serif);white-space:nowrap}
-.night > .seven-spot:focus-visible {border-color:var(--gold);color:#f6efdf;text-shadow:0 1px 3px #000,0 0 12px #000}
+.night > .seven-touch {position:absolute;inset:0;touch-action:none}
+.night > .seven-spot {position:absolute;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 3vh + 56px);border:0;background:none;color:transparent;pointer-events:none;font:420 16px/1.3 var(--serif);white-space:nowrap}
+.night > .seven-spot:focus-visible {color:#f6efdf;border-bottom:1px solid var(--gold);text-shadow:0 1px 3px #000,0 0 12px #000}
 `;
 
 /** @type {import('./play.js').Piece} */
@@ -67,8 +62,8 @@ async function play(ctx, undo) {
     await ctx.wait(ctx.reducedMotion ? .05 : .7);
   };
 
-  await door(ctx, {element, fade, undo});
-  return await kitchen(ctx, {element, fade, undo, veil});
+  await door(ctx, {fade, undo});
+  return await kitchen(ctx, {element, fade, undo});
 }
 
 // ---- the door ----
@@ -93,9 +88,7 @@ async function door(ctx, {fade, undo}) {
   await ctx.say('s2');
   // the door, by hand
   await new Promise((done, fail) => {
-    const point = V(.22, 1.25, at.z);
     const ui = mountAct(ctx.root, {kind:'hold', verb:'Open', reducedMotion:ctx.reducedMotion,
-      at:() => ctx.screen(point) ?? {x:ctx.root.clientWidth / 2, y:ctx.root.clientHeight * .6},
       onProgress:p => set.data.door?.(.3 + .5 * smooth(p, 0, 1)),
       onDone:() => { ctx.cue('door'); done(undefined); }});
     const off = ctx.onPause(value => ui.setPaused(value));
@@ -111,17 +104,17 @@ async function door(ctx, {fade, undo}) {
 
 // ---- his kitchen ----
 async function kitchen(ctx, {element, fade, undo}) {
-  const set = await ctx.direct('kitchen', ['old_man', 'mara']);
+  const set = await ctx.direct('kitchen', ['old_man']);
   const night = nightKitchen(set);
   undo.push(() => night.off());
   const proxy = roomProxy();
   undo.push(() => proxy.dispose());
-  const old = set.actors.old_man, mara = set.actors.mara;
+  const old = set.actors.old_man;
 
   // ---- him, in his chair
   const facing = V(Math.sin(CHAIR_YAW), 0, Math.cos(CHAIR_YAW)), right = V(-Math.cos(CHAIR_YAW), 0, Math.sin(CHAIR_YAW));
   const him = {feel:['grief', .55, 1.5], look:/** @type {T.Vector3|null} */ (null), hand:'', well:0, run:0, wellTo:.25, sitting:1, rise:0, runs:false};
-  const sat = CHAIR.clone().setY(0), legs = seat(old), joint = V(), spot = V(), along = V(), palm = V(), eyes = V();
+  const sat = CHAIR.clone().setY(0), legs = seat(old), joint = V(), along = V(), palm = V(), eyes = V();
   old.place(sat, CHAIR_YAW);
   old.play('sit');
   for (let i = 0; i < 30; i++) old.person.update(.05);
@@ -155,29 +148,8 @@ async function kitchen(ctx, {element, fade, undo}) {
   old.staged = /** @type {any} */ (acting);
   undo.push(() => { acting.clear(); old.staged = null; });
 
-  // ---- her hand and her lantern, at the bottom of the picture
+  // ---- where her lantern is: just under the picture, to the right, and it goes a little where she turns it
   const fwd = LOOK.clone().sub(EYE).normalize(), side = fwd.clone().cross(UP).normalize(), top = side.clone().cross(fwd);
-  const herYaw = Math.atan2(fwd.x, fwd.z);
-  mara.place(V(EYE.x + Math.sin(herYaw) * .02, 0, EYE.z + Math.cos(herYaw) * .02), herYaw);
-  const head = mara.person.bones['Bip01 Head'];
-  head?.scale.setScalar(.001); // she is the eye: only her arm and what it holds are in the picture
-  const lamp = take(mara.root, 'lantern');
-  const hold = {position:V(0, 0, 0), along:V(0, 0, 0), palm:V(0, 0, 0), curl:.8};
-  const grip = V(), inverse = new T.Matrix4(), turn = new T.Quaternion(), rootTurn = new T.Quaternion();
-  let swing = 0;
-  const carrying = {
-    key:'', busy:true,
-    after() {
-      mara.person.reach('right', hold, 1);
-      mara.person.joint('R Finger11', grip);
-      mara.root.updateMatrixWorld(true);
-      lamp.object.position.copy(grip).applyMatrix4(inverse.copy(mara.root.matrixWorld).invert());
-      lamp.object.quaternion.copy(rootTurn.copy(mara.root.quaternion).invert()).multiply(turn.setFromAxisAngle(fwd, swing));
-    },
-    clear() { mara.person.reach('right', null); },
-  };
-  mara.staged = /** @type {any} */ (carrying);
-  undo.push(() => { carrying.clear(); mara.staged = null; head?.scale.setScalar(1); put(mara.root, lamp); });
 
   // ---- the light: an omni glow (set.lamp) and the throw of the lantern's glass, which casts the shadows
   const light = {from:V(0, 1.3, .6), at:V(-.3, .9, -.8), key:0, glow:0};
@@ -189,7 +161,8 @@ async function kitchen(ctx, {element, fade, undo}) {
   set.key.angle = .72;
   set.key.penumbra = .85;
   set.key.distance = 9;
-  const throwFrom = V(), glass = V();
+  const throwFrom = V(), glass = V(), hand = V();
+  let leaning = 0; // 0..1: how long the light has rested on something; it gathers there
 
   // ---- the pointer
   const size = () => ({w:ctx.root.clientWidth || 1280, h:ctx.root.clientHeight || 720});
@@ -210,12 +183,11 @@ async function kitchen(ctx, {element, fade, undo}) {
   function cut(name, secs = 0, where) {
     shot = name;
     old.head(hisEyes);
-    mara.root.visible = name === 'wide' || name === 'near';
     ctx.tip('');
     if (name === 'wide') {
       camLook.copy(LOOK);
       ctx.cam(EYE, camLook, FOV);
-      want.from = null; want.key = 11; want.glow = .9;
+      want.from = null; want.at.copy(hisEyes).addScaledVector(UP, -.35).addScaledVector(facing, .25); want.key = 11; want.glow = .9;
     } else if (name === 'near') { // the thing the light is on
       ctx.cam(EYE, at.copy(where).lerp(LOOK, .25), 36);
       ctx.cam(EYE.clone().lerp(where, .12), at.copy(where).lerp(LOOK, .12), 29, secs);
@@ -243,18 +215,15 @@ async function kitchen(ctx, {element, fade, undo}) {
   ctx.frame(dt => {
     time += dt;
     night.frame(time);
-    swing = Math.sin(time * 1.7) * .03 + Math.sin(time * .9) * .015;
     const target = searching && !talking ? pointed() : want.at;
-    // her hand goes a little where the lantern is turned
     const nx = cursor.x * 2 - 1, ny = cursor.y * 2 - 1;
-    spot.copy(EYE).addScaledVector(fwd, .55).addScaledVector(side, .21 + nx * .15).addScaledVector(top, .035 - ny * .055);
+    // a hand is never quite still, and every shadow in the room says so
+    hand.copy(EYE).addScaledVector(fwd, .5).addScaledVector(side, .4 + nx * .3 + Math.sin(time * .9) * .012)
+      .addScaledVector(top, -.26 - ny * .12 + Math.sin(time * 1.7) * .008);
     const k = 1 - Math.exp(-6 * dt);
-    hold.position.lerp(spot, hold.position.lengthSq() ? k : 1);
-    hold.along.copy(fwd).addScaledVector(side, -.55).addScaledVector(top, .25).normalize();
-    hold.palm.copy(side).negate().addScaledVector(top, -.35).normalize();
-    glass.copy(hold.position).addScaledVector(UP, -.16);
+    glass.lerp(hand, glass.lengthSq() ? k : 1);
     if (want.from) throwFrom.copy(want.from);
-    else throwFrom.copy(glass).addScaledVector(at.copy(target).sub(glass).normalize(), .13);
+    else throwFrom.copy(glass);
     light.from.lerp(throwFrom, k);
     light.at.lerp(target, k);
     light.key = lerp(light.key, want.key, k);
@@ -262,14 +231,15 @@ async function kitchen(ctx, {element, fade, undo}) {
     const flicker = 1 + Math.sin(time * 11.3) * .025 + Math.sin(time * 27.1) * .018 + Math.sin(time * 2.3) * .03;
     set.key.position.copy(light.from);
     set.key.target.position.copy(light.at);
-    set.key.intensity = light.key * flicker;
+    set.key.intensity = light.key * flicker * (1 + .8 * leaning);
+    set.key.angle = .72 - .2 * leaning;
     set.rim.position.set(-.35, 2.05, -1.72);
     set.rim.target.position.copy(hisEyes);
     set.rim.intensity = shot === 'face' || shot === 'side' ? 3.4 : 2.2;
-    source.p.copy(light.from);
+    // the glow round the flame sits a little ahead of it, so it does not burn what is nearest
+    source.p.copy(light.from).addScaledVector(at.copy(light.at).sub(light.from).normalize(), .13);
     source.power = light.glow;
     set.looks.old_man = him.look ?? light.from;
-    set.looks.mara = target;
     him.well = lerp(him.well, him.wellTo, 1 - Math.exp(-dt / 1.6));
     if (him.runs) him.run = Math.min(1, him.run + dt / 7);
     old.person.eyes?.tears(him.well, him.run, 'R');
@@ -312,7 +282,6 @@ async function kitchen(ctx, {element, fade, undo}) {
   await ctx.wait(.9);
 
   // 4. hold the light on what she saw
-  const ring = element('div', 'seven-dwell', '<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="24"/><circle class="fill" cx="28" cy="28" r="24" pathLength="1"/></svg>');
   const touch = element('div', 'seven-touch');
   ctx.root.prepend?.(touch); // under the buttons and the words
   const go = element('button', 'night-btn seven-go', 'Go');
@@ -357,9 +326,9 @@ async function kitchen(ctx, {element, fade, undo}) {
     for (const [id, el] of buttons) {
       const p = ctx.screen(SPOTS[id].at);
       el.hidden = !searching || talking || !open(id);
-      if (p) el.style.translate = `${p.x}px ${p.y}px`;
+      if (p) el.dataset.at = `${Math.round(p.x)},${Math.round(p.y)}`;
     }
-    if (!searching || talking) { ring.classList.remove('on'); return; }
+    if (!searching || talking) { leaning = lerp(leaning, 0, 1 - Math.exp(-3 * dt)); return; }
     const speed = dt * .42;
     if (keys.has('ArrowLeft')) cursor.x = Math.max(0, cursor.x - speed);
     if (keys.has('ArrowRight')) cursor.x = Math.min(1, cursor.x + speed);
@@ -388,9 +357,7 @@ async function kitchen(ctx, {element, fade, undo}) {
     }
     if (near !== on) { on = near; dwell = 0; }
     dwell = near ? dwell + dt : 0;
-    ring.classList.toggle('on', Boolean(near));
-    ring.style.translate = `${cursor.x * w}px ${cursor.y * h}px`;
-    ring.style.setProperty('--p', String(Math.min(1, dwell / DWELL)));
+    leaning = lerp(leaning, near ? Math.min(1, dwell / DWELL) : 0, 1 - Math.exp(-8 * dt));
     if (near && dwell >= DWELL && notify) {
       const done = notify;
       notify = null;
@@ -427,10 +394,16 @@ async function kitchen(ctx, {element, fade, undo}) {
     const place = SPOTS[id].at;
     want.at.copy(place);
     him.look = place;
+    /** Her words over the thing itself for two seconds, then over the face that hears them. */
+    const show = async (key, shot, secs) => {
+      cut('near', 2, place);
+      const line = tell(key);
+      await pause(1.8);
+      cut(shot, secs);
+      await line;
+    };
     if (id === 'flour') {
-      cut('near', 3.4, place);
-      await tell('s7');
-      cut('face', 5);
+      await show('s7', 'face', 6);
       him.look = place;
       he('warm', .28, 1);
       await pause(.6);
@@ -438,18 +411,14 @@ async function kitchen(ctx, {element, fade, undo}) {
       him.look = EYE;
       await pause(.7);
     } else if (id === 'window') {
-      cut('near', 3.4, place);
-      await tell('s9');
-      cut('side', 6);
+      await show('s9', 'side', 7);
       him.look = V(place.x, place.y, place.z);
       he('grief', .5, 1.4);
       await pause(.9);
       await tell('s10');
       await pause(.9);
     } else if (id === 'wall') {
-      cut('near', 2.6, place);
-      await tell('s11');
-      cut('face', 4);
+      await show('s11', 'face', 5);
       him.look = place;
       he('worry', .6, .8);
       await pause(.5);
@@ -488,7 +457,6 @@ async function kitchen(ctx, {element, fade, undo}) {
   }
   searching = false;
   go.remove();
-  ring.remove();
   touch.remove();
   for (const [, el] of buttons) el.hidden = true;
   ctx.tip('');

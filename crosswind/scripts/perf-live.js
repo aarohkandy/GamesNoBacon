@@ -39,21 +39,21 @@ const arg = (name, or) => { const i = process.argv.indexOf(name); return i < 0 ?
 const flag = name => process.argv.includes(name)
 const arenas = arg('--arena') ? [arg('--arena')] : ['storm', 'cape', 'ridge']
 const full = flag('--full')
-const nights = arg('--nights', arg('--arena') || full ? 'none' : 'Thursday,Saturday,Sunday').split(',').filter(d => d !== 'none')
+const nights = arg('--nights', arg('--arena') || full ? 'none' : 'all').split(',').filter(d => d !== 'none')
+  .flatMap(d => d === 'all' ? ['Thursday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Friday'] : d)
 // The week as it stands on the evening of night i: every night before it won, by the game's own rules.
 function weekBefore(i) {
   let save = newSave()
   for (let j = 0; j < i; j++) save = { ...save, match: j + 1, won: [...save.won, true], maskByMap: { ...save.maskByMap, [MATCHES[j].map]: matchOptions(save).mask } }
   return { ...save, tutorial: 99 }
 }
-const runs = [
-  ...nights.map(day => {
-    const night = MATCHES.findIndex(m => m.day === day)
-    if (night < 0) throw new Error('No night called ' + day)
-    return { name: day, arena: MATCHES[night].map, night }
-  }),
-  ...arenas.map(arena => ({ name: arena, arena, night: null }))
-]
+const onNight = day => {
+  const i = MATCHES.findIndex(m => m.day === day)
+  if (i < 0) throw new Error('No night called ' + day)
+  return { name: day, arena: MATCHES[i].map, night: i }
+}
+// The three heaviest nights and the quick maps first: a run cut short by its time limit has those.
+const runs = [...nights.slice(0, 3).map(onNight), ...arenas.filter(a => a !== 'none').map(arena => ({ name: arena, arena, night: null })), ...nights.slice(3).map(onNight)]
 const out = arg('--out')
 const root = fileURLToPath(new URL('..', import.meta.url))
 const dist = mkdtempSync(join(tmpdir(), 'crosswind-live-'))

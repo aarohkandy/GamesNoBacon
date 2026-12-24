@@ -10,7 +10,7 @@
   "letters": 1,
   "mos": 4.395,
   "pitch_hz": 194,
-  "peak": 0.742,
+  "peak": 0.65,
   "similarity": 0.916
  },
  "85921371": {
@@ -24,7 +24,7 @@
   "letters": 0.913,
   "mos": 4.413,
   "pitch_hz": 190,
-  "peak": 0.478,
+  "peak": 0.541,
   "similarity": 0.937
  },
  "00524181": {
@@ -38,7 +38,7 @@
   "letters": 1,
   "mos": 4.538,
   "pitch_hz": 111,
-  "peak": 0.755,
+  "peak": 0.748,
   "similarity": null
  },
  "03f1d729": {
@@ -52,7 +52,7 @@
   "letters": 0.958,
   "mos": 4.347,
   "pitch_hz": 199,
-  "peak": 0.762,
+  "peak": 0.593,
   "similarity": 0.925
  },
  "04b692dc": {
@@ -66,7 +66,7 @@
   "letters": 0.87,
   "mos": 4.401,
   "pitch_hz": 180,
-  "peak": 0.7,
+  "peak": 0.754,
   "similarity": 0.89
  },
  "0a604316": {
@@ -80,7 +80,7 @@
   "letters": 1,
   "mos": 4.036,
   "pitch_hz": 203,
-  "peak": 0.483,
+  "peak": 0.543,
   "similarity": null
  },
  "0ac5f209": {
@@ -94,7 +94,7 @@
   "letters": 0.97,
   "mos": 4.612,
   "pitch_hz": 334,
-  "peak": 0.482,
+  "peak": 0.472,
   "similarity": 0.929
  },
  "14a07e93": {
@@ -108,7 +108,7 @@
   "letters": 1,
   "mos": 3.951,
   "pitch_hz": 167,
-  "peak": 0.801,
+  "peak": 0.681,
   "similarity": 0.815
  },
  "14b8aef3": {
@@ -122,7 +122,7 @@
   "letters": 1,
   "mos": 4.334,
   "pitch_hz": 195,
-  "peak": 0.727,
+  "peak": 0.628,
   "similarity": 0.924
  },
  "14f6b04d": {
@@ -136,7 +136,7 @@
   "letters": 1,
   "mos": 4.034,
   "pitch_hz": 209,
-  "peak": 0.67,
+  "peak": 0.577,
   "similarity": 0.902
  },
  "15168d5f": {
@@ -150,7 +150,7 @@
   "letters": 1,
   "mos": 4.397,
   "pitch_hz": 81,
-  "peak": 0.811,
+  "peak": 0.787,
   "similarity": null
  },
  "19a28c9a": {
@@ -164,7 +164,7 @@
   "letters": 1,
   "mos": 4.501,
   "pitch_hz": 174,
-  "peak": 0.487,
+  "peak": 0.556,
   "similarity": 0.869
  },
  "19bbcfed": {
@@ -178,7 +178,7 @@
   "letters": 1,
   "mos": 4.171,
   "pitch_hz": 191,
-  "peak": 0.786,
+  "peak": 0.695,
   "similarity": 0.876
  },
  "1c093a9f": {
@@ -192,7 +192,7 @@
   "letters": 1,
   "mos": 4.143,
   "pitch_hz": 254,
-  "peak": 0.573,
+  "peak": 0.598,
   "similarity": null
  },
  "1d5357df": {
@@ -206,7 +206,7 @@
   "letters": 1,
   "mos": 3.952,
   "pitch_hz": 139,
-  "peak": 0.431,
+  "peak": 0.537,
   "similarity": 0.884
  },
  "1dc07096": {
@@ -220,7 +220,7 @@
   "letters": 1,
   "mos": 4.178,
   "pitch_hz": 116,
-  "peak": 0.634,
+  "peak": 0.618,
   "similarity": 0.888
  },
  "1ef81684": {
@@ -234,7 +234,7 @@
   "letters": 1,
   "mos": 4.395,
   "pitch_hz": 289,
-  "peak": 0.411,
+  "peak": 0.506,
   "similarity": null
  },
  "25f44e99": {
@@ -248,7 +248,7 @@
   "letters": 1,
   "mos": 4.337,
   "pitch_hz": 85,
-  "peak": 0.691,
+  "peak": 0.672,
   "similarity": 0.891
  },
  "2746bf4b": {
@@ -257,12 +257,12 @@
   "seconds": 3.48,
   "take": "c0-0",
   "takes": 6,
-  "heard": "Don't throw it. Hold it. Then let it out slowly.",
+  "heard": "Don't throw it, hold it, then let it out slowly.",
   "wer": 0,
   "letters": 1,
   "mos": 4.299,
   "pitch_hz": 204,
-  "peak": 0.707,
+  "peak": 0.602,
   "similarity": 0.908
  },
  "27845c63": {
@@ -276,7 +276,7 @@
   "letters": 1,
   "mos": 3.842,
   "pitch_hz": 204,
-  "peak": 0.79,
+  "peak": 0.753,
   "similarity": 0.898
  },
  "2e1437e4": {
@@ -290,7 +290,7 @@
   "letters": 1,
   "mos": 4.377,
   "pitch_hz": 187,
-  "peak": 0.678,
+  "peak": 0.596,
   "similarity": 0.904
  },
  "2ede3040": {
@@ -299,12 +299,12 @@
   "seconds": 3.82,
   "take": "c0-2",
   "takes": 6,
-  "heard": "Not like that. Slowly. Like you're showing her.",
+  "heard": "Not like that, slowly, like you're showing her.",
   "wer": 0,
   "letters": 1,
   "mos": 4.412,
   "pitch_hz": 184,
-  "peak": 0.445,
+  "peak": 0.519,
   "similarity": 0.896
  },
  "323c6005": {
@@ -318,7 +318,7 @@
   "letters": 0.983,
   "mos": 4.196,
   "pitch_hz": 181,
-  "peak": 0.47,
+  "peak": 0.541,
   "similarity": 0.928
  },
  "33c447e0": {
@@ -332,7 +332,7 @@
   "letters": 1,
   "mos": 4.393,
   "pitch_hz": 188,
-  "peak": 0.737,
+  "peak": 0.714,
   "similarity": 0.933
  },
  "3baa4bf6": {
@@ -346,7 +346,7 @@
   "letters": 1,
   "mos": 4.611,
   "pitch_hz": 183,
-  "peak": 0.567,
+  "peak": 0.507,
   "similarity": 0.84
  },
  "3c5c96fa": {
@@ -360,7 +360,7 @@
   "letters": 1,
   "mos": 4.423,
   "pitch_hz": 106,
-  "peak": 0.556,
+  "peak": 0.645,
   "similarity": null
  },
  "3d6c42bd": {
@@ -374,7 +374,7 @@
   "letters": 1,
   "mos": 4.494,
   "pitch_hz": 188,
-  "peak": 0.712,
+  "peak": 0.643,
   "similarity": 0.92
  },
  "3da6dc4d": {
@@ -388,7 +388,7 @@
   "letters": 1,
   "mos": 4.412,
   "pitch_hz": 196,
-  "peak": 0.425,
+  "peak": 0.475,
   "similarity": null
  },
  "3dd504be": {
@@ -397,12 +397,12 @@
   "seconds": 2.1,
   "take": "c0-2",
   "takes": 6,
-  "heard": "Close one hand. Tight.",
+  "heard": "Close one hand, tight.",
   "wer": 0,
   "letters": 1,
   "mos": 4.494,
   "pitch_hz": 189,
-  "peak": 0.641,
+  "peak": 0.633,
   "similarity": 0.87
  },
  "3f208612": {
@@ -416,7 +416,7 @@
   "letters": 0.868,
   "mos": 4.379,
   "pitch_hz": 305,
-  "peak": 0.547,
+  "peak": 0.513,
   "similarity": 0.915
  },
  "3f3c90a7": {
@@ -430,7 +430,7 @@
   "letters": 1,
   "mos": 4.243,
   "pitch_hz": 329,
-  "peak": 0.819,
+  "peak": 0.609,
   "similarity": 0.849
  },
  "4227d17d": {
@@ -444,7 +444,7 @@
   "letters": 0.984,
   "mos": 3.656,
   "pitch_hz": 402,
-  "peak": 0.475,
+  "peak": 0.6,
   "similarity": 0.86
  },
  "4407a972": {
@@ -458,7 +458,7 @@
   "letters": 1,
   "mos": 4.111,
   "pitch_hz": 161,
-  "peak": 0.42,
+  "peak": 0.477,
   "similarity": 0.804
  },
  "45a7943c": {
@@ -467,12 +467,12 @@
   "seconds": 4.28,
   "take": "d0-3",
   "takes": 5,
-  "heard": "The ward is so cold, we only wanted it for them.",
+  "heard": "The ward is so cold. We only wanted it for them.",
   "wer": 0,
   "letters": 1,
   "mos": 4.422,
   "pitch_hz": 100,
-  "peak": 0.544,
+  "peak": 0.598,
   "similarity": null
  },
  "45d6a5ee": {
@@ -486,7 +486,7 @@
   "letters": 0.923,
   "mos": 4.251,
   "pitch_hz": 124,
-  "peak": 0.447,
+  "peak": 0.523,
   "similarity": 0.908
  },
  "4656716b": {
@@ -500,7 +500,7 @@
   "letters": 1,
   "mos": 4.3,
   "pitch_hz": 173,
-  "peak": 0.617,
+  "peak": 0.746,
   "similarity": 0.867
  },
  "4726b205": {
@@ -514,7 +514,7 @@
   "letters": 1,
   "mos": 4.242,
   "pitch_hz": 197,
-  "peak": 0.358,
+  "peak": 0.407,
   "similarity": null
  },
  "47f2f2aa": {
@@ -528,7 +528,7 @@
   "letters": 1,
   "mos": 4.515,
   "pitch_hz": 241,
-  "peak": 0.688,
+  "peak": 0.591,
   "similarity": 0.888
  },
  "48a4a977": {
@@ -542,7 +542,7 @@
   "letters": 1,
   "mos": 4.315,
   "pitch_hz": 209,
-  "peak": 0.552,
+  "peak": 0.65,
   "similarity": 0.918
  },
  "4ac46fea": {
@@ -556,7 +556,7 @@
   "letters": 1,
   "mos": 3.812,
   "pitch_hz": 177,
-  "peak": 0.463,
+  "peak": 0.523,
   "similarity": 0.706
  },
  "4ac47f6a": {
@@ -570,7 +570,7 @@
   "letters": 0.958,
   "mos": 4.481,
   "pitch_hz": 209,
-  "peak": 0.521,
+  "peak": 0.506,
   "similarity": 0.923
  },
  "4bcd1469": {
@@ -584,7 +584,7 @@
   "letters": 1,
   "mos": 3.894,
   "pitch_hz": 129,
-  "peak": 0.417,
+  "peak": 0.489,
   "similarity": 0.91
  },
  "4e518067": {
@@ -598,7 +598,7 @@
   "letters": 1,
   "mos": 4.37,
   "pitch_hz": 226,
-  "peak": 0.747,
+  "peak": 0.722,
   "similarity": 0.906
  },
  "4ead6353": {
@@ -612,7 +612,7 @@
   "letters": 1,
   "mos": 4.308,
   "pitch_hz": 185,
-  "peak": 0.472,
+  "peak": 0.545,
   "similarity": 0.929
  },
  "50a3aca9": {
@@ -626,7 +626,7 @@
   "letters": 1,
   "mos": 4.462,
   "pitch_hz": 194,
-  "peak": 0.458,
+  "peak": 0.523,
   "similarity": 0.882
  },
  "523a34b6": {
@@ -640,7 +640,7 @@
   "letters": 1,
   "mos": 4.477,
   "pitch_hz": 194,
-  "peak": 0.695,
+  "peak": 0.582,
   "similarity": 0.934
  },
  "53662bd0": {
@@ -654,7 +654,7 @@
   "letters": 0.97,
   "mos": 4.585,
   "pitch_hz": 368,
-  "peak": 0.276,
+  "peak": 0.31,
   "similarity": null
  },
  "5366bb6d": {
@@ -668,7 +668,7 @@
   "letters": 1,
   "mos": 4.418,
   "pitch_hz": 106,
-  "peak": 0.724,
+  "peak": 0.713,
   "similarity": null
  },
  "53ce0ffc": {
@@ -682,7 +682,7 @@
   "letters": 1,
   "mos": 4.311,
   "pitch_hz": 189,
-  "peak": 0.618,
+  "peak": 0.536,
   "similarity": 0.909
  },
  "553f45f4": {
@@ -691,12 +691,12 @@
   "seconds": 3.53,
   "take": "c1-0",
   "takes": 11,
-  "heard": "There! Look at my orchids! Look at them!",
+  "heard": "There. Look at my orchids. Look at them.",
   "wer": 0,
   "letters": 1,
   "mos": 4.427,
   "pitch_hz": 275,
-  "peak": 0.691,
+  "peak": 0.661,
   "similarity": 0.872
  },
  "5cb690cc": {
@@ -710,7 +710,7 @@
   "letters": 1,
   "mos": 4.275,
   "pitch_hz": 93,
-  "peak": 0.629,
+  "peak": 0.728,
   "similarity": 0.9
  },
  "5eab90e8": {
@@ -724,7 +724,7 @@
   "letters": 0.955,
   "mos": 4.541,
   "pitch_hz": 176,
-  "peak": 0.411,
+  "peak": 0.47,
   "similarity": 0.899
  },
  "60726bc8": {
@@ -733,12 +733,12 @@
   "seconds": 3.37,
   "take": "c0-2",
   "takes": 6,
-  "heard": "The Great Lamp's just up there. We're nearly home.",
+  "heard": "The great lamp's just up there. We're nearly home.",
   "wer": 0,
   "letters": 1,
   "mos": 4.494,
   "pitch_hz": 190,
-  "peak": 0.641,
+  "peak": 0.634,
   "similarity": 0.93
  },
  "61fe7add": {
@@ -747,12 +747,12 @@
   "seconds": 2.5,
   "take": "d0-2",
   "takes": 6,
-  "heard": "Anton Neri, that's my dad.",
-  "wer": 0,
-  "letters": 1,
+  "heard": "And Tom Neri, that's my dad.",
+  "wer": 0.333,
+  "letters": 0.923,
   "mos": 4.009,
   "pitch_hz": 206,
-  "peak": 0.327,
+  "peak": 0.361,
   "similarity": 0.826
  },
  "63333b4b": {
@@ -766,7 +766,7 @@
   "letters": 1,
   "mos": 4.456,
   "pitch_hz": 191,
-  "peak": 0.525,
+  "peak": 0.604,
   "similarity": 0.936
  },
  "64a440ec": {
@@ -780,7 +780,7 @@
   "letters": 1,
   "mos": 4.123,
   "pitch_hz": 176,
-  "peak": 0.568,
+  "peak": 0.586,
   "similarity": 0.919
  },
  "6b5d4ada": {
@@ -789,12 +789,12 @@
   "seconds": 3.85,
   "take": "c0-1",
   "takes": 6,
-  "heard": "That red is you. Now let go, all at once.",
+  "heard": "That red is you. Now let go. All at once.",
   "wer": 0,
   "letters": 1,
   "mos": 4.42,
   "pitch_hz": 200,
-  "peak": 0.551,
+  "peak": 0.546,
   "similarity": 0.912
  },
  "6d241fa0": {
@@ -808,7 +808,7 @@
   "letters": 1,
   "mos": 4.242,
   "pitch_hz": 103,
-  "peak": 0.495,
+  "peak": 0.566,
   "similarity": null
  },
  "731f11bb": {
@@ -817,12 +817,12 @@
   "seconds": 2.01,
   "take": "c0-1",
   "takes": 6,
-  "heard": "They have gone back in for now.",
+  "heard": "They have gone back in, for now.",
   "wer": 0,
   "letters": 1,
   "mos": 4.197,
   "pitch_hz": 178,
-  "peak": 0.536,
+  "peak": 0.661,
   "similarity": 0.891
  },
  "736d96b6": {
@@ -836,7 +836,7 @@
   "letters": 1,
   "mos": 4.396,
   "pitch_hz": 116,
-  "peak": 0.579,
+  "peak": 0.613,
   "similarity": null
  },
  "73d7450b": {
@@ -850,7 +850,7 @@
   "letters": 1,
   "mos": 4.414,
   "pitch_hz": 206,
-  "peak": 0.456,
+  "peak": 0.546,
   "similarity": 0.905
  },
  "740e2920": {
@@ -864,7 +864,7 @@
   "letters": 1,
   "mos": 4.128,
   "pitch_hz": 362,
-  "peak": 0.358,
+  "peak": 0.542,
   "similarity": 0.906
  },
  "743734d2": {
@@ -878,7 +878,7 @@
   "letters": 1,
   "mos": 4.581,
   "pitch_hz": 195,
-  "peak": 0.55,
+  "peak": 0.547,
   "similarity": null
  },
  "752b9b2b": {
@@ -892,7 +892,7 @@
   "letters": 1,
   "mos": 4.584,
   "pitch_hz": 176,
-  "peak": 0.701,
+  "peak": 0.682,
   "similarity": 0.943
  },
  "7568f3da": {
@@ -906,7 +906,7 @@
   "letters": 1,
   "mos": 4.352,
   "pitch_hz": 187,
-  "peak": 0.794,
+  "peak": 0.729,
   "similarity": 0.919
  },
  "75a74e08": {
@@ -920,7 +920,7 @@
   "letters": 1,
   "mos": 3.723,
   "pitch_hz": 254,
-  "peak": 0.319,
+  "peak": 0.359,
   "similarity": null
  },
  "783159b7": {
@@ -934,7 +934,7 @@
   "letters": 1,
   "mos": 4.081,
   "pitch_hz": 172,
-  "peak": 0.674,
+  "peak": 0.65,
   "similarity": 0.931
  },
  "78df3ed1": {
@@ -943,12 +943,12 @@
   "seconds": 5.03,
   "take": "d0-1",
   "takes": 5,
-  "heard": "Mm, my boots are full of her. She is sweating cold.",
+  "heard": "Mmm, my boots are full of her. She is sweating cold.",
   "wer": 0,
-  "letters": 0.973,
+  "letters": 0.96,
   "mos": 4.498,
   "pitch_hz": 112,
-  "peak": 0.805,
+  "peak": 0.755,
   "similarity": null
  },
  "799944ee": {
@@ -962,7 +962,7 @@
   "letters": 0.895,
   "mos": 4.421,
   "pitch_hz": 242,
-  "peak": 0.637,
+  "peak": 0.578,
   "similarity": 0.918
  },
  "7aa02ac9": {
@@ -976,7 +976,7 @@
   "letters": 1,
   "mos": 4.59,
   "pitch_hz": 323,
-  "peak": 0.439,
+  "peak": 0.508,
   "similarity": 0.888
  },
  "7cf6ffdc": {
@@ -990,7 +990,7 @@
   "letters": 1,
   "mos": 4.448,
   "pitch_hz": 188,
-  "peak": 0.599,
+  "peak": 0.578,
   "similarity": 0.864
  },
  "7d0e8e7c": {
@@ -1004,7 +1004,7 @@
   "letters": 1,
   "mos": 4.497,
   "pitch_hz": 110,
-  "peak": 0.549,
+  "peak": 0.633,
   "similarity": 0.919
  },
  "80b605ad": {
@@ -1013,12 +1013,12 @@
   "seconds": 4.38,
   "take": "d0-4",
   "takes": 5,
-  "heard": "She stopped at 9. I have been listening, ever since.",
+  "heard": "She stopped at nine. I have been listening, ever since.",
   "wer": 0,
-  "letters": 0.94,
+  "letters": 1,
   "mos": 4.5,
   "pitch_hz": 144,
-  "peak": 0.81,
+  "peak": 0.759,
   "similarity": null
  },
  "81d3cde9": {
@@ -1032,7 +1032,7 @@
   "letters": 1,
   "mos": 4.527,
   "pitch_hz": 310,
-  "peak": 0.438,
+  "peak": 0.588,
   "similarity": 0.894
  },
  "824499cd": {
@@ -1046,7 +1046,7 @@
   "letters": 1,
   "mos": 4.254,
   "pitch_hz": 104,
-  "peak": 0.501,
+  "peak": 0.603,
   "similarity": 0.885
  },
  "85c4fa85": {
@@ -1060,7 +1060,7 @@
   "letters": 1,
   "mos": 4.305,
   "pitch_hz": 191,
-  "peak": 0.37,
+  "peak": 0.436,
   "similarity": 0.903
  },
  "873f3216": {
@@ -1074,7 +1074,7 @@
   "letters": 1,
   "mos": 4.095,
   "pitch_hz": 149,
-  "peak": 0.657,
+  "peak": 0.64,
   "similarity": 0.905
  },
  "8930cb9c": {
@@ -1088,7 +1088,7 @@
   "letters": 1,
   "mos": 4.626,
   "pitch_hz": 188,
-  "peak": 0.418,
+  "peak": 0.494,
   "similarity": 0.922
  },
  "8a8eada5": {
@@ -1102,7 +1102,7 @@
   "letters": 1,
   "mos": 4.474,
   "pitch_hz": 188,
-  "peak": 0.69,
+  "peak": 0.65,
   "similarity": 0.888
  },
  "8ba4709b": {
@@ -1116,7 +1116,7 @@
   "letters": 1,
   "mos": 4.447,
   "pitch_hz": 186,
-  "peak": 0.716,
+  "peak": 0.627,
   "similarity": 0.908
  },
  "8f3721d6": {
@@ -1125,12 +1125,12 @@
   "seconds": 5.29,
   "take": "c0-0",
   "takes": 6,
-  "heard": "Someone small no tape they're hiding open your hand slowly",
+  "heard": "Someone small no tape. They're hiding open your hand slowly",
   "wer": 0,
   "letters": 1,
   "mos": 4.543,
   "pitch_hz": 175,
-  "peak": 0.523,
+  "peak": 0.621,
   "similarity": 0.921
  },
  "8fb53a64": {
@@ -1144,7 +1144,7 @@
   "letters": 1,
   "mos": 4.537,
   "pitch_hz": 195,
-  "peak": 0.448,
+  "peak": 0.515,
   "similarity": 0.925
  },
  "902b7b5e": {
@@ -1158,7 +1158,7 @@
   "letters": 0.947,
   "mos": 4.308,
   "pitch_hz": 190,
-  "peak": 0.431,
+  "peak": 0.495,
   "similarity": 0.88
  },
  "9095e35c": {
@@ -1167,12 +1167,12 @@
   "seconds": 2.36,
   "take": "d0-1",
   "takes": 6,
-  "heard": "That's ours. Is mama awake?",
+  "heard": "That's ours. Is Mama awake?",
   "wer": 0.167,
   "letters": 0.923,
   "mos": 4.268,
   "pitch_hz": 393,
-  "peak": 0.377,
+  "peak": 0.421,
   "similarity": 0.886
  },
  "92206bad": {
@@ -1181,12 +1181,12 @@
   "seconds": 3.58,
   "take": "d0-2",
   "takes": 5,
-  "heard": "I could not see your face. I thought you were them.",
+  "heard": "I could not see your face, I thought you were them.",
   "wer": 0,
   "letters": 1,
   "mos": 4.334,
   "pitch_hz": 167,
-  "peak": 0.535,
+  "peak": 0.636,
   "similarity": null
  },
  "92e445da": {
@@ -1200,7 +1200,7 @@
   "letters": 1,
   "mos": 4.281,
   "pitch_hz": 186,
-  "peak": 0.783,
+  "peak": 0.746,
   "similarity": 0.93
  },
  "940a0d45": {
@@ -1214,7 +1214,7 @@
   "letters": 1,
   "mos": 4.524,
   "pitch_hz": 184,
-  "peak": 0.592,
+  "peak": 0.706,
   "similarity": 0.901
  },
  "961a155e": {
@@ -1228,7 +1228,7 @@
   "letters": 0.948,
   "mos": 4.533,
   "pitch_hz": 204,
-  "peak": 0.603,
+  "peak": 0.628,
   "similarity": 0.932
  },
  "9b90db60": {
@@ -1242,7 +1242,7 @@
   "letters": 1,
   "mos": 4.199,
   "pitch_hz": 119,
-  "peak": 0.815,
+  "peak": 0.777,
   "similarity": 0.912
  },
  "9b9998fe": {
@@ -1256,7 +1256,7 @@
   "letters": 1,
   "mos": 4.593,
   "pitch_hz": 190,
-  "peak": 0.529,
+  "peak": 0.608,
   "similarity": 0.91
  },
  "9d075d9a": {
@@ -1270,7 +1270,7 @@
   "letters": 1,
   "mos": 4.395,
   "pitch_hz": 191,
-  "peak": 0.773,
+  "peak": 0.665,
   "similarity": 0.934
  },
  "9f383e7a": {
@@ -1284,7 +1284,7 @@
   "letters": 1,
   "mos": 4.157,
   "pitch_hz": 212,
-  "peak": 0.481,
+  "peak": 0.564,
   "similarity": 0.883
  },
  "a22b320c": {
@@ -1298,7 +1298,7 @@
   "letters": 0.987,
   "mos": 4.493,
   "pitch_hz": 185,
-  "peak": 0.726,
+  "peak": 0.635,
   "similarity": 0.919
  },
  "a269c23b": {
@@ -1312,7 +1312,7 @@
   "letters": 1,
   "mos": 4.432,
   "pitch_hz": 228,
-  "peak": 0.553,
+  "peak": 0.666,
   "similarity": 0.817
  },
  "a41e8fb8": {
@@ -1326,7 +1326,7 @@
   "letters": 1,
   "mos": 3.996,
   "pitch_hz": 124,
-  "peak": 0.813,
+  "peak": 0.627,
   "similarity": 0.847
  },
  "a6654ac0": {
@@ -1340,7 +1340,7 @@
   "letters": 1,
   "mos": 4.536,
   "pitch_hz": 187,
-  "peak": 0.642,
+  "peak": 0.546,
   "similarity": 0.903
  },
  "a6798cc0": {
@@ -1354,7 +1354,7 @@
   "letters": 1,
   "mos": 4.363,
   "pitch_hz": 183,
-  "peak": 0.518,
+  "peak": 0.498,
   "similarity": 0.917
  },
  "a94b57b7": {
@@ -1368,7 +1368,7 @@
   "letters": 1,
   "mos": 4.406,
   "pitch_hz": 103,
-  "peak": 0.579,
+  "peak": 0.676,
   "similarity": null
  },
  "aaf2dd68": {
@@ -1382,7 +1382,7 @@
   "letters": 1,
   "mos": 4.189,
   "pitch_hz": 120,
-  "peak": 0.56,
+  "peak": 0.54,
   "similarity": 0.863
  },
  "ac38259d": {
@@ -1396,7 +1396,7 @@
   "letters": 1,
   "mos": 4.281,
   "pitch_hz": 186,
-  "peak": 0.679,
+  "peak": 0.585,
   "similarity": 0.844
  },
  "ad1277e8": {
@@ -1410,7 +1410,7 @@
   "letters": 1,
   "mos": 4.459,
   "pitch_hz": 201,
-  "peak": 0.379,
+  "peak": 0.413,
   "similarity": 0.846
  },
  "b077085d": {
@@ -1424,7 +1424,7 @@
   "letters": 1,
   "mos": 4.374,
   "pitch_hz": 203,
-  "peak": 0.685,
+  "peak": 0.741,
   "similarity": null
  },
  "b12cfc64": {
@@ -1438,7 +1438,7 @@
   "letters": 0.838,
   "mos": 4.423,
   "pitch_hz": 107,
-  "peak": 0.404,
+  "peak": 0.451,
   "similarity": 0.931
  },
  "b24e2cfd": {
@@ -1452,7 +1452,7 @@
   "letters": 1,
   "mos": 4.382,
   "pitch_hz": 179,
-  "peak": 0.985,
+  "peak": 0.706,
   "similarity": 0.903
  },
  "b2555977": {
@@ -1466,7 +1466,7 @@
   "letters": 1,
   "mos": 4.374,
   "pitch_hz": 190,
-  "peak": 0.48,
+  "peak": 0.589,
   "similarity": 0.867
  },
  "bab734ab": {
@@ -1480,7 +1480,7 @@
   "letters": 1,
   "mos": 4.51,
   "pitch_hz": 313,
-  "peak": 0.393,
+  "peak": 0.446,
   "similarity": 0.928
  },
  "bc297c1c": {
@@ -1489,12 +1489,12 @@
   "seconds": 3.02,
   "take": "c0-2",
   "takes": 6,
-  "heard": "Alright, I think I can stand now.",
-  "wer": 0.25,
-  "letters": 0.98,
+  "heard": "All right, I think I can stand now.",
+  "wer": 0,
+  "letters": 1,
   "mos": 4.347,
   "pitch_hz": 99,
-  "peak": 0.572,
+  "peak": 0.59,
   "similarity": 0.921
  },
  "bd21b175": {
@@ -1503,12 +1503,12 @@
   "seconds": 3.63,
   "take": "c0-0",
   "takes": 6,
-  "heard": "Able, Ada, these are the ones we couldn't find.",
-  "wer": 0.1,
-  "letters": 0.971,
+  "heard": "Abel, Ada, these are the ones we couldn't find.",
+  "wer": 0,
+  "letters": 1,
   "mos": 4.508,
   "pitch_hz": 187,
-  "peak": 0.53,
+  "peak": 0.614,
   "similarity": 0.803
  },
  "bd49183a": {
@@ -1517,12 +1517,12 @@
   "seconds": 3.58,
   "take": "c1-0",
   "takes": 11,
-  "heard": "Sold every candle by ten. Didn't think to keep one.",
+  "heard": "Sold every candle by ten, didn't think to keep one.",
   "wer": 0,
   "letters": 1,
   "mos": 4.578,
   "pitch_hz": 202,
-  "peak": 0.484,
+  "peak": 0.47,
   "similarity": 0.891
  },
  "be91bf0c": {
@@ -1531,12 +1531,12 @@
   "seconds": 2.78,
   "take": "c0-1",
   "takes": 6,
-  "heard": "Bring her in then, come and meet the children.",
+  "heard": "Bring her in then. Come and meet the children.",
   "wer": 0,
   "letters": 1,
   "mos": 3.936,
   "pitch_hz": 113,
-  "peak": 0.567,
+  "peak": 0.551,
   "similarity": 0.895
  },
  "c019118f": {
@@ -1550,7 +1550,7 @@
   "letters": 0.988,
   "mos": 4.569,
   "pitch_hz": 194,
-  "peak": 0.566,
+  "peak": 0.549,
   "similarity": 0.93
  },
  "c0d0d0a8": {
@@ -1564,7 +1564,7 @@
   "letters": 0.944,
   "mos": 4.341,
   "pitch_hz": 204,
-  "peak": 0.643,
+  "peak": 0.598,
   "similarity": 0.91
  },
  "c2cba0bb": {
@@ -1578,7 +1578,7 @@
   "letters": 1,
   "mos": 4.537,
   "pitch_hz": 83,
-  "peak": 0.629,
+  "peak": 0.709,
   "similarity": null
  },
  "c38cf0fc": {
@@ -1592,7 +1592,7 @@
   "letters": 1,
   "mos": 4.301,
   "pitch_hz": 187,
-  "peak": 0.603,
+  "peak": 0.651,
   "similarity": 0.825
  },
  "c4e9dcf5": {
@@ -1606,7 +1606,7 @@
   "letters": 1,
   "mos": 4.492,
   "pitch_hz": 186,
-  "peak": 0.546,
+  "peak": 0.612,
   "similarity": 0.921
  },
  "c5844f4d": {
@@ -1620,7 +1620,7 @@
   "letters": 1,
   "mos": 4.461,
   "pitch_hz": 104,
-  "peak": 0.574,
+  "peak": 0.688,
   "similarity": 0.921
  },
  "c5e5bae3": {
@@ -1634,7 +1634,7 @@
   "letters": 1,
   "mos": 4.574,
   "pitch_hz": 194,
-  "peak": 0.557,
+  "peak": 0.614,
   "similarity": 0.89
  },
  "c702f7b4": {
@@ -1648,7 +1648,7 @@
   "letters": 1,
   "mos": 3.881,
   "pitch_hz": 174,
-  "peak": 0.651,
+  "peak": 0.708,
   "similarity": 0.858
  },
  "c7dc085d": {
@@ -1662,7 +1662,7 @@
   "letters": 1,
   "mos": 4.487,
   "pitch_hz": 191,
-  "peak": 0.535,
+  "peak": 0.604,
   "similarity": 0.895
  },
  "ca608cb7": {
@@ -1676,7 +1676,7 @@
   "letters": 1,
   "mos": 3.898,
   "pitch_hz": 99,
-  "peak": 0.642,
+  "peak": 0.635,
   "similarity": 0.862
  },
  "cf3325e6": {
@@ -1690,7 +1690,7 @@
   "letters": 1,
   "mos": 4.37,
   "pitch_hz": 116,
-  "peak": 0.652,
+  "peak": 0.717,
   "similarity": 0.936
  },
  "cff06489": {
@@ -1704,7 +1704,7 @@
   "letters": 0.892,
   "mos": 4.359,
   "pitch_hz": 86,
-  "peak": 0.582,
+  "peak": 0.669,
   "similarity": 0.904
  },
  "d109b9ac": {
@@ -1718,7 +1718,7 @@
   "letters": 0.93,
   "mos": 4.445,
   "pitch_hz": 186,
-  "peak": 0.455,
+  "peak": 0.521,
   "similarity": 0.925
  },
  "d1766b21": {
@@ -1732,7 +1732,7 @@
   "letters": 1,
   "mos": 4.198,
   "pitch_hz": 113,
-  "peak": 0.614,
+  "peak": 0.728,
   "similarity": null
  },
  "d572050b": {
@@ -1746,7 +1746,7 @@
   "letters": 1,
   "mos": 3.82,
   "pitch_hz": 380,
-  "peak": 0.431,
+  "peak": 0.499,
   "similarity": 0.874
  },
  "d9d8b27e": {
@@ -1760,7 +1760,7 @@
   "letters": 1,
   "mos": 4.456,
   "pitch_hz": 98,
-  "peak": 0.399,
+  "peak": 0.44,
   "similarity": null
  },
  "dbc8f35a": {
@@ -1769,12 +1769,12 @@
   "seconds": 4.87,
   "take": "d0-2",
   "takes": 5,
-  "heard": "My washing, I left it out. Would you look at that?",
+  "heard": "My washing. I left it out. Would you look at that?",
   "wer": 0,
   "letters": 1,
   "mos": 4.332,
   "pitch_hz": 153,
-  "peak": 0.584,
+  "peak": 0.565,
   "similarity": null
  },
  "dcc5f45f": {
@@ -1788,7 +1788,7 @@
   "letters": 0.989,
   "mos": 4.563,
   "pitch_hz": 182,
-  "peak": 0.551,
+  "peak": 0.649,
   "similarity": 0.906
  },
  "df1d5e15": {
@@ -1802,7 +1802,7 @@
   "letters": 1,
   "mos": 4.453,
   "pitch_hz": 407,
-  "peak": 0.593,
+  "peak": 0.478,
   "similarity": 0.804
  },
  "df3786e4": {
@@ -1816,7 +1816,7 @@
   "letters": 1,
   "mos": 3.975,
   "pitch_hz": 133,
-  "peak": 0.798,
+  "peak": 0.728,
   "similarity": 0.918
  },
  "e23d2a36": {
@@ -1830,7 +1830,7 @@
   "letters": 1,
   "mos": 4.361,
   "pitch_hz": 193,
-  "peak": 0.432,
+  "peak": 0.636,
   "similarity": 0.9
  },
  "e3b14945": {
@@ -1839,12 +1839,12 @@
   "seconds": 1.72,
   "take": "c0-1",
   "takes": 6,
-  "heard": "Here, my last one!",
+  "heard": "Here, my last one.",
   "wer": 0,
   "letters": 1,
   "mos": 4.129,
   "pitch_hz": 366,
-  "peak": 0.722,
+  "peak": 0.552,
   "similarity": 0.836
  },
  "e6328629": {
@@ -1858,7 +1858,7 @@
   "letters": 1,
   "mos": 3.71,
   "pitch_hz": 314,
-  "peak": 0.738,
+  "peak": 0.561,
   "similarity": 0.851
  },
  "e9627369": {
@@ -1867,12 +1867,12 @@
   "seconds": 2.81,
   "take": "c0-1",
   "takes": 6,
-  "heard": "I was reading their names. I couldn't see them.",
+  "heard": "I was reading their names, I couldn't see them.",
   "wer": 0,
   "letters": 1,
   "mos": 4.407,
   "pitch_hz": 237,
-  "peak": 0.291,
+  "peak": 0.335,
   "similarity": 0.855
  },
  "e9e9a676": {
@@ -1886,7 +1886,7 @@
   "letters": 1,
   "mos": 4.533,
   "pitch_hz": 193,
-  "peak": 0.498,
+  "peak": 0.582,
   "similarity": 0.923
  },
  "eadc48c1": {
@@ -1900,7 +1900,7 @@
   "letters": 1,
   "mos": 4.459,
   "pitch_hz": 312,
-  "peak": 0.621,
+  "peak": 0.597,
   "similarity": 0.897
  },
  "eb2ad6ea": {
@@ -1914,7 +1914,7 @@
   "letters": 1,
   "mos": 4.489,
   "pitch_hz": 126,
-  "peak": 0.792,
+  "peak": 0.747,
   "similarity": 0.949
  },
  "ebba31ff": {
@@ -1928,7 +1928,7 @@
   "letters": 1,
   "mos": 4.575,
   "pitch_hz": 192,
-  "peak": 0.683,
+  "peak": 0.577,
   "similarity": 0.879
  },
  "ee2a4185": {
@@ -1942,7 +1942,7 @@
   "letters": 1,
   "mos": 4.294,
   "pitch_hz": 214,
-  "peak": 0.508,
+  "peak": 0.512,
   "similarity": 0.921
  },
  "f10b0b73": {
@@ -1956,7 +1956,7 @@
   "letters": 1,
   "mos": 4.461,
   "pitch_hz": 182,
-  "peak": 0.796,
+  "peak": 0.712,
   "similarity": 0.931
  },
  "f2783d2c": {
@@ -1965,12 +1965,12 @@
   "seconds": 2.93,
   "take": "c0-2",
   "takes": 6,
-  "heard": "Off you go then, I've got a lamp now.",
+  "heard": "Off you go, then. I've got a lamp now.",
   "wer": 0,
   "letters": 1,
   "mos": 3.889,
   "pitch_hz": 126,
-  "peak": 0.547,
+  "peak": 0.525,
   "similarity": 0.904
  },
  "f2c1a197": {
@@ -1979,12 +1979,12 @@
   "seconds": 5.41,
   "take": "d0-4",
   "takes": 5,
-  "heard": "six hours in the dark You get to hate a lamp",
+  "heard": "Six hours in the dark you get to hate a lamp",
   "wer": 0,
   "letters": 1,
   "mos": 4.526,
   "pitch_hz": 81,
-  "peak": 0.791,
+  "peak": 0.751,
   "similarity": null
  },
  "f40da175": {
@@ -1998,7 +1998,7 @@
   "letters": 1,
   "mos": 4.272,
   "pitch_hz": 189,
-  "peak": 0.472,
+  "peak": 0.536,
   "similarity": 0.907
  },
  "f42b4560": {
@@ -2012,7 +2012,7 @@
   "letters": 1,
   "mos": 4.438,
   "pitch_hz": 209,
-  "peak": 0.585,
+  "peak": 0.576,
   "similarity": 0.905
  },
  "f4f05483": {
@@ -2026,7 +2026,7 @@
   "letters": 1,
   "mos": 4.436,
   "pitch_hz": 180,
-  "peak": 0.455,
+  "peak": 0.526,
   "similarity": 0.891
  },
  "f6696cb5": {
@@ -2040,7 +2040,7 @@
   "letters": 1,
   "mos": 4.377,
   "pitch_hz": 193,
-  "peak": 0.481,
+  "peak": 0.562,
   "similarity": 0.939
  },
  "f75123f5": {
@@ -2054,7 +2054,7 @@
   "letters": 1,
   "mos": 4.097,
   "pitch_hz": 395,
-  "peak": 0.592,
+  "peak": 0.534,
   "similarity": 0.839
  },
  "f808b1fd": {
@@ -2068,7 +2068,7 @@
   "letters": 1,
   "mos": 4.461,
   "pitch_hz": 211,
-  "peak": 0.781,
+  "peak": 0.737,
   "similarity": 0.916
  },
  "fa38a06a": {
@@ -2082,7 +2082,7 @@
   "letters": 1,
   "mos": 4.531,
   "pitch_hz": 180,
-  "peak": 0.599,
+  "peak": 0.656,
   "similarity": 0.934
  },
  "fc5c670b": {
@@ -2096,7 +2096,7 @@
   "letters": 1,
   "mos": 4.546,
   "pitch_hz": 183,
-  "peak": 0.771,
+  "peak": 0.672,
   "similarity": 0.913
  },
  "fde3c0a0": {
@@ -2110,7 +2110,7 @@
   "letters": 1,
   "mos": 4.613,
   "pitch_hz": 170,
-  "peak": 0.46,
+  "peak": 0.537,
   "similarity": 0.921
  }
 }

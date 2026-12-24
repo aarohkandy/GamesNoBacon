@@ -227,16 +227,19 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     lens.render(scene, camera, holding ? overlay : null, hands, dt)
     timer.end()
   }
+  function place(pose) {
+    camera.position.set(pose.x, pose.y, pose.z)
+    camera.rotation.set(pose.pitch || 0, pose.yaw || 0, pose.roll || 0, 'YXZ')
+    if (camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix() }
+    camera.updateMatrixWorld()
+  }
   // Campaign and practice: no match. pose = {x,y,z,yaw,pitch,roll}; y is eye height. light = LightState.
   function walk(pose, dt, light) {
     state.time += dt
     state.viewId = -1
     renderer.info.reset()
     squad.visible = false
-    camera.position.set(pose.x, pose.y, pose.z)
-    camera.rotation.set(pose.pitch || 0, pose.yaw || 0, pose.roll || 0, 'YXZ')
-    if (camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix() }
-    camera.updateMatrixWorld()
+    place(pose)
     scenery.update(state.time, camera, reduced)
     const effectsQuality = reduced ? 'low' : currentQuality
     vapor(state.time, camera, effectsQuality)
@@ -276,9 +279,14 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   // A set that comes on in the middle of the night (the great lamp, the ferry's deck), made ready behind a black
   // screen without ever holding the page: the driver builds its shaders side by side, then a few objects a frame
   // go up with their textures and shadows. Nothing else may draw the scene until the promise is kept.
-  // all: what is hidden too, but for hidden lamps. told(0..1): how far it is.
+  // all: what is hidden too, but for hidden lamps, in the bigger bites a loading bar can take. told(0..1): how
+  // far it is. A slow machine needs its time for every draw however little is in it, so a bite is never tiny.
   async function settle(pose, { all = false, told = _part => {} } = {}) {
     const dark = o => { let lit = false; o.traverse(c => { lit ||= !!/** @type {any} */ (c).isLight }); return !lit }
+    // A place builds what is its own when it is first asked to move.
+    place(pose)
+    scenery.update(state.time, camera, reduced)
+    vapor(state.time, camera, reduced ? 'low' : currentQuality)
     const roots = scene.children.filter(o => o.visible || all && dark(o)), parts = [], unhide = [], uncull = []
     for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).isMesh || /** @type {any} */ (o).isPoints || /** @type {any} */ (o).isLine || /** @type {any} */ (o).isSprite) parts.push(o) })
     const masks = parts.map(o => o.layers.mask), target = lens.double()
@@ -287,9 +295,6 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).shadow && o.castShadow) casters.push(/** @type {any} */ (o)) })
     const shadows = () => { for (const o of casters) o.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true }
     const draw = work => { renderer.setRenderTarget(target); try { return work() } finally { renderer.setRenderTarget(null) } }
-    camera.position.set(pose.x, pose.y, pose.z)
-    camera.rotation.set(pose.pitch || 0, pose.yaw || 0, 0, 'YXZ')
-    camera.updateMatrixWorld()
     // Lights come from the scene as it stands; the materials only from what is on show, not the hidden street.
     const shown = /** @type {any} */ ({ traverse: f => roots.forEach(o => o.traverse(f)), traverseVisible() {} })
     try {
@@ -299,7 +304,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
         if (!o.visible && dark(o)) { o.visible = true; unhide.push(o) }
       })
       for (const o of parts) o.layers.mask = 0
-      for (let i = 0, step = 4; i < parts.length;) {
+      const [least, long] = all ? [24, 90] : [8, 24]
+      for (let i = 0, step = least; i < parts.length;) {
         const batch = parts.slice(i, i + step), t = performance.now()
         batch.forEach((o, k) => { o.layers.mask = masks[i + k] })
         shadows()
@@ -307,7 +313,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
         for (const o of batch) o.layers.mask = 0
         i += batch.length
         const ms = performance.now() - t
-        step = ms > 14 ? Math.max(1, step >> 1) : ms < 6 ? Math.min(64, step * 2) : step
+        step = ms > long ? Math.max(least, step >> 1) : ms < long / 2 ? Math.min(256, step * 2) : step
         told(i / parts.length)
         await new Promise(resolve => requestAnimationFrame(resolve))
       }

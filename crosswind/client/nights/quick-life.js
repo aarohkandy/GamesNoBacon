@@ -304,9 +304,12 @@ export function dayLife({ boxes = [], ground = () => 0 }) {
               diffuseColor.rgb *= .8 + .3 * qNoise(P.xz * 30.);
             } else if (k < -1.5 && k > -2.5) {
               // Net: tarred diamonds, dark where the mesh is open.
-              vec2 d = vec2(P.x + P.z, P.y) * 8.;
+              // Soft: on a heap the diamonds only shade the cord, they do not stripe it.
+              vec2 d = vec2(P.x + P.z, P.y + P.x * .5) * 14.;
               float line = min(abs(fract(d.x + d.y) - .5), abs(fract(d.x - d.y) - .5));
-              diffuseColor.rgb *= mix(.28, 1.05, 1. - smoothstep(.05, .2, line));
+              float cord = mix(.62, 1.05, 1. - smoothstep(.08, .3, line));
+              diffuseColor.rgb *= cord * (.75 + .4 * qFbm(P.xz * 9.));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .27, .17), .35);
             } else if (k < -2.5) {
               // Canvas lying in folds: big soft creases and dirt.
               float f = sin((P.x * 5. + P.z * 4.) * 3. + qNoise(P.xz * 3.) * 5.);

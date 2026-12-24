@@ -18,7 +18,7 @@ const smooth = x => x * x * (3 - 2 * x)
 // the game has stood him and turned him. at: what it looks at, the night's landmark.
 export const OPENINGS = {
   Monday: { from: [4.6, 4.6, 33], to: [3.9, 4.4, 31.2], at: [-.6, 11, -36], fov: 44 },
-  Tuesday: { from: [8, 2.4, -22], to: [6.4, 2.3, -23.5], at: [-6, 9, -37], fov: 58 },
+  Tuesday: { from: [5.8, 3, -19.6], to: [5.7, 2.9, -22], at: [-6, 9, -37], fov: 58, back: .8, above: .5 },
   Wednesday: { from: [3.4, 2.2, 21], to: [2.6, 2.1, 18.4], at: [-.5, 15, -14], fov: 56 },
   Thursday: { from: [2, 7.5, -36], to: [1.2, 7, -34.5], at: [-18, 20, 20], fov: 58 },
   Friday: { from: [-2.4, 1.3, 14.5], to: [-1.6, 1.45, 16], at: [.6, 17, -4], fov: 66 },
@@ -54,7 +54,7 @@ export function flight(shot, eye, k, [length, drift], out) {
     const s = (k - drift) / (length - drift)
     r = s + s * s - s * s * s
     const carry = (length - drift) / drift / 3
-    const back = 2.6, above = .8
+    const back = shot.back ?? 2.6, above = shot.above ?? .8   // less where a wall stands behind him
     const p1 = [shot.to[0] + dx * carry, shot.to[1] + dy * carry, shot.to[2] + dz * carry]
     const p2 = [eye.position.x + Math.sin(eye.yaw) * back, eye.position.y + above, eye.position.z + Math.cos(eye.yaw) * back]
     const a = (1 - r) ** 3, b = 3 * (1 - r) ** 2 * r, c = 3 * (1 - r) * r * r, d = r ** 3
@@ -97,10 +97,10 @@ export const tramAt = t => lerp(-17.5, 12.6, smooth(clamp((t - 3) / 21, 0, 1)))
 // walk: [to x, to z, from second, seconds]. wave: the second a hand goes up. home: eyes on the road.
 export const CAST = {
   won: [
-    { side: 'a', at: [-.9, 19.9], yaw: 0, walk: [-4.9, 20.4, 16, 3.4], wave: 20.2 },
-    { side: 'a', at: [1.1, 20.3], yaw: 0, walk: [4.6, 20.6, 17, 3], wave: 22 },
+    { side: 'a', at: [-.9, 21.7], yaw: 0, walk: [-5.2, 21.8, 16, 3.4], wave: 20.2 },
+    { side: 'a', at: [1.1, 21.6], yaw: 0, walk: [4.8, 21.4, 17, 3], wave: 22 },
     { side: 'a', at: [-5.9, 12.2], yaw: -1.9, wave: 10.5 },
-    { side: 'a', at: [6.1, 17.6], yaw: 1.2, wave: 17.6 },
+    { side: 'a', at: [6.9, 19.7], yaw: 1.2, wave: 17.6 },
     { side: 'a', at: [-6, -2.4], yaw: -1.5, wave: 8.2 },
     { side: 'a', at: [5.9, 4.6], yaw: 1.75 },
     { side: 'a', at: [6.3, 25.4], yaw: .35 },
@@ -109,10 +109,10 @@ export const CAST = {
     { side: 'a', at: [1.25, 4.4], yaw: 1.57, ride: true, lift: .42 }
   ],
   lost: [
-    { side: 'a', at: [-2.6, 20.4], yaw: Math.PI, crouch: true },
-    { side: 'a', at: [.7, 20.6], yaw: 2.6, walk: [2.9, 27.5, 8.4, 6], home: true },
-    { side: 'a', at: [-4.6, 21], yaw: -2.2, crouch: true },
-    { side: 'a', at: [-5.6, 9], yaw: 3.14, walk: [-5.8, 22, 2, 16], home: true },
+    { side: 'a', at: [-1.2, 21.7], yaw: Math.PI, crouch: true },
+    { side: 'a', at: [.7, 21], yaw: 2.6, walk: [.9, 19, 8.4, 6], home: true },
+    { side: 'a', at: [-5.6, 21.6], yaw: -2.2, crouch: true },
+    { side: 'a', at: [-5.6, 9.4], yaw: 3.14, walk: [-5.4, 16.4, 2, 16], home: true },
     { side: 'b', at: [7.95, -.15], yaw: -1.57, work: true },
     { side: 'b', at: [6.6, 2.3], yaw: .6 },
     { side: 'a', at: [-7.4, 15.4], yaw: -1.57, home: true }
@@ -120,7 +120,7 @@ export const CAST = {
 }
 
 const run = {
-  opening: null, morning: null, seen: null, camera: null, eyeFov: 70,
+  opening: null, morning: null, seen: null, camera: null, eyeFov: 70, staged: false,
   /** @type {(value: boolean) => void} */ hold: () => {},
   /** @type {(name: string, data: object) => void} */ cue: () => {}
 }
@@ -332,7 +332,8 @@ export const story = {
   },
   /** After Sunday, before the last page. Calls done() at once when there is no morning to show. */
   morning(save, done) {
-    if (mapId !== 'storm' || save.morning || run.morning) return done()
+    // Without a renderer that asks for it there is nobody to show it, and the page must still come.
+    if (mapId !== 'storm' || save.morning || run.morning || !run.staged) return done()
     const week = storage()
     storeSave(week, { ...loadSave(week), morning: true })
     const won = verdict(save) !== 'lost'
@@ -345,6 +346,7 @@ export const story = {
   /** A made-up moment of a match for the renderer to draw, while the title would otherwise be up. */
   stage(dt) {
     run.seen = null
+    run.staged = true
     close()
     const m = run.morning
     if (!m) return null

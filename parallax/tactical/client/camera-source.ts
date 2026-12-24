@@ -124,7 +124,8 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   const camera: InstanceType<typeof LocalCamera> = new LocalCamera(video, frame => {
     failures = 0
     const now = performance.now()
-    if (lastFrame) stats.fps += (1000 / Math.max(1, now - lastFrame) - stats.fps) * .1
+    // the first interval is the first estimate: an average rising from nothing calls every camera slow at first
+    if (lastFrame) stats.fps += (1000 / Math.max(1, now - lastFrame) - stats.fps) * (stats.fps ? .1 : 1)
     lastFrame = now
     stats.ageMs += (now - frame.capturedAt - stats.ageMs) * .1
     captured = frame.capturedAt

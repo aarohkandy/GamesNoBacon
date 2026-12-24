@@ -39,7 +39,7 @@ if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lig
 				float passed = ( spotLight.distance - lightDistance ) / ${FRONT_SPEED.toFixed(1)};
 				// warm white at the front, amber in what has been lit a while
 				light.color *= burstShell( lightDistance, spotLight.distance, - spotLight.decay )
-					* mix( vec3( 1.0 ), vec3( 1.0, 0.52, 0.2 ), smoothstep( 0.08, 0.4, passed ) );
+					* mix( vec3( 1.0 ), vec3( 1.0, 0.52, 0.2 ), smoothstep( 0.06, 0.35, passed ) );
 			} else ${SPOT}`)
 
 export const ember = {
@@ -74,7 +74,7 @@ export const shoulder = (k, knee, room) => `
   #ifndef BURST_SHOULDER
   #define BURST_SHOULDER
   {
-    float kneeAt = ${knee} * 1.5 + .2, roomAt = ${room} * 1.2 + .1;
+    float kneeAt = ${knee} * 1.4 + .16, roomAt = ${room} * 1.0 + .08;
     float hot = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
     float over = max(hot - kneeAt, 0.);
     gl_FragColor.rgb *= mix(1., (min(hot, kneeAt) + over / (1. + over / roomAt)) / max(hot, 1e-4), clamp((${k}) * 5., 0., 1.));
@@ -105,15 +105,15 @@ export function retroShader(shader, maskGLSL = '1.0') {
 // what it leaves on every wall around (burstLight: no shadow, no cone).
 const KINDS = {
   spark: { life: .45, peak: 34, angle: .45, reach: 12, after: .05 },
-  lance: { life: 1.3, peak: 190, angle: .13, reach: 46, after: .08 },
-  full: { life: 1.35, peak: 120, angle: .92, reach: 42, after: .7 },
-  big: { life: 1.35, peak: 100, angle: 1.25, reach: 34, after: 1.6 },
+  lance: { life: 1.3, peak: 150, angle: .13, reach: 46, after: .08 },
+  full: { life: 1.35, peak: 110, angle: .92, reach: 32, after: .3 },
+  big: { life: 1.35, peak: 85, angle: 1.25, reach: 30, after: 1.1 },
   other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.2, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
-const RAMP = [[0, 1, .84, .64], [.35, 1, .74, .46], [.7, 1, .5, .2], [1, .75, .22, .05]]
+const RAMP = [[0, 1, .76, .5], [.35, 1, .66, .36], [.7, 1, .5, .2], [1, .75, .22, .05]]
 
 function ramp(color, t) {
   let i = 1
@@ -162,18 +162,20 @@ function createCookie() {
       g.fillStyle = heel
       g.fillRect(0, c, N, c)
       g.filter = 'blur(2px)'
-      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .4 : .55})`
+      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .55 : .68})`
+      // the fan stands on the hand, low in the beam, so the shadows cross the ground and the walls, not the sky
+      const root = N * .84
       for (const hand of hands) for (const [deg, size] of WEDGES) {
         // curled: every finger lies across the middle. open: they stand well apart.
         const a = (90 + (deg - 90) * (.2 + .8 * open) * (hands.length > 1 ? .8 : 1)) * Math.PI / 180
-        const x = c + (hands.length > 1 ? hand * N * .09 : 0)
+        const x = c + (hands.length > 1 ? hand * N * .12 : 0)
         const ux = Math.cos(a) * (hand > 0 ? 1 : -1), uy = -Math.sin(a)
-        const from = N * (.015 + .1 * open), to = N * .6, near = N * (.085 - .045 * open) * size, far = N * .068 * size
+        const from = N * (.015 + .08 * open), to = N, near = N * (.075 - .05 * open) * size, far = N * .085 * size
         g.beginPath()
-        g.moveTo(x + ux * from - uy * near, c + uy * from + ux * near)
-        g.lineTo(x + ux * to - uy * far, c + uy * to + ux * far)
-        g.lineTo(x + ux * to + uy * far, c + uy * to - ux * far)
-        g.lineTo(x + ux * from + uy * near, c + uy * from - ux * near)
+        g.moveTo(x + ux * from - uy * near, root + uy * from + ux * near)
+        g.lineTo(x + ux * to - uy * far, root + uy * to + ux * far)
+        g.lineTo(x + ux * to + uy * far, root + uy * to - ux * far)
+        g.lineTo(x + ux * from + uy * near, root + uy * from - ux * near)
         g.fill()
       }
     }

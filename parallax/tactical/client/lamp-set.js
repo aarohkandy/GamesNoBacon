@@ -281,16 +281,19 @@ export function createEnding(stage, { save, say }) {
   const ship = harbour.ship, houses = harbour.houses
   const earned = Math.max(1, earnedWindows(save.windows))
 
-  // Everyone you gave light to has come down to meet the boat: in twos and threes behind you, each with their lamp,
-  // watching you, then the great lamp, then her. [name, x, z, how the lamp is held, what the body does meanwhile]
-  /** @type {[string, number, number, string, string][]} */
-  const waiting = [['Pia', -1.45, 12.2, 'cup', 'idle_look_1'], ['Aurel', 1.15, 11.9, 'high', 'idle_weight'], ['Sena', -2.1, 12.4, 'low', 'idle_1'],
-    ['Toma', 1.9, 12.3, 'low', 'idle_look_2'], ['Neri', .05, 14.1, 'high', 'idle_breathe'], ['Marek', -2.7, 15.2, 'high', 'idle_3'],
-    ['Lio', .75, 14.4, 'low', 'idle_2'], ...(save.osei === 'give' ? [/** @type {[string, number, number, string, string]} */ (['Osei', -2, 15.45, 'low', 'idle_weight'])] : [])]
-  // Who turns toward whom: each stands half to their neighbour, as people waiting do (+ = toward -x).
-  const turned = { Pia: .5, Sena: -.55, Aurel: -.45, Toma: .6, Neri: -.5, Lio: .5, Marek: -.4, Osei: .45 }
-  // Five real lamps among them; two throw shadows.
-  const lanterns = waiting.slice(0, 5).map((_, i) => {
+  // Only the people you helped tonight have come down to meet the boat (save.kept): each with their lamp, watching
+  // you, then the great lamp, then her. [name, how the lamp is held, what the body does meanwhile]
+  /** @type {[string, string, string][]} */
+  const everyone = [['Pia', 'cup', 'idle_look_1'], ['Aurel', 'high', 'idle_weight'], ['Sena', 'low', 'idle_1'], ['Toma', 'low', 'idle_look_2'],
+    ['Neri', 'high', 'idle_breathe'], ['Marek', 'high', 'idle_3'], ['Lio', 'low', 'idle_2'], ['Osei', 'low', 'idle_weight']]
+  const waiting = everyone.filter(([name]) => save.kept?.[name.toLowerCase()])
+  // Where they stand, filled in this order, so a few still make a group: two in front, one behind between them, then
+  // beside them. [x, z, turn toward a neighbour (+ = toward -x), which spot that neighbour has]
+  const SPOTS = [[-1.45, 12.2, .5, 3], [1.15, 11.9, -.45, 4], [.05, 14.1, -.5, 6], [-2.1, 12.4, -.55, 0], [1.9, 12.3, .6, 1],
+    [-2.7, 15.2, -.4, 7], [.75, 14.4, .5, 2], [-2, 15.45, .45, 5]]
+  // Five real lamps among them, there whether or not anyone is (how many lights is part of every shader); one of
+  // them throws shadows. A lamp nobody holds stays dark.
+  const lanterns = Array.from({ length: 5 }, (_, i) => {
     const light = new THREE.PointLight(0xff9440, 0, 8, 1.6)
     light.castShadow = i === 1
     light.shadow.mapSize.set(512, 512)
@@ -299,18 +302,29 @@ export function createEnding(stage, { save, say }) {
     return light
   })
   set.add(...lanterns)
-  const crowd = waiting.map(([name, x, z, pose, clip], i) => {
-    const person = createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + turned[name], pose, glow: lanterns[i] })
+  const crowd = waiting.map(([name, pose, clip], i) => {
+    const [x, z, turn, mate] = SPOTS[i]
+    // Half to their neighbour, as people waiting do; alone, nearly square to you.
+    const face = Math.atan2(LAMP.x - x, LAMP.z - z) + (mate < waiting.length ? turn : turn * .2)
+    const person = createPerson(set, PEOPLE[name], { x, z, face, pose, glow: lanterns[i] })
     person.body.person?.play(clip, { fade: 0 })
     if (lanterns[i]) lanterns[i].intensity *= .6
     return person
   })
-  // What their eyes are on. While you walk up, not all of them stare at you: some are with their neighbour.
+  // Nobody came: the pier still has one lamp burning on its stones, between you and the dark town.
+  if (!waiting.length) {
+    const alone = makeLantern()
+    alone.scale.setScalar(1.4)
+    alone.position.set(.3, .46, 11.7)
+    set.add(alone)
+    Object.assign(lanterns[1], { intensity: 4.5, distance: 9 })
+    lanterns[1].position.set(.3, .2, 11.7)
+  }
+  // What their eyes are on. While you walk up, not all of them stare at you: the later ones are with their neighbour.
   const watched = new THREE.Vector3()
-  const mates = { Sena: 'Pia', Toma: 'Aurel', Lio: 'Neri', Osei: 'Marek' }
-  const gaze = waiting.map(([name]) => {
-    const mate = waiting.find(other => other[0] === mates[name])
-    return mate ? new THREE.Vector3(mate[1], 1.5, Z + mate[2]) : null
+  const gaze = waiting.map((_, i) => {
+    const mate = SPOTS[i][3]
+    return i > 1 && mate < i ? new THREE.Vector3(SPOTS[mate][0], 1.5, Z + SPOTS[mate][1]) : null
   })
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
   let deck = null, reunion = null, cast = null, gone = false
@@ -531,8 +545,8 @@ export function createEnding(stage, { save, say }) {
       else mix(CLOSE, WIDE, ease((since - 15.4) / 5.5))
       pose.z += Z
       pose.y += Math.sin(since * 1.1) * .008
-      // Your hands lie flat and low, barely in the picture: nothing stands between you and her face.
-      shown = onRail(light)
+      // Your work is done: your hands are down, out of the picture, and nothing stands between you and her face.
+      shown = lowered(light)
     } else {
       pose.x = 0
       pose.y = 1.55
@@ -573,10 +587,10 @@ export function createEnding(stage, { save, say }) {
     ask(light)
     return { pose, light: shown, dim, done, phase, choice }
   }
-  // Your own hands, unlit for the first time, lying open on the rail.
-  function onRail(light) {
-    const rest = hand => ({ ...hand, present: true, lie: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: undefined })
-    return { ...light, left: rest(light.left), right: rest(light.right), lean: 0 }
+  // Unlit and lowered: a palm asked to sit far under the screen (models.js puts it where `at` says).
+  function lowered(light) {
+    const rest = (hand, x) => ({ ...hand, present: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: { x, y: 3, size: .1 } })
+    return { ...light, left: rest(light.left, .2), right: rest(light.right, .8), lean: 0 }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.
   function quiet(light, rest) {
@@ -586,6 +600,8 @@ export function createEnding(stage, { save, say }) {
 
   return {
     update,
+    /** Who is on the pier tonight. */
+    who: waiting.map(([name]) => name),
     get phase() { return phase },
     get choice() { return choice },
     dispose() {

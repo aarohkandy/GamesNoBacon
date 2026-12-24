@@ -10,7 +10,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 const MARA = V(-.36, 0, .02), SIL = V(.46, 0, -.5), MARA_YAW = .55, SIL_YAW = -.72;
 const BOTH = {pos:V(.1, 1.52, 2.12), look:V(.04, 1.36, -.24), fov:23};
 const HERS = {pos:V(-.02, 1.52, 2.0), look:V(-.08, 1.4, -.18), fov:20};
-const CLOSE = {pos:V(-.1, 1.53, 1.8), look:V(-.14, 1.43, -.12), fov:18};
+const CLOSE = {pos:V(-.04, 1.53, 1.82), look:V(-.06, 1.43, -.12), fov:19.5};
 
 /** The two of them on the line: what each does with their eyes and face for whoever has it. */
 function faces(ctx, set, hand) {
@@ -111,7 +111,10 @@ export default {
     const hand = createTeoHand(ctx, .08);
     let stage = null;
     try {
+      hand.show(false);
+      await hand.ready;
       const set = await ctx.direct('deck', ['mara', 'sil']);
+      hand.show(true);
       stage = faces(ctx, set, hand);
       const key = createTalk(ctx);
       const call = createCall(ctx, key, hand, {on:stage.on});

@@ -47,13 +47,13 @@ const aborted = () => new DOMException('The piece was stopped', 'AbortError');
 
 const CSS = `
 .night .night-ring.place-ring{width:44px;height:44px;margin:-22px 0 0 -22px;border-color:#f3e7cc00;background:none;box-shadow:none;transition:border-color .35s,opacity .35s}
-.place-ring::after{inset:19px;box-shadow:0 0 10px 3px #ffd59a66;animation:place-glint 2.6s ease-in-out infinite}
+.place-ring::after{inset:18px;box-shadow:0 0 12px 5px #ffd59a80;animation:place-glint 2.6s ease-in-out infinite}
 .night .place-ring.gazed,.night .place-ring:is(:hover,:focus-visible){border-color:#f3e7cc88}
 .place-ring span{position:absolute;left:50%;top:48px;translate:-50% 0;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none;
   font:420 calc(clamp(14px,1.1vw,19px) * var(--type-scale))/1.3 var(--serif);color:#f3ead4;text-shadow:0 1px 3px #000,0 0 12px #000,0 0 22px #000}
 .place-ring:is(.gazed,:hover,:focus-visible) span{opacity:1}
 @keyframes place-glint{50%{opacity:.35}}
-.night .night-tip.place-question{top:calc(var(--bar) + 4vh);font-size:calc(clamp(18px,1.5vw,28px) * var(--type-scale));font-style:italic}
+.night .night-tip.place-question{top:calc(var(--bar) + 4vh);width:max-content;max-width:90vw;padding:2px 60px 30px;background:radial-gradient(closest-side,#030507d9 45%,#03050700);font-size:calc(clamp(18px,1.5vw,28px) * var(--type-scale));font-style:italic}
 .place-hint{position:absolute;left:50%;translate:-50% 0;top:calc(var(--bar) + 4vh + 2.3em);margin:0;white-space:nowrap;pointer-events:none;
   font:400 clamp(12px,.9vw,16px)/1.4 var(--serif);letter-spacing:.05em;color:#cfc8b6;text-shadow:0 1px 3px #000,0 0 12px #000;animation:fade-in .6s 1s both}
 .night .place-ask,.night .place-out{position:absolute;min-height:44px;padding:8px 20px;font:420 calc(clamp(15px,1.15vw,21px) * var(--type-scale))/1.35 var(--serif);color:#f6efdf;

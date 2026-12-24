@@ -11,15 +11,15 @@ export const mood = {
   word: 'stilled', map: 'cape',
   lamps: [[-30.4, 3.2, -1.6, 2.4, 11, FROST]],
   key: { at: [-33.4, 3.1, -3], colour: 0x7fd8c0, power: 70, woken: 0xffc48c },
-  dim: .35, litDim: .9,
+  dim: .35, litDim: .5,
   sky: { zenith: 0x030607, horizon: 0x0d1614, glow: 0x6e2408, glowDir: [0, .2, -1], stars: 0, cloud: .5, scroll: 1.2, land: .4 },
   litSky: { zenith: 0x070606, horizon: 0x24120a, glow: 0xb8501a, glowDir: [0, .25, -1], stars: 0, cloud: .55, scroll: 2, land: .4 },
   ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
   moon: { colour: 0x9fc8bc, intensity: .35, dir: [.75, .55, -.35] },
   fog: 0x0f1512, litFog: 0x1c120c, density: .011,
-  spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 10000, angle: .46, penumbra: .3, distance: 220, decay: 1.5 },
+  spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 4500, angle: .46, penumbra: .3, distance: 220, decay: 1.5 },
   hands: { rim: 0xff6a20, rimDir: [.1, .25, -1], fill: 0x2f6a5c, fillLevel: .35 },
-  hemi: 0.03, litHemi: 0.08, litMoon: .8,
+  hemi: 0.03, litHemi: 0.04, litMoon: .45,
   steam: [[-28.9, .05, -.2, 3.4, .9, 1.5, .055, .9], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
     [-33.6, .05, 5.2, 2.6, .7, 1.2, .09, .8], [-35.2, 1.4, -1, 2, .4, .8, .14, .1], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
 }
@@ -175,7 +175,7 @@ void main(){
   float edge = smoothstep(-36., -33.5, vW.x)*smoothstep(-22., -26., vW.x)*smoothstep(19., 13., vW.z)*smoothstep(-18., -12., vW.z);
   float wet = .7 + .6*tNoise(vW.xz*1.7);
   vec3 fire = vec3(1., .24, .035)*uLevel*light*edge*wet;
-  gl_FragColor = vec4(fire*2.6 + .006*fire, 1.);
+  gl_FragColor = vec4(fire*2.1 + .004*fire, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -438,10 +438,9 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   box('steel', -30.3, 4.52, 10.15, .5, .12, .5, 0x3a3832)
 
   // ---- how she moves ----
-  // turn(n): the n-th beat of the player (ten wind her up). Until somebody calls it, each throw counts as one.
-  let beats = 0, told = false, running = false, angle = 0, speed = 0, thrown = false, kick = 0, heat = .5
+  // turn(n): the n-th beat of the player (ten wind her up), from plays/wind.js through group.userData.turn.
+  let beats = 0, running = false, angle = 0, speed = 0, thrown = false, kick = 0, heat = .5
   function turn(n) {
-    told = true
     const next = Math.max(0, Math.min(10, n))
     if (next > beats) kick = 1
     beats = next
@@ -452,12 +451,13 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     show(place) {
       // The old bulkhead louvres are hers no more.
       if (materials.louvre) materials.louvre.color.setRGB(.05, .07, .08)
-      if (place !== 'turbine') { beats = 0; told = false; angle = speed = 0 }
+      if (place !== 'turbine') { beats = 0; angle = speed = 0 }
     },
     woken(on) { running = on },
     frame(dt, time, state) {
       const k = state.burst?.k || 0
-      if (k > .3 && !thrown && !told && !running) { beats = Math.min(10, beats + 1); kick = 1 }
+      // Your light only makes her shudder and the fire breathe: winding her is work.
+      if (k > .3 && !thrown) { kick = 1; if (!running) speed += .22 }
       thrown = k > .1
       const wound = running || beats >= 10
       // A blade's width per beat, over-running and settling; by herself at the end.

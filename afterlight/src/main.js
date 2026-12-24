@@ -341,12 +341,12 @@ function menu() {
     // Only the title's quay and the first place needed stand between the player and Begin; a finished
     // story needs just the quay, and its ending is built while the title is up.
     const continues = hasStory && !game.ended, ended = hasStory && game.ended;
-    const needed = ended ? ['quay'] : continues ? [game.node, 'quay'] : ['quay', byId.get('returns')];
+    const needed = ended ? ['quay'] : continues ? [game.node, 'quay'] : [byId.get('returns'), 'quay', 'kitchen'];
     Promise.race([film.preload?.(needed, done => {
       const bar = /** @type {HTMLProgressElement|null} */ (screen.querySelector('.warming progress'));
       placesBuilt = done;
       if (bar) bar.value = done;
-    }, onTitle, continues), new Promise(done => setTimeout(done, 90000))]).then(() => {
+    }, onTitle, !ended), new Promise(done => setTimeout(done, 90000))]).then(() => {
       warming = false;
       gate();
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
@@ -367,7 +367,7 @@ function menu() {
     ${menuItem('settings','Settings')}
     ${menuItem('credits','Credits')}
     </nav>
-    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="${hasStory && game.ended ? 1 : 2}" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
+    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="${hasStory ? (game.ended ? 1 : 2) : 3}" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
     ${invalidSave ? '<div class="bad-save">This save can’t be read. Choose New story to reset it.</div>' : ''}
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
   gate();

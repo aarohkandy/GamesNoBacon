@@ -88,7 +88,7 @@ test('no moment without a real anchor in its set shows an arm', () => {
   const thing = () => { const holder = new T.Group(); return {holder, root:holder, handle:new T.Group(), at:[0, 0], grip:'grip', set() {}}; };
   for (const [key, list] of Object.entries(MOMENTS)) for (const want of list) {
     if (want.world === 'together' || want.world === 'line' || want.prop === 'clasp') continue;
-    const set = {name:'quay', data:{anchors:{radio:{}, microphone:{}}}, anchor:() => ({p:new T.Vector3(0, 1, -1)}), actors:{}, scene:new T.Scene(),
+    const set = {name:'quay', data:{anchors:{radio:{p:new T.Vector3()}, microphone:{p:new T.Vector3()}}}, anchor:() => ({p:new T.Vector3(0, 1, -1)}), actors:{}, scene:new T.Scene(),
       hand:hand(), others:{sil:hand(), teo:hand(), ines:hand()}, things:{thing, swatch:new T.Group()}, flame:new T.PointLight(),
       papers:Object.fromEntries(['order', 'tag', 'photo'].map(k => [k, new T.Mesh(new T.PlaneGeometry(.2, .3), new T.MeshStandardMaterial())]))};
     const made = acts.start(set, want);

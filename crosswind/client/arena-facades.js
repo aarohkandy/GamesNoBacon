@@ -6,7 +6,10 @@ import { boxes } from '../shared/arena.js'
 const PI = Math.PI
 const iron = 0x3b4848, black = 0x2a2e30, rust = 0x5e4132, brass = 0xc18d52, rope = 0x8a7a58
 const stoneLight = 0xd9cfba, stoneMid = 0xc2b59e, stoneDark = 0xa89c88
-const brickTones = [0xc2a89c, 0xb09488, 0xcab4a4, 0xa89086]
+const brickTones = [0xc29a80, 0xb08c72, 0xc8a98a, 0xa88068]
+// Three houses on the main lines that are not the street's brick: limewashed, plastered and cracked, darker brick.
+/** @type {[number, number, number, string][]} */
+const variants = [[-6, -10.9, 0xe8e2d2, 'plaster'], [9, 19.3, 0xaaa292, 'plaster'], [-8, 19.5, 0x7a5848, 'brick']]
 const harl = [0xd8d2c2, 0xbcae9c, 0xc4a478, 0x96a09c, 0xc8beac]
 const joinery = [0x2f4a42, 0x6a342c, 0x2b3a50, 0xbdb6a4, 0x4a3a2c]
 const sides = [[0, 1], [1, 0], [0, -1], [-1, 0]]
@@ -346,8 +349,11 @@ export function architecture({ frame, grime, low }) {
   function facade(b, f, span, nx, nz, clear, sign) {
     const big = warehouse(b), h = b.h
     const paint = pick(joinery), number = Math.floor(rnd() * 6)
-    const color = big ? brickTones[b.tone % brickTones.length] : b.tone === 1 ? 0xc8b0a4 : b.tone === 3 ? 0xc2c4c2 : harl[b.tone]
-    const skin = big || b.tone === 1 ? 'brick' : b.tone === 3 ? 'rubble' : 'plaster'
+    const variant = variants.find(([x, z]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5)
+    const color = variant ? variant[2] : big ? brickTones[b.tone % brickTones.length] : b.tone === 1 ? 0xc8b0a4 : b.tone === 3 ? 0xc2c4c2 : harl[b.tone]
+    const skin = variant ? variant[3] : big || b.tone === 1 ? 'brick' : b.tone === 3 ? 'rubble' : 'plaster'
+    // The sun is low in the west: the windows lit are mostly on the faces turned from it.
+    const away = nx > 0 || nz < 0
     const count = Math.max(1, Math.floor(span / (big ? 2.35 : 2.55))), bay = span / count
     const free = (u, y, w) => clear(f, u, y) && clear(f, u - w / 2 - .2, y) && clear(f, u + w / 2 + .2, y)
     const doorBay = Math.floor(rnd() * (count + (count > 1 ? 0 : 1)))
@@ -355,7 +361,7 @@ export function architecture({ frame, grime, low }) {
     const holes = [], fittings = [], doors = []
     const cut = (o, draw) => { holes.push(o); fittings.push(() => draw(o)); return o }
     const window = (u, y0, y1, w, kind) => {
-      const lit = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2)
+      const lit = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2) * (away ? 1.7 : .7)
       cut({ u, w, y0, y1 }, o => {
         const d = kind === 'sash' ? .19 : .24
         reveal(f, o, d, kind === 'sash' && skin === 'plaster' ? 0xd6cebc : color, skin)

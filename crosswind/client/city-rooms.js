@@ -46,9 +46,12 @@ function hanging(f,art,u,w,image) {
     // Boards and notices have two enamel goosenecks; a lit strip above them read as a fluorescent tube.
     for (const side of [-1,1]) gooseneck(f,u+side*w*.27,2.12+height/2+.16,.05,.26,true)
   } else {
-    f.relief(u,2.17+height/2,.164,w*.42,.051,.16,brass,'iron')
-    // The bulb sits up inside the brass hood: seen from below, not as a glowing bar.
-    f.horizontal(u,2.142+height/2,.17,w*.36,.07,cream,'fixture',false)
+    // A brass picture lamp: a short hood on two arms. It was a long lit plane once, which read
+    // as a fluorescent tube; only a small warm heart shows under the hood now.
+    const hood=Math.min(.62,w*.26)
+    f.beam([u,1.98+height/2+.09,.1],[u,2.2+height/2,.2],.016,brass,'iron',3)
+    f.beam([u-hood/2,2.21+height/2,.21],[u+hood/2,2.21+height/2,.21],.045,brass,'iron',6)
+    f.horizontal(u,2.162+height/2,.21,hood*.5,.03,0xffb45e,'fixture',false)
   }
   if (museum) {
     f.relief(u+w/2+.297,1.59,.053,.324,.165,.057,brass,'iron')

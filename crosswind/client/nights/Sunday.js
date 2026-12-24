@@ -243,11 +243,12 @@ function rags(parts, points) {
     const ragged = rand() * 6
     for (let k = 0; k < at.count; k++) {
       const x = at.getX(k), y = at.getY(k)
-      at.setXYZ(k, x, y * (1 + .5 * Math.sin(x * 17 + ragged)) + .04 * Math.sin(x * 9 + ragged), .012 + .018 * Math.abs(Math.sin(x * 21 + y * 30 + ragged)))
+      // Rucked up in ridges, so the lamps shade it as cloth and not as a stain on the setts.
+      at.setXYZ(k, x, y * (1 + .5 * Math.sin(x * 17 + ragged)) + .04 * Math.sin(x * 9 + ragged), .012 + .05 * Math.abs(Math.sin(x * 13 + y * 8 + ragged)))
     }
     g.computeVertexNormals()
     g.rotateX(-Math.PI / 2).rotateY(rand() * TAU).translate(p.x, p.y, p.z)
-    parts.push(tinted(g, rand() < .7 ? 0x8a1a12 : 0x5c120e))
+    parts.push(tinted(g, rand() < .7 ? 0x5e120d : 0x3d0c09))
   }
 }
 
@@ -351,7 +352,8 @@ function ironwork(hung, ground) {
     parts.push(bar(v(x - Math.cos(lean) * half, y - Math.sin(lean) * half, z), v(x + Math.cos(lean) * half, y + Math.sin(lean) * half, z), .07, i % 3 ? 0x5c4a38 : 0x41382e, .42))
   }
   lip(parts)
-  rags(parts, ground)
+  // The litter's last 130 points are out in the open road: cloth washes to the walls.
+  rags(parts, ground.slice(0, -130))
   const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .2, side: THREE.DoubleSide }))
   mesh.name = 'Sunday / arm, rubble, boards and rags'
   mesh.castShadow = true

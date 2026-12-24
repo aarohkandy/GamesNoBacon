@@ -38,6 +38,10 @@ export function drawPrint(c, index, w, h, random) {
     drawRoomDetail(c,index,w,h,random)
     return
   }
+  if (index===26) {
+    harbour(c,w,h,random)
+    return
+  }
   if (index===25 || index===26 || index===27) {
     c.save()
     landscape(c,index,w,h,random)
@@ -138,13 +142,81 @@ export function drawPrint(c, index, w, h, random) {
 }
 
 // Sixty years of coal smoke: brown varnish, dragged brushwork and craquelure.
+// The gallery's big picture: the harbour at evening with the ships in. Few large shapes and a hard
+// contrast of dark hulls on a bright sky, so that it reads across the room.
+function harbour(c,w,h,random) {
+  const sea=h*.62, sun=w*.64
+  const fill=(colour,points) => {
+    c.fillStyle=colour
+    c.beginPath()
+    for (const [x,y] of points) c.lineTo(x,y)
+    c.fill()
+  }
+  const sky=c.createLinearGradient(0,0,0,sea)
+  sky.addColorStop(0,'#31466e'); sky.addColorStop(.45,'#a9718a'); sky.addColorStop(.75,'#f09a5a'); sky.addColorStop(1,'#ffdc8a')
+  c.fillStyle=sky; c.fillRect(0,0,w,sea)
+  for (let i=0;i<26;i++) {
+    const x=random()*w, y=8+random()*sea*.6, l=30+random()*90
+    fill(i%3 ? 'rgba(255,190,140,.4)' : 'rgba(60,52,100,.35)',[[x,y],[x+l*.4,y-3-random()*4],[x+l,y],[x+l*.55,y+3]])
+  }
+  c.fillStyle='#fff2c4'
+  c.beginPath(); c.arc(sun,sea-15,13,0,Math.PI*2); c.fill()
+  const water=c.createLinearGradient(0,sea,0,h)
+  water.addColorStop(0,'#e0a468'); water.addColorStop(.3,'#5d6a7c'); water.addColorStop(1,'#152f42')
+  c.fillStyle=water; c.fillRect(0,sea,w,h-sea)
+  // Far headland with its lighthouse and the first lamps of the town.
+  fill('#4b4766',[[0,sea],[0,sea-26],[40,sea-33],[92,sea-20],[150,sea-9],[205,sea]])
+  fill('#efe0c0',[[34,sea-32],[36,sea-60],[43,sea-60],[45,sea-32]])
+  c.fillStyle='#ffe9a0'; c.fillRect(35,sea-66,9,6)
+  fill('#35324e',[[33,sea-66],[39.5,sea-74],[46,sea-66]])
+  for (let i=0;i<34;i++) { c.fillStyle='#ffd98a'; c.fillRect(6+random()*150,sea-4-random()*13,2,2) }
+  // The sun's road on the water.
+  for (let i=0;i<190;i++) {
+    const t=random(), y=sea+2+t*(h-sea-4), l=4+random()*(10+t*34)
+    c.fillStyle=i%4 ? 'rgba(255,214,130,.8)' : 'rgba(255,242,200,.9)'
+    c.fillRect(sun-l/2+(random()-.5)*(14+t*80),y,l,1+t*1.8)
+  }
+  // A three-masted ship lying at anchor, sails set to dry, and a steamer beyond her.
+  const ship=(x,y,size) => {
+    for (const [mx,tall] of [[-44,86],[0,104],[42,78]]) {
+      const px=x+mx*size, top=y-tall*size
+      c.fillStyle='#1b1a28'; c.fillRect(px-1.2*size,top,2.4*size,tall*size)
+      for (let k=0;k<3;k++) {
+        const yy=top+(8+k*22)*size, half=(12+k*5)*size
+        fill('#f7d9a4',[[px-half,yy],[px+half,yy],[px+half*1.12,yy+16*size],[px,yy+12*size],[px-half*1.12,yy+16*size]])
+        fill('#a4715f',[[px-half,yy],[px-half*.3,yy],[px-half*.42,yy+13*size],[px-half*1.12,yy+16*size]])
+        c.fillStyle='#1b1a28'; c.fillRect(px-half-2,yy-1.6,half*2+4,1.8)
+      }
+    }
+    fill('#1b1a28',[[x-72*size,y-13*size],[x+66*size,y-11*size],[x+98*size,y-27*size],[x+64*size,y+8*size],[x-58*size,y+8*size]])
+    c.fillStyle='#e6b36c'; c.fillRect(x-62*size,y-5*size,122*size,1.6*size)
+    for (let i=0;i<26;i++) { c.fillStyle='rgba(20,20,36,.6)'; c.fillRect(x+(random()-.6)*130*size,y+9*size+random()*26*size,10+random()*30*size,1.6) }
+  }
+  ship(w*.3,h*.77,1)
+  fill('#2c2a42',[[w*.73,sea+3],[w*.85,sea+3],[w*.87,sea-6],[w*.72,sea-6]])
+  c.fillStyle='#2c2a42'; c.fillRect(w*.77,sea-20,8,15); c.fillRect(w*.8,sea-17,8,12)
+  for (let i=0;i<14;i++) { c.fillStyle='rgba(58,48,74,.3)'; c.beginPath(); c.arc(w*.775-i*7,sea-24-i*2.4,4+i*.9,0,Math.PI*2); c.fill() }
+  // The quay and its crane close on the right.
+  fill('#141420',[[w*.87,h],[w*.87,h*.74],[w,h*.7],[w,h]])
+  c.strokeStyle='#141420'; c.lineWidth=4
+  c.beginPath(); c.moveTo(w*.94,h*.73); c.lineTo(w*.94,h*.2); c.lineTo(w*.84,h*.34); c.moveTo(w*.94,h*.2); c.lineTo(w*.975,h*.36); c.stroke()
+  c.lineWidth=1.4
+  c.beginPath(); c.moveTo(w*.84,h*.34); c.lineTo(w*.84,h*.55); c.stroke()
+  c.fillStyle='#141420'; c.fillRect(w*.828,h*.55,12,9)
+  // A rowing boat crossing the light.
+  fill('#141420',[[sun-24,h*.84],[sun+24,h*.84],[sun+16,h*.89],[sun-18,h*.89]])
+  c.fillRect(sun-3,h*.76,5,h*.09)
+  c.lineWidth=2; c.beginPath(); c.moveTo(sun+2,h*.81); c.lineTo(sun+30,h*.93); c.stroke()
+}
+
 function varnish(c,w,h,random) {
   c.save()
   c.globalCompositeOperation='multiply'
-  c.fillStyle='#8a6c48'
+  // A yellowed glaze, not a brown one: multiplied by dark varnish every picture read as mud.
+  c.fillStyle='#e6d3ac'
   c.fillRect(0,0,w,h)
-  const shade=c.createRadialGradient(w/2,h/2,h*.2,w/2,h/2,w*.62)
-  shade.addColorStop(0,'#ffffff'); shade.addColorStop(1,'#3a2a18')
+  const shade=c.createRadialGradient(w/2,h*.3,h*.4,w/2,h*.3,w*.66)
+  shade.addColorStop(0,'#ffffff'); shade.addColorStop(1,'#85705a')
   c.fillStyle=shade
   c.fillRect(0,0,w,h)
   c.globalCompositeOperation='source-over'

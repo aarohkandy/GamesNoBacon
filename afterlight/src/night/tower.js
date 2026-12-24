@@ -585,9 +585,8 @@ function herRoom(ctx) {
     sheet.visible = true;
     room.walk(PAGE_SHOT, 1.2);
     await ctx.wait(.8);
-    const back = el('button', 'night-skip', ctx.root, 'Put it back');
+    const back = el('button', 'place-out', ctx.root, 'Put it back'); // where this place keeps its way out
     back.type = 'button';
-    back.style.opacity = '.9';
     const idle = idleClock(ctx);
     let off = () => {};
     const kept = await Promise.race([

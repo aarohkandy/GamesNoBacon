@@ -66,7 +66,7 @@ function wireCard({ side, escort, site }) {
   const text = element('figcaption')
   const use = keyName('use')
   const carried = escort ? 'The others cover you and leave it to you.' : 'Every one of you carries one.'
-  text.append(element('b', '', attack ? 'The wire: you raise it' : 'The wire: you stop it'), element('span', '', attack
+  text.append(element('b', '', attack ? 'The wire: you set it' : 'The wire: you stop it'), element('span', '', attack
     ? `A telegraph set that gets our story out of the city. ${carried} Stand on A or B, hold ${use} for ${RULES.link} seconds, then guard it until it has sent.`
     : `The Company has its own, to call in the army. Keep them off ${site ?? 'A and B'}. If theirs goes up, stand at it and hold ${use} for ${RULES.unlink} seconds to cut it.`))
   card.append(picture, text)
@@ -79,7 +79,7 @@ function hands() {
   for (const [keys, does] of [
     [['forward', 'left', 'back', 'right'].map(keyName).join(' '), 'walk'],
     ['Mouse', 'look, left button fires'],
-    [keyName('use'), 'hold at A or B to raise the wire'],
+    [keyName('use'), 'hold at A or B to set the wire'],
     [keyName('stores'), 'buy a gun before the round'],
     ['Esc', 'stop and breathe']
   ]) list.append(element('dt', '', keys), element('dd', '', does))
@@ -189,7 +189,7 @@ export function createCampaign({ start, leave }) {
   }
 
   const nightHeading = (kicker, match) => heading(kicker, match.title, 'You are a striker  ·  ' + ARENAS[match.map] + '  ·  ' +
-    (match.side === 'attack' ? 'Raise the wire' : 'Hold the street') + '  ·  First to ' + match.wins + ' rounds')
+    (match.side === 'attack' ? 'Set the wire' : 'Hold the street') + '  ·  First to ' + match.wins + ' rounds')
 
   // Changing arena reloads the page; the telegram is opened again on the other side.
   function ride(map, errand) {

@@ -146,11 +146,11 @@ function shaft() {
         vec2 lean = at.xz - vec2(.5, -.3) * (at.y - 3.) * .2;
         float column = exp(-dot(lean - vec2(-3.5, 19.55), lean - vec2(-3.5, 19.55)) / 9.) + exp(-dot(lean - vec2(3., -8.7), lean - vec2(3., -8.7)) / 9.);
         mist += 1.6 * column * wisp;
-        float fade = (.14 + .86 * exp(-h / 27.)) * smoothstep(reach, reach * .8, h);
+        float fade = (.2 + .8 * exp(-h / 30.)) * smoothstep(reach, reach * .8, h);
         // It melts away beside the avenue's house fronts, except where it is about to strike one.
         float clear = max(smoothstep(8.9, 6.4, abs(at.x)), smoothstep(14., 19., at.y));
         if (reach < 129.) clear = max(clear, smoothstep(reach - 7., reach - 2., h));
-        gl_FragColor = vec4(glow * body * mist * fade * clear * .62, 1.);
+        gl_FragColor = vec4(glow * body * mist * fade * clear * .9, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

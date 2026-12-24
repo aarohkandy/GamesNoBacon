@@ -164,6 +164,6 @@ export function buildCitySky(scene,quality) {
     const burst=(start,width)=>Math.max(0,1-Math.abs(phase-start)/width)**2
     uniforms.flash.value=burst(9,.25)*.72+burst(9.43,.52)+burst(30.2,.33)*.61
     // The same lightning in the sky (place-sky.js).
-    if(uniforms.flash.value>0)skyUniforms.flash.value=Math.max(skyUniforms.flash.value,uniforms.flash.value*.5)
+    if(uniforms.flash.value>0)skyUniforms.flash.value=Math.max(skyUniforms.flash.value,uniforms.flash.value*.2)
   }
 }

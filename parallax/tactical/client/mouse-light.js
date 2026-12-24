@@ -1,6 +1,6 @@
 // The mouse mirror of the camera: the same events and LightState (light-events.js).
-// Position = aim. Hold left = right fist, release = burst. Right = shield (press as a lamp
-// arrives = catch). Space = second fist; both for 300 ms = joined. E = open slowly, whatever is held; with
+// Position = aim. Hold left = right fist, release = burst. Right = shield with the free hand
+// (press as a lamp arrives = catch). Space = second fist; both for 300 ms = joined. E = open slowly, whatever is held; with
 // nothing held the hand gathers first. Shift+release does the same. A/D = lean.
 import { TIERS, tierFor, idleHand } from './light-events.js'
 
@@ -48,9 +48,11 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
     if (on === shield) return
     shield = on
     const t = now()
+    // Whichever hand is free: the left, or the right while Space holds the left shut.
+    const hand = since.left === null || since.right !== null ? 'left' : 'right'
     // Pressing closes the hand (a catch), and a closed or raised palm shields.
-    if (on && since.left === null) events.push({ type: 'close', hand: 'left', aim, t })
-    events.push({ type: 'shield', hand: 'left', on, aim, t })
+    if (on && since[hand] === null) events.push({ type: 'close', hand, aim, t })
+    events.push({ type: 'shield', hand, on, aim, t })
   }
 
   const listen = {
@@ -121,6 +123,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       }
     }
     light.left.shield = shield && since.left === null
+    light.right.shield = shield && since.left !== null && since.right === null
     const out = events
     events = []
     return { events: out, light }

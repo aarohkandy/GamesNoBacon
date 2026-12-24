@@ -175,7 +175,7 @@ export function capeLife(atlas, rows = places) {
     for (let u = -length / 2 + .45; u < length / 2 - .7;) {
       const kind = Math.floor(rand() * 4)
       const w = [1.05, .56, .46, .34][kind], tall = [.86, .66, .8, .5][kind]
-      const tint = pick([0xd8d2c0, 0xd8d2c0, 0xc4ccd0, 0x6a8098, 0x9a4a3c, 0x8a8a70, 0x3f4a52])
+      const tint = pick([0xe4ded0, 0xe4ded0, 0xd0d8dc, 0x8aa4bc, 0xb85a4a, 0xa4a488, 0x7a8890])
       let g
       if (kind === 1 || kind === 2) {
         const s = new THREE.Shape()

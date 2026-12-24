@@ -4,7 +4,11 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import { runPlace } from './place.js';
+import { LINES } from './lines.js';
+
 const V = (x, y, z) => new T.Vector3(x, y, z);
+
 const R = V(-1.72, 1.08, -1.12);          // her red wheel (sets/sump-stage.js)
 const RIM = .2;
 const BEAT = .62, WINDOW = .21, ROUNDS = 5;
@@ -23,11 +27,6 @@ const SHOT = {
 };
 
 const CSS = `
-.pumps-ring small{position:absolute;left:50%;top:calc(100% + 6px);translate:-50% 0;white-space:nowrap;
-  font:420 calc(clamp(13px,1vw,18px) * var(--type-scale))/1.3 var(--serif);color:#f3e9d2;text-shadow:0 1px 3px #000,0 0 12px #000}
-.pumps-turn{position:absolute;top:calc(var(--bar) + 2.5vh);right:var(--pad);min-height:44px;padding:8px 18px;
-  font:500 calc(clamp(14px,1vw,18px) * var(--type-scale))/1.3 var(--serif);letter-spacing:.1em;text-transform:uppercase;color:#f3ecdd;text-shadow:0 1px 3px #000,0 0 14px #000;border-bottom:var(--hair)}
-.pumps-turn:is(:hover,:focus-visible){color:var(--gold)}
 .pumps-count{position:absolute;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 2.6vh);display:flex;gap:clamp(18px,3.4vw,60px);pointer-events:none;
   font:420 calc(clamp(20px,1.9vw,36px) * var(--type-scale))/1.3 var(--serif);color:#e8dfca66;text-shadow:0 1px 3px #000,0 0 14px #000;letter-spacing:.04em}
 .pumps-count span{position:relative;transition:color .12s,transform .12s;display:inline-block}
@@ -41,7 +40,7 @@ const CSS = `
 .night .pumps-tap:focus-visible{outline:none}
 .night:has(.pumps-count) .night-said{bottom:calc(var(--bar) + 2.6vh + 70px)}
 .night:has(.pumps-count) .night-tip{top:calc(var(--bar) + 3vh)}
-@media(max-height:590px){.pumps-count{font-size:19px;bottom:14px}.night:has(.pumps-count) .night-said{bottom:calc(var(--bar) + 52px)}.pumps-turn{top:52px;min-height:36px}}`;
+@media(max-height:590px){.pumps-count{font-size:19px;bottom:14px}.night:has(.pumps-count) .night-said{bottom:calc(var(--bar) + 52px)}}`;
 
 // ---------- painted surfaces ----------
 function canvas(w, h, draw) {
@@ -166,30 +165,45 @@ function dress(ctx, set, played) {
   const at = fold.attributes.position;
   for (let i = 0; i < at.count; i++) {
     const x = at.getX(i), z = at.getZ(i);
-    const side = Math.max(0, Math.abs(z) - .29) * 1.3;                             // hangs off the sides
+    const side = Math.max(0, Math.abs(z) - .29) * 1.9;                             // hangs off the sides
     const ridge = Math.exp(-(((x + .42 - z * .55) / .07) ** 2)) * .07;             // the turned-back edge
     const creases = .016 * Math.sin(x * 17 + z * 8) * Math.sin(z * 11 - x * 3) + .007 * Math.sin(x * 47 + z * 31);
     at.setY(i, .112 + ridge + creases + .03 * Math.exp(-((z / .13) ** 2)) - side);  // the shape left of someone's legs
   }
   fold.computeVertexNormals();
   mesh(fold, blanket, bed, [.22, 0, .02]);
-  const pillow = mesh(new T.CapsuleGeometry(.11, .26, 6, 16), coat, bed, [-.55, .15, 0], [Math.PI / 2, 0, .12]);
-  pillow.scale.set(1.25, 1, .62);
+  const lump = new T.SphereGeometry(1, 56, 36);
+  for (let i = 0, p = lump.attributes.position; i < p.count; i++) {
+    const squash = v => Math.sign(v) * Math.abs(v) ** .65;                        // squarish, slack at the corners
+    const x = squash(p.getX(i)) * .15, z = squash(p.getZ(i)) * .27;
+    let y = p.getY(i) * (p.getY(i) > 0 ? .072 : .03);
+    if (y > 0) y -= .03 * Math.exp(-((x / .085) ** 2) - ((z / .1) ** 2));        // where his head was
+    y += .011 * Math.sin(z * 29 + x * 19) * Math.sin(x * 41 - z * 7) + .005 * Math.sin(z * 67 + x * 23);
+    p.setXYZ(i, x + .018 * Math.sin(z * 14), y, z + .012 * Math.sin(x * 33));
+  }
+  lump.computeVertexNormals();
+  mesh(lump, std({map:cloth, color:0x8d94a0, roughness:.95}), bed, [-.55, .12, 0], [0, .12, 0]);
   // a mug beside it, and the little lamp he sleeps by
   const profile = [[0, 0], [.044, 0], [.05, .008], [.05, .1], [.054, .105], [.046, .104], [.046, .012], [0, .012]].map(p => new T.Vector2(...p));
   mesh(new T.LatheGeometry(profile, 24), enamel, root, [-2.05, 0, .42]);
   mesh(new T.TorusGeometry(.028, .008, 8, 18, Math.PI * 1.15), enamel, root, [-2, .055, .42], [0, 0, -Math.PI * .575]);
   const flame = own(new T.MeshBasicMaterial({color:new T.Color(5, 2.6, .8)}));
   const glass = std({color:0xffd9a0, transparent:true, opacity:.16, roughness:.05, depthWrite:false});
+  const tin = std({color:0x34302a, metalness:.7, roughness:.48});
+  const turnedShape = (points, sides = 28) => new T.LatheGeometry(points.map(p => new T.Vector2(...p)), sides);
   const lantern = p => {
     const g = new T.Group();
     g.position.set(...p);
     root.add(g);
-    mesh(new T.CylinderGeometry(.055, .065, .045, 20), brass, g, [0, .022, 0]);
-    mesh(new T.CylinderGeometry(.04, .045, .1, 20, 1, true), glass, g, [0, .095, 0]);
-    mesh(new T.ConeGeometry(.055, .05, 20), brass, g, [0, .17, 0]);
-    mesh(new T.TorusGeometry(.028, .004, 6, 18, Math.PI), iron, g, [0, .2, 0]);
-    mesh(new T.SphereGeometry(.012, 10, 8), flame, g, [0, .08, 0]).scale.y = 2;
+    mesh(turnedShape([[0, 0], [.062, 0], [.066, .006], [.062, .014], [.07, .022], [.068, .046], [.05, .055], [.028, .058], [.028, .07], [0, .07]]), tin, g);
+    mesh(turnedShape([[.028, .07], [.046, .088], [.052, .112], [.044, .15], [.028, .17], [.028, .176]]), glass, g);
+    mesh(turnedShape([[0, .176], [.034, .176], [.038, .184], [.024, .19], [.032, .2], [.03, .214], [.012, .224], [0, .226]]), tin, g);
+    for (const s of [-1, 1]) {
+      const wire = new T.CatmullRomCurve3([V(s * .064, .03, 0), V(s * .075, .09, 0), V(s * .07, .17, 0), V(s * .032, .2, 0)]);
+      mesh(new T.TubeGeometry(wire, 20, .0045, 6), tin, g);
+    }
+    mesh(new T.TorusGeometry(.04, .0028, 6, 24, Math.PI), tin, g, [0, .216, 0]);
+    mesh(new T.SphereGeometry(.008, 10, 8), flame, g, [0, .102, 0]).scale.y = 2.4;
     return g;
   };
   lantern([-3.42, 0, .42]);
@@ -347,7 +361,9 @@ async function run(ctx) {
   const hands = {mara:{left:null, right:null}, teo:{left:null, right:null}};
   // the lamp the piece carries: one light the set already has, put where the picture needs it
   let light = {p:V(-1.3, 1.55, -.55), power:.5, distance:3}, pulse = 0, needleTo = 1.6, jolt = 0, spin = 0;
+  let placing = false;
   const rest = {on:false, off:0};   // the tide wheel: held still with the new paddle up while it is looked at
+  art.still = on => { rest.on = on; };
   ctx.frame((dt, t) => {
     for (const [who, actor] of [['mara', mara], ['teo', teo]])
       for (const side of ['left', 'right']) reach(actor, side, typeof hands[who][side] === 'function' ? hands[who][side](t) : hands[who][side]);
@@ -355,7 +371,8 @@ async function run(ctx) {
     jolt = Math.max(0, jolt - dt * 1.6);
     art.needle.rotation.z += (needleTo - art.needle.rotation.z) * Math.min(1, dt * 22);
     art.lampGlass.color.setRGB(.16 + pulse * 7, .06 + pulse * 3.4, .02 + pulse * .9);
-    set.lamp = pulse > .02 ? {p:art.lampAt.clone().add(V(0, -.05, .28)), power:.35 + pulse * 1.9, distance:4} : light;
+    // while she looks round, the light is the room engine's: the one that catches on what she sees
+    if (!placing) set.lamp = pulse > .02 ? {p:art.lampAt.clone().add(V(0, -.05, .28)), power:.35 + pulse * 1.9, distance:4} : light;
     if (art.holder) {
       if (rest.on) {
         // ease round the short way to where the paddle shows, against the turning the set goes on doing
@@ -450,10 +467,17 @@ async function run(ctx) {
     spin = 0;
 
     // ---------- the place ----------
-    await look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight:l => { light = l; }, still:on => { rest.on = on; }, atWheel, played, sound});
+    hands.mara.right = hands.mara.left = null;
+    hands.teo.right = rim(-.45);
+    hands.teo.left = null;
+    spin = 0;
+    placing = true;
+    await look(ctx, {art, teo, stand, played});
 
     // ---------- the count ----------
     ctx.tip('');
+    await ctx.direct('sump', ['mara', 'teo']);
+    placing = false;
     atWheel();
     light = {p:V(-1.25, 1.6, -.5), power:.55, distance:3};
     set.looks.teo = head(mara);
@@ -502,171 +526,87 @@ async function run(ctx) {
   }
 }
 
-/** Looking around: two views, things with their verbs, his answers, and the way out. */
-async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight, still, atWheel, played, sound}) {
-  const night = {p:V(-3.3, .5, .5), power:.9, distance:2.6};
-  const things = [
-    {id:'bed', view:'bench', label:'His bed', at:() => V(-3.02, .2, .12), shot:[[-2.2, 1.35, 1.2], [-2.8, .08, .08], 42],
-      verb:'look', word:'Look', say:['p1']},
-    {id:'log', view:'bench', label:'Log book', at:() => art.book.clone(), shot:[[-2.68, 1.46, -.12], [-2.82, .9, -.55], 31],
-      verb:'hold', word:'Turn the pages', after:2.6},
-    {id:'jar', view:'bench', label:'Jar', at:() => V(-2.16, 1, -.36), shot:[[-1.98, 1.19, .3], [-2.18, .965, -.37], 25],
-      verb:'turn', word:'Turn it round', say:['p2', 'p3']},
-    {id:'board', view:'bench', label:'Gate board', at:() => art.board.clone(), shot:[[-2.72, 1.42, .34], [-3.5, 1.24, -.78], 38],
-      verb:'look', word:'Look', say:played ? ['p13'] : [], write:played ? '' : 'Open sends the water to our street.'},
-    {id:'paddle', view:'wheel', label:'New paddle', at:() => art.paddle(), shot:null, verb:'look', word:'Look', say:['p9']},
-  ];
-  const asks = [
-    {id:'sleep', label:'Sleeping here?', say:['p10']},
-    {id:'why', label:'Why her wheel?', say:['p11'], after:'log'},
-    {id:'voss', label:'Does Voss come down?', say:['p12']},
-  ];
-  const done = new Set();
-  let view = 'bench', busy = false, idle = 0, out;
-  const finished = new Promise(resolve => { out = resolve; });
-  atWheel();
+/** Looking round, through her eyes (the place engine). */
+function room(ctx, {art, teo, stand, played}) {
+  const wheelAt = V(R.x, R.y, R.z), him = [-1.27, -.93];
+  const answer = (id, label, height, more) => ({id, label, at:[-1.04, height, -.72], ...more});
+  return {
+    set:'sump', cast:['teo'],
+    question:'How long has he been sleeping down here?',
+    views:[
+      {pos:[-1.55, 1.6, 1.15], look:[-2.8, .78, -.4], fov:48},       // his corner
+      {pos:[-.35, 1.55, 1.35], look:[-1, 1.3, -1.6], fov:46},        // him at her wheel
+    ],
+    start:1,
+    lamps:[[-3.42, .25, .42], art.lampAt.toArray(), [-3.6, 2.3, -.7]],
+    enter(at) {
+      stand(teo, ...him, -1, .5);
+      at.look(teo, wheelAt);
+    },
+    things:[
+      {id:'bed', label:'His bed', at:[-3, .2, .1], shot:{pos:[-2.2, 1.35, 1.2], look:[-2.8, .08, .08], fov:42}, verb:'look', say:['p1']},
+      {id:'log', label:'Log book', at:art.book.clone(), shot:{pos:[-2.68, 1.46, -.12], look:[-2.82, .9, -.55], fov:31},
+        verb:'hold', hold:'Turn the pages', seconds:2, reach:[-2.68, .93, -.5],
+        do(p) {
+          art.loose.visible = p > 0 && p < 1;
+          art.hinge.rotation.z = Math.PI * (p * 3 % 1 || 0);
+        },
+        write:{text:'Kick on 4. Kick on 4. Kick on 4.', by:'His log, every night'}},
+      {id:'jar', label:'The jar', at:[-2.16, 1.02, -.36],
+        async run(at) {
+          await at.walk({pos:[-1.98, 1.3, .34], look:[-2.18, .98, -.37], fov:32});
+          at.lamp([-2.16, 1, -.36], 1.2);
+          await at.say('p2');
+          await at.turnOver(art.jar, {near:.62, radius:.08, faceUp:[0, Math.PI * .92, 0]});
+          await at.say('p3');
+        }},
+      {id:'board', label:'Gate board', at:art.board.clone(), shot:{pos:[-2.72, 1.42, .34], look:[-3.5, 1.24, -.78], fov:38},
+        verb:'look', say:played ? ['p13'] : [], ...(played ? {} : {write:{text:'Open sends the water to our street.', by:'The board at the sea gate'}})},
+      {id:'wheel', label:'The tide wheel', at:[.3, 1.75, -2.55],
+        async run(at) {
+          art.still(true);                                            // it comes to rest with his paddle up
+          const up = art.paddle();
+          at.lamp(up, 1.4);
+          await at.walk({pos:[up.x * .4, 1.6, 1.1], look:up, fov:30}, 1.6);
+          await at.say('p9');
+          await at.ctx.wait(.6);
+          art.still(false);
+        }},
+    ],
+    asks:[
+      answer('sleep', 'Sleeping here?', 1.5, {say:['p10']}),
+      answer('why', 'Why her wheel?', 1.3, {say:['p11'], after:'log'}),
+      answer('voss', 'Does Voss come down?', 1.1, {say:['p12']}),
+    ],
+    out:{label:'Stand at her wheel with him'},
+  };
+}
 
-  const element = (tag, className, html, into = ctx.root) => {
-    const el = document.createElement(tag);
-    if (tag === 'button') el.type = 'button';
-    el.className = className;
-    el.innerHTML = html;
-    into.append(el);
-    return el;
+/**
+ * The engine is built to be a whole piece and the count comes after it: what it hangs on the frame, the window
+ * and the screen is taken down again when she is done looking. He looks up at her while he answers.
+ */
+async function look(ctx, {art, teo, stand, played}) {
+  const offs = [], before = new Set(ctx.root.children);
+  const inner = Object.create(ctx);
+  let at = null;
+  inner.frame = fn => { const off = ctx.frame(fn); offs.push(off); return off; };
+  inner.listen = (...args) => { const off = ctx.listen(...args); offs.push(off); return off; };
+  inner.say = async (key, options) => {
+    const his = LINES[key][0] === 'Teo';
+    if (his) at.look(teo, 'me');
+    await ctx.say(key, options);
+    if (his) at.look(teo, V(R.x, R.y, R.z));
   };
-  /** him at the wheel with a hand on it, her a step back from the bench, watching what she looks at */
-  const rest = () => {
-    atWheel();
-    hands.mara.left = hands.mara.right = null;
-    hands.teo.left = null;
-    hands.teo.right = rim(-.45);
-    if (view === 'bench') { stand(mara, -1.55, -.35, -2.8, .1); set.looks.mara = V(-2.7, .4, 0); }
-    else { stand(mara, -1.55, -.5, -.25, -3); set.looks.mara = art.paddle(); }
-    set.looks.teo = head(mara);
-    setLight(view === 'bench' ? night : {p:V(-.25, 2.2, -1.6), power:.7, distance:4.5});
-  };
-  const show = (seconds = 1.2) => { rest(); cam(view, seconds); };
-  show(2);
-  ctx.tip('How long has he been sleeping down here?');
-
-  const tray = element('div', 'night-cards', '');
-  const turn = element('button', 'pumps-turn', '');
-  const rings = things.map(thing => {
-    const el = element('button', 'night-ring pumps-ring', `<small>${thing.label}</small>`);
-    el.setAttribute('aria-label', thing.label);
-    el.addEventListener('click', () => examine(thing));
-    return {thing, el};
-  });
-  const draw = () => {
-    tray.textContent = '';
-    for (const ask of asks) {
-      if (done.has(ask.id) || ask.after && !done.has(ask.after)) continue;
-      element('button', 'night-card', `<span><strong>${ask.label}</strong></span>`, tray).addEventListener('click', () => speak(ask));
-    }
-    const leave = element('button', 'night-card', '<span><strong>Learn the count</strong><small>Stand at her wheel with him</small></span>', tray);
-    leave.addEventListener('click', () => { if (!busy && !ctx.paused) { sound?.cue('select'); out(); } });
-    turn.textContent = view === 'bench' ? 'The tide wheel \u203a' : '\u2039 His corner';
-  };
-  const open = yes => {
-    busy = !yes;
-    tray.hidden = turn.hidden = !yes;
-    if (yes) { idle = 0; draw(); }
-  };
-  const swap = () => { if (busy || ctx.paused) return; idle = 0; view = view === 'bench' ? 'wheel' : 'bench'; sound?.cue('select'); show(1.4); draw(); };
-  turn.addEventListener('click', swap);
-
-  async function speak(ask) {
-    if (busy || ctx.paused) return;
-    open(false);
-    done.add(ask.id);
-    ctx.tip('');
-    sound?.cue('select');
-    atWheel();
-    hands.mara.left = hands.mara.right = null;
-    hands.teo.right = rim(-.45);
-    stand(mara, -2.2, -.45, -1.27, -.93);
-    set.looks.mara = head(teo);
-    set.looks.teo = V(R.x, R.y - .1, R.z);
-    setLight({p:V(-1.3, 1.65, -.45), power:.6, distance:3});
-    cam('teo', 1.1);
-    await ctx.wait(.9);
-    for (const key of ask.say) await ctx.say(key);
-    set.looks.teo = head(mara);
-    await ctx.wait(.9);
-    show();
-    open(true);
+  const place = room(ctx, {art, teo, stand, played});
+  const enter = place.enter;
+  place.enter = found => { at = found; enter(found); };
+  try {
+    await runPlace(inner, place);
+  } finally {
+    for (const off of offs) off?.();
+    for (const node of [...ctx.root.children]) if (!before.has(node)) node.remove();
   }
-
-  async function examine(thing) {
-    if (busy || ctx.paused || done.has(thing.id)) return;
-    open(false);
-    done.add(thing.id);
-    ctx.tip('');
-    sound?.cue('select');
-    const near = thing.shot;
-    if (near) {
-      // close on the thing: nobody stands in it
-      mara.root.visible = false;
-      teo.root.visible = thing.id === 'paddle';
-      ctx.cam(near[0], near[1], near[2], 1.1);
-    } else {
-      const p = art.paddle();
-      still(true);
-      ctx.cam([p.x * .4, 1.6, 1.1], p, 30, 1.4);
-    }
-    await ctx.wait(1.2);
-    let off = () => {};
-    const want = {kind:thing.verb, verb:thing.word, target:thing.at(), keep:true};
-    // turning: the jar's label comes round, a leaf goes over in the book
-    let k = 0;
-    if (thing.id === 'jar' || thing.id === 'log') off = ctx.frame(() => {
-      const now = Number(ctx.root.querySelector('.act')?.style.getPropertyValue('--p') || k);
-      k = Math.max(k, now);
-      if (thing.id === 'jar') art.jar.rotation.y = Math.PI * .92 * (1 - k);
-      else { art.loose.visible = k > .02 && k < .98; art.hinge.rotation.z = (k * 3 % 1) * Math.PI; }
-    });
-    await ctx.act(want);
-    off();
-    if (thing.id === 'jar') art.jar.rotation.y = 0;
-    if (thing.id === 'log') art.hinge.rotation.z = 0;
-    art.loose.visible = false;
-    if (thing.id === 'bed') { teo.root.visible = false; }
-    for (const key of thing.say ?? []) await ctx.say(key);
-    if (thing.write) { const card = ctx.writing(thing.write, 'the gate board'); await ctx.wait(3.2); card.remove(); }
-    if (thing.after) await ctx.wait(thing.after);
-    mara.root.visible = teo.root.visible = true;
-    still(false);
-    show();
-    open(true);
-  }
-
-  draw();
-  const offKey = ctx.listen(window, 'keydown', e => {
-    if (e.repeat || busy || ctx.paused) return;
-    idle = 0;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); swap(); }
-    else if (e.key.toLowerCase() === 'e') document.activeElement?.closest?.('.night') && /** @type {HTMLElement} */ (document.activeElement).click();
-  });
-  // drag across the picture to look the other way
-  let from = null;
-  const offDown = ctx.listen(window, 'pointerdown', e => { idle = 0; from = e.clientX; });
-  const offUp = ctx.listen(window, 'pointerup', e => { if (from !== null && Math.abs(e.clientX - from) > 110) swap(); from = null; });
-  const offMove = ctx.listen(window, 'pointermove', () => { idle = Math.min(idle, 6); });
-  const offFrame = ctx.frame(dt => {
-    for (const {thing, el} of rings) {
-      const at = !busy && thing.view === view && !done.has(thing.id) ? ctx.screen(thing.at()) : null;
-      el.hidden = !at?.seen;
-      if (at?.seen) el.style.translate = `${at.x}px ${at.y}px`;
-    }
-    if (!busy && (idle += dt) > 14) out();     // nobody is kept waiting
-  });
-
-  await finished;
-  offKey(); offDown(); offUp(); offMove(); offFrame();
-  for (const {el} of rings) el.remove();
-  tray.remove();
-  turn.remove();
-  mara.root.visible = teo.root.visible = true;
 }
 
 /** One, two, three, kick. Her hand is your tap. True after two clean rounds; after five it goes on anyway. */

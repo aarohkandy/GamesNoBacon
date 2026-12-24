@@ -146,7 +146,8 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
   async function start() {
     await Promise.all([
       bank.extra('gutter', new URL('gutter.m4a', base)),
-      arena === 'storm' ? bank.extra('gramophone', new URL('/score/record_bar_gramophone.m4a', base)) : null
+      arena === 'storm' ? bank.extra('gramophone', new URL('/score/record_bar_gramophone.m4a', base)) : null,
+      arena === 'storm' ? bank.extra('broadcast', new URL('/score/record_sunday_broadcast.m4a', base)) : null
     ])
     if (closed) return
     if (arena === 'storm') {
@@ -188,6 +189,27 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
       voice.side = side
       voice.pan.setTargetAtTime(side, now, 0.08)
     }
+  }
+
+  // Sunday won: the station is heard out, through a set's narrow voice. Ends when the match is left.
+  let set_ = null
+  function broadcast(delay) {
+    const record = bank.get('broadcast')
+    if (!record || set_) return
+    const level = ctx.createGain(), low = ctx.createBiquadFilter(), source = ctx.createBufferSource()
+    low.type = 'lowpass'
+    low.frequency.value = 3400
+    level.gain.value = 0.3
+    source.buffer = record
+    source.connect(low).connect(level).connect(beds)
+    source.start(ctx.currentTime + delay)
+    set_ = { source, level }
+  }
+  function silence() {
+    if (!set_) return
+    set_.level.gain.setTargetAtTime(0, ctx.currentTime, 0.3)
+    set_.source.stop(ctx.currentTime + 1.5)
+    set_ = null
   }
 
   function ring(pan = 0) {
@@ -242,9 +264,10 @@ export function createCity({ ctx, bank, space, out, beds, arena, base, hear }) {
 
   function dispose() {
     closed = true
+    silence()
     for (const source of forever) source?.stop()
     for (const mark of marks) mark.source?.stop()
   }
 
-  return { start, night, update, ring, hush, dispose }
+  return { start, night, update, ring, hush, broadcast, silence, dispose }
 }

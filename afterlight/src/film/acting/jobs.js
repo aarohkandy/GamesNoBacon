@@ -13,7 +13,7 @@ const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x
 const set = (out, p, along, palm, curl) => { out.p.copy(p); out.along.copy(along); out.palm.copy(palm); out.curl = curl; return out; };
 export const POSES = {
   hip:(api, s, out) => set(out, api.at('Pelvis', s * .185, .1, .035), api.dir(-s * .25, -.45, .86), api.dir(-s, 0, 0), .3),
-  pocket:(api, s, out, t) => set(out, api.at('Pelvis', s * .17, -.035 + Math.sin(t * 1.3 + s) * .008, .075), api.dir(-s * .12, -.95, .2), api.dir(-s, 0, -.25), .6),
+  pocket:(api, s, out, t) => set(out, api.at('Pelvis', s * .165, .012 + Math.sin(t * 1.3 + s) * .008, .08), api.dir(-s * .12, -.95, .2), api.dir(-s, 0, -.25), .6),
   collar:(api, s, out, t) => set(out, api.at('Spine2', s * .045, .06 - .02 * smooth(Math.sin(t * 1.1)), .155), api.dir(-s * .75, .62, -.1), api.dir(-s * .2, 0, -1), .65),
   chest:(api, s, out, t) => set(out, api.at('Spine2', -s * .015, -.07 + Math.sin(t * 1.4) * .008, .168), api.dir(-s * .85, .5, -.1), api.dir(0, 0, -1), .2),
   neck:(api, s, out, t) => set(out, api.at('Neck', s * (.062 + Math.sin(t * 3.1) * .016), -.015 + Math.sin(t * 3.1) * .012, -.072), api.dir(-s * .75, .45, -.2), api.dir(0, -.2, 1), .35),

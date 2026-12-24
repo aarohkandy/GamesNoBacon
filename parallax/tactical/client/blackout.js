@@ -40,7 +40,7 @@ function materials() {
   }
   const flat = (options, extra) => lampLit(new T.MeshStandardMaterial({ vertexColors: true, ...options }), { grime: false, ...extra })
   return {
-    brick: solid('brick', 2.2),
+    brick: houses(solid('brick', 2.2)),
     plaster: greyed(solid('plaster', 2.8), .15),
     concrete: greyed(solid('concrete', 2.6, { normalScale: new T.Vector2(1.7, 1.7) }), .35),
     stone: solid('cobble', 1.7, { roughness: .9 }),
@@ -86,6 +86,33 @@ function matte(material) {
   }
   material.customProgramCacheKey = () => key + '-matte'
   material.envMapIntensity = .25
+  return material
+}
+
+// No two houses of the same brick: the wall's own tint picks old flaking paint, yellow stock or plain red.
+function houses(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec2 q = vec2(lampPos.x + lampPos.z, lampPos.y);
+        float lum = dot(diffuseColor.rgb, vec3(.21,.72,.07));
+        if (vColor.b > vColor.r*1.04) {
+          // Limewash and paint of better years, coming away in sheets from the bottom up.
+          float coat = smoothstep(.4, .47, grimeNoise(q*.9)*.6 + grimeNoise(q*4.3)*.3 + grimeNoise(q*23.)*.1 + .16*smoothstep(.2, 2.4, lampPos.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb*.8, vec3(.1,.12,.115)*(.55 + 2.2*lum + .3*grimeNoise(q*2.)), coat);
+        } else if (vColor.g > vColor.r*.93) {
+          diffuseColor.rgb = mix(diffuseColor.rgb, lum*vec3(1.22,.98,.66), .8);
+        } else {
+          diffuseColor.rgb = mix(diffuseColor.rgb, lum*vec3(1.05,.95,.92), .3 + .5*smoothstep(.45, .75, grimeNoise(q*.35 + 7.)));
+        }
+        // Repairs in other bricks, and the black wash under every ledge.
+        diffuseColor.rgb *= 1. - .28*step(.74, grimeNoise(floor(q*vec2(1.4, 2.6))*.73)) ;
+        diffuseColor.rgb *= 1. - .35*smoothstep(.55, .8, grimeNoise(vec2(q.x*3.1, q.y*.45)))*smoothstep(1.2, 3.2, lampPos.y);
+      }`)
+  }
+  material.customProgramCacheKey = () => key + '-houses'
   return material
 }
 
@@ -458,10 +485,17 @@ export function buildBlackout(group, quality = 'medium') {
         // Flat on top where the next one pressed down, slumped at the ends.
         p.setXYZ(q, px*len*.56, Math.min(py, .72)*tall*.55*tie*belly - px*px*px*px*tall*.35*droop, pz*wide*.6*tie*belly)
       }
+      for (let q = 0; q < p.count; q++) {
+        const px = p.getX(q), pz = p.getZ(q)
+        p.setY(q, p.getY(q) + .011*Math.sin(px*41 + lump) * Math.sin(pz*29 + lump*3))
+      }
       g.computeVertexNormals()
+      const low = Float32Array.from({ length: p.count }, (_, q) => .5 + .5*Math.min(1, Math.max(0, p.getY(q)/(tall*.4) + .7)))
+      const order = g.index ? g.index.array : null
       g.rotateZ(tilt).rotateY(turn + (long ? 0 : Math.PI/2))
-      const shade = [0xc2bcae,0x8e8b80,0xd2cab8,0x767568,0xa89a84][(rand()*5)|0]
-      add('tarp', g.translate(x + (long ? u : v), y, z + (long ? v : u)), shade)
+      const shade = [0x8a8270,0x5e5a4e,0x968a72,0x4c4a40,0x74624a][(rand()*5)|0]
+      const made = add('tarp', g.translate(x + (long ? u : v), y, z + (long ? v : u)), shade), c = made.attributes.color
+      for (let q = 0; q < c.count; q++) { const k = low[order ? order[q] : q]; c.setXYZ(q, c.getX(q)*k, c.getY(q)*k, c.getZ(q)*k) }
     }
     for (let j = 0; j < courses; j++) for (let r = 0; r < rows; r++) {
       // Only the faces of the stack are ever seen.
@@ -556,7 +590,14 @@ export function buildBlackout(group, quality = 'medium') {
     const strokes = [0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f]
     const layout = [[0,.1,1],[.055,.05,0],[.055,-.05,0],[0,-.1,1],[-.055,-.05,0],[-.055,.05,0],[0,0,1]]
     String(value).split('').forEach((digit, i) => layout.forEach(([dx, dy, flat], bit) => {
-      if (strokes[+digit] >> bit & 1) mark('leaf', flip*((i - .5)*.19 + dx), y + dy, flat ? .09 : .028, flat ? .028 : .085, 0xd9c27a)
+      if (!(strokes[+digit] >> bit & 1)) return
+      // Three dabs to a stroke, some flaked away, none quite in line.
+      for (let k = -1; k <= 1; k++) {
+        const n = Math.abs(Math.sin((value*31 + i*17 + bit*7 + k*3)*12.9898)*43758.5453)%1
+        if (n < .2) continue
+        mark('leaf', flip*((i - .5)*.19 + dx + (flat ? k*.03 : (n - .5)*.008)), y + dy + (flat ? (n - .5)*.008 : k*.028),
+          flat ? .022 + n*.012 : .02 + n*.01, flat ? .02 + n*.01 : .02 + n*.012, n < .55 ? 0x6a6248 : 0x8c7f55)
+      }
     }))
   }
 

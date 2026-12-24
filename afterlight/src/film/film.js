@@ -22,6 +22,7 @@ import { buildNightBag } from './bag.js';
 import { findDesk } from './read.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
+import { slice, upload, budget } from './sets/lib.js';
 import { createLookLight } from './kit/skin.js';
 import { holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
@@ -208,9 +209,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = {name, data, scene, key, rim, flame, wicks, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean || data.oneShadow) key.castShadow = false; // the set's own lamp is the one caster
+      await slice();
       await equip(set, {renderer, quality});
+      await upload(renderer, scene); // the bag, the papers, the hands and what they hold
+      await slice();
       // where a paper can lie here is looked for now, behind the loading picture, not when it is wanted
       try { findDesk(set); } catch (error) { console.warn('Afterlight reading place', name, error); }
+      await slice();
       await compile(set);
       return set;
     })();
@@ -304,41 +309,58 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
   let live = false; // a picture of the story has been up: from here on, building must not cost a frame
+  // behind a picture that is up, building gets a few ms of a frame; behind a curtain or the title, much more
+  const curtained = () => !live || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
+  budget(() => curtained() ? 30 : 6);
+  // A pipeline is made for one kind of target only, and a set is drawn into two: the lens's own (multisampled, with
+  // a depth texture) and a mirror's. A 4x4 of each serves, so the picture that is up is never drawn over.
+  const lensKind = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType, samples:4, depthTexture:new T.DepthTexture(4, 4)});
+  const mirrorKind = new T.WebGLRenderTarget(4, 4, {type:T.HalfFloatType});
+  warmer.layers.set(30); // only what warmDraw names is drawn; a layer, unlike visible, is not passed on to children
   async function warmDraw(set) {
     if (software) return;
+    // the lens makes its own targets and passes at its first draw: an empty one, while there is no picture
+    if (!current) lens.render(set.scene, warmer, null, null, 0);
     const drawn = [];
     set.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !warmed.has(o)) { warmed.add(o); drawn.push(o); } });
-    const unseen = () => !live || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
+    const kinds = set.data.mirrors?.length ? [lensKind, mirrorKind] : [lensKind];
     let size = 1;
     for (let g = 0; g < drawn.length && !dead;) {
-      if (unseen()) size = Math.max(size, Math.ceil(drawn.length / 24));
+      const behind = curtained();
+      size = behind ? Math.max(size, Math.ceil(drawn.length / 24)) : Math.min(size, 4);
       const began = performance.now();
-      // everything below happens in one task, so no frame ever sees the set half hidden
       const first = set.anchor(Object.keys(set.data.anchors)[0]).p;
       warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
       warmer.lookAt(first);
-      carryWicks(set); // before the reflections are drawn, or they count the lantern's own lamp
-      set.data.update?.(time, 0, warmer);
-      const group = new Set(drawn.slice(g, g += size)), was = new Map();
-      const show = (o, on) => { if (!was.has(o)) was.set(o, [o.visible, o.frustumCulled]); o.visible = on; };
-      for (const o of drawn) show(o, false);
-      for (const o of group) {
-        show(o, true);
-        o.frustumCulled = false;
-        for (let up = o.parent; up && up !== set.scene; up = up.parent) if (up !== set.look?.group) show(up, true);
-      }
+      const group = drawn.slice(g, g += size), before = renderer.getRenderTarget();
+      // everything below happens in one task, so no frame ever sees the set half changed
       for (const on of set.data.lean ? [true, false] : [false]) {
         if (set.data.lean) lamps(set, on);
         carryWicks(set);
-        lens.render(set.scene, warmer, null, null, 0);
+        // the lamps that count are the ones lit before anything hidden is shown
+        const lit = [], was = new Map();
+        set.scene.traverseVisible(o => { if (o.isLight && o.layers.mask & 1) lit.push(o); });
+        for (const lamp of lit) lamp.layers.enable(30);
+        const keep = o => { if (!was.has(o)) was.set(o, [o.visible, o.frustumCulled, o.layers.mask]); return o; };
+        for (const o of group) {
+          keep(o).frustumCulled = false;
+          o.layers.enable(30);
+          for (let up = o; up && up !== set.scene; up = up.parent) if (up !== set.look?.group) keep(up).visible = true;
+        }
+        for (const kind of kinds) {
+          for (const lamp of lit) if (lamp.shadow) lamp.shadow.needsUpdate = true;
+          renderer.setRenderTarget(kind);
+          renderer.render(set.scene, warmer);
+        }
+        for (const [o, [visible, culled, mask]] of was) { o.visible = visible; o.frustumCulled = culled; o.layers.mask = mask; }
+        // their maps hold only this group now: a lamp that does not redraw by itself must be asked to
+        for (const lamp of lit) { lamp.layers.disable(30); if (lamp.shadow) lamp.shadow.needsUpdate = true; }
       }
-      for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }
+      renderer.setRenderTarget(before);
       if (set.data.lean) lamps(set);
-      // drawn over in the same task, so only the current set is ever seen (behind a cover nobody looks)
-      if (current && !host.querySelector(':scope > .world-loading.cover:not(.held)')) (carryWicks(current), lens.render(current.scene, camera, null, null, 0));
       await nextFrame();
-      const took = performance.now() - began;
-      size = took < 24 ? size * 2 : took > 40 ? Math.max(1, size >> 1) : size;
+      const took = performance.now() - began, [quick, slow] = behind ? [24, 40] : [18, 22];
+      size = took < quick ? size * 2 : took > slow ? Math.max(1, size >> 1) : size;
       await stepAside(set.name);
     }
   }
@@ -376,11 +398,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
     await stepAside(name);
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
-    if (fresh) await compile(set);
+    if (fresh || !set.warmed) { await upload(renderer, set.scene); await compile(set); }
     await stepAside(name);
     if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
     // what a camera can be blocked by, worked out once behind the loading picture
     if (!set.solid) {
+      await slice();
       const marks = Object.keys(set.data.anchors).map(id => set.anchor(id).p);
       set.solid = solidFrom(set.data.group, marks.reduce((sum, v) => sum.add(v), new T.Vector3()).divideScalar(marks.length || 1), set.floor);
     }
@@ -507,7 +530,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     canvas.style.height = height + 'px';
     const dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.25 : 1,
       Math.sqrt((quality === 'high' ? 1_200_000 : 800_000) / (width * height))) * SIZES[step];
-    renderer.setSize(Math.round(width * dpr), Math.round(height * dpr), false);
+    const w = Math.round(width * dpr), h = Math.round(height * dpr);
+    // setting a canvas's size, even to what it is, waits for the card: 933 ms on an M3 Pro while a place was building
+    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
@@ -676,7 +701,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const own = set.data.closeKey;
     if (own && !lamplit) own.light.intensity = own.base * (dim < 1 ? .6 : 1);
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
-    renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
+    renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : lamplit ? lamplit.stop : shot?.look && !walking ? .9 : 1);
     if (set.data.lean) lamps(set);
     carryWicks(set);
     if (drown?.step(dt)) drown.finish();
@@ -780,7 +805,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       // the picture waits for the first shot's place only. The others are built behind it, one at a time, while
       // people talk; a cut waits for its own place (reel.ready)
-      for (const name of needed.keys()) spare.delete(name);
+      for (const name of needed.keys()) spec.title ? spare.add(name) : spare.delete(name);
       const head = plan[0]?.set ?? set, places = new Map();
       const bring = name => stage(name, needed.get(name)).then(built => { places.set(name, built); return built; });
       if (!spec.title && !builtPlaces.has(head)) {

@@ -195,12 +195,13 @@ const sizes = [1, 1.04, .95, 1.02, .975]
 // `who` is a kit/people cast name. `crew: true` takes the night crew in turn instead.
 /** @type {Record<string, any>} */
 const looks = {
-  // `pool`: who can be that kind at night. Each kind has its own people, so no two kinds read as one man.
-  prybar: { who: 'striker_1', pool: ['striker_1', 'crew_2', 'townsfolk_4'], tool: 'prybar', crew: true, load: null },
-  visor: { who: 'striker_2', pool: ['striker_2'], crew: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: 1.08, load: null },
-  thrower: { who: 'striker_3', pool: ['striker_3', 'townsfolk_1', 'striker_4'], crew: true, tool: 'lantern', load: null },
-  stripped: { who: 'townsfolk_3', pool: ['townsfolk_3'], crew: true, tool: 'pipe', bare: true, load: null },
-  snuffer: { who: 'crew_4', pool: ['crew_4', 'crew_3'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
+  // `pool`: who can be that kind at night. Each kind has its own people, so no two kinds read as one man, and
+  // as many as it sends into one street, so nobody meets himself.
+  prybar: { who: 'striker_1', pool: ['striker_1', 'company_4', 'crew_2'], tool: 'prybar', crew: true, load: null },
+  visor: { who: 'striker_2', pool: ['striker_2', 'crew_3'], crew: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: 1.08, load: null },
+  thrower: { who: 'striker_3', pool: ['striker_3', 'striker_4', 'townsfolk_1'], crew: true, tool: 'lantern', load: null },
+  stripped: { who: 'townsfolk_5', pool: ['townsfolk_5', 'teo', 'sil'], crew: true, tool: 'pipe', bare: true, load: null },
+  snuffer: { who: 'company_3', pool: ['company_3', 'crew_4'], crew: true, tool: 'snuffer', scale: 1.05, load: null },
   line: { who: 'striker_1', crew: true },
   tarpline: { who: 'crew_2' },
   torch: { who: 'townsfolk_1', crew: true, tool: 'lantern' },
@@ -299,6 +300,10 @@ const from = v(), to = v(), want = v(), local = v()
 const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
 const UP = v().set(0, 1, 0)
 const dealt = {}
+/** Who stands in the street now, and when each was last dealt. @type {Record<string, { here: number, last: number }>} */
+const about = {}
+let deals = 0
+const present = who => about[who] ??= { here: 0, last: 0 }
 
 // Outside code finds joints by these names.
 const ALIAS = { hand_l: 'L Hand', hand_r: 'R Hand', spine_01: 'Spine1', spine_02: 'Spine2', neck_01: 'Neck' }
@@ -316,8 +321,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
   if (!loaded) return standIn(kind, tool)
   dressWorn()
+  // The one of the kind who is not here yet, else whoever has been away longest.
   const pool = look.pool || NIGHT
-  const who = roam && deal >= 0 && look.deal === undefined ? pool[deal % pool.length] : look.who
+  const who = roam && deal >= 0 && look.deal === undefined
+    ? pool.reduce((a, b) => (present(b).here - present(a).here || present(b).last - present(a).last) < 0 ? b : a) : look.who
+  present(who).here++
+  present(who).last = ++deals
   const person = kit.createPerson(who)
   const root = person.root, model = person.model
   root.name = 'crew ' + kind
@@ -631,7 +640,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     group: root, person, tool, hand, cup, grip, apply, expression, fallback: false, head: out => at(bone('Head'), out),
     fade(opacity) { root.visible = opacity > .4 },
     // Kit geometry and materials are shared and stay; only what was made for this body goes.
-    dispose() { person.dispose(); for (const geometry of made) geometry.dispose() }
+    dispose() { present(who).here--; person.dispose(); for (const geometry of made) geometry.dispose() }
   }
 }
 

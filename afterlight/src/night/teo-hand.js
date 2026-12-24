@@ -1,6 +1,6 @@
 // Teo's hand: what the call is played for. A small window onto the pump house, rendered from the real
 // things: his own hand and red sleeve (sets/hand.js) reaching for the red sea wheel. It never turns it.
-//   const hand = createTeoHand(ctx, .1)   {value, add(d), set(v), reached, show(on)}
+//   const hand = createTeoHand(ctx, .1)   {ready, value, add(d), set(v), reached, show(on), dispose()}
 import * as T from 'three';
 import { createHand } from '../film/sets/hand.js';
 
@@ -129,11 +129,19 @@ export function createTeoHand(ctx, value = 0) {
       if (!gone) g.putImageData(image, 0, 0);
       busy = false;
     };
-    createHand(renderer, 'teo').then(made => {
+    // Built, compiled and drawn once before the scene: the first picture must not stall the call.
+    const ready = createHand(renderer, 'teo').then(async made => {
+      if (gone) { made.dispose(); return; }
+      made.root.visible = true;
+      scene.add(made.root);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      const compiled = renderer.compileAsync(scene, camera); // the programs depend on the target
+      renderer.setRenderTarget(before);
+      await compiled;
       if (gone) { made.dispose(); return; }
       rig = made;
-      rig.root.visible = true;
-      scene.add(rig.root);
+      await draw(0);
     }).catch(error => console.warn('Afterlight: Teo’s hand is not drawn', error));
     ctx.frame((dt, time) => {
       shown += (v - shown) * Math.min(1, dt * 7);
@@ -142,12 +150,14 @@ export function createTeoHand(ctx, value = 0) {
       next = 1 / 20;
       draw(time).catch(error => { console.warn('Afterlight: Teo’s hand picture failed', error); rig = null; });
     });
-    return api(() => { gone = true; rig?.dispose(); rig = null; target.dispose(); owned.forEach(o => o.dispose()); });
+    return api(ready, () => { gone = true; rig?.dispose(); rig = null; target.dispose(); owned.forEach(o => o.dispose()); });
   }
-  return api(() => {});
+  return api(Promise.resolve(), () => {});
 
-  function api(dispose) {
+  function api(ready, dispose) {
     return {
+      /** the first picture is drawn: await it before the scene opens */
+      ready,
       get value() { return v; },
       get reached() { return reached; },
       add(d) { this.set(v + d); },

@@ -18,12 +18,13 @@ import * as Thursday from './nights/Thursday.js'
 import * as Friday from './nights/Friday.js'
 import * as Saturday from './nights/Saturday.js'
 import * as Sunday from './nights/Sunday.js'
+import * as Morning from './nights/Morning.js'
 import * as quick from './nights/quick.js'
 import * as quickCape from './nights/quick-cape.js'
 import * as quickRidge from './nights/quick-ridge.js'
 
-const NIGHTS = { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday }
-const MAPS = { Monday: 'storm', Tuesday: 'storm', Wednesday: 'storm', Thursday: 'cape', Friday: 'cape', Saturday: 'ridge', Sunday: 'storm' }
+const NIGHTS = { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday, Morning }
+const MAPS = { Monday: 'storm', Tuesday: 'storm', Wednesday: 'storm', Thursday: 'cape', Friday: 'cape', Saturday: 'ridge', Sunday: 'storm', Morning: 'storm' }
 const QUICK = { storm: quick, cape: quickCape, ridge: quickRidge }
 export const KEYS = [...Object.keys(NIGHTS), 'quick']
 const SOLIDS = { storm: stormSolids, cape: capeSolids, ridge: ridgeSolids }

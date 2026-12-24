@@ -77,7 +77,7 @@ export default async function deck(kit) {
   L.blockers(kit, group, [[3.7, 2.4, 9.6, 0, 1.2, 7.3], [2.7, 1.9, 2.5, 0, 3.4, 4.2]]);
   shoreBatch.build(shore);
   const quayside = new Set(shore.children);
-  const things = await aboard(kit, group, shore, { water: WATER, batched: (name, fn) => group.children.filter(o => o.name === name).forEach(fn) });
+  const things = await aboard(kit, group, shore, { water: WATER });
   const ashore = shore.children.filter(o => !quayside.has(o)); // what the story writes on the quay
   createCity(kit, shore, {
     waterY: WATER, seed: 9, fog, time, smoke: [3, -.27], ferries: [[3, -.3], [2, .1]],

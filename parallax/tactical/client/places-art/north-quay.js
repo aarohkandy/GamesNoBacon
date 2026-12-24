@@ -444,13 +444,16 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     return { mesh, own }
   })
   const from = new T.Vector3(), way = new T.Vector3(1, 0, 0)
-  let age = 9, was = 0, woke = 0, seen = false
+  let age = 9, was = 0, front = 0, woke = 0, seen = false
 
   return {
     boat: come,
     frame(dt, time, state) {
       const k = state.burst.k
-      if (k > was + .08 && state.eye) {
+      // a new throw: the light was out, or its front starts again from the hand
+      const fired = k > .02 && (was <= .02 || state.burst.front + .5 < front)
+      front = state.burst.front
+      if (fired && state.eye) {
         from.copy(state.burst.at)
         way.set(from.x - state.eye.x, 0, from.z - state.eye.z).normalize()
         age = 0

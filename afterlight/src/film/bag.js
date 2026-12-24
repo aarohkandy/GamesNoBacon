@@ -83,7 +83,7 @@ export function buildNightBag({makeCanvas, textures = {}, lantern, table = true,
     return own(new T.MeshStandardMaterial({map, roughnessMap:rough, roughness:1, metalness:0, side:T.DoubleSide}));
   };
   const canvasCloth = stuff('#57522f', {weave:.16, seed:5});
-  const hide = stuff('#6e4322', {wet:18, seed:9, grain:1.6});
+  const hide = stuff('#5e3a20', {wet:18, seed:9, grain:1.6});
   const lining = stuff('#b3a687', {weave:.07, wet:5, seed:13, grain:.5});
   const brass = std(0xb8904e, .32, {metalness:.9}), iron = std(0x8d857a, .42, {metalness:.85});
   const red = std(0xa81f12, .42), twine = std(0xcdb78a, .9);

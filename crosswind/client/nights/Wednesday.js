@@ -299,7 +299,7 @@ export function build(ctx) {
   strew(group, roofs.filter((_, i) => i % 2), slackRope(), new THREE.MeshStandardMaterial({ color: 0x9a8862, roughness: .9 }), { lift: .06, size: [.8, 1.2] })
   strew(group, [...roofs.filter((_, i) => i % 2 === 0), ...posts], shred(),
     new THREE.MeshStandardMaterial({ map: cloth, color: 0xc6cedb, roughness: .42, metalness: .45, side: THREE.DoubleSide }), { lift: .05, tilt: .3, size: [.75, 1.25] })
-  strew(group, perches(ctx.boxes, { height: [.02, .02], every: 9, chance: .4, seed: 31 }), wallLadder(), wood, { lift: .09, tilt: .012 })
+  strew(group, perches(ctx.boxes, { height: [.02, .02], every: 9, chance: .17, seed: 31 }), wallLadder(), wood, { lift: .09, tilt: .012 })
   ctx.night.addLamps(doors.map(([x, z, out]) => ({ x: x + out * .1, y: 2.02, z, color: [26, 14, 5], radius: 6, soft: .3, mark: 'wednesday-doors' })))
 
   const aim = v(0, 0, -39), at = v(0, 0, 0)

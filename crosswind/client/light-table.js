@@ -56,7 +56,8 @@ export const EDITS = {
     'sconce-13': END, // site A, seen from the south
     'sconce-15': END, // site B, seen from the middle and from the north start
     'sconce-17': END, // site B, seen from the north
-    'sconce-16': BESIDE, 'sconce-10': BESIDE, 'sconce-11': BESIDE
+    'sconce-10': END, // Blackwater Square, on the line out of it to the avenue
+    'sconce-16': BESIDE, 'sconce-11': BESIDE
   },
   cape: {}
 }

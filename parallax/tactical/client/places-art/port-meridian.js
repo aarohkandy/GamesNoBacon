@@ -13,12 +13,12 @@ export const mood = {
   word: 'nearly', map: 'cape',
   lamps: [[25.4, 3.3, -5.2, 2, 10, PALE]],
   key: { at: [24.8, 1.25, -1.5], colour: 0xff2a1a, power: 34, woken: 0xff6a34 },
-  dim: .3, litDim: .9,
+  dim: .3, litDim: .55,
   sky: { zenith: 0x0a0e15, horizon: 0x222e3c, glow: 0x55687e, glowDir: [.64, .22, -.74], stars: 0, cloud: .93, scroll: 7, land: 0 },
   litSky: { zenith: 0x10121a, horizon: 0x3a3438, glow: 0xa08878, glowDir: [.64, .22, -.74], stars: 0, cloud: .88, scroll: 5, land: 0 },
   ring: null,
   moon: { colour: 0x8ea6c4, intensity: .42, dir: [.55, .55, -.63] },
-  fog: 0x0e1a20, litFog: 0x201c22, density: .0075, hemi: 0.03, litHemi: 0.10, litMoon: 1.1,
+  fog: 0x0e1a20, litFog: 0x201c22, density: .0075, hemi: 0.03, litHemi: 0.05, litMoon: .6,
   spot: { at: [21.3, 1.15, .42], to: [23.6, .6, -3.6], colour: 0xff2a1a, intensity: 62, angle: 1.35, penumbra: .8, distance: 24, decay: 1.5 },
   hands: { rim: 0xff3a24, rimDir: [.8, .2, -.5], fill: 0x6a86a8, fillLevel: .4 },
   rain: 2, slant: .5,
@@ -70,7 +70,7 @@ void main(){
   if (v > .956 && torn + pNoise(vec2(u*7., v*400.))*.4 < .66 + (v - .956)*19.) discard;
   float line = smoothstep(.04, .012, abs(v - .962 - (fbm(vec2(u*.3, uTime*.5)) - .5)*.05));
   float spume = smoothstep(.3, .75, fbm(vec2(u*1.1, v*60. + uTime*2.)));
-  vec3 dark = vec3(.0007,.0022,.0032) + vec3(.0009,.0034,.0045)*body + vec3(.003,.0075,.009)*(thread*web + curtain) + vec3(.0,.003,.0035)*lip;
+  vec3 dark = vec3(.0007,.0022,.0032) + vec3(.0009,.0034,.0045)*body + vec3(.006,.015,.018)*(thread*web + curtain) + vec3(.0,.003,.0035)*lip;
   vec3 lit = vec3(.003,.016,.023) + vec3(.008,.055,.058)*body*(.25 + 1.3*chop)*(.6 + .6*swell)
            + vec3(.02,.21,.17)*smoothstep(.82, .95, v)*(.3 + heave)
            + vec3(.14,.25,.27)*(web*.45 + thread*.45)*(.25 + .75*v)*(.3 + ripple)
@@ -79,7 +79,7 @@ void main(){
   lit *= 1. - hollow*.5;
   vec3 c = mix(dark, lit, clamp(uFlash, 0., 1.));
   // Always just visible: the broken white along its top.
-  c += mix(vec3(.016,.028,.033), vec3(.8,1.05,1.02), uFlash)*line*(.4 + spume);
+  c += mix(vec3(.04,.066,.078), vec3(.8,1.05,1.02), uFlash)*line*(.4 + spume);
   c += vec3(.05,.02,.014)*uDawn*smoothstep(.3,.75,heave);
   // Spray hanging in front of its foot.
   c = mix(c, mix(vec3(.008,.014,.02), vec3(.09,.13,.16), uFlash), smoothstep(.45, .0, v)*.75);

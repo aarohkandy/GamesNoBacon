@@ -20,10 +20,12 @@ export const SHELL = `
 float burstShell( const in float d, const in float front, const in float reach ) {
 	float age = front / ${FRONT_SPEED.toFixed(1)};
 	float passed = ( front - d ) / ${FRONT_SPEED.toFixed(1)};
-	float tau = reach < 14.0 ? 0.06 : 0.13;
+	float tau = reach < 14.0 ? 0.06 : 0.11;
+	// the whole throw burns down too, so what the front reaches late gets less (a lance keeps it to the end)
+	float left = exp( - max( age - 0.15, 0.0 ) / ( reach > 44.0 ? 0.9 : 0.3 ) );
 	float band = passed < 0.0
-		? max( 0.45 * ( 1.0 - smoothstep( 0.06, 0.17, age ) ), exp( - passed * passed / 0.0004 ) )
-		: exp( - max( passed - 0.08, 0.0 ) / tau );
+		? max( 0.45 * exp( - max( age - 0.07, 0.0 ) / 0.2 ), left * exp( - passed * passed / 0.0004 ) )
+		: left * exp( - max( passed - 0.08, 0.0 ) / tau );
 	// held back close to the hand, or the stones at your feet go white before the street is lit at all
 	float near = smoothstep( 0.3, 2.0, d ) * mix( 0.4, 1.0, smoothstep( 1.5, 10.0, d ) );
 	return band * near * ( 1.0 - smoothstep( reach * 0.75, reach, d ) ) / ( 1.0 + 4.0 * d * d / ( reach * reach ) );
@@ -159,6 +161,7 @@ export function createImpact(scene) {
         intensity=max(intensity,flare*(.45+2.*rainSeed.w*rainSeed.w));
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
+      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+2.5*flare)*position.y')
     material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
       .replace('warmth),max(', 'warmth)+vec3(1.3,.95,.55)*flare,max(')
     material.needsUpdate = true

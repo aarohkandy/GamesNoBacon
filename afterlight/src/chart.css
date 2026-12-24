@@ -563,7 +563,7 @@
   left: 0;
   right: 0;
   padding: 20px var(--ac-inset) 5px;
-  background: linear-gradient(transparent, #0b191e 62%);
+  background: linear-gradient(transparent, #0b191e 40%);
   color: var(--ac-gold);
   font: 500 10px/1.45 var(--ac-fine);
   letter-spacing: .16em;

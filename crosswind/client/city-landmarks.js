@@ -80,7 +80,8 @@ function canopy(f,u,w,h,depth,rich,style) {
   g.relief(0,h-.114,depth,w+.09,.21,.096,material,'zinc',true)
   g.relief(0,h-.037,depth+.036,w+.15,.051,.151,brass,'iron',true)
   g.relief(0,h-.217,depth+.042,w+.12,.033,.15,gold,'iron',true)
-  g.relief(0,h-.152,depth-.214,w*.74,.04,.082,0xffc373,'fixture',true)
+  // One lamp under the awning; one long bar read as a strip tube.
+  g.relief(0,h-.152,depth-.214,.12,.05,.08,0xffc373,'fixture',true)
   for (const sign of [-1,1]) {
     const x=sign*(w*.5-.14)
     g.beam([x,h-.12,.021],[x,h-.102,depth],.044,iron,'iron',7)

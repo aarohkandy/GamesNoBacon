@@ -292,7 +292,7 @@ export function createAudio(arena = 'cape') {
       const far = clamp((d - 12) / 26, 0, 1)
       const near = Math.cos(far * Math.PI / 2) * (wall ? 0.22 : 1)
       const away = wall ? Math.max(0.55, Math.sin(far * Math.PI / 2)) : Math.sin(far * Math.PI / 2)
-      const muffled = wall ? 0.6 : 1
+      const muffled = wall ? 0.85 : 1
       if (near > 0.02) {
         hear(close, world, mix.near * near * amount * muffled / (1 + d * 0.09), {
           rate, delay: travel, pan: pan * 0.85, lp: wall ? 900 : 17000 / (1 + d * 0.07)
@@ -482,13 +482,13 @@ export function createAudio(arena = 'cape') {
     const put = (buffer, gain, delay, rate, extra) => hear(buffer, world, gain * amount, { delay, rate, pan, ...extra })
     space?.play('cloth', { delay: 0.7, rate: 0.5, gain: 1.6 * amount, pan, wall: 0 })
     // Wet canvas: a weight coming up short, the slap of it and the water thrown off.
-    put(take('bodyWet'), 1.5, 1.25, 0.62)
-    put(take('wool'), 1.6, 1.25, 0.5)
-    put(take('water'), 0.6, 1.28, 0.7, { lp: 4200 })
+    put(take('bodyWet'), 1, 1.25, 0.62)
+    put(take('wool'), 1.05, 1.25, 0.5)
+    put(take('water'), 0.4, 1.28, 0.7, { lp: 4200 })
     // A STAND-IN for the cheer: men heard through doors, swelling, and a few shouts from the windows.
-    put(file('city_hall_doors'), 2.6, 1.4, 1.3, { offset: between(1, 12), attack: 0.25, length: 2.2 })
+    put(file('city_hall_doors'), 1.7, 1.4, 1.3, { offset: between(1, 12), attack: 0.25, length: 2.2 })
     for (let i = 0; i < 6; i++) {
-      put(take('hurt'), between(0.12, 0.22), 1.45 + i * 0.13 + between(0, 0.1), between(1.15, 1.45),
+      put(take('hurt'), between(0.08, 0.14), 1.45 + i * 0.13 + between(0, 0.1), between(1.15, 1.45),
         { pan: between(-0.9, 0.9), lp: 2100, attack: 0.04, length: 0.3 })
     }
     makeRoom(3.2, 0.5)
@@ -500,6 +500,7 @@ export function createAudio(arena = 'cape') {
     setMusicLevel(MUSIC.after, 0.3)
     score?.set(null).then(() => score.sting((match ? 'match' : '') + name)).catch(err => console.warn('Could not play the score.', err))
     stem = ''
+    if (match && name === 'won' && night.key === 'Sunday') city?.broadcast(15)
   }
 
   function setMusicLevel(value, time = 0.6) {
@@ -679,7 +680,10 @@ export function createAudio(arena = 'cape') {
         score?.set(stem).catch(err => console.warn('Could not play the score.', err))
       }
       // A match's ending keeps its level until the results are left behind.
-      if (finale && (layer === 'menu' || layer === 'buy')) finale = false
+      if (finale && (layer === 'menu' || layer === 'buy')) {
+        finale = false
+        city?.silence()
+      }
       if (!finale && now >= endingUntil) setMusicLevel(MUSIC[layer])
     } else if (finale && state.remaining < 3) setMusicLevel(0)
     if (phase !== 'live' && reloadSounds.size) cancelReload()

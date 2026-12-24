@@ -52,15 +52,18 @@ export const SKIES = {
     ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
     moon: { colour: 0x9fc8bc, intensity: .5, dir: dir(.75, .55, -.35) }, fog: 0x16181a, density: .016,
   },
+  // A low moon in the gap left of the deckhouse, and one leg of the ring rising out of the cloud
+  // (never the whole arch: that is the finale's).
   'flight-deck': {
-    sky: { zenith: 0x050a1a, mid: 0x24406e, horizon: 0x9fb8d8, glow: 0xb8ccff, glowDir: dir(.355, .375, -.857), stars: .8, cloud: 0, scroll: .5, land: 0, sea: 0x6f86ac, disc: 3 },
-    ring: { at: [0, -60, -230], radius: 260, tilt: [0, 0, 0], edge: 0xdbe6ff, gap: 0, haze: .12 },
-    moon: { colour: 0xb8ccff, intensity: 1.4, dir: dir(.355, .45, -.857) }, fog: 0x16233f, density: .004,
+    sky: { zenith: 0x0a1230, mid: 0x24406e, horizon: 0x7d9ccc, glow: 0xb8ccff, glowDir: dir(-.442, .225, -.868), stars: .8, cloud: 0, scroll: .5, land: 0, sea: 0x9fb4dc, disc: 3 },
+    ring: { at: [-330, -60, -265], radius: 230, tilt: [0, 0, 0], edge: 0xdbe6ff, gap: .1, haze: .12 },
+    moon: { colour: 0xb8ccff, intensity: 1.4, dir: dir(-.442, .45, -.868) }, fog: 0x16233f, density: .004,
   },
+  // No ring in this sky: the sea stands up where it would be (places-art/port-meridian.js).
   'port-meridian': {
-    sky: { zenith: 0x10151e, horizon: 0x3a4658, glow: 0x8796ac, glowDir: dir(.68, .16, -.72), stars: 0, cloud: .9, scroll: 6 },
-    ring: { at: [200, 20, -340], radius: 240, tilt: [0, -.5, -.15], edge: 0x8796ac, gap: .28, haze: .9 },
-    moon: { colour: 0x9fb0cc, intensity: .7, dir: dir(.55, .55, -.63) }, fog: 0x222b38, density: .016,
+    sky: { zenith: 0x10151e, horizon: 0x3a4658, glow: 0x8796ac, glowDir: dir(.68, .16, -.72), stars: 0, cloud: .9, scroll: 6, land: 0 },
+    ring: null,
+    moon: { colour: 0x9fb0cc, intensity: .7, dir: dir(.55, .55, -.63) }, fog: 0x0e1a20, density: .0075,
   },
   // Title and 5v5.
   ridge: {
@@ -145,7 +148,7 @@ vec3 clearSky(vec3 d){
   vec2 flat2 = normalize(d.xz + 1e-5);
   float side = max(dot(flat2, normalize(glowDir.xz + 1e-5)), 0.);
   c += glow*(pow(g, 6.)*.3 + pow(g, 40.)*.35 + pow(side, 4.)*exp(-up*9.)*.45);
-  return c + flash*vec3(.14, .17, .24);
+  return c + flash*vec3(.42, .5, .66);
 }
 `
 

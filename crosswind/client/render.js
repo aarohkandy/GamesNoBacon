@@ -4,7 +4,7 @@ import { eyeHeight } from '../shared/physics.js'
 import { GEAR, shotSpread, recoil } from '../shared/gear.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createAvatar, createViewModel } from './models.js'
-import { loadHumans } from './avatars.js'
+import { loadHumans, sideOf } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
@@ -114,6 +114,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
   const nights = buildNights(scene, mapId, quality)   // before warm(): every night is compiled at load
   const caps = createCapSpin(squad)
+  // Who has had his cap shot off (true once seen down), and whose clothes each man wears.
+  const bared = new Map(), wears = new Map()
   lights.street(effects.wire)
   // Whatever comes and goes in a match is a mover from the start, or its first showing redraws the city.
   lights.still([squad, scene.getObjectByName('Blackwater tram'), effects.wire, scene.getObjectByName('Memory / caps')])
@@ -166,7 +168,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     }
     for (const gun in GEAR) rig.update({ id: 0, gun, mapId }, .016)
     effects.warm()
-    caps.spin({ x: 0, y: 0, z: 0, tx: 0, ty: 2, tz: 1 })
+    for (const company of [false, true]) caps.spin({ x: 0, y: 0, z: 0, tx: 0, ty: 2, tz: 1 }, null, company)
     camera.updateMatrixWorld()
     district?.update(0, camera)
     // Far bodies and far guns sit on the mirror's and shadow's layers: draw them here too, or their
@@ -244,7 +246,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       o.frustumCulled = culled
     }
     for (const o of empty) o.count = 0
-    caps.clear()
+    caps.clear(), bared.clear()
     // Once more as a match shows it, so the kept shadow picture settles behind the loading screen.
     camera.layers.disable(2)
     frame()
@@ -304,6 +306,13 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
         squad.add(group)
         lights.person(group)
       }
+      // Clothes go by side, not spawn letter: on a hold night the strikers are team b.
+      const side = sideName(p.team, view.team)
+      wears.set(p.id, sideOf(p.team, side))
+      if (bared.has(p.id)) {
+        if (!p.alive) bared.set(p.id, true)
+        else if (bared.get(p.id)) bared.delete(p.id)
+      }
       const shove = shoves.get(p.id)
       body.center.set(p.x, p.y + .9, p.z)
       group.visible = p.id !== view.id && !p.hidden && !p.waiting && (frustum.intersectsSphere(body) || camera.position.distanceToSquared(body.center) < 64) &&
@@ -314,8 +323,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       group.rotation.y = p.yaw
       avatar.update({
         ...p, blow: shove, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
-        // Clothes go by side, not spawn letter: on a hold night the strikers are team b.
-        side: sideName(p.team, view.team),
+        side, bared: bared.has(p.id),
         // The soldier walking home carries his gun at the ground.
         pitch: p.action === 'Going home' ? -.9 : p.pitch,
         // Through a scope a far player is a near one.
@@ -353,7 +361,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       aimCamera(view, dt, look, game.time - view.lastShot)
       drawPlayers(game, view, dt)
       tap = effects.update(game, view, dt)
-      if (game.round !== capRound) caps.clear()
+      if (game.round !== capRound) caps.clear(), bared.clear()
       capRound = game.round
       caps.update(dt)
     }
@@ -379,7 +387,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   }
   function shot(e, local) {
     effects.shot(e, local)
-    if (e.head && e.hit) caps.spin(e, camera.position)
+    if (e.head && e.kill && e.hit && caps.spin(e, camera.position, wears.get(e.hit) === 'company')) bared.set(e.hit, false)
     // About a degree and a half for a carbine, gone again in a tenth of a second.
     if (local) state.kick = Math.min(.036, state.kick + Math.min(.032, Math.max(.017, GEAR[e.gun].kick * .9)))
   }

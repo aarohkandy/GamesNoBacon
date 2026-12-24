@@ -8,6 +8,8 @@ const DEG = Math.PI / 180;
 const WARM = new T.Color(0xffb066), WHITE = new T.Color(1, 1, 1);
 const SIDE = 55 * DEG; // the key never comes closer to the lens than this
 const CLOSE = /^(cu|ots|tight|profile|choose|medium|pov)$/;
+// rooms that are dark already: their own lamps stay up and the lens is not stopped down
+const DIM_ROOM = /^(office|vault|ward|tower)$/;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const reach = (lamp, head) => lamp.cd / Math.max(.6, lamp.p.distanceTo(head)) ** 2;
 
@@ -60,15 +62,18 @@ function lampsOf(set, shot) {
   return list;
 }
 
-/** An unwired lamp within arm's reach of the head. */
+/** How far it is free from the head towards a point: the framing grid (cheap) where there is one, else the ray. */
+const free = (set, clear, head, to) => set.solid ? set.solid.ray(head, to, .16) : clear(set, head, to);
+
+/** The nearest unwired lamp within arm's reach of the head. */
 function nearby(set, list, head) {
   const wired = new Set(list.map(l => l.light));
-  let found = null;
+  let found = null, best = .75;
   set.data.group.traverse(o => {
     const light = /** @type {any} */ (o);
-    if (found || !light.isPointLight || wired.has(light) || light.intensity <= .1) return;
-    const p = light.getWorldPosition(new T.Vector3());
-    if (p.distanceTo(head) < .75) found = {p, color:light.color, cd:light.intensity};
+    if (!light.isPointLight || wired.has(light) || light.intensity <= .1) return;
+    const p = light.getWorldPosition(new T.Vector3()), d = p.distanceTo(head);
+    if (d < best) { best = d; found = {p, color:light.color, cd:light.intensity, spill:light}; }
   });
   return found;
 }
@@ -95,14 +100,14 @@ function holdFront(set, list, head, camAz) {
     if (!(light.isPointLight || light.isSpotLight) || wired.has(light) || light.intensity <= .5) return;
     const p = light.getWorldPosition(new T.Vector3());
     if (p.distanceTo(head) > 8 || Math.abs(wrap(Math.atan2(p.x - head.x, p.z - head.z) - camAz)) > 80 * DEG) return;
-    set.faceHeld.push([light, light.intensity, light.intensity * .2]);
-    light.intensity *= .2;
+    set.faceHeld.push([light, light.intensity, light.intensity * .35]);
+    light.intensity *= .35;
   });
 }
 
 /**
  * Moves the lights that are there so the shot's face is lit by its lamp. Returns what holdLamps() needs, or null
- * when the old light stands. clear(set, from, to) is the camera's ray.
+ * when the old light stands. clear(set, from, to) is the camera's ray, for a set without a grid.
  */
 export function faceLight(set, shot, clear) {
   if (!set.look) return null;
@@ -133,7 +138,7 @@ export function faceLight(set, shot, clear) {
   lamp ??= memo.lamp && list.find(l => l.p.distanceTo(memo.lamp) < .05 && l.p.distanceTo(head) < 4.5);
   if (!lamp) {
     list.sort((a, b) => reach(b, head) - reach(a, head));
-    lamp = list.find(l => l.sun || clear(set, head, l.p) >= head.distanceTo(l.p) - .5) ?? list[0];
+    lamp = list.find(l => l.sun || free(set, clear, head, l.p) >= head.distanceTo(l.p) - .5) ?? list[0];
   }
   if (!lamp) return null;
   if (lamp !== jar) memo.lamp = lamp.p.clone();
@@ -147,17 +152,24 @@ export function faceLight(set, shot, clear) {
     const turned = a => Math.sin(a) * (shot.front?.x ?? 0) + Math.cos(a) * (shot.front?.z ?? 0);
     const sign = Math.abs(rel) > 8 * DEG ? Math.sign(rel) : Math.sign(was) || (turned(camAz + SIDE) >= turned(camAz - SIDE) ? 1 : -1);
     rel = sign * SIDE;
-  }
+  } // further round the far eye is lost; from behind, one cheek and one eye must still read
+  else rel = Math.sign(rel) * Math.min(Math.abs(rel), (Math.abs(rel) < 115 * DEG || shot.kind === 'two' ? 72 : 100) * DEG);
   const side = Math.sign(rel) || 1;
   memo.az[who] = camAz + rel;
 
   const close = !shot.kind || CLOSE.test(shot.kind);
   const exposure = set.data.exposure ?? 1;
-  const strength = (shot.kind === 'choose' ? 1.1 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure;
+  // the picture goes down a step behind a face and the face does not (film.js exposes by `stop`)
+  const room = DIM_ROOM.test(set.name), two = shot.kind === 'two';
+  const stop = room || shot.kind === 'wide' ? (shot.look ? .9 : 1) : .74;
+  const strength = (shot.kind === 'choose' ? 1.3 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure
+    * (shot.look ? .9 : 1) / stop;
   const real = reach(lamp, head);
   const want = T.MathUtils.clamp(real, 1.9, 3.6) * strength;
   // the lamp itself stays up where it lights from where the key does; it never doubles the key or fills from the lens
-  const held = Math.abs(own) < SIDE ? .25 : T.MathUtils.clamp(.4 * want / Math.max(real, .01), .3, 1);
+  // (a lamp that stands below the face is one we see on its table: it stays lit)
+  const low = lamp.p.y < head.y - .15;
+  const held = room || low ? .85 : Math.abs(own) < SIDE ? .25 : T.MathUtils.clamp(.4 * want / Math.max(real, .01), .3, 1);
   const already = lamp.light && Math.abs(own - rel) < .2 ? real * held * Math.max(0, 1 - lamp.p.distanceTo(head) / (lamp.light.distance || 99)) : 0;
 
   const put = (l, azimuth, elevation, distance, E) => {
@@ -168,15 +180,16 @@ export function faceLight(set, shot, clear) {
     l.intensity = E * distance * distance;
   };
   const [key, fill, hair] = spots;
-  const elevation = T.MathUtils.clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.42, .52);
+  const elevation = T.MathUtils.clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -.3, .52);
   // never behind a wall, a shelf or the lamp's own cage: the key casts shadows
   const toKey = new T.Vector3(Math.sin(camAz + rel) * Math.cos(elevation), Math.sin(elevation), Math.cos(camAz + rel) * Math.cos(elevation));
-  const free = clear(set, head, head.clone().addScaledVector(toKey, 1.3));
-  put(key, camAz + rel, elevation, T.MathUtils.clamp(free - .05, .55, 1.2), Math.max(want * .6, want - already));
-  key.color.copy(lamp.color).lerp(WHITE, .22);
+  const open = free(set, clear, head, head.clone().addScaledVector(toKey, 1.3));
+  const back = Math.abs(rel) > 90 * DEG;
+  put(key, camAz + rel, elevation, T.MathUtils.clamp(open - .1, .55, 1.2), Math.max(want * .6, want - already));
+  // grazing light turns skin pink: from behind it is paler
+  key.color.copy(lamp.color).lerp(WHITE, back ? .45 : .22);
   key.angle = close ? .6 : .75;
   // the return off the lit wall or table: from the dark side, low, never from the lens
-  const back = Math.abs(rel) > 100 * DEG;
   put(fill, camAz - side * (back ? 62 : 78) * DEG, -.45, 1.2, want * (back ? .13 : .075));
   fill.color.copy(lamp.color).multiply(new T.Color(.85, .72, .62));
   fill.angle = key.angle;
@@ -196,26 +209,31 @@ export function faceLight(set, shot, clear) {
     && Math.abs(wrap(Math.atan2(l.p.x - head.x, l.p.z - head.z) - camAz)) > 105 * DEG).sort((a, b) => reach(b, head) - reach(a, head))[0];
   set.rimColor ??= set.rim.color.clone();
   if (second) {
-    put(set.rim, Math.atan2(second.p.x - head.x, second.p.z - head.z), .4, 1.1, T.MathUtils.clamp(reach(second, head), .5, 2) * strength);
-    set.rim.color.copy(second.color);
-  } else {
-    put(set.rim, camAz - side * 148 * DEG, .5, 1.1, Math.abs(rel) > 100 * DEG ? 0 : .7 * strength);
+    put(set.rim, Math.atan2(second.p.x - head.x, second.p.z - head.z), .5, 1.1, T.MathUtils.clamp(reach(second, head), 1, 2) * strength);
+    set.rim.color.copy(second.color).lerp(WHITE, .35);
+  } else { // hair must stand off the dark behind it
+    put(set.rim, camAz - side * 148 * DEG, .6, 1.1, 1.1 * strength);
     set.rim.color.copy(set.rimColor);
   }
   set.rim.updateMatrixWorld();
   set.rim.target.updateMatrixWorld();
 
-  const two = shot.kind === 'two';
-  if (close || two) holdFront(set, list, head, camAz);
+  // the jar's own glow in front of the face: the key speaks for it now
+  if (lamp.spill && Math.abs(own) < SIDE) {
+    set.faceHeld.push([lamp.spill, lamp.spill.intensity, lamp.spill.intensity * .3]);
+    lamp.spill.intensity *= .3;
+  }
+  if ((close || two) && !room) holdFront(set, list, head, camAz);
   // every other lamp on the lens side is a front fill in disguise
   const keep = new Map();
   for (const l of list) {
     if (!l.light) continue;
     const behind = Math.abs(wrap(Math.atan2(l.p.x - head.x, l.p.z - head.z) - camAz)) > 90 * DEG;
     // a wide picture shows the room by its own lamps; close in, the others in front of the face go down
-    keep.set(l.light, !(close || two) || behind && l !== lamp ? 1 : l === lamp ? held : two ? .5 : .25);
+    // the lamps behind light the wall: down a little too, the face is what counts
+    keep.set(l.light, l === lamp ? held : room || !(close || two) ? 1 : behind ? .7 : two || shot.kind === 'medium' ? .7 : .4);
   }
-  return {keep, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
+  return {keep, stop, info:[...lamp.p.toArray().map(n => n.toFixed(2)), 'cd', lamp.cd.toFixed(1), 'rel', Math.round(rel / DEG),
     'own', Math.round(own / DEG), 'E', want.toFixed(2)].join(' ')};
 }
 

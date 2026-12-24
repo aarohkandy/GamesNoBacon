@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const HANG = .355; // from the lantern's feet to the top of its wire handle
-const ARM = .55; // from the shoulder down to the palm, the elbow a little bent
+const ARM = .42; // from the shoulder down to the palm: she holds it up and out, to see by
 const WIRE = .25; // from the hand to the weight that swings
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp, Y = new T.Vector3(0, 1, 0);
 
@@ -91,20 +91,20 @@ export function createStride(actor, lantern) {
       root.rotation.x = lean;
       root.rotation.z = .024;
       person.joint('R UpperArm', right);
-      const height = clamp(right.y - position.y - ARM, .66, .95);
+      const height = clamp(right.y - position.y - ARM, .9, 1.12);
       // a carrying arm hardly swings: a few centimetres against the other leg
       person.joint('L Foot', left);
       person.joint('R Foot', right);
-      const ahead = .05 + clamp((left.x - right.x) * sin + (left.z - right.z) * cos, -.7, .7) * .07;
-      hand.position.set(position.x - cos * .31 + sin * ahead, position.y + height, position.z + sin * .31 + cos * ahead);
+      const ahead = .22 + clamp((left.x - right.x) * sin + (left.z - right.z) * cos, -.7, .7) * .07;
+      hand.position.set(position.x - cos * .35 + sin * ahead, position.y + height, position.z + sin * .35 + cos * ahead);
       hand.palm.set(cos, 0, -sin);
       if (flame) {
         burn += dt;
         const flicker = 1 + .05 * Math.sin(burn * 11) + .03 * Math.sin(burn * 27);
-        // a soft fall: the coat is a hand's width away and the ground half a metre
-        flame.decay = 1.2;
-        flame.distance = 3.4;
-        flame.intensity = .55 * flicker;
+        // a soft fall, so it reaches her face from below without burning the coat a hand's width away
+        flame.decay = .8;
+        flame.distance = 3;
+        flame.intensity = 1.15 * flicker * (lit[0] / 1.6); // an unlit lantern stays unlit
         for (const [m] of panes) m.emissiveIntensity = .7 * flicker;
       }
     },

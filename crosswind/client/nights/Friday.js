@@ -62,7 +62,7 @@ function wetPatch() {
 }
 
 function anchor(m, drop) {
-  const iron = 0x4a4e54, red = 0x5a4234
+  const iron = 0x4a4e54, weed = 0x1f3a1c, hawser = 0x8a7a58
   const foot = -drop, at = (x, y, z = 0) => v(x, foot + y, z)
   // Crown, shank, ring, and the stock across the arms' plane.
   m.span(at(0, .25), at(0, 3.85), .2, iron, 10)
@@ -77,11 +77,30 @@ function anchor(m, drop) {
   for (const s of [-1, 1]) {
     const curve = t => at(s * 1.55 * Math.sin(t * Math.PI / 2), .25 + 1.45 * (1 - Math.cos(t * Math.PI / 2)))
     for (let i = 0; i < 8; i++) m.span(curve(i / 8), curve((i + 1) / 8), .24 - i * .012, iron, 8)
-    const tip = at(s * 1.7, 2.55), inner = at(s * .75, 1.55), outer = at(s * 2.15, 1.15)
-    for (const z of [-.2, .2]) m.triangle(tip, inner.clone().setZ(z), outer.clone().setZ(z), red)
-    m.triangle(inner.clone().setZ(-.2), outer.clone().setZ(.2), inner.clone().setZ(.2), red)
-    m.triangle(inner.clone().setZ(-.2), outer.clone().setZ(-.2), outer.clone().setZ(.2), red)
+    // A flat curved palm of plate iron on each arm, a spade 1.1 m long and a metre across, a hand thick.
+    const palm = []
+    for (let i = 0; i < 14; i++) {
+      const t = i / 14 * Math.PI * 2, along = .56 * Math.sin(t) * (1 + .08 * Math.cos(t)), across = .5 * Math.cos(t) * (1 - .38 * Math.sin(t))
+      palm.push([s * (1.62 + across * .9 + along * .22), 2.02 + along * 1.05 - across * across * .12])
+    }
+    for (const z of [-.045, .045]) for (let i = 1; i < palm.length - 1; i++) m.triangle(at(...palm[0]).setZ(z), at(...palm[i]).setZ(z), at(...palm[i + 1]).setZ(z), iron)
+    for (let i = 0; i < palm.length; i++) {
+      const [x0, y0] = palm[i], [x1, y1] = palm[(i + 1) % palm.length]
+      m.triangle(at(x0, y0).setZ(-.045), at(x1, y1).setZ(-.045), at(x1, y1).setZ(.045), iron)
+      m.triangle(at(x0, y0).setZ(-.045), at(x1, y1).setZ(.045), at(x0, y0).setZ(.045), iron)
+    }
+    // Weed hanging off the palm and the arm, long, torn and green-black.
+    for (let k = 0; k < 4; k++) {
+      const x = s * (1.25 + k * .27), y = 1.35 + k * .22, len = .7 + k * .12
+      m.triangle(at(x - .05, y), at(x + .05, y), at(x + .02 * s, y - len), weed)
+      m.triangle(at(x + .02, y), at(x + .09, y - .1), at(x + .06 * s, y - len * .7), weed)
+    }
   }
+  // A weed beard on the crown, and a piece of torn hawser hanging off the ring, frayed at its end.
+  for (let k = 0; k < 5; k++) m.triangle(at(-.2 + k * .1, .75), at(-.12 + k * .1, .75), at(-.18 + k * .1 + (k % 2 - .5) * .1, .38 - k % 3 * .1), weed)
+  m.span(at(.28, 4.05), at(.5, 3.0), .035, hawser, 6)
+  m.span(at(.5, 3.0), at(.44, 2.55), .03, hawser, 6)
+  for (const [dx, dy] of [[-.07, -.2], [0, -.32], [.08, -.24], [.04, -.16]]) m.triangle(at(.44, 2.6), at(.5 + dx, 2.55 + dy), at(.38 + dx, 2.62 + dy), hawser)
   // Stud-link chain up to the hawse, each link turned a quarter from the last.
   const link = new THREE.TorusGeometry(1, .24, 5, 10), turn = new THREE.Quaternion()
   for (let y = 4.45, i = 0; foot + y < -.1; y += .42, i++) {

@@ -884,94 +884,95 @@ function groundSheet(geo, look) {
   return { mesh, ripple }
 }
 
-// The fallen net: two sets of diagonals over the top of the heap, down the face and out on the paving, knotted where they cross.
-function drapedNet(into, mat, side) {
-  // From the middle of the heap: [out from the middle, height].
-  const path = [[0, 2.45], [.8, 2.44], [.88, 2.3], [.88, .45], [1, .08], [1.55, .035]]
-  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]))
-  const total = lengths.reduce((a, b) => a + b)
-  const at = (x, d) => {
-    let i = 0, left = d
-    while (i < lengths.length - 1 && left > lengths[i]) left -= lengths[i++]
-    const t = Math.min(1, left / lengths[i]), a = path[i], b = path[i + 1]
-    // Slack rope never lies straight: it wanders, and sags between the crates.
-    const n = Math.sin(x * 3.1 + d * 2.3 + side) * .5 + Math.sin(x * 5.7 - d * 4.1) * .5
-    const sag = d > .9 ? Math.abs(Math.sin(x * Math.PI)) * .13 : 0
-    return new THREE.Vector3(x + n * .07, Math.max(.03, a[1] + (b[1] - a[1]) * t - sag + n * .04),
-      19.25 + side * (a[0] + (b[0] - a[0]) * t + (n + 1) * .03))
-  }
-  const run = (points, r) => into.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 2, r, 5), mat, 0, 0, 0)
-  // A cargo net is lines from one lifting ring, spread over the load, with slack rope hung between them.
-  const ends = [-3.86, -3.1, -2.05, -1.4, -.45, .5, 1.3, 2.3, 2.95, 3.86]
-  const radial = (end, d) => at(end * Math.min(1, d / 1.5) ** .6, d)
-  const knot = new THREE.SphereGeometry(.07, 7, 5)
-  const tie = v => into.add(knot.clone(), mat, v.x, v.y, v.z)
-  for (const end of ends) {
-    const points = []
-    for (let d = 0; d < total; d += .14) points.push(radial(end, d))
-    points.push(radial(end, total))
-    run(points, .04)
-  }
-  for (let k = 0; k < ends.length - 1; k++) for (const [j, level] of [1.2, 1.85, 2.5, total - .3].entries()) {
-    const points = []
-    for (let n = 0; n <= 8; n++) {
-      const u = n / 8, lean = (hash(k * 7 + j + side + 2) - .5) * .4
-      const d = level + lean * (u - .5) + Math.sin(u * Math.PI) * (.18 + hash(k + j * 5) * .24)
-      const x = ends[k] + (ends[k + 1] - ends[k]) * u
-      points.push(radial(x, Math.min(total, d)))
-    }
-    run(points, .03)
-    tie(points[0])
-    tie(points[8])
-  }
-  if (side > 0) into.add(new THREE.TorusGeometry(.2, .05, 8, 20), mat, 0, 2.52, 19.25, Math.PI / 2, 0, 0)
-  // Slack heaped on the paving.
-  for (const [i, x] of [-2.7, .8, 2.9].entries()) for (let n = 0; n < 3; n++) {
-    into.add(new THREE.TorusGeometry(.3 - n * .05, .035, 6, 22), mat, x + n * .09, .05 + n * .05, 19.25 + side * (1.45 + hash(i + n) * .2),
-      Math.PI / 2 + (hash(i * 3 + n) - .5) * .25, 0, 0)
-  }
-}
-
-// The cargo net slung under the Portico. Cut it and eight metres of crates shut the passage.
+// The loading hatch in the roof of the Portico. Two shut plank leaves, a rope from their hasp along the vault
+// to an iron cleat on the east wall, made fast with a red wedge. Shoot the wedge: the rope whips away, the
+// leaves swing down and eight metres of crates fall out and shut the passage.
+const VAULT = x => 2.77 + .89 * Math.sqrt(Math.max(0, 1 - (x / 4) ** 2))
+const HATCH = { x: 0, z: 18.68, y: 3.63, half: 1.2, long: 1.3 }
+const CLEAT = { x: 3.8, y: 2.2, z: 19 }
 function buildNet(scene, sparks, puffs) {
   const iron = paint('rust', 0x565c60, 1.5, { metalness: .65 })
   const rope = paint('timber', 0xf0dcab, 5.5)
   const wood = paint('timber', 0xb4b2a6, 4)
   const batten = paint('timber', 0x8d877a, 3.4)
+  const red = paint('timber', 0xb83a28, 3.2, { roughness: .7 })
   const stencil = stencilPaint(['CAPE SOLIS', 'BONDED', 'LOT 12 - 25 CWT'])
   const crates = []
   for (let layer = 0; layer < 3; layer++) for (let col = 0; col < 8; col++) for (let row = 0; row < 2; row++) {
     const i = crates.length
-    crates.push({ x: -3.5 + col, z: 18.875 + row * .75, y: layer * .8, hung: layer === 2 && [1, 2, 5, 6].includes(col),
+    crates.push({ x: -3.5 + col, z: 18.875 + row * .75, y: layer * .8, hung: layer === 2 && row === 0 && [3, 4].includes(col),
       yaw: (hash(i + 3) - .5) * .07 })
   }
   const meshes = crateMeshes(scene, crates.length, wood, batten, iron, stencil, false)
 
-  const fixed = kit()
-  for (const x of [-3.93, 3.93]) fixed.box(iron, .1, .3, .2, x, 1.25, 19.2)
-  fixed.add(new THREE.TorusGeometry(.1, .025, 8, 16), iron, 0, 3.58, 19.2)
-  scene.add(fixed.group('net fittings'))
-  const slung = kit()
-  cord(slung, rope, [0, 3.55, 19.2], [0, 3.2, 19.2], .05)
-  slung.add(new THREE.SphereGeometry(.14, 12, 10), rope, 0, 3.2, 19.2)
-  cord(slung, rope, [0, 3.2, 19.2], [3.9, 2.9, 19.2], .032)
-  cord(slung, rope, [3.9, 2.9, 19.2], [3.9, 1.25, 19.2], .032)
-  for (const side of [-1, 1]) {
-    for (const z of [18.5, 20]) {
-      cord(slung, rope, [0, 3.2, 19.2], [side * 1.02, 3.12, z], .04)
-      for (const y of [2.23, 2.66, 3.09]) cord(slung, rope, [side * .96, y, z], [side * 3.04, y, z], .03)
-    }
-    for (let i = 0; i <= 5; i++) {
-      const x = side * (.98 + i * .408)
-      for (const z of [18.49, 20.01]) cord(slung, rope, [x, 3.12, z], [x, 2.22, z], .024)
-      cord(slung, rope, [x, 2.22, 18.49], [x, 2.22, 20.01], .024)
-    }
+  // A leaf: planks across, three iron straps along, a hinge strap at its pivot edge. Built from the pivot
+  // edge outwards (+x), so the right one is turned about y.
+  const leaf = () => {
+    const k = kit()
+    const planks = 6, run = HATCH.long / planks
+    for (let i = 0; i < planks; i++) k.box(i % 2 ? batten : wood, HATCH.half - .02, .05, run - .012, HATCH.half / 2, 0, -HATCH.long / 2 + run * (i + .5))
+    for (const x of [.22, .6, .98]) k.box(iron, .1, .062, HATCH.long + .02, x, 0, 0)
+    k.box(iron, .12, .066, HATCH.long, .03, 0, 0)
+    for (const x of [.22, .6, .98]) for (const z of [-.55, 0, .55]) k.cyl(iron, .022, .022, .07, x, 0, z, 0, 0, 0, 6)
+    return k.group('hatch leaf')
   }
-  const sling = slung.group('cargo net')
+  const leaves = [-1, 1].map(side => {
+    const pivot = new THREE.Group()
+    pivot.position.set(HATCH.x + side * HATCH.half, HATCH.y, HATCH.z)
+    const one = leaf()
+    one.rotation.y = side > 0 ? Math.PI : 0
+    pivot.add(one)
+    scene.add(pivot)
+    return pivot
+  })
+
+  const fixed = kit()
+  // Hasp and ring bolt where the leaves meet, the wedge under the rope on the cleat, the cleat and its plate.
+  fixed.box(iron, .26, .05, .12, 0, 3.6, HATCH.z)
+  fixed.add(new THREE.TorusGeometry(.07, .02, 6, 12), iron, 0, 3.56, HATCH.z, Math.PI / 2, 0, 0)
+  fixed.box(iron, .06, .16, .3, 3.93, CLEAT.y, CLEAT.z)
+  fixed.box(iron, .16, .05, .3, CLEAT.x + .05, CLEAT.y, CLEAT.z)
+  for (const dz of [-.13, .13]) fixed.box(iron, .06, .08, .06, CLEAT.x + .13, CLEAT.y, CLEAT.z + dz)
+  // The rope's end, made fast in figures of eight and left to hang.
+  for (let n = 0; n < 3; n++) fixed.add(new THREE.TorusGeometry(.065, .018, 6, 10), rope, CLEAT.x + .06, CLEAT.y + .025, CLEAT.z + (n - 1) * .07, 0, Math.PI / 2, 0)
+  cord(fixed, rope, [CLEAT.x + .06, CLEAT.y + .03, CLEAT.z + .15], [CLEAT.x + .02, CLEAT.y - .32, CLEAT.z + .28], .02)
+  scene.add(fixed.group('hatch fittings'))
+  // The red-painted wedge, driven in beside the cleat; its bullet marks are the marks the shots leave.
+  const wedgeShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(.3, 0), new THREE.Vector2(.3, .11)])
+  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, { depth: .13, bevelEnabled: false })
+  const wedge = new THREE.Mesh(wedgeGeo, red)
+  // Its big face looks into the arch; it lies along z from the cleat towards the hatch's end of the wall.
+  wedge.position.set(CLEAT.x + .02, CLEAT.y - .06, CLEAT.z - .12)
+  wedge.rotation.set(0, Math.PI / 2, 0)
+  wedge.castShadow = true
+  scene.add(wedge)
+  const bore = new THREE.MeshBasicMaterial({ color: 0x08080a })
+  const marks = [[.08, .012], [.14, .02], [.2, .03], [.25, .045]].map(([u, v]) => {
+    const mark = new THREE.Mesh(new THREE.CircleGeometry(.013, 8), bore)
+    mark.position.set(CLEAT.x + .02 - .003, CLEAT.y - .06 + v, CLEAT.z - .12 - u)
+    mark.rotation.y = -Math.PI / 2
+    mark.visible = false
+    scene.add(mark)
+    return mark
+  })
+  // The stencilled board over the cleat.
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(.62, .22), new THREE.MeshStandardMaterial({ roughness: .85, map: canvasTexture(256, 96, (g, w, h) => {
+    g.fillStyle = '#d7cdb0'; g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#3a2a1a'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10)
+    g.fillStyle = '#2a1c10'; g.textAlign = 'center'; g.font = '800 34px "Courier New", monospace'
+    g.fillText('STAND CLEAR', w / 2, 44); g.fillText('- LOAD -', w / 2, 82)
+  }) }))
+  board.position.set(3.96, CLEAT.y + .46, CLEAT.z)
+  board.rotation.y = -Math.PI / 2
+  scene.add(board)
+
+  // The rope along the vault from the hasp to the wall, then down to the cleat: hugging the plaster, nothing hangs.
+  const slung = kit()
+  const path = [0, .8, 1.6, 2.4, 3.1, 3.6, 3.9].map(x => [x, VAULT(x) - .035, HATCH.z + (CLEAT.z - HATCH.z) * (x / 3.9) ** 2])
+  path.push([3.88, CLEAT.y + .35, CLEAT.z], [CLEAT.x + .06, CLEAT.y + .05, CLEAT.z])
+  for (let i = 0; i < path.length - 1; i++) cord(slung, rope, path[i], path[i + 1], .024)
+  const sling = slung.group('hatch rope')
   const fallen = kit()
-  cord(fallen, rope, [3.9, 2.9, 19.2], [3.9, 1.25, 19.2], .032)
-  drapedNet(fallen, rope, 1)
-  drapedNet(fallen, rope, -1)
   // The parted hoist rope, lying where it fell.
   fallen.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-1.3, 2.47, 19.1], [-.4, 2.52, 19.55], [.3, 2.47, 19.2],
     [.5, 2.5, 19.9], [.66, 2.2, 20.2], [.5, 1.35, 20.24], [.72, .9, 20.2]].map(p => new THREE.Vector3(...p))), 60, .05, 6), rope, 0, 0, 0)
@@ -980,28 +981,33 @@ function buildNet(scene, sparks, puffs) {
     fallen.box(i % 5 ? wood : batten, .2 + hash(i) * .7, .025, .07 + hash(i + 1) * .08,
       -3.8 + hash(i + 2) * 7.6, .05, 19.25 + side * (.85 + hash(i + 4) * hash(i + 5) * 1.3), 0, hash(i + 6) * 6, 0)
   }
-  const wreck = fallen.group('cargo net down')
+  const wreck = fallen.group('hatch down')
   scene.add(sling, wreck)
   const dummy = new THREE.Object3D()
   let state = '', landed = true
-  return function update(age, t) {
+  return function update(age, t, dt, pending, game) {
     const falling = age > .5, hit = age > .92
     sling.visible = !falling
     wreck.visible = hit
-    const creak = age > 0 && !falling ? Math.sin(age * 55) * .05 * age * 2 : 0
-    const sway = falling ? 0 : Math.sin(t * .83) * .012 + creak
-    sling.position.x = sway
+    // The leaves creak against the rope, then let go and swing down on their hinges, and hang.
+    const strain = age > 0 && !falling ? Math.sin(age * 55) * .02 * age * 2 : 0
+    const open = 1.52 * smooth(.5, .95, age) + (age > .95 ? .09 * Math.sin((age - .95) * 9) * Math.exp(-(age - .95) * 2.5) : 0)
+    leaves[0].rotation.z = -(open + strain)
+    leaves[1].rotation.z = open + strain
+    // Shots leave their marks on the wedge.
+    const index = CHANGES.cape.findIndex(c => c.id === 'net'), left = game?.city?.hp?.[index], shots = left === undefined ? 0 : 1 - Math.max(0, left) / 60
+    marks.forEach((m, n) => { m.visible = !falling && n < Math.ceil(shots * marks.length - .01) })
+    wedge.visible = !falling
     const drop = falling ? 4.9 * (age - .5) ** 2 : 0
     const key = age > 2.5 ? 'rest' : age < -1 ? 'hung' : ''
     if (!key || key !== state) {
       state = key
       crates.forEach((c, i) => {
-        const y = c.hung ? Math.max(c.y, 2.25 - drop) : c.y
-        // Down, they sit any way they landed.
-        dummy.position.set(c.x + (hit ? (hash(i + 17) - .5) * .09 : sway), hit ? y : 2.25 - drop, c.z + (hit ? (hash(i + 11) - .5) * .07 : 0))
+        // Out of the hatch, down to where they come to rest. The others turn up in the dust.
+        const y = c.hung ? Math.max(c.y, 2.8 - drop) : c.y
+        dummy.position.set(c.x + (hit ? (hash(i + 17) - .5) * .09 : 0), hit ? y : 2.8 - drop, c.z + (hit ? (hash(i + 11) - .5) * .07 : 0))
         dummy.rotation.set(0, hit ? c.yaw * 2.2 : 0, 0)
-        // Only the slung crates are seen until the dust hides the rest arriving.
-        dummy.scale.set(.93, 1, .86).multiplyScalar(hit || c.hung ? 1 : 0)
+        dummy.scale.set(.93, 1, .86).multiplyScalar(hit || (c.hung && falling) ? 1 : 0)
         dummy.updateMatrix()
         for (const m of meshes) m.setMatrixAt(i, dummy.matrix)
       })
@@ -1625,7 +1631,7 @@ const MAPS = {
     }
   }),
   cape: (scene, sparks, puffs) => ({
-    tags: [['net', 0, 3.1, 19.38, 1.8], ['bond', -22.2, 1, 5.62]],
+    tags: [['bond', -22.2, 1, 5.62]],
     parts: {
       net: buildNet(scene, sparks, puffs),
       sluice: buildSluice(scene, puffs),

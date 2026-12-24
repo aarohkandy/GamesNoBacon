@@ -23,7 +23,7 @@ export const CHANGES = {
       zone: { minX: -36, maxX: -27.3, minZ: -9, maxZ: -7.6 }, boxes: [{ kind: 'drift', x: -31.65, z: -8.3, w: 8.7, d: 1.4, y: 0, h: .95 }], line: 'the snow ledge is down on Cliff Walk.' }
   ],
   cape: [
-    { id: 'net', name: 'Cargo net', kind: 'close', crush: true, trigger: { shoot: { x: 0, y: 3.2, z: 19.2, r: .35, hp: 60 } },
+    { id: 'net', name: 'Cargo net', kind: 'close', crush: true, trigger: { shoot: { x: 3.8, y: 2.2, z: 19, r: .4, hp: 60 } },
       zone: { minX: -4, maxX: 4, minZ: 18.5, maxZ: 20 }, boxes: [{ kind: 'crate', x: 0, z: 19.25, w: 8, d: 1.5, y: 0, h: 2.4, tone: 1 }], line: 'the cargo net is down. The Portico is shut.' },
     { id: 'sluice', name: 'Sluice wheel', kind: 'flood', trigger: { hold: { x: 16, z: 13, seconds: 2 } }, prompt: 'Open the sluice',
       zone: { minX: 3, maxX: 15, minZ: 9, maxZ: 16 }, line: 'the sluice is open. The yard is flooding.' },

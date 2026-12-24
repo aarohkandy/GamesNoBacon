@@ -9,6 +9,33 @@ const ASSETS = new URL('../../../assets/', import.meta.url).href;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const WARM = 0xffc084;
 
+// Building behind a running picture may cost it a few ms of each frame. `await slice()` returns at once while this
+// frame still has time for building, else waits for the next one; film.js says how much that is (budget).
+let since = 0, turn = null, allow = () => 6;
+export const budget = fn => { allow = fn; };
+export async function slice() {
+  while (performance.now() - since > allow()) await (turn ??= frame().then(() => { turn = null; since = performance.now(); }));
+}
+
+// Every map under `root` goes to the card before anything is drawn with it, two per frame (more behind a curtain):
+// left to the first draw, a whole place was sent in one. The card's work is not ours to time, so it is counted.
+export async function upload(renderer, root) {
+  const maps = new Set();
+  root.traverse(o => {
+    for (const material of [].concat(o.material ?? [])) {
+      for (const value of Object.values(material)) if (value?.isTexture) maps.add(value);
+      for (const u of Object.values(material.uniforms ?? {})) if (u?.value?.isTexture) maps.add(u.value);
+    }
+  });
+  let sent = 0;
+  for (const map of maps) {
+    if (map.isRenderTargetTexture || !map.version || !map.image || map.image.complete === false) continue;
+    if (renderer.properties.get(map).__version === map.version) continue; // there already
+    renderer.initTexture(map);
+    if (++sent % (allow() > 6 ? 6 : 2) === 0) await frame();
+  }
+}
+
 export function rng(seed = 1) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -32,7 +59,7 @@ export function canvasTexture(width, height, draw, { color = true, repeat = fals
 // Disposing one only frees GPU memory; three.js uploads again if another set still draws it.
 const textureCache = new Map(), modelCache = new Map();
 
-function regrade(image, mean) {
+async function regrade(image, mean) {
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
@@ -41,18 +68,27 @@ function regrade(image, mean) {
   const data = g.getImageData(0, 0, canvas.width, canvas.height), p = data.data;
   const linear = Float32Array.from({ length: 256 }, (_, i) => new T.Color().setRGB(i / 255, 0, 0, T.SRGBColorSpace).r);
   const srgb = Uint8ClampedArray.from({ length: 4097 }, (_, i) => Math.round(255 * new T.Color(i / 4096, 0, 0).getRGB({}, T.SRGBColorSpace).r));
+  // a 1k scan is tens of ms of this: in bands of 64k pixels, so it never takes a frame whole
+  const bands = async each => {
+    for (let from = 0; from < p.length; from += 262144) {
+      await slice();
+      each(from, Math.min(p.length, from + 262144));
+    }
+  };
   const sum = [0, 0, 0];
-  for (let i = 0; i < p.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += linear[p[i + k]];
+  await bands((from, to) => { for (let i = from; i < to; i += 4) for (let k = 0; k < 3; k++) sum[k] += linear[p[i + k]]; });
   const average = sum.map(v => Math.max(v / (p.length / 4), 1e-4));
   const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
   const flat = luma(...average);
-  for (let i = 0; i < p.length; i += 4) {
-    const shade = luma(linear[p[i]], linear[p[i + 1]], linear[p[i + 2]]) / flat;
-    for (let k = 0; k < 3; k++) {
-      const value = mean[k] * (1 + (shade - 1) * .45 + (linear[p[i + k]] / average[k] - shade) * .2);
-      p[i + k] = srgb[Math.min(4096, value * 4096 | 0)];
+  await bands((from, to) => {
+    for (let i = from; i < to; i += 4) {
+      const shade = luma(linear[p[i]], linear[p[i + 1]], linear[p[i + 2]]) / flat;
+      for (let k = 0; k < 3; k++) {
+        const value = mean[k] * (1 + (shade - 1) * .45 + (linear[p[i + k]] / average[k] - shade) * .2);
+        p[i + k] = srgb[Math.min(4096, value * 4096 | 0)];
+      }
     }
-  }
+  });
   g.putImageData(data, 0, 0);
   return canvas;
 }
@@ -72,7 +108,8 @@ export function createKit(renderer, quality = 'medium') {
       entry = {};
       entry.ready = new Promise((resolve, reject) => {
         entry.texture = loader.load(ASSETS + 'textures/' + file + '.jpg', resolve, undefined, reject);
-      });
+      // decoded here, off the main thread, not at the first upload or getImageData
+      }).then(texture => texture?.image?.decode?.().catch(() => {}));
       const t = entry.texture;
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.anisotropy = aniso;
@@ -96,7 +133,7 @@ export function createKit(renderer, quality = 'medium') {
       texture.wrapS = texture.wrapT = T.RepeatWrapping;
       texture.anisotropy = aniso;
       texture.colorSpace = T.SRGBColorSpace;
-      entry = { texture, ready: source.ready.then(() => { texture.image = regrade(source.texture.image, mean); texture.needsUpdate = true; }) };
+      entry = { texture, ready: source.ready.then(async () => { texture.image = await regrade(source.texture.image, mean); texture.needsUpdate = true; }) };
       textureCache.set(key, entry);
     }
     pending.push(entry.ready);
@@ -873,6 +910,7 @@ export async function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
   scene.add(group);
+  await upload(kit.renderer, scene);
   await precompile(kit.renderer, scene);
   await pipelines(kit.renderer, scene, V(...at));
   const target = kit.own(prefilter(kit.renderer).fromScene(scene, .02, .1, 420, { position: V(...at), size: 128 }));

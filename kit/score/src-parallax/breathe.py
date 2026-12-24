@@ -209,17 +209,19 @@ def aphelion():
     # flat second, iron far off. Second: no steps and no heart, only something heavy dragged in threes and a
     # contrabass that leans a half step. Both low, with holes
     for bar, name in enumerate(form, 1):
+        half = (bar - 1) // 4 % 2               # inside a passage the second four bars answer the first
         if (bar - 1) // 16 % 2:
             cell = (bar - 1) % 4
             if cell in (0, 2):
-                s.n(D, 'bass', 'G#1' if cell == 0 else 'A1', bar, 0 if cell == 0 else 2, 5, .6, 1.25, -.1, rev=.3,
-                    legato=1.0)
+                note = (('G#1', 'A1'), ('D2', 'C#2'))[half][cell // 2]
+                s.n(D, 'bass', note, bar, 0 if cell == 0 else 2, 5, .6, 1.25, -.1, rev=.3, legato=1.0)
             if cell in (1, 3):
-                for k, beat in enumerate((0, 1.5, 3) if cell == 1 else (3, 4.5, 6)):
-                    s.d(D, 'tom', bar, beat, .5 + .09 * k, .9, -.3 + .3 * k, rev=.4, tune=-9)
-            if cell == 3:
+                beats = ((0, 1.5, 3), (3, 4.5, 6)) if not half else ((2, 3, 4), (0, 3.5, 5.5))
+                for k, beat in enumerate(beats[cell // 2]):
+                    s.d(D, 'tom', bar, beat, .5 + .09 * k, .9, -.3 + .3 * k, rev=.4, tune=-9 if not half else -5)
+            if cell == 3 and not half:
                 s.d(D, 'brake', bar, 0, .42, .45, -.5, rev=.45, tune=-10)
-            if bar % 8 == 6:
+            if cell == 0 and half:
                 s.d(D, 'scrape', bar, 2, .5, .16, .55, rev=.45, tune=-6)
             continue
         turn16 = (bar - 1) // 16
@@ -227,11 +229,11 @@ def aphelion():
         low, rub, under = (('C#2', 'D2', 'G#1'), ('G#1', 'A1', 'C#2'), ('C#2', 'C2', 'A1'), ('E2', 'D2', 'B1'))[turn16]
         if cell != 3:
             s.n(D, 'bpizz', low if bar % 2 else rub, bar, 0, 2, .55, 1.15, -.2, rev=.2)
-            s.n(D, 'bpizz', under if cell == 2 else low, bar, 3.5, 2, .4, 1.0, .2, rev=.2)
-        if cell < 2:
+            s.n(D, 'bpizz', under if cell == 2 or half else low, bar, 5.25 if half else 3.5, 1.5, .4, 1.0, .2, rev=.2)
+        if cell < 2 and not half:
             s.d(D, 'heart', bar, 0, .7, 1.1)
             s.d(D, 'heart', bar, 1, .44, .9, tune=2)
-        if cell == 2:       # a bowed semitone that leans and lets go
+        if cell == (0 if half else 2):      # a bowed semitone that leans and lets go
             s.n(D, 'cello', 'D3', bar, 0, 4, .42, .75, -.35, rev=.3, legato=1.0)
             s.n(D, 'cello', 'C#3', bar, 4, 3, .34, .65, .35, rev=.3, legato=1.0)
         if bar % 8 == 4:

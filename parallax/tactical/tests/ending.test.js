@@ -51,3 +51,25 @@ test('a throw at the lamp is answered and undoes some of the hold', () => {
   assert.ok(result.t > hold.t + .5, `${result.t} against ${hold.t}`)
   assert.ok(result.done)
 })
+
+test('only the people you helped are on the pier, and the lights are the same whoever came', () => {
+  const pier = names => {
+    const stage = new THREE.Scene()
+    stage.fog = new THREE.FogExp2(0, .01)
+    const save = freshSave()
+    for (const name of names) save.kept[name] = true
+    const ending = createEnding(stage, { save, say: () => {} })
+    let lights = 0, lit = 0
+    stage.traverse(node => { if (/** @type {any} */ (node).isPointLight) { lights++; if (/** @type {any} */ (node).intensity > 0) lit++ } })
+    const who = ending.who
+    ending.dispose()
+    return { who, lights, lit }
+  }
+  const nobody = pier([]), two = pier(['marek', 'pia']), all = pier(Object.keys(freshSave().kept))
+  assert.deepEqual(nobody.who, [])
+  assert.deepEqual(two.who, ['Pia', 'Marek'])
+  assert.equal(all.who.length, 8)
+  assert.deepEqual([two.lights, all.lights], [nobody.lights, nobody.lights])
+  // Nobody there: one lamp still burns on the stones. (The harbour's own lamps are lit either way.)
+  assert.deepEqual([two.lit - nobody.lit, all.lit - nobody.lit], [1, 4])
+})

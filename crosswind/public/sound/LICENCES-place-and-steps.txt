@@ -1,0 +1,154 @@
+Crosswind place beds and footsteps: sources and licences.
+Files copied unchanged from the shared kit (kit/sound/assets); cut and levelled there by kit/sound/tools/edit.py.
+
+sound/rain_open.m4a
+  R23-32-Rain Downpour.flac (Red_Library_Nature_Rain)
+  source: https://archive.org/download/Red_Library_Nature_Rain/R23-32-Rain%20Downpour.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R30-25-Strange Rain into Water.flac (Red_Library_Nature_Rain)
+  source: https://archive.org/download/Red_Library_Nature_Rain/R30-25-Strange%20Rain%20into%20Water.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R22-23-Rain Falls Hard on Cement.flac (Red_Library_Nature_Rain)
+  source: https://archive.org/download/Red_Library_Nature_Rain/R22-23-Rain%20Falls%20Hard%20on%20Cement.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R30-24-Rain on Roof and Concrete.flac (Red_Library_Nature_Rain)
+  source: https://archive.org/download/Red_Library_Nature_Rain/R30-24-Rain%20on%20Roof%20and%20Concrete.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac by Piotrek Zyla (aporee_51783_60423)
+  source: https://archive.org/download/aporee_51783_60423/739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac
+  licence: http://creativecommons.org/publicdomain/mark/1.0/
+
+sound/rain_roof.m4a
+  ZOOM0003LRA.flac by Duane Null (aporee_66172_76498)
+  source: https://archive.org/download/aporee_66172_76498/ZOOM0003LRA.flac
+  licence: https://creativecommons.org/publicdomain/mark/1.0/
+
+sound/rain_window.m4a
+  739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac by Piotrek Zyla (aporee_51783_60423)
+  source: https://archive.org/download/aporee_51783_60423/739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac
+  licence: http://creativecommons.org/publicdomain/mark/1.0/
+
+sound/water_lap.m4a
+  G54-04-Pier Lap.flac (GOLD_TAPE_53_54_Water)
+  source: https://archive.org/download/GOLD_TAPE_53_54_Water/G54-04-Pier%20Lap.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/water_hull.m4a
+  G54-30-Waves Heard from Ship's Hold.flac (GOLD_TAPE_53_54_Water)
+  source: https://archive.org/download/GOLD_TAPE_53_54_Water/G54-30-Waves%20Heard%20from%20Ship%27s%20Hold.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/wind_gust.m4a
+  G55-11-Cold Wind Gusts.flac (GOLD_TAPE_55_56_Weather-Wind)
+  source: https://archive.org/download/GOLD_TAPE_55_56_Weather-Wind/G55-11-Cold%20Wind%20Gusts.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/wind_howl.m4a
+  G55-07-Howling wind.flac (GOLD_TAPE_55_56_Weather-Wind)
+  source: https://archive.org/download/GOLD_TAPE_55_56_Weather-Wind/G55-07-Howling%20wind.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/gutter.m4a
+  Gutter.ogg by aldor (Wikimedia Commons File:Gutter.ogg)
+  source: https://upload.wikimedia.org/wikipedia/commons/0/03/Gutter.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
+  licence: Public domain
+
+sound/step_stone.m4a
+  R10-50-Footsteps On Hard Stone.flac (Red_Library_Footsteps_2)
+  source: https://archive.org/download/Red_Library_Footsteps_2/R10-50-Footsteps%20On%20Hard%20Stone.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R10-36-Quick Steps on Gravel and Concrete.flac (Red_Library_Footsteps_2)
+  source: https://archive.org/download/Red_Library_Footsteps_2/R10-36-Quick%20Steps%20on%20Gravel%20and%20Concrete.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/step_wood.m4a
+  R10-09-Heavy Boots on Wooden Floor.flac (Red_Library_Footsteps_1)
+  source: https://archive.org/download/Red_Library_Footsteps_1/R10-09-Heavy%20Boots%20on%20Wooden%20Floor.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R10-21-Walking with Boots on Wooden Floor.flac (Red_Library_Footsteps_1)
+  source: https://archive.org/download/Red_Library_Footsteps_1/R10-21-Walking%20with%20Boots%20on%20Wooden%20Floor.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/step_metal.m4a
+  R10-56-Footsteps on Metal Staircase.flac (Red_Library_Footsteps_2)
+  source: https://archive.org/download/Red_Library_Footsteps_2/R10-56-Footsteps%20on%20Metal%20Staircase.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R11-41-Walking Up Metal Stairs.flac (Red_Library_Footsteps_4)
+  source: https://archive.org/download/Red_Library_Footsteps_4/R11-41-Walking%20Up%20Metal%20Stairs.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/step_water.m4a
+  R10-31-Walking in Water.flac (Red_Library_Footsteps_2)
+  source: https://archive.org/download/Red_Library_Footsteps_2/R10-31-Walking%20in%20Water.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R10-46-Running in Water.flac (Red_Library_Footsteps_2)
+  source: https://archive.org/download/Red_Library_Footsteps_2/R10-46-Running%20in%20Water.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/step_boot.m4a
+  R11-14-Walking Up Close with Boots.flac (Red_Library_Footsteps_3)
+  source: https://archive.org/download/Red_Library_Footsteps_3/R11-14-Walking%20Up%20Close%20with%20Boots.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  G18-05-Footsteps on Pavement.flac (GOLD_TAPE_16_17_18_Ambience)
+  source: https://archive.org/download/GOLD_TAPE_16_17_18_Ambience/G18-05-Footsteps%20on%20Pavement.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/step_gravel.m4a
+  R11-03-Walking on Gravel.flac (Red_Library_Footsteps_3)
+  source: https://archive.org/download/Red_Library_Footsteps_3/R11-03-Walking%20on%20Gravel.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R17-19-Walking Around a Room.flac (Red_Library_Footsteps_4)
+  source: https://archive.org/download/Red_Library_Footsteps_4/R17-19-Walking%20Around%20a%20Room.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/cloth.m4a
+  R18-13-Heavy Clothing Movement in Room.flac (Red_Library_Foley_Props_2)
+  source: https://archive.org/download/Red_Library_Foley_Props_2/R18-13-Heavy%20Clothing%20Movement%20in%20Room.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R18-14-Heavy Clothing Movement in Room.flac (Red_Library_Foley_Props_2)
+  source: https://archive.org/download/Red_Library_Foley_Props_2/R18-14-Heavy%20Clothing%20Movement%20in%20Room.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/breath.m4a
+  R17-51-Man Breathing.flac (Red_Library_Voices_Mixed)
+  source: https://archive.org/download/Red_Library_Voices_Mixed/R17-51-Man%20Breathing.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R15-55-Woman Breathing.flac (Red_Library_Voices_Women)
+  source: https://archive.org/download/Red_Library_Voices_Women/R15-55-Woman%20Breathing.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R15-30-Man Breathing Heavily.flac (Red_Library_Voices_Men_1)
+  source: https://archive.org/download/Red_Library_Voices_Men_1/R15-30-Man%20Breathing%20Heavily.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/creak.m4a
+  G27-11-Ship Creaks.flac (GOLD_TAPE_27_Creaks)
+  source: https://archive.org/download/GOLD_TAPE_27_Creaks/G27-11-Ship%20Creaks.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+  R28-03-Large Wood Ship Creaking.flac (Red_Library_Creaks)
+  source: https://archive.org/download/Red_Library_Creaks/R28-03-Large%20Wood%20Ship%20Creaking.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/drop_tin.m4a
+  ZOOM0003LRA.flac by Duane Null (aporee_66172_76498)
+  source: https://archive.org/download/aporee_66172_76498/ZOOM0003LRA.flac
+  licence: https://creativecommons.org/publicdomain/mark/1.0/
+
+sound/drop_glass.m4a
+  739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac by Piotrek Zyla (aporee_51783_60423)
+  source: https://archive.org/download/aporee_51783_60423/739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac
+  licence: http://creativecommons.org/publicdomain/mark/1.0/
+
+sound/drop_stone.m4a
+  commotionrain.mp3 by maciej janasik (aporee_15018_27383)
+  source: https://archive.org/download/aporee_15018_27383/commotionrain.mp3
+  licence: http://creativecommons.org/publicdomain/mark/1.0/
+
+sound/bell.m4a
+  MISC/BELLMisc-BOUY_Bell buoy_CS_USC.flac (SSE_Library_BELLS)
+  source: https://archive.org/download/SSE_Library_BELLS/MISC/BELLMisc-BOUY_Bell%20buoy_CS_USC.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/
+
+sound/drip.m4a
+  G53-16-Water Drip.flac (GOLD_TAPE_53_54_Water)
+  source: https://archive.org/download/GOLD_TAPE_53_54_Water/G53-16-Water%20Drip.flac
+  licence: https://creativecommons.org/publicdomain/zero/1.0/

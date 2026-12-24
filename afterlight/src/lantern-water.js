@@ -58,6 +58,7 @@ export function mountLanternWater(screen, {quality = 'high', motion = true, held
     return {destroy() {}, setPaused() {}};
   }
   screen.prepend(canvas);
+  renderer.debug.checkShaderErrors = false;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 1);
   const scene = new T.Scene();

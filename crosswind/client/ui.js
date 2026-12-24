@@ -45,7 +45,7 @@ const number = new Intl.NumberFormat('en-US')
 export const pounds = value => '£' + number.format(value)
 // The rules speak of uplinks; the street speaks of the strike wire.
 const REASONS = { 'Uplink complete': 'The wire got through', 'Signal unlinked': 'The wire was cut' }
-const plain = text => text.replace('Unlink ', 'Cut the wire at ').replace(/^Link /, 'Plant the strike wire at ')
+const plain = text => text.replace('Unlink ', 'Cut the wire at ').replace(/^Link /, 'Set the strike wire at ')
 const difficultyTag = level => level === 10 ? ' · Extreme' : ''
 const byId = id => document.getElementById(id)
 const input = id => /** @type {HTMLInputElement} */ (byId(id))
@@ -213,7 +213,7 @@ export function objectiveLine(game, me) {
   const device = game.device
   // `site` is the one site in play on a night when the other is shut.
   const both = game.site ? 'Site ' + game.site : null
-  if (!device) return me.team === 'a' ? 'Plant the strike wire at ' + (both ?? 'Site A or Site B') : 'Stop the wire: hold ' + (both ?? 'Site A and Site B')
+  if (!device) return me.team === 'a' ? 'Set the strike wire at ' + (both ?? 'Site A or Site B') : 'Stop the wire: hold ' + (both ?? 'Site A and Site B')
   if (me.team === 'a') return 'Guard the wire at Site ' + device.site + ' until it gets through'
   return device.remaining < RULES.unlink * (1 - (me.interact || 0))
     ? 'Too late to cut it. Get clear and keep your gear.'
@@ -241,7 +241,7 @@ export function buyPrompt(me, inArena, mode = 'lan', gear = undefined, night = u
     : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
   const at = night?.site ? 'Site ' + night.site : null
   const goal = me.team === 'a'
-    ? `Plant the strike wire at ${at ?? 'Site A or Site B'}: ${night?.escort ? 'it is yours to set' : 'any of you'}, hold <kbd>${keyName('use')}</kbd>`
+    ? `Set the strike wire at ${at ?? 'Site A or Site B'}: ${night?.escort ? 'it is yours to set' : 'any of you'}, hold <kbd>${keyName('use')}</kbd>`
     : 'Keep them off ' + (at ?? 'Site A and Site B')
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>${keyName('stores')}</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`

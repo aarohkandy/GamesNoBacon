@@ -311,10 +311,13 @@ function crop(person, bones, colour) {
       const [from, low] = line[i - 1], [to, high] = line[i]
       if (back >= from && back < to) limit = THREE.MathUtils.lerp(low, high, (back - from) / (to - from))
     }
-    return limit - (top - p.y)
+    return Math.min(limit - (top - p.y), top - p.y - 0.018)
   }
-  // not on the ears, which stand out from the skull
-  const ear = p => top - p.y > 0.085 && Math.abs(p.x - centre.x) > half - 0.012 && p.z - centre.z < 0.035
+  // not on the ears, which stand out from the skull a little behind its middle
+  const ear = p => {
+    const back = p.z - centre.z
+    return top - p.y > 0.085 && back > 0 && back < 0.048 && Math.abs(p.x - centre.x) > half - 0.006
+  }
   // off the skin along its own normal, or the two flicker through each other
   const key = p => p.toArray().map(v => Math.round(v * 2e4)).join(), sum = new Map()
   for (let i = 0; i < corners.length; i += 3) {

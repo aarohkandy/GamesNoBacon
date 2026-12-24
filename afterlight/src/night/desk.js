@@ -5,7 +5,8 @@
 // First person all through: Mara is never in the picture, only her hand.
 import * as T from 'three';
 import * as things from './desk-things.js';
-import { inRoom } from './desk-room.js';
+import { dress, inRoom } from './desk-room.js';
+import { runPlace } from './place.js';
 
 const {V, DESK} = things;
 const PI = Math.PI;
@@ -32,141 +33,148 @@ const VIEWS = [
   {pos:[-.9, 1.55, 1.9], look:[-3.9, 1.0, -.8], fov:42},
 ];
 
-async function lookRound(ctx, at) {
-  const {voss, add, cam, hand, say} = at;
+function lookRound(ctx) {
   left?.bag.dispose();
   const keepBag = things.bag();
   left = {bag:keepBag};
-  const marks = [];
-
-  const phone = things.telephone(keepBag);
-  phone.base.position.set(-.45, DESK, -.02);
-  phone.base.rotation.y = .25;
-  phone.rest();
-  const frame = things.frame(keepBag, await things.gatePhoto(ctx.renderer));
-  const frameRest = V(.36, DESK + .006, .3);
-  frame.position.copy(frameRest);
-  frame.rotation.y = .12;
-  const pencil = things.pencil(keepBag);
-  const pencilRest = V(-.14, DESK + .007, .34);
-  pencil.position.copy(pencilRest);
-  pencil.rotation.y = .5;
-  const bread = things.halfSandwich(keepBag);
-  bread.position.set(.22, DESK + .004, -.17);
-  bread.rotation.y = -.5;
-  const posters = await things.wallPoster(keepBag, ctx.renderer);
-  posters.position.set(-3.96, 1.6, -2.695);
-  // the sheet under her pen
-  const order = things.sheet(keepBag, .16, .22, (g, w, h, k = 0) => {
-    g.fillStyle = '#d8cfb4'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2d2a22'; g.textAlign = 'center';
-    g.font = `700 ${w * .09}px Georgia`; g.fillText('GATE CREWS', w / 2, h * .13);
-    g.fillRect(w * .1, h * .17, w * .8, 3);
-    for (let y = .26; y < .66; y += .07) g.fillRect(w * .12, h * y, w * (.6 + .15 * Math.sin(y * 40)), 2);
-    g.fillRect(w * .34, h * .82, w * .56, 3);
-    g.save(); g.beginPath(); g.rect(0, 0, w * (.34 + .58 * k), h); g.clip();
-    g.font = `italic ${w * .15}px "Snell Roundhand", "Bradley Hand", cursive`; g.fillStyle = '#17233f'; g.textAlign = 'left';
-    g.fillText('E. Voss', w * .36, h * .8);
-    g.restore();
-  }, {px:384});
-  order.position.set(-.17, DESK + .006, -.25);
-  order.rotation.y = .08;
-  for (const o of [phone.base, phone.handset, phone.cord, frame, pencil, bread, posters, order]) add(o);
-
-  // ---- she is on the line, and signing ----
-  const head = voss.head();
-  const ear = head.clone().add(V(.085, -.012, -.055));
-  const listening = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
-    V(0, -.83, .56).normalize(), V(1, 0, 0), V(0, -.83, .56).normalize().cross(V(1, 0, 0))));
-  const atEar = ear.clone().add(V(.02, -.062, .044));
-  const cradle = phone.handset.position.clone(), flat = phone.handset.quaternion.clone();
-  const grip = V();
-  /** 0 in its cradle, 1 at her ear. */
-  const lift = k => {
-    const e = smooth(k);
-    phone.handset.position.lerpVectors(cradle, atEar, e);
-    phone.handset.position.y += Math.sin(PI * e) * .07;
-    phone.handset.quaternion.slerpQuaternions(flat, listening, e);
-    phone.wire();
-  };
-  const paperAt = order.position.clone().add(V(.01, .02, .04));
-  let writing = true;
-  ctx.frame((dt, t) => {
-    if (writing) voss.hand('right', paperAt.clone().add(V(Math.sin(t * 5.3) * .012 + Math.sin(t * .9) * .02, .012, Math.cos(t * 7.1) * .004)), {curl:.75});
-  });
-  voss.hand('left', V(.12, DESK + .03, -.36), {curl:.4});
-  voss.look(paperAt);
-  voss.feel('tired', .5);
-  cam(SHOTS.open);
-  await ctx.wait(.3);
-  cam(SHOTS.across, 2.6);
-  ctx.cue('phone');
-  await ctx.wait(1.6);
-  voss.look(phone.handset.position);
-  await ctx.wait(.6);
-  voss.look(at.eye);
-  ctx.tip('Her hands are full. She looks at the telephone, then at you.');
-  await ctx.wait(1.4);
-
-  const offer = at.button('Hold it to her ear');
-  let near = false;
-  await ctx.hold(offer, {seconds:4.5, onProgress:(p, down) => {
-    const k = Math.min(1, p / .28);
-    lift(k);
-    if (p > 0) hand(grip.copy(phone.handset.position).add(V(.012, .006, 0)), {grip:'grip', curl:.8, from:[1.5, -1.7]});
-    else hand(null);
-    order.userData.redraw(Math.max(0, (p - .35) / .6));
-    if (p > .14 && !near) { near = true; ctx.cue('radio'); cam(SHOTS.ear, 1.4); }
-    if (!down && p === 0 && near) { near = false; cam(SHOTS.across, .8); }
-    // her cheek in your hand: she signs, and once, halfway, looks up into your eyes
-    voss.look(p > .48 && p < .74 ? at.eye : p > .1 ? paperAt : at.eye);
-    voss.feel(p > .48 ? 'grief' : 'tired', p > .48 ? .55 : .5);
-  }});
-  offer.remove();
-  lift(1);
-  order.userData.redraw(1);
-  ctx.tip('');
-  writing = false;
-  // she takes it from you
-  voss.hand('left', atEar.clone().add(V(.005, -.02, -.005)), {curl:.85, palm:V(-1, 0, 0), along:V(0, .3, 1)});
-  voss.hand('right', paperAt, {curl:.7});
-  voss.look(at.eye);
-  voss.feel('worry', .4);
-  await ctx.wait(.5);
-  hand(null);
-  cam(SHOTS.across, 1.4);
-  await ctx.wait(1.2);
-
-  // ---- her things: she watches what you touch ----
+  // where each thing is; some of them move when she takes them
   const ringAt = {
-    frame:frameRest.clone().add(V(0, .03, 0)), pencil:pencilRest.clone().add(V(0, .01, 0)), bread:bread.position.clone().add(V(0, .04, 0)),
-    window:V(-.62, .74, -2.78), sofa:V(-3.9, .7, 1.2), poster:posters.position.clone(),
+    frame:V(.36, DESK + .036, .3), pencil:V(-.14, DESK + .017, .34), bread:V(.22, DESK + .044, -.17),
+    window:V(-.62, .9, -2.78), sofa:V(-3.9, .7, 1.2), poster:V(-3.96, 1.6, -2.695),
   };
-  const used = new Set();
+  const grip = V();
+  const holding = () => grip;
+  // made in enter(), once the room is up
+  let at, voss, say, phone, frame, pencil, bread, lift, atEar, objects;
+  const telephoneHand = () => voss.hand('left', atEar.clone().add(V(.005, -.02, -.005)), {curl:.85, palm:V(-1, 0, 0), along:V(0, .3, 1)});
   const atDesk = () => { voss.look(V(-.12, DESK, -.25)); voss.feel('tired', .45); };
+  /** A cut to a close shot; her face gets the lamp. */
+  const close = (room, shot) => { room.walk(shot, 0); room.lamp(voss.head(), .7); };
+
+  async function enter(room) {
+    at = dress(ctx, room.set, room.eye.position);
+    room.onEnd(at.end);
+    ({voss, say} = at);
+    const me = room.eye.position;
+    phone = things.telephone(keepBag);
+    phone.base.position.set(-.45, DESK, -.02);
+    phone.base.rotation.y = .25;
+    phone.rest();
+    frame = things.frame(keepBag, await things.gatePhoto(ctx.renderer));
+    frame.position.set(.36, DESK + .006, .3);
+    frame.rotation.y = .12;
+    pencil = things.pencil(keepBag);
+    pencil.position.set(-.14, DESK + .007, .34);
+    pencil.rotation.y = .5;
+    bread = things.halfSandwich(keepBag);
+    bread.position.set(.22, DESK + .004, -.17);
+    bread.rotation.y = -.5;
+    const posters = await things.wallPoster(keepBag, ctx.renderer);
+    posters.position.copy(ringAt.poster);
+    // the sheet under her pen
+    const order = things.sheet(keepBag, .16, .22, (g, w, h, k = 0) => {
+      g.fillStyle = '#d8cfb4'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2d2a22'; g.textAlign = 'center';
+      g.font = `700 ${w * .09}px Georgia`; g.fillText('GATE CREWS', w / 2, h * .13);
+      g.fillRect(w * .1, h * .17, w * .8, 3);
+      for (let y = .26; y < .66; y += .07) g.fillRect(w * .12, h * y, w * (.6 + .15 * Math.sin(y * 40)), 2);
+      g.fillRect(w * .34, h * .82, w * .56, 3);
+      g.save(); g.beginPath(); g.rect(0, 0, w * (.34 + .58 * k), h); g.clip();
+      g.font = `italic ${w * .15}px "Snell Roundhand", "Bradley Hand", cursive`; g.fillStyle = '#17233f'; g.textAlign = 'left';
+      g.fillText('E. Voss', w * .36, h * .8);
+      g.restore();
+    }, {px:384});
+    order.position.set(-.17, DESK + .006, -.25);
+    order.rotation.y = .08;
+    objects = [phone.base, phone.handset, phone.cord, frame, pencil, bread, posters, order];
+    for (const o of objects) at.add(o);
+
+    // ---- she is on the line, and signing ----
+    const ear = voss.head().add(V(.085, -.012, -.055));
+    const listening = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+      V(0, -.83, .56).normalize(), V(1, 0, 0), V(0, -.83, .56).normalize().cross(V(1, 0, 0))));
+    atEar = ear.clone().add(V(.02, -.062, .044));
+    const cradle = phone.handset.position.clone(), flat = phone.handset.quaternion.clone();
+    /** 0 in its cradle, 1 at her ear. */
+    lift = k => {
+      const e = smooth(k);
+      phone.handset.position.lerpVectors(cradle, atEar, e);
+      phone.handset.position.y += Math.sin(PI * e) * .07;
+      phone.handset.quaternion.slerpQuaternions(flat, listening, e);
+      phone.wire();
+    };
+    const paperAt = order.position.clone().add(V(.01, .02, .04));
+    let writing = true;
+    ctx.frame((dt, t) => {
+      if (writing) voss.hand('right', paperAt.clone().add(V(Math.sin(t * 5.3) * .012 + Math.sin(t * .9) * .02, .012, Math.cos(t * 7.1) * .004)), {curl:.75});
+    });
+    voss.hand('left', V(.12, DESK + .03, -.36), {curl:.4});
+    voss.look(paperAt);
+    voss.feel('tired', .5);
+    room.walk(SHOTS.open, 0);
+    await ctx.wait(.3);
+    room.walk(SHOTS.across, 2.6);
+    ctx.cue('phone');
+    await ctx.wait(1.6);
+    voss.look(phone.handset.position);
+    await ctx.wait(.6);
+    voss.look(me);
+    ctx.tip('Her hands are full. She looks at the telephone, then at you.');
+    await ctx.wait(1.4);
+
+    let near = false, gripped = false;
+    await room.hold('Hold it to her ear', {seconds:4.5, onProgress:(p, down) => {
+      lift(Math.min(1, p / .28));
+      if (p > 0 && !gripped) { gripped = true; room.reach(holding, {grip:'grip', curl:.8, from:[1.5, -1.7]}); }
+      else if (p === 0 && gripped) { gripped = false; room.rest(); }
+      grip.copy(phone.handset.position).add(V(.012, .006, 0));
+      order.userData.redraw(Math.max(0, (p - .35) / .6));
+      if (p > .14 && !near) { near = true; ctx.cue('radio'); close(room, SHOTS.ear); }
+      if (!down && p === 0 && near) { near = false; room.walk(SHOTS.across, 0); }
+      // her cheek in your hand: she signs, and once, halfway, looks up into your eyes
+      voss.look(p > .48 && p < .74 ? me : p > .1 ? paperAt : me);
+      voss.feel(p > .48 ? 'grief' : 'tired', p > .48 ? .55 : .5);
+    }});
+    lift(1);
+    order.userData.redraw(1);
+    ctx.tip('');
+    writing = false;
+    // she takes it from you
+    telephoneHand();
+    voss.hand('right', paperAt, {curl:.7});
+    voss.look(me);
+    voss.feel('worry', .4);
+    await ctx.wait(.7);
+    room.rest();
+    room.walk(SHOTS.across, 0);
+    await ctx.wait(.8);
+    // from here the light is the room's: it catches whatever you are looking at
+    room.set.lamp = null;
+    atDesk();
+  }
 
   const acts = {
-    async frame() {
-      cam({pos:[.34, 1.34, .86], look:[.3, .83, .26], fov:30}, .9);
-      voss.look(frameRest);
-      await ctx.wait(.7);
-      const btn = at.button('Turn it over');
+    async frame(room) {
+      close(room, {pos:[.34, 1.34, .86], look:[.3, .83, .26], fov:30});
+      voss.look(frame.position);
+      await ctx.wait(.6);
       const from = frame.position.clone(), up = V(.12, 1.04, .1);
+      let taken = false;
       const turn = k => {
         const e = smooth(k);
         frame.position.lerpVectors(from, up, e);
         frame.rotation.set(-PI / 2 * e, .12 * (1 - e), 0);
-        if (k > 0) hand(grip.copy(frame.position).add(V(.105, -.03, .012)), {grip:'pinch', curl:1}); else hand(null);
+        grip.copy(frame.position).add(V(.105, -.03, .012));
+        if (k > 0 && !taken) { taken = true; room.reach(holding, {grip:'pinch', curl:1}); }
       };
-      await ctx.hold(btn, {seconds:1.3, onProgress:turn});
-      btn.remove();
+      await room.hold('Turn it over', {seconds:1.3, onProgress:turn});
       turn(1);
-      cam({pos:[.13, 1.075, .52], look:[.12, 1.035, .1], fov:30}, .9);
+      room.walk({pos:[.13, 1.075, .52], look:[.12, 1.035, .1], fov:30}, 0);
       voss.feel('grief', .75, 1.4);
       await ctx.wait(3);
       // she takes it out of your hand, and lays it on its face on her own side
-      cam({pos:[.34, 1.36, .78], look:[-.02, 1.05, -.45], fov:28}, .8);
-      hand(null);
+      close(room, {pos:[.34, 1.36, .78], look:[-.02, 1.05, -.45], fov:28});
+      room.rest();
       voss.look(frame.position);
       const held = frame.position.clone(), hers = V(.15, DESK + .006, -.3);
       let k = 0;
@@ -181,37 +189,35 @@ async function lookRound(ctx, at) {
       await ctx.wait(1.4);
       off();
       ctx.cue('close');
-      voss.look(at.eye);
+      voss.look(room.eye.position);
       await say('d2');
-      voss.hand('left', atEar.clone().add(V(.005, -.02, -.005)), {curl:.85, palm:V(-1, 0, 0), along:V(0, .3, 1)});
+      telephoneHand();
       ringAt.frame.copy(hers);
-      marks.push('photo');
     },
-    async pencil() {
-      cam({pos:[-.02, 1.2, .76], look:[-.12, .9, .24], fov:30}, .9);
-      voss.look(pencilRest);
-      await ctx.wait(.6);
-      const btn = at.button('Lift it');
+    async pencil(room) {
+      close(room, {pos:[-.02, 1.2, .76], look:[-.12, .9, .24], fov:30});
+      voss.look(pencil.position);
+      await ctx.wait(.5);
       const from = pencil.position.clone(), up = V(-.1, .97, .28);
+      let taken = false;
       const raise = k => {
         const e = smooth(k);
         pencil.position.lerpVectors(from, up, e);
         pencil.rotation.set(e * 2.1, .5 * (1 - e), 0);
-        if (k > 0) hand(grip.copy(pencil.position).add(V(.045, 0, 0)), {grip:'pinch', curl:1}); else hand(null);
+        grip.copy(pencil.position).add(V(.045, 0, 0));
+        if (k > 0 && !taken) { taken = true; room.reach(holding, {grip:'pinch', curl:1}); }
       };
-      await ctx.hold(btn, {seconds:1, onProgress:raise});
-      btn.remove();
+      await room.hold('Lift it', {seconds:1, onProgress:raise});
       raise(1);
       ctx.tip('Shaved flat on one side, so it will not roll off a pipe.');
-      voss.look(pencil.position);
       voss.feel('fear', .45);
       await ctx.wait(2);
       ctx.tip('');
-      cam(SHOTS.face, .7);
-      voss.look(at.eye);
+      close(room, SHOTS.face);
+      voss.look(room.eye.position);
       await say('d3');
       voss.hand('left', V(.02, .9, -.3), {curl:.2, palm:V(0, 1, 0)});
-      cam({pos:[.24, 1.3, .82], look:[-.08, .98, -.2], fov:30}, .7);
+      close(room, {pos:[.24, 1.3, .82], look:[-.08, .98, -.2], fov:30});
       await ctx.wait(.8);
       const held = pencil.position.clone(), hers = V(-.02, DESK + .007, -.32);
       let k = 0;
@@ -219,128 +225,122 @@ async function lookRound(ctx, at) {
         k = Math.min(1, k + dt);
         pencil.position.lerpVectors(held, hers, smooth(k));
         pencil.rotation.set(2.1 * (1 - k), 1.2 * k, 0);
-        hand(grip.copy(pencil.position).add(V(.045, 0, 0)), {grip:'pinch', curl:1});
+        grip.copy(pencil.position).add(V(.045, 0, 0));
       });
       await ctx.wait(1.1);
       off();
-      hand(null);
+      room.rest();
       voss.look(pencil.position);
-      voss.hand('left', atEar.clone().add(V(.005, -.02, -.005)), {curl:.85, palm:V(-1, 0, 0), along:V(0, .3, 1)});
+      telephoneHand();
       ringAt.pencil.copy(hers);
       await ctx.wait(.6);
     },
-    async bread() {
-      cam({pos:[.44, 1.2, .42], look:[.2, .84, -.2], fov:28}, 1);
+    async bread(room) {
+      close(room, {pos:[.44, 1.2, .42], look:[.2, .84, -.2], fov:28});
       voss.look(bread.position);
-      await ctx.wait(1.3);
+      await ctx.wait(1.1);
       await say('e2');
-      cam(SHOTS.face, .9);
-      voss.look(bread.position);
+      close(room, SHOTS.face);
       voss.feel('grief', .45);
       await ctx.wait(.9);
-      voss.look(at.eye);
+      voss.look(room.eye.position);
       await say('e3');
     },
-    async window() {
-      cam(SHOTS.window, 1.4);
+    async window(room) {
+      room.walk(SHOTS.window, 1.4);
       voss.look(V(-3, 1.1, -2));
       voss.feel('grief', .35);
       await ctx.wait(1.3);
       await say('e4');
     },
-    async sofa() {
-      cam(SHOTS.sofa, 1.6);
+    async sofa(room) {
       voss.look(ringAt.sofa);
-      await ctx.wait(1.4);
+      await room.walk(SHOTS.sofa, 1.8);
+      await ctx.wait(.4);
       await say('e1');
       await ctx.wait(.4);
     },
-    async poster() {
-      cam(SHOTS.poster, 1.6);
+    async poster(room) {
       voss.look(ringAt.poster);
-      await ctx.wait(2.6);
+      await room.walk(SHOTS.poster, 1.8);
+      await ctx.wait(1.6);
     },
-    async like() {
-      cam(SHOTS.face, 1);
-      voss.look(at.eye);
+    async like(room) {
+      close(room, SHOTS.face);
+      voss.look(room.eye.position);
       await ctx.wait(.4);
       voss.look(V(-1.6, 1.1, .2));
       voss.feel('grief', .5);
       await ctx.wait(.7);
       await say('e5');
-      voss.look(at.eye);
+      voss.look(room.eye.position);
       await ctx.wait(.6);
     },
-    async good() {
-      cam(SHOTS.face, 1);
+    async good(room) {
+      close(room, SHOTS.face);
       voss.look(ringAt.frame);
       await ctx.wait(.9);
       voss.feel('warm', .25);
       await say('e6');
-      voss.look(at.eye);
+      voss.look(room.eye.position);
       await ctx.wait(.6);
     },
-    async why() {
-      cam(SHOTS.face, 1);
-      voss.look(at.eye);
+    async why(room) {
+      close(room, SHOTS.face);
+      voss.look(room.eye.position);
       await say('d4');
       voss.feel('tired', .7);
       voss.look(V(-2.6, 1.1, -1.4));
       await ctx.wait(.4);
       await say('d5');
-      voss.look(at.eye);
+      voss.look(room.eye.position);
       await ctx.wait(.6);
     },
   };
+  const then = id => async room => { await acts[id](room); atDesk(); };
+  const thing = (id, label, more = {}) => ({id, label, at:ringAt[id], run:then(id), ...more});
+  // beside her, one under the other
+  const ask = (id, label, height, after) => ({id, label, at:[.14, height, -.8], say:[], after, run:then(id)});
 
-  const ui = at.place({
+  return runPlace(ctx, {
+    set:'office', cast:['mara', 'ines'], question:'She watches what you touch.',
+    views:VIEWS, start:0, lamps:[[-.68, 1.12, -.24], [-.2, 1.9, -2.6]],
+    enter,
     things:[
-      {id:'frame', label:'A frame, face down', at:ringAt.frame}, {id:'pencil', label:'Her pencil', at:ringAt.pencil},
-      {id:'bread', label:'Half a sandwich', at:ringAt.bread}, {id:'window', label:'The window', at:ringAt.window},
-      {id:'sofa', label:'The sofa', at:ringAt.sofa}, {id:'poster', label:'Her poster', at:ringAt.poster},
+      thing('frame', 'A frame, face down', {mark:'photo'}), thing('pencil', 'Her pencil'), thing('bread', 'Half a sandwich'),
+      thing('window', 'The window'), thing('sofa', 'The sofa'), thing('poster', 'Her poster'),
     ],
     asks:[
-      {id:'like', label:'Did you like her?'},
-      {id:'why', label:'Why’s your face on every wall?', after:'poster'},
-      {id:'good', label:'Was she good at it?', after:'frame'},
+      ask('like', 'Did you like her?', 1.26),
+      ask('why', 'Why’s your face on every wall?', 1.12, 'poster'),
+      ask('good', 'Was she good at it?', .98, 'frame'),
     ],
-    views:VIEWS, out:'Let her finish', question:'She watches what you touch.', used,
+    out:{label:'Let her finish', async run(room) {
+      // she puts the telephone down herself
+      room.walk(SHOTS.across, 1.2);
+      voss.look(phone.base.position);
+      let k = 0;
+      const off = ctx.frame(dt => {
+        k = Math.min(1, k + dt / 1.1);
+        lift(1 - k);
+        voss.hand('left', phone.handset.position.clone().add(V(.02, .02, 0)), {curl:.8});
+      });
+      await ctx.wait(1.2);
+      off();
+      ctx.cue('close');
+      voss.hand('left', V(.1, DESK + .025, -.36));
+      voss.look(room.eye.position);
+      await ctx.wait(.9);
+      for (const o of objects) ctx.keep(o);
+      left.frame = frame;
+    }},
   });
-  for (;;) {
-    atDesk();
-    const choice = await ui.pick();
-    if (choice === 'out') break;
-    used.add(choice);
-    await acts[choice]();
-    ui.back();
-    if (used.size >= Object.keys(acts).length) break;
-  }
-
-  // she puts the telephone down herself
-  cam(SHOTS.across, 1.2);
-  voss.look(phone.base.position);
-  let k = 0;
-  const off = ctx.frame(dt => {
-    k = Math.min(1, k + dt / 1.1);
-    lift(1 - k);
-    voss.hand('left', phone.handset.position.clone().add(V(.02, .02, 0)), {curl:.8});
-  });
-  await ctx.wait(1.2);
-  off();
-  ctx.cue('close');
-  voss.hand('left', V(.1, DESK + .025, -.36));
-  voss.look(at.eye);
-  await ctx.wait(.9);
-
-  for (const o of [phone.base, phone.handset, phone.cord, frame, pencil, bread, posters, order]) ctx.keep(o);
-  left.frame = frame;
-  return {marks};
 }
 
 // ---------------------------------------------------------------- three claims
 
 /** What can be put down: when it is yours, which claim it breaks, how her face takes it. */
-const THINGS = [
+export const THINGS = [
   {id:'bill', when:f => f.archive === 'rent', label:'Nell’s bill', hint:'Fish. Eight years.', say:'d8', breaks:0, face:['fear', .55]},
   {id:'tag', when:f => f.archive === 'living', label:'Teo’s tag', hint:'Off the hook.', say:'d9', breaks:0, face:['fear', .65]},
   {id:'receipt', when:f => f.archive === 'receipt', label:'Your receipt', hint:'Signed in your name.', say:'d10', breaks:2, face:['fear', .5]},
@@ -348,7 +348,7 @@ const THINGS = [
   {id:'saw', when:f => f.light === 'played', label:'What you saw', hint:'Set the lantern down.', say:'d12', breaks:1, face:['fear', .8]},
   {id:'photo', when:f => Boolean(f.photo), label:'The photograph', hint:'First shift.', say:'d13', breaks:2, face:['grief', .9]},
 ];
-const CLAIMS = [{say:'d6a', quiet:'d14'}, {say:'d6', quiet:'d15', silenceBreaks:true}, {say:'d7', quiet:'d14'}];
+export const CLAIMS = [{say:'d6a', quiet:'d14'}, {say:'d6', quiet:'d15', silenceBreaks:true}, {say:'d7', quiet:'d14'}];
 const SPOTS = [V(-.1, DESK + .012, -.04), V(.13, DESK + .014, -.1), V(.0, DESK + .016, .02)];
 const CLAIM = {pos:[.1, 1.47, 1.2], look:[-.01, .94, -.36], fov:30};
 const FACE = {pos:[.3, 1.33, .52], look:[-.04, 1.16, -.76], fov:19};
@@ -601,6 +601,6 @@ async function claims(ctx, at) {
 
 /** @type {import('./play.js').Piece[]} */
 export default [
-  {id:'desk', at:[{node:'rent', line:0}], run:inRoom(lookRound)},
+  {id:'desk', at:[{node:'rent', line:0}], run:lookRound},
   {id:'claims', at:[{node:'rent', line:1}], run:inRoom(claims)},
 ];

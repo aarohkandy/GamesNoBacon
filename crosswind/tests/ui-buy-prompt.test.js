@@ -8,7 +8,7 @@ test('solo quick-buy prompts show purchases, objective, and the ready action', (
   const prompt = buyPrompt(affordableKit, true, 'solo')
   assert.match(prompt, /<kbd>B<\/kbd> Buy gear/)
   assert.match(prompt, /<kbd>Q<\/kbd> Relief Carbine \+ waistcoat · £2,950/)
-  assert.match(prompt, /Plant the strike wire at Site A or Site B/)
+  assert.match(prompt, /Set the strike wire at Site A or Site B/)
   assert.match(prompt, /<kbd>Enter<\/kbd> Ready/)
 })
 
@@ -40,7 +40,7 @@ test('a night with its own rules says who may plant and which site is in play', 
   assert.match(shut, /Keep them off Site A<\/span>/)
   const game = { phase: 'live', site: 'A', map: 'cape' }
   assert.equal(objectiveLine(game, { team: 'b' }), 'Stop the wire: hold Site A')
-  assert.equal(objectiveLine(game, { team: 'a' }), 'Plant the strike wire at Site A')
+  assert.equal(objectiveLine(game, { team: 'a' }), 'Set the strike wire at Site A')
   assert.deepEqual(objectiveMarks(game).map(m => m.tag), ['A'])
   assert.deepEqual(objectiveMarks({ ...game, site: null }).map(m => m.tag), ['A', 'B'])
 })

@@ -1,6 +1,6 @@
 // The Quince. Local frame: bow along +X, main deck at y = 0, waterline at y = -1.4.
 import * as T from 'three';
-import { box, cyl, tube, rod, pierced, windowUnit, lantern, canvasTexture, rng, V } from './lib.js';
+import { box, cyl, tube, rod, pierced, windowUnit, lantern, canvasTexture, rng } from './lib.js';
 
 export const FERRY_MODELS = ['lifebuoy', 'old_tyre', 'wooden_crate_02', 'Barrel_01', 'wooden_bucket_01'];
 

@@ -22,6 +22,9 @@ export function keepSil(set, next) {
   toCamera.y = 0;
   if (Math.abs(seen.x) > 1.05 || Math.abs(seen.y) > 1.1 || seen.z <= 0 || size < .1 || toCamera.normalize().dot(ahead) < .2) return;
 
+  // a picture of Mara keeps Mara: Sil steps out of it rather than taking it over
+  if (next.on === 'mara' && next.second !== 'sil' && !/two|wide/.test(next.kind)) { sil.root.visible = false; return; }
+
   const turn = (now, to) => now.clone().applyAxisAngle(UP, to);
   const hers = next.on === 'sil';
   set.silTurn = (set.silTurn ?? 0) + 1;
@@ -34,7 +37,8 @@ export function keepSil(set, next) {
     target = head.clone().addScaledVector(UP, .015);
     fov = 10;
     screen({
-      jar: head.clone().addScaledVector(out, .36).addScaledVector(UP, -.135)
+      // 50 degrees off the lens on the side she looks to: beside her face, never across her mouth
+      jar: head.clone().addScaledVector(turn(out, -Math.sign(side) * .87), .36).addScaledVector(UP, -.135)
     });
     if (mara) mara.root.visible = false;
   } else if (hers || !mara?.root.visible || /cu|tight|choose|ots|insert|low/.test(next.kind)) {

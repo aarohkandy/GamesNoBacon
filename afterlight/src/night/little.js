@@ -83,7 +83,10 @@ export default {
     }
     const hand = createTeoHand(ctx, left ?? (flags.hand ? .55 : .2));
     try {
+      hand.show(false);
+      await hand.ready;
       await ctx.show();
+      hand.show(true);
       const key = createTalk(ctx);
       const call = createCall(ctx, key, hand);
       await ctx.wait(.6);

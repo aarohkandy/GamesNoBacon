@@ -85,7 +85,9 @@ function solveHold(arms, id, gun) {
   const mz = (box.min.z + box.max.z) / 2
   const magazine = createPose(arms.sides.L, {
     knuckle: [0.018, box.min.y - 0.012, mz - 0.01], forward: [0.75, 0.25, -0.6], palm: [-0.15, 1, 0.05],
-    thumb: [[-0.3, 0.8, -0.5], [0, 0.9, -0.45], [0.1, 0.9, -0.4]], curl: [[24, 34, 30]]
+    thumb: spec.oneHand ? [[0.1, 0.55, -0.83], [0.55, 0.4, -0.73], [0.8, 0.25, -0.55]] : [[-0.3, 0.8, -0.5], [0, 0.9, -0.45], [0.1, 0.9, -0.4]],
+    // a pistol's magazine is a small thing: the hand closes round it, or it hangs open beside the gun
+    curl: spec.oneHand ? [[30, 46, 34], [52, 70, 50], [60, 76, 54], [64, 80, 56]] : [[24, 34, 30]]
   })
   return { right, left, magazine }
 }

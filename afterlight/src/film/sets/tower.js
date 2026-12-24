@@ -414,45 +414,60 @@ function createStreets(kit, waterY, time) {
   const r = rng(53), c = Math.cos(.42), s = Math.sin(.42), FAR = 300;
   const families = [0, 1].map(() => {
     const list = [];
-    for (let v = -FAR - 10; v < FAR; v += 9 + r() * 4) list.push({ v, phase: r() * 6, amp: 2 + r() * 4 });
+    // streets and alleys: a few are lit well, some not at all
+    for (let v = -FAR - 10; v < FAR; v += 11 + r() * 8) list.push({ v, phase: r() * 6, amp: 2 + r() * 4, gain: r() < .2 ? 0 : r() < .28 ? 1.5 : .5 });
     return list;
   });
   const wob = (line, u) => line.v + Math.sin(u * .035 + line.phase) * line.amp;
   // our street: Low Bell, ahead and to the right, is a black hole in it
   const hole = (x, z) => ((x * .43 - z * .9 - 68) / 36) ** 2 + ((x * .9 + z * .43) / 15) ** 2 < 1;
   const avenue = (x, z) => ({ along: -x * .25 - z * .97, side: x * .97 - z * .25 });
+  // whole quarters without power: the lower town goes dark, a block of it at a time
+  const quarter = (x, z) => Math.sin(x * .047 + 1.3 + Math.sin(z * .031) * 2) * Math.sin(z * .039 + 4.1 + Math.sin(x * .023) * 2);
 
-  const spots = [], tints = [], seeds = [];
-  const lamp = (x, z, gain = 1) => {
+  // no two alike: most lamps are very weak, a few are strong
+  const spots = [], tints = [], seeds = [], sizes = [];
+  const lamp = (x, z, gain = 1, high = 0) => {
     const d = Math.hypot(x, z);
     if (d < 14 || d > FAR || hole(x, z)) return;
-    spots.push(x, waterY + 2.2 + r() * 1.3, z);
-    const k = r(), tone = k < .62 ? [1, .5, .15] : k < .9 ? [1, .66, .3] : [1, .84, .6];
-    const g = gain * (.55 + r() * .9);
+    spots.push(x, waterY + 2 + r() * 1.5 + high, z);
+    const k = r(), tone = k < .55 ? [1, .46, .12] : k < .84 ? [1, .66, .3] : k < .95 ? [1, .86, .66] : [.62, .8, 1];
+    const strength = r() ** 3.5, g = gain * (.12 + strength * 2.2);
     tints.push(tone[0] * g, tone[1] * g, tone[2] * g);
     seeds.push(r());
+    sizes.push(.45 + r() * .5 + strength * .9);
   };
   families.forEach((list, f) => {
     for (const line of list) {
+      if (!line.gain) continue;
       for (let u = -FAR; u < FAR;) {
         const w = wob(line, u), a = f ? w : u, b = f ? u : w;
         const x = a * c - b * s, z = a * s + b * c, d = Math.hypot(x, z);
-        u += d < 110 ? 1.9 : d < 200 ? 3.2 : 5;
-        const main = avenue(x, z);
-        if (r() < .2 || (main.along > 0 && Math.abs(main.side) < 7)) continue;
-        lamp(x + (r() - .5) * .7, z + (r() - .5) * .7);
+        u += (d < 110 ? 1.5 : d < 190 ? 2.6 : 5) * (.75 + r() * .5);
+        const main = avenue(x, z), power = quarter(x, z);
+        if (main.along > 0 && Math.abs(main.side) < 7) continue;
+        // thick down at the harbour, thinning up the far slopes, nothing in a dead quarter
+        if (power < -.22 ? r() > .025 : r() < (d < 130 ? .1 : d < 210 ? .35 : .7)) continue;
+        lamp(x + (r() - .5) * .5, z + (r() - .5) * .5, line.gain * (power < -.22 ? .3 : 1), d > 210 ? (d - 210) * .07 * r() : 0);
       }
     }
   });
-  for (let d = 20; d < FAR; d += d < 140 ? 2.6 : 4.5) { // one wide way out to the far shore
-    for (const side of [-4.5, 4.5]) lamp(-d * .25 + side * .97, -d * .97 - side * .25, 1.35);
+  for (let d = 20; d < FAR; d += (d < 140 ? 2.8 : 5) * (.8 + r() * .4)) { // one wide way out to the far shore
+    for (const side of [-4.5, 4.5]) lamp(-d * .25 + side * .97, -d * .97 - side * .25, 1.5);
   }
-  for (let i = 0; i < 1500; i++) { const a = r() * PI * 2, d = 16 + r() ** .7 * 250; lamp(Math.sin(a) * d, Math.cos(a) * d, .6); }
+  // the quays: long curving rows right on the water, broken where the power is out
+  for (const [radius, sway, gain] of [[37, 3, 1.3], [78, 7, 1.1], [152, 12, .8]]) {
+    for (let a = 0; a < PI * 2; a += (1.5 + r() * .8) / radius) {
+      const d = radius + Math.sin(a * 3 + radius) * sway, x = Math.sin(a) * d, z = Math.cos(a) * d;
+      if (quarter(x, z) > -.35) lamp(x, z, gain);
+    }
+  }
 
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
   geometry.setAttribute('seed', new T.Float32BufferAttribute(seeds, 1));
+  geometry.setAttribute('size', new T.Float32BufferAttribute(sizes, 1));
   kit.own(geometry);
 
   const uniforms = { uWave: { value: 0 }, uVoice: { value: 0 }, uPower: { value: 1 }, uTime: time, uHeight: { value: 1080 }, uWater: { value: waterY } };
@@ -469,7 +484,7 @@ function createStreets(kit, waterY, time) {
     name: reflect ? 'street reflections' : 'street lamps', uniforms, vertexColors: true, transparent: true,
     depthWrite: false, blending: T.AdditiveBlending, defines: reflect ? { REFLECT: 1 } : {},
     vertexShader: `${WAKE}
-      uniform float uHeight, uWater; attribute float seed; varying vec3 tone; varying float vSeed;
+      uniform float uHeight, uWater; attribute float seed, size; varying vec3 tone; varying float vSeed;
       void main(){
         vec3 p = (modelMatrix * vec4(position, 1.)).xyz;
         float d = length(p.xz);
@@ -480,12 +495,14 @@ function createStreets(kit, waterY, time) {
         #endif
         vec4 mv = viewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * mv;
-        float px = (1.35 + .25 * uVoice * step(.5, lit)) * projectionMatrix[1][1] * uHeight * .5 / max(-mv.z, 1.);
+        float px = size * (1.3 + .25 * uVoice * step(.5, lit)) * projectionMatrix[1][1] * uHeight * .5 / max(-mv.z, 1.);
         #ifdef REFLECT
-          px *= 2.6;
+          px *= 5.5; // long, broken streaks on the black water
         #endif
-        gl_PointSize = max(px, 2.2);
-        tone = color * lit * 2.3 * exp(-d * .0032) * min(1., px / 2.2 + .25);
+        gl_PointSize = max(px, 1.3);
+        // haze takes the far ones, and cools what is left of them
+        float clear = exp(-d * .0085);
+        tone = mix(vec3(.45, .55, .75), vec3(1.), clear) * color * lit * 2.6 * clear * min(1., px / 1.3);
         vSeed = seed;
       }`,
     fragmentShader: `uniform float uTime; varying vec3 tone; varying float vSeed;
@@ -493,7 +510,7 @@ function createStreets(kit, waterY, time) {
         vec2 q = gl_PointCoord - .5;
         #ifdef REFLECT
           float broken = .5 + .5 * sin(q.y * 38. - uTime * 3.1 + vSeed * 40. + sin(q.y * 17. + uTime * 1.7) * 2.);
-          float a = exp(-q.x * q.x * 130.) * max(0., 1. - abs(q.y) * 2.) * smoothstep(.15, .75, broken) * .42;
+          float a = exp(-q.x * q.x * 420.) * max(0., 1. - abs(q.y) * 2.) * smoothstep(.2, .8, broken) * .5;
         #else
           float rr = length(q) * 2.;
           float a = smoothstep(.46, .16, rr) + .3 * exp(-rr * rr * 5.) * smoothstep(1., .7, rr);

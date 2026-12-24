@@ -328,7 +328,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
 
   {
     const mesh = card({ at: [0, 0, 0], colour: 0xffffff, lit: true })
-    const material = /** @type {T.MeshStandardMaterial} */ (mesh.material)
+    const material = /** @type {any} */ (mesh.material)
     Object.assign(material, { vertexColors: true, transparent: false, depthWrite: true, side: T.FrontSide, roughness: .75 })
     const all = new T.BufferGeometry()
     for (const name of ['position', 'normal', 'color']) {

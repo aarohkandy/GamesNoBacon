@@ -33,7 +33,12 @@ export function sceneGroup(root) {
   return root.parent?.children.find(o => o.name && WHEELS[o.name]) ?? null;
 }
 
+// no two people carry their hands alike: what is done out in front of the body is done a little higher or
+// lower, further in or out, by each one in the picture (hands on somebody or on the set are not moved)
+const HABITS = [[0, 0], [-.1, .025], [.09, -.02], [-.05, -.04]];
+
 export function createBusiness(actor, {set = null, others = [], shared}) {
+  const habit = HABITS[Math.max(0, others.indexOf(actor)) % HABITS.length];
   const root = actor.root, person = actor.person;
   const things = [], ticks = [], held = new Set(), on = new Set(), aims = {};
   const f = v(), r = v(), a = v(), b = v(), c = v(), d = v(), q = new Qt(), q2 = new Qt(), m = new M4();
@@ -46,10 +51,12 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     r.set(-Math.cos(yaw), 0, Math.sin(yaw));
   };
   /** a joint of mine, moved right / up / forward */
-  const at = (name, right, up, ahead, out = v()) => {
+  const plain = (name, right, up, ahead, out = v()) => {
     joint(actor, name, out);
     return out.addScaledVector(r, right).addScaledVector(UP, up).addScaledVector(f, ahead);
   };
+  const at = (name, right, up, ahead, out) => ahead > .19 ?
+    plain(name, right + (right < 0 ? -habit[1] : habit[1]), up + habit[0], ahead, out) : plain(name, right, up, ahead, out);
   /** where a joint of anybody's is as they now stand (stance.js moves them after the kit has posed them) */
   function joint(who, name, out) {
     const bone = who.person.bones?.['Bip01 ' + name];
@@ -333,7 +340,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       meet(other, .35);
       touching(other);
       for (const [side, s] of [['right', 1], ['left', -1]]) touch(side,
-        out => theirs(other, 'Spine2', out).addScaledVector(f, .12).addScaledVector(r, s * .02).addScaledVector(UP, s * .06 - .02),
+        out => theirs(other, 'Spine2', out).addScaledVector(f, .16).addScaledVector(r, s * .02).addScaledVector(UP, s * .06 - .02),
         {along:() => dir(-s, .1, .15, d), palm:() => dir(0, 0, -1, d), curl:.18});
       lookAt(out => theirs(other, 'R Clavicle', out));
       shared.after = () => shared.hands?.get(other)?.hugBack(actor);
@@ -581,7 +588,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     },
     /** a round of movements of their own (jobs.js); `only` gives it to one free hand */
     job({name, seed, spot, only}) {
-      const api = {at, dir, lay, upright, prop, grip, root, spot, tick:fn => ticks.push(fn),
+      const api = {at:plain, dir, lay, upright, prop, grip, root, spot, tick:fn => ticks.push(fn),
         hand:(side, fill) => !only || side === only ? hand(side, fill) : null};
       self.job = createJob(api, name, seed);
       if (self.job.gaze) self.gaze = self.job.gaze;

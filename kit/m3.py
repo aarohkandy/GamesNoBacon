@@ -140,7 +140,7 @@ def take(lane):
     try:
         while True:
             q = waiting(); ahead = sum(l == lane and (t, p) < (round(me, 3), os.getpid()) for t, p, l in q)
-            rested = age("speed-last") > 600; due = rested and any(l == "speed" for _, _, l in q)
+            rested = age("speed-last") > (600 if sum(l == "speed" for _, _, l in q) < 3 else 200); due = rested and any(l == "speed" for _, _, l in q)
             if ahead or (lane == "speed" and not rested): pass
             elif lane == "speed":
                 for i in LONG + (5,):  # the long pages first; short ones go on in 5 until those are done

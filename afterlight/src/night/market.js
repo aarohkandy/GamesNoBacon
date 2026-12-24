@@ -220,7 +220,7 @@ function note(prefs, midi = 57) {
   tone.frequency.exponentialRampToValueAtTime(700, t + 1.8);
   tone.connect(out).connect(ac.destination);
   const f = 440 * 2 ** ((midi - 69) / 12);
-  [[1, .5, 3.2], [1.0035, .28, 2.6], [2.004, .2, 1.7], [3.013, .09, 1.1], [4.03, .05, .7], [5.07, .025, .45]].forEach(([ratio, gain, life]) => {
+  [[1, .5, 3.2], [1.0035, .28, 2.6], [2.004, .2, 1.7], [3.013, .09, 1.1], [4.03, .05, .7], [5.07, .025, .45]].forEach(([ratio, gain, life], i) => {
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.value = f * ratio;
     g.gain.setValueAtTime(0, t);
@@ -229,6 +229,7 @@ function note(prefs, midi = 57) {
     o.connect(g).connect(tone);
     o.start(t);
     o.stop(t + life + .05);
+    if (i === 0) o.onended = () => ac.close().catch(() => {}); // the longest one out shuts the door
   });
   const knock = ac.createOscillator(), k = ac.createGain();
   knock.type = 'triangle';
@@ -239,7 +240,6 @@ function note(prefs, midi = 57) {
   knock.connect(k).connect(out);
   knock.start(t);
   knock.stop(t + .1);
-  setTimeout(() => ac.close().catch(() => {}), 3600);
 }
 
 /** Compile the new materials for this set's lights before they are first drawn. */
@@ -255,7 +255,8 @@ async function warm(ctx, set) {
 }
 
 // Where people stand: [x, z]. Camera side is +z, the gates -z (sets/market.js).
-const OLD = [1.2, -1.45], GIRL = [-.18, -2.72], MAN = [1.92, .95], SIL = [-1.62, -2.55], FISH_AFTER = [-1.55, -.75];
+const OLD = [1.2, -1.45], GIRL = [.28, -2.62], MAN = [1.7, 1.32], SIL = [-.5, -3.12], FISH_AFTER = [-1.55, -.75];
+const CASE = V(1.95, .56, .9);               // the top of the crate his case is on
 
 async function run(ctx) {
   const shop = workshop(), {M} = shop;
@@ -268,7 +269,7 @@ async function run(ctx) {
   const caseGroup = new T.Group();
   const heading = new T.Vector3();
   // the tray's walk: [middle of the tray, from her toward you]
-  const TRAY0 = V(-.62, .66, .55), TRAY1 = V(-.42, .66, -1.42);
+  const TRAY0 = V(-.62, .84, .55), TRAY1 = V(-.42, .84, -1.42);
   const U0 = V(.4, 0, .92).normalize(), U1 = V(.06, 0, 1).normalize();
   const u = new T.Vector3(), mid = new T.Vector3(), rightOfYou = new T.Vector3(), grip = new T.Vector3();
 
@@ -291,7 +292,7 @@ async function run(ctx) {
   /** You, holding your end: where the eye is and what it looks at. */
   function behindTray(room, bob = 0) {
     room.now.p.copy(mid).addScaledVector(u, .98).setY(1.56 + bob);
-    room.now.look.copy(mid).addScaledVector(u, -.45).setY(1.56 + bob - .5);
+    room.now.look.copy(mid).addScaledVector(u, -.45).setY(1.56 + bob - .44);
     room.now.fov = 52;
   }
   const face = (actor, target) => {
@@ -315,6 +316,21 @@ async function run(ctx) {
     });
   }
 
+  /** Once he has his case up and she has been spoken to: he comes to her, and she takes his free hand. */
+  function reunite(room) {
+    const man = people.man, girl = people.girl;
+    if (!man || !girl) return;
+    send(room, man, [girl.root.position.x + .42, girl.root.position.z + .12], .6, () => {
+      face(man, girl.root.position);
+      face(girl, man.root.position);
+      room.look(girl, () => man.head(new T.Vector3()));
+      room.look(man, () => girl.head(new T.Vector3()));
+      const hands = girl.root.position.clone().lerp(man.root.position, .5).setY(.74);
+      girl.person.reach('left', hands, 1);
+      man.person.reach('left', hands, 1);
+    });
+  }
+
   const PLACE = {
     set:'market',
     cast:['sil', 'nurse', 'woman', 'girl', 'keeper'],
@@ -334,7 +350,7 @@ async function run(ctx) {
 
       // the crowd makes room where these five are
       const spot = new T.Vector3();
-      const keepClear = [OLD, GIRL, MAN, SIL, FISH_AFTER, [2.3, -.5], [-.6, -.2], [-.5, -2.0], [.9, -2.1]];
+      const keepClear = [OLD, GIRL, MAN, SIL, FISH_AFTER, [2.3, -.5], [-.6, -.2], [-.5, -2.0], [.9, -2.1], [-1, -2.7], [-.8, -2.3]];
       set.data.group.traverse(o => {
         if (o.name !== 'crowd' || !o.visible) return;
         o.getWorldPosition(spot);
@@ -343,15 +359,15 @@ async function run(ctx) {
 
       // what is put into the room
       const put = (object, x, y, z, yaw = 0) => { object.position.set(x, y, z); object.rotation.y = yaw; ctx.add(object, set.scene); return object; };
-      put(crate(shop, .5, .6, .34), TRAY0.x, 0, TRAY0.z, Math.atan2(-U0.z, U0.x));
-      put(crate(shop, .5, .6, .34), TRAY1.x, 0, TRAY1.z, Math.atan2(-U1.z, U1.x));
+      put(crate(shop, .5, .78, .34), TRAY0.x, 0, TRAY0.z, Math.atan2(-U0.z, U0.x));
+      put(crate(shop, .5, .78, .34), TRAY1.x, 0, TRAY1.z, Math.atan2(-U1.z, U1.x));
       u.copy(U0); mid.copy(TRAY0);
       put(tray, 0, 0, 0); setTray(mid, u);
       put(board, -2.02, 0, -.55, .95);
-      put(crate(shop, .42, .46, .42), OLD[0], 0, OLD[1], .4);
+      const seat = put(crate(shop, .42, .46, .42), OLD[0], 0, OLD[1], .4);
       put(cart, PIANO.x, 0, PIANO.z, -PI / 2 + .28);
       put(coin, SILL.x, SILL.y, SILL.z, 0);
-      put(crate(shop, .52, .56, .4), 2.12, 0, .52, .5);
+      put(crate(shop, .52, CASE.y, .4), CASE.x, 0, CASE.z, .5);
       if (suitcase) {
         const size = new T.Box3().setFromObject(suitcase).getSize(new T.Vector3());
         const laid = new T.Group();
@@ -366,18 +382,29 @@ async function run(ctx) {
         caseGroup.add(fit);
       } else shop.box(.56, .4, .2, M.walnut, [0, .2, 0], caseGroup);
       shop.mesh(new T.TorusGeometry(.055, .012, 8, 18, PI), M.iron, [0, .405, 0], caseGroup);
-      put(caseGroup, 2.12, .56, .52, .5);
+      put(caseGroup, CASE.x, CASE.y, CASE.z, .5);
 
       // the people
       room.stand('nurse', [TRAY0.x - U0.x * .72, TRAY0.z - U0.z * .72], [TRAY0.x + U0.x, 1, TRAY0.z + U0.z], 'work_mid');
       room.stand('woman', OLD, [-.2, 1, .6], 'sit');
       const girl = room.stand('girl', GIRL, [MAN[0], 1, MAN[1]], 'idle');
       if (girl) { girl.root.scale.setScalar(.8); room.onEnd(() => girl.root.scale.setScalar(1)); }
-      room.stand('keeper', MAN, [2.12, 1, .5], 'work_mid');
+      room.stand('keeper', MAN, [CASE.x, 1, CASE.z], 'work_mid');
       room.stand('sil', SIL, [0, 1, .4], 'idle');
       room.onEnd(() => { for (const actor of Object.values(people)) for (const hand of ['left', 'right']) actor?.person.reach(hand, null); });
-      people.man?.person.reach('right', V(2.02, .97, .5), .9);
-      people.man?.person.reach('left', V(2.27, .9, .45), .9);
+      people.man?.person.reach('right', CASE.clone().add(V(-.1, .41, -.02)), .9);
+      people.man?.person.reach('left', CASE.clone().add(V(.15, .34, -.07)), .9);
+      // her crate goes where her hips are, so that she sits on it and not through it
+      const her = people.old;
+      if (her) {
+        her.person.update(1.5);
+        her.root.updateMatrixWorld(true);
+        const hips = her.person.bones['Bip01 Pelvis']?.getWorldPosition(new T.Vector3());
+        if (hips && hips.y < .8) {
+          seat.position.set(hips.x, 0, hips.z);
+          seat.scale.y = Math.max(.4, (hips.y - .1) / .46);
+        } else seat.position.set(OLD[0] - Math.sin(her.root.rotation.y) * .34, 0, OLD[1] - Math.cos(her.root.rotation.y) * .34);
+      }
       await warm(ctx, set);
 
       // ---- you come in off the quay; she is already holding her end ----
@@ -387,7 +414,7 @@ async function run(ctx) {
       ctx.cue('splash');
       herHands(1);
       room.look(people.fish, 'me');
-      const eyeAt = mid.clone().addScaledVector(u, .98).setY(1.56), lookAt = mid.clone().addScaledVector(u, -.45).setY(1.06);
+      const eyeAt = mid.clone().addScaledVector(u, .98).setY(1.56), lookAt = mid.clone().addScaledVector(u, -.45).setY(1.12);
       await room.walk({pos:eyeAt, look:lookAt, fov:50}, 2.4);
       room.lamp(mid, 1.2);
       const asked = room.say('n1', {as:'nurse'});
@@ -395,14 +422,13 @@ async function run(ctx) {
       await ctx.wait(1.2);
 
       // ---- the one thing that has to be done: carry it with her ----
-      ctx.tip('Hold to take your end and walk.');
-      let walking = false, told = true, gone = 0, last = 0;
+      let walking = false, gone = 0, last = 0;
       const from = TRAY0.clone(), eyeFrom = new T.Vector3(), lookFrom = new T.Vector3();
       eyeFrom.copy(room.now.p); lookFrom.copy(room.now.look);
-      await room.carry('Carry it', 4.6, (p, going, dt = 0) => {
+      await room.carry('Hold to carry it with her', 4.6, (p, going, dt = 0) => {
         const up = ease(p / .2), along = ease((p - .18) / .76), down = ease((p - .9) / .1);
         u.copy(U0).lerp(U1, along).normalize();
-        mid.copy(from).lerp(TRAY1, along).setY(.66 + up * .42 - down * .42);
+        mid.copy(from).lerp(TRAY1, along).setY(TRAY0.y + up * .2 - down * .2);
         gone += Math.abs(along - last) * 2; last = along;
         const moving = going && along > 0 && along < 1;
         const bob = moving && !ctx.reducedMotion ? Math.abs(Math.sin(gone * PI / .46)) * .032 : 0;
@@ -422,10 +448,8 @@ async function run(ctx) {
         }
         if (p > .02) room.reach(yourGrip(), {grip:'grip', curl:Math.min(1, up * 2), from:[1.2, -2.1]});
         if (moving) ctx.sound?.feet?.(room.eye, {x:room.now.p.x, y:set.floor, z:room.now.p.z}, dt);
-        if (told && p > .15) { told = false; ctx.tip(''); }
       });
       lookFrom.copy(room.now.look);
-      ctx.tip('');
       ctx.cue('splash');
       await asked;
       await ctx.wait(.5);
@@ -447,7 +471,7 @@ async function run(ctx) {
     },
 
     things:[
-      {id:'tray', label:'Her tray', at:[TRAY1.x, .7, TRAY1.z], required:true, run:async () => {}},
+      {id:'tray', label:'Her tray', at:[TRAY1.x, .9, TRAY1.z], required:true, run:async () => {}},
       {id:'board', label:'The slate on her stall', at:[-2.02, 1.36, -.55], shot:{pos:[-1.14, 1.52, .08], look:[-2.02, 1.5, -.55], fov:36},
         verb:'look', write:{text:'N. WARD · FISH\nFRIDAYS UP THE HILL', by:'chalked on her slate'}},
       {id:'coins', label:'The watchman’s coins', at:SILL.toArray(), async run(room) {
@@ -463,7 +487,7 @@ async function run(ctx) {
       }},
       {id:'arm', label:'An old woman on a crate', at:[OLD[0], 1.0, OLD[1]], async run(room) {
         const her = people.old;
-        await room.walk({pos:[.55, 1.45, -.62], look:[OLD[0], 1.0, OLD[1]], fov:36});
+        await room.walk({pos:[.52, 1.45, -.55], look:[OLD[0], .98, OLD[1]], fov:40});
         room.look(her, 'me');
         face(her, room.now.p);
         room.lamp(V(OLD[0], 1.15, OLD[1]), 1.2);
@@ -490,12 +514,12 @@ async function run(ctx) {
           t = Math.min(1, t + dt / 6);
           const at = from.clone().lerp(to, ease(t));
           her?.root.position.copy(at);
-          const beside = at.clone().add(V(-.62, 0, .42)).setY(1.52 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 16)) * .016));
+          const beside = at.clone().add(V(-.74, 0, .58)).setY(1.52 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 16)) * .016));
           const k = ease(t * 3);
           room.now.p.lerpVectors(eyeFrom, beside, k);
-          room.now.look.lerpVectors(lookFrom, at.clone().setY(1.32), k);
-          room.now.fov = 36 + k * 6;
-          const arm = at.clone().add(V(-.3, .94, .2));
+          room.now.look.lerpVectors(lookFrom, at.clone().setY(1.2), k);
+          room.now.fov = 40 + k * 14;
+          const arm = at.clone().add(V(-.3, 1.03, .22));
           her?.person.reach('left', arm, 1);
           her?.person.reach('right', null);
           room.reach(arm, {grip:'grip', curl:.7, from:[1.3, -1.7]});
@@ -515,7 +539,7 @@ async function run(ctx) {
       {id:'promise', label:'A girl looking back', at:[GIRL[0], 1.2, GIRL[1]], async run(room) {
         const girl = people.girl;
         const at = girl ? girl.head(new T.Vector3()) : V(GIRL[0], 1.2, GIRL[1]);
-        await room.walk({pos:[at.x - .2, at.y - .02, at.z + .95], look:[at.x, at.y - .08, at.z], fov:32}, 1.8);
+        await room.walk({pos:[at.x - .2, at.y - .02, at.z + .95], look:[at.x, at.y - .09, at.z], fov:36}, 1.8);
         room.lamp(at, 1.15);
         room.look(girl, [MAN[0], 1.2, MAN[1]]);
         await ctx.wait(.5);
@@ -525,7 +549,7 @@ async function run(ctx) {
         await room.say('w9');
         await room.say('w10', {as:'girl'});
         // only if you choose to
-        const meet = at.clone().add(V(.05, -.34, .42));
+        const meet = at.clone().add(V(.04, -.22, .34));
         room.reach(meet.clone().add(V(.1, -.06, .12)), {grip:'open', curl:.1, from:[1.3, -1.7]});
         ctx.tip('She is waiting.');
         const back = document.createElement('button');
@@ -558,11 +582,12 @@ async function run(ctx) {
         room.rest();
         room.look(girl, [MAN[0], 1.2, MAN[1]]);
         face(girl, [MAN[0], 1, MAN[1]]);
+        if (room.used.has('case')) reunite(room);
       }},
-      {id:'case', label:'A man and his case', at:[2.1, 1.05, .6], async run(room) {
+      {id:'case', label:'A man and his case', at:[CASE.x - .02, 1.05, CASE.z + .06], async run(room) {
         const man = people.man;
-        await room.walk({pos:[1.18, 1.56, 1.42], look:[2.18, 1.04, .6], fov:42});
-        room.lamp(V(2.1, 1.1, .6), 1.2);
+        await room.walk({pos:[CASE.x - .95, 1.56, CASE.z + .9], look:[CASE.x + .02, 1.04, CASE.z + .06], fov:42});
+        room.lamp(CASE.clone().add(V(0, .55, .08)), 1.2);
         await room.say('w4');
         man?.play('idle');
         face(man, room.now.p);
@@ -576,13 +601,14 @@ async function run(ctx) {
         await room.hold('Take the handle', {seconds:1.3, onProgress:p => {
           caseGroup.position.y = rest.y + p * .2;
           room.reach(grab, {grip:'fist', curl:.3 + p * .7});
-          man?.person.reach('right', V(2.0, caseGroup.position.y + .36, .53), 1);
-          man?.person.reach('left', V(2.24, caseGroup.position.y + .34, .46), 1);
+          man?.person.reach('right', V(CASE.x - .12, caseGroup.position.y + .36, CASE.z + .01), 1);
+          man?.person.reach('left', V(CASE.x + .12, caseGroup.position.y + .34, CASE.z - .06), 1);
         }});
         caseGroup.position.y = rest.y + .2;
         await room.say('w6');
         room.rest();
         man?.play('idle');
+        room.look(man, null);
         man?.person.reach('left', null);
         man?.person.reach('right', null);
         // he has it: up to the gates, the case dragging at his arm
@@ -594,12 +620,15 @@ async function run(ctx) {
           caseGroup.rotation.y = man.root.rotation.y + PI / 2;
         });
         room.onEnd(off);
-        send(room, man, [.9, -.3], .6, () => send(room, man, [.45, -3.05], .6, () => face(man, BELL)));
+        send(room, man, [.95, -.5], .6, () => {
+          if (room.used.has('promise')) reunite(room); // her father, when you have told her
+          else face(man, [GIRL[0], 1, GIRL[1]]);       // or he stands looking for her
+        });
         await room.say('w7', {as:'keeper'});
       }},
       {id:'piano', label:'A piano on a handcart', at:[PIANO.x - .2, 1.0, PIANO.z + .05], async run(room) {
         cart.updateMatrixWorld(true);
-        const key = cart.userData.key, on = key.getWorldPosition(new T.Vector3()).add(V(0, .016, 0));
+        const key = cart.userData.key, on = key.getWorldPosition(new T.Vector3()).add(V(0, .028, 0));
         await room.walk({pos:[on.x - .82, 1.52, on.z + .34], look:[on.x + .06, on.y - .02, on.z - .02], fov:36});
         room.lamp(on, 1.1);
         room.reach(on.clone().add(V(-.03, .09, 0)), {grip:'point', curl:.9, from:[1.2, -1.6]});

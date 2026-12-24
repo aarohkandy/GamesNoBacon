@@ -307,10 +307,38 @@ export function caseTop(f, b, art) {
     const x = (i - (n - 1) / 2) * (b.w - .3) / n
     paper(f, x, y + .006, ((i % 2) - .5) * .3, art, (i * 2 + 1) % 12, (i % 3 - 1) * .12)
   }
+  const polished = 0xc39a52
   for (const s of [-1, 1]) {
-    f.relief(0, y + .02, s * (b.d / 2 - .03) + .02, b.w - .02, .03, .035, 0x58472a, 'iron')
-    f.relief(s * (b.w / 2 - .03), y + .02, b.d / 2 - .02, .035, .03, b.d - .04, 0x58472a, 'iron')
+    f.relief(0, y + .02, s * (b.d / 2 - .03) + .02, b.w - .02, .03, .035, polished, 'iron')
+    f.relief(s * (b.w / 2 - .03), y + .02, b.d / 2 - .02, .035, .03, b.d - .04, polished, 'iron')
   }
+  // A brass nosing round the top, and the foot kicked pale by thirty years of visitors.
+  const scuff = seeded(Math.round(b.w * 97 + b.d * 31))
+  for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    const w = nx ? b.d : b.w, out = (nx ? b.w : b.d) / 2
+    const face = (u, cy, v) => [u * nz + (out + v) * nx, cy, -u * nx + (out + v) * nz]
+    f.beam(face(-w / 2 - .03, b.h - .05, .075), face(w / 2 + .03, b.h - .05, .075), .022, polished, 'iron', 4)
+    f.detail(() => { for (let i = 0, n = Math.round(w * 1.8); i < n; i++) {
+      const u = (scuff() - .5) * (w - .2), cy = .02 + scuff() * scuff() * .2, len = .05 + scuff() * .16, tall = .006 + scuff() * .014
+      f.quad('walnut', scuff() < .5 ? 0xb9a288 : 0x8f7a64, f.pt(...face(u - len / 2, cy, .062)), f.pt(...face(u + len / 2, cy, .062)),
+        f.pt(...face(u + len / 2, cy + tall, .062)), f.pt(...face(u - len / 2, cy + tall * .4, .062)))
+    } })
+  }
+  if (b.h < 1.05 || b.h > 1.15) return
+  // The front desk: the visitors' book lying open, the brass bell and a stand of printed sheets.
+  const top = y + .012, z = b.d / 2 - .42
+  f.relief(-.12, top + .012, z + .19, .66, .024, .4, 0x5a2a20, 'walnut', true)
+  for (const s of [-1, 1]) {
+    f.relief(-.12 + s * .155, top + .033, z + .175, .29, .02, .37, 0xd9d0b8, 'bill', true)
+    for (let k = 0; k < 3; k++) f.horizontal(-.12 + s * .155, top + .0445, z + k * .1 - .09, .22 - (k * 5 % 3) * .035, .006, 0x3f3a34, 'iron')
+  }
+  f.beam([.04, top + .055, z + .12], [.2, top + .052, z - .1], .008, 0x221b16, 'iron', 5)
+  turned(f, .52, top - .012, z + .08, [[0, .072], [.02, .07], [.064, .044], [.082, .012], [.116, .001]], polished, 'iron', 9)
+  for (let k = 0; k < 3; k++) {
+    const v = z - .2 + k * .07, tall = .24 - k * .035
+    f.relief(-.74, top + tall / 2, v, .26, tall, .008, [0xd6ccb2, 0xc4b795, 0xbfc2b4][k], 'bill', true)
+  }
+  f.relief(-.74, top + .025, z - .03, .29, .05, .012, polished, 'iron', true)
 }
 
 // The bar's herringbone, dark toward the walls. rainstreet.js lays it in place of its own floor panel.

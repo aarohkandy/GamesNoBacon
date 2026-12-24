@@ -69,3 +69,19 @@ test('With joining off two held fists are two throws, and joining comes back', (
   source.join(true)
   assert.deepEqual(both(), ['both'])
 })
+
+test('One flame held on Space: a click throws only the free hand, and the right button shields with it', () => {
+  const { send, run, source } = rig()
+  source.join(false)
+  send('keydown', { code: 'Space' })
+  run(3)
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  run(.5)
+  send('mouseup', { button: 0 })
+  assert.deepEqual(bursts(run(.1)).map(e => e.hand), ['right'])
+  send('mousedown', { button: 2, clientX: 500, clientY: 250 })
+  const light = source.update(1 / 60).light
+  assert.equal(light.right.shield, true)
+  assert.equal(light.left.shield, false)
+  assert.ok(light.left.charge > 3, 'the left is still charged')
+})

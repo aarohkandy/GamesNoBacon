@@ -204,7 +204,7 @@ async function gateRoom(ctx) {
   let gone = false;
   ctx.frame(() => { if (!gone) pose(voss, view, yours(), {grip:'grip', curl:1, from:[1.25, -1.9]}); });
   await held(ctx, done => {
-    const ui = mountAct(ctx.root, {kind:'turn', verb:'Turn it with her', reducedMotion:ctx.reducedMotion, at:() => ctx.screen(rim(PI / 2)),
+    const ui = mountAct(ctx.root, {kind:'turn', verb:'Turn it with her', reducedMotion:ctx.reducedMotion,
       onProgress:p => { angle = -.95 * p; set.data.hold?.(angle); grips(); },
       onDone:() => { ui.dispose(); off(); done(); }});
     const off = ctx.onPause(value => ui.setPaused(value));
