@@ -139,6 +139,10 @@ const KINDS = {
 const LOCK_LIGHT = 9
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.21, power: 22 }
+// A throw reads in Needle Lane because the lane is dark round it: the light goes by over the wet stones. In a lit
+// street the same light drowns, so there the rest goes down while it flies, the flash down the street is held back,
+// and its own lamp burns harder and closer to the ground. 0 = as it is (Needle Lane, and anywhere not named), 1 = all.
+const STREET = { 'south-quay': 1, 'orchid-row': 1, concourse: 1, 'port-meridian': .8, turbine: .7, 'relay-club': .7 }
 // linear colour of the light as it dies: warm white, amber, ember
 const RAMP = [[0, 1, .76, .5], [.35, 1, .66, .36], [.7, 1, .5, .2], [1, .75, .22, .05]]
 
@@ -272,6 +276,8 @@ export function createFlash(scene, overlay) {
   let pending = null, shape = KINDS.other, hands = [], brightness = 1, side = 1
   // whom crew.js says this throw reaches, and the flight that carries the lamp
   let aimed = [], carrier = null
+  // how much this place needs of STREET
+  let street = 0
   const queue = [], held = []
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), at = new THREE.Vector3(), aside = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
@@ -407,7 +413,8 @@ export function createFlash(scene, overlay) {
     ramp(tone, age / shape.life)
     // A lance is a flash first: everything in front for a tenth of a second, then the light draws into the beam.
     if (shape === KINDS.lance && alive) spot.angle = reduced ? .6 : THREE.MathUtils.lerp(.55, shape.angle, THREE.MathUtils.smoothstep(age, .13, .3))
-    spot.intensity = alive ? shape.peak * gain : 0
+    const lit = own && alive && !reduced ? street : 0
+    spot.intensity = alive ? shape.peak * gain * (1 - .55 * lit) : 0
     if (alive && own && age > 0 && age < .3 && !reduced) {
       swing(camera)
       cookie.draw(.35 + .65 * THREE.MathUtils.smoothstep(age, 0, .24), hands, brightness)
@@ -484,10 +491,12 @@ export function createFlash(scene, overlay) {
       if (since >= 0) spill.position.lerp(camera.position, Math.min(.3, .8 / Math.max(1, spill.position.distanceTo(camera.position))))
       // (the slow one hangs its lamp a little under itself, close over the wet stones)
       spill.position.y += since < 0 ? shape.slow ? -.3 * Math.sin(Math.PI * carrier.t / carrier.seconds) : 0 : .3
+      // close over the stones while it flies, so there is a pool that moves
+      if (since < 0 && !shape.slow) spill.position.y += (.55 - spill.position.y) * .8 * lit
       spill.color.setRGB(1, .6, .27)
       spill.distance = shape.slow ? 12 : 10
       spill.decay = 1.6
-      const power = since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / (shape.slow ? .3 : .14))
+      const power = (since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / (shape.slow ? .3 : .14))) * (1 + (since < 0 && !shape.slow ? 1.2 : 0) * lit)
       spill.intensity = Math.max(spill.intensity, power * (full ? 1 : .35) * (reduced ? .4 : 1))
     }
 
@@ -543,6 +552,7 @@ export function createFlash(scene, overlay) {
 
   return {
     fire(e, local) { if (queue.length < 24) queue.push({ e, local }) },
+    street(id) { street = STREET[id] ?? 0 },
     flight(x, y, z, seconds = 0) { if (aimed.length < 8) aimed.push({ x, y, z, seconds }) },
     get busy() { return !!pending || age < shape.life },
     burst({ origin, dir: toward, cone = TIERS.spark.cone, range = TIERS.spark.range, big = false }) {
@@ -597,7 +607,9 @@ export function createFlash(scene, overlay) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
         const flicker = gutter * (.3 + .12 * Math.sin(gutter * 41) * Math.sin(gutter * 17))
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker)
+        // (down in a sixteenth of a second as it leaves, back by the time it has died)
+        const under = own && full && !reduced && !shape.slow ? street * THREE.MathUtils.smoothstep(age, 0, .06) * (1 - THREE.MathUtils.smoothstep(age, .55, 1.1)) : 0
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker) * (1 - .42 * under)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * Math.max(gathered(charge), ember.boost)) * (1 - .3 * ember.flash)

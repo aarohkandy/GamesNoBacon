@@ -64,8 +64,8 @@ export function create(ctx) {
     return { mesh, side }
   }
   const lights = !glint ? [] : [-1, 1].flatMap(side => [
-    Object.assign(flat([7, 7], side, disc(0), 6), { strength: .85, unlit: .04, tint: [2.6, .9, .12] }),
-    Object.assign(flat([1.7, 1.7], side, disc(.6), 7), { strength: 1, unlit: .16, tint: [12, 6.5, 1.7] })])
+    Object.assign(flat([7, 7], side, disc(0), 6), { strength: .85, unlit: .012, tint: [2.6, .9, .12] }),
+    Object.assign(flat([1.7, 1.7], side, disc(.6), 7), { strength: 1, unlit: .018, tint: [12, 6.5, 1.7] })])
   for (const { mesh, tint } of lights) {
     mesh.material.color.setRGB(...tint)
     mesh.material.depthTest = false
@@ -243,7 +243,7 @@ export function create(ctx) {
       const spot = out(dist)
       const sided = over < 0 && call < CALLS.length
       const gap = sided ? APART * dist / 30 : 0
-      if (veil) veil.material.opacity = .5 * Math.min(1, t / 1.5) * (over < 0 ? 1 : Math.max(0, 1 - over / 2))
+      if (veil) veil.material.opacity = .6 * Math.min(1, t / 1.5) * (over < 0 ? 1 : Math.max(0, 1 - over / 2))
       for (const { mesh, strength, unlit, side } of lights) {
         // his lamps stand across the line you look along
         mesh.position.set(spot.x + side * gap * .987, 4.3 + Math.sin(t * 1.1 + side) * .25 * (sided ? 1 : 0), spot.z - side * gap * .16)

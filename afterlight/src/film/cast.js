@@ -131,6 +131,29 @@ function eyeLight(root) {
   });
 }
 
+/** Mara and Sil are told apart by her coat: the mustard of it gives off a little light of its own, so it reads
+ *  clearly lighter than anyone beside her in the darkest places too. Only mustard cloth on her body answers
+ *  (skin and the wool under the coat do not); no lamp is added. */
+export const coatGlow = {value:.09};
+function lightCoat(root) {
+  root.traverse(o => {
+    const material = o.isMesh && o.material?.name === 'body' ? o.material : null;
+    if (!material) return;
+    const before = material.onBeforeCompile, key = material.customProgramCacheKey;
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer);
+      shader.uniforms.coatGlow = coatGlow;
+      shader.fragmentShader = 'uniform float coatGlow;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `{
+        float red = max( diffuseColor.r, 1e-4 );
+        float mustard = smoothstep( 0.22, 0.12, diffuseColor.b / red ) * smoothstep( 0.24, 0.32, diffuseColor.g / red );
+        outgoingLight += mustard * ( outgoingLight * 0.25 + diffuseColor.rgb * coatGlow );
+      }
+      #include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey = () => key.call(material) + '-coat';
+  });
+}
+
 export async function createActor(name, options = {}) {
   const api = await people();
   const {who, lod} = wanted(name, options);
@@ -159,6 +182,7 @@ export async function createActor(name, options = {}) {
   const lids = person.morphs.flatMap(m => Object.entries(m.morphTargetDictionary).filter(([k]) => /eyeLookDown/i.test(k))
     .map(([, i]) => [m.morphTargetInfluences, i]));
   if (!options.silhouette && !options.far) eyeLight(root);
+  if (who === 'mara' && !options.silhouette && !options.far) lightCoat(root);
   let clip = 'idle', cue = '', felt = '', track = null, said = 0, talking = 0, loud = 0;
   person.update(.05);
   if (options.silhouette || options.far) alive(person);

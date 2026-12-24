@@ -35,11 +35,9 @@ export const MOMENTS = {
   'postage:2':[shown(hold('Button', 'coat'))],
   'wick:0':[shown({kind:'hold', verb:'Run', target:'gangway', world:'walk'})],
   'wick:1':[{kind:'catch', verb:'Catch', target:'line', world:'line', helper:'sil',
-    hurt:'It hit the water. Sil threw again.', without:'Sil hooks the line to you herself.', what:'Sil’s line'}],
-  'wick:2':[shown({kind:'turn', verb:'Plug', target:'engine', world:'plug'})],
+    hurt:'It hit the water. Sil threw again.', without:'Sil hooks the line to you herself.', what:'Sil’s line'}, shown({kind:'turn', verb:'Plug', target:'engine', world:'plug'})],
   // ---- the wheelhouse, and inside her mother ----
-  'wick:5':[shown(paper('photo'))],
-  'wick:6':[shown(paper('order'))],
+  'wick:3':[shown(paper('order'))],
   'recording:0':[shown({kind:'look', verb:'Look', target:'board'})],
   'recording:1':[shown({kind:'let', verb:'Hold', target:'wheel', world:'release'})],
   // over our own street (street-on.js): about twelve seconds of holding, and it waits as long as you do
@@ -52,7 +50,6 @@ export const MOMENTS = {
   // ---- the market stairs ----
   'undertow:0':[clasp('Take', 'sil', {from:[-.5, 1.9]})],
   // ---- the pump room ----
-  'little:1':[shown(hold('Speak', 'handset', undefined, {anchor:'radio'}))],
   'truth:1':[{...hold('Knock', 'hand', {move:'knock', wall:true, grip:'fist'}), kind:'knock'}],
   // ---- the store ----
   'archive:0':[shown(turn('Unlock', 'key', {move:'turn'}))],

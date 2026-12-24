@@ -43,8 +43,8 @@ function profiles(entries, state) {
     note: reached('ferry-promise') && flags.ferryPromise
       ? flags.ferryPromise === 'go' ? 'I told her to keep going, even for me.' : 'I told her I’d turn the boat around for her.'
       : reached('cables', 2) && reached('answer') ? 'When I caught the wire, Sil turned all six boats back. She wouldn’t risk their crews.'
-      : reached('cables', 3) ? 'I caught a tram cable. Sil walked the screw back until her boat came free.'
-      : reached('mooring', 2) && reached('answer') ? 'Six lights in our wake. She counted them all the way to the pier.'
+      : reached('cables', 2) ? 'I caught a tram cable. Sil walked the screw back until her boat came free.'
+      : reached('mooring') && reached('answer') ? 'Six lights in our wake. She counted them all the way to the pier.'
       : reached('home') ? 'I took her hand and let her choose the way.'
       : reached('uniform') ? 'I signed her boat over to the city. It put a desk between us.'
       : 'Some people know the harbor by the lights. I know it by her voice.',
@@ -73,7 +73,7 @@ function profiles(entries, state) {
       : reached('silence') ? 'He wanted an answer. I gave him his shift back.'
       : 'Some nights I can barely hear him over the water.',
   });
-  if (reached('archive', 2) || reached('rent')) cast.push({
+  if (reached('archive') || reached('rent')) cast.push({
     key: 'ines', name: 'Director Voss', role: 'Runs the city', caption: 'Her office',
     bio: reached('number', 3) ? 'She can name the number we lost. Six hundred and eleven. She says the plaque is wrong.'
       : reached('name', 3) ? 'Mum used to sleep on her sofa after a double shift. I never knew.'
@@ -108,19 +108,18 @@ function fieldRecord(entries, flags) {
       ? 'Seal broken in the wheelhouse. The first play used up most of the charge.'
       : 'Seal intact. I kept the full charge and my promise to Teo.');
     if (id === 'recording' && lines.length >= 2) add('The voice on the light', 'Voss gave the order. Mum told her we were down there.');
-    if (id === 'wake' && lines.length >= 3) add('Voss on the radio', 'She told Teo to open the gate. He said he would wait for me.');
-    if (id === 'answer' && lines.length >= 2) add('Volunteer band', 'Six boats answered on 6420. A woman with a bathtub offered to help.');
+    if (id === 'wake' && lines.length >= 2) add('Voss on the radio', 'She told Teo to open the gate. He said he would wait for me.');
+    if (id === 'answer') add('Volunteer band', 'Six boats answered on 6420. A woman with a bathtub offered to help.');
     if (id === 'quiet') add('Volunteer band', 'I didn’t ask the crews to put their families at risk.');
     if (id === 'static') add('Lost signal', 'The bridge cut the call short. I didn’t get a name.');
     if (id === 'passage') add('Pillar Bridge', lines.length >= 2
       ? 'Sil gave me the wheel. I had to steer between the amber lights, clear of the old tram cables.'
       : 'Sil gave me the wheel. Keep one amber light on each side.');
-    if (id === 'mooring') add('Fish pier', lines.length < 2 ? 'Through the markers cleanly. A boy caught our line.'
-      : answered ? 'All six volunteer boats followed us safely through the markers.'
+    if (id === 'mooring') add('Fish pier', answered ? 'All six volunteer boats followed us safely through the markers.'
       : 'Sil’s boat came in alone. A boy caught our line on the first throw.');
     if (id === 'cables') add('Wire in the channel', lines.length < 2 ? 'The keel hit a tram cable. Sil’s boat stopped dead.'
       : answered ? 'Sil turned the six boats back. Her boat was on her own.'
-      : lines.length >= 3 ? 'Sil backed us off the cable. I could feel the rope in my palms all the way to the market.'
+      : lines.length >= 2 ? 'Sil backed us off the cable. I could feel the rope in my palms all the way to the market.'
       : 'Sil told me to pull the line tight. There was wire under the keel.');
     if (id === 'rush' && lines.length >= 3) add('Market cleared', 'The bell opened the turnstiles. Everyone made it to the stairs.');
     if ((id === 'line' && lines.length >= 2) || (id === 'undertow' && lines.length >= 3)) {

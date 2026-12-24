@@ -63,7 +63,7 @@ test('the vault has a transcript bookmark, with no premature names or outcomes',
   const first = notes(game);
   assert.equal(game.node.id, 'archive');
   assert.deepEqual(first.bookmarks.map(b => b.id), ['passage','archive']);
-  assert.equal(profile(first,'ines'), undefined);
+  assert.ok(profile(first,'ines')); // she speaks the store’s one line
   assert.doesNotMatch(record(first,'archive'), /Nell|Teo|receipt|twelve|forg/);
   game.advance();
   assert.ok(profile(notes(game),'ines'));

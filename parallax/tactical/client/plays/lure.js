@@ -152,7 +152,7 @@ export function create(ctx) {
         const after = [...play.waiting].sort((a, b) => +(a === hands.left.on || a === hands.right.on) - +(b === hands.left.on || b === hands.right.on)).slice(0, many)
         men = after.map(p => {
           const [x, z] = sent ? FROM[who.indexOf(p)] : FIRST
-          return { id: ctx.spawn('prybar', x, z, { now: true }), p, t: 0, speed: PACE[sent] / (ctx.camera ? 1.25 : 1), face: sent ? 0 : 2 }
+          return { id: ctx.spawn('prybar', x, z, sent ? { now: true } : { now: true, stand: 0 }), p, t: 0, speed: PACE[sent] / (ctx.camera ? 1.25 : 1), face: sent ? 0 : 2 }
         })
         if (!sent++ && men.length) ctx.say({ who: 'Iri', text: "Crowbars. Don't hurt them. Just make them look away." })
       }

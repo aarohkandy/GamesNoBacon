@@ -38,16 +38,12 @@ const WHEEL_GLASS = () => move(still([1.1, 1.72, -4.1], [.3, 1.45, .4]), still([
 // The pump house: the wheel over a small dark back; his hand on her red iron; the telephone, lamp behind the ear.
 const PUMP_WHEEL = () => move(still([-.3, .7, 4.2], [0, 2, -4]), still([-.28, .72, 3.7], [0, 2, -4]), 40, 11, {through:true, turn:{teo:Math.PI}});
 const PUMP_HAND = () => move(still([-2.16, 1.42, .12], [-1.7, 1.17, -1.12]), still([-2.12, 1.4, .02], [-1.7, 1.17, -1.12]), 19, 9, {through:true});
-const PUMP_PHONE = () => move(still([-.98, 1.6, 3], [-1.27, 1.58, -.55]), still([-1, 1.6, 2.75], [-1.27, 1.58, -.55]), 10, 9,
-  {through:true, turn:{teo:Math.PI / 2}, wheel:{ear:[-1.62, 1.82, -1.05]}});
 const TOWER = () => move(still([.55, 2.4, 2.1], [-.2, .5, -5]), still([.5, 2.34, 1.75], [-.2, .45, -5]), 46, 10, {through:true});
 // The wheelhouse (PLACES.md 5): backs, hands and profiles against the storm sky. beam = seconds until the
 // searchlight stands on beamAt. p, a drift to q, at, fov.
 const WH = (p, q, at, fov, extra) => move(still(p, at), still(q, at), fov, 9, {through:true, in:'wheelhouse', ...extra});
 const WH_ROOM = beam => WH([.98, 1.5, 1.62], [.9, 1.49, 1.48], [-.25, 1.33, -1.2], 42, {beam});
 const WH_HANDS = beam => WH([-.95, 1.5, -1.4], [-.85, 1.46, -1.36], [.03, 1.06, -.86], 26, {beam, beamAt:[0, 1.1, -.9], hold:true}); // PLACES.md (b): hands, not a face
-const WH_RADIO = beam => WH([1.52, 1.57, .02], [1.5, 1.57, .12], [.62, 1.52, .08], 30, {beam, beamAt:[.82, 1.55, .1]});
-const WH_SIL = beam => WH([-1.45, 1.6, -.2], [-1.4, 1.6, -.28], [0, 1.53, -.62], 24, {beam, beamAt:[0, 1.55, -.6]});
 const WH_HELM = beam => WH([.52, 1.66, .5], [.46, 1.64, .36], [-.22, 1.45, -1.3], 30, {beam});
 const WH_ENGINE = () => WH([1.3, 1.5, .25], [1.22, 1.47, .15], [.42, .86, -.85], 30);
 // from outside, through the wet glass: both faces from the front (the ferry route's lines)
@@ -81,29 +77,23 @@ export const moves = {
   'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
   'spire-bells':{0:TOWER()},
   // down the aisle, dead centre
-  archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9),
-    // behind Mara's cheek: them against the flames
-    1:move(still([.9, 1.56, 2.75], [.32, 1.5, .82]), still([.85, 1.56, 2.6], [.32, 1.5, .82]), 10, 9)},
-  wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 2:WH_ENGINE(), 3:WH_ROOM(1.5), 4:WH_MARA(3), 8:WH_HANDS(2)},
+  archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9)},
+  wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 2:WH_MARA(3), choice:WH_HANDS(2)},
   'ferry-entry':{open:DECK_PAIR()},
-  little:{open:PUMP_WHEEL(), 0:PUMP_PHONE(), 2:PUMP_HAND(), 4:PUMP_HAND()},
+  little:{open:PUMP_WHEEL(), 0:PUMP_HAND(), 2:PUMP_HAND()},
   truth:{0:PUMP_WHEEL()}, silence:{0:PUMP_WHEEL()}, 'pump-wheel':{open:PUMP_WHEEL()},
   // the wheelhouse; wick's first two lines are on the quay (above, merged)
   sealed:{0:WH_ENGINE(), 1:WHEEL_GLASS()},
-  home:{0:WH_HANDS(1.5), 1:WHEEL_GLASS(), 2:WH_SIL(2)},
-  uniform:{1:WH_ROOM(1), 2:WH_SIL(1.5)},
-  call:{1:WH_MARA(1), 2:WH_HANDS(1)},
-  answer:{0:WH_MARA(1.5), 1:WH_HELM(1)},
-  quiet:{0:WH_RADIO(1), 1:WH_ROOM(2), 2:WH_HELM(1.5)},
-  static:{1:WH_RADIO(2.5), 2:WH_HELM(1)},
+  home:{0:WH_HANDS(1.5), 1:WHEEL_GLASS()},
+  uniform:{1:WH_ROOM(1)},
+  answer:{0:WH_HELM(1)},
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
   'ferry-promise':{1:WH_OUT(), 2:WH_OUT(), 3:WH_OUT()},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
   // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
   stairs:{
-    // "the water is in the street": low over it, a lantern adrift and the lamps standing in it
     // she and Sil come to the gate; seen from the stair side, the chain across in front of them
-    3:move(still([.02, 1.3, -5.15], [0, 1.3, -2.85]), still([.02, 1.3, -4.95], [0, 1.32, -2.85]), 24, 9, {hold:true, hide:['watchman'], stand:{mara:[.36, -2.85, -1.25], sil:[-.36, -2.85, 1.25]}}),
+    choice:move(still([.02, 1.3, -5.15], [0, 1.3, -2.85]), still([.02, 1.3, -4.95], [0, 1.32, -2.85]), 24, 9, {hold:true, hide:['watchman'], stand:{mara:[.36, -2.85, -1.25], sil:[-.36, -2.85, 1.25]}}),
   },
   // the girl, at a child's height; not bare: she speaks, so the face light stays on her
   rush:{
@@ -128,14 +118,13 @@ export function moveFor(nodeId, when) {
  */
 const not = on => ({on, hold:true});
 export const about = {
-  cables:{2:not('sil')},
   // the gate wheel and the water (acts.js, drowning.js), and Mum's last words heard in the black after it
   recording:{3:{hold:true}, 4:{hold:true}},
   'spire-needle':{0:not('ines'), choice:'ines'},
   'spire-case':{1:not('ines')},
   'spire-pledge':{1:not('ines')},
   'advance-tag':{4:not('ines')},
-  little:{4:'teo'},
+  little:{2:'teo'},
   'pump-breath':{1:not('teo'), 2:'teo', 3:not('teo'), choice:'teo'},
   'pump-blue':{0:'teo'},
 };

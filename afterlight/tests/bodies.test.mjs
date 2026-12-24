@@ -20,7 +20,7 @@ test('every picture of the story: each person has something of their own to do',
 
 // a speaker's hand goes out for a thought and comes back; the listener's job stops at the words that hit them
 test('while a line is spoken: one gesture to a thought, and the listener goes still', async () => {
-  const picture = pictures(n => n.id === 'wake').find(p => p.line === 0);
+  const picture = pictures(n => n.id === 'home').find(p => p.line === 0);
   const [speaker, listener] = picture.cast;
   const quiet = await act(picture, 6), spoken = await act(picture, 6, speaker);
   const forward = run => Math.max(...run.samples.flatMap(s => [s[speaker].left.at[2], s[speaker].right.at[2]]));

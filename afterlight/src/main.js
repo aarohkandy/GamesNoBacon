@@ -24,7 +24,7 @@ import { mountSwitchboard } from './switchboard.js';
 import { mountPatch, patchBoard } from './patch.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
-import { clockCard } from './clock-card.js';
+import { clockCard, openingCard } from './clock-card.js';
 import { forgetRadio, radioQuiet } from './clock-radio.js';
 import { bindPad, choiceForKey, dynamic, icon, layoutChoices, lineSeconds, mark, num, offered, speakerColour,
   storyDefault, timeLimit, tool } from './ui.js';
@@ -116,7 +116,10 @@ try {
 }
 const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'});
 // a change of place: the film calls this while it builds (clock-card.js)
+// while her face is up (startNew) it is the only card: what is built behind it is waited for, not covered again
+let facing = false, behind = null;
 film.card = until => {
+  if (facing) return behind = until();
   const history = game.history;
   if (!history.length) forgetRadio();
   const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;
@@ -480,7 +483,10 @@ function startNew() {
   auto = true;
   walked = false;
   save();
-  render(true);
+  if (!film.ok) { render(true); return; }
+  facing = true;
+  behind = null;
+  openingCard(() => { render(true); return behind; }).finally(() => { facing = false; });
 }
 function begin() {
   if (!hasStory && !invalidSave) { startNew(); return; }

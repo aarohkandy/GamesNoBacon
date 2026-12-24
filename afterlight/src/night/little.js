@@ -149,12 +149,11 @@ async function pocket(ctx, key, call, hand) {
 /** @type {import('./play.js').Piece} */
 export default {
   id:'little',
-  at:[0, 2, 3, 4].map(line => ({node:'little', line})),
+  at:[0, 1, 2].map(line => ({node:'little', line})),
   async run(ctx) {
     const {flags} = ctx.state;
     if (ctx.line === 0) {
       left = null;
-      if (!flags.steady && !flags.hand) return {marks:[]};
     }
     const hand = createTeoHand(ctx, left ?? (flags.hand ? .55 : .2));
     let stage = null;
@@ -167,11 +166,10 @@ export default {
       const key = createTalk(ctx);
       const call = createCall(ctx, key, hand, {on:stage.on});
       await ctx.wait(.6);
-      if (ctx.line === 0) await call.teo(flags.hand ? 'q5' : 'q4');
-      else if (ctx.line === 2) {
+      if (ctx.line === 0) {
         await call.mara(['q6'], {mood:'tension'});
         await call.teo('q7');
-      } else if (ctx.line === 3) {
+      } else if (ctx.line === 1) {
         await call.mara(['q2'], {mood:'resolve'});
         hand.add(-.45);
         await call.teo('q3', {mood:'warm'});

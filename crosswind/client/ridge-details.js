@@ -94,6 +94,11 @@ export function dressStation(frame, loc, low, lights = [], caps) {
   // The hall: its east wall outside and in.
   bay(8.5,5.45,1,0,3.4,2.25,9,2.45)
   bay(7.7,5.05,-1,0,3,2.9)
+  // At the end of each street as it is first seen from a start.
+  bay(8.5,21.3,-1,0,3.6,3.05,10)
+  bay(-18.4,32,0,-1,4.4,3.05,12)
+  bay(-19.4,-22.1,0,-1,3.8,3.05,10)
+  bay(-15,-34,1,0,2.9,3.05,9)
   // The workshop wall and the loading screen south of B.
   bay(23.5,12.4,-1,0,4.2,3.05,9)
   bay(21.6,3.45,0,-1,4,2.1,9,2.28)

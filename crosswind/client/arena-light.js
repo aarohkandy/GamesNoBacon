@@ -84,9 +84,9 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
   const lanterns = lampsFor('cape', hung.map((p, i) => ({
     id: 'lantern-' + (i + 1), kind: 'lantern', at: Array.isArray(p) ? p : [p.x, p.y, p.z]
   })))
-  // The lit places (arena-lit.js). Not handed to the baker: they are no part of the bake.
-  const lit = scene.getObjectByName('Cape Solis / lit places')?.userData ?? { lamps: [], level() {} }
-  const grid = sky ? lampGrid([...lanterns, ...lit.lamps], [], visible) : null
+  const grid = sky ? lampGrid(lanterns, [], visible) : null
+  // The lit places (arena-lit.js) come on with the quay's lanterns.
+  const lit = scene.getObjectByName('Cape Solis / lit places')?.userData
   const lantern = () => (night.row?.lampLevel ?? (night.row?.probe ? 1 : 0))
   let extra = 0
   const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])
@@ -118,7 +118,7 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     if (renderer) renderer.toneMappingExposure = table.exposure.out * (day?.exposure ?? 1) * (row.exposure ?? 1)
     scene.environmentIntensity = .34 * scale
     overlay.environmentIntensity = .59 * scale
-    lit.level(lantern())
+    lit?.level(lantern())
     if (!sky) return
     weights.zenith.copy(bright.fromArray(air.zenith)).multiplyScalar(air.gain).multiply(tint)
     weights.horizon.copy(low.fromArray(air.horizon)).multiplyScalar(air.gain).multiply(tint)
@@ -133,11 +133,10 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     sky.set(weights)
     if (night.lamps.length !== extra) {
       extra = night.lamps.length
-      grid.fill([...lanterns, ...lit.lamps, ...night.lamps])
+      grid.fill([...lanterns, ...night.lamps])
     }
-    const fixed = lanterns.length + lit.lamps.length
-    for (let i = 0; i < fixed; i++) grid.level(i, level)
-    night.lamps.forEach((l, i) => grid.level(fixed + i,
+    for (let i = 0; i < lanterns.length; i++) grid.level(i, level)
+    night.lamps.forEach((l, i) => grid.level(lanterns.length + i,
       l.night && l.night !== night.key ? 0 : night.levels[l.mark] ?? 1))
   }
   apply()

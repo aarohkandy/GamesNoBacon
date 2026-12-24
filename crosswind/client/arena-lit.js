@@ -1,26 +1,30 @@
 // The lit places of Cape Solis: where the Company fights from (bot matches, Friday, 200 seeds), a lamp
-// stands behind him, never on him. Open warehouse doors with a lamp inside, the light they spill on
-// the wet setts, and the lamps over them. Out on a night row; by day the doors are only dark openings.
+// stands behind him, never on him. Open warehouse doors with a lamp inside, lamps over the quay wall,
+// and the light they throw on the walls and the wet setts. That light is painted on the stone itself
+// (it multiplies what is there), so it can never reach the man in front. No new lamp, shadow or shader
+// in play. Out on a night row; by day the doors are only dark openings.
 import * as THREE from 'three'
 import { District } from './scenery-mesh.js'
-import { kelvin } from './light-table.js'
 
-// Open doors: middle of the sill on the wall's face, the way out of the wall, width and height.
-// The first two close the north lane (three quarters of the fighting and nearly every first sight),
-// seen past whoever stands at the plaza's middle or under the arch.
+// Open doors: middle of the sill on the wall's face, the way out of the wall, width, height, and how
+// far the light runs out over the setts. The first four close the north lane (three quarters of the
+// fighting and nearly every first sight), seen past whoever stands at the plaza's middle or under the
+// arch; the last is what a man by the east store is seen against from the plaza.
 export const doors = [
-  { x: -3.3, z: -21, nx: 0, nz: 1, w: 3.4, h: 2.6 },
-  { x: -3.6, z: -8.2, nx: 1, nz: 0, w: 1.9, h: 2.5 },
-  { x: -3.6, z: -10.9, nx: 1, nz: 0, w: 1.9, h: 2.5 },
-  { x: -3.6, z: -13.6, nx: 1, nz: 0, w: 1.9, h: 2.5 }
+  { x: -3.3, z: -21, nx: 0, nz: 1, w: 4.2, h: 2.75, reach: 22 },
+  { x: -3.6, z: -8, nx: 1, nz: 0, w: 2.1, h: 2.6, reach: 6 },
+  { x: -3.6, z: -10.8, nx: 1, nz: 0, w: 2.1, h: 2.6, reach: 6 },
+  { x: -3.6, z: -13.6, nx: 1, nz: 0, w: 2.1, h: 2.6, reach: 6 },
+  { x: 30, z: -20.8, nx: -1, nz: 0, w: 3.2, h: 2.8, reach: 7 }
 ]
-
-// Gooseneck lamps with no door: along the quay wall that the first look from the south start meets.
-export const overs = [{ x: -2.25, z: 8, nx: 0, nz: 1, y: 2.45 }, { x: -.25, z: 8, nx: 0, nz: 1, y: 2.45 }]
-
-// Lamp-grid lamps close against what they light, so that they reach the wall and not the man.
-const warm = kelvin(2200)
-const lamp = (x, y, z, power, radius, dir) => ({ x, y, z, color: warm.map(c => c * power), dir, inner: .5, outer: -.3, radius, soft: .5 })
+// Lamp-washed wall: the foot of its middle on the face, the way out, width and height. The quay wall
+// is what the first look from the south start meets; the others carry on round the doors.
+export const walls = [
+  { x: -1.35, z: 8, nx: 0, nz: 1, w: 5.7, h: 2.72, lamps: [-.9, 1.1], times: 3 },
+  { x: -2.35, z: 9.2, nx: 0, nz: 1, w: 3.7, h: .68, times: 3 },
+  { x: -.6, z: -21, nx: 0, nz: 1, w: 10, h: 2.95 },
+  { x: -3.6, z: -10.9, nx: 1, nz: 0, w: 10.4, h: 3.6 }
+]
 
 // A warehouse lit from inside, as seen through its door: lime-washed back wall under a hanging lamp,
 // sacks and casks low down at the sides, the middle clear. u across, v up, both 0 to 1.
@@ -49,16 +53,26 @@ function interior() {
   return data
 }
 
-// Light thrown out of a door on to the wet stones: strongest at the sill, fanning and fading outward.
+// Light on the wet stones out of a door: strongest at the sill, then a long broken reflection.
 function spill() {
   const size = 64, data = new Uint8Array(size * size * 4)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = (x + .5) / size * 2 - 1, v = (y + .5) / size
-    const half = .45 + .5 * v
-    const a = Math.max(0, 1 - (u / half) ** 2) * (1 - v) ** 1.4 * (.82 + .18 * Math.sin(u * 17 + v * 23) * Math.sin(v * 41))
-    const at = (y * size + x) * 4
-    data.set([255, 255, 255, 255 * a], at)
-    data[at] = data[at + 1] = data[at + 2] = 255 * a
+    const half = .62 + .34 * v
+    const broken = .84 + .16 * Math.sin(u * 13 + v * 5) * Math.sin(v * 61 + u * 3)
+    const a = Math.max(0, 1 - (u / half) ** 4) * (1 - v) ** .55 * broken
+    data.set([255 * a, 255 * a, 255 * a, 255], (y * size + x) * 4)
+  }
+  return data
+}
+
+// A lamp's pool on a wall: full down the middle, gone at the sides, a little stronger near the top.
+function wash() {
+  const size = 64, data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + .5) / size * 2 - 1, v = (y + .5) / size
+    const a = Math.max(0, 1 - u ** 4) * (.62 + .38 * v) * Math.min(1, (1 - v) * 9)
+    data.set([255 * a, 255 * a, 255 * a, 255], (y * size + x) * 4)
   }
   return data
 }
@@ -76,44 +90,44 @@ function texture(data, size) {
 export function litPlaces() {
   const group = new THREE.Group()
   group.name = 'Cape Solis / lit places'
-  const open = { at: [], uv: [] }, ground = { at: [], uv: [] }
-  const quad = (to, corners, uvs) => {
-    for (const i of [0, 1, 2, 0, 2, 3]) { to.at.push(...corners[i]); to.uv.push(...uvs[i]) }
+  const open = { at: [], uv: [] }, ground = { at: [], uv: [] }, lit = { at: [], uv: [] }
+  // times 2: blended over itself in the one draw, so that dark stone comes up threefold, not twofold
+  const quad = (to, corners, uvs, times = 1) => {
+    for (let k = 0; k < times; k++) for (const i of [0, 1, 2, 0, 2, 3]) { to.at.push(...corners[i]); to.uv.push(...uvs[i]) }
   }
   const whole = [[0, 0], [1, 0], [1, 1], [0, 1]], hot = Array(4).fill([1 / 128, 127 / 128])
-  const iron = new District(), lamps = []
-  const timber = 0x2b2119, black = 0x15181a
+  const iron = new District()
+  const timber = 0x2b2119, black = 0x15181a, enamel = 0x22372e
+  // u along a face, y up, out from it
+  const faceOf = d => {
+    const p = (u, y, out) => [d.x + d.nz * u + d.nx * out, y, d.z - d.nx * u + d.nz * out]
+    return { p, box: (u, y, out, w, h, deep, tint) => iron.box(...p(u, y, out), d.nz ? w : deep, h, d.nz ? deep : w, tint) }
+  }
+  // a gooseneck with an enamel shade and its hot glass
+  const gooseneck = ({ p, box }, u, y) => {
+    box(u, y + .25, .28, .04, .04, .48, black)
+    box(u, y + .15, .5, .34, .12, .34, enamel)
+    quad(open, [p(u - .09, y, .57), p(u + .09, y, .57), p(u + .09, y + .1, .57), p(u - .09, y + .1, .57)], hot)
+  }
   for (const d of doors) {
-    // along the wall, and out from it
-    const ax = d.nz, az = -d.nx
-    const p = (u, y, out) => [d.x + ax * u + d.nx * out, y, d.z + az * u + d.nz * out]
-    const box = (u, y, out, w, h, deep, tint) => iron.box(...p(u, y, out), ax ? w : deep, h, ax ? deep : w, tint)
-    const half = d.w / 2
+    const face = faceOf(d), { p, box } = face, half = d.w / 2
     quad(open, [p(-half, .03, .13), p(half, .03, .13), p(half, d.h, .13), p(-half, d.h, .13)], whole)
-    // jambs, lintel, sill and the door rolled back on its rail
+    // jambs, lintel, sill, the door's rail, and the lamp's flex and shade inside
     for (const side of [-1, 1]) box(side * (half + .09), (d.h + .1) / 2, .12, .18, d.h + .1, .16, timber)
     box(0, d.h + .12, .13, d.w + .42, .2, .2, timber)
     box(0, .03, .2, d.w + .1, .06, .2, 0x55524c)
     box(0, d.h + .29, .2, d.w + .5, .05, .06, black)
-    // the lamp's flex and shade inside, then the gooseneck outside with its enamel shade and glass
     box(0, d.h - .2, .15, .025, .4, .02, black)
     box(0, d.h - .43, .15, .34, .09, .02, black)
     quad(open, [p(-.07, d.h - .57, .17), p(.07, d.h - .57, .17), p(.07, d.h - .47, .17), p(-.07, d.h - .47, .17)], hot)
-    box(0, d.h + .62, .3, .04, .04, .44, black)
-    box(0, d.h + .52, .5, .34, .12, .34, 0x22372e)
-    quad(open, [p(-.09, d.h + .37, .57), p(.09, d.h + .37, .57), p(.09, d.h + .47, .57), p(-.09, d.h + .47, .57)], hot)
-    // over the door: on the lintel, the wall above, and the head of whatever stands in the doorway
-    lamps.push(lamp(...p(0, d.h + .5, .5), 14, 3.6, [-d.nx * .5, -.87, -d.nz * .5]))
-    const reach = d.w > 3 ? 4.6 : 3
-    quad(ground, [p(-half * 1.35, .034, .14), p(half * 1.35, .034, .14), p(half * 1.35, .034, reach), p(-half * 1.35, .034, reach)], whole)
+    gooseneck(face, 0, d.h + .37)
+    quad(ground, [p(-half * 1.3, .034, .14), p(half * 1.3, .034, .14), p(half * 1.3, .034, d.reach), p(-half * 1.3, .034, d.reach)], whole, 2)
   }
-  for (const d of overs) {
-    const p = (u, y, out) => [d.x + d.nz * u + d.nx * out, y, d.z - d.nx * u + d.nz * out]
-    const box = (u, y, out, w, h, deep, tint) => iron.box(...p(u, y, out), d.nz ? w : deep, h, d.nz ? deep : w, tint)
-    box(0, d.y + .25, .2, .04, .04, .4, black)
-    box(0, d.y + .15, .38, .34, .12, .34, 0x22372e)
-    quad(open, [p(-.09, d.y, .45), p(.09, d.y, .45), p(.09, d.y + .1, .45), p(-.09, d.y + .1, .45)], hot)
-    lamps.push(lamp(...p(0, d.y, .5), 17, 3.4, [-d.nx * .5, -.87, -d.nz * .5]))
+  for (const d of walls) {
+    const face = faceOf(d), { p } = face, half = d.w / 2
+    quad(lit, [p(-half, .02, .09), p(half, .02, .09), p(half, d.h, .09), p(-half, d.h, .09)], whole, d.times ?? 2)
+    for (const u of d.lamps ?? []) gooseneck(face, u, 2.42)
+    if (d.lamps) quad(ground, [p(-half, .033, .05), p(half, .033, .05), p(half, .033, 3.4), p(-half, .033, 3.4)], whole, 2)
   }
   const mesh = (from, material, name) => {
     const geometry = new THREE.BufferGeometry()
@@ -126,17 +140,22 @@ export function litPlaces() {
     return made
   }
   const inside = new THREE.MeshBasicMaterial({ map: texture(interior(), 128), side: THREE.DoubleSide })
-  const floor = new THREE.MeshBasicMaterial({ map: texture(spill(), 64), color: 0x000000, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  // what is already there, made brighter: stone keeps its grain and its wet glints
+  const boost = data => new THREE.MeshBasicMaterial({ map: texture(data, 64), color: 0x000000, transparent: true, depthWrite: false,
+    toneMapped: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor,
+    blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const floor = boost(spill()), stone = boost(wash())
   mesh(open, inside, 'open doors')
   mesh(ground, floor, 'door light').renderOrder = 1
+  mesh(lit, stone, 'wall light').renderOrder = 1
   iron.finish(group, 'Cape Solis / door joinery', false)
   // level: 0 by day, 1 in a night row. Colours only, so nothing is compiled.
   const level = value => {
-    inside.color.setScalar(.06 + value * 1.25)
-    floor.color.setRGB(value * .62, value * .36, value * .16)
+    inside.color.setScalar(.06 + value * 1.05)
+    floor.color.setRGB(value * 1, value * .55, value * .2)
+    stone.color.setRGB(value * 1, value * .6, value * .26)
   }
   level(0)
-  group.userData = { lamps, level }
+  group.userData = { level }
   return group
 }

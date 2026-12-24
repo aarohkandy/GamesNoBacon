@@ -120,7 +120,7 @@ function handheld() {
 /** @type {import('./play.js').Piece} */
 export default {
   id:'wake',
-  at:[{node:'wake', line:2}],
+  at:[{node:'wake', line:1}],
   async run(ctx) {
     const hand = createTeoHand(ctx, .08);
     let stage = null;

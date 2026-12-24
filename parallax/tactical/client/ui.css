@@ -442,12 +442,12 @@ body:has(#veil.on) #story-card, #veil:not(.on) .card { visibility: hidden }
 #score-note { position: fixed; top: calc(1.6rem + 7.5em); left: 1.8rem; margin: 0; padding-left: calc(.8rem + 2px); max-width: 34ch; pointer-events: none; font-size: clamp(.95rem, 1.2vw, 1.25rem); color: var(--brass); text-shadow: 0 1px 3px #000, 0 0 12px #000; animation: arrive .4s ease-out }
 /* The one choice of the night: the question across the top, and a card standing over each lamp. */
 #choice { position: absolute; inset: 0; pointer-events: none; text-align: center; color: #fff3df; text-shadow: 0 1px 3px #000, 0 0 10px #000 }
-#choice header { position: absolute; left: 50%; top: 7vh; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: .4rem 1rem .55rem; background: #07050ad9; border-radius: 6px }
+#choice header { position: absolute; z-index: 1; left: 50%; top: 4vh; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: .4rem 1rem .55rem; background: #07050ad9; border-radius: 6px }
 #choice header:has(p:first-child:empty) { display: none }
 #choice header p { margin: 0; font-weight: 600; font-size: clamp(1.4rem, 2.5vw, 2.4rem) }
 #choice > div { position: absolute; transform: translate(-50%, -100%); width: max-content; max-width: min(21vw, 19rem); padding: .55rem .9rem .65rem; background: #07050ae8; border: 3px solid #ffb765; border-radius: 10px; box-shadow: 0 0 18px #ffb76566; animation: offered 1s ease-in-out infinite alternate }
 @keyframes offered { to { box-shadow: 0 0 34px #ffb765cc } }
-#choice em { display: flex; align-items: center; justify-content: center; gap: .5em; margin-top: .5rem; padding: .3rem .7rem; border-radius: 6px; background: #ffb765; color: #17100a; text-shadow: none; font-style: normal; font-weight: 700; font-size: clamp(1rem, 1.4vw, 1.35rem) }
+#choice em { white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: .5em; margin-top: .5rem; padding: .3rem .7rem; border-radius: 6px; background: #ffb765; color: #17100a; text-shadow: none; font-style: normal; font-weight: 700; font-size: clamp(1rem, 1.4vw, 1.35rem) }
 #choice em i { font-style: normal }
 #choice em svg { flex: none; height: 1.9em; width: auto; padding: .15em; border-radius: 5px; background: #17100a }
 #choice > div:is(.on, .off) { animation: none }

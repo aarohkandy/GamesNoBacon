@@ -178,7 +178,7 @@ export function faceLight(set, shot, clear) {
   // instead, so the half toward the lens falls into shade and the far cheek and nose draw him
   if (who === 'teo' && set.name === 'sump' && yaw !== null) {
     const turn = wrap(yaw - camAz), way = Math.abs(turn) > 10 * DEG ? Math.sign(turn) : Math.sign(rel) || 1;
-    rel = way * T.MathUtils.clamp(Math.abs(turn) + 50 * DEG, 80 * DEG, 95 * DEG);
+    rel = way * T.MathUtils.clamp(Math.abs(turn) + 40 * DEG, 65 * DEG, 80 * DEG);
   }
   const side = Math.sign(rel) || 1;
   memo.az[who] = camAz + rel;

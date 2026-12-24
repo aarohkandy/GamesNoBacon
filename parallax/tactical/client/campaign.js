@@ -391,6 +391,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     crew.reset()
     hits = restarts = 0
     card = 'The great lamp'
+    flash.street?.('')
     ended = 0
     snapped = false
     fade = 1
@@ -428,6 +429,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     card = place.card ? place.card + ' · ' + place.name : place.name
     intro = null
     crew.open?.(!i && !save.seenIntro ? 'lesson' : place.id)
+    flash.street?.(place.id)
     // The first night starts with the two-minute lesson in place of South Quay's stops.
     if (!i && !save.seenIntro) {
       card = ''
@@ -958,7 +960,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (!c?.told || c.chosen && clock - c.asked > 3.5) return null
     const sign = (key, l, title, text) => ({
       title, text, on: c.chosen === key || c.over === key, off: !!c.chosen && c.chosen !== key,
-      yaw: angle(seen.yaw - heading(seen, l)), pitch: Math.atan2(2.12 - seen.y, dist(seen, l)) - seen.pitch
+      yaw: angle(seen.yaw - heading(seen, l)), pitch: Math.atan2(1.98 - seen.y, dist(seen, l)) - seen.pitch
     })
     return {
       question: c.chosen ? '' : words('choose', camera), camera,
@@ -1176,7 +1178,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // The first one you meet stands 5 m off, where his face shows against the light: [x, z, extra seconds he stands
   // there, turned to you, metres he must be within before light stops him]. Not in places.js: lamps and walls are built
   // from that. In Needle Lane he comes right up to you: from further off the light only snaps his head back.
-  const CLOSE = { 'south-quay:0': [-.52, 17.25, 4.6], 'needle-lane:0': [-5.55, 12.9, 0, 3.3] }
+  const CLOSE = { 'south-quay:0': [-.52, 17.25, 4.6], 'needle-lane:0': [-5.55, 12.9, 0, 3.05] }
 
   // Later places come out of the dark nearer to you. Lamp throwers and the sheet keep their ground.
   function closer(from, type, x, z) {

@@ -3,6 +3,8 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- the .ts ending lets Node load the detector without a build
 import { createFistDetector, type FistOptions, type Frame, type LightEvent, type LightState, type Side } from './fist.ts'
+// no DOM until it is called, so this one is safe for Node too
+import { personLight } from './camera-light.js'
 
 export type CameraStatus = {
   stream: 'asking' | 'on' | 'denied' | 'missing' | 'busy' | 'frozen'
@@ -49,8 +51,8 @@ export function createSteady() {
  *  Frames stay in this page and its worker: nothing is recorded, saved or sent. */
 export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean; calibrate?: boolean; help?: boolean; onSource?: (source: any) => void } = {}) { // eslint-disable-line @typescript-eslint/no-explicit-any
   // Loaded on demand: fist.ts re-exports this file, and Node tools that load the detector must not pull in DOM or worker code.
-  const [{ LocalCamera }, { createMouseSource }, { createHelp, createRings }, { runCalibration }, { personLight }] = await Promise.all(
-    [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js'), import('./camera-light.js')])
+  const [{ LocalCamera }, { createMouseSource }, { createHelp, createRings }, { runCalibration }] = await Promise.all(
+    [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js')])
   personLight(null)
   const params = new URLSearchParams(location.search)
   const video = document.createElement('video')

@@ -1,4 +1,4 @@
-/* The hour and the place, between two places (clock-card.js). Opacity is the only thing that ever changes. */
+/* The hour and the place, between two places (clock-card.js). Opacity is the only thing that ever changes, and on the opening a slow push at her face. */
 .clock-card {
   position: fixed;
   inset: 0;
@@ -68,5 +68,28 @@
   text-transform: uppercase;
   color: #9d8a68;
 }
+/* The first picture of a new story: her face, and one line large enough to read across a room. */
+.clock-card.cc-face { padding: 0; gap: 0 }
+.cc-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: cc-near 9s linear both;
+}
+.clock-card.cc-face p {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 3.5%;
+  font: 500 clamp(21px, 4vmin, 46px)/1.3 var(--serif);
+  font-variation-settings: "opsz" 24;
+  text-wrap: balance;
+  text-shadow: 0 1px 3px #000, 0 0 24px #000, 0 0 24px #000;
+  animation: cc-in .6s .5s ease both;
+}
+.still .cc-face img { animation: none }
+@keyframes cc-near { from { transform: scale(1) } to { transform: scale(1.035) } }
 @keyframes cc-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes cc-out { from { opacity: 1 } to { opacity: 0 } }

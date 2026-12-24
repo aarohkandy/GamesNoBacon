@@ -76,34 +76,28 @@ export const opening = [
   scene('wick', 1, 'One hour', 'The Quince · wheelhouse', '01:04', 'light', 'warm', [
     ['Loudspeaker', 'The sea wall breaks at two. Get to high ground.'],
     ['Sil', 'Mara! We broke up, I know. Get on. I’ll take you uphill.'],
-    ['Sil', 'One lantern, one start. And that was my last.'],
-    ['Mara', 'Not this one.'],
     ['Teo', 'Mar? They want me to open the sea gate.'],
-    ['Mara', 'You’re my little brother. You don’t touch that wheel.'],
     ['Teo', 'Voss signed it. Flood our street by half one, or lose the hill.'],
     ['Teo', 'Is this what Mum did?'],
-    ['Sil', 'Play her afterlight and it won’t start my engine.'],
   ], [
     go('listen', 'Play it. See what Mum saw.', 'recording', { hint: 'You watch it once. Then only a trickle is left.', set: { light: 'played' } }),
     go('keep', 'Keep it sealed. Save it for the engine.', 'sealed', { hint: 'Full power for later. Nobody sees it tonight.', set: { light: 'sealed' } }),
   ], {
     prompt: 'Mum’s last ninety seconds', interaction: 'lantern', cue: 'horn', goal: 'Get to high ground. The sea wall breaks at two.',
     // line, goal: what she wants changes when her brother rings
-    later: [4, 'Stop your brother Teo opening the sea gate.'],
+    later: [2, 'Stop your brother Teo opening the sea gate.'],
     writing: ['CLOCK TOWER: a red wedge ending at 2:00, and a painted flood mark', 'PHOTO: two children at a toy ship’s wheel, a woman with a red pencil behind her ear', 'SWITCH: TEO in crayon, and a child’s drawing of the sea gate’s red wheel', 'ORDER on the gate rail: signed VOSS'],
     stage: [
       'open | cu:mara | mara: snap-head-up, fear, >sky | cut: a siren; every lamp in the lane flickers',
       '0 | crane:quay | mara: run-out-onto-quay, fear, >clocktower | player runs 10 m; the one big wide: tower at 1:00, black water over two steps',
       '0 | long:hillstairs | townsfolk: carry-bedding-and-children-up-stairs, fear, >hill | a wave takes a suitcase',
       '1 | medium:sil | sil: throw-mooring-line, worry, >mara ; mara: catch-line, fear, >sil | player holds: catch and tie the line',
-      '2 | insert:engine | sil: take-lantern-from-rack-plug-into-engine, tired, >engine ; mara: help-plug-in, think, >engine | the engine turns over, that lantern goes dark, the rack is empty',
-      '3 | two:sil:mara | sil: look-at-glow-in-coat, worry, >coat ; mara: cover-coat-with-both-hands, nervous, >sil | on: her hands close over it',
-      '4 | cu:mara | mara: answer-radio-handset, worry, >radio | cut: the switch labelled TEO lights and rings',
-      '4 | medium:teo | teo: hold-phone-at-red-wheel, nervous, >wheel | hard cut to the gate; water pouring past a grate, clock 1:04',
-      '5 | insert:photo | mara: hold-photo-to-radio-light, worry, >photo | cut to Teo, same head tilt as the boy in the photo',
-      '6 | ots:teo | teo: hold-up-order, fear, >order',
-      '7 | cu:teo | teo: wipe-face-at-the-phone, grief, >radio | cut: held on him, silence 3 s',
-      '8 | two:mara:sil | mara: set-lantern-on-console-between-socket-and-hands, grief, >lantern ; sil: reach-and-stop@.6, worry, >mara | choice: two places it can go; player holds one',
+      '1 | insert:engine | sil: take-lantern-from-rack-plug-into-engine, tired, >engine ; mara: help-plug-in, think, >engine | the engine turns over, that lantern goes dark, the rack is empty',
+      '2 | cu:mara | mara: answer-radio-handset, worry, >radio | cut: the switch labelled TEO lights and rings',
+      '2 | medium:teo | teo: hold-phone-at-red-wheel, nervous, >wheel | hard cut to the gate; water pouring past a grate, clock 1:04',
+      '3 | ots:teo | teo: hold-up-order, fear, >order',
+      '4 | cu:teo | teo: wipe-face-at-the-phone, grief, >radio | cut: held on him, silence 3 s',
+      'choice | two:mara:sil | mara: set-lantern-on-console-between-socket-and-hands, grief, >lantern ; sil: reach-and-stop@.6, worry, >mara | choice: two places it can go; player holds one',
     ],
   }),
 
@@ -141,7 +135,6 @@ export const opening = [
   }),
 
   scene('wake', 2, 'Turn back', 'South channel', '01:10', 'quince-wake', 'rain', [
-    ['Mara', s => played(s) ? 'Teo, she rang to warn us. Voss turned that wheel too. Wait for me.' : 'Teo, we hear Mum together. Don’t touch it till I’m there.', 'quince-wake'],
     ['Voss', 'Teo. Open it.'],
     ['Teo', 'I’ll wait for my sister.'],
     ['Sil', 'Main channel’s for city boats. Sign mine over, or go my way.'],
@@ -154,43 +147,37 @@ export const opening = [
     stage: [
       'open | cu:mara | mara: tuck-red-pencil-behind-ear, grief, >window | cut: the pencil settles behind her ear',
       '0 | medium:mara | mara: hold-radio-handset, anger, >radio ; sil: coil-rope, worry, >mara | behind her the clock tower reads 1:10',
-      '1 | insert:radio | teo: lift-hand-off-wheel, nervous, >loudspeaker ; poster-face voice on his speaker',
-      '2 | cu:teo | teo: put-both-hands-behind-back, worry, >radio',
-      '3 | two:sil:mara | sil: wring-sleeve then hold-out-open-wet-palm, worry, >mara ; mara: reach-and-stop@1.8, think, >sil | two things: her hand, or the paper',
+      '0 | insert:radio | teo: lift-hand-off-wheel, nervous, >loudspeaker ; poster-face voice on his speaker',
+      '1 | cu:teo | teo: put-both-hands-behind-back, worry, >radio',
+      '2 | two:sil:mara | sil: wring-sleeve then hold-out-open-wet-palm, worry, >mara ; mara: reach-and-stop@1.8, think, >sil | two things: her hand, or the paper',
     ],
   }),
 
   scene('home', 2, 'Her way', 'The Quince · wheelhouse', '01:12', 'hands', 'warm', [
     ['Sil', 'You know you still get post at my place?'],
     ['Mara', 'I know. I put it there.', 'quince-home'],
-    ['Sil', 'Radio’s yours, then. Wake the little boats.', 'quince-home'],
   ], step('band', 'Reach for the radio', 'call'), {
     goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | two:sil:mara | sil: steer-one-handed, warm, >mara ; mara: wring-sleeve, tired, >water',
       '1 | two:sil:mara | mara: grip-her-wrist@.6, warm, >sil',
-      '2 | two:sil:mara | sil: hand-her-the-handset, warm, >mara ; mara: take-the-handset, warm, >sil | on: she looks away first',
     ],
   }),
 
   scene('uniform', 2, 'By the book', 'The Quince · wheelhouse', '01:12', 'sil-helm', 'rain', [
     ['Sil', 'First thing you’ve signed for me in two years.', 'sil-helm'],
     ['Mara', 'It’s only till morning.'],
-    ['Sil', 'Go on, then. Call your fleet.', 'radio'],
   ], step('band', 'Reach for the radio', 'call'), {
     goal: 'Get to your brother Teo. The sea wall breaks at two.',
     writing: ['SLIP: CITY REQUISITION, M. VENN'],
     stage: [
       '0 | ots:sil:mara | mara: hand-over-slip, tired, >sil ; sil: take-slip, anger, >slip',
       '1 | two:sil:mara | sil: fold-slip-into-paper-boat, tired, >slip | she floats it in the drip tray; on: it spins',
-      '2 | cu:sil | sil: point-at-radio-without-looking, anger, >wheel',
     ],
   }),
 
   scene('call', 2, 'The little boats', 'The Quince · wheelhouse', '01:13', 'radio', 'machine', [
     ['Sil', 'Six four two zero. That’s where the little boats talk.'],
-    ['Mara', 'Will they come out in this?', 'mara'],
-    ['Sil', 'Only if you catch them before the bridge.', 'sil-helm'],
   ], [
     go('signal', 'Call the little boats', 'answer', { set: { fleet: true } }),
     go('leave', 'Leave them with their families', 'quiet', { set: { fleet: false } }),
@@ -200,46 +187,38 @@ export const opening = [
     writing: ['DIAL: 6420 in grease pencil'],
     stage: [
       '0 | insert:radio | sil: point-at-dial, neutral, >radio',
-      '1 | cu:mara | mara: hold-handset, nervous, >window | through the glass, small lamps on the water',
-      '2 | two:sil:mara | sil: take-wheel, worry, >bridge ; mara: hold-radio-to-chest, worry, >sil | the bridge arch grows in the window; that is the clock',
+      '0 | cu:mara | mara: hold-handset, nervous, >window | through the glass, small lamps on the water',
     ],
   }),
 
   scene('answer', 2, 'Six boats', 'Pillar Bridge', '01:14', 'radio', 'warm', [
-    ['Mara', 'This is Sil’s boat. We need anything that floats.', 'sil-helm'],
     ['Woman', 'I’ve got a bathtub and a paddle. Count me in.', 'sil'],
   ], step('moor', 'Steer for the market', 'passage'), {
     cue: 'radio', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | cu:mara | mara: speak-into-handset, nervous, >window',
-      '1 | wide:water | six lamps swing toward us one after another ; woman: paddle-bathtub, neutral, >boat',
-      '1 | two:sil:mara | sil: hand-on-shoulder@.6, warm, >mara ; mara: cover-mouth@1.2, warm, >sil',
+      '0 | wide:water | six lamps swing toward us one after another ; woman: paddle-bathtub, neutral, >boat',
+      '0 | two:sil:mara | sil: hand-on-shoulder@.6, warm, >mara ; mara: cover-mouth@1.2, warm, >sil',
     ],
   }),
 
   scene('quiet', 2, 'Their families first', 'Pillar Bridge', '01:14', 'radio', 'hush', [
-    ['Mara', 'Their kids are on board. I won’t ask them.'],
     ['Sil', 'Fair enough. Just you and me.', 'sil-helm'],
-    ['Mara', 'Look. Every one of them’s heading up the hill.', 'ferry'],
   ], step('moor', 'Steer for the market', 'passage'), {
     goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
-      '0 | cu:mara | mara: hang-up-handset, tired, >radio',
-      '1 | two:sil:mara | sil: nod-without-turning, neutral, >water',
-      '2 | ots:mara | townsfolk: row-children-in-orange-vests-uphill, fear, >hill | on: the last boat turns away',
+      '0 | two:sil:mara | sil: nod-without-turning, neutral, >water',
+      '0 | ots:mara | townsfolk: row-children-in-orange-vests-uphill, fear, >hill | on: the last boat turns away',
     ],
   }),
 
   scene('static', 2, 'Half a name', 'Pillar Bridge', '01:14', 'radio', 'tension', [
     ['Pilot station', 'We’re out by the... can anyone... our lamp’s going.'],
-    ['Mara', 'Say again? Did anyone get that?'],
-    ['Sil', 'Gone. Their lamps are going out.', 'ferry'],
   ], step('moor', 'Steer for the market', 'passage'), {
     cue: 'radio', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | insert:radio | the bridge’s iron passes overhead and cuts the voice in two',
-      '1 | cu:mara | mara: shout-into-handset, fear, >radio',
-      '2 | ots:sil | sil: watch-lamps-die, grief, >water | one lamp, then another, goes dark',
+      '0 | ots:sil | sil: watch-lamps-die, grief, >water | one lamp, then another, goes dark',
     ],
   }),
 
@@ -259,19 +238,17 @@ export const opening = [
 
   scene('mooring', 2, 'A clean tie', 'Our street · fish pier', '01:17', 'market', 'rain', [
     ['Sil', s => s.flags.fleet ? 'There they are. Every last little lamp.' : 'Well, that’s one boat they can count on.', 'sil'],
-    ['Mara', 'Tie her up. The stairs are this way.'],
   ], step('quay', 'Step ashore', 'stairs'), {
     goal: 'Cross the market to Teo.',
     stage: [
       '0 | two:sil:mara | sil: point-at-lamps@.4, warm, >water ; mara: wring-sleeve, tired, >stairs',
-      '1 | medium:mara | boy: catch-line-first-throw, neutral, >line ; mara: climb-ashore, tired, >stairs ; sil: coil-rope, tired, >mara',
+      '0 | medium:mara | boy: catch-line-first-throw, neutral, >line ; mara: climb-ashore, tired, >stairs ; sil: coil-rope, tired, >mara',
     ],
   }),
 
   scene('cables', 2, 'Wire', 'Our street · fish pier', '01:17', 'ferry', 'storm', [
     ['Sil', 'Wire! We’re hung up. Grab that line!', 'sil'],
     ['Sil', s => s.flags.fleet ? 'Everyone behind us, turn back! There’s wire in the channel!' : 'Take the slack out. I’ll back us off.', 'sil'],
-    ['Mara', 'My hands. Sil, I can’t feel my hands.', 'hands'],
   ], step('quay', 'Climb onto the pier', 'stairs', { set: { fleet: false } }), {
     cue: 'splash', goal: 'Cross the market to Teo.',
     stage: [
@@ -282,10 +259,8 @@ export const opening = [
   }),
 
   scene('stairs', 2, 'The bell', 'Our street · night market', '01:18', 'market', 'storm', [
-    ['Watchman', 'Gates are locked. Six families still on the stairs.'],
     ['Sil', 'Ring that bell and the gates open. If they all run, the roof falls in.', 'sil'],
     ['Watchman', 'Give me one minute to walk them out first. Please.'],
-    ['Loudspeaker', 'The water is in the street. The water is in the street.', 'bell'],
   ], [
     go('pull', 'Pull the bell rope', 'rush', { set: { evacuated: true } }),
     go('wait', 'Give the watchman his minute', 'line', { set: { evacuated: false } }),
@@ -295,9 +270,8 @@ export const opening = [
     writing: ['SIGN on the turnstiles: PULL BELL, GATES OPEN', 'CLOCK on the market wall: 1:18'],
     stage: [
       '0 | medium:watchman | watchman: count-coins-with-shaking-hands, nervous, >stairs ; townsfolk: queue-at-locked-turnstiles, fear, >gates | cut: a chain and padlock wound through the turnstiles',
-      '1 | insert:roofpost | sil: grab-mara-arm, worry, >rope ; townsfolk: shove-at-locked-turnstiles, fear, >gates | cut: the cracked roof post shakes with every shove of the queue',
-      '2 | two:watchman:mara | watchman: hold-both-hands-up, fear, >mara ; mara: hand-on-rope, think, >watchman | rope or wait: two things',
-      '3 | low:boots | a crack in the floor, black water runs under her boots',
+      '0 | insert:roofpost | sil: grab-mara-arm, worry, >rope ; townsfolk: shove-at-locked-turnstiles, fear, >gates | cut: the cracked roof post shakes with every shove of the queue',
+      '1 | two:watchman:mara | watchman: hold-both-hands-up, fear, >mara ; mara: hand-on-rope, think, >watchman | rope or wait: two things',
     ],
   }),
 
@@ -342,8 +316,6 @@ export const opening = [
   }),
 
   scene('little', 3, 'Little brother', 'Pump house · sea gate', '01:22', 'teo', 'machine', [
-    ['Teo', 'Tell me that water on the stairs is from a tap.'],
-    ['Mara', s => s.flags.evacuated ? 'They’re clear. The stairs are full of people.' : 'People are stuck on the market roof.', 'mara'],
     ['Teo', 'The pumps have one start left. If it fails, Voss wants our street flooded.', 'teo'],
     ['Mara', s => played(s) ? 'I heard her, Teo. I heard what Voss said.' : 'I have Mum’s lantern. It’s still shut.', 'light'],
     ['Teo', 'Did you ever believe it? That she did it on her own?', 'teo'],
@@ -355,24 +327,20 @@ export const opening = [
     writing: ['CLOCK above the red wheel: 1:22', 'GAUGE: one start left, chalked'],
     stage: [
       'open | medium:teo | teo: hook-tea-mug-on-gauge, nervous, >gauge | the mug spills each time the needle jumps',
-      '0 | cu:teo | teo: wipe-face-at-the-phone, nervous, >window',
-      '1 | medium:mara | mara: phone-and-point-at-roof, worry, >stairs',
-      '2 | ots:teo | teo: reach-to-red-wheel, fear, >order',
-      '3 | medium:mara | mara: phone-hand-on-coat, grief, >lantern',
-      '4 | cu:teo | teo: take-hand-back-from-red-wheel, grief, >phone | cut: held on his face until the player chooses',
+      '0 | ots:teo | teo: reach-to-red-wheel, fear, >order',
+      '1 | medium:mara | mara: phone-hand-on-coat, grief, >lantern',
+      '2 | cu:teo | teo: take-hand-back-from-red-wheel, grief, >phone | cut: held on his face until the player chooses',
     ],
   }),
 
   scene('truth', 3, 'The other side of the wall', 'Pump house · sea gate', '01:23', 'teo', 'hush', [
     ['Teo', 'Good. I thought it was just me.'],
     ['Mara', 'We slept with a wall between us. We could have knocked.', 'mara'],
-    ['Teo', 'Voss is past the lantern store, Mar. Read the shelves on your way.', 'teo'],
   ], step('tunnel', 'Go into the lantern store', 'archive'), {
     goal: 'Make Voss explain Teo’s order.',
     stage: [
       '0 | cu:teo | teo: sit-on-crate-with-phone, grief, >floor',
       '1 | medium:mara | mara: phone-and-knock, warm, >wall | three knocks; then three small taps come back down the line',
-      '2 | medium:teo | teo: sit-on-crate-and-point, warm, >tunnel',
     ],
   }),
 
@@ -392,7 +360,6 @@ export const opening = [
 
   scene('archive', 3, 'The long aisle', 'Lantern vault', '01:24', 'vault', 'hush', [
     ['Voss', 'Miss Venn? I can see you. My office is straight ahead.'],
-    ['Mara', 'Ten thousand lanterns. The front shelves are all our street.'],
   ], [
     go('living', 'Take the tag with Teo’s name', 'advance-tag', { set: { archive: 'living' } }),
     go('rent', 'Take the fish woman’s bill', 'sixpence', { set: { archive: 'rent' } }),
@@ -404,7 +371,7 @@ export const opening = [
     stage: [
       'open | wide:vault | mara: hold-key, nervous, >aisle | the post key still in her hand; warm air; brass tags tick together',
       '0 | wide:office-window | voss: stand-at-lit-window, neutral, >mara ; mara: hold-coat-closed, worry, >office-window | a small figure high up, the only other person',
-      '1 | crane:vault | mara: reach-and-stop-at-tags, grief, >tags | player walks; four things catch the light',
+      '0 | crane:vault | mara: reach-and-stop-at-tags, grief, >tags | player walks; four things catch the light',
     ],
   }),
 

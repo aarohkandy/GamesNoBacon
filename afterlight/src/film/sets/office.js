@@ -64,6 +64,20 @@ export default async function office(kit, name = 'office') {
   } else {
     anchors = desk(kit, batch, group, r, lamp, office_, vault);
     furniture(kit, batch, group, models, r, vault, ward);
+    // Her office at night: the wall lamp by the ledgers and its twins by the harbour map and over the sofa burn
+    // low, so that what stands behind a face is a warm wall and not a hole. The room stays night.
+    if (office_) {
+      batch.model(models.industrial_wall_lamp, { p: [-.2, 2.35, Z1 - .01], r: [0, PI, 0] });
+      batch.model(models.industrial_wall_lamp, { p: [X0 + .01, 2.3, 1.9], r: [0, PI / 2, 0] });
+      // (off the wall by half a metre, or the plaster beside the lamp outshines the faces)
+      for (const [x, y, z, cd] of [[X1 - .55, 2.05, -.1, 3.8], [-.2, 2.1, Z1 - .5, 4], [X0 + .5, 2.05, 1.9, 4]]) {
+        const light = new T.PointLight(0xffa860, cd, 5, 2);
+        light.position.set(x, y, z);
+        group.add(light);
+        batch.add('bulb', new T.SphereGeometry(.028, 8, 6), { p: [x, y + .1, z] });
+        lamp({ p: [x, y, z], light, power: .4, day: 0 });
+      }
+    }
     if (vault) {
       // the clerk's white lamp: it shapes their hands and the side of their face
       const clerk = clerkLamp([.76, DESK, -.08], kit.own);
@@ -102,7 +116,7 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: office_ ? 9 : ward ? 3 : 46, fill: office_ ? .05 : ward ? .09 : .035, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
+    night: { pane: office_ ? [1.1, 1.5, 2.1] : [.6, .8, 1.15], spill: office_ ? 9 : ward ? 3 : 46, fill: office_ ? .05 : ward ? .09 : .035, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 1, lamps: 1, exposure: 1.2 },
     // by day a soft window key, little fill so one side of a face stays in shade, and the desk lamp low
     day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 2.8, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
@@ -420,7 +434,7 @@ function windowWall(kit, batch, group, time, fog) {
   const dome = L.createSky(kit);
   water.raycast = () => {};
   group.add(water, dome);
-  const SKY = { night: [0x0b1014, 0x2b3947, 0x060a11, 1], first: [0x3d4a59, 0x8d7775, 0x222c40, .7], day: [0x7d868c, 0x9aa2a6, 0x58636d, .06] };
+  const SKY = { night: [0x131d2a, 0x425870, 0x0f1826, 1], first: [0x3d4a59, 0x8d7775, 0x222c40, .7], day: [0x7d868c, 0x9aa2a6, 0x58636d, .06] };
   return {
     glass,
     sky(when) {

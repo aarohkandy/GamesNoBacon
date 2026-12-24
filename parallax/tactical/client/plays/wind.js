@@ -17,6 +17,8 @@ const FROM = [{ x: -29.4, z: -19.2 }, { x: -30.4, z: -17.6 }]
 // The first one stands 5 m off against the lit hull, turned to you, this long before he goes for his lantern
 // (about as far from it as the others start, so he is never early).
 const FIRST = { x: -27.98, z: -15.14 }, FACE = 2
+// the blade, and the first one's eyes: the view comes down to them for FACE, and `guard` waits SEE for it
+const BLADE = { x: -30.2, z: -34, y: 9.2 }, EYES = { ...FIRST, y: 1.6 }, SEE = .8
 
 export function create(ctx) {
   /** @type {any} */
@@ -42,7 +44,7 @@ export function create(ctx) {
   const standing = () => coming()[0]?.m || null
   function snuff() {
     const n = came++, from = n ? FROM[n % 2] : FIRST
-    foes.push({ id: ctx.spawn('snuffer', from.x, from.z, { now: true }), lantern: n % 2 ? 2 : 0, goes: n ? 0 : t + FACE })
+    foes.push({ id: ctx.spawn('snuffer', from.x, from.z, n ? { now: true } : { now: true, stand: 0 }), lantern: n % 2 ? 2 : 0, goes: n ? 0 : t + FACE })
   }
   const clang = () => ctx.sound?.crew?.([{ type: 'sound', name: 'ring', x: -27, z: -17 }])
 
@@ -78,17 +80,17 @@ export function create(ctx) {
     get beats() { return beats },
     get out() { return out },
     get ghost() { return done < 0 && (beats < 2 || still > 10) ? 'open' : null },
-    look: { x: -30.2, z: -34, y: 9.2 },
+    get look() { return came === 1 && t < foes[0].goes && standing() ? EYES : BLADE },
     // While the blade is still coming round a resting hand does not fire at it (at a snuffer it may).
     receiver: aim => since < SETTLE && !coming().some(o => ctx.towards(o.m, aim, 15)),
     // The blade: what every beat is thrown at.
-    targets: () => done < 0 && !over ? [api.look] : [],
+    targets: () => done < 0 && !over ? [BLADE] : [],
     filter(e) {
       if (e.type !== 'burst') return false
       // Light sent at one of them is his.
       if (done < 0 && coming().some(o => ctx.towards(o.m, e.aim, TIERS[e.tier].cone + 7))) return false
       ctx.flare(e)
-      if (done < 0 && !over && since >= SETTLE && ctx.towards(api.look, e.aim, 25)) beat()
+      if (done < 0 && !over && since >= SETTLE && ctx.towards(BLADE, e.aim, 25)) beat()
       return true
     },
     // A blow costs a beat.
@@ -153,7 +155,7 @@ export function create(ctx) {
     },
     goal() {
       if (done >= 0 || over) return ''
-      return words(standing() ? 'guard' : 'turbine', ctx.camera)
+      return words(standing() && !(came === 1 && t < foes[0].goes - FACE + SEE) ? 'guard' : 'turbine', ctx.camera)
     }
   }
   api.dispose = () => { if (ctx.beacon) ctx.beacon.intensity = 0 }

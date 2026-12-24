@@ -2,8 +2,8 @@
 // camera positions. The same performance is never flipped for a reverse shot.
 // For a voice on the phone, show the person at their own end of the wire.
 export const coverage = {
-  little: {0:'teo-phone',1:'mara-phone',3:'mara-phone'},
-  truth: {1:'mara-phone',2:'teo-phone'},
+  little: {1:'mara-phone'},
+  truth: {1:'mara-phone'},
   silence: {0:'teo-phone',1:'mara-phone'},
   rent: {1:'ines-office'},
   name: {0:'ines-office',1:'mara-office'},
@@ -14,7 +14,6 @@ export const coverage = {
   switch: {0:'teo-phone'},
   rush: {1:'sil-rescue'},
   line: {1:'sil-rescue'},
-  mooring: {1:'sil-helm'},
   cables: {1:'sil-helm'},
   'spire-orders': {3:'teo-phone'},
   'ferry-landings': {1:'teo-phone'},

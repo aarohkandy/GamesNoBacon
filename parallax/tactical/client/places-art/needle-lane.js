@@ -403,19 +403,20 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
       })
       sparks.instanceMatrix.needsUpdate = true
       const spot = state.spot
-      if (spot && spot.intensity > 0 && state.stop === 1) {
-        // The second stop is out of the foundry's reach: the place lamp is the street lamp over your shoulder there.
-        spot.position.set(...STREET.at)
-        spot.target.position.set(...STREET.to)
+      if (spot && state.stop === 1) {
+        // The second stop's lamps go out and the foundry's is out of reach: the place lamp, unused there, stays
+        // faint on the house fronts beside the lane. High and aside, so who comes is still found by your hand.
+        spot.position.set(...ASIDE.at)
+        spot.target.position.set(...ASIDE.to)
         spot.target.updateMatrixWorld()
         spot.color.set(FROST)
-        spot.angle = 1.15
-        spot.penumbra = .9
-        spot.intensity = STREET.intensity
+        spot.angle = ASIDE.angle
+        spot.penumbra = 1
+        spot.intensity = ASIDE.intensity
       } else if (spot && spot.intensity > 0 && spot.color.r > spot.color.b*3) spot.intensity = mood.spot.intensity*breath
     },
   }
 }
 
 const VATS = [[-4.9, 8.9], [-6.1, 15.1]]
-const STREET = { at: [-9.4, 6.5, -2.5], to: [-10.6, 0, -11.5], intensity: 45 }
+const ASIDE = { at: [-11.5, 6.5, -2.5], to: [-7.5, 1.5, -10], angle: .8, intensity: 30 }

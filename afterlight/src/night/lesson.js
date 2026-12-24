@@ -27,10 +27,10 @@ async function held(ctx, key, seconds) {
 /** @type {import('./play.js').Piece} */
 export default {
   id:'lesson',
-  at:[{node:'wick', line:5}, {node:'wick', line:6}],
+  at:[{node:'wick', line:2}, {node:'wick', line:3}],
   async run(ctx) {
     const key = createTalk(ctx, {voss:false});
-    if (ctx.line === 5) {
+    if (ctx.line === 2) {
       ctx.tip('Teo is on the radio. Hold the key and talk to him.');
       await held(ctx, key, .7);
       ctx.tip('');

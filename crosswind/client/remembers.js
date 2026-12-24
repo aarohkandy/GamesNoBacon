@@ -66,11 +66,11 @@ export const SEEN = Object.freeze({
 // Wednesday's other memory (save.boy): the man beside you, a little after the first thing, and the
 // night's last page. No recording says these, so they are read, not heard.
 export const BOY_SAID = Object.freeze({
-  spared: 'And you let that boy be. That is his lamp on the crate.',
+  spared: 'And that boy got down alive. He left you his lamp on the crate.',
   cut: 'You cut that boy loose. That is what came down.'
 })
 export const BOY_SEEN = Object.freeze({
-  spared: 'The boy\u2019s lamp and cap, left with us.',
+  spared: 'The boy came down alive, and left us his lamp and cap.',
   cut: 'A torn cable and a dead lamp, from the basket you cut loose.'
 })
 // After Sunday there is no next night: there is Monday morning (story.js).

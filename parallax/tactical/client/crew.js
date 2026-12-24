@@ -790,7 +790,7 @@ export function createCrew(scene, flash) {
           events.push({ type: 'scared', id: m.id, kind: m.look, x: m.x, z: m.z })
           sound('cry', m)
           // `until`: somebody who is to come right up to you flinches at light from further off, and keeps coming.
-        } else if (RANK[tier] >= RANK[CREW[m.kind].needs] && !(m.state === 'walk' && Math.hypot(m.x - eye.x, m.z - eye.z) > m.until)) { stop(m, tier === 'big'); count++ }
+        } else if (RANK[tier] >= RANK[CREW[m.kind].needs] && !(m.state === 'walk' && m.t < 8 && Math.hypot(m.x - eye.x, m.z - eye.z) > m.until)) { stop(m, tier === 'big'); count++ }
         // The sheet also gives way to the third good shot: the big one is a shortcut, never a requirement.
         else if (m.kind === 'line' && RANK[tier] >= RANK.lance && (m.holed = (m.holed || 0) + 1) >= 3) { stop(m, false); count++ }
         else m.ding = throwAt(m)

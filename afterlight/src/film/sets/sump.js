@@ -302,6 +302,9 @@ export default async function sump(kit) {
     hang(3.0, 2.05, -4.7, 3.0, BACK, { power: 30, distance: 12, size: 1.15 }),
     hang(-4.5, 2.25, -.9, -SIDE, -.9, { power: 27, distance: 13 }),
     hang(4.5, 2.15, -.3, SIDE, -.3, { power: 18, distance: 11 }),
+    // two on the near wall, behind whoever is looked at from the wheel's side
+    hang(-3.4, 2.15, FRONT - .55, -3.4, FRONT, { power: 16, distance: 9 }),
+    hang(2.8, 2.15, FRONT - .55, 2.8, FRONT, { power: 12, distance: 9 }),
   ];
   // and one let down on its chain near where people stand to talk: what their faces are lit by
   const near = L.lantern(kit, batch, group, [-1.75, 2.4, 1.4], { power: 14, distance: 7 });
@@ -527,7 +530,7 @@ export default async function sump(kit) {
     glowing.value = on ? 1 : 0;
     lampSet.lampCol.value[practicals.length].setFromColor(new T.Color(GREEN)).multiplyScalar(on ? 1.6 : 0);
     // the two warm lamps on the right are low in every scene: the brick behind people must not out-shine them
-    if (night) { hemi.intensity = on ? .1 : .16; lampTo(practicals[0], .28); lampTo(practicals[2], .45); lampTo(near, on ? .6 : 1); }
+    if (night) { hemi.intensity = on ? .1 : .16; lampTo(practicals[0], .55); lampTo(practicals[2], .8); lampTo(near, on ? .6 : 1); }
     if (group.parent) /** @type {any} */ (group.parent).environmentIntensity =on ? .2 : .6;
     set.rig = on ? { key: .45, rim: .8 } : undefined;
   };

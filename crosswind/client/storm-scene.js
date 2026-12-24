@@ -14,7 +14,7 @@ import { skyVolume, storedPicture, takePicture } from './sky-volume.js'
 import { lightBeam } from './light-beam.js'
 import { DOORS, KINDS, MAPS, PENDANTS, kelvin, lampsFor } from './light-table.js'
 import { night } from './nights.js'
-import { bulbTint, paneGlow, prepareWindows } from './city-glass.js'
+import { bulbTint, lightFronts, paneGlow, prepareWindows } from './city-glass.js'
 import { visible } from '../shared/physics.js'
 import { crateLanterns } from './debris.js'
 import { fetchPlace, shadePlace } from './baked-places.js'
@@ -279,8 +279,11 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   }
   const interior = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
   interior.removeFromParent()
-  const windows = prepareWindows(/** @type {THREE.Mesh} */ (city.getObjectByName('Blackwater / pane')).geometry)
-  const { list, switched, hung, carried } = sources(lamps.bulbs, windows, lanterns)
+  const panes = /** @type {THREE.Mesh} */ (city.getObjectByName('Blackwater / pane')).geometry
+  const windows = prepareWindows(panes)
+  const fronts = lightFronts(panes)
+  console.info('fronts', JSON.stringify(fronts.map(f => [f.panes, +f.x.toFixed(1), +f.z.toFixed(1)])))
+  const { list, switched, hung, carried } = sources(lamps.bulbs, windows, lanterns, fronts)
   const moving = new Set([...switched, ...hung, ...carried.map(c => c[0])])
   const steady = list.map((_, i) => i).filter(i => !moving.has(i))
   const standards = switched.filter(i => /^(post|sconce|hanging)/.test(list[i].id)).map(i => [i, list[i].color])
@@ -423,7 +426,7 @@ function skyColours(material) {
 
 // Everything that gives light and does not flicker like a fire, and what it stands for. Colour, power
 // and hood come from the table (light-table.js).
-function sources(bulbs, windows, lanterns) {
+function sources(bulbs, windows, lanterns, fronts) {
   const sites = [], switched = new Set()
   // Street standards and wall sconces: enamel shades, so the light goes down and the wall above is dark.
   for (const b of bulbs) {
@@ -450,6 +453,12 @@ function sources(bulbs, windows, lanterns) {
     const id = 'window-' + (n + 1)
     if (Math.abs(p.x) < 12.5 && p.z > -28 && p.z < 26) switched.add(id)
     sites.push({ id, kind: 'window', at: [p.x + p.nx * .3, p.y, p.z + p.nz * .3], dir: [p.nx, -.45, p.nz], color: p.tint.map(v => v / p.power), scale: p.power })
+  })
+  // What the burning shop fronts throw on the wet pavement, behind whoever stands before them.
+  fronts.forEach((f, n) => {
+    const id = 'front-' + (n + 1)
+    if (Math.abs(f.x) < 12.5 && f.z > -28 && f.z < 26) switched.add(id)
+    sites.push({ id, kind: 'window', at: [f.x, f.y, f.z], dir: [f.nx, -.8, f.nz], color: f.cold ? [.68, .86, 1] : [1, .66, .36], scale: 2.5 })
   })
   DOORS.forEach(([x, z, nx, nz], i) => sites.push({ id: 'door-' + (i + 1), kind: 'door', at: [x, 2.5, z], dir: [nx, -.6, nz] }))
   for (const [kind, places] of Object.entries(PENDANTS)) places.forEach(([x, z], i) => sites.push({ id: kind + '-' + (i + 1), kind, at: [x, 2.98, z] }))

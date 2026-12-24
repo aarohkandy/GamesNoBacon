@@ -11,7 +11,7 @@ test('every silence sits after a real line, and every ending holds four seconds'
   for (const n of endings) assert.deepEqual(beatAfter(n.id, n.lines.length - 1), {seconds:4});
   assert.deepEqual(beatAfter('returns', 2), {seconds:3, knocks:3, flame:.2});
   assert.equal(beatAfter('returns', 1), null);
-  assert.deepEqual(beatAfter('wick', 7), {seconds:3});
+  assert.deepEqual(beatAfter('wick', 4), {seconds:3});
   assert.equal(beatAfter('nowhere', 0), null);
 });
 

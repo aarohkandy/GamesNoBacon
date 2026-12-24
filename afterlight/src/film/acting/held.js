@@ -71,7 +71,15 @@ function kinds() {
       .map(([x, y, z]) => new T.Vector3(x, y, z))), 24, .0115, 12);
     const cup = (end, wide) => worn(new T.LatheGeometry([[0, -.016], [.012, -.015], [.015, -.004], [.022, .004], [wide, .01], [wide, .015], [wide - .004, .017], [.009, .0135], [0, .013]]
       .map(([x, y]) => new T.Vector2(x, y)), 24).rotateX(Math.PI / 2).translate(0, end, .008));
-    return [[worn(bar), lacquer], [cup(.082, .029), lacquer], [cup(-.082, .025), lacquer]];
+    // a brass collar on each cup and the coiled cord: what says telephone when the lacquer is only a dark shape
+    const collar = (end, wide) => [new T.TorusGeometry(wide, .0024, 6, 24), brass, [0, end, .019]];
+    const sag = new T.CatmullRomCurve3([[0, -.098, .006], [-.006, -.15, -.012], [-.03, -.23, -.028], [-.022, -.33, -.02]].map(([x, y, z]) => new T.Vector3(x, y, z)));
+    const coil = Array.from({length:181}, (_, i) => {
+      const t = i / 180, turn = t * Math.PI * 44;
+      return sag.getPoint(t).add(new T.Vector3(Math.cos(turn) * .006, 0, Math.sin(turn) * .006));
+    });
+    const cord = worn(new T.TubeGeometry(new T.CatmullRomCurve3(coil), 360, .0022, 5));
+    return [[worn(bar), lacquer], [cup(.082, .029), lacquer], [cup(-.082, .025), lacquer], collar(.082, .027), collar(-.082, .023), [cord, lacquer]];
   }
   made = {
     lantern:{parts:[lantern], grip:{type:'small'}, hangs:true, half:[.085, .15, .085]},

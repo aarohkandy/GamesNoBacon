@@ -84,7 +84,7 @@ export function createCheck({ profile = null } = {}) {
   let step, skipped, hold, holdStart, holdSeen, oneSince, oneSeen,
     stepStart, stuck, frames, seenIn, shown, words, shownAt, since, last, goodSince, hereSince,
     flags, away, close, dimmed, slowed, slowSince, wasActive, wakeSince, found, goodLast, hereLast,
-    rest, trails, began, awaySince, awayWhy, auto, noCamera
+    rest, trails, began, born, awaySince, awayWhy, auto, noCamera
 
   function retry() {
     skipped = false
@@ -100,7 +100,7 @@ export function createCheck({ profile = null } = {}) {
     step = next
     hold = false
     holdStart = holdSeen = oneSince = oneSeen = goodSince = hereSince = -1
-    stepStart = began = awaySince = -1
+    stepStart = began = born = awaySince = -1
     stuck = false
     rest = null
     trails = { left: [], right: [] }
@@ -259,6 +259,9 @@ export function createCheck({ profile = null } = {}) {
       step = 'ready'
       return done()
     }
+    // a camera that comes and goes starts its waits again each time: twice the wait is the end of it
+    if (born < 0) born = t
+    if (t - born >= 2 * GO) { step = 'palm'; return goOn(t, !!hard) }
     if (hard || stream === 'asking' || model !== 'ready') {
       // a camera that never comes is not waited for: without one the mouse has the night
       const why = hard ?? (stream === 'asking' ? 'asking' : 'waking')

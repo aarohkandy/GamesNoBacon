@@ -15,9 +15,9 @@ function sheet(lit) {
   const g = c.getContext('2d');
   // the canvas is the boat seen from the side: u across its length, v up from the keel
   const X = x => (x + .34) / .68 * 680, Y = y => 570 - y / .57 * 570;
-  const ground = g.createRadialGradient(X(.02), Y(.3), 20, X(0), Y(.26), 460);
-  ground.addColorStop(0, lit ? '#ffe9c4' : '#efe7d2');
-  ground.addColorStop(1, lit ? '#8a6c48' : '#cfc4a8');
+  const ground = g.createRadialGradient(X(.03), Y(.3), 15, X(0), Y(.26), lit ? 340 : 460);
+  ground.addColorStop(0, lit ? '#fff3d6' : '#f3ecd9');
+  ground.addColorStop(1, lit ? '#5e482c' : '#cfc4a8');
   g.fillStyle = ground; g.fillRect(0, 0, 680, 570);
   let seed = 11;
   const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -27,8 +27,8 @@ function sheet(lit) {
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); g.stroke();
   }
   const crease = (x0, y0, x1, y1, weight = 1) => {
-    for (const [off, style] of [[0, `rgba(96,76,50,${.5 * weight})`], [3.5, `rgba(255,248,230,${.55 * weight})`]]) {
-      g.strokeStyle = style; g.lineWidth = 3;
+    for (const [off, style] of [[0, `rgba(78,60,38,${.68 * weight})`], [4.5, `rgba(255,248,230,${.75 * weight})`]]) {
+      g.strokeStyle = style; g.lineWidth = 4.5;
       g.beginPath(); g.moveTo(X(x0) + off, Y(y0)); g.lineTo(X(x1) + off, Y(y1)); g.stroke();
     }
   };
@@ -37,18 +37,25 @@ function sheet(lit) {
   crease(-.34, .2, .34, .2, .9); // the turned-up brim
   crease(-.34, .2, -.1, 0, .7); crease(.34, .2, .1, 0, .7);
   crease(-.08, .2, .09, .39, .35); // one that was folded wrong first
+  if (lit) { // where the sheet lies double, less comes through: the brim, and the flap inside the sail
+    g.fillStyle = 'rgba(58,42,26,.34)';
+    g.fillRect(0, Y(.215), 680, Y(.168) - Y(.215));
+    g.beginPath(); g.moveTo(X(-.17), Y(.17)); g.lineTo(X(.012), Y(.335)); g.lineTo(X(.17), Y(.17)); g.fill();
+  }
   // wet: soaked up from the lower left corner, darker, with a tide line at its edge
   g.save();
-  g.beginPath();
-  g.moveTo(X(-.36), Y(-.02));
-  for (let i = 0; i <= 24; i++) {
-    const a = i / 24 * Math.PI / 2, r = .2 + .022 * Math.sin(i * 1.7) + .012 * rand();
-    g.lineTo(X(-.27 + Math.sin(a) * r), Y(Math.cos(a) * r * .95));
-  }
-  g.lineTo(X(-.36), Y(-.02));
-  g.fillStyle = lit ? 'rgba(30,22,14,.82)' : 'rgba(74,62,44,.62)';
-  g.fill();
-  g.strokeStyle = 'rgba(80,56,32,.7)'; g.lineWidth = 4; g.stroke();
+  const soak = (reach, style, blur) => {
+    g.filter = `blur(${blur}px)`;
+    g.beginPath();
+    g.moveTo(X(-.4), Y(-.05));
+    for (let i = 0; i <= 40; i++) {
+      const a = i / 40 * Math.PI / 2, r = reach * (1 + .07 * Math.sin(i * .5) + .035 * Math.sin(i * 1.13));
+      g.lineTo(X(-.27 + Math.sin(a) * r), Y(Math.cos(a) * r * .95));
+    }
+    g.fillStyle = style; g.fill();
+  };
+  soak(.245, lit ? 'rgba(44,31,18,.66)' : 'rgba(106,88,60,.6)', 3); // the tide line, where it is still creeping
+  soak(.2, lit ? 'rgba(12,8,4,.9)' : 'rgba(46,38,27,.8)', 8);
   g.restore();
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
@@ -81,7 +88,7 @@ function paperBoat() {
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geometry.computeVertexNormals(); // not shared: each fold stays a fold
   const material = new T.MeshStandardMaterial({map:sheet(false), emissiveMap:sheet(true), emissive:0xffcf9a,
-    emissiveIntensity:.2, roughness:.82, side:T.DoubleSide});
+    emissiveIntensity:.5, roughness:.82, side:T.DoubleSide});
   return new T.Mesh(geometry, material);
 }
 
@@ -139,8 +146,8 @@ export async function createFarewell(set, renderer, spot) {
   const smooth = k => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
 
   const shots = [null,
-    {from:at(.1, .58, 1.04), to:at(.09, .55, .98), look:at(0, .19, 0), fov:30},
-    {from:at(.02, .36, 1.1), to:at(.02, .42, 1.34), look:at(0, .1, 0), fov:28},
+    {from:at(.1, .58, 1.04), to:at(.09, .55, .98), look:at(0, .19, 0), fov:29},
+    {from:at(.02, .34, 1.02), to:at(.02, .4, 1.24), look:at(0, .1, 0), fov:25},
   ];
 
   /** Everything as it was: lights, sky, fog, what was put out of sight. */
@@ -178,7 +185,7 @@ export async function createFarewell(set, renderer, spot) {
       light.intensity = was.intensity * (face ? .22 : 0);
     }
     if (carried) {
-      carried.intensity = face ? 1.1 : .75;
+      carried.intensity = face ? 1.1 : .42;
       carried.color.set(WARM);
       carried.parent.worldToLocal(carried.position.copy(face ? key : point.copy(home).add(down.set(-.55, .5, .3))));
       // the matrices are already done for this frame when this runs

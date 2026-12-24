@@ -34,7 +34,7 @@ export const BOYS = Object.freeze({ at: [[10, -20], [13.5, -18]], reach: 2.8, se
 // Tuesday: the street is under water and a running step carries to the other side.
 export const WADE = Object.freeze({ speed: 3.4, after: .5, ring: .34, hear: 34, hold: 3 })
 // Friday: the crane lets a crate of guns down on the Plaza; the side that opens it takes them all.
-export const CRATE = Object.freeze({ x: 0, z: 0, reach: 2, seconds: 1.5, lands: 6, drop: 14, gun: 'vector', patience: 14 })
+export const CRATE = Object.freeze({ x: 0, z: 0, reach: 2, seconds: 1.5, lands: 6, drop: 14, gun: 'vector', patience: 8 })
 // Sunday: the set only carries from one end, and the clock moves it.
 export const CLOCK = Object.freeze({ every: 18, warn: 4 })
 

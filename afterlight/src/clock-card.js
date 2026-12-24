@@ -89,6 +89,32 @@ export async function clockCard({time, place, scene, order = [], did = [], visit
   }
 }
 
+// A new story opens on her face: who she is and what she carries, in one line. The picture is a still the game
+// rendered of her (fetched with the page, so it is there at once); the lane is built behind it.
+const FACE = new URL('../assets/art/mara-opening.jpg', import.meta.url).href, READ = 4500
+export const OPENING = 'Mara Venn, a night courier, is carrying a dead woman\u2019s last ninety seconds to her husband.'
+if (typeof Image !== 'undefined') new Image().src = FACE
+
+/** Stands until the line can be read and `until()` is done; `until` is called once the screen is covered. */
+export async function openingCard(until) {
+  const card = document.createElement('div')
+  card.className = 'clock-card cc-face'
+  card.setAttribute('role', 'status')
+  card.append(Object.assign(document.createElement('img'), {src:FACE, alt:''}),
+    Object.assign(document.createElement('p'), {textContent:OPENING}))
+  ;(document.querySelector('#game') || document.body).append(card)
+  up += 1
+  try {
+    await wait(IN + 60)
+    await Promise.all([wait(READ), Promise.resolve(until()).catch(error => console.warn('Afterlight opening', error))])
+    card.classList.add('cc-out')
+    await wait(OUT)
+  } finally {
+    card.remove()
+    up -= 1
+  }
+}
+
 /** The card as a picture to play over, for a place that will not come: the words and choices go on on top of it. */
 export function standCard(into, time, place) {
   const card = into.appendChild(Object.assign(document.createElement('div'), {className:'clock-card cc-stand'}))

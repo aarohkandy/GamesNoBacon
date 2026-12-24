@@ -16,12 +16,12 @@ import { nodes } from '../story/index.js';
 const BEATS = {
   returns: {2: {seconds:3, knocks:3, flame:.2}},
   recording: {4: {seconds:4}},
-  little: {4: {seconds:3}},
-  truth: {2: {seconds:3, knocks:3}},
+  little: {2: {seconds:3}},
+  truth: {1: {seconds:3, knocks:3}},
   number: {2: {seconds:3}},
   name: {2: {seconds:3}},
   sealed: {1: {seconds:2.5}},
-  home: {2: {seconds:3}},
+  home: {1: {seconds:3}},
 };
 // and the quiet the staging notes ask for by name
 for (const node of nodes) for (const text of node.stage ?? []) {
