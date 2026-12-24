@@ -36,19 +36,38 @@ export function createAdvice() {
 /** Lock and go: a ring closes on whatever a resting hand is about to light, and says what to do. Its own thing, not
  *  part of createHelp(): the game runs the camera without that and must still show the ring. */
 export function createRings(root = document.body) {
+  const NS = 'http://www.w3.org/2000/svg'
+  const el = (name, attrs) => {
+    const node = document.createElementNS(NS, name)
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value))
+    return node
+  }
+  let taught = false
   const rings = ['left', 'right'].map(side => {
     const ring = document.createElement('div')
     ring.className = 'lock-ring'
-    ring.style.cssText = 'position:fixed;z-index:59;width:84px;height:84px;margin:-42px 0 0 -42px;pointer-events:none;display:none'
-    const arc = document.createElement('i'), word = document.createElement('b')
-    arc.style.cssText = 'position:absolute;inset:0;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#0000 86%,#000 89%);mask:radial-gradient(closest-side,#0000 86%,#000 89%)'
-    word.style.cssText = 'position:absolute;top:92px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#eee8da;font:500 14px/1.3 Space,system-ui,sans-serif;text-shadow:0 0 6px #05070b,0 0 3px #05070b'
+    ring.style.cssText = 'position:fixed;z-index:59;width:220px;height:220px;margin:-110px 0 0 -110px;pointer-events:none;display:none'
+    const svg = el('svg', { viewBox: '-110 -110 220 220', width: 220, height: 220 })
+    // a dark edge under a pale line, so it reads on white fog and on a black wall alike
+    const under = el('circle', { fill: 'none', stroke: '#0a0806', 'stroke-width': 7, 'stroke-opacity': .45 })
+    const arc = el('circle', { fill: 'none', stroke: '#ffe6c4', 'stroke-width': 3.5, 'stroke-linecap': 'round', transform: 'rotate(-90)' })
+    svg.append(under, arc)
+    const word = document.createElement('b')
+    word.style.cssText = 'position:absolute;top:208px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#eee8da;font:500 14px/1.3 Space,system-ui,sans-serif;text-shadow:0 0 6px #05070b,0 0 3px #05070b'
     word.textContent = 'Hold still. Close your hand to wait.'
-    ring.append(arc, word)
+    ring.append(svg, word)
     root.append(ring)
-    return { side, ring, arc }
+    const draw = (radius, p, alpha) => {
+      const round = 2 * Math.PI * radius
+      for (const circle of [under, arc]) {
+        circle.setAttribute('r', String(radius))
+        circle.setAttribute('stroke-dasharray', `${round * p} ${round}`)
+      }
+      ring.style.opacity = String(alpha)
+    }
+    return { side, ring, word, draw, last: 0, shut: 0 }
   })
-  const hide = () => { for (const { ring } of rings) ring.style.display = 'none' }
+  const hide = () => { for (const one of rings) { one.ring.style.display = 'none'; one.last = one.shut = 0 } }
   let stale = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
   return {
     hide,
@@ -57,15 +76,28 @@ export function createRings(root = document.body) {
       // a paused game stops calling: the ring must not stay on top of the menu
       clearTimeout(stale)
       stale = setTimeout(hide, 300)
-      const tall = Math.tan(36 * Math.PI / 180)
-      for (const { side, ring, arc } of rings) {
-        const lock = light[side].lock
-        ring.style.display = lock ? 'block' : 'none'
-        if (!lock) continue
-        const { yaw, pitch } = lock.aim
-        ring.style.left = `${(Math.tan(yaw) / (tall * innerWidth / innerHeight) + 1) * 50}%`
-        ring.style.top = `${(1 - Math.tan(pitch) / (Math.cos(yaw) * tall)) * 50}%`
-        arc.style.background = `conic-gradient(#ffd29a ${lock.p * 360}deg, #ffd29a33 0)`
+      const tall = Math.tan(36 * Math.PI / 180), now = performance.now()
+      for (const one of rings) {
+        const { side, ring, word } = one, lock = light[side].lock
+        if (lock) {
+          const { yaw, pitch } = lock.aim, p = Math.min(1, lock.p)
+          ring.style.display = 'block'
+          ring.style.left = `${(Math.tan(yaw) / (tall * innerWidth / innerHeight) + 1) * 50}%`
+          ring.style.top = `${(1 - Math.tan(pitch) / (Math.cos(yaw) * tall)) * 50}%`
+          word.style.display = taught ? 'none' : 'block'
+          // it closes on them as it fills: wide and faint at first, small and whole as the light goes
+          one.draw(96 - 56 * p * p, Math.max(.04, p), Math.min(1, .55 + p))
+          one.last = p
+          one.shut = 0
+          continue
+        }
+        // gone when nearly full: it went. The ring snaps shut on them and is gone.
+        if (one.last > .8) { one.shut = now; one.last = 0; taught = true }
+        const gone = one.shut ? (now - one.shut) / 180 : 1
+        one.last = 0
+        word.style.display = 'none'
+        ring.style.display = gone < 1 ? 'block' : 'none'
+        if (gone < 1) one.draw(40 - 22 * gone, 1, 1 - gone * gone)
       }
     },
     dispose() { clearTimeout(stale); for (const { ring } of rings) ring.remove() }

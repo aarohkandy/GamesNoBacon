@@ -8,8 +8,8 @@ import { lampState } from './blackout-light.js'
 
 /** Which places use their bake: set one to false to switch it off. */
 export const PLACE_BAKE = {
-  'south-quay': true, 'orchid-row': false, 'needle-lane': false, 'north-quay': false, concourse: false, 'relay-club': false,
-  turbine: false, 'flight-deck': false, 'port-meridian': false,
+  'south-quay': true, 'orchid-row': true, 'needle-lane': true, 'north-quay': true, concourse: true, 'relay-club': true,
+  turbine: true, 'flight-deck': false, 'port-meridian': false,
 }
 // bounce: the lamps' bounced light. sky: the sky fill where it is seen (replaces the flat fill). floor: what is
 // left of the everywhere-light. contact: how far contact shade darkens the live lamps.
@@ -77,7 +77,8 @@ async function load(id) {
 
 /** `root` is the 'Arena scenery' group. Call frame() after every scenery update. */
 export function createPlaceBake(root) {
-  if (typeof document === 'undefined') return { frame() {}, reset() {}, dispose() {} }
+  // ?nobake: the game as it was, for measuring
+  if (typeof document === 'undefined' || /[?&]nobake/.test(location.search)) return { frame() {}, reset() {}, dispose() {} }
   let place, loaded = null, worn = [], ticket = 0, gone = false
   const seenBy = () => {
     const seen = {}, list = []

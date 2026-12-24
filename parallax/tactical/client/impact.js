@@ -148,7 +148,7 @@ export function createImpact(scene) {
   scene.add(rim, tick)
   const drops = Array.from({ length: WATER }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, life: 1 }))
   const taken = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3(), hand = new THREE.Vector3()
-  let rimAge = 9, rimBig = 1, waterNext = 0, glintAge = 9, glintAt = 0, flameAge = 9
+  let bloomAge = 9, rimAge = 9, rimBig = 1, waterNext = 0, glintAge = 9, glintAt = 0, flameAge = 9
 
   // The city's own rain (citysky.js), taught to catch the flash: the drops already in the air, not new ones.
   let city = null
@@ -209,6 +209,11 @@ export function createImpact(scene) {
       rimAge = 0
       ember.tape = 1.6
       rimBig = big2
+      // where it lands: a short warm bloom just in front of the chest, on coat, face and the wet ground
+      tick.position.set(x - ux * .55, 1.45, z - uz * .55)
+      tick.distance = 4.5
+      tick.decay = 1.6
+      bloomAge = 0
       for (let i = 0; i < 70; i++) {
         const a = Math.random() * Math.PI * 2, r = .1 + Math.random() * .2, s = .6 + Math.random() * 1.8
         emit(x + Math.cos(a) * r - ux * .15, .75 + Math.random() * .85, z + Math.sin(a) * r - uz * .15,
@@ -219,6 +224,9 @@ export function createImpact(scene) {
       glintAt = (glintAt + 1) % 3
       glints.at.setXYZW(glintAt, x, y, z, 1)
       tick.position.set(x, y, z)
+      tick.distance = 2.5
+      tick.decay = 2
+      bloomAge = 9
       glintAge = 0
     },
     ring(origin) {
@@ -247,6 +255,7 @@ export function createImpact(scene) {
       }
       fallen.value += dt * (1 - hang)
       rimAge += dt
+      bloomAge += dt
       glintAge += dt
       ringAge += dt
       hand.copy(palm).applyMatrix4(camera.matrixWorld)
@@ -256,7 +265,7 @@ export function createImpact(scene) {
       rim.intensity = rimAge < 1 ? 32 * rimBig * hit : 0
       // The glint swells and dies in a quarter second.
       const g = glintAge < .26 ? Math.sin(Math.PI * glintAge / .26) : 0
-      tick.intensity = g * 2.5
+      tick.intensity = Math.max(g * 2.5, bloomAge < .6 ? 15 * rimBig * Math.exp(-bloomAge / .12) : 0)
       glints.mesh.visible = g > 0
       if (g > 0) {
         for (let i = 0; i < 3; i++) {
@@ -307,7 +316,7 @@ export function createImpact(scene) {
       }
     },
     reset() {
-      rimAge = glintAge = ringAge = flameAge = 9
+      rimAge = bloomAge = glintAge = ringAge = flameAge = 9
       for (const d of drops) d.t = d.life
       shellUniforms.shell.value.w = shellUniforms.handK.value = 0
       rim.intensity = tick.intensity = 0

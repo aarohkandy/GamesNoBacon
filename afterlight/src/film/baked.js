@@ -184,9 +184,10 @@ export async function applyBake(set, url, renderer, files) {
   });
   // A set half from old maps and half live looks wrong, so a changed set stays wholly live until it is re-baked.
   // Occlusion alone (aoOnly) adds no light, so there a partial match is safe.
+  // A few odd meshes (a sign redrawn, a prop moved since) keep live light; more than that and the whole set does.
   if (stale.length || matched.length !== bake.meshes.length) {
     console.warn(`baked light is stale for ${bake.set}: ${matched.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
-    if (!bake.config.aoOnly) return null;
+    if (!bake.config.aoOnly && matched.length < .85 * bake.meshes.length) return null;
   }
   for (let [o, geometry, entry] of matched) {
     if (used.has(geometry)) geometry = geometry.clone();

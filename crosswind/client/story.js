@@ -103,7 +103,7 @@ export const MORNING = {
     { ...WIDE, from: [-1.5, 3.4, 13], to: [-1, 3.2, 10.5], at: [2.6, 3.4, -20] },
     { t: 5, from: [1.9, 1.5, 16.6], to: [1.4, 1.35, 17.6], at: [-1.2, .95, 21.8], fov: 48, sun: [8, 30, -20] },
     { t: 10, from: [2.2, 1.6, 6.6], to: [3.2, 1.5, 5.2], at: [9, 1.2, .2], fov: 44, sun: [-10, 34, 18] },
-    UP
+    { t: 14.8, from: [2.6, 2.7, 21.8], to: [2.8, 3.4, 21.9], at: [-.3, .9, 10], then: [0, 2.6, -8], fov: 50, sun: [10, 30, 34] }
   ],
   length: 24.6,
   // When each line of the letter appears, then the name under it. The recorded lines (sound plays

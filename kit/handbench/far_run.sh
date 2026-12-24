@@ -9,7 +9,7 @@ names=$(cd $D/hb/videos && ls far-*.json | sed 's/\.json//')
 [ "$ONLY" ] && names=$(for n in $names; do case " $ONLY " in *" $n "*) echo $n;; esac; done)
 for L in ${APPS:-before now}; do
   V=$D/hb/videos; [ $L = before ] && V=$D/hb/videos-before
-  rm -rf $D/far-$L
+  for n in $names; do rm -f $D/far-$L/$n.trace.json; done
   JOBS=${JOBS:-4} sh far_bench.sh $L $V $D/far-$L $names | grep -E "FAILED|ERRORS" | cut -c1-300 || true
 done
 for L in ${APPS:-before now}; do

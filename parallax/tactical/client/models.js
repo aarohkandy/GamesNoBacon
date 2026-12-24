@@ -205,7 +205,7 @@ export function createViewModel(camera, source) {
     // no sprite: what you see is the flesh, and this light on the palm side showing through the gaps
     light.name = side + ' ember'
     group.add(light)
-    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1, heat: 0 }
+    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1, heat: 0, recoil: 9 }
   })
   let time = 0, rig = null, pair = false
 
@@ -287,10 +287,16 @@ export function createViewModel(camera, source) {
       // Thrown open after a gather: the hand punches into the light.
       if (hand.charge > .1 && !charge && (input.open ?? 1) > .5) hand.punch = 1
       hand.charge = charge
+      // Lock and go (camera): the light gathers in the resting palm; the rest of it is flash.js's.
+      const lock = input.present && group.visible && input.lock || null
+      ember.lock[i] = lock ? Math.max(.001, lock.p) : 0
+      if (lock) ember.aim[i] = lock.aim
+      if (ember.kick[i]) { ember.kick[i] = 0; hand.recoil = 0 }
+      hand.recoil += step
       hand.punch = Math.max(0, hand.punch - step * 1.4)
       // acting, or only just done: a gather, a throw, the shield, a hand being opened
       const opening = input.open ?? 1
-      const acting = charge > 0 || input.shield || input.joined || input.fired || hand.punch > .3 || opening < .999 || opening !== hand.open
+      const acting = charge > 0 || input.shield || input.lock || input.joined || input.fired || hand.punch > .3 || opening < .999 || opening !== hand.open
       hand.open = opening
       hand.lift = acting ? .5 : Math.max(0, hand.lift - step)
       const aim = target(input, hand.side === 'left' ? 1 : -1, narrow, camera, hand.lift > 0)
@@ -318,16 +324,17 @@ export function createViewModel(camera, source) {
       at.x += shake * (Math.sin(time * 47 + i) + Math.sin(time * 29.3))
       at.y += shake * (Math.sin(time * 53.1) + Math.sin(time * 34 + i * 2))
       at.y += Math.sin(time * 1.6 + i * 2.1) * .0022
-      at.z -= Math.sin(Math.max(0, hand.punch - .4) / .6 * Math.PI) * .07
-      // and the burst kicks the arm back and up, then it settles
-      const kick = hand.punch > .25 && hand.punch < .9 ? Math.sin((.9 - hand.punch) / .65 * Math.PI) ** 2 : 0
-      at.z += kick * .075
-      at.y += kick * .028
+      // what left the hand knocks it back and up, fast, and it settles
+      const kick = hand.recoil < .05 ? hand.recoil / .05 : Math.exp(-(hand.recoil - .05) / .12)
+      at.z += kick * .11
+      at.y += kick * .04
       const up = Math.sin(Math.min(1, struck * 1.25) * Math.PI / 2) ** 2, mirror = i ? 1 : -1
       at.x += (mirror * .085 * narrow - at.x) * up
       at.y += (-.11 - (i ? 0 : .025) - at.y) * up
       at.z += (-.34 - at.z) * up
       const f = forward.clone().normalize().lerp(V(-mirror * .3, 1, -.15), up).normalize()
+      f.y += kick * .45
+      f.normalize()
       const p = palm.clone().lerp(V(-mirror * .15, -.1, -1), up)
       p.addScaledVector(f, -p.dot(f)).normalize()
       if (hand.arm) {
@@ -348,7 +355,8 @@ export function createViewModel(camera, source) {
       hand.heat = Math.max(thrown, hand.heat * Math.exp(-step / .35))
       // camera hands: warm once raised enough to count, and brighter from the first frame the fist opens
       const fill = ember.hang > 0 ? 1 : charge > 0 ? Math.min(1, gathered(charge) + (input.open || 0) * .5)
-        : Math.max(thrown, hand.heat > .03 ? hand.heat * .3 : 0, input.ready ? .07 : 0, i ? ember.boost * .9 : 0)
+        : Math.max(thrown, hand.heat > .03 ? hand.heat * .3 : 0, input.ready ? .07 : 0, i ? ember.boost * .9 : 0,
+          lock ? .12 + .83 * lock.p * lock.p : 0)
       // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
       if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
       const gutter = struck ? 1 - struck * (.6 + .35 * Math.sin(time * 61 + i * 2) * Math.sin(time * 23)) : 1
@@ -358,11 +366,11 @@ export function createViewModel(camera, source) {
       hand.light.position.copy(model(heart))
       hand.light.intensity = lit * lit * .012
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
-      else if (!strongest && i) ember.at.copy(heart)
+      else if (!strongest && (lock || i && !ember.lock[0])) ember.at.copy(heart)
     }
     ember.charge = group.visible ? strongest : 0
     // The ember is there while both hands have nothing else to do and are near enough to hold one thing.
-    const idle = [light.left, light.right].every(h => !h || (!h.charge && !h.shield && !h.joined && !h.fired)) &&
+    const idle = [light.left, light.right].every(h => !h || (!h.charge && !h.shield && !h.joined && !h.fired && !h.lock)) &&
       hands.every(h => h.punch < .2) && !light.flinch
     resting = damp(resting, idle ? 1 : 0, idle ? 4 : 18, step || 1)
     const gap = hands[0].pose && hands[1].pose ? hands[0].pose.wrist.distanceTo(hands[1].pose.wrist) : 1

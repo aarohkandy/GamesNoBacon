@@ -254,8 +254,9 @@ function train(iron, glass, spill) {
 function litDials(signs) {
   const { position, uv } = signs.geometry.attributes, index = signs.geometry.index
   const at = [], sheet = []
-  for (let t = 0; t < index.count; t += 3) {
-    const corners = [0, 1, 2].map(k => index.getX(t + k))
+  // The contact shade (baked-places.js) may have unwelded the signs before the nights are built.
+  for (let t = 0; t < (index ?? position).count; t += 3) {
+    const corners = [0, 1, 2].map(k => index ? index.getX(t + k) : t + k)
     if (!corners.every(i => Math.abs(position.getX(i)) < 1.4 && position.getY(i) > 6.9 && position.getY(i) < 9.75 &&
       (Math.abs(position.getZ(i) - 4.06) < .02 || Math.abs(position.getZ(i) - 8.1) < .02))) continue
     for (const i of corners) {

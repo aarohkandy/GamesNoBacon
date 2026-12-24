@@ -393,6 +393,11 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   gestureBox.id = 'gesture'
   scoreNote.hidden = gestureBox.hidden = true
   byId('story').append(scoreNote, gestureBox)
+  // The camera's one lesson (campaign.js `teach`): under whoever is speaking, until the hand has done it.
+  const lockHint = element('p', '')
+  lockHint.id = 'lock-hint'
+  lockHint.hidden = true
+  byId('captions').append(lockHint)
   let noteTimer, shownGesture = '', waitingNote = ''
   // It never talks over anybody: it comes up at the edge once the speaker has finished.
   function note(text) {
@@ -422,6 +427,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('story-pause', false)
     show('subtitle', false)
     show('mouse-hint', false)
+    show('lock-hint', false)
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
   function say(line) { if (line?.text) lines.push(line) }
@@ -431,7 +437,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (at >= 0) lines.splice(at, 1)
     if (line && subtitle === line) subtitleLeft = 0
   }
-  function paintStory(dt, { dim = 0, card = '', waiting = false } = {}) {
+  function paintStory(dt, { dim = 0, card = '', waiting = false, teach = '' } = {}) {
     let spoken = null
     subtitleLeft -= dt
     if (subtitle && subtitleLeft <= 0) { subtitle = null; show('subtitle', false) }
@@ -448,6 +454,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('story-dim').style.opacity = String(dim)
     setText('story-card', card)
     show('hands-lost', waiting)
+    setText('lock-hint', teach)
+    show('lock-hint', !!teach)
     return spoken
   }
   function storyPause(paused, { camera = false, note = '' } = {}) {

@@ -29,5 +29,7 @@ export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH
 export PLAYWRIGHT_BROWSERS_PATH=$HOME/gamesnobacon/pw
 # a shared server can take minutes to start a model: the copy under test must not give up on it
 sed -i 's/^const FRAME_TIMEOUT = 4000/const FRAME_TIMEOUT = 600000/; s/^const INITIALIZATION_TIMEOUT = 60000/const INITIALIZATION_TIMEOUT = 600000/' src/camera.ts
+# the clips play at 6 frames a second on a slowed clock: not the slow camera that gets asked for a smaller picture
+sed -i 's/?? 30) < 24) {/?? 30) < 1) {/' src/camera.ts
 node node_modules/vite/bin/vite.js build -c bench.vite.config.mjs > build.log 2>&1 < /dev/null || { cat build.log; exit 1; }
 node $HERE/trace.mjs --app $APP --videos $VIDEOS --out $OUT --jobs ${JOBS:-5} "$@" < /dev/null

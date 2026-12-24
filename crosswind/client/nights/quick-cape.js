@@ -838,11 +838,16 @@ export function build({ scene, b, boxes = [] }) {
   // every night's shown() has run; put back only if this night did it.
   const names = ['High pressure', 'Solis / barque alongside', 'Solis / steamer', ...[0, 1, 2, 3, 4, 5].map(i => 'Solis / sea mist ' + i)]
   let hidden = null
-  // A coat was lost against this dark stack.
-  sailcloth(group, 'cover on the south stack', [-27, 0, 7.45], 3, 2.1, Math.PI)
+  // A coat was lost against this dark stack. It stands inside the walls, so it is not part of the
+  // night's group, which is all scenery beyond them.
+  const covers = new THREE.Group()
+  covers.name = 'Quick / covers'
+  sailcloth(covers, 'cover on the south stack', [-27, 0, 7.45], 3, 2.1, Math.PI)
+  scene.add(covers)
   return {
     group,
     shown(on) {
+      covers.visible = !!on
       if (on || !hidden) return
       for (const o of hidden) o.visible = true
       hidden = null

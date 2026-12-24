@@ -123,7 +123,8 @@ const server = createServer((req, res) => {
   if (path === '/__bake') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(html);
   let file = join(root, path);
   if (!existsSync(file)) file = join(root, 'public', path); // vite games keep assets there
-  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+  if (path.startsWith('/kit/')) file = join(root, '..', path); // the cast every game shares (market, stairs)
+  if (!(file.startsWith(root) || file.startsWith(join(root, '..', 'kit'))) || !existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
   res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
 });

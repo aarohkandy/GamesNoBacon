@@ -2,7 +2,6 @@
 // moves.js, an ending's own picture), where it stands, the light that goes with it and how it moves while it holds.
 import * as T from 'three';
 import { shotFor } from './shots.js';
-import { VOICES } from '../story/where.js';
 import { coverage, frameShot, inFrame, MOST, nearCover, overFace, through } from './framing.js';
 import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';

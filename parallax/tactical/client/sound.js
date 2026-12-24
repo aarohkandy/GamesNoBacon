@@ -61,7 +61,7 @@ const ROOMS = {
 /** @param {{ context?: BaseAudioContext, base?: string | URL }} [options] */
 export function createSound({ context, base } = {}) {
   let ctx, out, ears, master, buses = null, duck, world, thrown, loading, held, gathering, dripAt = 0, dripping = true
-  let volume = .8, place = 'rain', charge = 0, closed = false, echoRoom = null
+  let rising = null, volume = .8, place = 'rain', charge = 0, closed = false, echoRoom = null
   const mix = { ambience: 1, voices: 1, effects: 1 }
   const ear = { x: 0, z: 0, yaw: 0 }
   const clips = new Map(), rooms = new Map(), backwards = new Map()
@@ -328,6 +328,27 @@ export function createSound({ context, base } = {}) {
     charge = seconds
   }
 
+  // Lock and go: a wet glass rim climbing an octave while the hand rests, cut off by the throw itself.
+  const PARTIALS = [[1, 1], [1.5, .3], [2.004, .2]]
+  function locking(p, pan) {
+    const t = ctx.currentTime
+    if (!p) {
+      if (!rising) return
+      rising.level.gain.setTargetAtTime(0, t, .02)
+      for (const osc of rising.oscs) osc.stop(t + .15)
+      rising = null
+      return
+    }
+    if (!rising) {
+      const level = gain(0, panner(clamp(pan, -.6, .6), buses.effects))
+      const oscs = PARTIALS.map(([times, share]) => node('createOscillator', { frequency: 370 * times }, gain(share, level)))
+      for (const osc of oscs) osc.start(t)
+      rising = { level, oscs }
+    }
+    rising.oscs.forEach((osc, i) => osc.frequency.setTargetAtTime(370 * PARTIALS[i][0] * 2 ** p, t, .03))
+    rising.level.gain.setTargetAtTime(.025 + .085 * p * p, t, .03)
+  }
+
   function shield(on) {
     if (!ctx || !!on === !!held) return
     const t = ctx.currentTime
@@ -364,13 +385,17 @@ export function createSound({ context, base } = {}) {
     return filter('lowpass', behind ? 1500 : 11000 / (1 + d * .1), .5, pan)
   }
 
-  // Light arriving on a coat: the cloth takes it, water jumps off.
+  // Light arriving on a coat: a short low blow, one bright knock of glass, the cloth takes it. The same for
+  // every throw. Not on the street's bus, which steps back after your own throw and would swallow the hit.
   function thump(pos) {
     if (!ctx) return
-    const to = at(pos)
-    play(pick(['cloth1', 'cloth2', 'cloth3']), { level: .62, rate: between(.92, 1.08), to })
-    play('blow', { level: .38, to })
-    play('spray', { delay: .02, level: .26, rate: between(.95, 1.2), to })
+    const dx = (pos?.x ?? ear.x) - ear.x, dz = (pos?.z ?? ear.z) - ear.z, d = Math.hypot(dx, dz)
+    const near = 1 / (1 + Math.max(0, d - 4) * .06)
+    const to = panner(d > .1 ? (Math.cos(ear.yaw) * dx - Math.sin(ear.yaw) * dz) / d : 0, gain(near, buses.effects))
+    play('thump1', { level: .8, rate: between(1.35, 1.45), dur: .4, release: .25, to })
+    play('tick', { level: .55, rate: between(.82, .88), to })
+    play(pick(['cloth1', 'cloth2', 'cloth3']), { delay: .012, level: .45, rate: between(.92, 1.08), to })
+    play('spray', { delay: .05, level: .1, rate: between(.95, 1.2), to })
   }
   function glint(pos) {
     if (ctx) play('clang1', { level: .5, rate: 2.3, dur: .22, release: .18, to: at(pos) })
@@ -519,7 +544,10 @@ export function createSound({ context, base } = {}) {
     if (!ctx || !light) return
     const { left = {}, right = {} } = light
     const lead = (left.charge || 0) > (right.charge || 0) ? left : right
-    gather(lead.charge || 0, Math.sin(lead.aim?.yaw || 0))
+    // the resting hand takes the same gas flame as a fist, and the tone climbs over it
+    const resting = (left.lock?.p || 0) > (right.lock?.p || 0) ? left : right, p = resting.lock?.p || 0
+    gather(lead.charge || p * 1.2, Math.sin((p ? resting.lock.aim : lead.aim)?.yaw || 0))
+    locking(p, Math.sin(resting.lock?.aim.yaw || 0))
     shield(left.shield || right.shield)
     // Not a bed: single drops off things near you, and on the ship the odd groan of the hull.
     if (place !== 'off' && dripping && (dripAt -= dt) <= 0) {
@@ -552,7 +580,7 @@ export function createSound({ context, base } = {}) {
     closed = true
     globalThis.document?.removeEventListener('visibilitychange', applyVolume)
     const old = ctx
-    ctx = gathering = held = null
+    ctx = gathering = held = rising = null
     clips.clear()
     return old && !context && old.state !== 'closed' ? old.close() : Promise.resolve()
   }

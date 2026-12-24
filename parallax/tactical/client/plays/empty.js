@@ -116,7 +116,7 @@ export function create(ctx) {
   ctx.join(false)
   ctx.say(LINES.r1)
   const loaded = { left: false, right: false }, closing = { left: 0, right: 0 }
-  let t = 0, sent = 0, full = 0, returned = 0, blows = 0, free = false, done = 0, empty = 0, blocked = 0, lob = 5, mine = 0
+  let t = 0, sent = 0, full = 0, returned = 0, blows = 0, free = false, done = 0, empty = 0, blocked = 0, lob = 5, mine = 0, holding = false
   const reach = ctx.beacon?.distance ?? 9
   if (ctx.beacon) ctx.beacon.distance = 18
   const at = new Vector3()
@@ -124,10 +124,11 @@ export function create(ctx) {
 
   const flying = () => ctx.crew.lamps?.flying().length || 0
   const take = hand => { if (!loaded[hand]) { loaded[hand] = true; closing[hand] = 0 } }
+  const sends = (event, h) => !ctx.camera || event.hand === h || event.hand === 'both'
   // Your light given back: a great wash from your hand, and the ball takes it and throws it round the lane.
   function send(event) {
-    const hands = event.hand === 'both' ? HANDS : [event.hand]
-    for (const h of hands) loaded[h] = false
+    // With the mouse any throw sends all you hold: a right-button catch puts the lamp in a hand no button is on.
+    for (const h of HANDS) if (sends(event, h)) loaded[h] = false
     ctx.flare({ ...event, tier: 'big' })
     const hit = ctx.crew.burst?.({ origin: { x: ctx.pose.x, y: ctx.pose.y, z: ctx.pose.z }, dir: ctx.aimDir(event.aim), cone: ctx.camera ? 9 : 6, range: 30, tier: 'full' })
     returned++
@@ -169,7 +170,7 @@ export function create(ctx) {
       const hands = event.hand === 'both' ? HANDS : [event.hand]
       // A click shorter than a frame: the lamp is gone from the air, so this hand has it.
       for (const h of hands) if (closing[h] > flying()) take(h)
-      if (hands.some(h => loaded[h])) send(event)
+      if (HANDS.some(h => loaded[h] && sends(event, h))) send(event)
       else {
         empty = 2.2
         ctx.sound.fizzle?.()
@@ -199,6 +200,7 @@ export function create(ctx) {
       }
       if (!free && !done && (t >= GATHER || blows >= 3)) free = true
       let held = null
+      holding = light.right?.charge > 0
       for (const h of HANDS) {
         const hand = light[h]
         if (!hand) continue
@@ -235,7 +237,7 @@ export function create(ctx) {
     },
     goal() {
       if (done) return ''
-      if (HANDS.some(h => loaded[h])) return ctx.camera ? 'Throw it back.' : 'Aim at them. Let go.'
+      if (HANDS.some(h => loaded[h])) return ctx.camera ? 'Throw it back.' : loaded.right && holding ? 'Aim at them. Let go.' : 'Click on one of them.'
       if (free) return ctx.camera ? 'Make a fist. Throw.' : 'Hold, then let go.'
       if (empty) return 'Empty. Catch theirs.'
       if (blocked) return 'Don\'t block it. Catch.'

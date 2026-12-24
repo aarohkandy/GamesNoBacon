@@ -39,7 +39,7 @@ const ASKS = { call: 'raise', fist: 'fist', release: 'open', prybars: 'open', la
 // What the hand does for a deed: the faint picture while it is stuck, and the words that name what is missing.
 const SHOW = { far: 'fist', shield: 'palm', hold: 'fist', thrice: 'open', big: 'join', relay: 'fist', wind: 'open', give: 'give', carry: 'fist' }
 const MISSING = {
-  far: ['Hold longer, then open.', 'Hold longer, then let go.'], shield: ['Flat palm on the lamp.', 'Right button on the lamp.'],
+  far: ['Rest an open hand there.', 'Hold longer, then let go.'], shield: ['Flat palm on the lamp.', 'Right button on the lamp.'],
   hold: ['Keep your fist closed.', 'Keep the button held.'], thrice: ['Three throws at it.', 'Three clicks on it.'],
   big: ['Both fists, then open.', 'Button and Space, hold.'], relay: ['Close as it arrives.', 'Click as it arrives.'],
   wind: ['Small throws, keep going.', 'Click again and again.'], give: ['Open your hand slowly.', 'Hold E: open slowly.'],
@@ -1086,7 +1086,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     let speed = 0, taught = null
     if (!waiting) {
       for (const event of events) {
-        if (event.type === 'burst') learn('fist', 'open', ...(event.tier === 'big' ? ['join'] : []))
+        // A resting hand's shot teaches the resting hand and nothing else: no fist was made.
+        if (event.type === 'burst') learn(...(event.by === 'lock' ? ['lock'] : ['fist', 'open', ...(event.tier === 'big' ? ['join'] : [])]))
         else if (event.type === 'give' && event.open >= .9) learn('give')
         else if (event.type === 'shield' && event.on !== false) learn('palm')
         if (phase === 'play') {
@@ -1214,7 +1215,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const stuck = phase === 'deed' && !deed.lost && deed.done < 1 && deed.still > STUCK ? SHOW[deed.verb]
       : phase === 'choice' && !choosing.chosen && choosing.waited > STUCK ? 'give' : null
     const want = tarp() ? 'join' : taught?.ghost || playing?.ghost || stuck || ASKS[taught?.ask] || null
-    return { pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 && !talking() ? count3 : fade > .2 ? card : '', waiting, speed, ghost: want && !learned.has(want) ? want : null, ask: taught?.ask || null, still: !!held, goal: objective() }
+    // Camera only, until the first time a resting hand has sent its light: said while there is something to rest on.
+    const teach = camera && !waiting && !learned.has('lock') && targets().length
+      ? `Rest your open hand on ${people().length ? 'them' : 'it'}. Hold still. The light goes by itself.` : ''
+    return { teach, pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 && !talking() ? count3 : fade > .2 ? card : '', waiting, speed, ghost: want && !learned.has(want) && !(teach && want === 'open') ? want : null, ask: taught?.ask || null, still: !!held, goal: objective() }
   }
 
   // Nobody's head comes within a metre and a half of your eye: the view gives ground.
@@ -1304,7 +1308,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: s.ghost || null }
   }
 
-  // The camera source asks: is someone there to give to, and which chests can a shot snap to?
+  // The camera source asks: is someone there to give to, and what may a shot snap to or a resting hand light?
   function receiver(aim) {
     if (phase === 'lamp') return true
     const theirs = phase === 'play' ? playing.receiver?.(aim) : undefined
@@ -1313,10 +1317,19 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (phase === 'deed') return deed.verb === 'give' && deed.done < 1 && towards(deed, aim, 18)
     return !!(intro?.receiver(aim, pose) || crew.receiver?.(eye(), aimDir(pose, aim)))
   }
+  // Chests: those light can touch.
+  const people = () => (crew.members?.() || []).filter(m => m.kind !== 'frightened' && !m.untouchable && !['stopped', 'lit', 'hidden'].includes(m.state))
+    .map(m => ({ x: m.x, y: 1.2, z: m.z }))
+  // Lamps, and whatever else, only while a throw at it is what is asked. A lantern hangs from its origin.
+  function marks() {
+    if (phase === 'play') return playing.targets?.() || []
+    if (phase !== 'deed' || deed.done >= 1 || deed.lost || !(deed.verb === 'far' || TAKES[deed.verb])) return []
+    return deed.lamps.map(({ lamp }) => ({ x: lamp.position.x, y: lamp.position.y - .19 * lamp.scale.y, z: lamp.position.z }))
+  }
   function targets() {
-    return (crew.members?.() || []).filter(m => m.kind !== 'frightened' && m.state !== 'stopped').map(m => {
-      const x = m.x - pose.x, z = m.z - pose.z
-      return { yaw: angle(pose.yaw - Math.atan2(-x, -z)), pitch: Math.atan2(1.2 - pose.y, Math.hypot(x, z)) - pose.pitch }
+    return [...people(), ...marks()].map(p => {
+      const x = p.x - pose.x, z = p.z - pose.z
+      return { yaw: angle(pose.yaw - Math.atan2(-x, -z)), pitch: Math.atan2(p.y - pose.y, Math.hypot(x, z)) - pose.pitch }
     })
   }
 

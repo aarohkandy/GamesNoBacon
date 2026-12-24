@@ -51,6 +51,8 @@ export const ember = {
   // guard: how far a palm is raised as a shield, 0..1.
   hang: 0, boost: 0, tape: 0, guard: 0,
   charge: 0, at: new THREE.Vector3(.17, -.14, -.5), flash: 0, side: 1,
+  // Lock and go, by hand (left, right): how far along, and at what. kick: that hand has just thrown.
+  lock: [0, 0], aim: [{ yaw: 0, pitch: 0 }, { yaw: 0, pitch: 0 }], kick: [0, 0],
   palm: [new THREE.Vector3(-.17, -.14, -.55), new THREE.Vector3(.17, -.14, -.55)]
 }
 
@@ -115,6 +117,8 @@ const KINDS = {
   big: { life: 1.35, peak: 62, angle: 1.25, reach: 30, after: 1.1 },
   other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
+// How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
+const LOCK_LIGHT = 6
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.2, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -252,7 +256,7 @@ export function createFlash(scene, overlay) {
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), at = new THREE.Vector3(), aside = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
   let exposure = 0, dimmed = 0
-  let guarding = false, struckPalm = 0, drawn = 0
+  let guarding = false, struckPalm = 0, drawn = 0, lockK = 0, lockHand = 1
   let age = 9, level = 0, full = false, own = false, burn = 0, burnAt = -1, lastShadow = 0
   // Draw the invisible things once, so the first shot compiles nothing.
   let warm = 2
@@ -297,6 +301,8 @@ export function createFlash(scene, overlay) {
     const kind = shot.big ? KINDS.big : shot.range <= 12 ? KINDS.spark : shot.cone <= 5 ? KINDS.full : KINDS.lance
     if (shot.big && shot.full && !reduced) impact.ring(mouth)
     ember.hang = 0
+    if (hand <= 0) ember.kick[0] = 1
+    if (hand >= 0) ember.kick[1] = 1
     begin(kind, shot.full, true, kind === KINDS.spark || kind === KINDS.lance ? [] : hand ? [hand] : [-1, 1],
       kind === KINDS.big ? .75 : kind === KINDS.full ? .45 : 1, renderer, now, camera)
   }
@@ -305,9 +311,9 @@ export function createFlash(scene, overlay) {
   function swing(camera) {
     const out = reduced ? 1 : THREE.MathUtils.smoothstep(age, 0, .28)
     from.set((side || .15) * (.3 + 1.5 * out), -.2 - .1 * out, -.35).applyMatrix4(camera.matrixWorld)
-    aim()
+    point()
   }
-  function aim() {
+  function point() {
     spot.position.copy(from)
     spot.target.position.copy(from).addScaledVector(dir, 10)
     spot.target.updateMatrixWorld()
@@ -334,13 +340,14 @@ export function createFlash(scene, overlay) {
     full = ok
     own = local
     age = 0
+    lockK = 0
     hands = wedges
     brightness = core
     spot.angle = reduced ? Math.min(.6, kind.angle) : kind.angle
     spot.decay = -kind.reach
     shadowFar = kind.reach * 1.1
     if (camera) swing(camera)
-    else aim()
+    else point()
     cookie.draw(reduced ? 1 : .35, hands, brightness)
     // tape answers the eye, not the arm
     retro.retroPos.value.copy(camera ? camera.position : from)
@@ -370,11 +377,35 @@ export function createFlash(scene, overlay) {
     // stands in front, whoever comes throws a shadow away from you, and a lamp broken on it flares.
     ember.guard = THREE.MathUtils.clamp(ember.guard + dt / (guarding ? .14 : -.2), 0, 1)
     struckPalm = Math.max(0, struckPalm - dt / .35)
-    if (!alive && ember.guard > 0) {
+    // Lock and go: what leaves the resting palm already finds the one it is about to strike, through the fingers,
+    // and is brightest on them just before it goes.
+    const locking = Math.max(ember.lock[0], ember.lock[1])
+    if (locking > 0) lockHand = ember.lock[0] > ember.lock[1] ? 0 : 1
+    lockK = locking > 0 ? locking : Math.max(0, lockK - dt * 6)
+    if (!alive && lockK > 0) {
+      const aim = ember.aim[lockHand], pitch = aim.pitch + camera.rotation.x
+      // the target's aim is at 1.2 m up, so its pitch says how far off they stand
+      const away = pitch < -.01 ? THREE.MathUtils.clamp((camera.position.y - 1.2) / Math.tan(-pitch), 2.5, 24) : 9
+      at.set(Math.tan(aim.yaw), Math.tan(aim.pitch) / Math.cos(aim.yaw), -1)
+        .multiplyScalar(away * Math.cos(aim.yaw)).applyMatrix4(camera.matrixWorld)
+      from.copy(ember.palm[lockHand]).applyMatrix4(camera.matrixWorld)
+      dir.copy(at).sub(from)
+      const far = dir.length()
+      dir.normalize()
+      from.addScaledVector(dir, .14)
+      point()
+      cookie.draw(.92, [lockHand ? 1 : -1], .7)
+      spot.angle = THREE.MathUtils.clamp(Math.atan(1.7 / far), .1, .55)
+      spot.decay = 2
+      spot.distance = shadowFar = far * 2.2
+      spot.color.setRGB(1, .6 + .16 * lockK, .3 + .2 * lockK)
+      spot.intensity = LOCK_LIGHT * far * far * (.04 + .96 * lockK * lockK) * (reduced ? .5 : 1)
+      if (drawn++ % 2 === 0) shadow(renderer)
+    } else if (!alive && ember.guard > 0) {
       const k = ember.guard * ember.guard * (3 - 2 * ember.guard)
       camera.getWorldDirection(dir)
       from.copy(ember.palm[0]).applyMatrix4(camera.matrixWorld).addScaledVector(dir, .14)
-      aim()
+      point()
       cookie.draw(.9, [-1], 1)
       spot.angle = .92
       spot.decay = PALM.decay
@@ -398,7 +429,7 @@ export function createFlash(scene, overlay) {
     spill.intensity = level * (own ? shape === KINDS.spark ? 6 : 14 : 30)
 
     // The gather: a hot core in the fist that only shows between the fingers, its light on sleeve and stones.
-    const fist = Math.max(gathered(ember.charge), ember.boost * .9, ember.hang > 0 ? 1 : 0)
+    const fist = Math.max(gathered(ember.charge), ember.boost * .9, ember.hang > 0 ? 1 : 0, lockK * .85)
     const bright = own && level > .01
     if (bright) {
       glow.color.setRGB(1, .9, .74)
@@ -526,6 +557,9 @@ export function createFlash(scene, overlay) {
       pending = null
       ember.charge = ember.flash = ember.hang = ember.boost = ember.tape = ember.guard = struckPalm = 0
       guarding = false
+      lockK = 0
+      ember.lock.fill(0)
+      ember.kick.fill(0)
       age = 9
       burnAt = -1
       impact.reset()

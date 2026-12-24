@@ -77,7 +77,14 @@ export function createFollow(config: Partial<FollowConfig> = {}) {
       const b = bounds(k, cfg.margin)
       x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1)
     }
-    return fit((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, (y1 - y0) * 4 / 3))
+    const need = Math.max(x1 - x0, (y1 - y0) * 4 / 3), want = fit((x0 + x1) / 2, (y0 + y1) / 2, need)
+    if (want.w > need - 4 || !hands.length) return want
+    // It cannot get any bigger. Sliding it to give one hand room would push the other, not yet seen, off the
+    // far side: it stays where the body puts it, moved only as far as the hands themselves need.
+    const tight = hands.map(k => bounds(k, .25))
+    const move = (centre: number, size: number, lo: number, hi: number) => hi - lo > size ? (lo + hi) / 2 : clamp(centre, hi - size / 2, lo + size / 2)
+    return fit(move(base.x + base.w / 2, want.w, Math.min(...tight.map(b => b.x0)), Math.max(...tight.map(b => b.x1))),
+      move(base.y + base.h / 2, want.h, Math.min(...tight.map(b => b.y0)), Math.max(...tight.map(b => b.y1))), want.w)
   }
 
   function window(): Box {

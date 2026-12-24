@@ -177,6 +177,9 @@ function face(source) {
     const mesh = /** @type {THREE.Mesh} */ (part)
     if (/dial$/.test(mesh.name)) continue
     const geometry = mesh.geometry.clone()
+    // The ray-traced bake (baked-places.js) may have unwelded a part: the cut below and the merge both want an index.
+    if (!geometry.index) geometry.setIndex([...Array(geometry.attributes.position.count).keys()])
+    geometry.deleteAttribute('bakeUv')
     if (/hour|minute/.test(mesh.name)) {
       const hour = /hour/.test(mesh.name)
       geometry.scale(hour ? 1.8 : 2.1, 1, 1)

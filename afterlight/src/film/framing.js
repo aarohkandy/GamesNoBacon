@@ -484,7 +484,7 @@ export function nearCover(solid, cam, others, far) {
     const {ahead, right, up} = basis(cam.pos, cam.target), t = tan(cam.fov), to = new T.Vector3();
     for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) {
       to.copy(ahead).addScaledVector(right, (i / 4.5 - 1) * .9 * t * ASPECT).addScaledVector(up, (j / 2.5 - 1) * .83 * t)
-        .normalize().multiplyScalar(far * .55).add(cam.pos);
+        .normalize().multiplyScalar(far * .72).add(cam.pos);
       if (solid.ray(cam.pos, to, .04) !== Infinity) hit++;
     }
   }

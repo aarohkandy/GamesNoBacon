@@ -174,6 +174,12 @@ export function faceLight(set, shot, clear) {
     const tries = [rel, -rel, Math.sign(rel) * SIDE, -Math.sign(rel) * SIDE];
     rel = tries.find(r => away(r) <= 75 * DEG) ?? tries.sort((a, b) => away(a) - away(b))[0];
   }
+  // In the pump house Teo's face went flat and stiff, lit from where he looks: the key stands on past his face
+  // instead, so the half toward the lens falls into shade and the far cheek and nose draw him
+  if (who === 'teo' && set.name === 'sump' && yaw !== null) {
+    const turn = wrap(yaw - camAz), way = Math.abs(turn) > 10 * DEG ? Math.sign(turn) : Math.sign(rel) || 1;
+    rel = way * T.MathUtils.clamp(Math.abs(turn) + 50 * DEG, 85 * DEG, 110 * DEG);
+  }
   const side = Math.sign(rel) || 1;
   memo.az[who] = camAz + rel;
 
@@ -186,7 +192,8 @@ export function faceLight(set, shot, clear) {
   const strength = (shot.kind === 'choose' ? 1.3 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure
     * (shot.look ? .9 : 1) / stop;
   const real = reach(lamp, head);
-  const want = T.MathUtils.clamp(real, 1.9, 3.6) * strength;
+  // the office is black but for its one desk lamp: the face comes up by itself, the room stays a night
+  const want = T.MathUtils.clamp(real, 1.9, 3.6) * strength * (set.name === 'office' ? 1.6 : 1);
   // the lamp itself stays up where it lights from where the key does; it never doubles the key or fills from the lens
   // (a lamp that stands below the face is one we see on its table: it stays lit)
   const low = lamp.p.y < head.y - .15;

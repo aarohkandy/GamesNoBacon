@@ -90,6 +90,18 @@ describe('follow window', () => {
     expect(f.next(W, H, 9000).box.w).toBe(W)
   })
 
+  it('at its widest it does not slide off one hand to give the other room', () => {
+    const f = createFollow(), first = settle(f, [body(640, 400, 370)]).box
+    expect(first).toEqual({ x: 160, y: 0, w: 960, h: 720 })
+    f.hands([hand(1010, 420, 120)], 3100)
+    expect(f.next(W, H, 3100).box).toEqual(first)
+    // a hand that really goes past the side is still followed
+    f.hands([hand(1190, 420, 120)], 3200)
+    const moved = f.next(W, H, 3200).box
+    expect(moved.x).toBeGreaterThan(first.x)
+    expect(moved.x + moved.w).toBeGreaterThan(1215)
+  })
+
   it('maps points back to the picture exactly, z with them', () => {
     const box: Box = { x: 320, y: 90, w: 480, h: 360 }
     const truth = hand(600, 300, 50)

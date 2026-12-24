@@ -7,7 +7,7 @@ import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
 import { idleHand } from '../client/light-events.js'
-import { keepsDeed } from '../client/plays/index.js'
+import { keepsDeed, KINDS } from '../client/plays/index.js'
 import { drivers, hands as holding } from './plays/drive.js'
 
 const store = () => {
@@ -446,4 +446,67 @@ test('the mouse speaks the camera events', () => {
   }
   assert.deepEqual([open, bursts], [1, 0])
   mouse.dispose()
+})
+
+// Lock and go: a resting hand fires only at what targets() lists, so the lamps a throw is asked at are in it.
+test('a task lamp is a target for a resting hand, only while a throw at it is asked, and the camera player is told once', () => {
+  routeLegs(PLACES[0])
+  const storage = store()
+  writeSave(storage, { ...freshSave(), seenIntro: true })
+  const crew = { spawn() {}, burst: () => 0, reset() {}, calm() {}, alive: () => 0, members: () => [], update: () => [] }
+  let events = []
+  const run = createCampaign({
+    places: PLACES, storage, crew, flash: {}, camera: true, scene: new THREE.Scene(),
+    source: { update: () => ({ events: events.splice(0), light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }
+  })
+  let now = 0, view = run.update(.05, now)
+  assert.equal(view.teach, '') // nothing to rest on yet
+  for (let i = 0; i < 20 * 120 && run.state.phase !== 'deed'; i++) view = run.update(.05, now += 50)
+  assert.equal(run.state.phase, 'deed')
+  assert.equal(run.state.deed.verb, 'far')
+  for (let i = 0; i < 80; i++) view = run.update(.05, now += 50) // the view turns to the lamp
+  const [lamp, ...rest] = run.targets()
+  assert.equal(rest.length, 0)
+  assert.ok(Math.abs(lamp.yaw) < .05 && Math.abs(lamp.pitch) < .2, `lamp at ${lamp.yaw} ${lamp.pitch}`)
+  assert.equal(view.teach, 'Rest your open hand on it. Hold still. The light goes by itself.')
+  // a deed that is not a throw lists nothing
+  for (const verb of ['shield', 'hold', 'big', 'relay', 'give', 'carry']) {
+    run.state.deed.verb = verb
+    assert.deepEqual(run.targets(), [], verb)
+  }
+  run.state.deed.verb = 'far'
+  events = [{ type: 'burst', hand: 'right', tier: 'lance', charge: .8, aim: lamp, t: now, by: 'lock' }]
+  view = run.update(.05, now += 50)
+  assert.equal(run.state.deed.done, 1)
+  assert.equal(view.teach, '')
+  assert.deepEqual(run.save.learned.filter(g => g !== 'window'), ['lock'])
+  assert.deepEqual(run.targets(), [])
+})
+
+test('the play lamps are targets only when a throw at them is what is asked', () => {
+  const nothing = () => {}
+  const ctx = {
+    camera: true, stage: { traverse: nothing }, sound: {}, flash: {}, pose: {}, body: { x: 0, z: 0 }, say: nothing, flare: nothing,
+    lamp: () => ({ glass: null }), meet: () => null, towards: () => false, windows: nothing, earn: nothing, keep: nothing, end: nothing, photo: nothing, setLampMask: nothing,
+    crew: { members: () => [], spawn: () => 1 }
+  }
+  const step = (play, seconds) => { for (let i = 0; i < seconds * 20; i++) play.update(.05, { events: [], light: {}, crewEvents: [] }) }
+  const quick = { type: 'burst', hand: 'right', tier: 'lance', charge: .8, aim: { yaw: 0, pitch: 0 } }
+  const talk = KINDS.talk.create(ctx)
+  assert.deepEqual(talk.targets(), []) // he has not said it yet
+  step(talk, 4)
+  assert.equal(talk.targets().length, 1)
+  talk.filter(quick)
+  talk.filter(quick)
+  step(talk, 4)
+  assert.equal(talk.next, 'Q')
+  talk.filter(quick)
+  assert.equal(talk.next, 'L')
+  assert.deepEqual(talk.targets(), []) // a resting hand is a quick one: not offered for a long one
+  const wind = KINDS.wind.create(ctx)
+  assert.deepEqual(wind.targets(), [wind.look])
+  wind.filter(quick)
+  assert.deepEqual(wind.targets(), []) // the blade has not come round
+  step(wind, 1.5)
+  assert.deepEqual(wind.targets(), [wind.look])
 })

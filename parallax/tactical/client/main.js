@@ -375,7 +375,8 @@ function storyFrame(dt, now) {
   sound.frame(view.light, dt)
   soundscape.update(renderer.world.camera, dt, crew, story.run.state, view.light)
   voice.listen(view.pose, view.pose.yaw)
-  speak(ui.paintStory(voice.clock(dt), view))
+  // The resting-hand lesson is for hands in front of the camera, not while the mouse has them.
+  speak(ui.paintStory(voice.clock(dt), story.camera && !story.source.away && !story.source.mouse ? view : { ...view, teach: '' }))
   // The gesture still to be learned: one small picture and one line, until the hands have done it once.
   ui.gesture(view.ghost, story.camera)
   if (story.camera) tendHelp(now)
