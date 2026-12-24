@@ -65,8 +65,9 @@ export function snowLayers(low) {
   return {map,normalMap:layer(slope,'relief'),roughnessMap:layer(packed,'compaction')}
 }
 
-// Bake the overhead strips and ground-floor window spill into a single UV1
-// irradiance field. Light positions come directly from the modeled fixtures.
+// Warm light on the snow, baked into a UV1 irradiance field: each lit window
+// throws the shape of its own panes, each lamp a pool. Positions come from the
+// modeled windows and fittings; the lamps indoors are in ridge-light.js.
 export function bakeStationLight(group, lights, low) {
   const size=low ? 512 : 1024
   const canvas=document.createElement('canvas')
@@ -75,13 +76,42 @@ export function bakeStationLight(group, lights, low) {
   g.fillStyle='#000000'
   g.fillRect(0,0,size,size)
   g.globalCompositeOperation='lighter'
-  for (const {x,z,radius,ceiling} of lights) {
-    const u=(x+38)*size/76, v=(z+38)*size/76, r=radius*1.4*size/76
-    const light=g.createRadialGradient(u,v,0,u,v,r)
-    light.addColorStop(0,ceiling?'#ffc084':'#c4945f')
-    light.addColorStop(.39,ceiling?'#a47c55':'#7a5c3f')
-    light.addColorStop(1,'#000000')
-    g.fillStyle=light
+  const px=size/76
+  // A casement's light: widening away from the wall, split by its glazing bar, fading out.
+  function spill({x,z,nx,nz,width}) {
+    const reach=3.3
+    /** @returns {[number, number]} */
+    const at=(side,out) => [(x+38+nz*side+nx*out)*px, (z+38-nx*side+nz*out)*px]
+    const [x0,y0]=at(0,0), [x1,y1]=at(0,reach)
+    const fade=g.createLinearGradient(x0,y0,x1,y1)
+    fade.addColorStop(0,'#3a2410')
+    fade.addColorStop(.22,'#e9a45c')
+    fade.addColorStop(.55,'#8a5a2c')
+    fade.addColorStop(1,'#000000')
+    g.fillStyle=fade
+    g.filter='blur('+(px*.11).toFixed(1)+'px)'
+    for (const side of [-1,1]) {
+      g.beginPath()
+      g.moveTo(...at(side*.05,.25))
+      g.lineTo(...at(side*width*.5,.25))
+      g.lineTo(...at(side*width*.95,reach))
+      g.lineTo(...at(side*.14,reach))
+      g.fill()
+    }
+    g.filter='none'
+  }
+  for (const light of lights) {
+    if (light.window) {
+      spill(light)
+      continue
+    }
+    const {x,z,radius,ceiling}=light
+    const u=(x+38)*px, v=(z+38)*px, r=radius*1.4*px
+    const pool=g.createRadialGradient(u,v,0,u,v,r)
+    pool.addColorStop(0,ceiling?'#ffc084':'#c4945f')
+    pool.addColorStop(.39,ceiling?'#a47c55':'#7a5c3f')
+    pool.addColorStop(1,'#000000')
+    g.fillStyle=pool
     g.fillRect(u-r,v-r,r*2,r*2)
   }
   const map=new THREE.CanvasTexture(canvas)
@@ -106,9 +136,9 @@ export function bakeStationLight(group, lights, low) {
     mesh.material.aoMapIntensity=.93
   }
   deck.material.lightMap=map
-  deck.material.lightMapIntensity=6
+  deck.material.lightMapIntensity=2
   paving.material.lightMap=map
-  paving.material.lightMapIntensity=3.4
+  paving.material.lightMapIntensity=3.6
 }
 
 // The waiting halls are floored in worn boards, with meltwater and grit walked in.
@@ -120,7 +150,7 @@ function boards(mesh, paint) {
   paint.metalness=0
   paint.roughness=.9
   paint.normalScale.setScalar(1.1)
-  paint.color.setRGB(2.6,3.2,3.8)
+  paint.color.setRGB(2.9,3.55,4.25)
   const uv=mesh.geometry.getAttribute('uv')
   for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*4/SCAN_METRES.timber,uv.getY(i)*4/SCAN_METRES.timber)
   paint.onBeforeCompile=shader=>{
@@ -154,8 +184,10 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
   const paint=mesh.material
   if (name==='paving' || name==='plaster') {
     Object.assign(paint,snow)
-    paint.normalScale.setScalar(name==='paving' ? 1.38 : .86)
+    paint.normalScale.setScalar(name==='paving' ? 1.1 : .86)
     paint.roughness = .93
+    // Snow is the palest thing in the district: undo the soot wash the batches carry.
+    paint.color.setRGB(1.45,1.43,1.38)
   } else if (name==='metal' || name==='deck') {
     const scan=scanMaps('rust')
     paint.normalMap=scan.normalMap
@@ -183,6 +215,6 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     mesh.castShadow=false
   } else if (name==='glow') {
     paint.emissive.set(0xffc084)
-    paint.emissiveIntensity=1.3
+    paint.emissiveIntensity=1.15
   }
 }

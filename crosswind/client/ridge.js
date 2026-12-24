@@ -1,8 +1,11 @@
-import { ACESFilmicToneMapping, Mesh, PointLight } from 'three'
+import { ACESFilmicToneMapping, Mesh } from 'three'
 import { ridgeSun } from './alpine-weather.js'
 import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
 import { dressStation } from './ridge-details.js'
+import { furnishRooms } from './ridge-interior.js'
+import { indoors, lightRooms } from './ridge-light.js'
+import { layTracks, treadSnow } from './ridge-snow.js'
 import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
 import { stackFreight } from './dress-cover.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
@@ -11,51 +14,48 @@ const cargo = []
 
 const snow = 0xf7fbff, pearl = 0xebe7d7, rock = 0x87909a
 const iron = 0x41515f, steel = 0x62798a, trim = 0x4a5d6e, slate = 0x40545f
-const teak = 0xab876e, fir = 0x7d6a62, copper = 0xbf7746
-const orange = 0xf1632a, teal = 0x218298, amber = 0xfbd494
+const teak = 0xab876e, fir = 0x7d6a62
+const orange = 0xb4542c, teal = 0x2a6d80, amber = 0xc9a25e, oxide = 0x8a4632
 const colors = [0xb48c76, 0x628f99, 0xcab28c, 0x9c7b6e]
-const cases = [0xc7622f, 0x647885, 0x9f896a]
+const cases = [0x8a5232, 0x566670, 0x8c7a5e]
 const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 
 // Keep the sun disk, mountain lighting and the directional shadow in agreement.
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.34
+  renderer.toneMappingExposure = 1.3
   key.position.copy(ridgeSun)
-  // Sun just gone: a last pink graze, blue shade, and the station lamps take over.
-  key.color.set(0xffa088)
-  key.intensity = 3.2
+  // The sun is just gone: a low warm graze, a clear blue sky for fill, and the lamps.
+  key.color.set(0xffbe94)
+  key.intensity = 3
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
-  hemi.color.set(0x8098d6)
-  hemi.groundColor.set(0x8c80a0)
-  hemi.intensity = 3.05
-  scene.fog.color.set(0x2c3a5c)
-  scene.fog.near = 18
-  scene.fog.far = 195
+  hemi.color.set(0x8fb1d6)
+  hemi.groundColor.set(0x6c727c)
+  hemi.intensity = 2.5
+  scene.fog.color.set(0x41597a)
+  // Thin mountain air: the station stays crisp, the village and peaks fade to blue.
+  scene.fog.near = 30
+  scene.fog.far = 520
   if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   for (const light of overlay.children) {
     if (light.isDirectionalLight) {
       light.position.copy(ridgeSun)
-      light.color.set(0xffb292)
+      light.color.set(0xffc9a4)
       light.intensity = 1.5
     } else if (light.isHemisphereLight) {
-      light.color.set(0x8aa4dc)
-      light.groundColor.set(0x56607a)
+      light.color.set(0x9ab8da)
+      light.groundColor.set(0x5e6674)
       light.intensity = 1.5
     }
-  }
-  // The compressor hall is roofed: warm lamps that leave its corners to the dark.
-  for (const z of [-1.5, -6, -11.5]) {
-    const lamp = new PointLight(0xffc084, 66, 11, 2)
-    lamp.position.set(20.2, 3.1, z)
-    scene.add(lamp)
   }
 }
 
 export function buildRidge(scene, quality = 'high') {
   const low = quality === 'low'
+  // Patched into the light chunk before anything compiles: see ridge-light.js.
+  lightRooms(low)
   const surfaces = ridgeSurfaces(low)
   const {frame, build} = district(low,surfaces,() => ridgeOcclusion(low))
   const {texture,loc} = ridgeSigns()
@@ -91,11 +91,11 @@ export function buildRidge(scene, quality = 'high') {
     f.quad('timber',color,b[3],b[2],b[1],b[0])
     for (let i=0; i<4; i++) f.quad('timber',color,b[i],b[(i+1)%4],a[(i+1)%4],a[i])
   }
-  function glass(f,u,y,w,h,warm=false,v=.065) {
+  function glass(f,u,y,w,h,warm=false,v=.065,view='') {
     f.face(u,y,v,w+.14,h+.15,iron,'metal')
     const [x,,z]=f.p(u,y,v)
     const style=(warm?0:2)+(Math.round(x*17+z*11+y*9)&1)
-    f.face(u,y,v+.006,w,h,0xffffff,'glazing',loc['room'+style])
+    f.face(u,y,v+.006,w,h,0xffffff,'glazing',loc[view || 'room'+style])
     if (!low) {
       for (const side of [-1,1]) {
         f.solid(u+w*side*.49,y,v+.033,.052,h,.055,trim,'metal')
@@ -105,8 +105,9 @@ export function buildRidge(scene, quality = 'high') {
       f.face(u,y+h*.5+.021,v+.071,w+.06,.016,steel)
     }
     if (warm && h>1 && y<2) {
-      const [x,,z]=f.p(u,0,.43)
-      lights.push({x,z,radius:w*1.12,ceiling:false})
+      // The lit pane throws its own shape out across the snow.
+      const [x,,z]=f.p(u,0,0), [ox,,oz]=f.p(u,0,1)
+      lights.push({x,z,nx:ox-x,nz:oz-z,width:w,window:true})
     }
     f.face(u,y,v+.025,.055,h,trim)
     f.face(u,y+h*.095,v+.026,w,.05,trim)
@@ -125,7 +126,7 @@ export function buildRidge(scene, quality = 'high') {
     f.solid(u,2.617,.112,1.81,.05,.28,snow,'plaster')
     f.solid(u+.473,1.13,.119,.21,.056,.068,amber,'metal')
     f.face(u,.25,.076,1.15,.34,steel,'metal')
-    f.solid(u,2.35,.12,.8,.07,.07,amber,'glow')
+    f.solid(u,2.35,.12,.8,.07,.07,0xffd9a0,'glow')
   }
 
   // The gables have independent timber end panels, a dark fascia, a separate
@@ -207,12 +208,12 @@ export function buildRidge(scene, quality = 'high') {
           }
         }
       }
-      if (nz===1 && x===-21.5) sign(f,'cocoa',0,3.96,5.7,1.54)
-      if (nz===1 && x===-15.5) sign(f,'patrol',0,3.81,4.25,1.41)
-      if (nz===1 && x===13.75) sign(f,'shop',0,3.88,4.65,1.45)
-      if (nx===1 && x===-27.25) sign(f,'contour',0,1.84,2.34,1.29,.206)
-      if (nz===-1 && Math.abs(x+6.65)<.01) sign(f,'survey',0,3.85,4.86,1.42)
-      if (nz===-1 && Math.abs(x-7.075)<.01) sign(f,'depot',0,3.85,5,1.4)
+      if (nz===1 && x===-21.5) sign(f,'cocoa',0,3.96,3,.79)
+      if (nz===1 && x===-15.5) sign(f,'patrol',0,3.81,1.5,.58)
+      if (nz===1 && x===13.75) sign(f,'shop',0,3.88,2.4,.71)
+      if (nx===1 && x===-27.25) sign(f,'contour',0,1.84,.84,1.12,.206)
+      if (nz===-1 && Math.abs(x+6.65)<.01) sign(f,'survey',0,3.85,2,.56)
+      if (nz===-1 && Math.abs(x-7.075)<.01) sign(f,'depot',0,3.85,2,.61)
     })
     gable(b)
   }
@@ -228,11 +229,10 @@ export function buildRidge(scene, quality = 'high') {
       if (boundary) {
         for (let t=-span/2+1.05;t<span/2;t+=4.5) {
           f.solid(t,h*.5,.064,.15,h,.13,slate,'metal')
-          f.face(t,h*.66,.131,.116,.29,orange)
+          f.face(t,h*.66,.131,.116,.29,oxide)
         }
       } else if (b.tone===1) {
-        f.face(0,h*.575,.034,span-.12,.131,orange)
-        f.face(0,h*.41,.035,span-.12,.038,pearl)
+        f.face(0,h*.575,.034,span-.12,.131,oxide)
       }
     })
   }
@@ -264,7 +264,7 @@ export function buildRidge(scene, quality = 'high') {
         }
       }
       if (tone===2) {
-        diagonal(f,-span*.42,.17,span*.42,h-.17,.029,.092,copper)
+        diagonal(f,-span*.42,.17,span*.42,h-.17,.029,.092,0x8a6848)
       } else {
         const ribs=Math.max(2,Math.floor((span-.34)/.32))
         for (let i=0;i<ribs;i++) {
@@ -304,23 +304,31 @@ export function buildRidge(scene, quality = 'high') {
     if (!isHall) world.solid(x,h+.045,z,w+.06,.084,d+.06,snow,'plaster')
     faces(b,(f,span)=>{
       if (span<.95 || !exposed(f,0)) return
+      const [px,,pz]=f.p(0,1,.3)
+      const inside=isHall && indoors(px,1,pz)
       for (const s of [-1,1]) {
-        f.solid(s*(span/2-.096),h*.5,.058,.15,h,.121,trim,'metal')
-        if (!low) f.face(s*(span/2-.096),.7,.125,.11,.5,orange)
+        f.solid(s*(span/2-.096),h*.5,.058,.15,h,.121,inside?0x6d5442:trim,inside?'timber':'metal')
       }
       if (isHall) {
-        f.face(0,.967,.04,span-.22,1.08,0x49636d,'metal')
-        f.solid(0,1.57,.055,span-.18,.095,.098,trim,'metal')
+        if (inside) {
+          // Green dado, a chair rail, limewash to the ceiling: a dark coat stands out against it.
+          f.face(0,.62,.04,span-.02,1.24,0x6d9a84,'timber')
+          f.face(0,(1.24+h)/2,.038,span-.02,h-1.24,0xfff8e8,'timber')
+          f.solid(0,1.27,.055,span-.05,.085,.09,0x8a6c52,'timber')
+        } else {
+          f.face(0,.967,.04,span-.22,1.08,0x49636d,'metal')
+          f.solid(0,1.57,.055,span-.18,.095,.098,trim,'metal')
+        }
         if (span>1.95) {
           const n=Math.ceil((span-.6)/2.3)
           for (let i=0;i<n;++i) {
             const u=(i-(n-1)/2)*(span-.6)/n
-            glass(f,u,3.04,(span-.6)/n-.14,1.35,(i+Math.round(x+z))%3===0)
+            glass(f,u,3.04,(span-.6)/n-.14,1.35,(i+Math.round(x+z))%3===0,.065,inside?'dusk':'')
           }
         }
       } else if (span>1.24) {
         f.face(0,h-.51,.02,span-.31,.195,pearl)
-        f.face(0,h-.73,.021,span-.31,.077,orange)
+        f.face(0,h-.73,.021,span-.31,.077,oxide)
         if (!low) {
           for (let u=-span*.5+.3;u<span*.5-.15;u+=.34) f.face(u,.69,.013,.05,.51,iron)
         }
@@ -347,19 +355,9 @@ export function buildRidge(scene, quality = 'high') {
           const n=Math.round(w/1.4)
           for (let i=0;i<n;++i) {
             const u=(i-n/2)*w/n
-            diagonal(floor,u,y-(i%2?.43:.1),u+w/n,y-(i%2?.1:.43),v,.079,copper)
+            diagonal(floor,u,y-(i%2?.43:.1),u+w/n,y-(i%2?.1:.43),v,.079,0x6b5240)
           }
         }
-      }
-      if (j===count) continue
-      const vMid=v+(d-.35)/(count*2)
-      for (const u of hall ? [-w*.29,0,w*.29] : [0]) {
-        // An enamel pendant: stem, shade and one warm bulb.
-        floor.solid(u,y-.17,vMid,.035,.34,.035,iron,'metal')
-        floor.solid(u,y-.35,vMid,.26,.07,.26,slate,'metal')
-        floor.solid(u,y-.4,vMid,.52,.045,.52,slate,'metal')
-        floor.solid(u,y-.45,vMid,.15,.07,.15,amber,'glow')
-        lights.push({x:x+u,z:z+vMid,radius:y*.86,ceiling:true})
       }
     }
     floor.top(0,.012,0,w-.02,d-.02,hall?0x9a8a74:0x8e8272,'deck')
@@ -388,49 +386,49 @@ export function buildRidge(scene, quality = 'high') {
     south.solid(0,9.96,-1.42,4.36,.21,4.32,iron,'metal')
     south.solid(0,10.15,-1.42,4.39,.175,4.38,snow,'plaster')
     south.solid(0,10.67,-1.42,.104,1.12,.104,iron,'metal')
-    south.solid(0,11.27,-1.42,.16,.18,.16,orange,'glow')
+    south.solid(0,11.27,-1.42,.16,.18,.16,amber,'metal')
     for (const side of [-1,1]) {
       const f=side===1 ? frame(0,8.06) : frame(0,4.1,0,-1)
       f.face(0,8.33,.04,2.73,2.73,0xffffff,'graphics',loc.clock)
       for (const j of [-1,1]) f.solid(j*1.73,7.44,.04,.13,4.98,.155,iron,'metal')
-      if (side===1) sign(f,'horizon',0,5.75,3.48,1.41,.185)
+      if (side===1) sign(f,'horizon',0,5.75,2.9,.81,.185)
     }
     for (const [u,v] of [[-4.38,7.56],[4.62,7.56]]) {
       const f=frame(u,v)
-      sign(f,u<0?'AL':'BR',0,3.74,2.1,.91,.13)
-      for (const o of [-.74,.74]) f.solid(o,4.25,.057,.065,.39,.064,iron,'metal')
+      sign(f,u<0?'AL':'BR',0,3.74,1.25,.54,.13)
+      for (const o of [-.45,.45]) f.solid(o,4.2,.057,.04,.42,.04,iron,'metal')
     }
     const office=frame(0,-4.56,0,-1)
-    sign(office,'hall',0,5.42,4.2,1.49,.21)
-    for (const offset of [-5.35,4.96]) sign(office,offset<0?'BL':'AR',offset,3.76,2.1,.91,.14)
+    sign(office,'hall',0,5.42,2.2,.65,.21)
+    for (const offset of [-5.35,4.96]) sign(office,offset<0?'BL':'AR',offset,3.76,1.25,.54,.14)
     // An elevated return pipe and painted tie-down straps run below the roof.
     for (const u of [-6.45,6.45]) {
       south.solid(u,3.926,-6,.22,.16,11.8,teak,'metal')
       for (let j=0;j<5;j++) south.solid(u,3.965,-1-j*2.43,.315,.32,.1,slate,'metal')
     }
     const heart=frame(.95,11.3)
-    sign(heart,'arrival',0,1.28,3.21,1.18,.19)
-    sign(frame(1.1,-24,0,-1),'survey',0,1.38,3.95,1.31,.19)
-    sign(frame(-17.03,-16),'A',-1.5,2.1,3.1,1.51,.222)
-    sign(frame(-27.5,-18.93,-1,0),'A',0,1.76,3.46,1.59,.205)
-    sign(frame(22,-17.45),'B',-1.05,2.54,4.61,2.09,.214)
-    sign(frame(29.2,-11.4,-1,0),'contour',0,2.62,3.35,1.58,.22)
-    sign(frame(14.8,-4.75,1,0),'hazard',0,2.52,2.24,1.19,.219)
+    sign(heart,'arrival',0,1.28,1.9,.63,.19)
+    sign(frame(1.1,-24,0,-1),'survey',0,1.38,2,.56,.19)
+    sign(frame(-17.03,-16),'A',-1.5,2.1,1.6,.7,.222)
+    sign(frame(-27.5,-18.93,-1,0),'A',0,1.76,1.6,.7,.205)
+    sign(frame(22,-17.45),'B',-1.05,2.3,1.6,.7,.214)
+    sign(frame(29.2,-11.4,-1,0),'contour',0,1.9,.9,1.2,.22)
+    sign(frame(14.8,-4.75,1,0),'hazard',0,2.2,1.1,.69,.219)
     // Door signs hang across each broad entrance, above the maximum jump.
-    const exits=['shop','hall','depot','contour']
+    const exits=['shop','hall','depot','arrival']
     const galleries=[[20.7,.31,0,1],[14,-10.5,-1,0],[25.65,-18.26,0,-1],[30,-4.1,1,0]]
     for (const [i,[x,z,nx,nz]] of galleries.entries()) {
       const f=frame(x,z,nx,nz)
-      sign(f,'B',0,3.91,2.89,1.23,.12)
+      sign(f,'B',0,3.91,1.6,.7,.12)
       // The inward face names the place reached through each exit.
       const inside=frame(x,z,-nx,-nz)
-      inside.face(0,3.91,-.037,2.89,1.23,0xffffff,'graphics',loc[exits[i]])
-      for (const s of [-1,1]) f.solid(s*.94,4.68,.07,.065,.45,.07,slate,'metal')
+      inside.face(0,3.91,-.037,2.2,.7,0xffffff,'graphics',loc[exits[i]])
+      for (const s of [-1,1]) f.solid(s*.6,4.56,.07,.035,.62,.035,slate,'metal')
     }
-    sign(frame(-24.25,6.51),'AL',-.02,2.52,2.31,1.02,.215)
-    sign(frame(-12.5,2,1,0),'AR',0,2.12,2.5,1.12,.224)
-    sign(frame(21.375,4.81),'BR',0,1.38,2.53,1.17,.184)
-    sign(frame(12,10,-1,0),'BL',0,2.14,2.36,1.1,.224)
+    sign(frame(-24.25,6.51),'AL',-.02,2.2,1.25,.54,.215)
+    sign(frame(-12.5,2,1,0),'AR',0,2.12,1.25,.54,.224)
+    sign(frame(21.375,4.81),'BR',0,1.38,1.25,.54,.184)
+    sign(frame(12,10,-1,0),'BL',0,2.14,1.25,.54,.224)
   }
 
   function signal(site) {
@@ -443,13 +441,10 @@ export function buildRidge(scene, quality = 'high') {
     }
     for (let i=0;i<96;++i) {
       const a=i*Math.PI/48, b=(i+1)*Math.PI/48
-      if (i%8<7) sector(site.r-.27,site.r,a,b,col)
-      if (i%4===0) sector(site.r-.49,site.r-.33,a,a+.041,iron)
-      sector(1.48,1.57,a,b,pearl)
-      sector(1.58,1.88,a,b,col)
+      // Brushed on in dashes and scuffed through wherever people have walked.
+      if (i%8<6 && rand()>.18) sector(site.r-.2,site.r-rand()*.07,a+rand()*.012,b,col)
     }
-    f.top(0,.039,0,2.98,1.91,col,'graphics',loc['mark'+site.id])
-    for (const side of [-1,1]) f.top(0,.037,side*2.62,2.14,.22,0xffffff,'graphics',loc.hatch)
+    f.top(0,.039,0,2.1,2.1,col,'graphics',loc['mark'+site.id])
   }
 
   world.top(0,0,0,73.5,73.5,0xf0f6fd,'paving')
@@ -469,7 +464,8 @@ export function buildRidge(scene, quality = 'high') {
   }
   stationClock()
   stackFreight(scene, cargo.splice(0), low)
-  dressStation(frame, loc, low)
+  dressStation(frame, loc, low, lights)
+  furnishRooms(scene, frame, loc, low)
   for (const site of sites) signal(site)
   const group=build(texture)
   group.name='Frostline / alpine weather station'
@@ -490,6 +486,8 @@ export function buildRidge(scene, quality = 'high') {
     }
   }
   bakeStationLight(group,lights,low)
+  treadSnow(group.getObjectByName('Frostline / paving'), low)
+  layTracks(scene, group.getObjectByName('Frostline / paving'), low)
   scene.add(group)
   return group
 }

@@ -139,13 +139,15 @@ export function createCheck({ profile = null } = {}) {
   }
 
   /** The hold of the find and fists steps. Returns 0..1. */
-  function holding(hands, t, slow) {
+  function holding(hands, t, slow, fps) {
     const good = SIDES.filter(s => hands[s]?.good)
+    // two missed frames, however slow the camera
+    const gap = Math.max(GAP, 2500 / (fps || 30))
     if (good.length) {
-      if (oneSince < 0 || t - oneSeen > GAP) oneSince = t
+      if (oneSince < 0 || t - oneSeen > gap) oneSince = t
       oneSeen = t
     }
-    if (hold && t - holdSeen > GAP) {
+    if (hold && t - holdSeen > gap) {
       hold = null
       if (step === 'find') palms = []
     }
@@ -246,7 +248,7 @@ export function createCheck({ profile = null } = {}) {
       }
       if (input.burst) advance(t)
       else if (openedAt >= 0 && t - openedAt >= LATE_THROW) slowThrow = true
-    } else progress = holding(hands, t, slowed)
+    } else progress = holding(hands, t, slowed, fps)
     if (step === 'ready') return done()
     // the next step starts clean, on the next frame
     const moved = step !== stepBefore

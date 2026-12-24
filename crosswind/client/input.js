@@ -93,6 +93,12 @@ export function createInput(canvas, ui, { pause, resume, spectate, pulse, begin,
       if (ui.buyOpen) { release(); pulse() }
       return
     }
+    // With the stores open the quick kit still buys: it is what the prompt just offered.
+    if (e.code === 'KeyQ' && ui.buyOpen) {
+      e.preventDefault()
+      kit()
+      return
+    }
     if (!active()) return
     e.preventDefault()
     down.add(e.code)

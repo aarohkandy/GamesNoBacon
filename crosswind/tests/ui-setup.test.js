@@ -31,5 +31,5 @@ test('solo and offline states remain independent of the guest wait', () => {
 test('Strike Night names the player\'s side the strikers from either spawn', () => {
   assert.equal(sideName('b', 'b', '2'), 'Strikers')
   assert.equal(sideName('a', 'b', '2'), 'Company')
-  assert.equal(sideName('b', 'b'), 'Tide')
+  assert.equal(sideName('b', 'b'), 'Company')
 })

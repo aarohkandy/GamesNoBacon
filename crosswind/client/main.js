@@ -3,7 +3,7 @@ import { GEAR } from '../shared/gear.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
 import { predictMotion } from './prediction.js'
-import { createUI, sideName, objectiveMarks, DOWNED } from './ui.js'
+import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.js'
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
@@ -253,8 +253,24 @@ function passesNear(p, e) {
   return u > 0 && u < 1 && Math.hypot(x - u * dx, y - u * dy, z - u * dz) < 1.3
 }
 
+// The round as it will be told afterwards: who raised the wire, who cut it, how I went.
+let story = { round: 0 }
+function remember(e) {
+  if (story.round !== game.round) story = { round: game.round }
+  const who = id => id === myId ? 'You' : game.players.find(p => p.id === id)?.name
+  if (e.type === 'link') story.set = `${who(e.id) ?? 'The strikers'} set the wire at Site ${e.site}`
+  else if (e.type === 'unlink') story.end = `${who(e.id) ?? 'The Company'} cut it at Site ${e.site}`
+  else if (e.type === 'death') {
+    const victim = game.players.find(p => p.id === e.id), killer = who(e.by)
+    if (e.id === myId) story.me = `${killer ? killer + ' shot you' : 'You were shot'} at ${locationName(player)}`
+    else if (victim?.x != null) story.last = `${victim.name} fell${killer ? ' to ' + (killer === 'You' ? 'you' : killer) : ''} at ${locationName(victim)}`
+  } else if (e.type === 'result' && e.winner === 'a' && story.set && !story.end) story.end = 'The wire got through'
+  ui.recap([story.set, story.me ?? (story.set ? null : story.last), story.end].filter(Boolean))
+}
+
 function cue(e, view) {
   const local = e.id === view.id
+  if (['link', 'unlink', 'death', 'result'].includes(e.type)) remember(e)
   if (e.type === 'shot' || e.type === 'distantShot' || e.type === 'distantStep') {
     const distant = e.type !== 'shot'
     const sound = distant
@@ -268,8 +284,8 @@ function cue(e, view) {
     if (!distant) renderer.shot(e, local)
     audio.play('fire', { gun: e.gun, ...sound })
     if (e.hit === myId) {
-      hitfx.hurt(distant ? e.bearing : bearingTo(view, e), view.yaw)
       const blow = game.events.find(h => h.type === 'hit' && h.id === myId && h.by === e.id)
+      hitfx.hurt(distant ? e.bearing : bearingTo(view, e), view.yaw, blow?.strength)
       const taken = { head: e.head, pan: sound.pan, strength: blow?.strength }
       audio.play(e.kill ? 'eliminated' : 'hurt', taken)
     } else if (e.id === myId && e.hit) {
@@ -292,6 +308,7 @@ function cue(e, view) {
       fell(e.id, view)
     }
   } else if (e.type === 'planting' || e.type === 'cutting') {
+    ui.wireWork(e.type, e.left, e.site)
     if (e.id !== myId) audio.play(e.type, spatial(view, e))
     else audio.play(e.type)
   } else if (e.type === 'say') {
@@ -341,6 +358,7 @@ function snapshot(state) {
     strides.clear()
     predicted = null
     hitfx.clear()
+    ui.recap([])
     audio.duck(false)
     death = null
   }
@@ -416,7 +434,11 @@ function frame(now) {
   const sample = input.sample()
   if (now - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
-  renderer.draw(state, view, dt, look)
+  const tap = renderer.draw(state, view, dt, look)
+  if (tap) {
+    const key = { at: [tap.x, tap.y, tap.z], urgent: tap.urgent, wall: visible(view.x, view.z, tap.x, tap.z) ? 0 : 1, ...spatial(view, tap) }
+    audio.play('wireKey', key)
+  }
   hitfx.update(view.yaw)
   dying(now)
   if (marked !== game) {

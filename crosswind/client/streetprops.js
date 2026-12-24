@@ -3,6 +3,7 @@ import { boxes, rooms, sites } from '../shared/storm.js'
 import { masonryBatch } from './city-mesh.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
 import { buildCover } from './dress-cover.js'
+import { hurricaneLantern } from './dress-barricade.js'
 import { block, crateLanterns, lampward } from './debris.js'
 
 const tau = 2*Math.PI
@@ -291,15 +292,11 @@ export function buildStreetProps(scene,quality='medium') {
       case 'edge': parapet(b,frame,low); break
     }
   }
-  for (const [x,y,z] of crateLanterns) {
-    const f=frame(x,z), out=-Math.sign(z)
-    f.beam([0,y+.3,out*.36],[0,y+.3,0],.016,0x8a8f92,iron,5)
-    f.beam([0,y+.3,0],[0,y+.19,0],.008,0x8a8f92,iron,4)
-    block(f,'light',0xffc084,[0,y,0],[.11,.17,.11],[.6])
-    block(f,iron,0x5a5f62,[0,y+.12,0],[.19,.05,.19],[.6])
-    block(f,iron,0x5a5f62,[0,y-.11,0],[.17,.045,.17],[.6])
-    for (const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]) f.beam([i*.068,y-.1,j*.068],[i*.068,y+.11,j*.068],.007,0x70767a,iron,4)
-  }
+  const flames=crateLanterns.map(([x,y,z])=>{
+    const lantern=hurricaneLantern(x,y,z)
+    scene.add(lantern.group)
+    return lantern.flame
+  })
   gutters(frame,random,low)
   buildCover(scene,floorAt,low)
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
@@ -326,5 +323,7 @@ export function buildStreetProps(scene,quality='medium') {
   scene.add(group)
   return time => {
     light.color.setScalar(1.9+.5*Math.sin(time*3.3))
+    // The wick burns amber, never white, however the gas flickers.
+    for (const flame of flames) flame.color.set(0xffa648).multiplyScalar(1.45+.14*Math.sin(time*11)+.08*Math.sin(time*27))
   }
 }

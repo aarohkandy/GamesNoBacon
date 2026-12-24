@@ -55,6 +55,7 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       canvas.getContext = () => new Proxy({
         canvas,
         createRadialGradient: () => ({ addColorStop() {} }),
+        createLinearGradient: () => ({ addColorStop() {} }),
         getImageData: () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) })
       }, { get: (target, key) => target[key] ?? (() => {}) })
       return canvas
@@ -82,10 +83,18 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       assert.equal(glass.material.uniforms.sheet.value,group.getObjectByName('Frostline / graphics').material.map)
       const paneUV = glass.geometry.getAttribute('uv')
       const rooms = new Set()
+      let outlook=0
       for (let i=0;i<paneUV.count;i++) {
-        assert.ok(paneUV.getY(i)>0 && paneUV.getY(i)<.125)
+        if (paneUV.getY(i)>.125) {
+          // Panes seen from indoors show the dusk outside: one tile, above the rooms.
+          assert.ok(paneUV.getY(i)<.25 && paneUV.getX(i)<.25)
+          outlook++
+          continue
+        }
+        assert.ok(paneUV.getY(i)>0)
         rooms.add(Math.floor(paneUV.getX(i)*4))
       }
+      assert.ok(outlook>0,'No window looks out from the booking hall')
       assert.equal(rooms.size,4)
       const snow = group.getObjectByName('Frostline / paving')
       assert.equal(snow.geometry.getAttribute('uv1').count, snow.geometry.getAttribute('uv').count)

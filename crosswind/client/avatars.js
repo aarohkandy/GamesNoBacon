@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Players are the shared cast (kit/people): strikers against company men. The kit acts
 // (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
@@ -64,35 +63,6 @@ function projectShadow(geometry, id, x, z, rx, rz, yaw, alpha) {
     position.setXYZ(center + i + 1, x + c * dx + s * dz, 0, z + c * dz - s * dx);
   }
 }
-// Another player's gun is two or three draws; its shadow and reflection need one.
-const gunShapes = new Map()
-function standIn(tagger, name) {
-  const meshes = [];
-  tagger.updateMatrixWorld(true);
-  tagger.traverse(node => { if (node instanceof THREE.Mesh) meshes.push(node); });
-  if (!meshes.length) return null;
-  if (!gunShapes.has(name)) {
-    const inverse = tagger.matrixWorld.clone().invert();
-    gunShapes.set(name, mergeGeometries(meshes.map(mesh => {
-      const part = new THREE.BufferGeometry();
-      for (const key of ['position', 'normal', 'uv', 'color']) if (mesh.geometry.hasAttribute(key)) part.setAttribute(key, mesh.geometry.getAttribute(key));
-      part.setIndex(mesh.geometry.index);
-      return part.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld));
-    })));
-  }
-  const shape = gunShapes.get(name);
-  if (!shape) return null;
-  const proxy = new THREE.Mesh(shape, meshes[0].material);
-  proxy.name = 'Tagger stand-in';
-  proxy.castShadow = true;
-  for (const mesh of meshes) {
-    mesh.castShadow = false;
-    mesh.layers.set(layers.near);
-  }
-  tagger.add(proxy);
-  return proxy;
-}
-
 const clamp = THREE.MathUtils.clamp;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -101,10 +71,16 @@ const gaits = {
   f: { walk: [1.22, 1.2], walk_fast: [1.54, 1.033], run: [2.93, 0.767] },
   m: { walk: [1.01, 1.2], walk_fast: [1.5, 1.067], run: [3.07, 0.733] },
 };
-// Where the period guns are held, in their own space (muzzle -z, see weapon-guns.js).
+// Where each period gun is held, in its own space (muzzle -z): the palm on the grip, the
+// palm under the fore-end, and where the magazine and bolt are worked (public/fp/guns-world.glb).
+const hold = (grip, fore, mag, bolt) => ({ type: 'rifle', grip, fore, mag, bolt, forward: [0, 0, -1] });
 const holds = {
-  rifle: { type: 'rifle', grip: [0, -0.05, 0.12], fore: [0, -0.035, -0.16], mag: [0, -0.09, -0.02], bolt: [0.03, 0.04, 0.05], forward: [0, 0, -1] },
-  pistol: { type: 'pistol', grip: [0, -0.05, 0.12], forward: [0, 0, -1] },
+  pulse: { type: 'pistol', grip: [0, -0.055, 0.085], forward: [0, 0, -1] },
+  gust: hold([0, -0.07, 0.108], [0, -0.075, -0.15], [0, -0.1, -0.025], [0.02, 0.065, 0.05]),
+  vector: hold([0, -0.06, 0.112], [0, -0.03, -0.2], [0, -0.085, -0.035], [0.028, 0.02, -0.02]),
+  prism: hold([0, -0.055, 0.12], [0, -0.028, -0.23], [0, -0.09, -0.02], [0.04, 0, 0.05]),
+  // The coach gun breaks open: both "magazine" and "bolt" are at the breech.
+  coach: hold([0, -0.05, 0.12], [0, -0.02, -0.19], [0, 0.01, 0.01], [0.02, 0.03, 0.02]),
 };
 
 const bandGeometry = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
@@ -259,7 +235,6 @@ export function createAthlete(team, createTagger) {
   loadHumans();
 
   const rack = new Map();
-  const proxies = [];
   const flashes = new Map();
   // Aimed at, never drawn: where the server says this player is looking.
   const sight = new THREE.Object3D(), hand = new THREE.Object3D(), other = new THREE.Object3D();
@@ -354,8 +329,6 @@ export function createAthlete(team, createTagger) {
       if (current) current.visible = false;
       if (!rack.has(gun)) {
         const tagger = createTagger(gun, true);
-        const proxy = standIn(tagger, gun);
-        if (proxy) proxies.push(proxy);
         const flash = createFlash(gun);
         tagger.add(flash);
         flashes.set(gun, flash);
@@ -375,11 +348,7 @@ export function createAthlete(team, createTagger) {
     }
     // No range given (loading screen, tests): leave everything in view.
     if (state.range != null) range = state.range;
-    for (const proxy of proxies) {
-      // A gun past 10 m is not missed in a puddle.
-      proxy.layers.set(layers.shadow);
-      if (range <= 10) proxy.layers.enable(layers.mirror);
-    }
+    current?.userData.range?.(range, farRange);
     shadow.visible = state.grounded !== false;
     if (!body) return;
     const { near } = body;
@@ -410,7 +379,7 @@ export function createAthlete(team, createTagger) {
     }
     const wanted = current && alive && !(deploy > 0.5) ? gun : null;
     if (wanted !== held) {
-      if (wanted) near.hold(socket, 'right', gun === 'pulse' ? holds.pistol : holds.rifle);
+      if (wanted) near.hold(socket, 'right', holds[gun]);
       else near.hold(null, 'right');
       held = wanted;
       reloading = false;

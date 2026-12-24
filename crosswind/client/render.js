@@ -164,7 +164,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
   const caps = createCapSpin(squad), dropped = createDeathProps(squad)
   district?.rim?.(dropped.group)
-  let capRound
+  district?.rim?.(effects.wire)
+  let capRound, tap = null
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
@@ -400,7 +401,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     } else {
       aimCamera(view, dt, look, game.time - view.lastShot)
       drawPlayers(game, view, dt)
-      effects.update(game, view, dt)
+      tap = effects.update(game, view, dt)
       if (game.round !== capRound) caps.clear()
       capRound = game.round
       caps.update(dt)
@@ -436,7 +437,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       renderer.clearDepth()
       renderer.render(overlay, hands)
     }
-
+    return game ? tap : null
   }
   function shot(e, local) {
     effects.shot(e, local)
@@ -446,7 +447,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   }
   // from: where the attacker stands, as an angle to the left of where I look.
   function hurt(from, strength) {
-    Object.assign(blow, { t: 0, from, size: .035 + .018 * Math.min(1, strength * 2) })
+    // Two degrees for a scratch, four and a half for a round that nearly finishes you.
+    Object.assign(blow, { t: 0, from, size: .03 + .08 * Math.min(.6, strength) })
   }
   // Which way the last round pushed each player: the people flinch, stagger and fall along it.
   function shove(id, dx, dz) {

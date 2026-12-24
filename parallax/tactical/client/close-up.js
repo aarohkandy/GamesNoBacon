@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { loadBodies } from './crew-body.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
-const { clamp, lerp, smoothstep } = THREE.MathUtils
+const { clamp, smoothstep } = THREE.MathUtils
 const ease = (t, a = 0, b = 1) => smoothstep(clamp((t - a) / (b - a), 0, 1), 0, 1)
 
 // Where their hands meet, and the line from Iri to her mum: nearly across the view, mum a little nearer to us.
@@ -63,7 +63,8 @@ function puffTexture() {
   return map
 }
 
-/** @param {THREE.Group} deck @param {(x: number, z: number, face: number) => void} [seat] put something under a sitter */
+/** `seat` puts something under a sitter.
+ * @param {any} kit @param {THREE.Group} deck @param {{osei?: boolean, seat?: (x: number, z: number, face: number, top: number) => void}} [options] */
 export function createReunion(kit, deck, { osei = false, seat = undefined } = {}) {
   const people = []
   function person(who, lod, at, face) {

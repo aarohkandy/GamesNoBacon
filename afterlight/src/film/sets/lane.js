@@ -8,7 +8,7 @@ import { addFronts } from './street.js';
 import { sign, mist } from './quay.js';
 import { makePaper } from './paper.js';
 
-const { box, cyl, tube, rod, rng } = L;
+const { box, cyl, tube, rng } = L;
 const PI = Math.PI;
 const HALF = 2.3, END = -11;
 

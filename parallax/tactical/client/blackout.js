@@ -6,7 +6,9 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
-import { lamps, lampLit, lampState } from './blackout-light.js'
+import { lamps, lampLit, lampState, lampColor } from './blackout-light.js'
+import { MOODS } from './blackout-moods.js'
+import { ridgePlaces } from './blackout-places.js'
 import { textured } from './blackout-textures.js'
 import { interiorMaterial, roomPane } from './blackout-interiors.js'
 import { lampRain, driftingSteam } from './blackout-rain.js'
@@ -28,11 +30,11 @@ function chamfer(w, h, d, r) {
 }
 
 function materials() {
-  const solid = (name, scale, options) => {
+  const solid = (name, scale, options, light) => {
     const { map, normalMap, roughnessMap } = textured(name)
     const material = new T.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughnessMap, roughness: 1, metalness: 0, ...options })
     material.userData.tile = scale
-    return lampLit(material)
+    return lampLit(material, light)
   }
   const flat = (options, extra) => lampLit(new T.MeshStandardMaterial({ vertexColors: true, ...options }), { grime: false, ...extra })
   return {
@@ -48,7 +50,7 @@ function materials() {
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
     room: interiorMaterial(),
-    tarp: matte(rimmed(solid('hessian', .7, { normalScale: new T.Vector2(.4, .4), side: T.DoubleSide }))),
+    tarp: matte(rimmed(solid('hessian', .7, { normalScale: new T.Vector2(.4, .4), side: T.DoubleSide }, { cloth: true }))),
     cover: matte(rimmed(solid('concrete', 1.3, { normalScale: new T.Vector2(.5, .5) }))),
   }
 }
@@ -707,6 +709,15 @@ export function buildBlackout(group, quality = 'medium') {
   bridge(-18.4, -15.6, 24, 32)
   bridge(-16.6, -14.4, 9, 17.5)
 
+  // Lit things that are not lamps: a second colour for when the place's own lamp is lit.
+  const glows = []
+  const lampVerts = () => (batches.get('lamp') || []).reduce((n, g) => n + g.attributes.position.count, 0)
+  function glow(geometry, place, asleep, lit) {
+    const start = lampVerts()
+    add('lamp', geometry, 0xffffff, false)
+    glows.push({ start, end: lampVerts(), place, asleep, lit })
+  }
+
   // Sodium bulkhead lamps: a bracket, a cast hood and a caged bowl you can see.
   const bulbs = []
   for (const l of lamps) {
@@ -727,6 +738,10 @@ export function buildBlackout(group, quality = 'medium') {
       box('concrete', x+.34, .09, z, .46, .18, .46, 0x6a665e, .04)
     }
   }
+
+  const bulbVerts = lampVerts()
+  // What you know each place by.
+  ridgePlaces({ add, box, rod, glow, washing })
 
   // Sagging service cables strung between roofs.
   /** @type {[number[], number[], number][]} */
@@ -764,13 +779,15 @@ export function buildBlackout(group, quality = 'medium') {
   // No painted halos: a lamp shows by its pool, its wall and the rain falling through it.
   const rain = lampRain(low ? 60 : 130)
   group.add(rain.mesh)
-  // Steam off the vendor's pot and a street drain, and mist creeping along two quays.
-  const steam = driftingSteam([
+  // Steam off the vendor's pot and a street drain, mist creeping along two quays, and each place's own air.
+  const airs = Object.values(MOODS).filter(m => m.map === 'ridge').flatMap(m => m.steam.map(([x, y, z, rise, spread, size, alpha, warm]) =>
+    ({ at: [x, y, z], rise, spread, size, alpha, warm })))
+  const steam = driftingSteam([...airs,
     { at: [-23.6, 1.3, 22.35], rise: 1.5, spread: .35, size: .55, alpha: .2, warm: 1 },
     { at: [3.6, .05, 17.2], rise: 2.3, spread: .7, size: 1.3, alpha: .14, warm: .4 },
     { at: [-20, .25, 27], rise: .35, spread: 4.5, size: 2.6, alpha: .09, warm: 0 },
     { at: [31.8, .2, 9], rise: .4, spread: 2.2, size: 2, alpha: .09, warm: .3 }
-  ], low ? 10 : 18)
+  ], low ? 9 : 14)
   group.add(steam.mesh)
 
   // Dynamic lights follow the four lamps nearest the eye (avatars, wet glints).
@@ -779,15 +796,37 @@ export function buildBlackout(group, quality = 'medium') {
   const real = lamps.filter(l => l.fixture)
   // Unlit lamps lose their bulb and haze. Merged meshes, so rewrite their ranges.
   const bulbColor = /** @type {T.Mesh} */ (root.getObjectByName('Rain District / lamp')).geometry.attributes.color
-  const glowing = new T.Color(0xffc48a).multiplyScalar(3.2)
   let version = -1
   function relight() {
     version = lampState.version
-    const each = bulbColor.count/bulbs.length
+    const each = bulbVerts/bulbs.length
     bulbs.forEach((l, i) => {
-      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, l.lit ? glowing.r : .004, l.lit ? glowing.g : .002, l.lit ? glowing.b : .001)
+      const c = lampColor(l)
+      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, l.lit ? c.r*3 : .004, l.lit ? c.g*3 : .002, l.lit ? c.b*3 : .001)
     })
+    for (const g of glows) {
+      const [r, gr, b] = lampState.woken && lampState.place === g.place ? g.lit : g.asleep
+      for (let k = g.start; k < g.end; k++) bulbColor.setXYZ(k, r, gr, b)
+    }
     bulbColor.needsUpdate = true
+  }
+  // The place's own air: sky, fog, and a low edge light from the side the night crew comes from.
+  function air() {
+    const mood = MOODS[lampState.place]
+    if (mood?.map !== 'ridge' || !dark) return
+    const tint = lampState.woken ? mood.litFog : mood.fog
+    dark.background?.set(tint)
+    if (dark.fog) {
+      dark.fog.color.set(tint)
+      dark.fog.density = mood.density * (lampState.woken ? .8 : 1)
+    }
+    const rim = dark.children.find(l => l.isDirectionalLight && !l.castShadow)
+    const place = PLACES.find(p => p.id === lampState.place)
+    if (!rim || !place) return
+    const { at, look } = place.stops[0], far = Math.hypot(look.x-at.x, look.z-at.z)
+    rim.position.set((look.x-at.x)/far*30, 9, (look.z-at.z)/far*30)
+    rim.color.set(mood.rim)
+    rim.intensity = .34
   }
   // Grid down: almost no sky. night.js set the scene for a moonlit city; take it to black.
   function darken() {
@@ -802,23 +841,28 @@ export function buildBlackout(group, quality = 'medium') {
     scene.background?.set(0x04060a)
     scene.fog?.color.set(0x05080d)
     if (scene.fog) scene.fog.density = .019
-    return true
+    return scene
   }
-  let dark = false
+  let dark = null
   return (time, camera) => {
-    if (!dark) dark = darken()
-    if (version !== lampState.version) relight()
+    if (!dark) dark = darken() || null
+    if (version !== lampState.version) { relight(); air() }
     const eye = camera?.position
     if (eye) {
-      const sorted = real.filter(l => l.lit).map(l => ({ l, d2: (l.x-eye.x)**2 + (l.z-eye.z)**2 })).sort((a, b) => a.d2-b.d2)
-      const edge = sorted[pool.length]?.d2 ?? 1e4
+      // The place's key lamp always keeps one real light; the rest go to the lamps nearest the eye.
+      const key = lamps.find(l => l.key && l.lit)
+      const sorted = real.filter(l => l.lit && l !== key).map(l => ({ l, d2: (l.x-eye.x)**2 + (l.z-eye.z)**2 })).sort((a, b) => a.d2-b.d2)
+      const edge = sorted[pool.length - (key ? 1 : 0)]?.d2 ?? 1e4
+      if (key) sorted.unshift({ l: key, d2: 0 })
       pool.forEach((light, i) => {
         rain.lamp(i, sorted[i]?.l)
         if (!sorted[i]) return void (light.intensity = 0)
         const { l, d2 } = sorted[i]
         light.position.set(l.x, l.y-.15, l.z)
+        light.color.copy(lampColor(l))
+        light.distance = l === key ? l.range : 9
         // Fade to nothing where the next lamp would take over, so none pops.
-        light.intensity = 10 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
+        light.intensity = l === key ? 10 * l.power * (lampState.woken ? 1.3 : 1) : 10 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
       })
     }
     rain.time(time)

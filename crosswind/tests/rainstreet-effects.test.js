@@ -5,7 +5,7 @@ import { activateMap, mapId } from '../shared/arena.js'
 import { createEffects } from '../client/effects.js'
 import { streetHeight } from '../client/rainstreet-height.js'
 
-test('ground tags and uplink instruments honor raised thresholds only in Blackwater', () => {
+test('ground tags and the wire set honor raised thresholds only in Blackwater', () => {
   const saved = globalThis.document, initial = mapId
   globalThis.document = {
     createElement() {
@@ -28,7 +28,7 @@ test('ground tags and uplink instruments honor raised thresholds only in Blackwa
       const state = { round:1, players:[view,player], device:{ x,z,remaining:33,site:'B' }, time:12 }
       fx.shot({ id:1, team:'a', gun:'pulse', x, y:1.55, z:z+1, tx:x, ty:0, tz:z, hit:null },true)
       for (let i=0; i<4; i++) fx.update(state,view,.03)
-      assert.equal(scene.getObjectByName('Weather uplink').position.y,raised)
+      assert.equal(scene.getObjectByName('Wire set').position.y,raised)
       const group = scene.getObjectByName('Match effects')
       const mesh = group.children.find(p => p.geometry?.isInstancedBufferGeometry)
       const kinds = mesh.geometry.getAttribute('endKind')

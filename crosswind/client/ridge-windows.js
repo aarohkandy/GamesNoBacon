@@ -5,6 +5,7 @@ import { ridgeSun } from './alpine-weather.js'
 // views. The pane exposes only the middle portion head-on, leaving the edges
 // for the view revealed when walking past a window.
 export function paintLodgeRooms(g, tile, block, polygon) {
+  // Drawn in the tile's own 496 x 240 space.
   let seed=781736
   const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   for (let n=0;n<4;n++) tile('room'+n,()=>{
@@ -146,14 +147,14 @@ export function lodgeGlass(atlas) {
         float az = atan(ray.x,ray.z);
         float skyline = .185+.063*sin(az*11.)+.04*sin(az*28.)+.022*sin(az*57.);
         float outline = ray.y-skyline;
-        vec3 ambient = mix(vec3(.055,.102,.15),vec3(.59,.735,.91),smoothstep(-.046,.015,outline));
-        ambient = mix(ambient,vec3(.12,.34,.56),smoothstep(.06,.71,outline));
-        ambient = mix(vec3(.53,.61,.72),ambient,smoothstep(-.31,-.08,ray.y));
+        vec3 ambient = mix(vec3(.035,.075,.125),vec3(.34,.45,.62),smoothstep(-.046,.015,outline));
+        ambient = mix(ambient,vec3(.06,.15,.3),smoothstep(.06,.71,outline));
+        ambient = mix(vec3(.22,.29,.4),ambient,smoothstep(-.31,-.08,ray.y));
         float gleam=pow(max(0.,dot(ray,normalize(sunPosition))),235.);
-        float fresnel=.18+.67*pow(1.-facing,3.);
+        float fresnel=.1+.62*pow(1.-facing,3.);
         vec2 edge=min(local,1.-local);
         float rim = smoothstep(0.,.074,min(edge.x,edge.y));
-        vec3 light=mix(interior*1.43,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
+        vec3 light=mix(interior*1.3,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
         gl_FragColor=vec4(light*(.65+.35*rim),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

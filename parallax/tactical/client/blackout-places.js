@@ -1,0 +1,375 @@
+// The one thing you know each place by, from its own story. Nothing here collides or stands on a walked
+// route. The Rain District's pieces go into blackout.js's merged batches, so they cost no draw calls; the
+// ship's are a few meshes of their own (buildDeckPlaces, called by night.js).
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { textured } from './blackout-textures.js'
+
+let seed = 40503
+const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+
+// Painted and marquee letters on a 5 by 5 grid.
+const GLYPHS = {
+  A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110', C: '01111 10000 10000 10000 01111',
+  E: '11111 10000 11110 10000 11111', F: '11111 10000 11110 10000 10000', H: '10001 10001 11111 10001 10001',
+  L: '10000 10000 10000 10000 11111', R: '11110 10001 11110 10010 10001', S: '01111 10000 01110 00001 11110',
+  T: '11111 00100 00100 00100 00100', U: '10001 10001 10001 10001 01110', Y: '10001 01010 00100 00100 00100',
+}
+function letters(text, pixel, dot) {
+  const wide = text.length*6 - 1
+  for (const [n, letter] of [...text].entries()) GLYPHS[letter].split(' ').forEach((row, j) => {
+    for (let i = 0; i < 5; i++) if (row[i] === '1') dot((n*6 + i - wide/2 + .5)*pixel, (2 - j)*pixel, n)
+  })
+}
+
+/** kit = { add, box, rod, glow, washing } from blackout.js. glow(geometry, place, asleep, lit) is a
+ * piece of its lamp batch: a colour while the place waits and another once its lamp is lit. */
+export function ridgePlaces({ add, box, rod, glow, washing }) {
+  const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
+
+  // ---- South Quay: washing on two lines, and the ferry road ----
+  washing(add, rod, [-7.4, 3.12, 11.5], [-2.5, 3.02, 11.5])
+  washing(add, rod, [-2.5, 3.02, 11.5], [1.5, 3.16, 11.5])
+  for (const [x, y, foot] of [[-7.4, 3.12, 0], [-2.5, 3.02, 0], [1.5, 3.16, 2.35]]) rod('planks', [x + .04, foot, 11.47], [x, y + .12, 11.5], .045, 0x6a5540, 6)
+  for (const x of [-10.35, -8.05]) rod('planks', [x, 0, 10.86], [x, 3.2, 10.9], .06, 0x5a4a3a, 6)
+  box('planks', -9.2, 2.74, 10.9, 2.55, .78, .07, 0x1f2e3a, .01)
+  letters('FERRY', .062, (u, v) => box('leaf', -9.38 + u, 2.78 + v*1.15, 10.945, .06, .07, .012, 0xd8d0ba))
+  for (const [u, v, w] of [[-8.2, 2.76, .26], [-8.12, 2.86, .09], [-8.12, 2.66, .09], [-8.05, 2.81, .09], [-8.05, 2.71, .09]]) box('leaf', u, v, 10.945, w, .06, .012, 0xd8d0ba)
+  rod('trim', [-9.2, 3.12, 10.9], [-9.2, 3.55, 11.22], .018, 0x8a8a86, 4)
+  add('trim', new T.ConeGeometry(.14, .11, 8).translate(-9.2, 3.55, 11.25), 0x666055)
+  glow(ball(.055, -9.2, 3.47, 11.25), 'south-quay', [2.4, 1.6, .85], [3, 2, 1.05])
+  // A third line between the walk and the crew, high enough to pass under: the lamp behind shines through it.
+  washing(add, rod, [-6.9, 3.6, 15.3], [1.9, 3.45, 14.7])
+  for (const [x, y, z] of [[-6.9, 3.6, 15.3], [1.9, 3.45, 14.7]]) rod('planks', [x, 0, z], [x, y + .1, z], .045, 0x6a5540, 6)
+  // Mooring bollards and a coil of rope at the top of the ferry road.
+  for (const x of [-7.9, -6.2]) {
+    add('iron', new T.CylinderGeometry(.11, .15, .5, 10).translate(x, .25, 10.55), 0x3a3734)
+    add('iron', new T.CylinderGeometry(.19, .15, .12, 10).translate(x, .55, 10.55), 0x4a4540)
+  }
+  for (let i = 0; i < 4; i++) add('leaf', new T.TorusGeometry(.26 - i*.025, .03, 4, 14).rotateX(Math.PI/2).translate(-7.05 + i*.015, .03 + i*.045, 10.5), 0x6a5a3c)
+
+  // ---- Orchid Row: Mrs Han's glasshouse, beyond the parapet ----
+  {
+    const near = -37.15, far = -40.35, mid = (near + far)/2, z0 = 17.3, z1 = 25.4, sill = 1.15, eave = 3.15, ridge = 4.3
+    const paint = 0xaebdb0
+    for (const x of [near, far]) box('brick', x, sill/2, (z0 + z1)/2, .16, sill, z1 - z0, 0x8a6a60)
+    for (const z of [z0, z1]) box('brick', mid, sill/2, z, near - far, sill, .16, 0x8a6a60)
+    for (const x of [near, far]) {
+      for (let z = z0; z <= z1 + .01; z += (z1 - z0)/5) box('planks', x, (sill + eave)/2, z, .1, eave - sill, .1, paint, .015)
+      for (const y of [sill + .03, 2.45, eave]) box('planks', x, y, (z0 + z1)/2, .08, .07, z1 - z0, paint)
+    }
+    for (let z = z0; z <= z1 + .01; z += (z1 - z0)/15) {
+      rod('planks', [near, sill, z], [near, eave, z], .016, paint, 4)
+      rod('planks', [near, eave, z], [mid, ridge, z], .022, paint, 4)
+      rod('planks', [far, eave, z], [mid, ridge, z], .022, paint, 4)
+    }
+    box('planks', mid, ridge + .03, (z0 + z1)/2, .1, .1, z1 - z0 + .1, paint)
+    for (const z of [z0, z1]) {
+      for (let x = far; x <= near + .01; x += (near - far)/5) rod('planks', [x, sill, z], [x, eave + (ridge - eave)*(1 - Math.abs(x - mid)/(near - mid)), z], .018, paint, 4)
+      rod('planks', [near, eave, z], [mid, ridge, z], .04, paint, 4)
+      rod('planks', [far, eave, z], [mid, ridge, z], .04, paint, 4)
+      box('planks', mid, eave, z, near - far, .07, .07, paint)
+    }
+    // Paper lanterns over the walk: dark until the Row's lamp is lit.
+    for (const z of [17.6, 27]) rod('planks', [-34.4, 0, z], [-34.4, 3.8, z], .04, 0x4a3a2c, 6)
+    const string = t => [-34.4, 3.75 - .5*4*t*(1 - t), 17.6 + 9.4*t]
+    for (let i = 0; i < 12; i++) rod('trim', string(i/12), string((i + 1)/12), .007, 0x777060, 4)
+    for (let i = 1; i < 10; i++) {
+      const [x, y, z] = string(i/10)
+      for (const h of [-.02, -.3]) add('trim', new T.CylinderGeometry(.06, .06, .03, 8).translate(x, y + h, z), 0x2a221c)
+      glow(new T.SphereGeometry(.12, 10, 8).scale(1, 1.15, 1).translate(x, y - .16, z), 'orchid-row',
+        [.04, .028, .02], i % 3 ? [2.3, 1.35, .62] : [2.2, 1.2, .9])
+    }
+    for (const [x, y] of [[-37.7, 1.42], [-39.2, 2.05]]) box('planks', x, y, (z0 + z1)/2, .62, .06, z1 - z0 - .5, 0x7a6450, .01)
+    // Orchids: an arching stem over each pot, the flowers in a row along it, turned to the street.
+    const petals = [0xf4ecd8, 0xd8789c, 0xf0e4d0, 0x9c6cb4, 0xe2c25a]
+    for (const [shelf, x, y] of [[0, -37.7, 1.9], [1, -39.2, 2.53]]) for (let n = 0; n < (shelf ? 9 : 12); n++) {
+      const z = z0 + .55 + n*(shelf ? .87 : .655) + (rand() - .5)*.2
+      const tint = petals[(n*2 + shelf*3) % petals.length], lean = (rand() < .5 ? -1 : 1)*(.28 + rand()*.25), tall = .55 + rand()*.4
+      const at = t => [x + .1*t, y + tall*Math.sin(t*2.1), z + lean*t*t]
+      for (let i = 0; i < 6; i++) rod('leaf', at(i/6), at((i + 1)/6), .008, 0x4a6a34, 3)
+      for (let i = 0; i < 6; i++) {
+        const [px, py, pz] = at(.45 + i*.11), r = .075 - i*.005
+        for (let k = 0; k < 5; k++) {
+          const a = k*Math.PI*.4 + .3
+          add('leaf', new T.CircleGeometry(r*.62, 6).scale(1, .75, 1).rotateX(a).rotateY(Math.PI/2)
+            .translate(px + .02 + k*.002, py - Math.sin(a)*r*.55, pz + Math.cos(a)*r*.55), tint)
+        }
+        add('leaf', ball(r*.2, px + .05, py, pz), 0xc0902c)
+      }
+      for (let i = 0; i < 4; i++) add('leaf', new T.SphereGeometry(1, 6, 3).scale(.045, .015, .2).translate(0, 0, .17).rotateY(i*1.6 + n).rotateX(.25)
+        .translate(x, y - .02 + i*.012, z), 0x2e5232)
+    }
+    // Two lamps hung from the ridge, and the bracket lamp on the street side.
+    for (const z of [19.2, 23.6]) {
+      rod('trim', [-37.9, 3.05 + .7, z], [-37.9, 2.82, z], .008, 0x777060, 3)
+      add('trim', new T.ConeGeometry(.19, .13, 10).translate(-37.9, 2.82, z), 0x666055)
+      glow(ball(.075, -37.9, 2.7, z, 1), 'orchid-row', [3.1, 2.2, 1.25], [3.6, 2.6, 1.5])
+    }
+    rod('trim', [near, 3.12, 21.4], [-36.55, 3.12, 21.4], .02, 0x8a8a86, 4)
+    add('trim', new T.ConeGeometry(.2, .14, 10).translate(-36.5, 3.02, 21.4), 0x666055)
+    glow(ball(.07, -36.5, 2.91, 21.4, 1), 'orchid-row', [3, 2.1, 1.2], [3.4, 2.4, 1.4])
+  }
+
+  // ---- Needle Lane: the foundry mouth, cold but for one dying bed of embers ----
+  {
+    const x = 11, face = 18.5
+    box('leaf', x, 1.75, face - .04, 2.9, 3.5, .05, 0x030201)
+    for (const s of [-1, 1]) {
+      for (let y = .16, i = 0; y < 2.2; y += .29, i++) box('brick', x + s*(1.68 + (i%2)*.03), y, face - .3, .6, .27, .55, [0xa87a68, 0x8a6258, 0x74605a][i%3], .025)
+      // The iron doors, swung back and left open.
+      const door = new T.BoxGeometry(1.15, 2.3, .07).translate(s*.57, 0, 0).rotateY(s*-.55).translate(x + s*1.98, 1.4, face - .55)
+      add('iron', door, 0x5a4c44)
+      for (const y of [.55, 1.4, 2.25]) add('trim', new T.BoxGeometry(1.1, .09, .03).translate(s*.57, 0, -.05).rotateY(s*-.55).translate(x + s*1.98, y, face - .55), 0x8a7a6a)
+    }
+    for (let i = 0; i <= 14; i++) {
+      const a = Math.PI*i/14
+      add('brick', new T.BoxGeometry(.56, .33, .56).rotateZ(a).translate(x + Math.cos(a)*1.66, 2.2 + Math.sin(a)*1.66, face - .3), i%2 ? 0xb08472 : 0x80605a)
+    }
+    box('iron', x, 4.3, face - .42, 4.5, .2, .85, 0x3a3430, .04)
+    box('concrete', x, .24, face - .42, 2.8, .48, .8, 0x6a625a, .04)
+    for (let i = 0; i < 150; i++) {
+      const u = (rand() - .5)*2.3, v = (rand() - .5)*.56, high = .5 + .1*(1 - (u/1.2)**2) + rand()*.09
+      const g = ball(.045 + rand()*.06, x + u, high, face - .42 + v)
+      // One corner still alive; the rest is clinker and grey ash.
+      const hot = Math.hypot(u + .25, v*2)
+      if (hot < .72 && rand() < .7) glow(g, 'needle-lane', [2.2*(1 - hot), .5*(1 - hot), .09*(1 - hot)], [4.2, 1.5, .3])
+      else if (rand() < .3) glow(g, 'needle-lane', [.14, .025, .006], [2.6, .75, .12])
+      else add('leaf', g, rand() < .5 ? 0x4a4440 : 0x1c1816)
+    }
+    // The chimney above, without its smoke.
+    for (let i = 0; i < 9; i++) box('brick', x, 5.9 + i*.66, face + 1.1, 1.5 - i*.05, .65, 1.5 - i*.05, i%2 ? 0x8a6a62 : 0x7a5c56, .03)
+    for (const y of [6.8, 9.4, 11.5]) box('iron', x, y, face + 1.1, 1.62 - (y - 5.9)*.075, .1, 1.62 - (y - 5.9)*.075, 0x2e2a28)
+    box('concrete', x, 11.9, face + 1.1, 1.3, .16, 1.3, 0x5a5650, .03)
+    // A ladle on its chain, and the long irons left leaning.
+    rod('iron', [13.3, 4.3, face - .1], [13.5, 3.5, face - .75], .05, 0x4a4440, 6)
+    for (let y = 3.5; y > 2.1; y -= .13) add('trim', new T.TorusGeometry(.055, .012, 4, 8).rotateY((y*23) % 3).translate(13.5, y, face - .75), 0x6a625a)
+    add('iron', new T.CylinderGeometry(.44, .3, .62, 12, 1, true).rotateZ(.22).translate(13.5, 1.75, face - .75), 0x6a4a3a)
+    for (const s of [0, 1, 2]) rod('iron', [8.75 + s*.13, 0, face - .55 - s*.06], [8.9 + s*.19, 2.5 + s*.2, face - .06], .022, 0x6a6258, 5)
+  }
+
+  // ---- North Quay: the bathhouse door with its steam, and the bell buoy out on the water ----
+  {
+    const x = -7.5, face = -20.75, out = face - .08
+    glow(new T.PlaneGeometry(1.9, 2.5).rotateY(Math.PI).translate(x, 1.3, face - .02), 'north-quay', [.42, .22, .1], [.95, .58, .28])
+    for (const s of [-1, 1]) {
+      box('concrete', x + s*1.12, 1.4, face - .14, .36, 2.8, .3, 0xb0a898, .04)
+      // Half-open doors, and the glazing bars over them.
+      add('planks', new T.BoxGeometry(.92, 2.3, .07).translate(s*-.46, 0, 0).rotateY(s*-.9).translate(x + s*.94, 1.18, out), 0x3a5048)
+      rod('planks', [x + s*.32, .1, out], [x + s*.32, 2.55, out], .025, 0x3a3024, 4)
+    }
+    for (const y of [1.9, 2.55]) box('planks', x, y, out, 1.9, .07, .05, 0x3a3024)
+    box('concrete', x, 2.92, face - .16, 2.7, .3, .34, 0xb6ae9e, .05)
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI*i/10
+      add('brick', new T.BoxGeometry(.34, .24, .24).rotateZ(a).translate(x + Math.cos(a)*1.02, 3.07 + Math.sin(a)*.52, face - .1), 0xa87464)
+    }
+    box('planks', x, 3.95, face - .09, 2.15, .52, .08, 0x1c3238, .01)
+    letters('BATHS', .058, (u, v) => box('leaf', x - u, 3.95 + v*1.2, face - .14, .056, .066, .012, 0xe0d8c4))
+    box('concrete', x, .07, face - .42, 2.6, .14, .6, 0x9a948a, .03)
+
+    // The water past the parapet, and the buoy leaning on its mooring.
+    box('glass', 4, -.32, -54, 68, .2, 33.6, 0x35505c)
+    const bx = 7, bz = -40.5
+    const lean = g => g.translate(-bx, 0, -bz).rotateZ(.13).rotateX(-.07).translate(bx, -.08, bz)
+    add('iron', lean(new T.CylinderGeometry(1.25, .95, .85, 18).translate(bx, .42, bz)), 0xb0503c)
+    add('iron', lean(new T.CylinderGeometry(1.3, 1.3, .2, 18).translate(bx, .88, bz)), 0xd8d0c0)
+    for (let i = 0; i < 4; i++) {
+      const a = i*Math.PI/2 + .5, strut = new T.CylinderGeometry(.06, .06, 2.5, 6).applyQuaternion(
+        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(-Math.cos(a)*.72, 2.3, -Math.sin(a)*.72).normalize()))
+      add('iron', lean(strut.translate(bx + Math.cos(a)*.64, 2.1, bz + Math.sin(a)*.64)), 0x9a4434)
+    }
+    const bell = [[0, .66], [.14, .64], [.24, .52], [.28, .2], [.38, .04], [.46, 0]].map(([r, y]) => new T.Vector2(r, y))
+    add('iron', lean(new T.LatheGeometry(bell, 16).translate(bx, 1.55, bz)), 0xc09a50)
+    add('trim', lean(new T.TorusGeometry(.34, .04, 6, 16).rotateX(Math.PI/2).translate(bx, 3.3, bz)), 0x6a625a)
+    glow(lean(ball(.17, bx, 3.56, bz, 1)), 'north-quay', [2.8, 2.6, 2], [6, 5.4, 4])
+  }
+
+  // ---- Concourse: the clock, the list of names and the candles under it ----
+  {
+    const face = 19.3, z = -25.3
+    box('concrete', face + 1.03, 6.15, z, 2, 3.6, 2.5, 0x8a847a, .05)
+    for (const y of [4.45, 7.98]) box('concrete', face + 1.03, y, z, 2.26, .2, 2.76, 0xa29c90, .04)
+    add('iron', new T.ConeGeometry(1.85, 1.3, 4).rotateY(Math.PI/4).translate(face + 1.03, 8.72, z), 0x4a5458)
+    rod('trim', [face + 1.03, 9.3, z], [face + 1.03, 10.1, z], .03, 0x8a8a86)
+    add('trim', new T.TorusGeometry(1.08, .09, 8, 40).rotateY(Math.PI/2).translate(face - .04, 6.3, z), 0x8a7a50)
+    glow(new T.CircleGeometry(1.06, 40).rotateY(-Math.PI/2).translate(face - .02, 6.3, z), 'concourse', [.3, .25, .17], [1.05, .86, .55])
+    // A hood lamp over the face.
+    rod('trim', [face, 7.75, z], [face - .7, 7.72, z], .025, 0x8a8a86, 4)
+    add('trim', new T.ConeGeometry(.22, .15, 8).translate(face - .75, 7.66, z), 0x666055)
+    glow(ball(.07, face - .75, 7.56, z), 'concourse', [3, 2.3, 1.4], [3.6, 2.7, 1.6])
+    box('planks', face - .02, 1.85, z, .07, 1.62, 4.5, 0x3a2c22, .01)
+    for (let i = 0; i < 21; i++) {
+      const col = i % 7, row = Math.floor(i/7)
+      if (row === 2 && col === 5) continue
+      const pz = z - 1.86 + col*.62 + (rand() - .5)*.08, py = 2.35 - row*.5 + (rand() - .5)*.05, tilt = (rand() - .5)*.12
+      add('leaf', new T.BoxGeometry(.012, .45, .5).rotateX(tilt).translate(face - .07 - rand()*.01, py, pz), [0xe4dcc8, 0xd2cab4, 0xece6d6][i%3])
+      for (let k = 0; k < 6; k++) add('leaf', new T.BoxGeometry(.004, .016, .2 + rand()*.18).rotateX(tilt).translate(face - .085, py + .15 - k*.06, pz + (rand() - .5)*.05), 0x2a2620)
+    }
+    for (let i = 0; i < 34; i++) {
+      const cx = face - .14 - rand()*rand()*.75, cz = z + (rand() - .5)*4.3, h = .07 + rand()*.16
+      add('leaf', new T.CylinderGeometry(.045, .05, h, 8).translate(cx, h/2, cz), [0xd8ceb8, 0xb8463a, 0xcfc4a8][i%3])
+      const flame = new T.SphereGeometry(.022, 6, 5).scale(1, 2.1, 1).translate(cx, h + .045, cz)
+      // Some have gone out in the rain.
+      if (i % 7 === 3) add('leaf', flame, 0x0a0806)
+      else glow(flame, 'concourse', [3.4, 1.7, .55], [4.2, 2.2, .75])
+    }
+    for (let i = 0; i < 46; i++) {
+      const g = new T.CircleGeometry(.04 + rand()*.04, 5).rotateX(-Math.PI/2 + (rand() - .5)*.7).rotateY(rand()*6)
+      add('leaf', g.translate(face - .1 - rand()*.8, .02 + rand()*.05, z + (rand() - .5)*4.4), [0xd8d0c4, 0xa83c4a, 0x3a5a34, 0x3a5a34][i%4])
+    }
+  }
+
+  // ---- Relay Club: the night market's strung lamps and the club's own sign ----
+  {
+    for (const [z, y, x0, x1, sag] of [[7.7, 3.22, 16.8, 23.45, .28], [13.3, 3.45, 16.8, 23.45, .34]]) {
+      const at = t => [x0 + (x1 - x0)*t, y - sag*4*t*(1 - t), z + .25*Math.sin(t*Math.PI)]
+      for (let i = 0; i < 12; i++) rod('trim', at(i/12), at((i + 1)/12), .008, 0x777060, 4)
+      for (let i = 1; i < 13; i++) {
+        const [px, py, pz] = at(i/13)
+        add('trim', new T.CylinderGeometry(.022, .03, .06, 6).translate(px, py - .04, pz), 0x3a3a34)
+        const on = (i*5 + Math.round(z)) % 4 === 0
+        glow(ball(.052, px, py - .11, pz, 1), 'relay-club', on ? [2.4, 1.55, .8] : [.03, .02, .012], [3.2, 2.1, 1.1])
+      }
+    }
+    // A sign of bulbs beside the passage: half of them still going.
+    const z = 4.86
+    box('planks', 21.45, 2.86, z - .06, 2.95, .72, .07, 0x241a16, .01)
+    letters('CLUB', .11, (u, v, n) => glow(ball(.047, 21.45 + u, 2.86 + v, z), 'relay-club',
+      rand() < (n === 2 ? .15 : .7) ? [2.3, 1.35, .62] : [.05, .032, .018], [3, 1.9, .9]))
+    // A stall left standing: striped awning, a trestle and what was on it.
+    for (const s of [-1, 1]) rod('planks', [17.55, 0, 9.4 + s*.95], [17.55, 2.05, 9.4 + s*.95], .035, 0x6a5540, 6)
+    for (let i = 0; i < 8; i++) add('tarp', new T.BoxGeometry(.9, .035, .25).rotateZ(-.28).translate(17.25, 2.2, 8.53 + i*.25), i%2 ? 0xc8b890 : 0x8a3c30)
+    box('planks', 17.1, .82, 9.4, .7, .07, 1.7, 0x8a6e4e, .012)
+    for (const s of [-1, 1]) box('planks', 17.1, .4, 9.4 + s*.66, .55, .8, .08, 0x6a5238)
+    for (let i = 0; i < 7; i++) add('iron', new T.CylinderGeometry(.07, .06, .1 + rand()*.14, 10).translate(17.05 + rand()*.2, .95, 8.75 + i*.2), [0x8a8a80, 0x9a6a4a, 0x5a7a6a][i%3])
+    // The lantern over the passage.
+    rod('trim', [20.2, 3.75, 2.9], [20.2, 2.78, 2.9], .01, 0x777060, 3)
+    add('trim', new T.ConeGeometry(.2, .16, 8).translate(20.2, 2.72, 2.9), 0x666055)
+    glow(ball(.1, 20.2, 2.56, 2.9, 1), 'relay-club', [3.2, 2.1, 1.1], [3.8, 2.6, 1.35])
+  }
+}
+
+// ---- Aphelion ----
+function sleeper(add, x, z, yaw, tint, bend) {
+  const place = g => g.rotateY(yaw).translate(x, 0, z)
+  const g = new T.PlaneGeometry(1.75, 1.05, 44, 26).rotateX(-Math.PI/2), p = g.attributes.position
+  const bump = (u, c, w) => Math.exp(-(((u - c)/w)**2))
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i)/.875, v = p.getZ(i)/.525
+    // On their side, knees drawn up: shoulder, hip, knees, feet under a wool blanket.
+    const long = .34*bump(u, -.62, .24) + .3*bump(u, -.02, .24) + .24*bump(u, .42, .2) + .15*bump(u, .86, .12) + .12
+    const spine = bend*.34*bump(u, .38, .3)
+    const across = Math.max(0, 1 - ((v - spine)/.62)**2)
+    const fold = .022*Math.sin(u*17 + v*9)*Math.sin(v*13 - u*5) + .014*Math.sin(u*31 - v*21)
+    p.setY(i, .02 + long*across**.8 + fold*(.35 + across))
+    p.setZ(i, p.getZ(i)*(1 + .05*Math.sin(u*11)))
+  }
+  g.computeVertexNormals()
+  add('wool', place(g), tint)
+  add('wool', place(new T.PlaneGeometry(2.05, 1.2).rotateX(-Math.PI/2).translate(-.06, .012, 0)), 0x3a382e)
+  // Pillow, then the head: hair over the crown, an ear and a cheek turned to the lamp.
+  add('wool', place(new T.SphereGeometry(1, 14, 8).scale(.2, .075, .28).translate(-1.02, .07, .02)), 0xb8b0a0)
+  add('skin', place(new T.SphereGeometry(.105, 16, 12).scale(1.05, .95, .92).translate(-.97, .2, .03)), 0x8a5a42)
+  add('skin', place(new T.SphereGeometry(.112, 16, 12, 0, Math.PI*2, 0, Math.PI*.62).rotateX(-.75).rotateZ(.5).translate(-.985, .208, .015)), [0x1c120c, 0x3a2416, 0x5a5048][Math.floor(rand()*3)])
+  add('skin', place(new T.SphereGeometry(.024, 8, 6).scale(1, 1.4, .5).translate(-.96, .2, .125)), 0x8a5a42)
+}
+
+/** The ship's three pieces. Returns (place, lit) => what has changed since. */
+export function buildDeckPlaces(scene) {
+  const root = new T.Group()
+  root.name = 'Aphelion places'
+  scene.add(root)
+  const batches = new Map(), color = new T.Color()
+  function add(key, geometry, tint) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry
+    color.set(tint)
+    const c = new Float32Array(g.attributes.position.count*3)
+    for (let i = 0; i < c.length; i += 3) color.toArray(c, i)
+    g.setAttribute('color', new T.BufferAttribute(c, 3))
+    if (!batches.has(key)) batches.set(key, [])
+    batches.get(key).push(g)
+  }
+  const rod = (key, a, b, r, tint, sides = 6) => {
+    const from = new T.Vector3(...a), d = new T.Vector3(...b).sub(from)
+    add(key, new T.CylinderGeometry(r, r, d.length(), sides, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()))
+      .translate(a[0] + d.x/2, a[1] + d.y/2, a[2] + d.z/2), tint)
+  }
+
+  // Flight deck: people asleep along the deckhouse, a storm lantern left among them.
+  const blankets = [0x6a6e74, 0x7a4a34, 0x5a5e3c, 0x4a5a70, 0x8a7a5a, 0x6a3a38]
+  ;[[4.3, -6.35, 3.16, .5], [6.9, -6.4, .08, -.7], [8.1, -3.5, 1.5, .6], [6.6, -2.2, -2.75, -.5], [7.6, -.3, 3.0, .8], [-.2, -6.55, .05, -.4]]
+    .forEach(([x, z, yaw, bend], i) => sleeper(add, x, z, yaw, blankets[i], bend))
+  for (const [x, z] of [[5.6, -6.5], [7.2, -3.0], [8.3, -1.6]]) add('wool', new T.BoxGeometry(.42, .24, .3, 3, 2, 3).rotateY(x*3).translate(x, .12, z), 0x5a4a38)
+
+  // Port Meridian: the great lamp's tower, up on the deckhouse, dark until the boat needs it.
+  {
+    const x = 32, z = -22, base = 8.9, gallery = 16.6
+    const at = (y, a, r) => [x + Math.cos(a)*r, y, z + Math.sin(a)*r]
+    const radius = y => 2.1 - (y - base)/(gallery - base)*.95
+    for (let i = 0; i < 4; i++) {
+      const a = i*Math.PI/2 + Math.PI/4, b = a + Math.PI/2
+      rod('steel', at(base, a, radius(base)), at(gallery, a, radius(gallery)), .14, 0x8a8478, 8)
+      for (let y = base, n = 0; n < 4; y += (gallery - base)/4, n++) {
+        const up = y + (gallery - base)/4
+        rod('steel', at(y, a, radius(y)), at(up, b, radius(up)), .055, 0x6a645c, 5)
+        rod('steel', at(y, b, radius(y)), at(up, a, radius(up)), .055, 0x6a645c, 5)
+        rod('steel', at(up, a, radius(up)), at(up, b, radius(up)), .07, 0x7a746a, 5)
+      }
+    }
+    add('steel', new T.CylinderGeometry(2.1, 1.9, .3, 16).translate(x, gallery + .15, z), 0x6a645c)
+    for (let i = 0; i < 16; i++) {
+      const a = i*Math.PI/8
+      rod('steel', at(gallery + .3, a, 2), at(gallery + 1.15, a, 2), .035, 0x8a8478, 4)
+      rod('steel', at(gallery + 1.15, a, 2), at(gallery + 1.15, a + Math.PI/8, 2), .045, 0x9a9488, 4)
+    }
+    for (let i = 0; i < 10; i++) rod('steel', at(gallery + .3, i*Math.PI/5, 1.35), at(gallery + 3.1, i*Math.PI/5, 1.35), .05, 0x8a8478, 5)
+    add('steel', new T.ConeGeometry(1.75, 1.1, 16).translate(x, gallery + 3.6, z), 0x5a6a64)
+    add('steel', new T.SphereGeometry(.22, 10, 8).translate(x, gallery + 4.35, z), 0x9a8a60)
+    for (let i = 0; i < 9; i++) add('lens', new T.TorusGeometry(.72 - Math.abs(i - 4)*.075, .06, 6, 28).rotateX(Math.PI/2).translate(x, gallery + .65 + i*.26, z), 0xffffff)
+  }
+
+  // The turbine: a lit bulkhead behind her blades, so she stands against it.
+  for (let i = 0; i < 7; i++) add('louvre', new T.RingGeometry(.55 + i*.26, .73 + i*.26, 48).translate(-22.35, 10.78, -20.755), new T.Color().setScalar(1 - i*.11).getHex())
+
+  const canvas = textured('hessian')
+  const worn = map => { const copy = map.clone(); copy.repeat.set(3, 2); copy.needsUpdate = true; return copy }
+  const materials = {
+    wool: new T.MeshStandardMaterial({ vertexColors: true, map: canvas.map, normalMap: worn(canvas.normalMap), roughness: .97, side: T.DoubleSide }),
+    skin: new T.MeshStandardMaterial({ vertexColors: true, roughness: .72 }),
+    steel: new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .45 }),
+    lens: new T.MeshBasicMaterial({ vertexColors: true }),
+    louvre: new T.MeshBasicMaterial({ vertexColors: true }),
+  }
+  for (const [key, list] of batches) {
+    const mesh = new T.Mesh(mergeGeometries(list.map(g => { if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count*2), 2)); return g })), materials[key])
+    for (const g of list) g.dispose()
+    mesh.name = 'Aphelion places / ' + key
+    mesh.castShadow = mesh.receiveShadow = key === 'wool' || key === 'steel'
+    root.add(mesh)
+  }
+  // The lantern's flame, and the scanned lantern around it.
+  const flame = new T.Mesh(new T.SphereGeometry(.035, 8, 6).scale(1, 1.6, 1), new T.MeshBasicMaterial({ color: new T.Color(4.5, 2.4, .8) }))
+  flame.position.set(6.85, .2, -5.7)
+  root.add(flame)
+  if (typeof document !== 'undefined' && document.createElementNS) new GLTFLoader().load('/props/wooden_lantern_01/wooden_lantern_01.gltf', gltf => {
+    const lantern = gltf.scene
+    lantern.position.set(6.85, .2, -5.7)
+    lantern.rotation.y = -.6
+    lantern.traverse(node => {
+      const mesh = /** @type {any} */ (node)
+      if (mesh.isMesh) mesh.visible = !/glass/.test(mesh.material.name)
+    })
+    root.add(lantern)
+  }, undefined, error => console.warn('The lantern did not load', error))
+
+  return (place, lit) => {
+    const louvre = /** @type {T.MeshBasicMaterial} */ (materials.louvre), lens = /** @type {T.MeshBasicMaterial} */ (materials.lens)
+    // Once she turns, she keeps turning for the rest of the night.
+    const turning = place === 'turbine' ? lit : place === 'flight-deck' || place === 'port-meridian'
+    if (turning) louvre.color.setRGB(1.5, .86, .4)
+    else louvre.color.setRGB(.16, .24, .34)
+    lens.color.setRGB(.32, .25, .16).multiplyScalar(lit ? 2.4 : 1)
+  }
+}

@@ -56,3 +56,10 @@ dialog.campaign::backdrop { background: #05090dd9; backdrop-filter: blur(5px) }
 
 /* The campaign never rematches on its own; the debrief takes over. */
 body[data-campaign] #reason, body[data-campaign] #match-actions { display: none }
+
+/* The briefing's picture of the wire and the one line that says what to do with it. */
+.wire-card { display: flex; align-items: center; gap: 1rem; margin: .8rem 0 0; text-align: left }
+.wire-card img { width: 11rem; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid #b9924c; flex: none }
+.wire-card b { display: block; font: 800 1.1rem/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: #e3c27a }
+.wire-card span { display: block; margin-top: .2rem; font-size: 1rem; line-height: 1.35 }
+@media (max-height: 640px) { .wire-card img { width: 7rem } }

@@ -327,7 +327,8 @@ export function createEnding(stage, { save, say }) {
       rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
     }
     // Iri and her mother a step along the rail, the neighbours on crates behind you.
-    reunion = cast && createReunion(cast, deck, { osei: save.osei === 'give', seat: crate })
+    try { reunion = cast && createReunion(cast, deck, { osei: save.osei === 'give', seat: crate }) }
+    catch (error) { console.warn('nobody on deck', error) } // an empty deck beats a game that cannot end
     // The dawn is behind them: a little of it comes back off the wet deck into their faces.
     const bounce = new THREE.PointLight(0xffc7a0, 0, 4.5, 1.6)
     bounce.position.set(.55, 1.75, .35)

@@ -1,12 +1,12 @@
-// The first-person models: five real period guns, two pairs of Rocketbox arms and the
-// wire set. They load
-// with the scans (materialsReady), so they are compiled behind the loading screen.
+// The weapon models: five real period guns, the same five thinned for other players' hands,
+// two pairs of Rocketbox arms and the wire set. They load with the scans (materialsReady),
+// so they are compiled behind the loading screen.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { alsoWait } from './materials.js'
 
-const files = { guns: '/fp/guns.glb', striker: '/fp/arms-striker.glb', company: '/fp/arms-company.glb', wire: '/fp/wire.glb' }
-export const assets = { guns: null, striker: null, company: null, wire: null }
+const files = { guns: '/fp/guns.glb', world: '/fp/guns-world.glb', striker: '/fp/arms-striker.glb', company: '/fp/arms-company.glb', wire: '/fp/wire.glb' }
+export const assets = { guns: null, world: null, striker: null, company: null, wire: null }
 const waiting = []
 let loading
 
@@ -68,4 +68,41 @@ export function createRealGun(id, info) {
     }
   })
   return { model, moving, mag, hammer, ...info }
+}
+
+// Another player's gun: one draw near, a lighter one far off, both off one shared atlas.
+// The far one is also what casts the shadow and shows in the puddles, as with the bodies.
+// Muzzles are those of the first-person guns, which these are cut from.
+export const muzzles = {
+  pulse: [0, .003, -.078], gust: [0, .0245, -.39], vector: [0, .0045, -.514],
+  prism: [0, .0065, -.758], coach: [0, .02, -.534],
+}
+export function createWorldGun(id) {
+  if (!Object.hasOwn(muzzles, id)) throw new RangeError('Unknown weapon ' + id)
+  const model = new THREE.Group()
+  model.name = 'period/' + id
+  const near = new THREE.Mesh(), far = new THREE.Mesh()
+  near.name = id + ' near'
+  far.name = id + ' far'
+  near.layers.set(1)
+  near.receiveShadow = far.receiveShadow = true
+  far.castShadow = true
+  model.add(near, far)
+  // The layers are the athletes': 1 the camera only, 2 the puddle mirror, 3 the shadow map.
+  model.userData.range = (distance, farRange) => {
+    const away = distance > farRange
+    near.visible = !away
+    far.layers.set(away ? 0 : 3)
+    // A gun past 10 m is not missed in a puddle.
+    if (!away && distance <= 10) far.layers.enable(2)
+  }
+  model.userData.range(0, 1)
+  whenLoaded(() => {
+    for (const [mesh, level] of [[near, '_near'], [far, '_far']]) {
+      const source = /** @type {THREE.Mesh} */ (assets.world.getObjectByName(id + level))
+      mesh.geometry = source.geometry
+      mesh.material = source.material
+    }
+  })
+  return model
 }

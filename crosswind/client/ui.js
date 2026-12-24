@@ -12,10 +12,12 @@ const arenaOrder = Object.keys(ARENAS)
 const currentIndex = arenaOrder.indexOf(mapId)
 const padded = n => String(n).padStart(2, '0')
 const arenaName = ARENAS[mapId]
+// The style classes that carry each spawn's colour.
 const TEAM = { a: 'Ember', b: 'Tide' }
-// Strike Night: you are the strikers whichever spawn you start from. Colours stay with the spawn.
+// Two sides in the street: the strikers who raise the wire and the Company who stop it. In Strike
+// Night you are a striker whichever spawn you start from. Colours stay with the spawn.
 export const sideName = (team, mine, campaign = globalThis.document?.body?.dataset.campaign) =>
-  !campaign ? TEAM[team] : team === mine ? 'Strikers' : 'Company'
+  (campaign ? team === mine : team === 'a') ? 'Strikers' : 'Company'
 const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
 const key = 'crosswind.preferences.v1'
 const number = new Intl.NumberFormat('en-US')
@@ -116,7 +118,7 @@ function renderLAN(id, server) {
   if (!server.urls.length) host.append(element('p', 'No network address detected. Connect to a local network and refresh this page.'))
 }
 
-function locationName(p) {
+export function locationName(p) {
   let nearest = arenaName
   let min = Infinity
   for (const place of callouts) {
@@ -251,6 +253,10 @@ function paintShop(game, me, shop, pending) {
     const disabled = !!pending || owned || me.money < cost
     if (row.disabled !== disabled) row.disabled = disabled
     row.classList.toggle('owned', owned)
+    // Stamped the moment it changes hands, by the row or by the Q kit.
+    if (owned && row.dataset.owned === 'no') row.classList.add('stamped')
+    else if (!owned) row.classList.remove('stamped')
+    row.dataset.owned = owned ? 'yes' : 'no'
     const text = pending?.id === item.id ? 'Buying…' : owned
       ? (item.id === 'pulse' ? 'Sidearm' : 'Carried') : pounds(cost)
     if (price.textContent !== text) price.textContent = text
@@ -321,7 +327,7 @@ export function lobbyAction(mode, server, waitingForHost, currentMap) {
 }
 
 const playLabels = {
-  solo: 'Play', wait: 'Waiting for host', offline: 'LAN offline',
+  solo: 'Quick match', wait: 'Waiting for host', offline: 'LAN offline',
   host: 'Host match', join: 'Join match'
 }
 
@@ -579,6 +585,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     })
   }
   button('campaign').addEventListener('click', openCampaign)
+  // The week is the game, so it is the big button; a single match waits underneath.
+  button('campaign').classList.replace('secondary', 'primary')
+  button('play').classList.replace('primary', 'secondary')
+  button('play').before(button('campaign'))
+  children('[data-team]', el => { if (el.dataset.team !== 'auto') el.textContent = sideName(el.dataset.team, '', '') })
+  byId('site-keys').innerHTML = 'Tell your squad <kbd>Z</kbd> go A <kbd>X</kbd> go B'
   button('take-over').addEventListener('click', () => {
     if (entry() !== 'wait') return
     waitingForHost = false
@@ -638,8 +650,78 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const pins = element('div', '', 'fx-pins')
   pins.setAttribute('aria-hidden', 'true')
   hud.prepend(pins)
-  hud.append(goal, radio)
-  let radioTimer, pinned = []
+  // The wire's own gauge: how far it has got, being raised, sending or being cut. Both sides read it.
+  const wire = element('div', '', 'fx-wire'), gauge = element('i', ''), wireLine = element('span', '')
+  wire.append(wireLine, element('b', ''))
+  wire.lastElementChild.append(gauge)
+  wire.setAttribute('role', 'status')
+  wire.hidden = true
+  const story = element('ul', '', 'fx-story')
+  byId('reason').before(story)
+  const spent = element('span', '', 'fx-spent')
+  byId('wallet').after(spent)
+  hud.append(goal, wire, radio)
+  let radioTimer, pinned = [], work = null, purse = null, health = null
+  // The number that fell says so.
+  function paintHurt(view) {
+    if (health && health.id === view.id && view.hp < health.hp) {
+      byId('health').animate([
+        { color: '#ff5a44', transform: 'scale(1.45)' },
+        { color: '#ff5a44', transform: 'scale(1.15)', offset: .5 },
+        { color: 'currentColor', transform: 'scale(1)' }
+      ], { duration: 900, easing: 'ease-out' })
+    }
+    health = { id: view.id, hp: view.hp }
+  }
+  // Hands on the set: the server says once a second how long the job still has to run.
+  function wireWork(type, left, site) {
+    work = { type, left, site, at: performance.now() }
+  }
+  function paintWire(done) {
+    const device = !done && game.device
+    const since = work ? (performance.now() - work.at) / 1000 : Infinity
+    // Silent for more than a beat: they let go, or were stopped.
+    const job = since < 1.3 && (work.type === 'cutting' ? device : !device) ? work : null
+    const show = screen === 'play' && !done && !!(device || job)
+    setVisible(wire, show)
+    if (!show) return
+    const attacking = me.team === 'a'
+    let line, fill, state
+    if (job) {
+      const cutting = job.type === 'cutting'
+      fill = 1 - Math.max(0, job.left - since) / (cutting ? RULES.unlink : RULES.link)
+      line = cutting ? (attacking ? 'They are cutting your wire' : 'Cutting the wire')
+        : (attacking ? 'Setting the wire at ' : 'They are setting the wire at ') + job.site
+      state = cutting ? 'fx-wire cut' : 'fx-wire set'
+    } else {
+      fill = 1 - device.remaining / device.total
+      line = 'Wire sending  ' + Math.floor(fill * 100) + '%'
+      state = 'fx-wire send'
+    }
+    if (wire.className !== state) wire.className = state
+    setNodeText(wireLine, line)
+    gauge.style.width = Math.max(0, Math.min(1, fill)) * 100 + '%'
+  }
+  // What happened this round, in up to three lines, under the result.
+  function recap(lines) {
+    const key = lines.join('\n')
+    if (story.dataset.key === key) return
+    story.dataset.key = key
+    story.replaceChildren(...lines.map(line => element('li', line)))
+  }
+  // Money leaving the pocket is shown leaving it.
+  function paintSpent() {
+    if (purse && purse.round === game.round && me.money < purse.money && game.phase === 'buy') {
+      spent.textContent = '\u2212' + pounds(purse.money - me.money)
+      spent.getAnimations().forEach(a => a.cancel())
+      spent.animate([
+        { opacity: 1, transform: 'translateY(0)' },
+        { opacity: 1, transform: 'translateY(-4px)', offset: .75 },
+        { opacity: 0, transform: 'translateY(-14px)' }
+      ], { duration: 1600, fill: 'forwards' })
+    }
+    purse = { money: me.money, round: game.round }
+  }
   // A squadmate's voice, written where it can be read without looking away.
   function say(name, text) {
     radio.replaceChildren(element('b', name), document.createTextNode(' ' + text))
@@ -729,6 +811,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     }
     setNodeText(goal, screen === 'play' ? objectiveLine(game, me) : '')
     goal.classList.toggle('wire', linked)
+    paintWire(done)
+    paintSpent()
     // Your own death reads first, even when it ends the round.
     if (me.alive) downedAt = -Infinity
     const dying = performance.now() - downedAt < DOWNED
@@ -761,6 +845,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('location', locationName(view))
     updateSiteCall(siteCall, game, me.alive && screen === 'play')
     setText('health', Math.ceil(view.hp))
+    paintHurt(view)
     setText('armor', Math.ceil(view.armor))
     setText('wallet', pounds(view.money))
     const teamTag = byId('my-team')
@@ -810,6 +895,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
     radio: say, marks,
-    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading, loadProgress
+    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading, loadProgress, wireWork, recap
   }
 }

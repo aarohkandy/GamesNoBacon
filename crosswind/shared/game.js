@@ -33,10 +33,11 @@ function event(g, details) {
 // What a squad calls out. One voice at a time, and only from the living.
 const SAY = Object.freeze({
   down: 'Man down.', got: 'Got one.', reload: 'Reloading, cover me.', planting: 'Setting the wire.',
-  set: 'Wire is set. Hold it.', cutting: 'Cutting it. Cover me.', cutter: 'They are on the wire!'
+  set: 'Wire is set. Hold it.', cutting: 'Cutting it. Cover me.', cutter: 'They are on the wire!',
+  together: 'All of us, together. Now.', save: 'Leave it. Keep your guns.'
 })
 
-function say(g, p, key) {
+export function say(g, p, key) {
   if (!p?.alive || !p.bot || g.time - (g.said?.[p.team] ?? -9) < 3) return
   g.said = { ...g.said, [p.team]: g.time }
   event(g, { type: 'say', id: p.id, team: p.team, line: key, text: SAY[key] })

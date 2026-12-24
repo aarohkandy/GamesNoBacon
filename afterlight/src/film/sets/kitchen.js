@@ -4,7 +4,7 @@
 import * as T from 'three';
 import * as L from './lib.js';
 
-const { box, cyl, tube, rng } = L;
+const { box, cyl, rng } = L;
 const PI = Math.PI;
 
 export default async function kitchen(kit) {

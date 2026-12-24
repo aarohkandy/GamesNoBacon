@@ -7,6 +7,7 @@ import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { extensions } from '../shared/extensions.js'
 import { PLACES } from './places.js'
+import { MOODS } from './blackout-moods.js'
 
 // Old sodium, not orange paint: linear green stays above .5 and blue above .2.
 const SODIUM = 0xffc084, DIM = 0xffbd7e
@@ -28,7 +29,7 @@ export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], 
 
 // One lamp behind each stop's crew, so they stand as silhouettes against its pool.
 const within = (x, z, pad) => boxes.some(b => !(b.y > 0) && b.h > 1 && Math.abs(x-b.x) < b.w/2+pad && Math.abs(z-b.z) < b.d/2+pad)
-for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } of place.stops) {
+for (const place of PLACES) if (place.map === 'ridge') for (const [stop, { at, waves }] of place.stops.entries()) {
   const cx = waves.reduce((sum, w) => sum + w[1], 0)/waves.length, cz = waves.reduce((sum, w) => sum + w[2], 0)/waves.length
   const away = Math.hypot(cx-at.x, cz-at.z) || 1, dx = (cx-at.x)/away, dz = (cz-at.z)/away
   let reach = 3.2
@@ -36,7 +37,8 @@ for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } 
   let x = cx+dx*reach, z = cz+dz*reach
   // This one would have stood on a walked route.
   if (place.id === 'orchid-row' && at === place.stops[2].at) z -= 1.3
-  lamps.push({ x, y: 3.25, z, power: 1.5, range: 12, color: new T.Color(SODIUM), fixture: true, stage: place.id, pole: !within(x, z, .45), lit: false })
+  // At the first stop the mood's key lamp does this.
+  if (stop) lamps.push({ x, y: 3.25, z, power: 1.5, range: 12, color: new T.Color(SODIUM), fixture: true, stage: place.id, pole: !within(x, z, .45), lit: false })
   // And one on a wall in view, so the walls and the wet street in front of the player read.
   const facing = Math.atan2(dz, dx)
   for (const turn of [.5, -.5, .75, -.75, .28, -.28]) {
@@ -45,7 +47,7 @@ for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } 
     while (d < 11 && !within(at.x+ux*d, at.z+uz*d, .3)) d += .25
     const wx = at.x+ux*(d-.25), wz = at.z+uz*(d-.25)
     if (d >= 11 || within(wx, wz, .1) || waves.some(([, x, z]) => Math.hypot(wx-x, wz-z) < 5) || lamps.some(l => l.stage === place.id && Math.hypot(l.x-wx, l.z-wz) < 5)) continue
-    lamps.push({ x: wx, y: 3.05, z: wz, power: 1, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, pole: false, lit: false })
+    lamps.push({ x: wx, y: 3.05, z: wz, power: stop ? 1 : .55, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, pole: false, lit: false })
     break
   }
 }
@@ -88,9 +90,20 @@ for (const [x, y, z, power, range, color] of [
   [7.2, 3.2, 15.4, 1.1, 8, 0xa6b4d2], [-26.5, 2.8, 24.5, .5, 7, SODIUM], [2, 3.4, 14.5, .6, 9, 0xaab6d4], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
 ]) lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: false, stage: '', pole: false, lit: true })
 
+// Each place's own lamps (blackout-moods.js), after all the others so saved and title indices stay put.
+// On the ship there are no walls here to stop them: they only give the crew something to stand against.
+for (const [id, mood] of Object.entries(MOODS)) mood.lamps.forEach(([x, y, z, power, range, color, how = {}], i) =>
+  lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: !!how.post, stage: id, pole: !!how.post, lit: false, own: true, key: i === 0 && mood.map === 'ridge', wake: !!how.wake, open: mood.map === 'cape' }))
+const tints = Object.fromEntries(Object.entries(MOODS).filter(([, m]) => m.tint).map(([id, m]) => [id, new T.Color(m.tint)]))
+/** The colour a lamp burns now: a place can cool or pale every other lamp until its own is lit. */
+export const lampColor = l => !l.own && !lampState.woken && tints[lampState.place] || l.color
+
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
+// The sky's colour in the shade, outside any place.
+const FILL = new T.Vector3(.29, .46, .78), FLOOR = new T.Vector3(.0094, .0144, .025)
 export const bakeUniforms = {
+  placeFill: { value: FILL.clone() }, placeFloor: { value: FLOOR.clone() },
   bakeColor: { value: null }, bakeDir: { value: null },
   bakeOrigin: { value: origin }, bakeSize: { value: size }
 }
@@ -127,7 +140,7 @@ export function bakedLight() {
   const solids = [...cut.filter(b => b.kind !== 'curb' && b.kind !== 'spruce'), ...extensions.ridge.filter(b => b.role === 'deck' || b.role === 'roof')]
     .map(b => [b.x-b.w/2, b.y||0, b.z-b.d/2, b.x+b.w/2, (b.y||0)+b.h, b.z+b.d/2])
   const near = (x, z, r) => solids.filter(s => s[0] < x+r && s[3] > x-r && s[2] < z+r && s[5] > z-r)
-  const active = lamps.map(l => ({ ...l, solids: near(l.x, l.z, l.range), hits: [] }))
+  const active = lamps.map(l => ({ ...l, solids: l.open ? [] : near(l.x, l.z, l.range), hits: [] }))
   const sky = new Uint8Array(NX*NY*NZ)
   const skyRays = [[0,8,0], [3,4,0], [-3,4,0], [0,4,3], [0,4,-3]]
   for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
@@ -168,11 +181,11 @@ let baked = null
 function compose() {
   const { hits, sky } = baked
   const acc = new Float32Array(sky.length*7)
-  lamps.forEach(({ lit, color: c }, lamp) => {
-    if (!lit) return
-    const h = hits[lamp]
+  lamps.forEach((l, lamp) => {
+    if (!l.lit) return
+    const h = hits[lamp], c = lampColor(l), boost = l.key && lampState.woken ? 1.3 : 1
     for (let i = 0; i < h.length; i += 5) {
-      const v = h[i]*7, e = h[i+1]
+      const v = h[i]*7, e = h[i+1]*boost
       acc[v] += c.r*e; acc[v+1] += c.g*e; acc[v+2] += c.b*e
       acc[v+3] += h[i+2]; acc[v+4] += h[i+3]; acc[v+5] += h[i+4]; acc[v+6] += e
     }
@@ -191,11 +204,18 @@ function compose() {
 }
 
 /** Which sodium lamps burn. Takes a PLACES entry (one lamp at the spawn and each
- * stop, every other one far away), a Set/array of indices into `lamps` (saved
- * lamps included), or nothing for the default half-dark town. Candle windows stay. */
+ * stop, every other one far away, and the place's own), a Set/array of indices into `lamps` (saved
+ * lamps included), or nothing for the default half-dark town. Candle windows stay.
+ * Nothing while a place is up means its lamp has been lit (campaign.js): the street comes back and the
+ * place turns warm. */
 export function setLampMask(mask) {
+  const woken = mask === undefined && !!lampState.place
+  if (!woken) lampState.place = mask?.stops ? mask.id : null
+  lampState.woken = woken
+  const place = lampState.place, mood = MOODS[place]
   let pick = i => i%2 === 0 && !lamps[i].stage
-  if (mask?.stops) {
+  if (woken) pick = i => !lamps[i].stage || lamps[i].stage === place
+  else if (mask?.stops) {
     const points = [mask.spawn, ...mask.stops.map(s => s.look)].filter(Boolean)
     const far = (l, p) => Math.hypot(l.x-p.x, l.z-p.z)
     const home = lamps.reduce((best, l, i) => l.fixture && !l.stage && (best < 0 || far(l, mask.spawn) < far(lamps[best], mask.spawn)) ? i : best, -1)
@@ -204,15 +224,25 @@ export function setLampMask(mask) {
     const set = new Set(mask)
     pick = i => set.has(i)
   }
-  lamps.forEach((l, i) => { l.lit = !l.fixture || pick(i) })
+  lamps.forEach((l, i) => {
+    // A place's own lamps burn only there; aboard the ship the town's lamps are not there at all.
+    if (l.own) l.lit = mask && !mask.stops ? pick(i) : l.stage === place && (!l.wake || woken)
+    else l.lit = mood?.map !== 'cape' && (!l.fixture || pick(i))
+  })
+  bakeUniforms.placeFill.value.copy(FILL)
+  bakeUniforms.placeFloor.value.copy(FLOOR)
+  if (mood?.fill) {
+    bakeUniforms.placeFill.value.fromArray(woken ? mood.litFill : mood.fill)
+    bakeUniforms.placeFloor.value.fromArray(mood.floor).multiplyScalar(woken ? 1.25 : 1)
+  }
   if (baked) compose()
   lampState.version++
 }
-export const lampState = { version: 0 }
+export const lampState = { version: 0, place: /** @type {string | null} */ (null), woken: false }
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */
-export function lampLit(material, { gain = 10, grime = true, glass = false } = {}) {
+export function lampLit(material, { gain = 10, grime = true, glass = false, cloth = false } = {}) {
   bakedLight()
   // Scanned props share one material between meshes: patch it once.
   if (material.userData.lampLit) return material
@@ -229,7 +259,7 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
       precision highp sampler3D;
       varying vec3 lampPos;
       uniform sampler3D bakeColor, bakeDir;
-      uniform vec3 bakeOrigin, bakeSize;
+      uniform vec3 bakeOrigin, bakeSize, placeFill, placeFloor;
       uniform vec4 burst;
       uniform vec3 burstAt;
       float grimeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -284,13 +314,17 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         float smear = smoothstep(.25, .85, grimeNoise(vec2((lampPos.x+lampPos.z)*3.1, lampPos.y*.9)));
         reflectedLight.directSpecular += seen * smear * (.045 + .7*pow(1.-clamp(dot(lampN, lampV), 0., 1.), 4.));
         ` : ''}
+        ${cloth ? `
+        // Washing with a lamp behind it glows through.
+        reflectedLight.directDiffuse += lampE * diffuseColor.rgb * (.32 * lampD.a * max(-dot(lampN, lampL), 0.) * smoothstep(1.7, 1.95, lampPos.y));
+        ` : ''}
         // sky visibility only dims the sky: a light in the street reaches what stands in the street
         float burstOn = clamp(dot(burst.rgb, vec3(.6)), 0., 1.);
         float sky = mix(.2, 1., lampC.a);
         reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);
         reflectedLight.indirectSpecular *= mix(mix(.35, 1., lampC.a), 1., burstOn);
         // Cold overcast fills every shade, so the lamps are the only warm thing and nothing is pure black.
-        reflectedLight.directDiffuse += (vec3(.29, .46, .78) * diffuseColor.rgb + vec3(.0094, .0144, .025)) * max(sky, .65) * (.78 + .22*lampN.y);
+        reflectedLight.directDiffuse += (placeFill * diffuseColor.rgb + placeFloor) * max(sky, .65) * (.78 + .22*lampN.y);
         // the burst from a hand (flash.js): behind its running front, brighter on what faces it
         vec3 toBurst = burstAt - lampPos;
         float away = length(toBurst);
@@ -301,11 +335,17 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
       `)
       // near walls and sandbags keep their texture at the peak of a burst
       .replace('#include <fog_fragment>', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', 'mix(.19, .12, smoothstep(.6, .95, lampN.y))', 'mix(.29, .2, smoothstep(.6, .95, lampN.y))'))
-    // a thin cool edge of sky on people, so they never vanish into the dark after a burst
-    if (/** @type {any} */ (shader).skinning) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      outgoingLight += vec3(.035, .06, .11) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+    // a thin cool edge of sky on people, so they never vanish into the dark after a burst,
+    // and the lit edge of whatever lamp stands behind them
+    // They stay darker than the street behind them until a burst finds their faces.
+    if (/** @type {any} */ (shader).skinning) shader.fragmentShader = shader.fragmentShader
+      .replace('reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);', 'reflectedLight.indirectDiffuse *= mix(sky*.45, 1., burstOn);')
+      .replace('reflectedLight.directDiffuse += (placeFill', 'reflectedLight.directDiffuse += mix(.5, 1., burstOn) * (placeFill')
+      .replace('#include <opaque_fragment>', `
+      float edge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+      outgoingLight += edge * (vec3(.035, .06, .11) + lampE * (.24 * smoothstep(-.2, .8, -dot(lampL, lampV)) * clamp(dot(lampN, lampL) + .4, 0., 1.)));
       #include <opaque_fragment>`)
   }
-  material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + before.toString().length
+  material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + cloth + before.toString().length
   return material
 }

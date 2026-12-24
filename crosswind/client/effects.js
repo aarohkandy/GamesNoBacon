@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import { buildRelay } from './relay.js'
+import { createWireSet } from './wire-set.js'
+import { RULES } from '../shared/game.js'
 import { boxes, mapId } from '../shared/arena.js'
 import { streetHeight } from './rainstreet-height.js'
-import { visible, eyeHeight } from '../shared/physics.js'
+import { visible, eyeHeight, clearPath } from '../shared/physics.js'
 import { createFlashGate } from './flash.js'
 
 const floorHeight = (x, z) => mapId === 'storm' ? streetHeight(x, z) : 0
@@ -154,7 +155,8 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
-const CLOTH = new THREE.Color(0.18, 0.14, 0.11)
+// Wool dust and road dirt knocked off a coat: pale enough to read against the coat it came from.
+const CLOTH = new THREE.Color(0.34, 0.29, 0.23)
 const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
 
@@ -250,15 +252,15 @@ function createTags(root) {
   // A man is not a wall: no sparks. Wool dust bursts off the coat and the rain on it flies.
   function struck(s, start) {
     const back = s.dir.clone().negate()
-    for (let i = 0; i < (s.head ? 20 : 16); i++) {
-      const wisp = i < 7
+    for (let i = 0; i < (s.head ? 22 : 18); i++) {
+      const wisp = i < 9
       const velocity = new THREE.Vector3().randomDirection().addScaledVector(i % 2 ? s.dir : back, .9)
         .multiplyScalar(wisp ? .55 : 1.1 + Math.random() * 1.6)
       velocity.y += wisp ? .2 : .6
       particles.push({
-        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .68 : .9, age: 0,
-        life: wisp ? .45 + Math.random() * .25 : .2 + Math.random() * .18,
-        size: wisp ? .36 : .024
+        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .82 : .9, age: 0,
+        life: wisp ? .5 + Math.random() * .3 : .2 + Math.random() * .18,
+        size: wisp ? .46 : .024
       })
     }
   }
@@ -320,89 +322,48 @@ function textureCanvas(width, height) {
   return { ctx: canvas.getContext('2d'), texture }
 }
 
-function createSensor(root) {
-  const sensor = new THREE.Group()
-  sensor.name = 'Weather uplink'
-  sensor.visible = false
-  root.add(sensor)
-  const { rotor, face } = buildRelay(sensor, mapId === 'storm')
-  const bulb = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .093, 16), new THREE.MeshBasicMaterial({ color: 0xffbe31 }))
-  bulb.name = 'Uplink strobe'
-  bulb.position.y = 1.047
-  sensor.add(bulb)
-  const halo = textureCanvas(64, 64)
-  const radial = halo.ctx.createRadialGradient(32, 32, 0, 32, 32, 31)
-  radial.addColorStop(0, '#fff')
-  radial.addColorStop(.28, '#ffffff8c')
-  radial.addColorStop(1, '#ffffff00')
-  halo.ctx.fillStyle = radial
-  halo.ctx.fillRect(0, 0, 64, 64)
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo.texture, transparent: true, depthWrite: false }))
-  glow.position.copy(bulb.position)
-  sensor.add(glow)
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.46),
-    new THREE.MeshBasicMaterial({ color: 0x142733, map: halo.texture, transparent: true, opacity: .83, depthWrite: false }))
-  shadow.rotation.x = -Math.PI / 2
-  shadow.position.set(-.065, .013, -.036)
-  shadow.renderOrder = 1
-  sensor.add(shadow)
-  const signal = new THREE.Mesh(new THREE.RingGeometry(.966, 1, 64),
-    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))
-  signal.rotation.x = -Math.PI / 2
-  signal.position.y = .028
-  sensor.add(signal)
-  const { ctx, texture } = textureCanvas(512, 192)
-  const readout = new THREE.Mesh(new THREE.PlaneGeometry(.615, .231), new THREE.MeshBasicMaterial({ map: texture }))
-  readout.name = 'Uplink countdown'
-  readout.position.z = .065
-  face.add(readout)
-  let lastText = ''
-  return (device, view, time) => {
-    sensor.visible = !!device
-    if (!device) return
-    sensor.position.set(device.x, Math.max(device.y ?? 0, floorHeight(device.x, device.z)), device.z)
-    const distance = Math.hypot(view.x - device.x, view.z - device.z)
-    const yaw = Math.atan2(view.x - device.x, view.z - device.z)
-    const tilt = Math.min(.57, Math.atan2(.79, distance))
-    const offset = .275 + .06 * Math.sin(tilt)
-    face.position.set(offset * Math.sin(yaw), .437, offset * Math.cos(yaw))
-    face.rotation.set(-tilt, yaw, 0, 'YXZ')
-    rotor.rotation.y = time * 5.2
-    const left = Math.max(0, device.remaining)
-    const urgent = left <= 8
-    const period = urgent ? .5 : 1
-    const phase = (1 - (left % period) / period) % 1
-    bulb.material.color.setHex(urgent ? 0xff4020 : 0xffca33)
-    signal.material.color.copy(bulb.material.color)
-    glow.material.color.copy(bulb.material.color)
-    const flash = Math.exp(-phase * 5)
-    bulb.material.color.multiplyScalar(1.05 + flash * 1.65)
-    glow.scale.setScalar(.31 + flash * .42)
-    glow.material.opacity = .35 + .64 * flash
-    signal.scale.setScalar(.45 + phase * 2.05)
-    signal.material.opacity = .9 * (1 - phase)
-    const stamp = device.site + left.toFixed(1)
-    if (stamp === lastText) return
-    lastText = stamp
-    const accent = urgent ? '#ff5823' : '#ffc448'
-    ctx.fillStyle = '#07171b'
-    ctx.fillRect(0, 0, 512, 192)
-    ctx.fillStyle = accent
-    ctx.fillRect(10, 10, 108, 139)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#09171a'
-    ctx.font = '900 98px system-ui'
-    ctx.fillText(device.site, 64, 78)
-    ctx.fillStyle = '#f8ffe9'
-    ctx.font = 'bold 145px monospace'
-    ctx.fillText(left.toFixed(1).padStart(4, '0'), 312, 87)
-    for (let i = 0; i < 25; i++) {
-      ctx.fillStyle = i * (device.total ?? 35) / 25 < left ? accent : '#254148'
-      ctx.fillRect(10 + 19.8 * i, 163, 16, 16)
+// The wire, as the street sees it: the set comes down on its crate as a striker plants it, the
+// mast goes up, the key sends faster as it nears the end, and a cut parts the wire.
+function createPlant(root) {
+  const wire = createWireSet(root)
+  let job = null, last = null, place = null, clock = 0, round
+  function update(game, dt) {
+    clock += dt
+    if (game.round !== round || game.phase === 'buy') job = last = place = null
+    round = game.round
+    for (const e of game.events ?? []) {
+      if ((e.type === 'planting' || e.type === 'cutting') && job?.n !== e.n) job = { ...e, at: clock }
     }
-    texture.needsUpdate = true
+    // The server says it once a second: silent longer than that, the hands have left it.
+    const since = job ? clock - job.at : Infinity
+    const hands = since < 1.3 ? job : null
+    const done = game.phase === 'end' || game.phase === 'finished'
+    const outcome = !done ? undefined : game.reason === 'Signal unlinked' ? 'cut' : game.reason === 'Uplink complete' ? 'sent' : undefined
+    let device = game.device
+    if (device) last = { ...device }
+    else if (outcome) device = last
+    const planting = !device && !done && hands?.type === 'planting'
+      ? 1 - Math.max(0, hands.left - since) / RULES.link : undefined
+    if (planting !== undefined) device = { x: hands.x, z: hands.z, site: hands.site }
+    if (!device) {
+      place = null
+      return wire.update(null, dt)
+    }
+    if (!place || Math.hypot(place.from.x - device.x, place.from.z - device.z) > 1) {
+      // Set down in front of the man planting it, not through his boots, unless a wall is there.
+      const man = game.players.find(p => p.id === job?.id)
+      const yaw = man?.yaw ?? 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw)
+      const ahead = man && clearPath(device.x, device.z, device.x + fx * 1.1, device.z + fz * 1.1, .2) ? .72 : 0
+      const x = device.x + fx * ahead, z = device.z + fz * ahead
+      place = { from: { x: device.x, z: device.z }, x, z, yaw }
+    }
+    return wire.update({ ...device, x: place.x, z: place.z }, dt, {
+      yaw: place.yaw, floor: Math.max(device.y ?? 0, floorHeight(place.x, place.z)), total: device.total,
+      planting, outcome,
+      cutting: device && !done && hands?.type === 'cutting' ? 1 - Math.max(0, hands.left - since) / RULES.unlink : 0
+    })
   }
+  return { update, group: wire.group, dispose: wire.dispose }
 }
 
 function createLabel(root) {
@@ -462,11 +423,11 @@ export function createEffects(scene) {
   root.name = 'Match effects'
   scene.add(root)
   const tags = createTags(root)
-  const sensor = createSensor(root)
+  const plant = createPlant(root)
   const labels = []
   let round
   return {
-    shot: tags.shot,
+    shot: tags.shot, wire: plant.group,
     // Name plates are built ahead: the first teammate in view must not stall a frame.
     warm() { while (labels.length < 9) labels.push(createLabel(root)) },
     update(game, view, dt) {
@@ -476,7 +437,7 @@ export function createEffects(scene) {
         round = game.round
       }
       tags.update(dt)
-      sensor(game.device, view, game.time)
+      const { tap, urgent, lamp } = plant.update(game, dt)
       let used = 0
       for (const p of game.players) {
         if (p.id === view.id || p.team !== view.team || !p.alive) continue
@@ -487,11 +448,14 @@ export function createEffects(scene) {
         labels[used++].update(p, distance)
       }
       for (let i = used; i < labels.length; i++) labels[i].sprite.visible = false
+      // The Morse key just struck: where, for whoever is listening.
+      return tap ? { x: lamp.x, y: lamp.y, z: lamp.z, urgent } : null
     },
     dispose() {
       root.removeFromParent()
       tags.clear()
       tags.dispose()
+      plant.dispose()
       const resources = new Set()
       root.traverse(object => {
         if (object instanceof THREE.Mesh) resources.add(object.geometry)

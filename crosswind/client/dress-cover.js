@@ -11,6 +11,7 @@ import { SCAN_METRES, scannedMaterial, alsoWait } from './materials.js'
 import { dressMaterial } from './dress-kit.js'
 import { makeDressAtlas } from './dress-posters.js'
 import { block, lampward } from './debris.js'
+import { buildBarricade } from './dress-barricade.js'
 // Sacks, crates and drums are scans (public/dress/cover/cover.glb), each normalised to a unit
 // box in Blender so one instance fills exactly the place it is given inside the collision box.
 const placed = {}
@@ -43,7 +44,7 @@ const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
 const tarred = [0xc4bcb0, 0xa89e92, 0xd8cab6, 0xb4a28c, 0xccc0ae]
 const pale = [0xffffff, 0xfff0d0, 0xe6dccb, 0xf4e6c8, 0xd8cdb8]
 
-function scans(group, items) {
+function scans(group, items, prefix = 'Blackwater / cover / ') {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
   alsoWait(new GLTFLoader().loadAsync('/dress/cover/cover.glb').then(gltf => {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
@@ -71,12 +72,13 @@ function scans(group, items) {
           turn.setFromAxisAngle(up, item.yaw)
           // Each bag settles its own way.
           if (kind === 'bag') turn.multiply(roll.setFromEuler(tilt.set(Math.sin(i * 7.3) * .07, Math.sin(i * 3.7) * .06, Math.sin(i * 5.1) * .06)))
+          if (item.roll) turn.multiply(roll.setFromEuler(tilt.set(0, 0, item.roll)))
           at.compose(position.fromArray(item.at), turn, scale.fromArray(item.size))
           mesh.setMatrixAt(i, at)
           mesh.setColorAt(i, colour.setHex(item.tint))
         })
         mesh.computeBoundingSphere()
-        mesh.name = 'Blackwater / cover / ' + kind
+        mesh.name = prefix + kind
         mesh.castShadow = mesh.receiveShadow = true
         group.add(mesh)
       }
@@ -137,8 +139,8 @@ function freight(b, frame, y, low) {
     }
     base += ht
   })
-  // Lorry sheets and nailed boards over the longer side walls; the two strike walls stay bare.
-  if (long < 3 || low || (Math.abs(b.x) < 6 && Math.abs(b.z) > 20)) return
+  // Lorry sheets and nailed boards over the longer side walls.
+  if (long < 3 || low) return
   const face = frame(b.x, b.z, alongX ? 0 : 1, alongX ? 1 : 0)
   for (const turn of [0, Math.PI]) lash(face.child(0, 0, turn), { x: b.x, z: b.z, w: long, d: short, h: b.h }, y, rand)
 }
@@ -380,9 +382,18 @@ export function buildCover(scene, floorAt, low) {
   const batch = masonryBatch(SCAN_METRES)
   const atlas = makeDressAtlas()
   let barriers = 0
+  // The two walls across the avenue are built whole; every other crate box is freight.
+  const gates = [[], []]
   for (const b of boxes) {
     if (b.kind === 'barrier') barricade(b, batch.frame, floorAt(b.x, b.z), atlas, barriers++)
-    if (b.kind === 'crate') freight(b, batch.frame, floorAt(b.x, b.z), low)
+    if (b.kind !== 'crate') continue
+    if (Math.abs(b.x) < 6 && Math.abs(b.z) > 20) gates[b.z > 0 ? 0 : 1].push(b)
+    else freight(b, batch.frame, floorAt(b.x, b.z), low)
+  }
+  for (const list of gates) {
+    const wall = buildBarricade(list, atlas)
+    scans(wall.group, wall.scans, `Blackwater / barricade cover / ${wall.name} `)
+    scene.add(wall.group)
   }
   strikeLitter(batch.frame, atlas, floorAt)
   const timber = scannedMaterial('timber', { vertexColors: true, roughness: .95 })

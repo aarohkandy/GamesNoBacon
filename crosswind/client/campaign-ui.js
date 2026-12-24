@@ -39,6 +39,20 @@ function damage(heading, rows) {
   return plate
 }
 
+// What the night is about, shown: the thing itself, who carries it and what to do with it.
+function wireCard(attack) {
+  const card = element('figure', 'wire-card')
+  const picture = element('img')
+  picture.src = new URL('./wire-set.jpg', import.meta.url).href
+  picture.alt = 'A telegraph set on a crate, its mast raised and its wire run out'
+  const text = element('figcaption')
+  text.append(element('b', '', 'The wire'), element('span', '', attack
+    ? 'Our telegraph set. Any striker can set it: stand on A or B, hold E, then guard it until it has sent.'
+    : 'The strikers will set it at A or B. Keep them off. If it goes in, stand by it and hold E for ten seconds to cut it.'))
+  card.append(picture, text)
+  return card
+}
+
 /** start(options) joins a solo match; leave() drops it and returns to the menu. */
 export function createCampaign({ start, leave }) {
   let dialog, sign, lesson, signTimer, debriefTimer, tutorial
@@ -78,6 +92,14 @@ export function createCampaign({ start, leave }) {
 
   const close = () => dialog?.close()
 
+  // The menu's big button says where the week stands.
+  function nameButton() {
+    const label = document.getElementById('campaign')?.firstChild
+    if (!label) return
+    const save = loadSave(localStorage)
+    label.textContent = save.match && save.match < MATCHES.length ? 'Continue ' + MATCHES[save.match].day + ' ' : 'Strike Night '
+  }
+
   function restart() {
     storeSave(localStorage, newSave())
     open()
@@ -101,7 +123,8 @@ export function createCampaign({ start, leave }) {
     const parts = [
       week,
       heading('Strike Night  ·  ' + match.day, match.title, ARENAS[match.map] + '  ·  ' + goal + '  ·  First to ' + match.wins),
-      telegram(save.won[save.match] === false ? [...match.lost.slice(0, 1), ...match.before.slice(1)] : match.before)
+      telegram(save.won[save.match] === false ? [...match.lost.slice(0, 1), ...match.before.slice(1)] : match.before),
+      wireCard(match.side === 'attack')
     ]
     if (left.length) parts.push(damage('As you left it', left))
     screen(parts, [
@@ -224,6 +247,7 @@ export function createCampaign({ start, leave }) {
     ended = false
     if (sign) sign.hidden = lesson.hidden = true
     delete document.body.dataset.campaign
+    nameButton()
   }
 
   // Changing arena reloads the page; come back to the same telegram.
@@ -238,5 +262,6 @@ export function createCampaign({ start, leave }) {
   }
 
   api = { open }
+  nameButton()
   return { update, stop, resume, get active() { return !!active } }
 }

@@ -114,7 +114,7 @@ export async function checkUI(page) {
   assert.equal(await level.inputValue(), String(initialLevel))
   await el('#level').blur()
   await pressed('#mode-solo')
-  assert.equal(await el('#play-label').textContent(), 'Play')
+  assert.equal(await el('#play-label').textContent(), 'Quick match')
   assert.equal(page.url(), initialURL)
   if (viewport) await page.setViewportSize(viewport)
 }

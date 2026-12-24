@@ -1,4 +1,4 @@
-// Hits that land: brass hit mark, tram-ticket kill stub, damage smear,
+// Hits that land: brass hit mark, tram-ticket kill stub, the wound arc and smear,
 // last-one-standing plate and the cap that leaves a struck head.
 import * as THREE from 'three'
 import { CHANGES, changed, inZone } from '../shared/changes.js'
@@ -74,6 +74,7 @@ export function createHitFX(root = document.getElementById('hud')) {
   plate.removeAttribute('aria-hidden')
   stubs.setAttribute('role', 'status')
   plate.setAttribute('role', 'status')
+  const flinch = add('fx-flinch')
   const smears = new Set()
   let ticket = 4000 + Math.floor(Math.random() * 500)
 
@@ -121,21 +122,32 @@ export function createHitFX(root = document.getElementById('hud')) {
 
   function place(smear, yaw) {
     const angle = yaw - smear.bearing
-    // Centred on the glass's edge, so only its inner half shows: a red rim, never a shape.
-    const x = 50 + Math.sin(angle) * 50, y = 50 - Math.cos(angle) * 50
-    smear.el.style.left = x + '%'
-    smear.el.style.top = y + '%'
+    // The arc turns about the sight. The stain sits centred on the glass's edge, so only its
+    // inner half shows: a red rim, never a shape.
+    if (!smear.round) {
+      smear.el.style.left = 50 + Math.sin(angle) * 50 + '%'
+      smear.el.style.top = 50 - Math.cos(angle) * 50 + '%'
+    }
     smear.el.style.transform = `translate(-50%,-50%) rotate(${angle}rad)`
   }
 
-  // bearing: world yaw toward whoever fired. The mark stays put as you turn.
-  function hurt(bearing, yaw) {
-    const el = add('fx-smear')
-    const smear = { el, bearing }
-    smears.add(smear)
-    place(smear, yaw)
-    el.animate([{ opacity: 0 }, { opacity: 1, offset: .08 }, { opacity: .85, offset: .55 }, { opacity: 0 }],
-      { duration: 600 }).onfinish = () => { el.remove(); smears.delete(smear) }
+  // bearing: world yaw toward whoever fired; the marks stay put as you turn.
+  // strength: the health the round took, 0 to 1, which sets how heavy everything is.
+  function hurt(bearing, yaw, strength = .25) {
+    const weight = Math.max(.3, Math.min(1, strength * 2))
+    const show = (className, round, frames, duration) => {
+      const el = add(className)
+      el.style.setProperty('--weight', String(weight))
+      const smear = { el, bearing, round }
+      smears.add(smear)
+      place(smear, yaw)
+      el.animate(frames, { duration }).onfinish = () => { el.remove(); smears.delete(smear) }
+    }
+    const fade = top => [{ opacity: 0 }, { opacity: top, offset: .05 }, { opacity: top, offset: .6 }, { opacity: 0 }]
+    show('fx-smear', false, fade(.6 + .4 * weight), 600 + 500 * weight)
+    show('fx-wound', true, fade(1), 800 + 700 * weight)
+    flinch.getAnimations().forEach(a => a.cancel())
+    flinch.animate([{ opacity: 0 }, { opacity: .25 + .65 * weight, offset: .08 }, { opacity: 0 }], { duration: 260 + 360 * weight })
   }
 
   function last(team, name = TEAM[team]) {
@@ -166,7 +178,7 @@ export function createHitFX(root = document.getElementById('hud')) {
       smears.clear()
       stubs.replaceChildren()
       dying(0)
-      for (const el of [mark, plate]) el.getAnimations().forEach(a => a.cancel())
+      for (const el of [mark, plate, flinch]) el.getAnimations().forEach(a => a.cancel())
     }
   }
 }

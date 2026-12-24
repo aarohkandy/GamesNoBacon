@@ -1,13 +1,13 @@
 import { createAthlete } from './avatars.js'
 import { setWeatherFinish } from './equipment-surfaces.js'
-import { createPeriodGun } from './weapon-guns.js'
+import { createWorldGun, muzzles } from './weapon-assets.js'
 
 export { createTagger } from './taggers.js'
 export { createPeriodView as createViewModel } from './weapon-view.js'
 
 export function createAvatar(team) {
   // Athletes carry the same 1947 arms as the first-person view.
-  const athlete = createAthlete(team, id => createPeriodGun(id, true).model)
+  const athlete = createAthlete(team, createWorldGun)
   let gun, storm
   return {
     ...athlete,
@@ -40,6 +40,6 @@ function periodFlash(root, id) {
   const gun = root.getObjectByName('period/' + id)
   const flash = gun?.getObjectByName('pulseFlash')
   if (!flash) return
-  flash.position.z = createPeriodGun(id, true).muzzle[2] - 0.02
+  flash.position.set(muzzles[id][0], muzzles[id][1], muzzles[id][2] - 0.02)
   flash.children[0].material.color.setHex(0xffb35a)
 }

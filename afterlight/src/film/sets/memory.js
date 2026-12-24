@@ -7,7 +7,7 @@ import { createCity } from './city.js';
 import { addFronts } from './street.js';
 import { makeClockFace } from './clock.js';
 
-const { box, cyl, rod, tube, rng, V } = L;
+const { box, cyl, rod, tube, V } = L;
 const PI = Math.PI;
 
 export default async function memory(kit) {
@@ -15,7 +15,6 @@ export default async function memory(kit) {
   const group = new T.Group();
   group.name = 'Low Bell sea gate';
   const batch = L.createBatch(kit);
-  const r = rng(9);
   const time = { value: 0 };
   const fog = new T.FogExp2(0x06121a, .03);
   kit.pbr('gate', 'rusty_metal_02', 1.7, { mean: [.075, .1, .105], roughness: .55, metalness: .4 });
@@ -279,7 +278,7 @@ export default async function memory(kit) {
       adrift.rotation.y = .02 * Math.sin(t * .7);
       wheel.rotation.z = held ?? -.35 * Math.min(12, t - since) - .06 * Math.sin(t * 2.1);
       swing += (pulled - swing) * .12;
-      bell.rotation.z = .5 * swing * Math.sin(t * 9);
+      bell.rotation.z = .05 * swing * Math.sin(t * 9); // a long rope: a small swing at the top is a big one at the hand
       bell.position.y = 3.55 - .12 * swing;
     },
     anchors: {

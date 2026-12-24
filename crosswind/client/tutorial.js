@@ -3,7 +3,7 @@
 const STEPS = [
   { id: 'buy', text: 'Press <kbd>B</kbd> and buy the armour waistcoat.' },
   { id: 'stop', text: 'Stop walking before you shoot.' },
-  { id: 'head', text: 'Aim at the cap. One clean shot.' },
+  { id: 'head', text: 'Aim for the cap: a head hit does far more harm than the body.' },
   { id: 'pull', text: 'The gun climbs. Pull the mouse down as you fire.' },
   { id: 'wire', text: 'The marked plates are the sites. Hold <kbd>E</kbd> on one to plant the strike wire.' },
   { id: 'guard', text: 'It is in. Now hold the site: they need ten seconds to cut it.' },

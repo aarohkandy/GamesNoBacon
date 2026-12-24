@@ -11,8 +11,7 @@ final = Path('out/final'); final.mkdir(parents=True, exist_ok=True)
 index_path = final / 'index.json'
 index = json.loads(index_path.read_text()) if index_path.exists() else {}
 LOUD = {'q': -22, 'b': -21, 'n': -20, 'u': -19, 's': -18}
-TAPE = {10, 12}  # Oda on the lantern recording
-ODA_REF = ['out/maya-vs/oda-qwen.npy']
+TAPE = ('Teo. Mara. Wake up.', 'My children are down there.')  # Mum on the lantern
 embs = {}
 
 def emb(p):
@@ -34,8 +33,8 @@ def rank(t, row, ref, oda):
     e = emb(t['wav'][:-4] + '.npy')
     sim = float(e @ ref) if ref is not None else .8
     score = .8 * t['mos'] + 5 * sim + .05 * min(t['pitch_sd'], 5) + .25 * min(t['pace_cv'], 1) - 5 * t['wer'] - 2 * len(rejects(t, row))
-    if row['n'] == 12:  # one woman across two models: nearest to her other line, same pitch and pace
-        score += 6 * sim - abs(np.log2(max(t['pitch_hz'], 60) / oda['hz'])) * 2 - abs(len(row['text'].split()) / t['tight'] - oda['wps']) * .3
+    if row['text'] == TAPE[0]:  # one woman across two models: nearest to her own voice, same pitch
+        score += 6 * sim - abs(np.log2(max(t['pitch_hz'], 60) / oda['hz'])) * 2
     return score
 
 def compress(y, sr, hold=.35):
@@ -63,7 +62,7 @@ def encode(t, row, dest):
     y, sr = sf.read(t['wav'], dtype='float32')
     y, moved = compress(y, sr)
     src = dest.with_suffix('.src.wav'); sf.write(src, y, sr)
-    tape = row['n'] in TAPE
+    tape = row['text'] in TAPE and row['speaker'] == 'Mum'
     tone = ('highpass=f=220,lowpass=f=4200,aecho=0.85:0.75:17|31:0.16|0.1' if tape
             else 'highpass=f=320,lowpass=f=3500,acompressor=threshold=0.1:ratio=3:attack=8:release=120' if row['n'] in radio else 'highpass=f=55')
     log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', str(src), '-af', tone + ',apad=pad_dur=0.5,ebur128', '-f', 'null', '-'],

@@ -143,18 +143,24 @@ const PLACED = {
   planter_pot_clay: [[-28.45, .46, 21.8, 0], [-28.05, .46, 21.86, 2], [-27.6, .46, 21.8, 4], [-27.05, 0, 21.84, 1], [-26.7, 0, 21.72, 3]],
   painted_wooden_chair_01: [[-13.45, 0, 16.9, -2.2], [27.9, 0, 3.6, 1.1, 0, HALF]],
   barrel_stove: [[-26.3, 0, -15.62, 0]],
+  // Orchid Row: the pots under Mrs Han's orchids. Concourse: the clock, its hands where the power left them.
+  potted_plant_04: [...Array.from({ length: 12 }, (_, i) => [-37.7, 1.45, 17.85 + i*.655, i*2.1, 0, 0, 1.7]), ...Array.from({ length: 9 }, (_, i) => [-39.2, 2.08, 17.85 + i*.87, i*1.3, 0, 0, 1.7])],
+  wall_clock: [[19.24, 6.3, -25.3, -HALF, 0, 0, 6.2]],
 }
+// The scans that are not packed as one .glb file.
+const UNPACKED = new Set(['potted_plant_04', 'wall_clock'])
 
 export function buildProps(group) {
   // Node tests have no image loader, and need no props.
   if (typeof document === 'undefined' || !document.createElementNS) return
   const loader = new GLTFLoader()
-  const matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), one = new T.Vector3(1, 1, 1)
-  for (const [name, placed] of Object.entries(PLACED)) loader.load(`/props/${name}.glb`, gltf => {
+  const matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), size = new T.Vector3()
+  for (const [name, placed] of Object.entries(PLACED)) loader.load(UNPACKED.has(name) ? `/props/${name}/${name}.gltf` : `/props/${name}.glb`, gltf => {
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse(node => {
       const source = /** @type {T.Mesh} */ (node)
-      if (!source.isMesh) return
+      // A clock's glass would cost a whole extra pass of the street.
+      if (!source.isMesh || /glass/.test(/** @type {any} */ (source.material).name)) return
       const material = /** @type {T.MeshStandardMaterial} */ (source.material)
       // Everything out here is wet.
       material.roughness = .78
@@ -164,8 +170,8 @@ export function buildProps(group) {
       // Only the drums are metal; the packed map would mirror the flash off wood and rubber.
       if (!/Barrel|stove/.test(name)) { material.metalnessMap = null; material.metalness = 0 }
       const mesh = new T.InstancedMesh(source.geometry, lampLit(material, { grime: false }), placed.length)
-      placed.forEach(([x, y, z, ry = 0, rx = 0, rz = 0], i) => {
-        matrix.compose(new T.Vector3(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz, 'YXZ')), one)
+      placed.forEach(([x, y, z, ry = 0, rx = 0, rz = 0, scale = 1], i) => {
+        matrix.compose(new T.Vector3(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz, 'YXZ')), size.setScalar(scale))
         mesh.setMatrixAt(i, matrix.multiply(source.matrixWorld))
       })
       mesh.name = 'Rain District / ' + name

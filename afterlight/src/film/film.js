@@ -117,6 +117,7 @@ const waiting = {quay:[[-2.6,0,-22],[-1.9,0,-21.4],[2,0,-19]], heights:[[-2.4,0,
 const PAPERS = {lane:['order', 'tag'], wheelhouse:['photo', 'order']};
 const HANDS = ['lane', 'quay', 'wheelhouse', 'memory'];
 // Where the camera goes to work on a thing, from the thing.
+/** @type {Record<string, [number, number, number]>} */
 const VIEWS = {lantern:[.55, .42, .8], poster:[.55, -.05, 1.35], engine:[.3, .42, .85], wheel:[.55, .3, 1.55], rope:[.75, .2, 1.25]};
 
 // The night bag and what is in it, and the lantern on its own.
@@ -1019,7 +1020,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const k = act.shown, come = api.motion ? smooth(act.age / .9) : 1;
     if (!act.offer && VIEWS[target]) {
       thing(set, target, spot);
-      from.copy(spot).add(tmp.set(...(world === 'together' ? [0, .35, 2.7] : VIEWS[target])));
+      from.copy(spot).add(tmp.fromArray(world === 'together' ? [0, .35, 2.7] : VIEWS[target]));
       camera.position.lerp(from, come);
       aimed.copy(lookAt.copy(spot)).sub(camera.position).normalize();
       camera.getWorldDirection(tmp);
@@ -1080,14 +1081,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (world === 'together') { // the two of them take a side each
       set.data.hold?.(-.5 - 2.4 * k);
       const hub = set.anchor('wheel').p;
-      for (const [who, side] of [['oda', 1], ['ines', -1]]) {
+      for (const [who, side] of /** @type {[string, number][]} */ ([['oda', 1], ['ines', -1]])) {
         const actor = set.actors[who];
         if (!actor) continue;
         actor.root.visible = true;
         actor.root.position.set(hub.x + side * .72, set.floor, hub.z + .34);
         actor.root.rotation.y = Math.atan2(-side * .72, -.34);
-        for (const [limb, up] of [['left', side * .2], ['right', -side * .2]])
-          actor.person?.reach(limb, tmp2.set(hub.x + side * .5, hub.y + up + side * .16 * k, hub.z + .08).clone(), come);
+        for (const [limb, up] of /** @type {[string, number][]} */ ([['left', .2], ['right', -.2]]))
+          actor.person?.reach(limb, new T.Vector3(hub.x + side * .5, hub.y + side * (up + .16 * k), hub.z + .08), come);
       }
     }
     act.at.copy(spot);
