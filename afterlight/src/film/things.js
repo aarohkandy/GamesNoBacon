@@ -122,7 +122,7 @@ function speckle(w, h, color, age) {
 }
 
 /** Draw a sheet: title, lines, and what the hand has done to it so far (k). Also where the hand is. */
-export function inkSheet(g, w, h, {words = [], mark = null, row = 0, sign = 'M. Venn', base = null, glass = false}, k) {
+export function inkSheet(g, w, h, {words = [], mark = null, row = 0, sign = 'M. Venn', base = null, glass = false, big: large = false}, k) {
   if (base) g.drawImage(base, 0, 0);
   else g.clearRect(0, 0, w, h);
   g.textAlign = 'center';
@@ -130,9 +130,9 @@ export function inkSheet(g, w, h, {words = [], mark = null, row = 0, sign = 'M. 
   const ink = glass ? '#f4ead2' : '#211a10';
   const [title, ...lines] = words;
   g.fillStyle = ink;
-  const big = Math.round(h * .085), small = Math.round(h * .062);
-  if (title) g.font = `700 ${big}px Georgia, serif`, g.fillText(title, w / 2, h * .14, w * .9);
-  if (title && !glass) g.fillRect(w * .1, h * .175, w * .8, 3);
+  const big = Math.round(h * (large ? .34 : .085)), small = Math.round(h * .062);
+  if (title) g.font = `700 ${big}px Georgia, serif`, g.fillText(title, w / 2, h * (large ? .62 : .14), w * .9);
+  if (title && !glass && !large) g.fillRect(w * .1, h * .175, w * .8, 3);
   const step = Math.min(h * .11, h * .56 / Math.max(1, lines.length)), top = h * .29;
   g.font = `${Math.min(small, Math.round(step * .7))}px Georgia, serif`;
   const total = lines.reduce((n, l) => n + l.length, 0);
@@ -242,8 +242,10 @@ function lantern(quality) {
     const lights = [];
     lamp.group.traverse(o => { if (o.isLight) lights.push(o); });
     for (const light of lights) { light.visible = false; light.layers.set(31); }
-    const bounds = new T.Box3().setFromObject(lamp.group);
-    lamp.bounds = bounds;
+    // meshes only: its halo sprites are far wider than the lantern
+    lamp.bounds = new T.Box3();
+    lamp.group.updateMatrixWorld(true);
+    lamp.group.traverse(o => { if (o.isMesh && o.name !== 'Living flame') lamp.bounds.expandByObject(o); });
   }
   const copy = lamp.group.clone(true), lights = [];
   copy.traverse(o => { if (o.isLight) lights.push(o); });
@@ -277,10 +279,12 @@ const make = {
     const body = lantern(lib.quality), root = group(body), handle = point(root, 0, .115, .01);
     const scratched = o.foot ? paper(lib.kit, {wide:true}) : null;
     if (scratched) { // two letters scratched on its foot, turned up to the light
-      scratched.sheet.scale.set(.32, .26, 1);
-      scratched.sheet.position.set(0, -.1, .06);
+      scratched.sheet.scale.set(.3, .3, 1);
+      scratched.sheet.position.set(0, -.124, 0);
+      scratched.sheet.rotation.x = Math.PI / 2;
+      scratched.sheet.material.color.set(0xc9a056);
       root.add(scratched.sheet);
-      scratched.ink({words:['M · T']}, 0);
+      scratched.ink({words:['M · T'], big:true}, 0);
     }
     return {root, handle, grip:'fist', at:[.36, -.12], light:{at:body, from:o.lit ?? .15, to:o.move === 'dark' ? 0 : o.to ?? 1}, set(k, time) {
       const move = o.move ?? 'light', s = smooth(k);
@@ -372,17 +376,19 @@ const make = {
     }};
   },
   handset(m, o) {
-    const bar = tube(m.bakelite, [[0, -.075, 0], [0, -.04, -.03], [0, .04, -.03], [0, .075, 0]], .016);
-    const ear = at(turn(lathe(m.bakelite, [[0, 0], [.038, .002], [.036, .02], [.018, .03], [0, .032]]), -Math.PI / 2), 0, .083, .012);
-    const mouth = at(turn(lathe(m.bakelite, [[0, 0], [.03, .002], [.034, .024], [.016, .03], [0, .03]]), -Math.PI / 2), 0, -.083, .01);
-    const cord = tube(m.black, [[0, -.09, -.005], [.012, -.14, 0], [-.012, -.17, .01], [.02, -.21, 0], [.05, -.3, -.02]], .0045, 48);
-    const body = group(bar, ear, mouth, cord), root = group(body), handle = point(body, 0, 0, -.028);
+    // seen side on, the old shape: a bowed handle, a cup at each end turned to your face
+    const bar = tube(m.bakelite, [[-.008, -.082, 0], [.026, -.045, 0], [.032, 0, 0], [.026, .045, 0], [-.008, .082, 0]], .0135);
+    const cup = profile => turn(lathe(m.bakelite, profile), 0, 0, Math.PI / 2);
+    const ear = at(cup([[0, 0], [.016, .002], [.02, .014], [.036, .026], [.037, .036], [.03, .04], [0, .038]]), 0, .082, 0);
+    const mouth = at(cup([[0, 0], [.015, .002], [.019, .016], [.03, .03], [.032, .044], [.022, .05], [0, .046]]), 0, -.082, 0);
+    const cord = tube(m.black, [[0, -.09, 0], [.012, -.14, 0], [-.012, -.17, .01], [.02, -.21, 0], [.05, -.3, -.02]], .0045, 48);
+    const body = group(bar, ear, mouth, cord), root = group(body), handle = point(body, .034, 0, .006);
     const cradle = o.move === 'hang' ? group(box(m.wood, .11, .2, .025), at(ring(m.brass, .028, .005, Math.PI), 0, -.04, .025)) : null;
     if (cradle) { cradle.position.set(-.1, -.03, -.05); cradle.children[1].rotation.z = Math.PI; root.add(cradle); }
     return {root, handle, grip:'fist', at:[.42, -.2], set(k) {
       const s = smooth(k);
       if (o.move === 'hang') { body.position.set(-.1 * s, -.025 * s + Math.sin(s * Math.PI) * .045, -.01 * s); body.rotation.set(0, -.2, -.5 * (1 - s)); }
-      else { body.position.set(.03 * s, -.07 + .11 * s, .02 * s); body.rotation.set(-.1 * s, -.45 * s, -.75 + .95 * s); }
+      else { body.position.set(.01 * s, -.07 + .11 * s, .02 * s); body.rotation.set(-.1 * s, .5 - .2 * s, -.75 + .95 * s); }
     }};
   },
   mic(m, o) {
@@ -578,7 +584,7 @@ const make = {
     const lampIn = o.lamp ? at(lantern(lib.quality), -.01, .1, 0) : null;
     if (lampIn) { lampIn.scale.setScalar(.55); goods.add(lampIn); }
     const body = group(basket, goods, arch), root = group(body), handle = point(body, 0, .143, .01);
-    return {root, handle, grip:'fist', at:[.36, -.34], tilt:[.2, -.25, 0], set(k, time) {
+    return {root, handle, grip:'fist', at:[.36, -.34], tilt:[.2, -.25, 0], light:lampIn ? {at:lampIn, from:.1, to:.8} : null, set(k, time) {
       const s = smooth(k);
       body.position.set(0, -.05 + .11 * s, .02 * s);
       body.rotation.z = Math.sin(k * 7) * .07 * (1 - k);

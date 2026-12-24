@@ -17,6 +17,22 @@ import * as THREE from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
+// One scale and tint over all probe light, for a map baked by day that plays by night: every standard
+// material shares this one array, so a change costs nothing. A night's row says `probe: [scale, hex]`;
+// call tintProbes(...(row.probe ?? [])) each frame (arena-light.js does it for Cape).
+const probeLight = new Float32Array([1, 1, 1]), probeColor = new THREE.Color()
+for (const name of /** @type {const} */ (['lambert', 'phong', 'toon', 'standard', 'physical'])) {
+  /** @type {any} */ (THREE.ShaderLib[name].uniforms).probeLight = { value: probeLight }
+}
+THREE.ShaderChunk.lightprobes_pars_fragment = THREE.ShaderChunk.lightprobes_pars_fragment.replace(
+  'vec3 getLightProbeGridIrradiance(', 'uniform vec3 probeLight;\nvec3 getLightProbeGridIrradiance(')
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'irradiance += getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal );',
+  'irradiance += probeLight * getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal );')
+export function tintProbes(scale = 1, hex = 0xffffff) {
+  probeColor.setHex(hex).multiplyScalar(scale).toArray(probeLight)
+}
+
 export async function bakeGI(renderer, scene, {
   volumes, states = /** @type {Record<string, { box: number[], scale: number }>} */ ({}),
   emitters = /** @type {any[]} */ ([]), hide = /** @type {any[]} */ ([]), bounces = 1,

@@ -41,7 +41,8 @@ export function layStreets(frame, atlas, grime, low) {
       const f = frame(x, z, nx, nz)
       // North and south fronts run on round the corners.
       const span = nx ? b.d : b.w + 1.9
-      const lift = n * .00011 + (nx ? .0006 : 0)
+      // Where two footways meet at a corner, one laps over the other.
+      const lift = n * .00011 + (nx ? .0055 : 0)
       for (let u = -span / 2; u < span / 2 - .05;) {
         let w = .55 + rnd() * .55
         if (span / 2 - u - w < .4) w = span / 2 - u
@@ -73,9 +74,9 @@ export function layStreets(frame, atlas, grime, low) {
         const p = (t, o) => [x0 + dx * t - dz * o, y, z0 + dz * t + dx * o]
         world.quad(kind, color, p(t0, to), p(t1, to), p(t1, from), p(t0, from))
       }
-      q(-.034, .034, .016, 0xb8b4ac, 'rail')
-      q(.034, .085, .008, 0x3a3430, 'flat')
-      q(-.075, -.034, .009, 0x6a4a34, 'metal')
+      q(-.034, .034, .019, 0xb8b4ac, 'rail')
+      q(.034, .085, .0135, 0x3a3430, 'flat')
+      q(-.075, -.034, .0145, 0x6a4a34, 'metal')
     }
   }
   const gauge = (x, z0, z1) => { rail(x - .72, z0, x - .72, z1); rail(x + .72, z0, x + .72, z1) }

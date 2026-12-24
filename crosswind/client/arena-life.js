@@ -1,6 +1,7 @@
-// A morning's work left where it was on Cape Solis: washing out, carts stood against walls, fish boxes,
-// nets drying, a trough, strike bills and a half-painted front. None of it is cover: everything lies flat,
-// hangs above head height, or stands within half a metre of a wall that already stops a body.
+// A morning's work left where it was on Cape Solis. The server knows none of it, so the rule is strict
+// and tests/arena-life.test.js holds it: below head height nothing stands more than a shin's depth out
+// of something solid, or a man walks through it. Goods that bulk hang overhead in slings.
+// What stands where is the `places` table below: a redress changes rows, not code.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from './materials.js'
@@ -11,8 +12,33 @@ import { makeDressAtlas } from './dress-posters.js'
 const PI = Math.PI
 const teal = 0x4f6f6a, red = 0x86392d, ochre = 0xa98a4c, blue = 0x55687c
 
+/** What hangs or lies where: [kind, ...arguments]; on walls the arguments start x, z and the way the wall faces. */
+export const places = [
+  // Start and the quay.
+  ['wheel', -10.1, 22, 0, 1], ['bills', -6.3, 22, 0, 1, [[0, 1.62, 1, .02], [.64, 1.58, 5, -.03], [.3, 1.02, 2, .06]]],
+  ['hank', 11.3, 23.5, 0, 1], ['net', 13, 23.5, 0, 1, 1.5], ['hank', -16.9, 25, 0, 1], ['net', -19.3, 25, 0, 1, 2.1], ['coil', -17.9, 26.1],
+  // Moorings.
+  ['net', -28.4, 21, 0, 1, 2.6], ['wheel', -26.4, 21, 0, 1, red], ['spread', -32.9, 14.8, 3.4, 2.4, .2], ['coil', -31.2, 11.4, .42], ['coil', -24.6, 28.6],
+  // Plaza, arcade and the exchange.
+  ['wheel', 8.8, -7, 0, 1, ochre], ['bills', 6.2, -7, 0, 1, [[0, 1.66, 5, -.02], [.62, 1.7, 1, .03], [.34, 1.04, 4, .05]]],
+  ['painting', -3.6, -8.8, 1, 0, 0xc8b88c], ['bills', -3.6, -6.6, 1, 0, [[0, 1.7, 2, .02], [.6, 1.64, 0, -.04]]],
+  ['hank', -13.8, -11.6, 1, 0], ['wheel', -13.8, -16.1, 1, 0, red], ['painting', -20.2, -18.5, 0, 1, 0x8ea6a0], ['hank', -15.4, -32, 0, 1],
+  ['wheel', 15.2, -31, 0, 1, blue], ['bills', 17.4, -31, 0, 1, [[0, 1.6, 0, .03], [.6, 1.66, 2, -.02]]],
+  // Atrium, market and nursery.
+  ['hank', 31, -13, -1, 0], ['wheel', 26, 7.1, 1, 0], ['net', 32, 12.2, -1, 0, 1.4], ['net', 26, 14.4, 1, 0, 1.7],
+  ['bills', 32, 5.6, -1, 0, [[0, 1.66, 4, .02], [.58, 1.6, 1, -.05]]],
+  // Slings the night shift left hanging.
+  ['sling', -10.6, 22, 0, 1], ['sling', 7.1, 23.5, 0, 1, 'sacks'], ['sling', -23, 31.4, 1, 0], ['sling', -3.6, -13.4, 1, 0, 'sacks'],
+  ['sling', 3.1, -9.2, -1, 0], ['sling', -20.6, -18.5, 0, 1, 'sacks'], ['sling', 14.5, -2, -1, 0], ['sling', 28, 29.5, -1, 0], ['sling', -8, 8.9, 1, 0, 'sacks'],
+  // Cellar flaps in the footway, chain off a lighter, washing overhead.
+  ...[[-8.4, 22, 0, 1], [9, 23.5, 0, 1], [-15, 25, 0, 1], [-15, 6, 1, 0], [6, -7, 0, 1], [-8.5, -10, -1, 0], [-18, -15, -1, 0], [22, -20, 0, 1], [32, 10, -1, 0]].map(row => ['hatch', ...row]),
+  ['chain', -31.6, 22.6], ['chain', -25.3, 27.9, 18], ['chain', -30.6, -2.4], ['coil', -33.4, -6.2, .4],
+  ['washing', -20, -32, -20, -23.9], ['washing', -13.8, -12.6, -8.5, -12.6], ['washing', -3.6, -8.8, 3.1, -8.8, 3.75],
+  ['washing', 26, 12.9, 32, 12.9], ['washing', -15.2, 25, -15.2, 33.5], ['washing', -19, 3.2, -15, 3.2]
+]
+
 /** The dressing as merged parts and scanned pieces, before any material is made. */
-export function capeLife(atlas) {
+export function capeLife(atlas, rows = places) {
   const b = builder(), { add, at, rand, pick } = b
 
   // A frame on a wall: u runs rightward as you face it, +z comes out of it.
@@ -73,7 +99,7 @@ export function capeLife(atlas) {
       const sag = .11 * Math.sin(s * PI * 3) * (1 - t)
       return [(s - .5) * width * (1 - .12 * Math.sin(t * PI)) + .03 * Math.sin(t * 9 + i),
         Math.max(.03 + .02 * Math.sin(i * 2.1), top - t * (top + .25) - Math.abs(sag)),
-        -(.07 + .05 * Math.sin(s * 11 + phase) * t + .16 * t * t)]
+        -(.05 + .025 * Math.sin(s * 11 + phase) * t + .045 * t * t)]
     }
     for (let i = 0; i <= cols; i++) for (let j = 0; j < rows; j++) k.rod('canvas', point(i, j), point(i, j + 1), .006, 0x6a5a44, 3)
     for (let j = 1; j <= rows; j += 1) for (let i = 0; i < cols; i++) k.rod('canvas', point(i, j), point(i + 1, j), .006, 0x6a5a44, 3)
@@ -83,8 +109,8 @@ export function capeLife(atlas) {
       add('wood', new THREE.CylinderGeometry(.045, .045, .09, 8), world, at(u, y, -depth + .02, 0, 0, PI / 2), 0xc08048)
     }
     // The netting needle and the twine, where the mending stopped.
-    k.board('wood', width * .5 + .02, 1.02, -.2, .26, .045, .02, 1.1, 0xe0c08c)
-    k.rope([[width * .5, 1.05, -.19], [width * .3, .6, -.24], [width * .42, .08, -.3], [width * .62, .03, -.22]], 0xb09a6c)
+    k.board('wood', width * .5 + .02, 1.02, -.11, .26, .045, .02, 1.1, 0xe0c08c)
+    k.rope([[width * .5, 1.05, -.11], [width * .3, .6, -.12], [width * .42, .08, -.13], [width * .62, .03, -.11]], 0xb09a6c)
   }
 
   function bills(x, z, nx, nz, list) {
@@ -105,15 +131,14 @@ export function capeLife(atlas) {
     coat.lineTo(.6, .68)
     for (let i = 0; i <= 9; i++) coat.lineTo(.6 - i * .172, 2.05 + .42 * Math.sin(i * .5) * (i < 6 ? 1 : 0) + (rand() - .5) * .16 - (i > 6 ? .5 : 0))
     add('paint', new THREE.ShapeGeometry(coat), world, at(0, 0, .016), tint, { flat: 1 })
-    for (const dx of [-.22, .22]) k.rod('wood', [.5 + dx, 0, -.46], [.5 + dx * .72, 2.75, -.05], .032, 0xc8aa7c)
+    for (const dx of [-.22, .22]) k.rod('wood', [.5 + dx, 0, -.11], [.5 + dx * .72, 2.75, -.04], .03, 0xc8aa7c)
     for (let i = 1; i < 10; i++) {
-      const t = i / 10.3
-      k.rod('wood', [.5 - .22 * (1 - .28 * t), 2.75 * t, -(.46 - .41 * t)], [.5 + .22 * (1 - .28 * t), 2.75 * t, -(.46 - .41 * t)], .018, 0xb89a6e)
+      const t = i / 10.3, half = .22 * (1 - .28 * t), depth = .11 - .07 * t
+      k.rod('wood', [.5 - half, 2.75 * t, -depth], [.5 + half, 2.75 * t, -depth], .016, 0xb89a6e)
     }
-    add('iron', new THREE.CylinderGeometry(.15, .12, .25, 14, 1, true), world, at(-.45, .125, .3), 0x9aa0a0)
-    add('paint', new THREE.CircleGeometry(.142, 14), world, at(-.45, .215, .3, -PI / 2), tint, { flat: 1 })
-    k.board('wood', -.42, .262, -.32, .34, .03, .035, .18, 0xc09a68)
-    add('paint', new THREE.CircleGeometry(.11, 10), world, at(-.12, .012, .34, -PI / 2), tint, { flat: 1 })
+    add('iron', new THREE.CylinderGeometry(.065, .055, .14, 12, 1, true), world, at(.28, 1.3, .08), 0x9aa0a0)
+    add('paint', new THREE.CircleGeometry(.062, 12), world, at(.28, 1.36, .08, -PI / 2), tint, { flat: 1 })
+    add('paint', new THREE.CircleGeometry(.09, 10), world, at(-.12, .012, .11, -PI / 2), tint, { flat: 1 })
   }
 
   function coil(x, z, r = .34) {
@@ -174,18 +199,20 @@ export function capeLife(atlas) {
     }
   }
 
+  // One kilderkin on its side, its front `v` out of the face.
+  function cask(world, u, y, v) {
+    const profile = [[0, -.33], [.19, -.33], [.21, -.3], [.228, -.16], [.235, 0], [.228, .16], [.21, .3], [.19, .33], [0, .33]]
+      .map(([r, h]) => new THREE.Vector2(r, h))
+    add('wood', new THREE.LatheGeometry(profile, 14).rotateY(rand() * 6), world, at(u, y, v, 0, 0, PI / 2), pick([0x9a7450, 0x846044, 0xa88460]))
+    for (const [off, r] of [[-.29, .216], [-.17, .231], [.17, .231], [.29, .216]]) {
+      add('iron', new THREE.CylinderGeometry(r, r, .034, 14, 1, true), world, at(u + off, y, v, 0, 0, PI / 2), 0x5a524a)
+    }
+  }
+
   // Kilderkins waiting for the excise man, bellied staves and iron hoops, chocked on a pair of skids.
   function casks(x, z, nx, nz, count, upper = 0) {
     const { world, k } = wall(x, z, nx, nz, .02)
-    const profile = [[0, -.33], [.19, -.33], [.21, -.3], [.228, -.16], [.235, 0], [.228, .16], [.21, .3], [.19, .33], [0, .33]]
-      .map(([r, y]) => new THREE.Vector2(r, y))
-    const one = (u, y) => {
-      const spin = rand() * 6
-      add('wood', new THREE.LatheGeometry(profile, 14).rotateY(spin), world, at(u, y, .25, 0, 0, PI / 2), pick([0x9a7450, 0x846044, 0xa88460]))
-      for (const [off, r] of [[-.29, .216], [-.17, .231], [.17, .231], [.29, .216]]) {
-        add('iron', new THREE.CylinderGeometry(r, r, .034, 14, 1, true), world, at(u + off, y, .25, 0, 0, PI / 2), 0x5a524a)
-      }
-    }
+    const one = (u, y) => cask(world, u, y, .25)
     const width = count * .7
     for (const depth of [-.12, -.38]) k.board('wood', 0, .04, depth, width + .16, .08, .08, 0, 0x6a5038)
     for (let i = 0; i < count; i++) one((i + .5) * .7 - width / 2, .31)
@@ -238,64 +265,48 @@ export function capeLife(atlas) {
     }
   }
 
-  // Start and the quay.
-  handcart(-10.1, 22, 0, 1, teal)
-  bills(-6.3, 22, 0, 1, [[0, 1.62, 1, .02], [.64, 1.58, 5, -.03], [.3, 1.02, 2, .06]])
-  trough(11.3, 23.5, 0, 1)
-  fishBoxes(13, 23.5, 0, 1, [3, 2])
-  fishBoxes(-16.9, 25, 0, 1, [4, 2])
-  net(-19.3, 25, 0, 1, 2.1)
-  coil(-17.9, 26.1)
-  // Moorings.
-  net(-28.4, 21, 0, 1, 2.6)
-  fishBoxes(-26.4, 21, 0, 1, [3, 4])
-  spread(-32.9, 14.8, 3.4, 2.4, .2)
-  coil(-31.2, 11.4, .42)
-  coil(-24.6, 28.6)
-  // Plaza, arcade and the exchange.
-  handcart(8.8, -7, 0, 1, ochre)
-  bills(6.2, -7, 0, 1, [[0, 1.66, 5, -.02], [.62, 1.7, 1, .03], [.34, 1.04, 4, .05]])
-  painting(-3.6, -8.8, 1, 0, 0xc8b88c)
-  bills(-3.6, -6.6, 1, 0, [[0, 1.7, 2, .02], [.6, 1.64, 0, -.04]])
-  fishBoxes(-13.8, -11.6, 1, 0, [3, 2])
-  handcart(-13.8, -16.1, 1, 0, red)
-  painting(-20.2, -18.5, 0, 1, 0x8ea6a0)
-  trough(-15.4, -32, 0, 1)
-  handcart(15.2, -31, 0, 1, blue)
-  bills(17.4, -31, 0, 1, [[0, 1.6, 0, .03], [.6, 1.66, 2, -.02]])
-  // Atrium, market and nursery.
-  trough(31, -13, -1, 0)
-  handcart(26, 7.1, 1, 0, teal)
-  fishBoxes(32, 12.2, -1, 0, [3, 3, 1])
-  net(26, 14.4, 1, 0, 1.7)
-  bills(32, 5.6, -1, 0, [[0, 1.66, 4, .02], [.58, 1.6, 1, -.05]])
+  // A spare cart wheel on its nail.
+  function wheel(x, z, nx, nz, tint = teal, y = 1.45) {
+    wall(x, z, nx, nz).k.wheel(0, y, -.1, .45, rand(), tint)
+  }
 
-  // Goods against the walls, clear of the doors.
-  casks(-10.6, 22, 0, 1, 3, 2)
-  sacks(7.1, 23.5, 0, 1, 3)
-  casks(-23, 31.4, 1, 0, 3, 2)
-  sacks(-23, 33.6, 1, 0, 4)
-  sacks(-3.6, -13.4, 1, 0, 4)
-  casks(3.1, -9.2, -1, 0, 4, 3)
-  casks(-13.8, -14.2, 1, 0, 2)
-  casks(-20.6, -18.5, 0, 1, 3)
-  sacks(20.25, 13.8, -1, 0, 3)
-  casks(14.5, -2, -1, 0, 3, 2)
-  sacks(19.2, -18, 1, 0, 4)
-  casks(28, 29.5, -1, 0, 4, 3)
-  sacks(-8, 8.9, 1, 0, 3)
-  for (const [x, z, nx, nz] of [[-8.4, 22, 0, 1], [9, 23.5, 0, 1], [-15, 25, 0, 1], [-15, 6, 1, 0], [6, -7, 0, 1], [-8.5, -10, -1, 0], [-18, -15, -1, 0], [22, -20, 0, 1], [32, 10, -1, 0]]) hatch(x, z, nx, nz)
-  chain(-31.6, 22.6)
-  chain(-25.3, 27.9, 18)
-  chain(-30.6, -2.4)
-  coil(-33.4, -6.2, .4)
+  // Rope coiled and hung on a peg at shoulder height.
+  function hank(x, z, nx, nz, y = 1.55) {
+    const { world, k } = wall(x, z, nx, nz)
+    for (let turn = 0; turn < 4; turn++) {
+      add('canvas', new THREE.TorusGeometry(.19 - turn * .012, .018, 6, 24), world, at(turn * .016 - .024, y - .2 - turn * .012, .045 + turn * .012), 0x9a8660, { flat: 1 })
+    }
+    k.rod('iron', [-.02, y, 0], [-.02, y, -.11], .018, 0x55504a)
+    k.rope([[.16, y - .25, -.08], [.2, y - .6, -.06], [.14, y - .85, -.05]])
+  }
 
-  washing(-20, -32, -20, -23.9)
-  washing(-13.8, -12.6, -8.5, -12.6)
-  washing(-3.6, -8.8, 3.1, -8.8, 3.75)
-  washing(26, 12.9, 32, 12.9)
-  washing(-15.2, 25, -15.2, 33.5)
-  washing(-19, 3.2, -15, 3.2)
+  // A sling left hanging from its bracket, clear over a tall man's cap: casks or meal sacks.
+  function sling(x, z, nx, nz, goods = 'casks') {
+    const { world, k } = wall(x, z, nx, nz)
+    k.rod('iron', [0, 3.75, 0], [0, 3.75, -.62], .045, 0x4a4d4c, 8)
+    k.rod('iron', [0, 3.25, 0], [0, 3.75, -.45], .025, 0x4a4d4c)
+    k.rod('canvas', [0, 3.75, -.55], [0, 3.22, -.42], .016, 0x8a7a5c)
+    for (const [dx, dz] of [[-.36, -.2], [.36, -.2], [-.36, -.6], [.36, -.6]]) k.rod('canvas', [0, 3.22, -.42], [dx, 2.55, dz], .011, 0x8a7a5c, 4)
+    if (goods === 'casks') {
+      for (const u of [-.34, .34]) cask(world, u, 2.62, .4)
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const g = new THREE.BoxGeometry(.6, .2, .36, 4, 2, 3), pos = g.getAttribute('position')
+        for (let n = 0; n < pos.count; n++) {
+          const px = pos.getX(n) / .3, pz = pos.getZ(n) / .18
+          pos.setY(n, pos.getY(n) * (1 - .45 * px * px * px * px) * (1 - .3 * pz * pz))
+        }
+        g.computeVertexNormals()
+        add('canvas', g, world, at((rand() - .5) * .1, 2.46 + i * .18, .4, 0, (rand() - .5) * .5, (rand() - .5) * .08), pick([0xc8b898, 0xb4a284, 0xd4c4a0]))
+      }
+      k.board('wood', 0, 2.33, -.4, .76, .06, .4, 0, 0x6a5038)
+    }
+  }
+
+  // Goods standing on the stones. Only for spots the server has as solid; none of the rows below may
+  // use them until it does.
+  const kinds = { handcart, fishBoxes, trough, casks, sacks, net, bills, painting, coil, spread, washing, hatch, chain, wheel, hank, sling }
+  for (const [kind, ...args] of rows) /** @type {Function} */ (kinds[kind])(...args)
   return b
 }
 

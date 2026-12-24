@@ -3,6 +3,7 @@ import {
   Matrix4, Mesh, PerspectiveCamera, Plane, PlaneGeometry, RepeatWrapping,
   ShaderMaterial, UnsignedByteType, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
+import { channel } from './route.js'
 
 // A seamless Fourier tile. RG store the derivative of a field of crossing
 // wavelets, B the elevation, A the short ripples that break a crest into foam.
@@ -109,6 +110,7 @@ const fragmentShader = common + /* glsl */ `
   uniform sampler2D rippleMap;
   uniform vec3 hazeColor;
   uniform float hazeDensity;
+  uniform vec3 gatePost[6];
   #ifdef PLANAR
     uniform sampler2D mirrorMap;
   #endif
@@ -124,6 +126,41 @@ const fragmentShader = common + /* glsl */ `
     float core = .0044 / (.0044 + spread);
     float halo = .046 / (.046 + spread);
     return (core * core * 2.7 + halo * halo * .23) * (115. / (115. + d2));
+  }
+
+  // The drowned street: houses stand under the water either side of the channel,
+  // and some still have a lamp on. The view ray is bent into the water and met
+  // with a plane just below, so the windows lie under the surface and waver.
+  float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  vec3 drowned(vec3 view, vec2 slope) {
+    vec3 ray = refract(-view, normalize(vec3(-slope.x * .32, 1., -slope.y * .32)), .75);
+    float run = (seaPoint.y + 1.15) / max(.2, -ray.y);
+    vec2 q = seaPoint.xz + ray.xz * run;
+    float side = step(0., q.x), across = abs(q.x);
+    if (across < 3.2 || across > 19. || q.y < -212. || q.y > 14.) return vec3(0.);
+    float k = floor((q.y + side * 4.3) / 9.);
+    vec2 id = vec2(k, side * 17. + 3.);
+    float near = 3.6 + hash21(id) * 3.4;
+    float wide = 4.2 + hash21(id + 1.3) * 3.;
+    // local: x across the street from the house front, y along it
+    vec2 h = vec2(across - near - wide * .5, mod(q.y + side * 4.3, 9.) - 4.2);
+    vec2 half_ = vec2(wide * .5, 3.4);
+    vec2 outside = abs(h) - half_;
+    float roof = max(outside.x, outside.y);
+    vec3 eave = vec3(.008, .03, .032) * (1. - smoothstep(0., .22, abs(roof)));
+    if (roof > 0.) return eave * exp(-run * .12);
+    vec2 cell = floor((h + half_) / vec2(1.7, 2.25));
+    vec2 w = mod(h + half_, vec2(1.7, 2.25)) - vec2(.85, 1.125);
+    float lit = step(.56, hash21(id * 7.1 + cell)) * step(.2, hash21(id + 9.7));
+    float soft = .05 + length(fwidth(q)) * .6;
+    vec2 d = abs(w) - vec2(.36, .66);
+    float pane = 1. - smoothstep(-soft, soft, max(d.x, d.y));
+    float bars = smoothstep(.02, .06 + soft * .5, abs(w.x)) * smoothstep(.02, .06 + soft * .5, abs(w.y - .08));
+    float halo = exp(-3.2 * length(max(d, 0.)));
+    float flicker = .85 + .15 * sin(tideTime * (1.1 + hash21(cell + id)) + k);
+    float warm = .55 + .75 * hash21(cell * 3.3 + id);
+    vec3 glow = vec3(1., .43, .075) * lit * warm * flicker * (pane * mix(.45, 1., bars) * .62 + halo * .075);
+    return (glow + eave) * exp(-run * .14);
   }
 
   // Estimate which lamp could reflect here on flat water. Bound the local
@@ -165,7 +202,7 @@ const fragmentShader = common + /* glsl */ `
     float grazing = 1. - clamp(dot(N, V), 0., 1.);
     float fresnel = .038 + .88 * grazing * grazing * grazing * grazing * grazing;
     vec3 R = reflect(-V, N);
-    vec3 sky = mix(vec3(.032, .078, .102), vec3(.095, .194, .232), smoothstep(-.08, .61, R.y));
+    vec3 sky = mix(vec3(.011, .03, .036), vec3(.028, .066, .078), smoothstep(-.08, .61, R.y));
     vec3 reflected = sky * .74;
 
     #ifdef PLANAR
@@ -180,6 +217,11 @@ const fragmentShader = common + /* glsl */ `
 
     vec3 deep = vec3(.0028, .012, .0165);
     vec3 color = mix(deep, reflected, fresnel);
+    color += drowned(V, slope) * (1. - fresnel);
+    // the channel's own lamp posts, low over the water
+    float posts = 0.;
+    for (int i = 0; i < 6; i++) posts += glint(gatePost[i], V, slope);
+    color += vec3(1., .42, .09) * posts * .9;
     float gloss = lamps(V, slope);
     color += vec3(1., .354, .077) * gloss;
     // A soft, cool path through the cloud deck grazes exposed windward faces.
@@ -309,6 +351,7 @@ export function createWater(scene, { quality, renderer, camera, motion = true })
     mirrorVP: { value: new Matrix4() },
     hazeColor: { value: scene.fog?.color ?? new Color(0x314d56) },
     hazeDensity: { value: scene.fog?.density ?? .0098 },
+    gatePost: { value: channel.flatMap(g => [-1, 1].map(side => new Vector3(g.x + side * g.width / 2, 1.2, g.z))) },
   }
   const material = new ShaderMaterial({
     name: 'Breakwater',

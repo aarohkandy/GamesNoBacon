@@ -39,25 +39,35 @@ export function assignCells(lights, rooms, seen) {
   return { cells, homes, dropped }
 }
 
+// Room for this many lamps: a night may bring its own after the street is built.
+const CAPACITY = 256
+
 export function lampGrid(lights, rooms, seen) {
-  const { cells, homes, dropped } = assignCells(lights, rooms, seen)
-  const cellRows = Math.ceil(cells.length * 2 / WIDTH), lightRows = Math.ceil(Math.max(1, lights.length) * 4 / WIDTH)
+  const cellRows = Math.ceil(SIDE * SIDE * 2 / WIDTH), lightRows = Math.ceil(CAPACITY * 4 / WIDTH)
   const data = new Float32Array(WIDTH * (cellRows + lightRows) * 4)
-  data.fill(-1, 0, WIDTH * cellRows * 4)
-  cells.forEach((list, i) => data.set(list, i * PER_CELL))
   const base = WIDTH * cellRows
-  lights.forEach((l, i) => {
-    const d = l.dir ?? [0, -1, 0], n = Math.hypot(d[0], d[1], d[2])
-    data.set([
-      l.x, l.y, l.z, l.radius ?? 8,
-      l.color[0], l.color[1], l.color[2], homes[i],
-      d[0] / n, d[1] / n, d[2] / n, l.soft ?? .6,
-      l.inner ?? -2, l.outer ?? -3, l.level ?? 1, 0
-    ], (base + i * 4) * 4)
-  })
   const texture = new THREE.DataTexture(data, WIDTH, cellRows + lightRows, THREE.RGBAFormat, THREE.FloatType)
-  texture.needsUpdate = true
   const uniforms = { lampData: { value: texture } }
+  let count = 0, dropped = 0
+  // Which lamps stand where. Levels start at 1: set them again after adding.
+  function fill(all) {
+    const list = all.slice(0, CAPACITY), found = assignCells(list, rooms, seen)
+    count = list.length
+    dropped = found.dropped + all.length - list.length
+    data.fill(-1, 0, base * 4)
+    found.cells.forEach((cell, i) => data.set(cell, i * PER_CELL))
+    list.forEach((l, i) => {
+      const d = l.dir ?? [0, -1, 0], n = Math.hypot(d[0], d[1], d[2])
+      data.set([
+        l.x, l.y, l.z, l.radius ?? 8,
+        l.color[0], l.color[1], l.color[2], found.homes[i],
+        d[0] / n, d[1] / n, d[2] / n, l.soft ?? .6,
+        l.inner ?? -2, l.outer ?? -3, l.level ?? 1, 0
+      ], (base + i * 4) * 4)
+    })
+    texture.needsUpdate = true
+  }
+  fill(lights)
   const boxes = rooms.map((r, i) => `if (abs(p.x - ${r.x.toFixed(3)}) < ${(r.w / 2 - .08).toFixed(3)} && abs(p.z - ${r.z.toFixed(3)}) < ${(r.d / 2 - .08).toFixed(3)}) return ${i + 1}.;`).join('\n')
   const header = `
     uniform highp sampler2D lampData;
@@ -98,20 +108,19 @@ export function lampGrid(lights, rooms, seen) {
     }
   `
   const base4 = base * 4
+  // Each of these costs nothing when the value is the one already there.
+  function write(at, values) {
+    if (values.every((v, k) => data[at + k] === Math.fround(v))) return
+    data.set(values, at)
+    texture.needsUpdate = true
+  }
   return {
-    uniforms, header, code, dropped, count: lights.length,
-    // How brightly lamp i burns now, 0 for out. Cheap to call every frame.
-    move(i, x, y, z) {
-      const k = base4 + i * 16
-      if (data[k] === Math.fround(x)) return
-      data.set([x, y, z], k)
-      texture.needsUpdate = true
-    },
-    level(i, value) {
-      const k = base4 + i * 16 + 14, v = Math.fround(value)
-      if (data[k] === v) return
-      data[k] = v
-      texture.needsUpdate = true
-    }
+    uniforms, header, code, fill,
+    get count() { return count },
+    get dropped() { return dropped },
+    move(i, x, y, z) { write(base4 + i * 16, [x, y, z]) },
+    color(i, r, g, b) { write(base4 + i * 16 + 4, [r, g, b]) },
+    // How brightly lamp i burns now, 0 for out.
+    level(i, value) { write(base4 + i * 16 + 14, [value]) }
   }
 }

@@ -1,0 +1,225 @@
+// Monday, "Last Tram": the company has put an arc lamp under the clock and is looking for you.
+// An iron gantry off the tower face, a 1.6 m drum in its yoke, the generator that feeds it, sandbags
+// and two Company men. Everything is above 8.5 m: nothing here touches collision.
+// Owner: landmarks. PLACES.md has the plan.
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { scannedMaterial } from '../materials.js'
+import { dressMaterial } from '../dress-kit.js'
+import { standing } from '../avatars.js'
+
+// A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
+export const row = { fog: [0x1a2434, 20, 120], sky: [0x080d18, 0x1a2434], key: [0x6a80a8, .25], lampLevel: .8, rain: 0, fires: [true, false, false] }
+
+// The deck the lamp stands on, and the tower face that holds it up (skyline-station.js, z -38.57).
+const DECK = 11.3, FACE = -38.4, LIP = -35.05
+const LAMP = new THREE.Vector3(0, DECK + 1.15, -35.6)
+
+// Parts of one material are merged into one mesh: one draw each.
+function parts() {
+  const by = new Map(), turn = new THREE.Quaternion(), euler = new THREE.Euler(), at = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1)
+  const add = (material, geometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    geometry.applyMatrix4(at.compose(new THREE.Vector3(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz)), one))
+    // Texture at true size: one tile of the scan over two metres.
+    const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv')
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i))
+      if (ay > ax && ay > az) uv.setXY(i, p.getX(i) / 2, p.getZ(i) / 2)
+      else uv.setXY(i, (ax > az ? p.getZ(i) : p.getX(i)) / 2, p.getY(i) / 2)
+    }
+    if (!by.has(material)) by.set(material, [])
+    by.get(material).push(geometry.index ? geometry.toNonIndexed() : geometry)
+  }
+  const finish = group => {
+    for (const [material, list] of by) {
+      const mesh = new THREE.Mesh(mergeGeometries(list, false), material)
+      mesh.receiveShadow = true
+      group.add(mesh)
+      for (const g of list) g.dispose()
+    }
+    return group
+  }
+  return { add, finish }
+}
+
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
+const rod = (r, length, sides = 8, top = r) => new THREE.CylinderGeometry(top, r, length, sides)
+const ring = (r, tube, sides = 40) => new THREE.TorusGeometry(r, tube, 6, sides)
+const v = (x, y, z) => new THREE.Vector3(x, y, z)
+
+function beamBetween(add, material, a, b, r) {
+  const axis = b.clone().sub(a)
+  const g = rod(r, axis.length(), 5)
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize()))
+  const middle = a.clone().add(b).multiplyScalar(.5)
+  add(material, g, middle.x, middle.y, middle.z)
+}
+
+// Soft round glow with a flat hot middle and a thin level streak, as a wet lens gives.
+function glareMap() {
+  const size = 128, data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + .5) / size * 2 - 1, w = (y + .5) / size * 2 - 1, d = Math.hypot(u, w)
+    const glow = Math.pow(Math.max(0, 1 - d), 2.6) + .7 * Math.exp(-d * d * 90)
+    const streak = .5 * Math.exp(-w * w * 900) * Math.pow(Math.max(0, 1 - Math.abs(u)), 1.5)
+    const i = (y * size + x) * 4
+    data.set([255, 255, 255, Math.round(Math.min(1, glow + streak) * 255)], i)
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+export function build(ctx) {
+  const group = new THREE.Group()
+  const paint = scannedMaterial('rust', { roughness: .62, metalness: .45 })
+  paint.color.setRGB(.2, .25, .24)
+  const iron = scannedMaterial('rust', { roughness: .7, metalness: .55 })
+  iron.color.setRGB(.11, .11, .12)
+  const brass = new THREE.MeshStandardMaterial({ color: 0x8c7040, roughness: .38, metalness: .85 })
+  const sacking = dressMaterial('hessian_230', { vertexColors: false, roughness: .95 })
+  sacking.color.setRGB(.55, .5, .4)
+
+  // The gantry: plank-and-plate deck, joists, raking struts back to the masonry, a pipe rail.
+  const fixed = parts()
+  const depth = LIP - FACE, middle = (LIP + FACE) / 2
+  for (let x = -3.45; x <= 3.46; x += .3) fixed.add(iron, box(.27, .06, depth), x, DECK - .03, middle)
+  for (const x of [-3.5, -1.75, 0, 1.75, 3.5]) {
+    fixed.add(iron, box(.14, .24, depth), x, DECK - .18, middle)
+    beamBetween(fixed.add, iron, v(x, DECK - 2.5, FACE), v(x, DECK - .3, LIP - .35), .08)
+    beamBetween(fixed.add, iron, v(x, DECK - 2.5, FACE), v(x, DECK - .3, FACE + .9), .05)
+  }
+  fixed.add(iron, box(7.14, .3, .1), 0, DECK - .15, LIP)
+  // The rail stands open in front of the lamp.
+  for (const side of [-1, 1]) {
+    for (const x of [1.15, 1.75, 2.45, 3, 3.5]) fixed.add(iron, rod(.028, 1.05, 6), side * x, DECK + .525, LIP - .05)
+    for (const y of [1.05, .55]) fixed.add(iron, rod(.035, 2.4, 6), side * 2.33, DECK + y, LIP - .05, 0, 0, Math.PI / 2)
+    fixed.add(iron, rod(.035, depth, 6), side * 3.5, DECK + 1.05, middle, Math.PI / 2)
+  }
+  // Pedestal and turntable under the yoke.
+  fixed.add(iron, rod(.55, .12, 20), 0, DECK + .06, LAMP.z)
+  fixed.add(paint, rod(.2, .2, 12), 0, DECK + .2, LAMP.z)
+  fixed.add(brass, ring(.5, .025), 0, DECK + .13, LAMP.z, Math.PI / 2)
+  // The generator: engine block, fuel tank, flywheel, exhaust with its cap.
+  const gx = -2.2, gz = -37.3
+  fixed.add(paint, box(1.25, .62, .72), gx, DECK + .43, gz)
+  fixed.add(iron, box(1.45, .12, .85), gx, DECK + .06, gz)
+  fixed.add(paint, rod(.24, .9, 14), gx - .1, DECK + .98, gz, 0, 0, Math.PI / 2)
+  fixed.add(brass, ring(.34, .055), gx + .72, DECK + .5, gz, 0, Math.PI / 2)
+  for (let k = 0; k < 6; k++) fixed.add(iron, box(.03, .66, .04), gx + .72, DECK + .5, gz, k * Math.PI / 6)
+  fixed.add(iron, rod(.07, 1.5, 8), gx - .75, DECK + 1.1, gz - .2)
+  fixed.add(iron, rod(.13, .1, 8, .02), gx - .75, DECK + 1.92, gz - .2)
+  // Cables: out of the generator, along the deck, up into the drum's trunnion.
+  for (const [dz, r] of [[0, .035], [.14, .028]]) {
+    const path = new THREE.CatmullRomCurve3([v(gx + .55, DECK + .62, gz + .3 + dz), v(-1.55, DECK + .06, -36.6 + dz), v(-.6, DECK + .05, -36.35 + dz), v(-.98, DECK + .5, -35.85 + dz), v(-1, DECK + 1.12, LAMP.z + dz * .3)])
+    fixed.add(iron, new THREE.TubeGeometry(path, 40, r, 5))
+  }
+  // Sandbags laid in two courses at the lip, either side of the lamp.
+  let seed = 41
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
+  const bag = (x, y, z) => {
+    const g = new THREE.CapsuleGeometry(.15, .34, 3, 10)
+    g.rotateZ(Math.PI / 2)
+    g.scale(1, .68, 1.05)
+    fixed.add(sacking, g, x + (rand() - .5) * .06, y, z + (rand() - .5) * .08, (rand() - .5) * .2, (rand() - .5) * .25, (rand() - .5) * .08)
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) bag(side * (1.2 + i * .6), DECK + .1, LIP - .2)
+    for (let i = 0; i < 3; i++) bag(side * (1.5 + i * .6), DECK + .28, LIP - .2)
+  }
+  group.add(fixed.finish(new THREE.Group()))
+
+  // The yoke turns with the drum about the upright; the drum also tips in it.
+  const yoke = parts()
+  for (const side of [-1, 1]) {
+    yoke.add(paint, box(.1, 1.02, .22), side * .94, DECK + .76 - LAMP.y, 0)
+    yoke.add(paint, rod(.17, .18, 12), side * .94, 0, 0, 0, 0, Math.PI / 2)
+    yoke.add(brass, rod(.07, .24, 10), side * .98, 0, 0, 0, 0, Math.PI / 2)
+  }
+  yoke.add(paint, box(1.98, .14, .26), 0, DECK + .32 - LAMP.y, 0)
+  yoke.add(brass, ring(.23, .022, 24), 1.1, 0, 0, 0, Math.PI / 2)
+  for (let k = 0; k < 4; k++) yoke.add(brass, box(.02, .46, .025), 1.1, 0, 0, k * Math.PI / 4)
+  const fork = yoke.finish(new THREE.Group())
+  fork.position.copy(LAMP)
+
+  // The drum, its axis along +z so that lookAt() aims the lens.
+  const drum = parts()
+  drum.add(paint, new THREE.CylinderGeometry(.8, .8, 1.1, 40, 1, true).rotateX(Math.PI / 2))
+  const back = new THREE.SphereGeometry(.8, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2)
+  back.scale(1, 1, .42)
+  drum.add(paint, back, 0, 0, -.55)
+  for (const [z, r, tube] of [[.56, .82, .065], [.3, .815, .022], [-.12, .815, .022], [-.54, .82, .04]]) drum.add(z > .4 ? brass : iron, ring(r, tube, 48), 0, 0, z)
+  // Rivets, the hood over the vent, the sighting tube.
+  for (let k = 0; k < 36; k++) {
+    const a = k / 36 * Math.PI * 2
+    drum.add(brass, new THREE.SphereGeometry(.022, 6, 4), Math.cos(a) * .83, Math.sin(a) * .83, .46)
+  }
+  drum.add(iron, rod(.2, .24, 14), 0, .9, -.12)
+  drum.add(paint, rod(.31, .12, 14, .14), 0, 1.07, -.12)
+  drum.add(iron, rod(.07, .7, 10), .52, .72, -.05, Math.PI / 2)
+  drum.add(brass, rod(.085, .06, 10), .52, .72, .31, Math.PI / 2)
+  // Iron shutter slats across the glass, open.
+  for (let i = -3; i <= 3; i++) {
+    const x = i * .2
+    drum.add(iron, box(.022, 2 * Math.sqrt(.76 * .76 - x * x), .09), x, 0, .6)
+  }
+  const head = drum.finish(new THREE.Group())
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.76, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeaf4ff).multiplyScalar(6), fog: false }))
+  lens.position.z = .555
+  head.add(lens)
+  head.position.copy(LAMP)
+
+  // What the eye does with a lamp this bright, strongest straight down the beam. It hangs well
+  // above the street: nobody at head height is hidden by it.
+  const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareMap(), color: 0xcfe4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+  glare.renderOrder = 4
+  const aim = v(0, 2.5, 6), dir = v(0, 0, 1), to = v(0, 0, 0)
+  glare.onBeforeRender = (_, __, camera) => {
+    to.setFromMatrixPosition(camera.matrixWorld).sub(glare.position)
+    const distance = to.length()
+    const facing = Math.max(0, to.divideScalar(distance).dot(dir))
+    glare.material.opacity = Math.min(1, .12 + 1.1 * facing ** 12) * Math.min(1, Math.max(.25, (distance - 8) / 40))
+  }
+  group.add(fork, head, glare)
+
+  // Two watchers, one shading his eyes down the beam, one with both hands on the rail.
+  const men = [[-2.35, 'beam', 0], [2.35, 'parapet', 1]].map(([x, pose, variant]) => {
+    const man = standing('company', pose, { variant, rail: 1.05 })
+    man.group.position.set(x, DECK, LIP - .42)
+    man.group.rotation.y = Math.PI
+    group.add(man.group)
+    return man
+  })
+
+  let last = null, hands
+  function update(time, game) {
+    const step = last === null ? 0 : Math.min(.05, Math.max(0, time - last))
+    last = time
+    aim.set(6 * Math.sin(time * .45), 2.5, 6)
+    head.lookAt(aim)
+    fork.rotation.y = Math.atan2(aim.x - LAMP.x, aim.z - LAMP.z)
+    dir.copy(aim).sub(LAMP).normalize()
+    glare.position.copy(LAMP).addScaledVector(dir, .9)
+    glare.scale.setScalar(7.5 + .25 * Math.sin(time * 23) * Math.sin(time * 7.3))
+    const spot = ctx.lights.spot1
+    spot.position.copy(LAMP).addScaledVector(dir, .7)
+    spot.target.position.copy(aim)
+    spot.color.set(0xcfe4ff)
+    Object.assign(spot, { intensity: 5000, distance: 100, decay: 2, angle: .2, penumbra: .5 })
+    spot.userData.beam = 1
+    for (const man of men) man.update(step)
+    // The clock creeps from five to nine up to nine over the first round (blackwater's hands).
+    hands ??= { minute: ctx.b.find('Blackwater / clock minute'), hour: ctx.b.find('Blackwater / clock hour') }
+    const minutes = 540 - 5 * (game ? (game.round === 1 ? Math.max(0, 1 - (game.time || 0) / 90) : 0) : 1)
+    if (hands.minute) hands.minute.rotation.z = -(minutes % 60) / 60 * Math.PI * 2
+    if (hands.hour) hands.hour.rotation.z = -(minutes % 720) / 720 * Math.PI * 2
+  }
+  // The city's clock goes back to where it stood when the night is over.
+  function shown(on) {
+    if (on || !hands) return
+    if (hands.hour) hands.hour.rotation.z = 1.03
+    if (hands.minute) hands.minute.rotation.z = -1.13
+  }
+  return { group, update, shown }
+}

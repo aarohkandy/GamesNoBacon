@@ -61,4 +61,4 @@
 .fx-pins small { opacity: .75 }
 
 /* Going under: the street closes in from the edges. --open is how wide the clear middle still is. */
-.fx-dying{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;background:radial-gradient(ellipse farthest-corner at 50% 46%,transparent var(--open,66%),rgba(9,5,4,.6) calc(var(--open,66%) + 20%),rgba(6,3,2,.96) 100%)}
+.fx-dying{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;will-change:opacity,transform;transform-origin:50% 46%;background:radial-gradient(ellipse farthest-corner at 50% 46%,transparent 32%,rgba(9,5,4,.6) 52%,rgba(6,3,2,.96) 100%)}

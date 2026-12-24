@@ -39,7 +39,8 @@ export function dressStation(frame, loc, low, lights = [], caps) {
       const u=(i/n-.5)*width
       const end=i===0 || i===n
       const size=(end ? .08 : (.5+rand()*.4)*(1+.55*Math.sin(u*1.3+phase))*lee)*scale
-      const h=.25*size, r=Math.min(1.05,.68*size)
+      // Nobody collides with a drift, so it stays ankle deep where feet can go.
+      const h=Math.min(.27,.25*size), r=Math.min(.6,.5*size)
       // Start inside the footing and feather into the ground at both ends.
       const row=[f.p(u,h,-.006),f.p(u,h*(.95+.1*rand()),r*.2),f.p(u,h*.62,r*(.42+.08*rand())),
         f.p(u,h*.22,r*.72),f.p(u,.002,r*(1+.25*rand()))]
@@ -122,7 +123,7 @@ export function dressStation(frame, loc, low, lights = [], caps) {
     f.solid(u,y-.66,.09,.035,.66,.035,iron,'metal')
   }
   for (const entry of [
-    [-11,20.75,1,0,1.47], [8.5,21.25,-1,0,-1.56], [-15.5,24,0,1,-2.9],
+    [-11,20.75,1,0,1.47], [8.5,21.25,-1,0,1.36], [-15.5,24,0,1,-2.9],
     [13.75,24,0,1,3.76], [-21.5,-16,0,1,-3.98], [7.075,-17.9,0,-1,-1.94],
     [-6.65,-20.5,0,-1,1.54], [14.8,-15,1,0,0], [14.8,-3,1,0,0],
     [29.2,-15,-1,0,-.64], [0.55,7.5,0,1,0], [26.25,18.5,0,1,1.47]
@@ -130,7 +131,7 @@ export function dressStation(frame, loc, low, lights = [], caps) {
     const [i,[x,z,nx,nz,u]]=entry
     const f=frame(x,z,nx,nz)
     if (i%3===2) skis(f,u)
-    else buckets(f,u,.85)
+    else buckets(f,u,.72)
     fixture(f,u,2.6)
   }
   telephone(frame(-6.41,21),0,1.2)

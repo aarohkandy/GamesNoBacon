@@ -16,7 +16,9 @@ Removed as fill: hemisphere, ambient, probes and probe grids, the environment ma
 surface), what was removed, and `skipped`/`warnings`. READ THOSE before believing a difference: sprites, additive glows,
 flames, smoke and rain drawn by custom shaders are not in the truth, and no bloom, grade or vignette is applied.
 Materials painted by a patched shader get the colour the game shows from that camera; their roughness stays the plain
-one, so puddles painted by a shader are missing and wet ground looks drier than in the game.
+one, so puddles painted by a shader are missing and wet ground looks drier than in the game. Things drawn in a second
+scene over the world (first-person hands, weapon) are not in the truth either. The M3 queue is shared and not first come,
+first served: a picture takes about 90 s once it starts and has waited over 40 minutes for a place.
 
 ## Bake
     python3 kit/bake/bake.py afterlight wheelhouse deck quay      # any number of sets, three at a time, on a render box

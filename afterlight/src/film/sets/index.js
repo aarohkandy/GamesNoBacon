@@ -41,7 +41,7 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
   set.flood ??= () => {};
 
   set.hide.forEach(o => { o.visible = false; });
-  set.environment = bakeEnvironment(kit, set.group, set.background, set.envAt);
+  set.environment = await bakeEnvironment(kit, set.group, set.background, set.envAt);
   set.hide.forEach(o => { o.visible = true; });
 
   let frame = 0;

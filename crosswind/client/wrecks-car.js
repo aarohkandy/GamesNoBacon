@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { streetHeight } from './rainstreet-height.js'
 import { fires } from '../shared/storm.js'
-import { fireOut } from './fires.js'
+import { burning } from './fires.js'
 import { scanMaps } from './materials.js'
 
 /** Metres beyond which the light car is drawn instead. */
@@ -155,7 +155,7 @@ export function saloon(model, v, look, low = false) {
       o.castShadow = part !== 'glass'
       o.receiveShadow = true
       if (look === 'burnt') o.onBeforeRender = () => {
-        heat.carHeat.value = fire >= 0 ? 1 - fireOut[fire] : 0
+        heat.carHeat.value = fire >= 0 ? burning(fire) : 0
       }
     })
     lod.addLevel(copy, low ? 0 : distance)

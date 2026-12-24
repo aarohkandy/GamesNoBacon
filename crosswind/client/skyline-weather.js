@@ -1,12 +1,20 @@
 import * as THREE from 'three'
+import { night } from './nights.js'
 
-// Keep the indirect light and any thunder on the same clock as the cloud deck.
+// Keep the indirect light and any thunder on the same clock as the cloud deck. On the worst night
+// (rain above 1) the strikes come every 8 to 14 seconds.
 export function stormLightningTime(time) {
+  if ((night.row.rain ?? 1) > 1) {
+    const t = time % 47
+    return t - (t >= 33 ? 33 : t >= 19.5 ? 19.5 : t >= 11 ? 11 : 0)
+  }
   const t = time % 93.5
   return t - (t >= 83.4 ? 83.4 : t >= 59.2 ? 59.2 : t >= 32.6 ? 32.6 : t >= 9.8 ? 9.8 : -10.1)
 }
 
 export function stormFlash(time) {
+  // No lightning out of a dry sky.
+  if (night.row.rain === 0) return 0
   const t = stormLightningTime(time)
   if (t < 0 || t > 2) return 0
   const pulse = (age, speed) => age < 0 ? 0 : (1 - Math.exp(-age * 33)) * Math.exp(-age * speed)
@@ -97,6 +105,11 @@ const fragmentShader = /* glsl */ `
   uniform float time;
   uniform float flash;
   uniform vec3 haze;
+  // The night's own sky: how much of it, its two colours, and how much cloud.
+  uniform float own;
+  uniform vec3 ownZenith;
+  uniform vec3 ownHorizon;
+  uniform float clouds;
   void main() {
     vec3 d = normalize(direction);
     float y = max(0.0, d.y);
@@ -124,18 +137,19 @@ const fragmentShader = /* glsl */ `
     float rim = texture2D(densityMap, uv + wind - vec2(-.002, .012)).r - bank.r;
     // Night strike: the sky stays well under the lamps and fires, with just
     // enough of a break behind the clock tower to cut its silhouette.
-    vec3 zenith = vec3(.006, .010, .020);
-    vec3 horizon = mix(haze * 1.16, vec3(.060, .078, .115), .56);
+    vec3 zenith = mix(vec3(.006, .010, .020), ownZenith, own);
+    vec3 horizon = mix(mix(haze * 1.16, vec3(.060, .078, .115), .56), ownHorizon, own);
     vec3 sky = mix(horizon, zenith, smoothstep(.01, .72, y));
     sky += vec3(.72, .825, 1.) * (.13 * opening + .025 * light);
     vec3 thunder = mix(vec3(.040, .052, .080), vec3(.004, .007, .015),
                        smoothstep(.365, .667, density + y * .06));
     thunder *= clamp(1. + rim * 3.7, .38, 1.62);
     thunder += light * vec3(.018, .022, .030);
+    cover *= clouds;
     sky = mix(sky, thunder, cover * .95);
     sky += vec3(.085, .095, .12) * light * cover * (1. - cover);
     float scud = smoothstep(.475, .672, wisps + (.47 - density) * .13) * smoothstep(.10, .6, y);
-    sky = mix(sky, thunder * .67, scud * .67);
+    sky = mix(sky, thunder * .67, scud * .67 * clouds);
     float flare = exp(-length(d - normalize(vec3(.34,.38,-1.))) * 3.4);
     sky += vec3(.67, .78, 1.) * flash * (.12 + flare * 1.48) * (.57 + bank.g);
     if (flash > .21 && d.z < -.2) {
@@ -161,7 +175,8 @@ export function buildStormSky(scene, quality) {
     densityMap: { value: cloudField(quality === 'low' ? 128 : quality === 'medium' ? 256 : 512) },
     time: { value: 0 },
     flash: { value: 0 },
-    haze: { value: scene.fog?.color ?? new THREE.Color(0x56647a) }
+    haze: { value: scene.fog?.color ?? new THREE.Color(0x56647a) },
+    own: { value: 0 }, ownZenith: { value: new THREE.Color() }, ownHorizon: { value: new THREE.Color() }, clouds: { value: 1 }
   }
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, vertexShader, fragmentShader, uniforms
@@ -174,5 +189,13 @@ export function buildStormSky(scene, quality) {
   return time => {
     uniforms.time.value = time
     uniforms.flash.value = stormFlash(time)
+    const { sky, rain } = night.row
+    uniforms.own.value = sky ? 1 : 0
+    if (sky) {
+      uniforms.ownZenith.value.set(sky[0])
+      uniforms.ownHorizon.value.set(sky[1])
+    }
+    // A dry night clears: a few torn banks are left.
+    uniforms.clouds.value = rain === 0 ? .3 : 1
   }
 }

@@ -19,6 +19,19 @@ Poly Haven makes its texture assets available under [Creative Commons CC0 1.0](h
 
 The game bundles the 1024 × 1024 diffuse, OpenGL normal and combined ambient occlusion, roughness and metalness textures. Source JPEGs were checked against the MD5 values published by Poly Haven and recompressed as 4:4:4 JPEGs where smaller. Each packed map stores ambient occlusion in red, roughness in green and metalness in blue. All textures load from the local game server.
 
+The surfaces that go by their Poly Haven names (`client/materials.js`), also CC0, converted from Poly Haven's 1k or 2k JPEGs: colour and OpenGL normal at 1024, packed occlusion and roughness at 512. The two painted scans keep their wear in grey so the game can give the paint its colour. `cobbles-orm.jpg` also holds the setts' height in its blue channel.
+
+| Material | Poly Haven source | Artist | Tile width |
+| --- | --- | --- | ---: |
+| brick_wall_10 | [Brick Wall 10](https://polyhaven.com/a/brick_wall_10) | Dimitrios Savva | 1.90 m |
+| large_sandstone_blocks | [Large Sandstone Blocks](https://polyhaven.com/a/large_sandstone_blocks) | Rob Tuytel | 3.00 m |
+| painted_plaster_wall | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Amal Kumar | 2.00 m |
+| concrete_pavement | [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | Charlotte Baglioni | 1.80 m |
+| brown_planks_03 | [Brown Planks 03](https://polyhaven.com/a/brown_planks_03) | Rob Tuytel | 1.00 m |
+| distressed_painted_planks | [Distressed Painted Planks](https://polyhaven.com/a/distressed_painted_planks) | Rob Tuytel | 1.60 m |
+| green_metal_rust | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) | Rob Tuytel | 1.00 m |
+| hessian_230 | [Hessian 230](https://polyhaven.com/a/hessian_230) | colormass, Rico Cilliers | 0.27 m |
+
 ## The screens
 
 `client/skin/` (printed paper, enamel glaze, brass, and the chipped rim with its screws) is composed from the Poly Haven CC0 scans listed in this file: Painted Plaster Wall (Amal Kumar), Hessian 230 (colormass, Rico Cilliers), Cracked Concrete 02 (Charlotte Baglioni) and Rusty Metal 04 (Amal Kumar). The loading screen's planks are Dark Wood (Dario Barresi, Dimitrios Savva, Rico Cilliers).
@@ -97,6 +110,10 @@ Guns, hits and reloads are synthesized in `client/audio.js`.
 `public/sound/city_*.m4a`: cuts from the USC School of Cinematic Arts / Sunset Editorial sound effects library, [CC0](public/sound/CC0-1.0.txt), via archive.org.
 `public/score/record_*.m4a`: public-domain records, transfers from the Great 78 Project on archive.org: Peter Wyper, melodeon (Regal, 1915); Wingates Temperance Prize Band, "Punchinello" (Regal, 1915); John McCormack, "Keep the Home-Fires Burning" (Victrola, 1917).
 File-by-file sources: `public/sound/LICENCES-city-and-records.txt`.
+
+## Recorded guns, impacts, bodies and voices
+
+`public/sound/{gun,impact,hit,body,kit,voice,casing,ricochet,nearmiss}_*.m4a`: The Free Firearm Sound Effects Library by Still North Media and the USC School of Cinematic Arts / Sunset Editorial sound effects library, both [CC0](public/sound/CC0-1.0.txt), via archive.org. Several guns and sounds are stand-ins (for example, there is no Thompson or M1 carbine recording); file-by-file sources and notes: `public/sound/LICENCES-guns.txt`.
 
 ## Players
 

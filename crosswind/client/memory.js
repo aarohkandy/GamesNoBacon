@@ -175,7 +175,9 @@ export function buildMemory(scene, ground = () => 0) {
         }
       }
     }
-    label.style.display = near ? '' : 'none'
+    // The one line you need at a site, and the watching card, come before any plaque.
+    const busy = ['interaction', 'spectating', 'downed', 'banner'].some(id => document.getElementById?.(id)?.hidden === false)
+    label.style.display = near && !busy ? '' : 'none'
     if (near) {
       const text = near.id === view.id ? 'Your cap, from round ' + near.round : near.name + ' fell here in round ' + near.round
       if (label.textContent !== text) label.textContent = text

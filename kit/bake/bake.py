@@ -26,7 +26,7 @@ if len(args) < 2:
 game, sets = args[0], args[1:]
 # the render boxes' mirror lags: without this the export reads old geometry and apply.js finds meshes stale
 root = os.path.join(here, "..", "..", "GamesNoBacon", game)
-sources = [f for d in ("client", "shared", "src/film", "src/film/sets", "tactical/client", "tactical/shared") for f in sorted(glob.glob(os.path.join(root, d, "*.js")))]
+sources = [f for d in ("client", "shared", "src/film", "src/film/sets", "src/film/sets/parts", "tactical/client", "tactical/shared") for f in sorted(glob.glob(os.path.join(root, d, "*.js")))]
 
 def one(name):
     # "KIND=blender" in the command is what makes farm.py queue it with the Blender jobs

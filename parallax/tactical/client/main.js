@@ -355,7 +355,7 @@ function ghostHand(kind, dt) {
 }
 
 function storyFrame(dt, now) {
-  if (story.paused) return
+  if (story.paused || story.settling) return
   if (story.source.stats?.error) return pauseStory(true, story.source.stats.error.replaceAll('the keyboard', 'the mouse'))
   const view = story.run.update(dt, now)
   // The run may have finished and put the title back up.
@@ -368,11 +368,18 @@ function storyFrame(dt, now) {
     story.ask = ask
   }
   ghostHand(view.ghost, dt)
-  // The ending brings people and lamps on in stages: each time it moves on, draw once with all of it showing,
-  // in the same frame as the real one, so nothing is left to compile when it appears.
-  const stage = story.run.state.phase
-  if (stage !== story.stage && stage.startsWith('lamp')) renderer.warm(view.pose, view.light)
+  // The ending brings on a whole new set twice, each time behind a black screen: the night waits there until it
+  // is ready to draw, and the page never stands still for it.
+  const stage = story.run.state.phase, arrived = stage !== story.stage && (stage === 'lamp-arrive' || stage === 'lamp-deck')
   story.stage = stage
+  if (arrived) {
+    const mine = story
+    mine.settling = true
+    ui.paintStory(0, { ...view, dim: 1 })
+    renderer.settle(view.pose).catch(error => console.warn('Parallax: a set came on before it was ready.', error))
+      .finally(() => { mine.settling = false })
+    return
+  }
   // The held breath: the rain stands where it is. (Exactly zero would mean "warm up" to flash.js.)
   renderer.walk(view.pose, view.still ? 1e-5 : dt, view.light)
   goalLine(view.goal || '')

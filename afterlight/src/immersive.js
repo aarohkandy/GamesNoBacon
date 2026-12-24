@@ -125,7 +125,7 @@ export function mountWorld(container, build, options) {
       pmrem = new T.PMREMGenerator(renderer);
       sky = pmrem.fromScene(env,.045);
       scene.environment = sky.texture;
-      scene.environmentIntensity = kind === 'lantern' ? .36 : kind === 'harbor' ? .28 : .23;
+      scene.environmentIntensity = kind === 'lantern' ? .36 : kind === 'harbor' ? .14 : .23;
     } finally {
       releaseGraphics(() => env.dispose(), () => pmrem?.dispose());
     }

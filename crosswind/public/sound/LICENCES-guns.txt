@@ -1,0 +1,290 @@
+Recorded guns, handling, impacts, bodies and voices (gun_, impact_, hit_, body_, kit_, voice_, casing_, ricochet_, nearmiss_).
+All sources are CC0 1.0 (CC0-1.0.txt), via archive.org. Cut, layered, level-matched and re-encoded; some pitched, as noted.
+
+gun_pistol_close_1.m4a - Colt 1911 .45 recorded near; a faint mid-distance take is layered under it for body.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_42 @0.939s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: A_34P @1.625s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_close_2.m4a - Colt 1911 .45 recorded near; a faint mid-distance take is layered under it for body.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_42 @5.0s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: A_34P @1.625s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_close_3.m4a - Colt 1911 .45 recorded near; a faint mid-distance take is layered under it for body.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_41 @1.143s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: A_34P @1.625s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_close_4.m4a - Colt 1911 .45 recorded near; a faint mid-distance take is layered under it for body.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_41 @5.054s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: A_34P @1.625s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_distant.m4a - Colt 1911 .45 recorded near; a faint mid-distance take is layered under it for body.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_40 @0.984s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_tail.m4a - Colt 1911 .45 recorded near; a faint mid-distance take is layered under it for body. Recorded on an open range, not in a street.
+  The Free Firearm Sound Effects Library, Still North Media: A_34P @1.61s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_close_1.m4a - STAND-IN: the library has no Thompson. Carl Gustav m/45 (9 mm submachine gun) played 7% slower.
+  The Free Firearm Sound Effects Library, Still North Media: G_31P @0.31s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: G_20P @0.428s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_close_2.m4a - STAND-IN: the library has no Thompson. Carl Gustav m/45 (9 mm submachine gun) played 7% slower.
+  The Free Firearm Sound Effects Library, Still North Media: G_31P @3.5s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: G_20P @0.428s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_close_3.m4a - STAND-IN: the library has no Thompson. Carl Gustav m/45 (9 mm submachine gun) played 7% slower.
+  The Free Firearm Sound Effects Library, Still North Media: G_31P @6.727s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: G_20P @0.428s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_distant.m4a - STAND-IN: the library has no Thompson. Carl Gustav m/45 (9 mm submachine gun) played 7% slower.
+  The Free Firearm Sound Effects Library, Still North Media: G_20P @0.346s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_tail.m4a - STAND-IN: the library has no Thompson. Carl Gustav m/45 (9 mm submachine gun) played 7% slower. Recorded on an open range, not in a street.
+  The Free Firearm Sound Effects Library, Still North Media: G_20P @0.416s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_close_1.m4a - STAND-IN: the library has no M1 carbine. SKS semi-automatic carbine (7.62x39) played 5% faster.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_14 @3.575s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: U_19P @2.74s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_close_2.m4a - STAND-IN: the library has no M1 carbine. SKS semi-automatic carbine (7.62x39) played 5% faster.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_14 @6.753s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: U_19P @2.74s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_close_3.m4a - STAND-IN: the library has no M1 carbine. SKS semi-automatic carbine (7.62x39) played 5% faster.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_14 @10.209s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: U_19P @2.74s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_close_4.m4a - STAND-IN: the library has no M1 carbine. SKS semi-automatic carbine (7.62x39) played 5% faster.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_12 @11.428s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: U_19P @2.74s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_distant.m4a - STAND-IN: the library has no M1 carbine. SKS semi-automatic carbine (7.62x39) played 5% faster.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_18 @2.643s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_tail.m4a - STAND-IN: the library has no M1 carbine. SKS semi-automatic carbine (7.62x39) played 5% faster. Recorded on an open range, not in a street.
+  The Free Firearm Sound Effects Library, Still North Media: U_19P @2.682s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_close_1.m4a - Mosin-Nagant 7.62x54R.
+  The Free Firearm Sound Effects Library, Still North Media: M_21P @1.033s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: M_26P @1.264s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_close_2.m4a - Mosin-Nagant 7.62x54R.
+  The Free Firearm Sound Effects Library, Still North Media: M_21P @5.019s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: M_26P @1.264s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_close_3.m4a - Mosin-Nagant 7.62x54R.
+  The Free Firearm Sound Effects Library, Still North Media: M_21P @9.154s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: M_26P @1.264s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_close_4.m4a - Mosin-Nagant 7.62x54R.
+  The Free Firearm Sound Effects Library, Still North Media: M_21P @14.136s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: M_26P @1.264s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_distant.m4a - Mosin-Nagant 7.62x54R.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_25 @1.073s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_tail.m4a - Mosin-Nagant 7.62x54R. Recorded on an open range, not in a street.
+  The Free Firearm Sound Effects Library, Still North Media: M_26P @1.206s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_close_1.m4a - STAND-IN: one barrel of a Winchester Model 12 12-gauge pump played 12% slower for a heavier boom; the library has no double-barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_22 @0.84s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: K_17P @1.015s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_close_2.m4a - STAND-IN: one barrel of a Winchester Model 12 12-gauge pump played 12% slower for a heavier boom; the library has no double-barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_22 @7.443s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: K_17P @1.015s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_close_3.m4a - STAND-IN: one barrel of a Winchester Model 12 12-gauge pump played 12% slower for a heavier boom; the library has no double-barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_20 @0.711s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: K_17P @1.015s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_close_4.m4a - STAND-IN: one barrel of a Winchester Model 12 12-gauge pump played 12% slower for a heavier boom; the library has no double-barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_20 @8.067s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+  The Free Firearm Sound Effects Library, Still North Media: K_17P @1.015s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_distant.m4a - STAND-IN: one barrel of a Winchester Model 12 12-gauge pump played 12% slower for a heavier boom; the library has no double-barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_18 @0.771s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_tail.m4a - STAND-IN: one barrel of a Winchester Model 12 12-gauge pump played 12% slower for a heavier boom; the library has no double-barrel. Recorded on an open range, not in a street.
+  The Free Firearm Sound Effects Library, Still North Media: K_17P @0.975s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_magout.m4a - 1911 handling.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_5 @0.2s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_magin.m4a - 1911 handling.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_4 @0.895s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_slideback.m4a - 1911 handling.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_6 @0.59s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_slide.m4a - 1911 handling.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_9 @0.619s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_pistol_dry.m4a - 1911 handling.
+  The Free Firearm Sound Effects Library, Still North Media: 1911_A_19 @0.699s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_magout.m4a - STAND-IN: Mossberg 190 magazine and Carl Gustav m/45 bolt, not a Thompson.
+  The Free Firearm Sound Effects Library, Still North Media: N_11 @0.455s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_magin.m4a - STAND-IN: Mossberg 190 magazine and Carl Gustav m/45 bolt, not a Thompson.
+  The Free Firearm Sound Effects Library, Still North Media: N_10 @2.744s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_bolt.m4a - STAND-IN: Mossberg 190 magazine and Carl Gustav m/45 bolt, not a Thompson.
+  The Free Firearm Sound Effects Library, Still North Media: G_10 @0.22s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_thompson_dry.m4a - STAND-IN: Mossberg 190 magazine and Carl Gustav m/45 bolt, not a Thompson.
+  The Free Firearm Sound Effects Library, Still North Media: G_2 @5.138s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_magout.m4a - Carbine handling: SKS action, Mossberg 190 magazine.
+  The Free Firearm Sound Effects Library, Still North Media: N_11 @2.15s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_magin.m4a - Carbine handling: SKS action, Mossberg 190 magazine.
+  The Free Firearm Sound Effects Library, Still North Media: N_10 @0.835s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_rack.m4a - Carbine handling: SKS action, Mossberg 190 magazine.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_5 @1.092s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_bolt.m4a - Carbine handling: SKS action, Mossberg 190 magazine.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_2 @0.797s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_carbine_dry.m4a - Carbine handling: SKS action, Mossberg 190 magazine.
+  The Free Firearm Sound Effects Library, Still North Media: SKS_U_6 @0.893s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_boltup.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_2 @0.672s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_boltback.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_4 @0.852s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_boltforward.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_6 @0.792s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_boltdown.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_7 @0.701s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_cycle.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_14 @0.624s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_load.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_1 @3.297s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_round_1.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_18 @0.978s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_mosin_round_2.m4a - Mosin-Nagant handling.
+  The Free Firearm Sound Effects Library, Still North Media: Mosin_Nagant_M_18 @2.99s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_open.m4a - STAND-IN: Winchester Model 12 pump action and shells, not a break-action double barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_0 @1.384s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_shut.m4a - STAND-IN: Winchester Model 12 pump action and shells, not a break-action double barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_1 @0.957s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_shell_1.m4a - STAND-IN: Winchester Model 12 pump action and shells, not a break-action double barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_13 @3.066s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_shell_2.m4a - STAND-IN: Winchester Model 12 pump action and shells, not a break-action double barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_13 @5.426s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+gun_shotgun_dry.m4a - STAND-IN: Winchester Model 12 pump action and shells, not a break-action double barrel.
+  The Free Firearm Sound Effects Library, Still North Media: Model_12_K_12 @0.744s, https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media
+casing_1.m4a - .357 cases ejected; the recording does not say what they land on.
+  USC Cinema / Sunset Editorial effects library: SHELL/BLLTShel_Ejecting shells from 357 magnum pistol_CS_USC.flac @19.657s, https://archive.org/download/SSE_Library_BULLETS/SHELL/BLLTShel_Ejecting%20shells%20from%20357%20magnum%20pistol_CS_USC.flac
+casing_2.m4a - .357 cases ejected; the recording does not say what they land on.
+  USC Cinema / Sunset Editorial effects library: SHELL/BLLTShel_Ejecting shells from 357 magnum pistol_CS_USC.flac @21.504s, https://archive.org/download/SSE_Library_BULLETS/SHELL/BLLTShel_Ejecting%20shells%20from%20357%20magnum%20pistol_CS_USC.flac
+casing_3.m4a - .357 cases ejected; the recording does not say what they land on.
+  USC Cinema / Sunset Editorial effects library: SHELL/BLLTShel_Ejecting shells from 357 magnum pistol_CS_USC.flac @22.791s, https://archive.org/download/SSE_Library_BULLETS/SHELL/BLLTShel_Ejecting%20shells%20from%20357%20magnum%20pistol_CS_USC.flac
+impact_flesh_1.m4a - Foley padded punches, layered and sped up.
+  USC Cinema / Sunset Editorial effects library: R15-14-Soft Punches.flac @1.57s, https://archive.org/download/Red_Library_Fights/R15-14-Soft%20Punches.flac
+  USC Cinema / Sunset Editorial effects library: R17-40-Padded Punches.flac @1.964s, https://archive.org/download/Red_Library_Fights/R17-40-Padded%20Punches.flac
+impact_flesh_2.m4a - Foley padded punches, layered and sped up.
+  USC Cinema / Sunset Editorial effects library: R15-14-Soft Punches.flac @4.953s, https://archive.org/download/Red_Library_Fights/R15-14-Soft%20Punches.flac
+  USC Cinema / Sunset Editorial effects library: R17-40-Padded Punches.flac @4.916s, https://archive.org/download/Red_Library_Fights/R17-40-Padded%20Punches.flac
+impact_flesh_3.m4a - Foley padded punches, layered and sped up.
+  USC Cinema / Sunset Editorial effects library: R15-14-Soft Punches.flac @6.933s, https://archive.org/download/Red_Library_Fights/R15-14-Soft%20Punches.flac
+  USC Cinema / Sunset Editorial effects library: R17-40-Padded Punches.flac @6.852s, https://archive.org/download/Red_Library_Fights/R17-40-Padded%20Punches.flac
+impact_wool_1.m4a - Foley: padded hit plus coat cloth.
+  USC Cinema / Sunset Editorial effects library: R15-20-Padded Hits.flac @6.903s, https://archive.org/download/Red_Library_Fights/R15-20-Padded%20Hits.flac
+  USC Cinema / Sunset Editorial effects library: R18-05-Put On and Take Off Coat.flac @1.2s, https://archive.org/download/Red_Library_Foley_Props_2/R18-05-Put%20On%20and%20Take%20Off%20Coat.flac
+impact_wool_2.m4a - Foley: padded hit plus coat cloth.
+  USC Cinema / Sunset Editorial effects library: R15-20-Padded Hits.flac @8.721s, https://archive.org/download/Red_Library_Fights/R15-20-Padded%20Hits.flac
+  USC Cinema / Sunset Editorial effects library: R18-05-Put On and Take Off Coat.flac @4.0s, https://archive.org/download/Red_Library_Foley_Props_2/R18-05-Put%20On%20and%20Take%20Off%20Coat.flac
+impact_wool_3.m4a - Foley: padded hit plus coat cloth.
+  USC Cinema / Sunset Editorial effects library: R15-20-Padded Hits.flac @10.693s, https://archive.org/download/Red_Library_Fights/R15-20-Padded%20Hits.flac
+  USC Cinema / Sunset Editorial effects library: R18-05-Put On and Take Off Coat.flac @7.0s, https://archive.org/download/Red_Library_Foley_Props_2/R18-05-Put%20On%20and%20Take%20Off%20Coat.flac
+hit_helmet_1.m4a - Struck-metal recording standing in for a helmet.
+  USC Cinema / Sunset Editorial effects library: IMPACT/METLImpt_Shooting gallery or anvil_CS_USC.flac @1.846s, https://archive.org/download/SSE_Library_METAL/IMPACT/METLImpt_Shooting%20gallery%20or%20anvil_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: IMPACT/FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.flac @18.664s, https://archive.org/download/SSE_Library_FIGHT/IMPACT/FGHTImpt_Body%20hits%3B%20boxing%20punches%3B%20very%20noisy_CS_USC.flac
+hit_helmet_2.m4a - Struck-metal recording standing in for a helmet.
+  USC Cinema / Sunset Editorial effects library: IMPACT/METLImpt_Shooting gallery or anvil_CS_USC.flac @10.599s, https://archive.org/download/SSE_Library_METAL/IMPACT/METLImpt_Shooting%20gallery%20or%20anvil_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: IMPACT/FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.flac @18.664s, https://archive.org/download/SSE_Library_FIGHT/IMPACT/FGHTImpt_Body%20hits%3B%20boxing%20punches%3B%20very%20noisy_CS_USC.flac
+hit_helmet_3.m4a - Struck-metal recording standing in for a helmet.
+  USC Cinema / Sunset Editorial effects library: IMPACT/METLImpt_Shooting gallery or anvil_CS_USC.flac @5.829s, https://archive.org/download/SSE_Library_METAL/IMPACT/METLImpt_Shooting%20gallery%20or%20anvil_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: IMPACT/FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.flac @18.664s, https://archive.org/download/SSE_Library_FIGHT/IMPACT/FGHTImpt_Body%20hits%3B%20boxing%20punches%3B%20very%20noisy_CS_USC.flac
+hit_badge_1.m4a - Metal ping plus coin.
+  USC Cinema / Sunset Editorial effects library: IMPACT/METLImpt_Shooting gallery or anvil_CS_USC.flac @3.847s, https://archive.org/download/SSE_Library_METAL/IMPACT/METLImpt_Shooting%20gallery%20or%20anvil_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: R15-81-Metal Clanking Coins.flac @1.408s, https://archive.org/download/Red_Library_Foley_Props_1/R15-81-Metal%20Clanking%20Coins.flac
+hit_badge_2.m4a - Metal ping plus coin.
+  USC Cinema / Sunset Editorial effects library: IMPACT/METLImpt_Shooting gallery or anvil_CS_USC.flac @8.44s, https://archive.org/download/SSE_Library_METAL/IMPACT/METLImpt_Shooting%20gallery%20or%20anvil_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: R15-81-Metal Clanking Coins.flac @1.408s, https://archive.org/download/Red_Library_Foley_Props_1/R15-81-Metal%20Clanking%20Coins.flac
+body_stone_1.m4a - Foley fight fall on stone.
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Fight and body falls on stone_CS_USC.flac @1.869s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Fight%20and%20body%20falls%20on%20stone_CS_USC.flac
+body_stone_2.m4a - Foley fight fall on stone.
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Fight and body falls on stone_CS_USC.flac @6.279s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Fight%20and%20body%20falls%20on%20stone_CS_USC.flac
+body_stone_3.m4a - Foley fight fall on stone.
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Fight and body falls on stone_CS_USC.flac @17.993s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Fight%20and%20body%20falls%20on%20stone_CS_USC.flac
+body_wood_1.m4a
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Two body falls on wood_CS_USC.flac @0.809s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Two%20body%20falls%20on%20wood_CS_USC.flac
+body_wood_2.m4a
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Two body falls on wood_CS_USC.flac @3.816s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Two%20body%20falls%20on%20wood_CS_USC.flac
+body_wood_3.m4a
+  USC Cinema / Sunset Editorial effects library: G24-11-Single Body Fall on Wood.flac @2.578s, https://archive.org/download/GOLD_TAPE_24_Body_Falls/G24-11-Single%20Body%20Fall%20on%20Wood.flac
+body_wet_1.m4a - Stone body fall with a water slap layered on.
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Fight and body falls on stone_CS_USC.flac @1.869s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Fight%20and%20body%20falls%20on%20stone_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Bullets hitting water_CS_USC.flac @6.897s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Bullets%20hitting%20water_CS_USC.flac
+body_wet_2.m4a - Stone body fall with a water slap layered on.
+  USC Cinema / Sunset Editorial effects library: BODYFALL/FGHTBf_Fight and body falls on stone_CS_USC.flac @6.279s, https://archive.org/download/SSE_Library_FIGHT/BODYFALL/FGHTBf_Fight%20and%20body%20falls%20on%20stone_CS_USC.flac
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Bullets hitting water_CS_USC.flac @16.682s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Bullets%20hitting%20water_CS_USC.flac
+kit_drop_1.m4a
+  USC Cinema / Sunset Editorial effects library: R27-43-Metal Gear Rattles on Army.flac @0.253s, https://archive.org/download/Red_Library_Foley_Props_5/R27-43-Metal%20Gear%20Rattles%20on%20Army.flac
+  USC Cinema / Sunset Editorial effects library: R15-14-Soft Punches.flac @1.57s, https://archive.org/download/Red_Library_Fights/R15-14-Soft%20Punches.flac
+kit_drop_2.m4a
+  USC Cinema / Sunset Editorial effects library: G26-11a-Metal Tray Drop.flac @3.35s, https://archive.org/download/GOLD_TAPE_26_Crashes/G26-11a-Metal%20Tray%20Drop.flac
+  USC Cinema / Sunset Editorial effects library: R15-14-Soft Punches.flac @4.953s, https://archive.org/download/Red_Library_Fights/R15-14-Soft%20Punches.flac
+kit_drop_3.m4a
+  USC Cinema / Sunset Editorial effects library: R15-08-Noisy Metal Item Dropping.flac @5.881s, https://archive.org/download/Red_Library_Foley_Props_3/R15-08-Noisy%20Metal%20Item%20Dropping.flac
+  USC Cinema / Sunset Editorial effects library: R27-43-Metal Gear Rattles on Army.flac @15.863s, https://archive.org/download/Red_Library_Foley_Props_5/R27-43-Metal%20Gear%20Rattles%20on%20Army.flac
+impact_brick_1.m4a - Foley object hitting a stone wall with breakage.
+  USC Cinema / Sunset Editorial effects library: R26-22-Hitting Objects on Stone Wall with Breakage.flac @3.578s, https://archive.org/download/Red_Library_Foley_Props_4/R26-22-Hitting%20Objects%20on%20Stone%20Wall%20with%20Breakage.flac
+impact_brick_2.m4a - Foley object hitting a stone wall with breakage.
+  USC Cinema / Sunset Editorial effects library: R26-22-Hitting Objects on Stone Wall with Breakage.flac @7.505s, https://archive.org/download/Red_Library_Foley_Props_4/R26-22-Hitting%20Objects%20on%20Stone%20Wall%20with%20Breakage.flac
+impact_brick_3.m4a - Foley object hitting a stone wall with breakage.
+  USC Cinema / Sunset Editorial effects library: R26-22-Hitting Objects on Stone Wall with Breakage.flac @24.029s, https://archive.org/download/Red_Library_Foley_Props_4/R26-22-Hitting%20Objects%20on%20Stone%20Wall%20with%20Breakage.flac
+impact_wood_1.m4a - Foley smash on wood.
+  USC Cinema / Sunset Editorial effects library: R26-23-Smashing Wood on Wall.flac @20.151s, https://archive.org/download/Red_Library_Foley_Props_4/R26-23-Smashing%20Wood%20on%20Wall.flac
+impact_wood_2.m4a - Foley smash on wood.
+  USC Cinema / Sunset Editorial effects library: R26-23-Smashing Wood on Wall.flac @2.412s, https://archive.org/download/Red_Library_Foley_Props_4/R26-23-Smashing%20Wood%20on%20Wall.flac
+impact_wood_3.m4a - Foley smash on wood.
+  USC Cinema / Sunset Editorial effects library: G26-12a-Wood Splinters.flac @2.808s, https://archive.org/download/GOLD_TAPE_26_Crashes/G26-12a-Wood%20Splinters.flac
+impact_metal_1.m4a - Real bullet hits on metal targets.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Shooting gallery; hitting metal targets_CS_USC.flac @8.446s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Shooting%20gallery%3B%20hitting%20metal%20targets_CS_USC.flac
+impact_metal_2.m4a - Real bullet hits on metal targets.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Shooting gallery; hitting metal targets_CS_USC.flac @11.065s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Shooting%20gallery%3B%20hitting%20metal%20targets_CS_USC.flac
+impact_metal_3.m4a - Real bullet hits on metal targets.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Shooting gallery; hitting metal targets_CS_USC.flac @15.123s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Shooting%20gallery%3B%20hitting%20metal%20targets_CS_USC.flac
+impact_metal_4.m4a - Real bullet hits on metal targets.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Shooting gallery; hitting metal targets_CS_USC.flac @21.759s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Shooting%20gallery%3B%20hitting%20metal%20targets_CS_USC.flac
+ricochet_1.m4a - Studio library ricochet.
+  USC Cinema / Sunset Editorial effects library: RICOCHET/BLLTRico_Rifle ricochets_CS_USC.flac @7.26s, https://archive.org/download/SSE_Library_BULLETS/RICOCHET/BLLTRico_Rifle%20ricochets_CS_USC.flac
+ricochet_2.m4a - Studio library ricochet.
+  USC Cinema / Sunset Editorial effects library: RICOCHET/BLLTRico_Rifle ricochets_CS_USC.flac @8.183s, https://archive.org/download/SSE_Library_BULLETS/RICOCHET/BLLTRico_Rifle%20ricochets_CS_USC.flac
+ricochet_3.m4a - Studio library ricochet.
+  USC Cinema / Sunset Editorial effects library: RICOCHET/BLLTRico_Rifle ricochets_CS_USC.flac @9.65s, https://archive.org/download/SSE_Library_BULLETS/RICOCHET/BLLTRico_Rifle%20ricochets_CS_USC.flac
+impact_water_1.m4a - Real bullets hitting water.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Bullets hitting water_CS_USC.flac @5.622s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Bullets%20hitting%20water_CS_USC.flac
+impact_water_2.m4a - Real bullets hitting water.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Bullets hitting water_CS_USC.flac @13.661s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Bullets%20hitting%20water_CS_USC.flac
+impact_water_3.m4a - Real bullets hitting water.
+  USC Cinema / Sunset Editorial effects library: IMPACT/BLLTImpt_Bullets hitting water_CS_USC.flac @16.682s, https://archive.org/download/SSE_Library_BULLETS/IMPACT/BLLTImpt_Bullets%20hitting%20water_CS_USC.flac
+impact_snow_1.m4a - STAND-IN: a body fall in hard snow, shortened and sped up.
+  USC Cinema / Sunset Editorial effects library: IMPACT/SNOWImpt_Body falls in hard snow_CS_USC.flac @5.038s, https://archive.org/download/SSE_Library_SNOW/IMPACT/SNOWImpt_Body%20falls%20in%20hard%20snow_CS_USC.flac
+impact_snow_2.m4a - STAND-IN: a body fall in hard snow, shortened and sped up.
+  USC Cinema / Sunset Editorial effects library: IMPACT/SNOWImpt_Body falls in hard snow_CS_USC.flac @22.406s, https://archive.org/download/SSE_Library_SNOW/IMPACT/SNOWImpt_Body%20falls%20in%20hard%20snow_CS_USC.flac
+nearmiss_crack_1.m4a - STAND-IN: whip crack (also a supersonic crack), not a bullet.
+  USC Cinema / Sunset Editorial effects library: R21-43-Whip Cracks.flac @9.002s, https://archive.org/download/Red_Library_Weapons_Misc/R21-43-Whip%20Cracks.flac
+nearmiss_crack_2.m4a - STAND-IN: whip crack (also a supersonic crack), not a bullet.
+  USC Cinema / Sunset Editorial effects library: R24-10-Whip Cracks.flac @5.623s, https://archive.org/download/Red_Library_Weapons_Misc/R24-10-Whip%20Cracks.flac
+nearmiss_crack_3.m4a - STAND-IN: whip crack (also a supersonic crack), not a bullet.
+  USC Cinema / Sunset Editorial effects library: R24-10-Whip Cracks.flac @8.11s, https://archive.org/download/Red_Library_Weapons_Misc/R24-10-Whip%20Cracks.flac
+nearmiss_whizz_1.m4a - Whip whoosh sped up.
+  USC Cinema / Sunset Editorial effects library: WHIP/WEAPWhip_Whip whoosh_CS_USC.flac @3.236s, https://archive.org/download/SSE_Library_WEAPONS/WHIP/WEAPWhip_Whip%20whoosh_CS_USC.flac
+nearmiss_whizz_2.m4a - Whip whoosh sped up.
+  USC Cinema / Sunset Editorial effects library: WHIP/WEAPWhip_Whip whoosh_CS_USC.flac @7.613s, https://archive.org/download/SSE_Library_WEAPONS/WHIP/WEAPWhip_Whip%20whoosh_CS_USC.flac
+voice_man_hurt_1.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: EFFORTS/VOXEfrt_Man Grunts_CS_USC.flac @14.041s, https://archive.org/download/SSE_Library_VOICES/EFFORTS/VOXEfrt_Man%20Grunts_CS_USC.flac
+voice_man_hurt_2.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R15-27-Men Grunting.flac @5.513s, https://archive.org/download/Red_Library_Fights/R15-27-Men%20Grunting.flac
+voice_man_hurt_3.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R15-27-Men Grunting.flac @3.188s, https://archive.org/download/Red_Library_Fights/R15-27-Men%20Grunting.flac
+voice_man_hurt_4.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R19-16-Male Grunts.flac @7.956s, https://archive.org/download/Red_Library_Voices_Men_2/R19-16-Male%20Grunts.flac
+voice_man_effort_1.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R15-34-Man Straining.flac @11.818s, https://archive.org/download/Red_Library_Voices_Men_1/R15-34-Man%20Straining.flac
+voice_man_effort_2.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R26-08-Man Grunts and Strains.flac @20.992s, https://archive.org/download/Red_Library_Voices_Men_2/R26-08-Man%20Grunts%20and%20Strains.flac
+voice_man_effort_3.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R27-23-Man Grunts and Strains.flac @47.776s, https://archive.org/download/Red_Library_Voices_Men_2/R27-23-Man%20Grunts%20and%20Strains.flac
+voice_man_effort_4.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R19-16-Male Grunts.flac @1.987s, https://archive.org/download/Red_Library_Voices_Men_2/R19-16-Male%20Grunts.flac
+voice_man_death_1.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: MALE/VOXMale_Wheezing of dying man who?s been shot_CS_USC.flac @0.314s, https://archive.org/download/SSE_Library_VOICES/MALE/VOXMale_Wheezing%20of%20dying%20man%20who%3Fs%20been%20shot_CS_USC.flac
+voice_man_death_2.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: MALE/VOXMale_Wheezing of dying man who?s been shot_CS_USC.flac @3.756s, https://archive.org/download/SSE_Library_VOICES/MALE/VOXMale_Wheezing%20of%20dying%20man%20who%3Fs%20been%20shot_CS_USC.flac
+voice_man_death_3.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-08-Man Moans.flac @9.575s, https://archive.org/download/Red_Library_Voices_Men_1/R21-08-Man%20Moans.flac
+voice_man_death_4.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-08-Man Moans.flac @2.894s, https://archive.org/download/Red_Library_Voices_Men_1/R21-08-Man%20Moans.flac
+voice_woman_hurt_1.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-15-Female Fighting Grunts.flac @16.831s, https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac
+voice_woman_hurt_2.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-15-Female Fighting Grunts.flac @15.793s, https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac
+voice_woman_hurt_3.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-15-Female Fighting Grunts.flac @21.927s, https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac
+voice_woman_hurt_4.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-15-Female Fighting Grunts.flac @19.123s, https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac
+voice_woman_effort_1.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-15-Female Fighting Grunts.flac @17.884s, https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac
+voice_woman_effort_2.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-34-Woman Whimpers.flac @63.228s, https://archive.org/download/Red_Library_Voices_Women/R21-34-Woman%20Whimpers.flac
+voice_woman_effort_3.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-15-Female Fighting Grunts.flac @8.051s, https://archive.org/download/Red_Library_Voices_Women/R21-15-Female%20Fighting%20Grunts.flac
+voice_woman_death_1.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-31-Woman Moans.flac @13.148s, https://archive.org/download/Red_Library_Voices_Women/R21-31-Woman%20Moans.flac
+voice_woman_death_2.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-31-Woman Moans.flac @29.113s, https://archive.org/download/Red_Library_Voices_Women/R21-31-Woman%20Moans.flac
+voice_woman_death_3.m4a - Vintage studio voice recording.
+  USC Cinema / Sunset Editorial effects library: R21-34-Woman Whimpers.flac @7.879s, https://archive.org/download/Red_Library_Voices_Women/R21-34-Woman%20Whimpers.flac

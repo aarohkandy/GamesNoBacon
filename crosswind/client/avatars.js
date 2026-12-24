@@ -155,15 +155,12 @@ function createBody(side, variant) {
     person.root.rotation.y = Math.PI;
   }
   const band = armband(near, side);
-  let worn = null;
-  if (side === 'strikers') {
-    // His flat cap takes the place of any knitted one, and nobody hides his face.
-    for (const mesh of [...near.meshes, ...far.meshes]) if (['knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
-    near.root.updateMatrixWorld(true);
-    worn = dressWorker(near);
-  }
+  // A striker's flat cap takes the place of any knitted one, and nobody hides his face.
+  if (side === 'strikers') for (const mesh of [...near.meshes, ...far.meshes]) if (['knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
+  near.root.updateMatrixWorld(true);
+  const worn = dressWorker(near);
   const copies = Object.entries(far.bones).filter(([key]) => near.bones[key]).map(([key, bone]) => [bone, near.bones[key]]);
-  const caps = worn ? [worn.cap] : [];
+  const caps = worn?.cap ? [worn.cap] : [];
   for (const mesh of [...near.meshes, ...far.meshes]) {
     if (mesh.material.name === 'cap') caps.push(mesh);
   }
@@ -176,7 +173,7 @@ function createBody(side, variant) {
     for (const mesh of near.meshes) mesh.visible = !away;
     band.visible = !away;
     // Close up his cap and bag are for the camera alone: two draws fewer in shadow and puddle.
-    for (const mesh of worn ? [worn.cap, worn.kit] : []) mesh.layers.set(away ? 0 : layers.near);
+    for (const mesh of [worn?.cap, worn?.kit]) mesh?.layers.set(away ? 0 : layers.near);
     for (const mesh of near.meshes) mesh.layers.set(layers.near);
     for (const mesh of far.meshes) {
       if (away) mesh.layers.set(0);
@@ -199,10 +196,28 @@ function createBody(side, variant) {
     near, far, scale, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f',
     dispose() {
       band.removeFromParent();
+      // The person frees the skeletons it was made with, not those of what was put on him.
+      worn?.cap?.skeleton.dispose();
+      worn?.kit.skeleton.dispose();
       near.dispose();
       far.dispose();
     },
   };
+}
+
+// Stand the same body up again. Building a new one is work of its own, and at a round's start
+// all ten would be built in one frame. The kit cannot yet reset a person, so its own getting up
+// is run to the end at once, unseen.
+function revive({ near }) {
+  near.hold(null, 'right');
+  near.reach('right', null);
+  near.reach('left', null);
+  near.getUp('idle');
+  near.root.position.set(0, 0, 0);
+  near.root.rotation.set(0, Math.PI, 0);
+  // Fourteen of the kit's longest steps carry the ragdoll's pose and the clip fade out.
+  for (let i = 0; i < 14; i++) near.update(0.05);
+  near.root.position.set(0, 0, 0);
 }
 
 // Crouching, on top of whatever the kit is doing: the hips drop and the legs fold under
@@ -266,6 +281,86 @@ function stoop(body, drop, lean, facing) {
     foot.updateWorldMatrix(false, true);
   }
   return clavicles[0].getWorldPosition(_p).sub(_shoulder);
+}
+
+export const poses = ['parapet', 'beam', 'smoke', 'lean'];
+/**
+ * A full-quality figure with no game logic and no gun, for a place to use: `side` is 'company' or
+ * 'strikers', `pose` one of `poses`, `rail` the height of the parapet his hands rest on. He faces -z,
+ * feet at the group's origin. Make it at load. He holds the pose if never updated; `update(dt)`
+ * makes him breathe (and draw on his cigarette).
+ */
+export function standing(side, pose = 'parapet', { variant = 0, rail = 1.05 } = {}) {
+  if (!poses.includes(pose)) throw new Error('No standing pose ' + pose);
+  const group = new THREE.Group();
+  group.name = 'Standing ' + sideOf(null, side) + ' ' + pose;
+  // Where each hand goes: [x, y, z], the way the fingers point and the way the palm faces.
+  const hands = {
+    parapet: { right: [[0.23, rail, -0.33], [-0.2, -0.1, -1], [0, -1, 0]], left: [[-0.23, rail, -0.33], [0.2, -0.1, -1], [0, -1, 0]] },
+    lean: { right: [[0.05, rail + 0.01, -0.42], [-1, 0, -0.4], [0, -1, 0]], left: [[-0.05, rail + 0.04, -0.43], [1, 0, -0.4], [0, -1, 0]] },
+    // a hand shading the eyes, the other on the rail
+    beam: { right: [[0.1, 1.63, -0.19], [-1, 0.1, -0.25], [0, -1, 0]], left: [[-0.24, rail, -0.3], [0.2, -0.1, -1], [0, -1, 0]] },
+    smoke: { right: [[0.07, 1.45, -0.19], [-0.6, 0.7, -0.2], [0, 0, 1]] },
+  }[pose];
+  const lean = { parapet: 0.14, lean: 0.55, beam: 0.3, smoke: 0 }[pose];
+  const targets = Object.fromEntries(Object.keys(hands).map(name => [name,
+    { position: new THREE.Vector3(), along: new THREE.Vector3(), palm: new THREE.Vector3() }]));
+  const gaze = new THREE.Vector3(), turn = new THREE.Quaternion();
+  let body, ember, clock = variant * 1.7, drawing = null;
+  function step(dt) {
+    const { near } = body;
+    group.updateWorldMatrix(true, false);
+    group.getWorldQuaternion(turn);
+    // Smoking: up to the mouth for two seconds in seven.
+    const up = pose !== 'smoke' || (clock += dt) % 7 < 2.2;
+    for (const [name, [at, along, palm]] of Object.entries(hands)) {
+      const to = targets[name];
+      group.localToWorld(to.position.fromArray(at));
+      to.along.fromArray(along).normalize().applyQuaternion(turn);
+      to.palm.fromArray(palm).applyQuaternion(turn);
+    }
+    if (up !== drawing) {
+      for (const name of Object.keys(hands)) near.reach(name, up ? targets[name] : null);
+      drawing = up;
+    }
+    near.look(group.localToWorld(gaze.set(0, pose === 'beam' ? 0 : 1, pose === 'lean' ? -4 : -14)), 0.8);
+    near.update(dt);
+    if (lean) {
+      const yaw = new THREE.Euler().setFromQuaternion(turn, 'YXZ').y;
+      stoop(body, 0.02 + 0.05 * lean, lean, yaw);
+    }
+    if (ember) ember.visible = up;
+  }
+  function build() {
+    body = createBody(sideOf(null, side), variant % 4);
+    const { near } = body;
+    // One copy is enough for a figure who stays where he is: it casts its own shadow.
+    group.add(near.root);
+    for (const mesh of near.meshes) mesh.castShadow = true;
+    for (const mesh of [body.cap, ...near.root.children.filter(c => c.name === 'worker-kit')]) mesh?.layers.set(0);
+    group.traverse(object => { if (object !== group) object.layers.enable(0); });
+    near.act('idle');
+    if (pose === 'smoke') {
+      ember = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.07, 6).rotateX(Math.PI / 2 - 0.25),
+        new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.8, emissive: 0xff6a20, emissiveIntensity: 0.15 }));
+      ember.name = 'cigarette';
+      ember.position.set(0.035, 1.505, -0.16);
+      group.add(ember);
+    }
+    for (let i = 0; i < 40; i++) step(0.05);
+  }
+  if (kit) build();
+  else loadHumans().then(() => kit && build(), () => {});
+  return {
+    group,
+    update(dt) { if (body) step(Math.min(dt, 0.05)); },
+    dispose() {
+      body?.dispose();
+      ember?.geometry.dispose();
+      ember?.material.dispose();
+      group.removeFromParent();
+    },
+  };
 }
 
 /** `side` is whose clothes are worn; `state.side` in update overrides it. */
@@ -378,10 +473,10 @@ export function createAthlete(team, createTagger, side) {
       seeded = true;
     }
     if (alive && !prevAlive) {
-      // A fresh body: the kit has no way to stand a ragdoll up at once.
-      body?.dispose();
-      if (body) delete bodies[worn];
-      body = null;
+      if (body) revive(body);
+      key = gait = '';
+      held = facing = null;
+      planting = false;
       crouch = state.crouch ? 1 : 0;
       deploy = fall = staggered = 0;
       health = null;
@@ -395,8 +490,8 @@ export function createAthlete(team, createTagger, side) {
       if (body) {
         body.near.hold(null, 'right');
         show(body, false);
-        // A man who has fallen cannot be stood up again for the next match.
-        if (fall > 0) { body.dispose(); delete bodies[worn]; }
+        // Left fallen, he would lie there when this side's clothes are next worn.
+        if (fall > 0) revive(body);
       }
       worn = next;
       if (body) don();
@@ -506,7 +601,9 @@ export function createAthlete(team, createTagger, side) {
     // The kit keeps the trunk on the floor but not the toes.
     if (!alive) near.root.position.y = 0.05 * fall;
     if (alive) {
-      const drop = 0.4 * crouch + 0.07 * deploy, lean = 0.6 * crouch + 0.22 * deploy;
+      // A docker carries his back a little forward; the watch stand straight.
+      const set = body === bodies.strikers ? 1 - crouch : 0;
+      const drop = 0.4 * crouch + 0.07 * deploy + 0.012 * set, lean = 0.6 * crouch + 0.22 * deploy + 0.16 * set;
       if (drop > 0.001) {
         const moved = stoop(body, drop, lean, facing);
         if (held) socket.position.add(moved.applyQuaternion(group.getWorldQuaternion(_q).invert()));

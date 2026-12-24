@@ -56,6 +56,21 @@ test('a second call changes amounts without wrapping twice; unknown options and 
   assert.equal(weather(undefined), undefined)
 })
 
+test('a map builder can set every amount, colour and height', () => {
+  const material = weather(standard(), { splashHeight: 1.2, splashColor: [.1, .2, .3], sootFrom: 3, tint: 0, broken: .8 })
+  standingWater(material, { glassy: .03, mud: [.02, .01, .01], relief: .01, sag: 2, damp: .2, ruts: [1.55, { z: 2, depth: .02 }] })
+  const u = compiled(material).uniforms
+  assert.equal(u.wxShape.value.x, 1.2)
+  assert.deepEqual(u.wxSplashColor.value.toArray(), [.1, .2, .3])
+  assert.equal(u.wxShape.value.z, 3)
+  assert.equal(u.wxTint.value, 0)
+  assert.equal(u.wxMore.value.w, .8)
+  assert.equal(u.wxSheet.value.x, .03)
+  assert.equal(u.wxPool.value.w, .01)
+  assert.equal(u.wxSag.value, 2)
+  assert.deepEqual(u.wxRuts.value[1].toArray(), [1, 2, .4, .02])
+})
+
 test('water takes over an older puddle mask so its mirror lies in the same water', () => {
   const material = standard()
   material.onBeforeCompile = shader => {

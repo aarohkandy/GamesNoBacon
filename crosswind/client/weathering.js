@@ -91,15 +91,15 @@ function rutList(ruts) {
 
 // Height below which `cover` of the ground lies, taking stones, sags and ruts together.
 const levels = new Map()
-function waterLevel(cover, ruts, middle) {
-  const key = cover + '|' + ruts.map(r => r.toArray().join()).join(';') + '|' + middle
+function waterLevel(cover, ruts, middle, relief, sag) {
+  const key = [cover, middle, relief, sag, ...ruts.map(r => r.toArray().join())].join('|')
   if (levels.has(key)) return levels.get(key)
   const rng = random(2300), heights = new Float32Array(6000)
   for (let n = 0; n < heights.length; n++) {
     const x = rng() * 12 - 6 + middle, z = rng() * 60 - 30
     const bell = Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
-    let h = (sample(x * .13, z * .13, 0) - .5) * .05 + (sample(x * .45 + .37, z * .45 + .37, 1) - .5) * .022
-      + Math.max(-2.5, Math.min(2, bell)) * .0065
+    let h = ((sample(x * .13, z * .13, 0) - .5) * .05 + (sample(x * .45 + .37, z * .45 + .37, 1) - .5) * .022) * sag
+      + Math.max(-2.5, Math.min(2, bell)) * relief
     for (const r of ruts) h -= r.w * Math.exp(-(((Math.abs(r.x ? z : x - middle) - r.y) / r.z) ** 2))
     heights[n] = h
   }
@@ -112,12 +112,18 @@ function waterLevel(cover, ruts, middle) {
 const wallHead = /* glsl */ `
   uniform vec4 wxAmount; // splash, streak, crevice, patches
   uniform vec4 wxMore;   // wet, roughness spread, soot, broken surface
+  uniform vec4 wxShape;  // splash height, patch size, soot from and to (metres above the floor)
   uniform vec4 wxBase;   // floor heights
+  uniform float wxTint;
+  uniform vec3 wxSplashColor, wxStreakColor, wxGrimeColor, wxSootColor;
 `
 
 const waterHead = /* glsl */ `
-  uniform vec3 wxPool;    // water level, sett tile, rain
-  uniform vec3 wxMud;
+  uniform vec4 wxPool;   // water level, sett tile, rain, stone relief
+  uniform vec4 wxSheet;  // water roughness from, to, muddiness, how much the stone darkens under it
+  uniform vec4 wxRim;    // damp: roughness cut, darkening; mud in the joints; dirt patches
+  uniform float wxSag;
+  uniform vec3 wxMud, wxJointColor, wxFilthColor;
   uniform vec4 wxRuts[4]; // along x or z, offset, width, depth
   uniform float wxMiddle;
   uniform float wxHeight; // 1: the ORM's blue channel is the stone height
@@ -139,15 +145,15 @@ const waterFind = /* glsl */ `
   {
     vec3 face = normalize(cross(dFdx(wxAt), dFdy(wxAt)));
     float flat_ = smoothstep(.9, .98, face.y);
-    wxStone = (texture2D(wxNoise, wxAt.xz / max(wxPool.y, .1)).g - .5) * .02;
+    wxStone = (texture2D(wxNoise, wxAt.xz / max(wxPool.y, .1)).g - .5) * 3. * wxPool.w;
     #ifdef USE_AOMAP
-      wxStone = mix(-.011, .003, smoothstep(.55, .9, texture2D(aoMap, vAoMapUv).r));
+      wxStone = mix(-1.7, .45, smoothstep(.55, .9, texture2D(aoMap, vAoMapUv).r)) * wxPool.w;
     #endif
     #ifdef USE_ROUGHNESSMAP
-      if (wxHeight > .5) wxStone = clamp((texture2D(roughnessMap, vRoughnessMapUv).b - .5) / .15, -2.5, 2.) * .0065;
+      if (wxHeight > .5) wxStone = clamp((texture2D(roughnessMap, vRoughnessMapUv).b - .5) / .15, -2.5, 2.) * wxPool.w;
     #endif
-    float high = wxStone + (texture2D(wxNoise, wxAt.xz * .13).r - .5) * .05
-      + (texture2D(wxNoise, wxAt.xz * .45 + .37).g - .5) * .022;
+    float high = wxStone + ((texture2D(wxNoise, wxAt.xz * .13).r - .5) * .05
+      + (texture2D(wxNoise, wxAt.xz * .45 + .37).g - .5) * .022) * wxSag;
     for (int i = 0; i < 4; i++) {
       float off = (abs(mix(wxAt.x - wxMiddle, wxAt.z, wxRuts[i].x)) - wxRuts[i].y) / wxRuts[i].z;
       high -= wxRuts[i].w * exp(-off * off);
@@ -161,7 +167,7 @@ const waterFind = /* glsl */ `
 const wallLay = /* glsl */ `
   {
     float wall = 1. - smoothstep(.3, .6, abs(wxN.y));
-    vec4 broad = texture2D(wxNoise, wxFlat * .137);
+    vec4 broad = texture2D(wxNoise, wxFlat * .137 / max(wxShape.y, .05));
     vec4 spot = texture2D(wxNoise, wxFlat * .87 + .31);
     float rise = 1000.;
     for (int i = 0; i < 4; i++) {
@@ -169,12 +175,13 @@ const wallLay = /* glsl */ `
       if (above > -.35) rise = min(rise, above);
     }
     // Splash and soot on the lowest 75 cm, uneven at the top, with thrown drops above.
-    float splash = smoothstep(.75, .05, rise + (spot.r - .5) * .9);
-    splash = max(splash, smoothstep(.66, .76, texture2D(wxNoise, wxFlat * 2.9 + .57).r) * smoothstep(1.3, .3, rise) * .75);
+    float top = max(wxShape.x, .01);
+    float splash = smoothstep(top, top * .07, rise + (spot.r - .5) * top * 1.2);
+    splash = max(splash, smoothstep(.66, .76, texture2D(wxNoise, wxFlat * 2.9 + .57).r) * smoothstep(top * 1.7, top * .4, rise) * .75);
     splash *= wall * wxAmount.x;
     // Large soft patches, lighter and darker, warmer and colder.
     diffuseColor.rgb *= 1. + wxAmount.w * (-.3 + .52 * smoothstep(.33, .68, broad.r));
-    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.08, 1., .9), vec3(.92, 1., 1.08), smoothstep(.35, .65, broad.g)), min(wxAmount.w, 1.));
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.08, 1., .9), vec3(.92, 1., 1.08), smoothstep(.35, .65, broad.g)), wxTint);
     if (wxFull > .5) {
       vec4 mid = texture2D(wxNoise, wxFlat * .55 + .73);
       // Rain runs down upright faces: long narrow streaks, read across whichever way the wall faces.
@@ -190,12 +197,12 @@ const wallLay = /* glsl */ `
       #endif
       // Coal smoke stays where rain cannot wash it: under ledges, and high up in patches.
       float soot = wxMore.z * max(smoothstep(-.2, -.7, wxN.y),
-        smoothstep(.38, .68, broad.g * .5 + run.g * .5) * (.45 + .55 * smoothstep(1.5, 6., rise < 999. ? rise : wxAt.y)) * step(wxN.y, .85));
+        smoothstep(.38, .68, broad.g * .5 + run.g * .5) * (.45 + .55 * smoothstep(wxShape.z, wxShape.w, rise < 999. ? rise : wxAt.y)) * step(wxN.y, .85));
       float film = max(smoothstep(.52, .66, run.g * .75 + mid.r * .25) * wall, smoothstep(.75, .95, wxN.y)) * wxMore.x;
 
-      diffuseColor.rgb *= mix(vec3(1.), vec3(.30, .28, .25), min(streak, 1.));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.010, .008, .006), min(joint * .8, 1.));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .011, .010), min(soot, 1.) * .85);
+      diffuseColor.rgb *= mix(vec3(1.), wxStreakColor, min(streak, 1.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, wxGrimeColor, min(joint * .8, 1.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, wxSootColor, min(soot, 1.) * .85);
       diffuseColor.rgb *= 1. - .22 * min(film, 1.);
       // No two hand spans with the same shine; wet runs halve it in places.
       roughnessFactor += (mid.r - .5) * wxMore.y * 1.5 + (spot.g - .5) * wxMore.y * .6 + max(splash, joint) * .12;
@@ -208,7 +215,7 @@ const wallLay = /* glsl */ `
       vec3 lean = vec3(grain.b - .5, grain.a - .5, mid.a - .5) + vec3(mid.b - .5, spot.b - .5, spot.a - .5) * .6;
       normal = normalize(normal + mat3(viewMatrix) * lean * wxMore.w * (.45 + 1.4 * turn));
     }
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.022, .017, .012), min(splash, 1.) * .85);
+    diffuseColor.rgb = mix(diffuseColor.rgb, wxSplashColor, min(splash, 1.) * .85);
   }
 `
 
@@ -218,15 +225,15 @@ const waterLay = /* glsl */ `
     #ifndef WX_OWN
       // Mud and grit in the joints, dirt patches, a damp rim half as rough as the dry stone.
       float joint = smoothstep(-.001, -.010, wxStone) * flat_;
-      float filth = smoothstep(.55, .72, texture2D(wxNoise, wxAt.xz * .4 + .19).g) * .6 * flat_;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .013, .008), joint * .75);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .022, .014), filth);
-      diffuseColor.rgb *= mix(1., .68, wxDamp) * mix(1., .35, wxWater);
-      roughnessFactor = clamp(roughnessFactor + joint * .25, .045, 1.) * (1. - .55 * wxDamp);
+      float filth = smoothstep(.55, .72, texture2D(wxNoise, wxAt.xz * .4 + .19).g) * flat_;
+      diffuseColor.rgb = mix(diffuseColor.rgb, wxJointColor, min(joint * wxRim.z, 1.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, wxFilthColor, min(filth * wxRim.w, 1.));
+      diffuseColor.rgb *= mix(1., 1. - wxRim.y, wxDamp) * mix(1., 1. - wxSheet.w, wxWater);
+      roughnessFactor = clamp(roughnessFactor + joint * .25, .045, 1.) * (1. - wxRim.x * wxDamp);
     #endif
-    diffuseColor.rgb = mix(diffuseColor.rgb, wxMud, wxWater * .5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, wxMud, wxWater * wxSheet.z);
     float away = length(vViewPosition);
-    float still = .015 + .085 * smoothstep(.45, .7, texture2D(wxNoise, wxAt.xz * .75).r);
+    float still = mix(wxSheet.x, wxSheet.y, smoothstep(.45, .7, texture2D(wxNoise, wxAt.xz * .75).r));
     roughnessFactor = mix(roughnessFactor, still + .08 * smoothstep(8., 40., away), wxWater);
     metalnessFactor *= 1. - wxWater;
     normal = normalize(mix(normal, nonPerturbedNormal, wxWater * .93));
@@ -307,22 +314,24 @@ function compile(material, state, shader) {
 }
 
 const states = new WeakMap()
+const v2 = (x, y) => new THREE.Vector2(x, y), v3 = (...v) => new THREE.Vector3(...v), v4 = (...v) => new THREE.Vector4(...v)
 function patch(material) {
   let state = states.get(material)
   if (state) return state
   state = {
-    wall: false, water: false,
+    wall: false, water: false, cover: .24,
     uniforms: {
       wxNoise: { value: noiseTexture() }, wxFull: full, wxTime: clock,
-      wxRange: { value: new THREE.Vector2(-1, -1) },
-      wxAmount: { value: new THREE.Vector4(1, .7, .7, 1) },
-      wxMore: { value: new THREE.Vector4(0, .35, 0, .3) },
-      wxBase: { value: new THREE.Vector4(0, 1e5, 1e5, 1e5) },
-      wxPool: { value: new THREE.Vector3(0, 2, 1) },
-      wxMud: { value: new THREE.Vector3(.010, .008, .006) },
-      wxRuts: { value: rutList([]) },
-      wxMiddle: { value: 0 },
-      wxHeight: { value: 0 }
+      wxRange: { value: v2(-1, -1) },
+      wxAmount: { value: v4(1, .7, .7, 1) }, wxMore: { value: v4(0, .35, 0, .3) },
+      wxShape: { value: v4(.75, 1, 1.5, 6) }, wxBase: { value: v4(0, 1e5, 1e5, 1e5) }, wxTint: { value: 1 },
+      wxSplashColor: { value: v3(.022, .017, .012) }, wxStreakColor: { value: v3(.30, .28, .25) },
+      wxGrimeColor: { value: v3(.010, .008, .006) }, wxSootColor: { value: v3(.012, .011, .010) },
+      wxPool: { value: v4(0, 2, 1, .0065) }, wxSheet: { value: v4(.015, .10, .5, .65) },
+      wxRim: { value: v4(.55, .32, .75, .6) }, wxSag: { value: 1 },
+      wxMud: { value: v3(.010, .008, .006) }, wxJointColor: { value: v3(.018, .013, .008) },
+      wxFilthColor: { value: v3(.030, .022, .014) },
+      wxRuts: { value: rutList([]) }, wxMiddle: { value: 0 }, wxHeight: { value: 0 }
     }
   }
   states.set(material, state)
@@ -335,27 +344,55 @@ function patch(material) {
   return state
 }
 
-const given = (value, otherwise) => value === undefined ? otherwise : value
+// Put the options that were given into their places: [uniform, component] or [uniform] for a colour.
+function set(uniforms, options, places) {
+  for (const [name, [uniform, part]] of Object.entries(places)) {
+    const value = options[name]
+    if (value === undefined) continue
+    const target = uniforms[uniform]
+    if (part === undefined) {
+      if (typeof target.value === 'number') target.value = value
+      // A colour: linear [r, g, b], or a hex number as written in an art plan (sRGB).
+      else if (typeof value === 'number') target.value.set(...new THREE.Color(value).toArray())
+      else target.value.set(...value)
+    } else target.value[part] = value
+  }
+}
+
+const wallPlaces = {
+  splash: ['wxAmount', 'x'], streak: ['wxAmount', 'y'], crevice: ['wxAmount', 'z'], patches: ['wxAmount', 'w'],
+  wet: ['wxMore', 'x'], rough: ['wxMore', 'y'], soot: ['wxMore', 'z'], broken: ['wxMore', 'w'],
+  splashHeight: ['wxShape', 'x'], patchSize: ['wxShape', 'y'], sootFrom: ['wxShape', 'z'], sootTo: ['wxShape', 'w'],
+  tint: ['wxTint'], splashColor: ['wxSplashColor'], streakColor: ['wxStreakColor'],
+  creviceColor: ['wxGrimeColor'], sootColor: ['wxSootColor']
+}
+const waterPlaces = {
+  tile: ['wxPool', 'y'], rain: ['wxPool', 'z'], relief: ['wxPool', 'w'],
+  glassy: ['wxSheet', 'x'], choppy: ['wxSheet', 'y'], murk: ['wxSheet', 'z'], darken: ['wxSheet', 'w'],
+  damp: ['wxRim', 'x'], dampDarken: ['wxRim', 'y'], joints: ['wxRim', 'z'], filth: ['wxRim', 'w'],
+  sag: ['wxSag'], mud: ['wxMud'], jointColor: ['wxJointColor'], filthColor: ['wxFilthColor'], middle: ['wxMiddle']
+}
 
 function scanned(material, state, options) {
-  const orm = material.roughnessMap
-  const range = options.range ?? orm?.userData?.roughRange
+  const range = options.range ?? material.roughnessMap?.userData?.roughRange
   if (range) state.uniforms.wxRange.value.set(range[0], range[1])
 }
 
 /**
  * Splash, soot, rain streaks, grime, large patches, uneven shine and a broken surface on a wall or prop.
- * Changes `material` and returns it. Amounts 0..1. `base`: height of the floor under it in world metres,
- * or up to four floor heights for a mesh that spans several. `rough`: how uneven the shine is.
- * `range`: [from, to] roughness for the material's roughness map (the new scans bring their own).
+ * Changes `material` and returns it. Every option is a uniform; a second call changes only what it names.
+ * Amounts, 0..1: splash, streak, crevice, patches, tint, wet (rain film), soot.
+ * rough: how uneven the shine is (.35). broken: how broken the normal is (.3).
+ * Metres above the floor: splashHeight (.75), sootFrom and sootTo (1.5, 6). patchSize: scale of the patches (1).
+ * base: floor height in world metres, or up to four for a mesh that spans several.
+ * Colours, a hex number (sRGB) or linear [r,g,b]: splashColor, streakColor (multiplies), creviceColor, sootColor.
+ * range: [from, to] roughness for the roughness map (the new scans bring their own).
  * @param {any} material @param {Record<string, any>} [options]
  */
 export function weather(material, options = {}) {
   if (!material?.isMeshStandardMaterial) return material
   const state = patch(material), u = state.uniforms
-  const amount = u.wxAmount.value, more = u.wxMore.value
-  amount.set(given(options.splash, amount.x), given(options.streak, amount.y), given(options.crevice, amount.z), given(options.patches, amount.w))
-  more.set(given(options.wet, more.x), given(options.rough, more.y), given(options.soot, more.z), given(options.broken, more.w))
+  set(u, options, wallPlaces)
   if (options.base !== undefined) {
     const floors = [options.base].flat()
     u.wxBase.value.set(...[0, 1, 2, 3].map(i => floors[i] ?? 1e5))
@@ -370,20 +407,23 @@ export function weather(material, options = {}) {
 
 /**
  * Water standing in the joints, ruts and dips of a road or yard, rippled by rain, with a damp rim and
- * mud. Changes `material` and returns it. `cover`: share of the ground under water. `tile`: metres of
- * one repeat of the stones, only used by a ground with neither height nor occlusion map. `ruts`: see
- * above; `middle`: world x of the middle of the road. `rain`: 0 stills the rings.
+ * mud. Changes `material` and returns it. Every option is a uniform.
+ * cover: share of the ground under water (.24). rain: rings and chop, 0 stills them.
+ * ruts: distances either side of `middle` (world x) of a road along z, or { x | z, width, depth }.
+ * relief: height of the stones in metres (.0065). sag: size of the shallow dips (1).
+ * tile: metres of one repeat of the stones, only used by a ground with neither height nor occlusion map.
+ * Water: glassy and choppy (its roughness from and to), mud (colour), murk (how much of it), darken.
+ * Around it: damp (how much smoother the rim is), dampDarken, joints and jointColor, filth and filthColor.
+ * range: [from, to] roughness of the dry stone.
  * @param {any} material @param {Record<string, any>} [options]
  */
 export function standingWater(material, options = {}) {
   if (!material?.isMeshStandardMaterial) return material
   const state = patch(material), u = state.uniforms
-  state.cover = given(options.cover, state.cover ?? .24)
+  set(u, options, waterPlaces)
   if (options.ruts !== undefined) u.wxRuts.value = rutList(options.ruts)
-  u.wxMiddle.value = given(options.middle, u.wxMiddle.value)
-  u.wxPool.value.set(waterLevel(state.cover, u.wxRuts.value, u.wxMiddle.value),
-    given(options.tile, u.wxPool.value.y), given(options.rain, u.wxPool.value.z))
-  if (options.mud) u.wxMud.value.set(...options.mud)
+  if (options.cover !== undefined) state.cover = options.cover
+  u.wxPool.value.x = waterLevel(state.cover, u.wxRuts.value, u.wxMiddle.value, u.wxPool.value.w, u.wxSag.value)
   u.wxHeight.value = material.roughnessMap?.userData?.heightInBlue ? 1 : 0
   scanned(material, state, options)
   if (!state.water) {

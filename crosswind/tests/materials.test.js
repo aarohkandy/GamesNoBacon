@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import test from 'node:test'
 import * as THREE from 'three'
 import { SCAN_METRES, materialsReady, scanMaps, scannedMaterial } from '../client/materials.js'
@@ -22,8 +22,41 @@ function jpegFrame(bytes) {
   assert.fail('missing JPEG frame header')
 }
 
+// The same surfaces by their Poly Haven names (RECIPE.md): own files, or those of an older id.
+const named = {
+  brick_wall_10: 'brick_wall_10', large_sandstone_blocks: 'large_sandstone_blocks', painted_plaster_wall: 'painted_plaster_wall',
+  concrete_pavement: 'concrete_pavement', brown_planks_03: 'brown_planks_03', distressed_painted_planks: 'distressed_painted_planks',
+  roof_slates_02: 'slate', rusty_metal_02: 'rust', green_metal_rust: 'green_metal_rust', hessian_230: 'hessian_230',
+  cobblestone_floor_08: 'cobbles'
+}
+
+test('the named scans load, carry their roughness range and stay within the transfer budget', async () => {
+  assert.deepEqual(Object.keys(SCAN_METRES).sort(), [...ids, ...Object.keys(named)].sort())
+  for (const [id, file] of Object.entries(named)) {
+    const maps = scanMaps(id)
+    for (const [key, suffix] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'orm']]) {
+      assert.equal(maps[key].name, '/materials/' + file + '-' + suffix + '.jpg')
+      const [width, height, channels] = jpegFrame(await readFile(new URL('../public' + maps[key].name, import.meta.url)))
+      assert.equal(width, height)
+      assert.ok(width === 1024 || (suffix === 'orm' && width === 512), maps[key].name + ' ' + width)
+      assert.equal(channels, 3)
+    }
+    assert.equal(maps.roughnessMap.userData.roughRange.length, 2)
+    assert.equal(scannedMaterial(id).map, maps.map)
+  }
+  assert.equal(scanMaps('cobblestone_floor_08').map, scanMaps('cobbles').map)
+  assert.equal(scanMaps('cobbles').roughnessMap.userData.heightInBlue, true)
+  const red = scannedMaterial('green_metal_rust', { color: 0x800000 })
+  assert.ok(red.color.r > .4 && red.color.g === 0, 'a painted scan takes the colour, made up for its grey')
+  assert.ok(scannedMaterial('green_metal_rust').color.g > scannedMaterial('green_metal_rust').color.r)
+  let total = 0
+  for (const file of await readdir(new URL('../public/materials/', import.meta.url))) {
+    total += (await stat(new URL('../public/materials/' + file, import.meta.url))).size
+  }
+  assert.ok(total < 12 * 1024 * 1024, 'public/materials stays under 12 MiB')
+})
+
 test('every storm surface has three offline RGB 1k scans within the transfer budget', async () => {
-  assert.deepEqual(Object.keys(SCAN_METRES).sort(), ids)
   let total = 0
   const files = new Set()
   for (const id of ids) {

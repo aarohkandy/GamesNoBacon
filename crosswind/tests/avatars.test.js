@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { createAthlete, retrying } from '../client/avatars.js'
+import { createAthlete, poses, retrying, standing } from '../client/avatars.js'
 import './load-humans.js'
 import { createTagger } from '../client/taggers.js'
 import { eyeHeight } from '../shared/physics.js'
@@ -29,9 +29,9 @@ const bone = (athlete, name) => {
   return found
 }
 const where = (athlete, name) => bone(athlete, name).getWorldPosition(new THREE.Vector3())
-function bounds(athlete) {
+function bounds(athlete, keep = () => true) {
   const box = new THREE.Box3(), vertex = new THREE.Vector3()
-  for (const mesh of skins(athlete)) {
+  for (const mesh of skins(athlete).filter(keep)) {
     for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
       box.expandByPoint(mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld))
     }
@@ -73,28 +73,29 @@ test('every variant fits the server hit zones standing and crouched, and shares 
   }
 })
 
-test('a striker wears a flat cap and a bag that move with him, a watchman neither', () => {
+test('a striker wears a flat cap and a bag, a watchman a long skirt and a lantern', () => {
   for (const id of [0, 1, 2, 3]) {
-    const striker = createAthlete('a', createTagger), watchman = createAthlete('b', createTagger)
-    pose(striker, { id })
-    pose(watchman, { id })
-    const worn = skins(striker).filter(mesh => mesh.name.startsWith('worker-'))
-    assert.equal(worn.length, 2, 'cap and bag on striker ' + id)
-    assert.ok(skins(striker).every(mesh => !['knit', 'scarf'].includes(/** @type {THREE.Material} */ (mesh.material).name)))
-    assert.equal(skins(watchman).filter(mesh => mesh.name.startsWith('worker-')).length, 0)
-    const head = where(striker, 'head')
-    for (const mesh of worn) {
-      mesh.computeBoundingBox()
-      const box = mesh.boundingBox.clone().applyMatrix4(mesh.matrixWorld)
-      assert.ok(box.min.y > 0.3 && box.max.y < head.y + 0.3, mesh.name + ' off the body ' + [box.min.y, box.max.y])
+    for (const [team, pieces] of /** @type {const} */ ([['a', 2], ['b', 1]])) {
+      const actor = createAthlete(team, createTagger)
+      pose(actor, { id, range: 40 })
+      const worn = skins(actor).filter(mesh => mesh.name.startsWith('worker-'))
+      assert.equal(worn.length, pieces, team + id)
+      assert.ok(worn.every(mesh => mesh.visible), 'not seen from afar')
+      assert.equal(skins(actor).some(mesh => mesh.visible && ['knit', 'scarf'].includes(mesh.material.name) && team === 'a'), false)
+      const head = where(actor, 'head'), box = new THREE.Box3(), vertex = new THREE.Vector3()
+      for (const mesh of worn) {
+        for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
+          box.expandByPoint(mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld))
+        }
+      }
+      // A striker's gear ends above the knee; the watch's coat comes down over it.
+      assert.ok(box.min.y > (team === 'a' ? 0.6 : 0.15) && box.max.y < head.y + 0.3, team + id + ' off the body ' + [box.min.y, box.max.y])
+      if (team === 'b') assert.ok(box.min.y < 0.42, 'the coat stops short at ' + box.min.y)
+      pose(actor, { id, alive: false }, 1)
+      const cap = skins(actor).find(mesh => mesh.name === 'worker-cap')
+      assert.ok(!cap, 'the cap lies in the street, not on him as well')
+      actor.dispose()
     }
-    // Far off he keeps both: they are what tells him apart.
-    pose(striker, { id, range: 40 })
-    assert.ok(worn.every(mesh => mesh.visible))
-    pose(striker, { id, alive: false, range: 40 }, 2)
-    assert.equal(worn.find(mesh => mesh.name === 'worker-cap').visible, false, 'the game drops his cap')
-    striker.dispose()
-    watchman.dispose()
   }
 })
 
@@ -137,6 +138,42 @@ test('a model file that fails is fetched again, and one that keeps failing is an
   await assert.rejects(retrying(async () => new Response('', { status: 404 }), '/people/', 0)('/people/cast.json'), /answered 404/)
 })
 
+test('a standing figure takes each pose, hands where asked, and holds it wherever it is put', () => {
+  for (const pose of poses) {
+    for (const side of ['company', 'strikers']) {
+      const figure = standing(side, pose, { variant: 1 })
+      figure.group.position.set(3, 10, -4)
+      figure.group.rotation.y = 1.2
+      for (let i = 0; i < 20; i++) figure.update(0.05)
+      figure.group.updateMatrixWorld(true)
+      const local = name => figure.group.worldToLocal(where(figure, name))
+      const head = local('head'), right = local('hand_r'), left = local('hand_l'), foot = local('foot_l')
+      assert.ok(head.y > 1.25 && head.y < 1.65, pose + ' head ' + head.y)
+      assert.ok(Math.abs(foot.y - 0.1) < 0.12, pose + ' foot ' + foot.y)
+      if (pose === 'parapet' || pose === 'lean') {
+        for (const hand of [right, left]) assert.ok(hand.z < -0.2 && Math.abs(hand.y - 1.05) < 0.14, pose + ' hand ' + hand.toArray())
+      }
+      if (pose === 'beam') assert.ok(right.y > 1.45, 'no hand to the eyes ' + right.toArray())
+      figure.dispose()
+    }
+  }
+})
+
+test('a new round stands the same body up again and builds nothing', () => {
+  const actor = createAthlete('a', createTagger)
+  pose(actor, { id: 1 })
+  const built = all(actor), head = where(actor, 'head'), foot = where(actor, 'foot_l')
+  for (let round = 0; round < 3; round++) {
+    pose(actor, { id: 1, alive: false }, 150)
+    assert.ok(where(actor, 'head').y < 0.6, 'did not fall')
+    pose(actor, { id: 1, alive: true })
+    assert.deepEqual(all(actor), built)
+    assert.ok(where(actor, 'head').distanceTo(head) < 0.12, 'head ' + where(actor, 'head').toArray())
+    assert.ok(where(actor, 'foot_l').distanceTo(foot) < 0.12, 'foot ' + where(actor, 'foot_l').toArray())
+  }
+  actor.dispose()
+})
+
 test('both hands stay on the gun through aim, crouch and pitch', () => {
   for (const id of [0, 2]) {
     const actor = createAthlete('a', createTagger)
@@ -165,7 +202,8 @@ test('walking lifts the feet, a death ends flat on the ground and a respawn stan
     }
     assert.ok(travel > 0.2)
     pose(actor, { id, alive: false }, 90)
-    const fallen = bounds(actor)
+    // The coat's skirt may dip under the road, which hides it; the man may not.
+    const fallen = bounds(actor, mesh => mesh.name !== 'worker-kit')
     assert.ok(fallen.min.y > -0.12 && fallen.max.y < 0.75, 'fallen ' + [fallen.min.y, fallen.max.y])
     pose(actor, { id }, 1)
     assert.ok(bounds(actor).max.y > 1.65)

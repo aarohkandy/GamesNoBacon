@@ -406,7 +406,9 @@ export function architecture({ frame, grime, low }) {
         if (big) window(u, y, y + 1.15, .9, 'loft')
         else if ((i + number + Math.round(y)) % 6) window(u, y, Math.min(h - .55, y + 1.3), .92, 'sash')
       }
-      if (big && h > 7.6 && h < 8.6 && free(u, h - .7, .6)) window(u, h - .95, h - .45, .55, 'loft')
+      // An attic light, only where the top storey's window stops well short of it.
+      const under = holes.filter(o => o.u === u).reduce((top, o) => Math.max(top, o.y1), 0)
+      if (big && h > 7.6 && h < 8.6 && under < h - 1.3 && free(u, h - .7, .6)) window(u, h - .95, h - .45, .55, 'loft')
     }
 
     shell(f, span, h, holes, color, skin)
@@ -416,7 +418,8 @@ export function architecture({ frame, grime, low }) {
 
     // The head of the wall: two courses of corbelled brick, then the cast gutter on its brackets.
     for (const [y, out, tall] of [[h - .3, .045, .085], [h - .2, .09, .085]]) {
-      bar(f, 0, y, out / 2, span + out * 2, tall, out, skin === 'brick' ? 0xa4867a : stoneMid, skin === 'brick' ? 'brick' : 'stone')
+      // The courses lap at the corners: a hair lower on the side walls, so they do not fight.
+      bar(f, 0, y - (nx ? .004 : 0), out / 2, span + out * 2, tall, out, skin === 'brick' ? 0xa4867a : stoneMid, skin === 'brick' ? 'brick' : 'stone')
     }
     if (flat(b)) {
       for (let u = -span / 2; u < span / 2 - .05;) {

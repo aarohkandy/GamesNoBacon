@@ -8,6 +8,7 @@ import { eyeHeight } from '../shared/physics.js'
 import {
   MATCHES, newSave, matchOptions, finishMatch, replayOptions, nightRecord, letter, briefing, broadcastFor
 } from '../shared/campaign.js'
+import { NIGHT_MAPS, knownLandmark } from '../shared/landmarks.js'
 
 const still = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 // A match gone live with nobody acting: every man stands where he is put.
@@ -201,4 +202,20 @@ test('after Sunday a night replays in the city as it stands and leaves the week 
   assert.equal(options.mask, 4 | 8 | 16)
   assert.equal(finishMatch(save, state(options, options.team)), save)
   assert.equal(broadcastFor(save).length, 3)
+})
+
+test('each night has its own landmark, and a quick match a fixed set', () => {
+  assert.deepEqual(NIGHT_MAPS, MATCHES.map(m => m.map))
+  assert.deepEqual(createGame({ map: 'storm' }).landmarks, ['banners'])
+  assert.deepEqual(createGame({ map: 'cape' }).landmarks, ['sails'])
+  assert.deepEqual(createGame({ map: 'ridge' }).landmarks, ['mail-plane'])
+  const save = newSave()
+  for (let i = 0; i < MATCHES.length; i++) {
+    const options = matchOptions({ ...save, match: i })
+    assert.ok(options.landmarks.length && options.landmarks.every(knownLandmark), MATCHES[i].day)
+    assert.deepEqual(createGame(options).landmarks, options.landmarks)
+    assert.deepEqual(replayOptions({ ...save, match: 7 }, i).landmarks, options.landmarks)
+  }
+  assert.deepEqual(matchOptions(save).landmarks, ['searchlight'])
+  assert.ok(!knownLandmark('crane') && !knownLandmark(3))
 })

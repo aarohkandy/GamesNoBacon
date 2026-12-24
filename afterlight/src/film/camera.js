@@ -28,6 +28,10 @@ const hand = (from, to, at, fov) => ({from:{p:from, at}, to:{p:to, at}, fov, sec
 const MEMORY = {...hand([.1, 1.55, .72], [0, 1.5, .3], [-.3, 1.1, -1.2], 46), lantern:true};
 // shots that are about a face: the portrait light, and more pixels
 const CLOSE = /^(cu|ots|tight|profile|choose)$/;
+// PLACES.md: no open mouth in close-up until the new mouth is in. Set to true when it is, and the talker may be close again.
+const NEW_MOUTH = false;
+/** shown close, this one's mouth would be judged (the old man's holds up) */
+const talksBadly = who => !NEW_MOUTH && Boolean(who) && who !== 'old_man';
 /** fit(close) sets how many pixels the next shot is drawn with. */
 export function createCamera({camera, lens, canvas, fit}) {
   const ray = new T.Raycaster();
@@ -137,7 +141,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     if (mara) mara.root.visible = false;
     light(set, target, flat(pos.clone().sub(target)), new T.Vector3(1, 0, 0), .8);
-    return {pos, target, fov:52, aperture:.6, focus:pos.distanceTo(target)};
+    return {pos, target, fov:who?.root.visible ? 17 : 52, aperture:.6, focus:pos.distanceTo(target)};
   }
 
   // How far the camera can stand before something in the set is in the way.
@@ -159,20 +163,19 @@ export function createCamera({camera, lens, canvas, fit}) {
     key.position.copy(subject).addScaledVector(face, .9).addScaledVector(side, -1.05).addScaledVector(UP, .55);
     key.target.position.copy(subject).addScaledVector(UP, -.15);
     // soft key, strong rim: the edge of the head carries the shape, not the skin
-    key.intensity = 5 * strength;
+    key.intensity = 5 * strength * (set.data.rig?.key ?? 1);
     rim.position.copy(subject).addScaledVector(face, -1).addScaledVector(side, -.55).addScaledVector(UP, .65);
     rim.target.position.copy(subject).addScaledVector(UP, -.2);
-    rim.intensity = 13 * strength;
+    rim.intensity = 13 * strength * (set.data.rig?.rim ?? 1);
   }
 
   // From the quay, the Quince and her skipper to the right of the title.
   function titleShot(set) {
     const sil = set.actors.sil.head(new T.Vector3());
-    const goal = set.anchor('gangway').p;
-    const pos = goal.clone().add(tmp.set(-.9, 1.9, 9.5));
-    const target = sil.clone().add(tmp.set(-2.6, .1, 0));
+    // low over the wet setts: dry stones, then water, then the only lit thing left
+    const pos = vec([.4, .9, 2]), target = vec([.4, 1.6, -25]);
     light(set, sil, flat(pos.clone().sub(sil)), new T.Vector3(1, 0, 0), 1.3);
-    return {pos, target, fov:34, aperture:.25, focus:pos.distanceTo(sil)};
+    return {pos, target, fov:30, aperture:.25, focus:pos.distanceTo(sil)};
   }
 
   /** Someone whose head is outside a close picture stands there as a headless body: out they go, unless they are
@@ -203,7 +206,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       const toward = lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP;
       // the key comes from the side the face is turned to, so the hairline falls away into shade
       const yaw = Math.atan2(toward.x, toward.z), lights = a => Math.sin(a) * (next.front?.x ?? 0) + Math.cos(a) * (next.front?.z ?? 0);
-      set.look.aim(lit ?? UP, toward, next.kind === 'choose' ? 1.3 : next.look ? .9 : next.fill ? .6 : 0, lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
+      set.look.aim(lit ?? UP, toward, next.kind === 'choose' ? 1.3 : (next.look ? .9 : next.fill ? .6 : 0) * (set.data.rig?.look ?? 1), lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
       set.look.key.color.set(next.kind === 'choose' ? 0xffc27a : 0xf2ddc2);
       // while choosing, the key is the lantern's: warm, low, from the left of the picture
       if (next.kind === 'choose') set.look.key.position.copy(lit).addScaledVector(toward.normalize(), .8)
@@ -217,7 +220,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       set.rim.position.copy(next.look).addScaledVector(flat(tmp.copy(next.pos).sub(next.look)), -1).add(tmp.set(0, .55, 0));
       set.rim.target.position.copy(next.look);
     }
-    if (next.look) { set.key.intensity *= .35; set.rim.intensity = next.kind === 'choose' ? 14 : set.rim.intensity * DIM; }
+    if (next.look) { set.key.intensity *= .35; set.rim.intensity = next.kind === 'choose' ? 14 * (set.data.rig?.rim ?? 1) : set.rim.intensity * DIM; }
     canvas.dataset.cam = [next.pos, next.target].map(v => v?.toArray().map(n => +n.toFixed(2)).join()).join(' ');
     canvas.dataset.shot = next.kind + ':' + (next.on ?? '');
     camera.fov = next.fov;
@@ -259,6 +262,8 @@ export function createCamera({camera, lens, canvas, fit}) {
   /** Is the picture that is up still the right one for a line the script gives no shot of its own? */
   function holds(set, scene, speaking) {
     if (!shot || shot.scene !== scene || shot.set !== set.name || shot.kind === 'choose' || shot.move) return false;
+    // whoever starts to talk while the picture is close on them loses it
+    if (talksBadly(speaking) && shot.on === speaking && CLOSE.test(shot.kind)) return false;
     // a thing is left for the face that speaks next
     return !speaking || !/^(insert|low)$/.test(shot.kind);
   }
@@ -314,7 +319,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     // her eyes in the kitchen: the camera moves as she comes to him
     if (loaded.name === 'kitchen') { const next = stageMove(loaded, MEMORY); Object.assign(next, {kind:'pov', on:'memory'}); done(next, 'memory'); cut(loaded, next); return; }
-    if (move && shows(loaded, move, speaker)) {
+    if (move && (move.through || shows(loaded, move, speaker))) { // through: shot through a window
       const next = stageMove(loaded, move);
       Object.assign(next, {kind:beat.kind, on:beat.on, hide:move.hide});
       done(next, 'move');
@@ -331,7 +336,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     let want = note;
     if (!want) {
       // cut on an action or a look, not because a line ended
-      if (holds(loaded, scene, present(speaker))) {
+      if (holds(loaded, scene, present(speaker) ? speaker : '')) {
         for (const who of shot.hide ?? []) if (loaded.actors[who]) loaded.actors[who].root.visible = false;
         return;
       }
@@ -341,6 +346,12 @@ export function createCamera({camera, lens, canvas, fit}) {
       if (spec.mood === 'grief' && speaker && speaker !== 'mara' && present('mara')) want = {kind:'cu', on:'mara', second:undefined, people:[]};
     }
     if (TIGHT && ['ots', 'cu'].includes(want.kind) && STRONG.includes(node.id + ':' + spec.line)) want = {...want, kind:'tight'};
+    // the talker close up becomes the listener past the talker's shoulder, now and then both from further off;
+    // somebody alone is shown from further back
+    if (talksBadly(speaker) && present(speaker) && want.on === speaker && /^(cu|tight|profile|ots|pov)$/.test(want.kind)) {
+      const other = [want.second, 'mara', ...cast].find(who => who && who !== speaker && present(who));
+      want = !other ? {...want, kind:'medium'} : spec.line % 3 === 2 ? {...want, kind:'two', second:other} : {kind:'ots', on:other, second:speaker, people:[]};
+    }
     const next = frame(want);
     done(next);
     show(loaded, next);

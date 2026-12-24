@@ -6,6 +6,8 @@ import { createCity } from './city.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { sack, mug, mist } from './quay.js';
 import { aboard } from './aboard.js';
+import { orchardAfloat, TREE_BLOCKS } from './parts/orchard.js';
+import { debtShip } from './parts/debtship.js';
 
 const { box, cyl, tube, rod, rng } = L;
 const PI = Math.PI;
@@ -81,36 +83,53 @@ export default async function deck(kit) {
       [-60, -76, 45, PI / 4, 2], [46, -74, 50, -PI / 4, 2], [46, 52, 45, -3 * PI / 4, 2], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
-  const moon = new T.DirectionalLight(0x93aecb, 1.3);
+  const moon = new T.DirectionalLight(0x93aecb, .5);
   moon.position.set(-6, 11, -2);
-  group.add(moon, new T.HemisphereLight(0x45586e, 0x161210, 1.6));
+  group.add(moon, new T.HemisphereLight(0x45586e, 0x161210, .1));
+  const orchard = orchardAfloat(kit, group, models, rng(63));
   // Warm spill from the wheelhouse lamp keys both faces and throws soft shadows.
-  const key = L.createSpotKey({ intensity: 26, distance: 12, angle: 1 });
+  const key = L.createSpotKey({ intensity: 9, distance: 12, angle: 1 });
   key.position.set(.5, 3.2, 2.7);
   key.target.position.set(-.3, .5, -.6);
   group.add(key, key.target);
-  const fill = new T.PointLight(0x6a86a8, 5, 9, 2);
+  const fill = new T.PointLight(0x6a86a8, 1.5, 9, 2);
   fill.position.set(-3.6, 1.8, -2.6);
   group.add(fill);
 
-  const lampSet = L.lampUniforms([...practicals, { p: [-20, 3, -55], power: 14 }, { p: [-40, 4, -5], power: 14 }]);
+  const lampSet = L.lampUniforms([...practicals, ...orchard.points, { p: [-20, 3, -55], power: 14 }, { p: [-40, 4, -5], power: 14 }]);
   const haze = mist(kit, { time, lamps: lampSet, fog, y: WATER, rects: [[-34, -3.4, -40, 12], [-3.4, 24, -40, -10]] });
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, mirror: seaMirror, fog, swell: 1.25 });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 4800 : 3200, area: 20, dry: [-1.9, -1, 2.55, 1.9, 2.4, 14.5] });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-2.1, 2.1, -2.6, 2.4, .006], count: 130 });
   group.add(water, rain, splashes, haze, L.createSky(kit));
 
+  // at Dock Nine the same deck lies under the debt ship: one sodium hatch, and every other lamp low
+  const debt = debtShip(kit, group, WATER, rng(29));
+  const dimmed = [[moon, .12], [fill, 0], [key, 1.5], [orchard.lamps[0], .8], [orchard.lamps[1], .8]].map(([light, low]) => [light, light.intensity, low]);
+  const atDock = yes => {
+    debt.show(yes);
+    shore.visible = !yes;
+    for (const [light, was, low] of dimmed) light.intensity = yes ? low : was;
+  };
+
   return {
     group, fog, time, practicals,
     background: new T.Color(0x111c28),
     exposure: 1.15,
-    envIntensity: .5, // the captured sky is a fill from everywhere: keep it to a shine on wet things
+    envIntensity: .2, // the captured sky is a fill from everywhere: keep it to a shine on wet things
+    rig: { key: .25, rim: .3, look: .45 },
     envAt: [-.5, 1.6, -1],
     mirrors: [deckMirror, seaMirror],
     water(m) { shore.position.y = -m; },
     clock: things.clock,
-    write: things.write,
-    tick() { things.update(group.parent); },
+    write(list, node) {
+      things.write(list, node);
+      const gain = /** @type {any} */ (this).bake?.gain; // the baked deck lamps sink with the rest at Dock Nine
+      if (gain) gain.lamp = /^(Debt ship|Dock Nine)/.test(node?.place ?? '') ? .18 : 1.4;
+      atDock(/^(Debt ship|Dock Nine)/.test(node?.place ?? ''));
+      orchard.fruit.visible = !debt.ship.visible && !list.some(line => /^EIGHT TREES/.test(line));
+    },
+    tick(t) { things.update(group.parent); orchard.tick(t); debt.tick(t); },
     hide: [water, rain, splashes, haze, ...group.children.filter(o => o.name === 'deck')],
     anchors: {
       mara: { p: [-.62, 0, -.35], yaw: PI / 2 },
@@ -124,7 +143,7 @@ export default async function deck(kit) {
     walk: {
       floorY: 0,
       polygon: [[-2.3, 2.3], [2.3, 2.3], [2.3, -.8], [1.3, -2.8], [0, -3.4], [-1.3, -2.8], [-2.3, -.8]],
-      blocks: [{ x: .95, z: -1.85, r: .45 }, { x: 1.22, z: -1.05, r: .2 }, { x: -1.9, z: .6, r: .35 }, { x: -1.9, z: 1.2, r: .35 }, { x: -1.9, z: 1.8, r: .35 }, { x: -1.8, z: 2.4, r: .4 }, { x: 1.75, z: 2.4, r: .4 }, { x: 2.0, z: 1.75, r: .35 }],
+      blocks: [{ x: .95, z: -1.85, r: .45 }, { x: 1.22, z: -1.05, r: .2 }, { x: -1.9, z: .6, r: .35 }, { x: -1.9, z: 1.2, r: .35 }, { x: -1.9, z: 1.8, r: .35 }, { x: -1.8, z: 2.4, r: .4 }, { x: 1.75, z: 2.4, r: .4 }, { x: 2.0, z: 1.75, r: .35 }, ...TREE_BLOCKS],
     },
   };
 }

@@ -7,6 +7,7 @@ import { stageFor, castId } from '../../story/stage.js';
 import { ruleFor } from './words.js';
 import { createBusiness } from './business.js';
 import { seat } from './seat.js';
+import { regard, partnerOf, speakerOf } from './regard.js';
 
 /** The entries that apply to this line: the last one at or before it wins, per person. */
 export function beatsFor(node, line, choosing = false) {
@@ -29,8 +30,6 @@ export const debug = {actors:null, set:null};
 const RESTS = [['folded', {low:true}], ['behind', {}], ['pocket', {}], ['folded', {}]];
 const FIRST = {anger:3, worry:0, grief:0, fear:0, warm:1, calm:2, relief:1};
 
-const FAR = /sky|clocktower|window|hill|street|bell|door|lamps|water|bridge|tunnel|stairs|terraces/;
-
 export function direct(actors, node, line, {choosing = false, set = null} = {}) {
   debug.actors = actors;
   debug.set = set;
@@ -51,6 +50,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   for (const [, actor] of all) {
     actor.staged?.clear();
     actor.staged = null;
+    actor.eyes = null;
     actor.play('idle');
   }
   const there = all.filter(([, a]) => a.root.visible).map(([, a]) => a);
@@ -91,36 +91,35 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
     let t = 0, current = business, later = business.later ?? [];
     const anchor = beat?.look && set?.data?.anchors?.[beat.look] ? set.anchor(beat.look).p : null;
     const sitting = seat(actor);
-    const look = !beat?.look && !business.gaze && !business.head ? null : self => {
+    // who they attend to while the cut settles; after that film.js says on every frame (actor.eyes)
+    const settled = {partner:partnerOf(actors, id, node, line), speaking:speakerOf(node, line) === id, since:1.6, length:3, clock:0};
+    const seed = [...id].reduce((n, c) => n + c.charCodeAt(0), 0) % 97, eye = new T.Vector3();
+    const look = self => {
+      const ctx = self.eyes?.partner !== undefined ? self.eyes : settled;
       const own = current.gaze?.();
-      let point = own;
-      if (!point) {
-        if (target && target !== self && target.root.visible) point = target.head(far);
-        else if (anchor) point = far.copy(anchor);
-        else if (current.lantern() && /lantern|tag|photo|glow|coat/.test(beat?.look ?? '')) point = current.lantern().object.getWorldPosition(far);
-        else {
-          const yaw = self.root.rotation.y, out = FAR.test(beat?.look ?? '');
-          self.head(low);
-          low.x += Math.sin(yaw) * (out ? 3 : .55);
-          low.z += Math.cos(yaw) * (out ? 3 : .55);
-          low.y += out ? .15 : -.45;
-          point = low;
-        }
+      let person = ctx.partner, thing = null;
+      // a note to look at somebody stands, and only work in the hands takes the eyes off them
+      if (target && target !== self && target.root.visible) { person = target; if (own && current.busy) thing = own; }
+      else if (anchor) thing = anchor;
+      else if (own) thing = own;
+      else if (current.lantern() && /lantern|tag|photo|glow|coat/.test(beat?.look ?? '')) thing = current.lantern().object.getWorldPosition(far);
+      let point = regard({...ctx, partner:person, thing, busy:current.busy || Boolean(own), seed}, eye);
+      const yaw = self.root.rotation.y;
+      if (!point) { // alone and nothing named: out ahead at their own height, never at the floor
+        point = self.head(eye);
+        point.x += Math.sin(yaw) * 2.5;
+        point.z += Math.cos(yaw) * 2.5;
       }
       const move = current.head;
-      if (move) {
-        const yaw = self.root.rotation.y;
+      if (move && move !== 'smile' && move !== 'look') {
         const head = self.head(low);
-        if (move === 'smile' || move === 'look') { if (point === low) { low.x += Math.sin(yaw) * 2; low.z += Math.cos(yaw) * 2; } return point; }
         const swing = move === 'shake' && t < 1.6 ? Math.sin(t * 9) * .5 : 0;
         const nod = move === 'nod' && t < 1.4 ? Math.abs(Math.sin(t * 6)) * -.35 : 0;
-        const turn = move === 'away' ? .9 : swing;
-        far.set(head.x + Math.sin(yaw + turn) * 1.2, head.y + (move === 'away' ? -.3 : nod), head.z + Math.cos(yaw + turn) * 1.2);
-        return far;
+        if (move === 'away') return far.set(head.x + Math.sin(yaw + .9) * 1.2, head.y - .3, head.z + Math.cos(yaw + .9) * 1.2);
+        // a shake or a nod is the head's: the eyes stay where they were
+        const reach = Math.hypot(point.x - head.x, point.z - head.z), turn = Math.atan2(point.x - head.x, point.z - head.z) + swing;
+        return far.set(head.x + Math.sin(turn) * reach, point.y + nod * reach / 1.2, head.z + Math.cos(turn) * reach);
       }
-      // every so often the eyes leave the work for the other person and come back
-      const other = there.find(o => o !== actor);
-      if (other && !own && point !== far && (t + id.length * 1.7) % 7 > 5.8) return other.head(far);
       return point;
     };
     actor.staged = entry.staged = {

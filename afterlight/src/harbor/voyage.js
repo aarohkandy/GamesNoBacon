@@ -8,67 +8,84 @@ import { channel, dock, newCourse, stepCourse } from './route.js';
 import { icon } from '../ui.js';
 import { releaseGraphics } from '../immersive.js';
 
+// The buoys are what is left above water of the street's lamp posts: the head of each still burns.
 function lanternGates(scene) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
   const glow = ctx.createRadialGradient(64,64,1,64,64,64);
-  for (const [place,alpha] of [[0,1],[.05,.83],[.16,.31],[.46,.11],[1,0]]) {
+  for (const [place,alpha] of [[0,1],[.05,.8],[.16,.28],[.46,.08],[1,0]]) {
     glow.addColorStop(place,'rgba(255,255,255,'+alpha+')');
   }
   ctx.fillStyle = glow;
   ctx.fillRect(0,0,128,128);
   const soft = new T.CanvasTexture(canvas);
-  const rust = new T.MeshStandardMaterial({color:0x823829,metalness:.7,roughness:.55});
-  const cream = new T.MeshStandardMaterial({color:0xffe7bc,emissive:0x241507,metalness:.4,roughness:.65});
-  const bulb = new T.MeshBasicMaterial({color:0xfff0bc,toneMapped:false});
-  const aura = new T.SpriteMaterial({map:soft,color:0xff9b23,opacity:.98,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
-  const red = [], stripes = [];
-  function part(geo,y,arr=red) { const g=geo.index ? geo.toNonIndexed() : geo; arr.push(g.translate(0,y,0)); }
-  const ring = (r,t,y) => part(new T.TorusGeometry(r,t,8,28).rotateX(Math.PI/2),y);
-  part(new T.CylinderGeometry(.38,.74,1.12,24),.15);
-  ring(.62,.065,.05);ring(.45,.044,.521);
-  part(new T.CylinderGeometry(.505,.598,.26,24),.21,stripes);
-  part(new T.CylinderGeometry(.39,.44,.1,28),.77);
-  part(new T.CylinderGeometry(.125,.215,1.1,14),1.18);
-  part(new T.CylinderGeometry(.202,.217,.27,14),.995,stripes);
-  ring(.23,.035,1.72);
-  for (let i=0;i<5;i++) {
-    const a = i*2*Math.PI/5;
-    part(new T.CylinderGeometry(.018,.018,.46,7).translate(.202*Math.cos(a),0,.202*Math.sin(a)),1.95);
-  }
-  part(new T.CylinderGeometry(.08,.26,.15,24),2.26);
-  ring(.23,.025,2.21);
-  const body = mergeGeometries(red), band = mergeGeometries(stripes);
-  red.concat(stripes).forEach(g=>g.dispose());
-  const lens = new T.CylinderGeometry(.19,.19,.43,18);
+  const iron = new T.MeshStandardMaterial({color:0x222a2a,metalness:.7,roughness:.5});
+  const green = new T.MeshStandardMaterial({color:0x2f6b4a,emissive:0x0d3a22,metalness:.3,roughness:.6});
+  const glass = new T.MeshBasicMaterial({color:new T.Color(3.4,1.75,.5)});
+  const aura = new T.SpriteMaterial({map:soft,color:0xff9b23,opacity:.7,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
+  const black = [], band = [];
+  const part = (geo,x,y,z,arr=black) => { const g=geo.index ? geo.toNonIndexed() : geo; arr.push(g.translate(x,y,z)); };
+  const post = (r1,r2,h,y,arr) => part(new T.CylinderGeometry(r1,r2,h,12),0,y,0,arr);
+  // the fluted post going down into the water, with its collar and ladder bar
+  post(.075,.105,1.7,.05);
+  post(.13,.13,.07,.35);post(.11,.11,.05,.93);
+  post(.092,.092,.2,.58,band);
+  part(new T.CylinderGeometry(.018,.018,.62,6).rotateZ(Math.PI/2),0,.78,0);
+  // lantern: square frame, four corner irons, a pitched cap and finial
+  part(new T.BoxGeometry(.34,.05,.34),0,.98,0);
+  for (const sx of [-1,1]) for (const sz of [-1,1]) part(new T.BoxGeometry(.028,.42,.028),sx*.158,1.2,sz*.158);
+  for (const s of [-1,1]) { part(new T.BoxGeometry(.34,.018,.018),0,1.2,s*.158); part(new T.BoxGeometry(.018,.018,.34),s*.158,1.2,0); }
+  part(new T.CylinderGeometry(.06,.3,.18,4).rotateY(Math.PI/4),0,1.5,0);
+  post(.035,.035,.08,1.62);part(new T.SphereGeometry(.045,8,6),0,1.69,0);
+  const body = mergeGeometries(black), collar = mergeGeometries(band);
+  black.concat(band).forEach(g=>g.dispose());
+  const lens = new T.BoxGeometry(.27,.4,.27);
   const lamps = [];
   for (const {x,z,width} of channel) {
     for (const sign of [-1,1]) {
       const group = new T.Group();
       group.position.set(x+sign*width/2,0,z);
       const emitter = new T.Sprite(aura);
-      emitter.position.set(0,1.95,.28);
-      const light = new T.Mesh(lens,bulb);
-      light.position.y = 1.95;
-      group.add(new T.Mesh(body,rust),new T.Mesh(band,cream),light,emitter);
+      emitter.position.set(0,1.2,.2);
+      const light = new T.Mesh(lens,glass);
+      light.position.y = 1.2;
+      group.add(new T.Mesh(body,iron),new T.Mesh(collar,green),light,emitter);
       scene.add(group);
       lamps.push({group,emitter});
     }
   }
+  // what the street let go of, riding the swell
+  const wood = new T.MeshStandardMaterial({color:0x3a2a1c,roughness:.8});
+  const bits = [];
+  const stick = (w,h,d,x,y,z) => new T.BoxGeometry(w,h,d).translate(x,y,z);
+  const chair = mergeGeometries([stick(.46,.05,.46,0,.22,0), stick(.46,.55,.05,0,.5,-.21),
+    ...[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b]) => stick(.05,.44,.05,a*.2,0,b*.2))]);
+  const crate = mergeGeometries([stick(.62,.36,.44,0,0,0), stick(.66,.04,.48,0,.19,0), stick(.66,.04,.48,0,-.14,0)]);
+  for (const [geo,x,z,turn] of [[chair,2.6,-11,.7],[crate,-4.4,-22,.3],[crate,3.8,-47,1.2],[chair,-2.2,-68,2.6],[crate,-7.5,-84,.9],[chair,8,-118,4],[crate,1.5,-134,2.1],[crate,-3,-176,.5]]) {
+    const mesh = new T.Mesh(geo,wood);
+    mesh.position.set(x,0,z);
+    mesh.rotation.set(.3,turn,.18);
+    scene.add(mesh);
+    bits.push(mesh);
+  }
   return {
     update(t,met) {
       lamps.forEach(({group,emitter},i)=>{
-        group.position.y = Math.sin(t*1.88+i)*.09;
-        group.rotation.z = Math.sin(t*1.42+i*.87)*.084;
-        group.rotation.x = Math.cos(t*1.93+i)*.06;
+        group.position.y = Math.sin(t*1.88+i)*.04;
+        group.rotation.z = Math.sin(t*1.42+i*.87)*.03;
         const target = Math.floor(i/2)===met.length;
-        emitter.scale.setScalar((target ? 6.5 : 2.5) * (.86+.14*Math.sin(t*4.3)));
+        emitter.scale.setScalar((target ? 3.4 : 1.5) * (.9+.1*Math.sin(t*4.3)));
+      });
+      bits.forEach((mesh,i)=>{
+        mesh.position.y = Math.sin(t*1.5+i*2.1)*.09;
+        mesh.rotation.z = .18+Math.sin(t*.9+i)*.12;
       });
     },
     dispose() {
       for (const {group} of lamps) group.removeFromParent();
-      for (const item of [soft,rust,cream,bulb,aura,lens,band,body]) item.dispose();
+      for (const mesh of bits) mesh.removeFromParent();
+      for (const item of [soft,iron,green,glass,aura,lens,collar,body,wood,chair,crate]) item.dispose();
     },
   };
 }
@@ -105,13 +122,13 @@ export function bindRudder(button, listen, engage, release) {
 
 export function createVoyage(scene, options) {
   const {quality, motion, camera, sound, renderer, container, onChoice, state} = options;
-  scene.fog = new T.FogExp2(0x314d56,.0098);
-  scene.background = new T.Color(0x314d56);
+  scene.fog = new T.FogExp2(0x0b1a1c,.0105);
+  scene.background = new T.Color(0x0b1a1c);
   camera.fov = 57;
   camera.rotation.order = 'YXZ';
   camera.updateProjectionMatrix();
-  const hemi = new T.HemisphereLight(0x95becc,0x263037,.83);
-  const moon = new T.DirectionalLight(0xa0cbe8,1.4);
+  const hemi = new T.HemisphereLight(0x95becc,0x263037,.1);
+  const moon = new T.DirectionalLight(0xa0cbe8,.6);
   moon.position.set(-45,54,-100);
   scene.add(hemi,moon);
   const city = createCity(scene,{quality});
@@ -246,7 +263,7 @@ export function createVoyage(scene, options) {
     boat.update(stamp,speed,steer);
     look = T.MathUtils.lerp(look,started ? 0 : glance,1-Math.exp(-dt*3));
     camera.position.set(x-roll*3.4,3.6+sway,z);
-    camera.rotation.set(-.075+pitch*.78,yaw*.68-look,roll*.67,'YXZ');
+    camera.rotation.set(-.055+pitch*.78,yaw*.68-look,roll*.67,'YXZ');
     camera.updateMatrixWorld();
     if (started && channel[course.met.length]) {
       const gate = channel[course.met.length];

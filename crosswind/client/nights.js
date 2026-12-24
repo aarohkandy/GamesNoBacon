@@ -1,0 +1,113 @@
+// The nights (round2/real/art/crosswind/PLACES.md): every night has one thing in it you can name.
+// All of a map's nights are built at load and only made visible, so switching builds, compiles and
+// uploads nothing. One file per night in nights/, each with its own row of numbers.
+//   render.js:  const nights = buildNights(scene, mapId, quality)   // before warm()
+//               nights(time, game)                                  // every frame, after district.update
+//   screens:    setNight('Monday' .. 'Sunday' | 'quick')
+//   light:      reads night.row, night.pool, night.lamps and night.levels every frame.
+// Imports nothing from storm-scene.js, which imports this.
+import * as THREE from 'three'
+import { streetHeight } from './rainstreet-height.js'
+import * as Monday from './nights/Monday.js'
+import * as Tuesday from './nights/Tuesday.js'
+import * as Wednesday from './nights/Wednesday.js'
+import * as Thursday from './nights/Thursday.js'
+import * as Friday from './nights/Friday.js'
+import * as Saturday from './nights/Saturday.js'
+import * as Sunday from './nights/Sunday.js'
+import * as quick from './nights/quick.js'
+import * as quickCape from './nights/quick-cape.js'
+import * as quickRidge from './nights/quick-ridge.js'
+
+const NIGHTS = { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday }
+const MAPS = { Monday: 'storm', Tuesday: 'storm', Wednesday: 'storm', Thursday: 'cape', Friday: 'cape', Saturday: 'ridge', Sunday: 'storm' }
+const QUICK = { storm: quick, cape: quickCape, ridge: quickRidge }
+export const KEYS = [...Object.keys(NIGHTS), 'quick']
+
+/** The night that is on.
+ *  row: see the night's own file; a field left out keeps today's value. rain is 0 (dry) to 1.6.
+ *  pool: the only lights a night may use. A spot with userData.beam above 0 gets a visible beam (light draws it). */
+export const night = {
+  key: 'quick',
+  row: /** @type {Record<string, any>} */ ({}),
+  pool: /** @type {{ spot1: THREE.SpotLight, spot2: THREE.SpotLight, point: THREE.PointLight } | null} */ (null),
+  // Small lamps for the lamp grid: { x, y, z, color, dir, inner, outer, radius, soft, mark }.
+  lamps: /** @type {any[]} */ ([]),
+  levels: /** @type {Record<string, number>} */ ({}),
+  addLamps(list) { this.lamps.push(...list) },
+  level(mark, value) { this.levels[mark] = value }
+}
+
+// ?night=Monday holds one night whatever the screens say: for pictures.
+const held = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('night')
+let built = null, map = null, wanted = held || 'quick'
+
+function apply() {
+  night.key = wanted
+  if (!built) return
+  night.key = MAPS[wanted] === map ? wanted : 'quick'
+  built.current = built.nights[night.key]
+  for (const [key, one] of Object.entries(built.nights)) {
+    one.group.visible = key === night.key
+    one.shown?.(key === night.key)   // for what a night changes outside its own group
+  }
+  // Lights are never added, removed or hidden: that would recompile every material. Unused is 0.
+  for (const light of Object.values(night.pool)) light.intensity = 0
+  night.pool.spot1.userData.beam = night.pool.spot2.userData.beam = 0
+  night.row = built.current.row ?? {}
+}
+
+export function setNight(key) {
+  wanted = held || (KEYS.includes(key) ? key : 'quick')
+  apply()
+}
+
+function lightPool(scene) {
+  const spot = name => {
+    const light = new THREE.SpotLight(0xffffff, 0, 80, .2, .5, 2)
+    light.name = name
+    light.userData.beam = 0
+    scene.add(light, light.target)
+    return light
+  }
+  const point = new THREE.PointLight(0xffffff, 0, 10, 2)
+  point.name = 'Night point'
+  scene.add(point)
+  return { spot1: spot('Night spot 1'), spot2: spot('Night spot 2'), point }
+}
+
+// A soft additive card (haze, smoke, steam, glare). Faces +z.
+function card(width, height, { color = 0xffffff, opacity = .2, texture = null, fog = true } = {}) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({
+    color, opacity, map: texture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog, side: THREE.DoubleSide }))
+  mesh.renderOrder = 3
+  return mesh
+}
+// An open cone for haze that is not a pool light's beam. Its tip is at the origin and it runs along
+// +z, so lookAt() aims it.
+function cone(length, near, far, options = {}) {
+  const mesh = card(1, 1, options)
+  mesh.geometry.dispose()
+  mesh.geometry = new THREE.CylinderGeometry(far, near, length, 32, 1, true).translate(0, length / 2, 0).rotateX(Math.PI / 2)
+  return mesh
+}
+
+/** Builds every night of this map and returns update(time, game). Once per renderer, before warm(). */
+export function buildNights(scene, mapName, quality = 'medium') {
+  map = mapName
+  night.pool = lightPool(scene)
+  night.lamps.length = 0
+  const nights = {}
+  const b = { ground: map === 'storm' ? streetHeight : () => 0, find: name => scene.getObjectByName(name) }
+  for (const key of KEYS) {
+    const module = key === 'quick' ? QUICK[map] : NIGHTS[key]
+    if (!module || key !== 'quick' && MAPS[key] !== map) continue
+    const made = module.build({ scene, map, quality, b, lights: night.pool, row: module.row, night, card, cone })
+    made.group.name = 'Night / ' + key
+    scene.add(made.group)
+    nights[key] = { group: made.group, update: made.update, shown: made.shown, row: module.row }
+  }
+  built = { nights, current: null }
+  apply()
+  return (time, game) => built.current.update?.(time, game)
+}

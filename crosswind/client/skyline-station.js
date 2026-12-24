@@ -72,7 +72,11 @@ function finial(f, x, y, z, size) {
   }
 }
 
-function dial(f, x, y, radius, low) {
+/** The clock's centre in the world. Its face and each hand are their own meshes, so a night can
+ *  stop them, turn them or bring the whole face down. */
+export const CLOCK = Object.freeze({ x: 0, y: 21.11, z: -38.57, radius: 3.774, hour: 1.03, minute: -1.13 })
+
+function dial({ face: f, hour, minute }, x, y, radius, low) {
   const ring = (mat, tint, depth, inner, outer) =>
     arc(f,mat,tint,x,y,depth,radius*inner,radius*outer,0,tau,low ? 56 : 96)
   ring('trim', 0x171a1f, .046, 0, 1.16)
@@ -85,10 +89,10 @@ function dial(f, x, y, radius, low) {
   ring('trim', 0x493625, .109, .639, .654)
   // Narrow metal inlays are part of the mesh, so the numerals hold their
   // silhouette in the planar reflection as well as the primary view.
-  function mark(theta, u, inner, v, outer, w, z, color = 0x0a1014) {
+  function mark(theta, u, inner, v, outer, w, z, color = 0x0a1014, on = f) {
     const c = Math.cos(theta), s = Math.sin(theta)
-    const at = (a,b) => f.pt(x + radius*(a*c+b*s),y + radius*(b*c-a*s),z)
-    f.quad('trim',color,at(u-w,inner),at(u+w,inner),at(v+w,outer),at(v-w,outer))
+    const at = (a,b) => on.pt(x + radius*(a*c+b*s),y + radius*(b*c-a*s),z)
+    on.quad('trim',color,at(u-w,inner),at(u+w,inner),at(v+w,outer),at(v-w,outer))
   }
   for (let i = 0; i < 60; ++i) {
     const a = i*tau/60
@@ -110,8 +114,9 @@ function dial(f, x, y, radius, low) {
       u += w
     }
   }
-  mark(-1.03,0,-.13,0,.505,.048,.149)
-  mark(1.13,0,-.186,0,.835,.031,.162)
+  // Both hands are drawn pointing at twelve and turned by their meshes.
+  mark(0,0,-.13,0,.505,.048,.149,undefined,hour)
+  mark(0,0,-.186,0,.835,.031,.162,undefined,minute)
   ring('trim',0x131619,.17,0,.083)
   ring('trim',oldGold,.183,0,.043)
 }
@@ -139,7 +144,8 @@ function belfry(f, low) {
   finial(f,0,22.45,-2.54,.86)
 }
 
-export function buildTerminus(frame, low) {
+/** @param {any} frame @param {boolean} low @param {{ face: any, hour: any, minute: any }} clock */
+export function buildTerminus(frame, low, clock) {
   const wing = frame(0,-42)
   wing.relief(0,5.56,0,53,11.12,12.7,0xb7b8b4,'brick',true)
   wing.relief(0,11.6,-.16,53.9,1.1,11.7,0x938d7c,'slate',true)
@@ -190,7 +196,7 @@ export function buildTerminus(frame, low) {
       f.relief(x+side*.52,1.06,.176,.88,1.02,.09,0x49413c,'trim')
     }
   }
-  dial(f,0,21.11,3.774,low)
+  dial(clock,CLOCK.x,CLOCK.y,CLOCK.radius,low)
   buttressWings(frame, f, low)
   stationCanopy(f, low)
   f.relief(0,27.146,.59,12.24,.283,11.3,0x534236,'bronze',true)

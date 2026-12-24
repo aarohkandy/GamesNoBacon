@@ -225,10 +225,10 @@ export function findThing(set, name, people = []) {
 // turn: radians round from the eyeline; lead: room left in front of the face, as a share of `high`
 const FACES = {
   cu:{high:.58, lens:17, turn:[.7, .95, .5, 1.2, .3, 1.45], lead:.34},
-  tight:{high:.4, lens:15, turn:[.65, .9, .45, 1.15, .25], lead:.3},
+  tight:{high:.4, lens:10, turn:[.65, .9, .45, 1.15, .25], lead:.3},
   profile:{high:.64, lens:17, turn:[1.4, 1.2, 1.55, 1], lead:.4},
-  choose:{high:.72, lens:20, turn:[.75, .55, .95, 1.15, .35], lead:0},
-  medium:{high:1.2, lens:24, turn:[.65, .4, .9, 1.2, .15, 1.45], lead:.34},
+  choose:{high:.72, lens:17, turn:[.75, .55, .95, 1.15, .35], lead:0},
+  medium:{high:1.2, lens:17, turn:[.65, .4, .9, 1.2, .15, 1.45], lead:.34},
 };
 
 /** The same side of the line for every angle of a scene, so eyelines never cross. */
@@ -253,14 +253,17 @@ function face(ctx, who, partner, style) {
   const toward = partner ? flat(partner.head(new T.Vector3()).sub(eye)) : facing;
   const side = ctx.side.clone().addScaledVector(toward, -ctx.side.dot(toward)).normalize();
   const candidates = [];
-  // the long lens first; a small room brings it in and opens it, keeping the size of the face
-  for (const [wider, cost] of [[1, 0], [1.4, .4], [1.9, 1.2]]) for (const sign of [1, -1]) for (const angle of turn) {
-    const fov = lens * wider, d = away(high, fov);
+  // a face is only ever on the long lens (PLACES.md: 50 or 85 mm): a small room brings the camera in and crops closer
+  const crops = style === 'medium' ? [[1, 0], [.92, .4], [.84, 1.2]] : [[1, 0], [.82, .4], [.68, 1.2]];
+  for (const [crop, cost] of crops) for (const sign of [1, -1]) for (const angle of turn) {
+    const fov = lens, d = away(high * crop, fov), tall = high * crop;
     const dir = toward.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle) * sign);
     const pos = eye.clone().addScaledVector(dir, d).addScaledVector(UP, .03);
     const right = basis(pos, eye).right;
-    const target = eye.clone().addScaledVector(right, Math.sign(toward.dot(right) || 1) * lead * high).addScaledVector(UP, -high / 6);
-    candidates.push({pos, target, fov, cost:cost + (sign < 0 ? 6 : 0) + (dir.dot(facing) < .05 ? 25 : 0)});
+    const target = eye.clone().addScaledVector(right, Math.sign(toward.dot(right) || 1) * lead * tall).addScaledVector(UP, -tall / 6);
+    // behind a face there is air and far-off lamps, not a wall at arm's length
+    const wall = ctx.solid.ray(eye, eye.clone().addScaledVector(dir, -1.1), .25) < 1.1 ? 1.5 : 0;
+    candidates.push({pos, target, fov, cost:cost + wall + (sign < 0 ? 6 : 0) + (dir.dot(facing) < .05 ? 25 : 0)});
   }
   const cam = best(ctx, candidates, {points:[eye], own:[who], whole:true});
   return {...cam, subject:eye, points:[eye], track:() => who.head(new T.Vector3())};
@@ -272,9 +275,11 @@ function shoulder(ctx, who, listener) {
   const along = flat(a.clone().sub(b));
   const side = ctx.side.clone().addScaledVector(along, -ctx.side.dot(along)).normalize();
   const candidates = [];
-  for (const sign of [1, -1]) for (const [back, off] of [[.8, .36], [1.05, .42], [.65, .4], [1.3, .55], [.8, .55], [1.6, .6]]) {
+  // on the long lens the camera stands back far enough for the face to be `high` metres of frame
+  const fov = 17, reach = a.distanceTo(b);
+  for (const sign of [1, -1]) for (const [high, off] of [[.8, .42], [.8, .55], [.7, .38], [.92, .6], [.66, .5], [1.05, .7]]) {
+    const back = Math.max(.45, away(high, fov) - reach);
     const pos = b.clone().addScaledVector(along, -back).addScaledVector(side, off * sign).addScaledVector(UP, .08);
-    const fov = T.MathUtils.clamp(2 * Math.atan(.8 / 2 / pos.distanceTo(a)) * 180 / Math.PI, 12, 30);
     const right = basis(pos, a).right;
     // the speaker on the far third from the shoulder
     const target = a.clone().addScaledVector(right, -Math.sign(side.dot(right) * sign || 1) * .26).addScaledVector(UP, -.13);
@@ -289,7 +294,7 @@ function shoulder(ctx, who, listener) {
 }
 
 /** Two (or three) people, or people and the thing between them. */
-function group(ctx, people, extra = [], {high:least = 1.15, lens = 26} = {}) {
+function group(ctx, people, extra = [], {high:least = 1.15, lens = 17} = {}) {
   const points = [...people.map(actor => actor.head(new T.Vector3())), ...extra];
   const middle = points.reduce((sum, p) => sum.add(p), new T.Vector3()).divideScalar(points.length);
   const far = points.reduce((most, p, i) => points.slice(i + 1).reduce((m, q) => p.distanceTo(q) > m.d ? {d:p.distanceTo(q), p, q} : m, most), {d:0, p:middle, q:middle});
@@ -300,8 +305,8 @@ function group(ctx, people, extra = [], {high:least = 1.15, lens = 26} = {}) {
   const spread = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
   const high = Math.max(least, (far.d + 1) / ASPECT * 1.15, spread * 1.6);
   const candidates = [];
-  for (const [wider, cost] of [[1, 0], [1.4, .5], [1.9, 1.4]]) for (const sign of [1, -1]) for (const angle of [0, .35, -.35, .65, -.65, .95, -.95]) {
-    const fov = lens * wider, d = away(high, fov);
+  for (const [crop, cost] of [[1, 0], [.88, .5], [.76, 1.4]]) for (const sign of [1, -1]) for (const angle of [0, .35, -.35, .65, -.65, .95, -.95]) {
+    const fov = lens, d = away(high * crop, fov);
     const dir = side.clone().multiplyScalar(Math.cos(angle) * sign).addScaledVector(axis, Math.sin(angle));
     const target = middle.clone().addScaledVector(UP, -high / 7);
     const pos = middle.clone().addScaledVector(dir, d).addScaledVector(UP, .06);
@@ -451,14 +456,14 @@ export function frameShot(set, req) {
       const look = people[0]?.look;
       at = (look && findThing(set, look, people)?.at) || (viewer ? viewer.head(new T.Vector3()).addScaledVector(forward(viewer.root.rotation.y), 2) : centre);
     }
-    return done(eyes(ctx, viewer, at));
+    return done(eyes(ctx, viewer, at, {lens:person && person !== viewer ? 17 : 40}));
   }
   if (kind === 'underwater') {
     const who = person ?? actor('mara') ?? present[0];
     const eye = who ? who.head(new T.Vector3()) : centre;
-    const cam = best(ctx, [0, .8, -.8, 1.8, -1.8, Math.PI].map(angle => ({
-      pos:eye.clone().addScaledVector(forward(who?.root.rotation.y ?? 0).applyAxisAngle(UP, angle), 1.1).setY(solid.floor + .14),
-      target:eye.clone(), fov:42})), {points:[eye], own:present});
+    const cam = best(ctx, [0, .8, -.8, 1.8, -1.8, Math.PI].flatMap(angle => [2.6, 1.8].map(reach => ({
+      pos:eye.clone().addScaledVector(forward(who?.root.rotation.y ?? 0).applyAxisAngle(UP, angle), reach).setY(solid.floor + .14),
+      target:eye.clone(), fov:17}))), {points:[eye], own:present});
     return done({...cam, subject:eye, points:[eye], keep:present, roll:.11}, kind, who?.name ?? on);
   }
   if (kind === 'crane' || kind === 'dawn') {
@@ -480,8 +485,8 @@ export function frameShot(set, req) {
     if (kind === 'low') {
       const eye = person.head(new T.Vector3());
       const toward = partner ? flat(partner.head(new T.Vector3()).sub(eye)) : forward(person.root.rotation.y);
-      const cam = best(ctx, [.6, -.6, .3, -.3, 1, -1, 1.4, -1.4].flatMap(angle => [30, 40].map(fov => {
-        const pos = eye.clone().addScaledVector(toward.clone().applyAxisAngle(UP, angle), away(1.35, fov));
+      const cam = best(ctx, [.6, -.6, .3, -.3, 1, -1, 1.4, -1.4].flatMap(angle => [1.35, 1.05].map(high => {
+        const fov = 17, pos = eye.clone().addScaledVector(toward.clone().applyAxisAngle(UP, angle), away(high, fov));
         pos.y = solid.floor + .32;
         return {pos, target:eye.clone().addScaledVector(UP, -.22), fov};
       })), {points:[eye], own:[person]});

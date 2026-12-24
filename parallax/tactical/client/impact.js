@@ -279,7 +279,6 @@ export function createImpact(scene, overlay) {
     warm() { windows ??= edges(); wetAir() },
     update(dt, camera, palm, held = palm, hang = false) {
       // the big one's breath: the rain stands where it is
-      wetAir()
       if (city) {
         if (hang) city.lag += dt
         city.own.value = city.clock.value - city.lag

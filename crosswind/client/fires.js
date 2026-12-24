@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { fires, vehicles } from '../shared/storm.js'
 import { visible } from '../shared/physics.js'
 import { streetHeight } from './rainstreet-height.js'
+import { night } from './nights.js'
 import { turbulentField, flameVertex, flameFragment } from './fires-field.js'
 import {
   smokeVertex, smokeFragment, bedVertex, bedFragment, sparksVertex, sparksFragment
@@ -83,6 +84,12 @@ const premultiplied = {
 // Set by the flood (city-changes.js): 0 burning, 1 drowned.
 export const fireOut = fires.map(() => 0)
 
+// A night's row may say which of the three burn: true (or nothing said) alight, false burnt out and
+// still smoking, 'off' cold. In the order brazier, north car, west car.
+const nightFire = i => night.row.fires?.[i] ?? true
+/** How hard fire i is burning, 0 to 1, after both the night and the flood have had their say. */
+export const burning = i => nightFire(i) === true ? 1 - fireOut[i] : 0
+
 function wreckLayout(spec) {
   const car = vehicles.filter(v => v.burning)
     .sort((a, b) => Math.hypot(a.x - spec.x, a.z - spec.z) - Math.hypot(b.x - spec.x, b.z - spec.z))[0]
@@ -113,7 +120,7 @@ function source(scene, spec, index, profile, flow, clock, layout = wreckLayout(s
     group.add(mesh)
     return mesh
   }
-  add('burning bed', sheets(floor, offset), shaders(bedVertex, bedFragment, uniforms,
+  const bed = add('burning bed', sheets(floor, offset), shaders(bedVertex, bedFragment, uniforms,
     { ...premultiplied, polygonOffset: true, polygonOffsetFactor: -2 }), 19)
   const smoke = add('billowing smoke', parcels(profiles.high.puffs, 37121 + index, 12),
     shaders(smokeVertex, smokeFragment, uniforms), 20)
@@ -134,7 +141,7 @@ function source(scene, spec, index, profile, flow, clock, layout = wreckLayout(s
     sparks.geometry.instanceCount = next.sparks
   }
   configure(profile)
-  return { flicker, configure, group, flame, sparks }
+  return { flicker, configure, group, flame, sparks, bed, smoke, opacity: uniforms.uOpacity }
 }
 
 // The same fire away from a wreck: a paraffin drum, a burning shop passage.
@@ -172,15 +179,21 @@ export function buildFires(scene, quality = 'medium') {
       // Slow gusts carry faster gutter; the same value lights flame, soot and street.
       const value = 1 + .13 * Math.sin(t * 5.95) * Math.sin(t * 1.37 + 1) + .11 * Math.sin(t * 10.17 + .23) +
         .065 * Math.sin(t * 17.4) + .045 * Math.cos(t * 26.93 - .19)
-      sources[i].flicker.value = value
-      sources[i].flame.visible = sources[i].sparks.visible = fireOut[i] < .5
+      const on = burning(i), source = sources[i]
+      // A dead fire's smoke is thin and has nothing under it to light it orange.
+      const dead = nightFire(i) !== true
+      source.flicker.value = dead ? .12 : value
+      source.opacity.value = dead ? .4 : .94
+      source.flame.visible = source.sparks.visible = on > .5
+      source.bed.visible = !dead
+      source.smoke.visible = nightFire(i) !== 'off'
       const light = lights[i]
       if (!light) continue
       light.position.set(fire.x + fire.size * .19 * Math.sin(2.945 * t),
         // Just over the roof line: the car's own box must not hide it from the first-person rig.
         fire.y + .98 + fire.size * (.1 * Math.sin(4.75 * t) + .1 * (value - 1)),
         fire.z + fire.size * .28 * Math.cos(3.16 * t))
-      light.intensity = 78 * fire.size * fire.size * value * value * value * (1 - fireOut[i])
+      light.intensity = 78 * fire.size * fire.size * value * value * value * on
       light.color.setRGB(1, .45 + .12 * (value - 1), .15)
     }
   }

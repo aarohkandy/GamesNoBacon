@@ -5,11 +5,15 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
 import { createActor, direct } from './cast.js';
+import { partnerOf, turnToward } from './acting/regard.js';
+import { beatsFor } from './acting/direct.js';
+import { feelingFor } from './acting/feelings.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { setFor, castFor, daylight, tide, peopleIn, planShots, speakerId } from './shots.js';
 import { solidFrom } from './framing.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
+import { offerTarget, clearOfFaces } from './prompt.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
 import { loadTrack } from './kit/lips.js';
@@ -150,6 +154,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   try {
     renderer = new T.WebGLRenderer({canvas, antialias:false, alpha:false, powerPreference:'high-performance'});
     renderer.autoClear = false;
+    // the logs are read with a question that stops the page until the card has finished; only worth it when authoring
+    renderer.debug.checkShaderErrors = false;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     lens = createLens(renderer, {tonemap:'agx', grade:{saturation:1.05, gamma:.94}, ao:{intensity:1, radius:.5},
@@ -168,6 +174,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let current = null, token = 0, walking = null, pinned = null, face = null, shown = [];
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
+  const talk = {who:'', before:''};
   // the script's shots for the line being said (shots.js planShots), and whether a verb has hold of the picture
   let reel = null, acting = false;
   let carried = inFrame(), squeeze = null, flare = null;
@@ -182,6 +189,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
       if (/^(wheelhouse|quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
+      data.bake?.fill.set(0, 0, 0); // no flat fill: what is dark is dark
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
       scene.fog = data.fog ?? null;
@@ -288,12 +296,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
     set.flame.visible = on;
   }
   function compile(set) {
-    if (!set.data.lean) return renderer.compileAsync(set.scene, camera);
+    // always into an HDR target, as the lens draws: compiled for the screen, every program was built for nothing
+    // and then built again, one at a time, at its first draw
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(offscreen);
-    const done = [false, true].map(on => { lamps(set, on); return renderer.compileAsync(set.scene, camera); });
+    const done = set.data.lean ? [false, true].map(on => { lamps(set, on); return renderer.compileAsync(set.scene, camera); })
+      : [renderer.compileAsync(set.scene, camera)];
     renderer.setRenderTarget(target);
-    lamps(set);
+    if (set.data.lean) lamps(set);
     return Promise.all(done);
   }
 
@@ -334,23 +344,40 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // drawn over in the same task, so only the current set is ever seen (behind a cover nobody looks)
       if (current && !host.querySelector(':scope > .world-loading.cover:not(.held)')) lens.render(current.scene, camera, null, null, 0);
       await nextFrame();
+      await stepAside(set.name);
     }
   }
 
   /** The set, with everyone in `cast` loaded and their shaders compiled. */
-  // one at a time: two builds of the same place would let one of them finish, and draw, after it is on screen
-  let building = Promise.resolve();
+  // One at a time per place: two builds of the same place would let one of them finish, and draw, after it is
+  // on screen. Different places build side by side, and the one the player is waiting for goes first: the others
+  // (the title's quay, a place built ahead) stop at their next step until it is up.
+  const building = new Map();
   const builtPlaces = new Set();
+  let urgent = null;
+  // asked again every fifth of a second, so two builds can never end up waiting for each other
+  async function stepAside(name) {
+    while (urgent && !urgent.names.has(name) && !dead) await Promise.race([urgent.done, new Promise(done => setTimeout(done, 200))]);
+  }
+  /** `staged` is what the player is looking at a loading picture for. */
+  function first(names, staged) {
+    const mine = urgent = {names:new Set(names), done:null};
+    mine.done = staged.then(() => {}, () => {}).then(() => { if (urgent === mine) urgent = null; });
+    return staged;
+  }
   function stage(name, cast) {
-    const run = building.then(() => build(name, cast));
-    building = run.catch(() => {});
+    const run = (building.get(name) ?? Promise.resolve()).then(() => build(name, cast));
+    building.set(name, run.catch(() => {}));
     return run;
   }
   async function build(name, cast) {
+    await stepAside(name);
     const set = await loadSet(name);
+    await stepAside(name);
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
     if (fresh) await compile(set);
+    await stepAside(name);
     if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
     // what a camera can be blocked by, worked out once behind the loading picture
     if (!set.solid) {
@@ -478,7 +505,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const rig = createCamera({camera, lens, canvas,
     // faces in close-up are never drawn under 85 percent
     fit:close => size(close ? Math.min(wanted, 1) : wanted)});
-  const acts = createActs({camera, canvas, lens, speaker:() => line.who, motion:() => api.motion});
+  const acts = createActs({camera, canvas, lens, motion:() => api.motion});
   const viewport = new ResizeObserver(resize);
   viewport.observe(host);
 
@@ -529,10 +556,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
+      if (line.who && line.who !== talk.who) { talk.before = talk.who; talk.who = line.who; }
     for (const [who, actor] of Object.entries(set.actors)) {
       if (!actor.root.visible) continue;
-      let look = null;
-      if (speaking && speaking !== actor) look = speaking.head(lookAt);
+      let look = null, mine = false;
+      const partner = walking ? null : partnerOf(set.actors, who, line.node, line.i ?? 0, {who:line.who, before:talk.before}, a => a.root.visible || unseen.includes(a));
+      if (partner) look = partner.head(lookAt);
+      else if (speaking && speaking !== actor) look = speaking.head(lookAt);
       else {
         const other = Object.values(set.actors).find(a => a !== actor && (a.root.visible || unseen.includes(a)));
         if (other && (!walking || other.root.position.distanceTo(actor.root.position) < 3)) look = other.head(lookAt);
@@ -544,6 +574,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look = actor.head(lookAt);
         look.x += Math.sin(yaw) * 1.5 + Math.cos(yaw) * aside;
         look.z += Math.cos(yaw) * 1.5 - Math.sin(yaw) * aside;
+        mine = true;
       }
       const weighed = face?.on === who;
       if (weighed && face.eyesDown) {
@@ -551,14 +582,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.x += Math.sin(actor.root.rotation.y);
         look.z += Math.cos(actor.root.rotation.y);
         look.y -= .55;
+        mine = true;
       }
-      // a hard line lands on the one who hears it: the eyes drop for a moment, then come back
-      if (speaking && speaking !== actor && (line.mood === 'grief' || line.mood === 'hush') && time - line.at > 1.3 && time - line.at < 2.8) {
-        look = actor.head(lookAt);
-        look.x += Math.sin(actor.root.rotation.y);
-        look.z += Math.cos(actor.root.rotation.y);
-        look.y -= .4;
+      // a hard line lands on the one who hears it: the eyes drop to the other's hands for a moment, then come back
+      if (partner && speaking !== actor && (line.mood === 'grief' || line.mood === 'hush') && time - line.at > 1.3 && time - line.at < 2.6) {
+        look = partner.head(lookAt);
+        look.y -= .42;
+        mine = true;
       }
+      // acting/direct.js and cast.js read this: whom to attend to, and where this line has got to
+      actor.eyes = {own:mine, partner, speaking:who === line.who, feel:feelingFor(line.node, line.i, who === line.who, line.key),
+        since:time - line.at, length:line.length || 3, clock:time, level:Boolean(rig.shot?.look && !walking)};
       // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline
       if (look && rig.shot?.look && !walking) {
         const own = actor.head(chin);
@@ -653,6 +687,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const key = speaker + '|' + text;
       if (key !== line.key) line = {key, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
       line.mood = mood;
+      line.node = node;
+      line.i = spec.line ?? 0;
       // the closing move keeps running under the ending's title
       const same = JSON.stringify([set, cast, spec.title, node.id, last ? 'last' : [art, spec.line],
         spec.choosing, spec.insert, spec.pov && spec.face, kept]);
@@ -681,7 +717,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover' + (held ? ' held' : '')}));
         if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
       }
-      this.loading = Promise.all([...needed].map(([name, who]) => stage(name, who))).finally(() => {
+      const staged = Promise.all([...needed].map(([name, who]) => stage(name, who)));
+      this.loading = (spec.title ? staged : first([...needed.keys()], staged)).finally(() => {
         if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
       }).then(stages => {
         if (request !== token || dead) return;
@@ -700,7 +737,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
           place(loaded, here, art);
           carry(loaded, water);
           // hands, feelings and looks change on the shot: the notes up to this one
-          direct(loaded.actors, note ? {...node, stage:node.stage.slice(0, note.i + 1)} : node, spec.line, {choosing:spec.choosing});
+          const staged = note ? {...node, stage:node.stage.slice(0, note.i + 1)} : node;
+          const beats = beatsFor(staged, spec.line, spec.choosing);
+          turnToward(loaded.actors, node, spec.line, id => Boolean(beats.get(id)?.do));
+          direct(loaded.actors, staged, spec.line, {choosing:spec.choosing, set:loaded});
           loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
           loaded.data.water?.(water);
           loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
@@ -777,12 +817,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
     act(want) {
       if (dead || !current || walking) return null;
+      // what is offered after a quiet while is the thing the scene is about, clear of every face, or nothing
+      if (want.offer) {
+        const target = offerTarget({set:current, node:line.node, line:line.i, camera, canvas, faces:this.faces(), clear:rig.clear});
+        if (!target) return null;
+        want = {...want, target};
+      }
       const made = acts.start(current, want);
+      if (!made) return made;
+      // no verb ever stands on a face, whatever the camera does after
+      const at = () => clearOfFaces(made.at(), this.faces(), canvas);
       // while something is being done with the hands, the camera stays with it
-      if (!made || want.offer) return made;
+      if (want.offer) return {...made, at};
       acting = true;
       return {
-        at:made.at,
+        at,
         progress(p, done) { if (done) acting = false; made.progress(p, done); },
         end() { acting = false; made.end(); },
       };
@@ -964,7 +1013,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      Promise.all([stage('lane', ['mara'])]).then(([set]) => {
+      first(['lane'], stage('lane', ['mara'])).then(set => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara'], '');

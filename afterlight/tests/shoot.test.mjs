@@ -130,3 +130,20 @@ test('one side of the line between two people, and the face never straight down 
     assert.ok(inFrame(shot, set.actors.mara.head(new T.Vector3())).y > .15, kind + ' eyes below the upper third');
   }
 });
+
+test('a set’s own view of a thing is taken when nothing is in the way', () => {
+  const set = room('market', ['mara'], ['roofpost']);
+  set.data.anchors.roofpost.view = [-.5, .2, 1.1];
+  const shot = frameShot(set, {kind:'insert', on:'roofpost', cast:['mara'], scene:'x'});
+  const want = set.anchor('roofpost').p.add(new T.Vector3(-.5, .2, 1.1));
+  assert.ok(shot.pos.distanceTo(want) < .01, shot.pos.toArray().join());
+});
+
+test('a face is never shot with a headless body beside it', () => {
+  const set = room('lane', ['mara', 'old_man']);
+  set.actors.old_man.head = target => target.set(set.actors.old_man.root.position.x, 2.3, set.actors.old_man.root.position.z);
+  const shot = frameShot(set, {kind:'cu', on:'mara', cast:['mara', 'old_man'], scene:'x'});
+  const body = inFrame(shot, set.actors.old_man.root.position.clone().setY(1.85));
+  const seen = body.z > 0 && body.z < shot.pos.distanceTo(shot.subject) * 1.15 && Math.abs(body.x) < .85 && Math.abs(body.y) < 1;
+  assert.ok(!seen || shot.hide.includes('old_man'), JSON.stringify(body));
+});

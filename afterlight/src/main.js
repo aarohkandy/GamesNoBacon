@@ -295,9 +295,8 @@ let warming = null, placesBuilt = 0;
 function warmedBefore() {
   try { return Boolean(localStorage.getItem('afterlight.warmed')); } catch { return false; }
 }
-/** Begin and Continue wait until the opening is built. */
+/** Begin and Continue work at once; the line under them only says what is still being built. */
 function gate() {
-  for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (screen.querySelectorAll('[data-do=new],[data-do=resume]'))) button.disabled = Boolean(warming);
   if (!warming) screen.querySelector('.warming')?.remove();
 }
 function menu() {

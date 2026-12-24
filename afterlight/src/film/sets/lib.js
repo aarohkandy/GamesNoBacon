@@ -383,6 +383,17 @@ const NOISE = /* glsl */`
   }
 `;
 
+// The capture below draws with its own lights and no sky light, so it has programs of its own. Build them
+// side by side first: left to the first draw they were linked one after another, seconds per place.
+export function precompile(renderer, scene) {
+  const hdr = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
+  const target = renderer.getRenderTarget();
+  renderer.setRenderTarget(hdr);
+  const done = renderer.compileAsync(scene, new T.PerspectiveCamera(90, 1, .1, 420));
+  renderer.setRenderTarget(target);
+  return done.finally(() => hdr.dispose());
+}
+
 // Planar mirror across y = height, rendered into a mip-chained HDR target.
 export function createMirror(kit, height, width = 720, tall = 405) {
   const target = kit.own(new T.WebGLRenderTarget(width, tall, {
@@ -827,10 +838,11 @@ export function createSpotKey({ color = WARM, intensity = 60, distance = 18, ang
 }
 
 // Capture the finished set into a PMREM so wet and metal surfaces reflect it.
-export function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
+export async function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
   scene.add(group);
+  await precompile(kit.renderer, scene);
   const pmrem = new T.PMREMGenerator(kit.renderer);
   const target = kit.own(pmrem.fromScene(scene, .02, .1, 420, { position: V(...at), size: 128 }));
   pmrem.dispose();

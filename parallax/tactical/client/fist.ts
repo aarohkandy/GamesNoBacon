@@ -41,9 +41,9 @@ export const FIST = {
   kClosed: .25, kOpen: .55, spread: .4, holdMs: 250,
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
   netFist: .45, netOpen: .45,  // this sure, and it is a fist, or an open hand
-  netBirth: .35,               // this sure of a fist (and twice as sure as of anything else) starts a hand MediaPipe never saw
+  netBirth: .45,               // this sure of a fist (and twice as sure as of anything else) starts a hand MediaPipe never saw
   netSpeck: .075,              // MediaPipe hands smaller than this that the net sees nothing at are not hands
-  netOver: .75,                // this sure of a fist, it outvotes a half-open reading of the same hand
+  netOver: .5,                // this sure of a fist, it outvotes a half-open reading of the same hand
   netReach: 2.5,               // how far (hand sizes) from where a hand was last it may be found again
   // loss and bad frames
   holdLost: 400, returnDist: 2.5, sizeJump: .4, wristJump: 2, continuity: 110,

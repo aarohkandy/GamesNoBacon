@@ -82,7 +82,7 @@ export async function equip(set, {renderer, quality}) {
 
 const within = (object, root) => { for (let o = object; o; o = o.parent) if (o === root) return true; return false; };
 
-export function createActs({camera, canvas, lens, speaker, motion}) {
+export function createActs({camera, canvas, lens, motion}) {
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   let time = 0;
   let act = null;
@@ -113,22 +113,20 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     axes();
     const tan = Math.tan(camera.fov * Math.PI / 360);
     // things are built life size for about a metre away; nearer the eye they are made smaller to match
-    const size = NEAR / 1.1 * tan / Math.tan(Math.PI / 12);
+    const size = NEAR / 1.1 * tan / Math.tan(Math.PI / 12) * (held.clasp ? 1.15 : 1);
     const since = act.done ? act.age - act.done : 0;
     const away = smooth((since - (act.kind === 'let' ? 1.1 : 1.8)) / .5);
     const let_ = act.kind === 'let' && act.done > 0;
-    const me = set.actors[HANDS[set.name] ?? 'mara'];
-    if (me && !act.offer) {
-      if (act.was === null) act.was = me.root.visible;
-      me.root.visible = away < 1 ? false : act.was;
-    }
+    // your own body is not in your own view; nor is theirs while it is their hand you have
+    for (const [who, was] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = away < 1 ? false : was;
     focus(away < 1 ? {focus:NEAR, aperture:.09} : shotDof);
     let curl = smooth((act.age - .2) / .35);
     if (held.clasp) {
       inView(.14, .02 - (1 - come) * .5 - away * 1.3, NEAR, spot);
       const close = smooth(k * 1.5);
-      mine.copy(spot).addScaledVector(right, (.022 + .2 * (1 - close)) * size).addScaledVector(up, (-.008 - .14 * (1 - close)) * size);
-      theirs.copy(spot).addScaledVector(right, -.022 * size).addScaledVector(up, .012 * size);
+      // yours closes over the palm of theirs, not on the tips of the fingers
+      mine.copy(spot).addScaledVector(right, (-.028 + .24 * (1 - close)) * size).addScaledVector(up, (.022 - .17 * (1 - close)) * size);
+      theirs.copy(spot);
       const other = set.others?.[held.who];
       if (other) {
         other.root.visible = away < 1;
@@ -176,8 +174,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     if (target === 'lantern' && set.data.lantern) return set.data.lantern.getWorldPosition(out).add(tmp.set(0, .17, 0));
     if (target === 'lantern' && set.props) return set.props.mark('lamp', out);
     if (set.data.anchors[target]) return out.copy(set.anchor(target).p);
-    const who = set.actors[speaker()]?.root.visible ? set.actors[speaker()] : Object.values(set.actors).find(a => a.root.visible);
-    return who ? who.head(out) : out.set(0, 1.3, -1);
+    return null; // no such thing here: never somebody's head in its place
   }
 
   function update(set, dt, now) {
@@ -197,8 +194,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       camera.getWorldDirection(aimed).setY(0).normalize();
       camera.position.copy(act.base).addScaledVector(aimed, 1.5 * smooth(k));
       if (motion()) camera.position.y += Math.abs(Math.sin(k * Math.PI * 5)) * .035;
-    } else if (!act.offer && view) {
-      thing(set, target, spot);
+    } else if (!act.offer && view && thing(set, target, spot)) {
       from.copy(spot).add(tmp.fromArray(world === 'together' ? [0, .35, 2.7] : view));
       camera.position.lerp(from, come);
       aimed.copy(lookAt.copy(spot)).sub(camera.position).normalize();
@@ -206,8 +202,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       camera.lookAt(tmp.lerp(aimed, come).add(camera.position));
       camera.fov = T.MathUtils.lerp(act.fov, 34, come);
       lens.set({dof:{focus:camera.position.distanceTo(spot), aperture:.25}});
-    } else if (kind === 'look' && !paper) { // lean in and look
-      thing(set, target, spot);
+    } else if (kind === 'look' && !paper && thing(set, target, spot)) { // lean in and look
       camera.getWorldDirection(aimed);
       tmp.copy(spot).sub(camera.position).normalize();
       camera.lookAt(aimed.lerp(tmp, smooth(k * 2) * .8).add(camera.position));
@@ -240,7 +235,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       rope.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, end), 20, .017, 7);
       set.tackle.visible = true;
       spot.copy(end);
-    } else if (!paper) thing(set, target, spot);
+    } else if (!paper && !thing(set, target, spot)) inView(0, -.45, 1.4, spot); // the verb stands low in the picture
     if (world === 'plug' && set.tackle) {
       thing(set, 'engine', set.tackle.position);
       const lamp = set.tackle.userData.lantern;
@@ -295,8 +290,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       for (const lamp of act.doubles) lamp.visible = true;
       const other = act.held.clasp && set.others?.[act.held.who];
       if (other) other.root.removeFromParent();
-      const me = set.actors[HANDS[set.name] ?? 'mara'];
-      if (me && act.was !== null) me.root.visible = act.was;
+      for (const [who, was] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = was;
       focus(shotDof);
     }
     for (const sheet of Object.values(set.papers ?? {})) sheet.visible = false;
@@ -327,8 +321,15 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     if (want.prop === 'lantern') current.scene.traverse(o => {
       if (o.visible && o.name === 'Afterlight · Oda Venn' && !within(o, held.holder) && !within(o, current.things.swatch)) doubles.push(o);
     });
-    const now = act = {...want, held, doubles, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, was:null, at:new T.Vector3(), rest:new T.Vector3()};
-    if (!held) thing(current, want.target, now.at);
+    const gone = held && !want.offer ? [HANDS[current.name] ?? 'mara', ...(held.clasp ? [held.who] : [])] : [];
+    const hidden = gone.filter(who => current.actors[who]).map(who => [who, current.actors[who].root.visible]);
+    const now = act = {...want, held, doubles, hidden, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3(), rest:new T.Vector3()};
+    // an offer with nothing to offer is not made
+    if (!held && !thing(current, want.target, now.at)) {
+      if (want.offer) { act = null; return null; }
+      camera.updateMatrixWorld();
+      inView(0, -.45, 1.4, now.at);
+    }
     return {
       at() {
         // beside a thing of your own, never on it

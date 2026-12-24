@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { lamps } from '../shared/storm.js'
 import { District } from './scenery-mesh.js'
 import { scanMaps } from './materials.js'
+import { lampsFor } from './light-table.js'
 
 const point = (x,y,z) => new THREE.Vector3(x,y,z)
 const iron = 0x344440, brass = 0x977040, lead = 0x242e32, verdigris = 0x517068
@@ -15,6 +16,10 @@ const tau = Math.PI*2
 let avenueOn=true
 export function setAvenueLamps(on) { avenueOn=on }
 export const avenueLit=() => avenueOn
+
+// The four pairs of standards come on one after another from the south. Which pair a place belongs to:
+export const lampRank=z => z>13 ? 0 : z>-2.5 ? 1 : z>-17.5 ? 2 : 3
+const rankGlsl='(z) (z>13. ? 0 : z>-2.5 ? 1 : z>-17.5 ? 2 : 3)'
 
 // Wall sconces: x, z, outward normal, height. Loose masonry is shaded toward them.
 export const sconceSites = [
@@ -46,7 +51,7 @@ function hardware(root, low, bulbs, faults) {
     metal.post(p.x,p.y-.14,p.z,.039,.29,lead)
     for(let i=0;i<3;i++) metal.post(p.x,p.y-.105+i*.09,p.z,.083,.046,0xa5a999,.057,6)
   }
-  function lamp(x,y,z,r,strength,pavement,phase,avenue=false) {
+  function lamp(id,x,y,z,r,strength,pavement,phase,avenue=false) {
     // Double lip, domed enamel shade, amber diffuser and the cap above it.
     const k=r/.485
     const cap=(h,rad0,rad1,d,c) => metal.post(x,y+h*k,z,r*rad0,d*k,c,r*rad1,sides)
@@ -56,16 +61,20 @@ function hardware(root, low, bulbs, faults) {
     cap(.218,.66,.24,.108,iron)
     cap(.32,.27,.22,.095,brass)
     cap(.411,.166,.166,.147,lead)
-    const active=strength>0
+    // The glass glows with the table's colour for this lamp, bleached as a bright source is.
+    const [own]=lampsFor('storm',[{id,kind:id.startsWith('sconce')?'sconce':'post',at:[x,y-.116*k,z]}])
+    const active=strength>0 && !!own
+    const top=own ? Math.max(...own.color) : 1
+    const hot=white => active ? new THREE.Color(...own.color.map(v=>v/top*(1-white)+white)).getHex() : 0
     const shell=active ? (avenue?avenueGlass:glass):metal
-    shell.post(x,y-.078*k,z,r*.46,.1*k,active?0xffedb6:0x615a50,r*.81,sides)
-    shell.post(x,y-.125*k,z,r*.19,.047*k,active?0xfff5d5:0x786c5d,r*.48,sides)
+    shell.post(x,y-.078*k,z,r*.46,.1*k,active?hot(.5):0x615a50,r*.81,sides)
+    shell.post(x,y-.125*k,z,r*.19,.047*k,active?hot(.8):0x786c5d,r*.48,sides)
     if (!low) for (let i=0;i<6;i++) {
       const a=i*tau/6
       solid(point(x+r*.89*Math.cos(a),y+.135*k,z+r*.89*Math.sin(a)),
         point(x+r*.22*Math.cos(a),y+.36*k,z+r*.22*Math.sin(a)),.011*k,brass)
     }
-    if (active) bulbs.push({ at:point(x,y-.116*k,z), scale:k, strength, pavement, phase, avenue })
+    if (strength>0) bulbs.push({ id, at:point(x,y-.116*k,z), scale:k, strength, pavement, phase, avenue })
   }
   function standard(post,i) {
     const {x,z}=post
@@ -113,11 +122,11 @@ function hardware(root, low, bulbs, faults) {
     ring(h+.348,.087,.625,.058,verdigris)
     ring(h+.95,.111,.125,.087,brass)
     ring(h+1.074,.094,.26,.008,iron)
-    lamp(x+s*u,h,z+aim,.491,damaged ? .54 : 1,.022,2.3*i,true)
+    lamp('post-'+(i+1),x+s*u,h,z+aim,.491,damaged ? .54 : 1,.022,2.3*i,true)
   }
   for (const [i,p] of lamps.entries()) standard(p,i)
 
-  function sconce(x,z,nx,nz,level,scale=1) {
+  function sconce(id,x,z,nx,nz,level,scale=1) {
     const dx=nx*.89*scale, dz=nz*.89*scale
     const h=level+.46*scale
     metal.box(x+nx*.11,h-.155,z+nz*.11,nx?.283:.248,.695,nx?.248:.283,iron)
@@ -127,9 +136,9 @@ function hardware(root, low, bulbs, faults) {
       const a=1.9+t*tau*1.23,r=.193*(1-.8*t)
       return point(x+dx*(.43+r*Math.sin(a)),h-.161-r*Math.cos(a),z+dz*(.43+r*Math.sin(a)))
     },11,.017,brass)
-    lamp(x+dx,level,z+dz,.369*scale,.73,.099,1.19*x+.59*z,Math.abs(x+dx)<8.5 && z+dz>-26 && z+dz<23)
+    lamp(id,x+dx,level,z+dz,.369*scale,.73,.099,1.19*x+.59*z,Math.abs(x+dx)<8.5 && z+dz>-26 && z+dz<23)
   }
-  for(const args of sconceSites) sconce(args[0],args[1],args[2],args[3],args[4])
+  for(const [i,args] of sconceSites.entries()) sconce('sconce-'+(i+1),args[0],args[1],args[2],args[3],args[4])
 
   // Bent upper extensions reuse the collision bases of the lamp standards.
   // The torn span leans over the stalled tram, leaving both crosswalks open.
@@ -179,7 +188,7 @@ function hardware(root, low, bulbs, faults) {
       solid(hinge,hanging,.032,oxide)
       solid(hinge,point(-1.68,4.91,2.96),.032,lead)
       cable(hanging,point(-1.36,4.26,3.08),.33,.023)
-      lamp(hanging.x,4.14,hanging.z,.36,.53,.022,9.32,true)
+      lamp('hanging-1',hanging.x,4.14,hanging.z,.36,.53,.022,9.32,true)
       const near=point(1.91,4.79,2.4), far=point(2.053,4.605,2.503)
       cable(right,near,.43,.031)
       cable(far,point(2.93,3.44,1.03),.29,.026)
@@ -237,13 +246,29 @@ function hardware(root, low, bulbs, faults) {
     globes.material=new THREE.MeshBasicMaterial({ vertexColors:true, color:new THREE.Color(1.6,1.6,1.6), side:THREE.DoubleSide })
     return globes
   })
-  return /** @type {THREE.MeshBasicMaterial} */ (avenueGlobes.material)
+  return /** @type {THREE.MeshBasicMaterial[]} */ (root.children.filter(o => o.name.startsWith('Blackwater / opaline glass'))
+    .map(o => /** @type {any} */ (o).material))
+}
+
+// Lamp glass and its halo follow the levels of the lamps: one level and tint for the steady ones, one
+// per pair along the avenue. Uniforms only.
+function glowing(material, level, ranks, tint, avenue) {
+  material.onBeforeCompile=shader => {
+    Object.assign(shader.uniforms,{ lampRanks:ranks, lampTint:tint, lampSteady:level })
+    shader.vertexShader='varying float lampZ;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nlampZ=(modelMatrix*vec4(transformed,1.)).z;')
+    shader.fragmentShader=`uniform vec4 lampRanks; uniform vec3 lampTint; uniform float lampSteady; varying float lampZ;\n#define LAMP_RANK${rankGlsl}\n`
+      +shader.fragmentShader.replace('#include <opaque_fragment>',
+        (avenue ? 'outgoingLight*=lampTint*max(lampRanks[LAMP_RANK(lampZ)],.016);' : 'outgoingLight*=max(lampSteady,.016);')
+        +'\n#include <opaque_fragment>')
+  }
+  material.customProgramCacheKey=() => 'lamp-glass'+avenue
 }
 
 // The halo, mist column, narrow optical streak and contact pool share one
 // instanced draw. A pool is front-facing upwards so the reflection camera
 // beneath the wet road sees the fixture itself, never a floating light disc.
-function atmosphere(root, bulbs) {
+function atmosphere(root, bulbs, level, ranks, shade, avenue) {
   const at=[], config=[], tint=[]
   for (const b of bulbs) {
     const {x,y,z}=b.at
@@ -266,9 +291,11 @@ function atmosphere(root, bulbs) {
   ])) geometry.setAttribute(key,new THREE.InstancedBufferAttribute(new Float32Array(values),n))
   geometry.instanceCount=at.length/3
   const material=new THREE.ShaderMaterial({
-    uniforms:{ seconds:{value:0} }, transparent:true, depthWrite:false, depthTest:true,
+    uniforms:{ seconds:{value:0}, lampRanks:ranks, lampTint:shade, lampSteady:level }, transparent:true, depthWrite:false, depthTest:true,
     blending:THREE.AdditiveBlending, toneMapped:false,
     vertexShader:`
+      uniform vec4 lampRanks; uniform float lampSteady;
+      #define LAMP_RANK${rankGlsl}
       attribute vec3 anchor;
       attribute vec4 config, tint;
       varying vec2 local;
@@ -295,12 +322,13 @@ function atmosphere(root, bulbs) {
           vec3 v=anchor+vec3(position.x*config.y,0.,-position.y*config.z);
           p=viewMatrix*vec4(v,1.);
         }
-        colour=vec4(tint.xyz,config.w*fade);
+        colour=vec4(tint.xyz,config.w*fade*${avenue ? 'lampRanks[LAMP_RANK(anchor.z)]' : 'lampSteady'});
         gl_Position=projectionMatrix*p;
       }
     `,
     fragmentShader:`
       uniform float seconds;
+      uniform vec3 lampTint;
       varying vec2 local;
       varying vec4 colour;
       varying float kind, offset;
@@ -325,7 +353,7 @@ function atmosphere(root, bulbs) {
         if(abs(offset-9.32)<.01)modulate*=.4+.6*smoothstep(-.68,.22,sin(seconds*4.94)+.5*sin(seconds*28.3));
         float a=min(.985,glow*colour.a*modulate);
         if(a<.002)discard;
-        gl_FragColor=vec4(colour.rgb,a);
+        gl_FragColor=vec4(colour.rgb${avenue ? '*lampTint' : ''},a);
         #include <colorspace_fragment>
       }
     `
@@ -403,19 +431,24 @@ export function buildLamps(scene,quality='medium') {
   scene.add(group)
   const low=quality==='low'
   const bulbs=[], faults=[]
-  const avenueGlass=hardware(group,low,bulbs,faults)
-  const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue)))
+  const level={value:1}, ranks={value:new THREE.Vector4(1,1,1,1)}, tint={value:new THREE.Vector3(1,1,1)}
+  const [steadyGlass,avenueGlass]=hardware(group,low,bulbs,faults)
+  glowing(steadyGlass,level,ranks,tint,false)
+  glowing(avenueGlass,level,ranks,tint,true)
+  const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue),level,ranks,tint,avenue))
   const animate=faults.map(ends=>faultArc(group,ends,low))
-  let shown=true
   // The light the lamps give is in the lamp grid (storm-scene.js); this only draws them.
   function updateLamps(time) {
     for(const halo of halos) halo.material.uniforms.seconds.value=time
     for(const run of animate) run(time)
-    if(shown!==avenueOn) {
-      shown=avenueOn
-      halos[1].visible=shown
-      avenueGlass.color.setScalar(shown?1.6:.025)
-    }
+  }
+  // How brightly the glass burns: `steady` for the lamps that never switch, `pairs` for the avenue's
+  // four from the south, `colour` a tint on the avenue ([1,1,1] is their own).
+  updateLamps.glow=(steady,pairs,colour) => {
+    level.value=steady
+    ranks.value.fromArray(pairs)
+    tint.value.fromArray(colour)
+    halos[1].visible=ranks.value.lengthSq()>0
   }
   updateLamps.bulbs=bulbs
   return updateLamps

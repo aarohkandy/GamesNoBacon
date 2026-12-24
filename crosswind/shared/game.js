@@ -3,6 +3,7 @@ import { botInput } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
+import { QUICK_LANDMARKS } from './landmarks.js'
 import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
@@ -324,11 +325,13 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   foeTeam = null, foeLevel = level,
   // Campaign nights. Every one is off unless the night asks for it.
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
-  fund = 0, surrender = false, short = false, lean = false, broadcast = null } = {}) {
+  fund = 0, surrender = false, short = false, lean = false, broadcast = null,
+  // Scenery only: what stands in the street. A night names its own.
+  landmarks = QUICK_LANDMARKS[map] ?? [] } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, lean, broadcast,
+    lastTram, escort, lamps, site, horn, fund, surrender, short, lean, broadcast, landmarks: [...landmarks],
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,

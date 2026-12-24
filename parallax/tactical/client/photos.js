@@ -80,6 +80,7 @@ export function createPhotos(storage = globalThis.localStorage) {
 export const CREDITS = `Textures and models: Poly Haven (CC0). Textures include hessian by colormass and Rico Cilliers, shutter by Amal Kumar.
 Props by Jorge Camacho, James Ray Cock, Jurita Burger, Hank Kaamura, MP, Amal Kumar, Kirill Sannikov, Maximilian Schuster, Kuutti Siitonen.
 Movement: The 100STYLE Dataset, Ian Mason (CC BY 4.0), cut and retargeted.
+People: Microsoft Rocketbox avatar library and animations, copyright Microsoft Corporation (MIT). Some motion from mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Basis Universal transcoder, Binomial LLC (Apache 2.0), changed for this project.
 Ambience and footsteps: USC Cinema / Sunset Editorial effects library (CC0, archive.org). Gutter by aldor (Wikimedia Commons, public domain).
 Rain: Duane Null, Piotrek Zyla, maciej janasik (radio aporee, Public Domain Mark).
 Music: original score on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples.
@@ -146,7 +147,10 @@ async function showSheet(photos) {
   const credits = document.createElement('p')
   credits.textContent = CREDITS
   credits.style.cssText = 'margin:0;white-space:pre-line;text-align:center;max-width:1100px;font:400 .8rem/1.45 Barlow,sans-serif;color:#9a9487'
-  panel.append(sheet, row, credits)
+  // A night with no picture kept (a full or blocked storage) ends on the credits, not on an empty frame.
+  if (photos.length) panel.append(sheet)
+  else row.firstElementChild?.remove()
+  panel.append(row, credits)
   document.body.append(panel)
   close.focus({ preventScroll: true })
 }

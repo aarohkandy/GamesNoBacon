@@ -9,6 +9,7 @@ import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
 import { sideName } from './ui.js'
+import { buildNights } from './nights.js'
 import { createLightRig } from './light-rig.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
@@ -95,7 +96,6 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const squad = new THREE.Group()
   scene.add(squad)
   const shoves = new Map(), blow = { t: 1, from: 0, size: 0 }
-  lights.still([squad, scene.getObjectByName('Blackwater tram')])
   // Layer 2 holds what only the puddle mirror draws: the players' stand-ins.
   scene.onBeforeRender = (_, __, view) => { if (view.name === 'Blackwater reflected view') view.layers.enable(2) }
   // Layer 3 holds the players' shadow meshes: the camera takes it up for the shadow
@@ -112,8 +112,11 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const memory = buildMemory(scene, district?.streetHeight)
   const lamps = storm ? await import('./lamps.js') : null
   const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
+  const nights = buildNights(scene, mapId, quality)   // before warm(): every night is compiled at load
   const caps = createCapSpin(squad)
   lights.street(effects.wire)
+  // Whatever comes and goes in a match is a mover from the start, or its first showing redraws the city.
+  lights.still([squad, scene.getObjectByName('Blackwater tram'), effects.wire, scene.getObjectByName('Memory / caps')])
   let capRound, tap = null
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
@@ -167,7 +170,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     for (let i = 0; i < 10; i++) {
       const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
       squad.add(avatar.group)
-      for (const gun in GEAR) avatar.update({ id: i + 1, gun, alive: true }, .016)
+      // The map is part of the state: without it the first man seen in rain makes the wet finish.
+      for (const gun in GEAR) avatar.update({ id: i + 1, gun, alive: true, mapId }, .016)
       // After the update: the body and its guns only exist from the first one.
       lights.person(avatar.group)
       // Ten bodies in one go would hold the page for a second.
@@ -178,6 +182,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     caps.spin({ x: 0, y: 0, z: 0, tx: 0, ty: 2, tz: 1 })
     camera.updateMatrixWorld()
     district?.update(0, camera)
+    // Far bodies and far guns sit on the mirror's and shadow's layers: draw them here too, or their
+    // first drawing is the first distant man of the match.
+    camera.layers.enable(2)
     const was = [], empty = [], casters = []
     for (const root of [scene, overlay]) root.traverse((/** @type {any} */ o) => {
       // Lights keep their state: their number is compiled into every material.
@@ -251,6 +258,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     }
     for (const o of empty) o.count = 0
     caps.clear()
+    // Once more as a match shows it, so the kept shadow picture settles behind the loading screen.
+    camera.layers.disable(2)
+    frame()
   }
   await warm()
   progress(1, 'ready')
@@ -338,8 +348,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
       if (storm) {
-        camera.position.set(1.72 + drift * .7, 1.83 + .11 * Math.sin(state.time * .14), 21.4 + drift * .83)
-        camera.lookAt(-4.1 + drift * .4, 3.08, 12)
+        // Up the avenue to the station clock, where each night's landmark stands (PLACES.md, Title).
+        camera.position.set(1.6 + drift * .25, 1.7 + .05 * Math.sin(state.time * .14), 24 + drift * .3)
+        camera.lookAt(drift * .2, 11, -38)
       } else if (alpine) {
         camera.position.set(4 + drift * 2.4, 11.5 + Math.sin(state.time * .17) * .42, 24 - drift * 1.8)
         camera.lookAt(-27, 7, -16)
@@ -362,6 +373,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     const dark = changes(game, state.time, camera)
     lamps?.setAvenueLamps(!dark)
     const flash = district?.update(state.time, camera, game?.tram) ?? 0
+    nights(state.time, game)
     const mirrored = district?.reflect()
     if (game) lights.shadows(state.time, currentQuality, mirrored)
     if (district) district.draw(state.time)

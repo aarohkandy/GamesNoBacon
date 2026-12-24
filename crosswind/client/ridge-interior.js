@@ -21,7 +21,9 @@ function pendant(world, f, lamp, ceiling, low) {
     f.quad('glow', 0xd9b27c, neck[i], rim[i], rim[j], neck[j])
   }
   world.solid(x, y + .24, z, .13, .11, .13, iron, 'metal')
-  world.solid(x, y - .015, z, .12, .13, .12, cream, 'glow')
+  world.solid(x, y - .015, z, .1, .11, .1, cream, 'glow')
+  // The bulb's holder, down from the socket inside the shade.
+  world.solid(x, y + .12, z, .045, .17, .045, iron, 'metal')
   const top = ceiling - .02
   world.solid(x, (y + .28 + top) / 2, z, .028, top - y - .28, .028, iron, 'metal')
   world.solid(x, top - .025, z, .17, .05, .17, iron, 'metal')

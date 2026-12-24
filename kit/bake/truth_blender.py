@@ -223,6 +223,8 @@ for o in S['objects']:
     scene.collection.objects.link(ob)
     tris += len(me.polygons)
 log(f'{len(scene.collection.objects)} objects, {tris} triangles')
+if tris < 1000:
+    sys.exit(f"Error: only {tris} triangles came out of the game, so the wrong scene was exported; skipped: {S['skipped']}")
 
 # ---- lamps: only what the scene has; hemisphere and ambient fill are never made ----
 drop, removed, lit = opt('--drop'), [], []
@@ -362,6 +364,9 @@ save(frame, 'truth.jpg')
 half = lambda a: a[:1080, :1920].reshape(540, 2, 960, 2, 3).mean((1, 3))
 save(np.concatenate([half(game), np.ones((540, 6, 3)), half(frame)], 1), 'compare.jpg')
 
+if truth.max() < .02:
+    os.remove(os.path.join(out, 'truth.jpg')); os.remove(os.path.join(out, 'compare.jpg'))
+    sys.exit('Error: the truth picture came out black: no light reached the camera or the render failed')
 def stats(a):
     y = a @ np.array((.2126, .7152, .0722))
     return {k: int(round(float(np.percentile(y, q)) * 255)) for k, q in (('p05', 5), ('median', 50), ('p95', 95))}

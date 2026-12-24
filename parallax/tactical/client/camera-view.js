@@ -1,7 +1,7 @@
 // The camera check you see, and the small mirror in play. camera-check.js has the rules; this draws them:
-// your own picture, mirrored, with light where the game sees your hands, one title, one line, one bar.
+// your own picture, mirrored, a ring and a word on each hand the game sees, one title, one line, one bar.
 // Nothing here records, saves or sends a picture.
-import { createCheck } from './camera-check.js'
+import { createCheck, createFresh } from './camera-check.js'
 import { createAdvice } from './hand-help.js'
 
 const PALE = '255,232,200', GOLD = '255,212,150', AMBER = '255,192,116', NIGHT = '4,6,11'
@@ -36,20 +36,6 @@ function handShape(pen, x, y, size, thumb) {
   pen.lineTo(-30, 14)
   pen.bezierCurveTo(-28, 30, -18, 36, -17, 50)
   pen.closePath()
-  pen.restore()
-}
-
-/** A hand made of soft light only: the shape is drawn far off the picture and just its blurred shadow lands. */
-function softHand(pen, x, y, size, thumb, sharp, blur, colour) {
-  const away = 4000
-  pen.save()
-  pen.globalCompositeOperation = 'screen' // it lights what is behind it and never hides the real hand
-  pen.shadowColor = colour
-  pen.shadowBlur = blur * sharp // shadows are measured in the canvas's own pixels
-  pen.shadowOffsetX = away * sharp
-  handShape(pen, x - away, y, size, thumb)
-  pen.fillStyle = '#000'
-  pen.fill()
   pen.restore()
 }
 
@@ -174,29 +160,38 @@ const STYLE = `
 #calibrate.cam .rain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #calibrate.cam .view{position:relative;flex:1;min-height:0;width:100%;display:grid;place-items:center}
 #calibrate.cam .picture{display:block}
-#calibrate.cam .words{position:relative;display:grid;line-height:1.2;justify-items:center;gap:clamp(6px,1.1vh,12px);min-height:clamp(96px,14vh,128px);align-content:start}
-#calibrate.cam h2{margin:0 0 8px;font:500 clamp(28px,3.3vw,48px)/1.08 Space,system-ui,sans-serif;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 2px 24px #000}
+#calibrate.cam .under{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 22px}
+#calibrate.cam .hand{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;border:1px dashed #a9b8d066;color:#aeb8c8;font-size:15px}
+#calibrate.cam .hand i{width:10px;height:10px;border-radius:50%;border:1px solid currentColor}
+#calibrate.cam .hand.seen{border-style:solid;color:#e4ecfa;border-color:#c9d8f599}
+#calibrate.cam .hand.seen i{background:currentColor}
+#calibrate.cam .hand.good{color:rgb(${AMBER});border-color:rgb(${AMBER})}
+#calibrate.cam .private{color:#e4e0d6;font-size:15px}
+#calibrate.cam .words{position:relative;display:grid;line-height:1.2;justify-items:center;gap:clamp(5px,.9vh,10px);min-height:clamp(128px,19vh,166px);align-content:start}
+#calibrate.cam h2{margin:0;font:500 clamp(28px,3.3vw,48px)/1.08 Space,system-ui,sans-serif;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 2px 24px #000}
 #calibrate.cam p{margin:0;color:#c3c9d1;font-size:clamp(16px,1.35vw,20px);line-height:1.4;max-width:36em;text-wrap:balance}
-#calibrate.cam .bar{width:min(300px,60vw);height:3px;margin-top:4px;background:#f4efe31c;border-radius:2px;overflow:hidden;transition:opacity .3s}
+#calibrate.cam .fill{display:grid;justify-items:center;gap:5px;color:rgb(${AMBER});font-size:14px;transition:opacity .2s}
+#calibrate.cam .bar{width:min(340px,70vw);height:9px;background:#f4efe324;border-radius:5px;overflow:hidden}
 #calibrate.cam .bar b{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER});box-shadow:0 0 10px rgb(${AMBER})}
-#calibrate.cam .foot{position:relative;width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;min-height:42px}
-#calibrate.cam .private{justify-self:start;text-align:left;color:#8b93a0;font-size:13px}
-#calibrate.cam .ways{display:flex;gap:12px;justify-content:center}
-#calibrate.cam button{font:500 15px/1 Space,system-ui,sans-serif;color:#f4efe3;background:#f4efe30f;border:0;border-radius:3px;padding:13px 22px;cursor:pointer}
+#calibrate.cam .note{color:#aab2bf;font-size:14px}
+#calibrate.cam .foot{position:relative;width:100%;display:grid;justify-items:center;gap:7px}
+#calibrate.cam .ways{display:flex;gap:18px;justify-content:center;align-items:center;min-height:42px}
+#calibrate.cam .cost{color:#98a1ae;font-size:13px;min-height:1.3em}
+#calibrate.cam button{font:500 15px/1 Space,system-ui,sans-serif;color:#f4efe3;background:#f4efe314;border:0;border-radius:3px;padding:13px 22px;cursor:pointer}
 #calibrate.cam button:hover{background:#f4efe326}
 #calibrate.cam button:focus-visible{outline:2px solid rgb(${AMBER});outline-offset:2px}
-#calibrate.cam .mouse{grid-column:3;justify-self:end;background:none;color:#a9b0bc;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#a9b0bc55;padding:13px 6px}
+#calibrate.cam .mouse{background:none;color:#a9b0bc;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#a9b0bc55;padding:13px 6px}
 #calibrate.cam .mouse:hover{color:#f4efe3;background:none}
 #calibrate .sr,#cam-mirror .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:760px){#calibrate.cam .foot{grid-template-columns:1fr;justify-items:center;gap:6px}#calibrate.cam .mouse,#calibrate.cam .private{grid-column:1;justify-self:center;text-align:center}#calibrate.cam .private{order:3}}
 @media (prefers-reduced-motion:reduce){#calibrate.cam,#calibrate.cam .bar,#cam-mirror,#cam-mirror *{transition:none}}
 #cam-mirror{position:fixed;left:clamp(14px,2vw,40px);bottom:clamp(16px,3vh,40px);z-index:55;display:grid;justify-items:start;gap:8px;pointer-events:none;font-family:Space,system-ui,sans-serif;color:#f4efe3}
-#cam-mirror canvas{display:block;opacity:.86;transition:opacity .3s}
-#cam-mirror.off canvas{display:none}
+#cam-mirror canvas{display:block;opacity:.9;transition:opacity .3s}
+#cam-mirror.off canvas,#cam-mirror.off .why{display:none}
 #cam-mirror.lost canvas{opacity:1}
-#cam-mirror .why{display:grid;gap:7px;max-width:270px;padding:9px 13px 10px;border-radius:3px;background:rgba(${NIGHT},.86);font-size:14px;line-height:1.35;opacity:0;transition:opacity .3s}
+#cam-mirror .why{display:grid;gap:7px;max-width:270px;padding:9px 13px 10px;border-radius:3px;background:rgba(${NIGHT},.88);font-size:15px;line-height:1.35;opacity:0;transition:opacity .3s}
+#cam-mirror.lost .why{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);width:max-content;max-width:min(88vw,620px);padding:16px 28px;text-align:center;font-size:clamp(20px,2vw,28px);border:1px solid rgb(${AMBER})}
 #cam-mirror .why.on{opacity:1}
-#cam-mirror .why i{height:3px;background:#f4efe322;border-radius:2px;overflow:hidden}
+#cam-mirror .why i{height:6px;background:#f4efe322;border-radius:2px;overflow:hidden}
 #cam-mirror .why b{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER})}
 @media (max-height:520px){#cam-mirror{bottom:8px}}
 `
@@ -232,7 +227,12 @@ function rain(canvas) {
   }
 }
 
-const ACTIONS = { retry: 'Try again', defaults: 'Carry on anyway', skip: 'Skip' }
+// 'skip' and 'defaults' do the same thing, so they are one button with one name
+const ACTIONS = { retry: 'Try again', defaults: 'Play without setup', skip: 'Play without setup' }
+const HAND_WORDS = { unseen: 'not seen yet', open: 'open', closed: 'fist', half: 'half closed', far: 'seen, too far', near: 'seen, too close', side: 'seen, at the edge', top: 'seen, too high', low: 'seen, too low' }
+const FILLING = { find: 'Holding still', fists: 'Holding your fists' }
+/** @returns {'mac' | 'windows' | 'system'} */
+const platform = () => /Mac/.test(globalThis.navigator?.platform ?? '') ? 'mac' : /Win/.test(globalThis.navigator?.platform ?? '') ? 'windows' : 'system'
 
 /**
  * The full screen check. `source` is the camera source from fist.ts: video, detector, listen, stats.
@@ -252,12 +252,16 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   box.setAttribute('aria-describedby', 'cam-line')
   box.innerHTML = `<canvas class="rain" aria-hidden="true"></canvas>
     <div class="view"><canvas class="picture" role="img" aria-label="Your camera picture, mirrored"></canvas></div>
+    <div class="under"><span class="hand" data-side="left"><i></i><span></span></span><span class="private">The picture stays on this device.</span><span class="hand" data-side="right"><i></i><span></span></span></div>
     <div class="words"><div aria-live="polite" aria-atomic="true"><h2 id="cam-title"></h2><p id="cam-line"></p></div>
-      <div class="bar" role="progressbar" aria-labelledby="cam-title" aria-valuemin="0" aria-valuemax="100"><b></b></div></div>
+      <div class="fill"><span></span><div class="bar" role="progressbar" aria-labelledby="cam-title" aria-valuemin="0" aria-valuemax="100"><b></b></div></div>
+      <span class="note"></span></div>
     <span class="sr" role="status"></span>
-    <div class="foot"><span class="private">The picture stays on this device.</span><div class="ways"></div><button type="button" class="mouse">Use the mouse instead</button></div>`
+    <div class="foot"><div class="ways"><span class="choices"></span><button type="button" class="mouse">Use the mouse instead</button></div><span class="cost"></span></div>`
   const q = selector => /** @type {HTMLElement} */ (box.querySelector(selector))
-  const own = q('.private'), title = q('h2'), line = q('p'), bar = q('.bar'), fill = q('.bar b'), seenText = q('.sr'), ways = q('.ways')
+  const title = q('h2'), line = q('p'), bar = q('.bar'), fill = q('.bar b'), seenText = q('.sr'), ways = q('.choices')
+  const gauge = q('.fill'), filling = q('.fill span'), note = q('.note'), cost = q('.cost')
+  const chips = ['left', 'right'].map(side => { const chip = q(`[data-side="${side}"]`); return { side, chip, text: /** @type {HTMLElement} */ (chip.querySelector('span')) } })
   const view = q('.view'), canvas = /** @type {HTMLCanvasElement} */ (q('.picture')), pen = canvas.getContext('2d')
   const weather = rain(/** @type {HTMLCanvasElement} */ (q('.rain')))
 
@@ -272,6 +276,12 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   const video = source.video
   detector.profile = profile // a newcomer's hands are learned afresh
   const meter = lightMeter(video, 300)
+  const fresh = createFresh()
+  /** @type {'site' | 'mac' | 'windows' | 'system'} */
+  let blocked = 'site'
+  const whoBlocks = () => globalThis.navigator?.permissions?.query({ name: /** @type {PermissionName} */ ('camera') })
+    .then(p => { blocked = p.state === 'granted' ? platform() : 'site' }, () => {})
+  whoBlocks()
   let burst = false, turnedUntil = 0, defaults = false
   const flashes = []
   const last = { left: { x: .28, y: .55 }, right: { x: .72, y: .55 } }
@@ -286,7 +296,6 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 
   return new Promise(resolve => {
     let timer = 0, shown = '', actions = '', readyAt = 0, moved = 0, movedAt = performance.now(), then = performance.now()
-    const zone = { left: { warm: 0, on: 0 }, right: { warm: 0, on: 0 } }
     const gathered = { left: 0, right: 0 }
 
     function finish(choice, learned) {
@@ -309,6 +318,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       if (name === 'retry') {
         movedAt = performance.now()
         source.restart?.()
+        whoBlocks()
         detector.profile = profile
         check.retry()
       } else {
@@ -331,30 +341,33 @@ export function showCheck(source, { profile = null, root = document.body } = {})
     q('.mouse').addEventListener('click', () => finish('mouse'))
 
     function input(now) {
-      if (video.currentTime !== moved || document.hidden) { moved = video.currentTime; movedAt = now }
       let stream = source.status?.stream ?? (video.videoWidth ? 'on' : 'asking')
+      // the clock for a frozen picture starts when there is a picture to freeze
+      if (stream !== 'on' || video.currentTime !== moved || document.hidden) { moved = video.currentTime; movedAt = now }
       if (stream === 'on' && video.videoWidth && now - movedAt > 2500) stream = 'frozen'
       const light = detector.state(now)
+      const fps = source.stats?.fps || 30
       const seen = side => {
-        const s = light[side].present ? detector.seen(side) : null
-        return s ? { o: s.o, size: s.S } : null
+        const s = fresh(side, detector.seen(side), now, fps)
+        return s && light[side].present ? { o: s.o, size: s.S } : null
       }
-      const out = { stream, model: source.status?.model ?? 'ready', luma: meter(now), fps: source.stats?.fps || 30,
+      const out = { stream, model: source.status?.model ?? 'ready', luma: meter(now), fps, blocked, canRetry: !!source.restart,
         light, seen: { left: seen('left'), right: seen('right') }, burst, turned: now < turnedUntil }
       burst = false
       return out
     }
 
+    const put = (el, text) => { if (el.textContent !== text) el.textContent = text }
     function words(v) {
       const next = v.title + '\n' + v.line
       if (next !== shown) {
         shown = next
         title.textContent = v.title
         line.textContent = v.line
-        // said once: not in the corner while the line itself says it
-        own.style.visibility = v.line.includes('stays on this device') ? 'hidden' : ''
       }
-      const asked = v.actions.filter(a => a in ACTIONS).join()
+      // retry is for a camera or tracking that is away; while it works, the check is already watching
+      const offered = v.actions.filter(a => a in ACTIONS && (a !== 'retry' || v.stage === 'trouble' || v.stage === 'waking'))
+      const asked = offered.filter((a, i) => offered.findIndex(b => ACTIONS[b] === ACTIONS[a]) === i).join()
       if (asked !== actions) {
         actions = asked
         const lost = ways.contains(document.activeElement)
@@ -365,17 +378,48 @@ export function showCheck(source, { profile = null, root = document.body } = {})
           b.addEventListener('click', () => act(name))
           return b
         }))
-        // a way out of trouble is offered to the keyboard; Skip never is, so no stray Enter skips the learning
+        // Try again may be offered to the keyboard; skipping never is, so no stray Enter skips the learning
         if (asked.includes('retry') && (lost || document.activeElement === box)) /** @type {HTMLElement} */ (ways.firstElementChild).focus()
         else if (lost) box.focus()
       }
+      put(cost, !/defaults|skip/.test(asked) ? '' : v.actions.includes('defaults') ? 'Still watching. Or play now with untuned hands.' : 'Skips the tuning. Your hands still work.')
       const progress = v.stage === 'ready' ? 1 : clamp(v.progress)
       fill.style.transform = `scaleX(${progress})`
-      bar.style.opacity = ['asking', 'waking', 'trouble'].includes(v.stage) ? '0' : '1'
+      gauge.style.opacity = FILLING[v.stage] && progress > .02 ? '1' : '0'
+      if (FILLING[v.stage]) put(filling, FILLING[v.stage])
       bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)))
+      put(note, v.note)
+      const watching = ['find', 'fists', 'throw'].includes(v.stage)
+      for (const { side, chip, text } of chips) {
+        const state = v.hands[side]
+        chip.style.visibility = watching ? '' : 'hidden'
+        chip.className = 'hand' + (state === 'unseen' ? '' : v.good[side] ? ' seen good' : ' seen')
+        put(text, `${side === 'left' ? 'Left' : 'Right'} hand: ${HAND_WORDS[state]}`)
+      }
       const found = ['left', 'right'].filter(side => v.good[side])
-      const text = found.length === 2 ? 'Both hands found.' : found.length ? `Your ${found[0]} hand is found.` : ''
-      if (seenText.textContent !== text) seenText.textContent = text
+      put(seenText, found.length === 2 ? 'Both hands found.' : found.length ? `Your ${found[0]} hand is found.` : '')
+    }
+
+    /** A ring and a word on a hand the game sees, so "seen" is never a guess. */
+    function ring(w, h, at, state, good) {
+      const x = at.x * w, y = at.y * h, r = Math.max(at.size, .06) * h * 1.25, colour = good ? `rgb(${AMBER})` : '#dbe6fa'
+      pen.save()
+      pen.strokeStyle = colour
+      pen.lineWidth = good ? 3 : 2
+      if (!good) pen.setLineDash([7, 6])
+      pen.beginPath()
+      pen.arc(x, y, r, 0, 7)
+      pen.stroke()
+      const word = HAND_WORDS[state]
+      pen.font = '600 14px Space, system-ui, sans-serif'
+      pen.textAlign = 'center'
+      pen.textBaseline = 'middle'
+      const half = word.length * 3.8 + 9, tx = clamp(x, half + 2, w - half - 2), ty = clamp(y + r + 13, 12, h - 12)
+      pen.fillStyle = `rgba(${NIGHT},.85)`
+      pen.fillRect(tx - half, ty - 11, half * 2, 22)
+      pen.fillStyle = colour
+      pen.fillText(word, tx, ty)
+      pen.restore()
     }
 
     function picture(v, light, now, dt) {
@@ -401,40 +445,19 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       const dim = Math.max(gathered.left, gathered.right)
       if (live && dim > .05) { pen.fillStyle = `rgba(${NIGHT},${dim * .28})`; pen.fillRect(0, 0, w, h) }
 
-      // two places for two hands, at chest height
-      const finding = ['asking', 'waking', 'find', 'trouble'].includes(v.stage)
-      for (const side of ['left', 'right']) {
-        const z = zone[side], ease = still() ? 1 : clamp(dt / 260)
-        z.on += ((finding ? 1 : 0) - z.on) * ease
-        z.warm += ((v.good[side] ? 1 : 0) - z.warm) * ease
-        if (z.on < .02) continue
-        const x = w * (side === 'left' ? .24 : .76), y = h * .6, size = Math.min(h * .4, w * .44), found = z.warm
-        // once a real hand is in the picture its place steps back
-        const strength = z.on * (v.fault !== 'dark' && light[side].present && found < .5 ? .45 : 1)
-        glow(pen, x, y, size * .85, GOLD, found * z.on * .14, 'screen', .55)
-        const colour = found > .5 ? AMBER : '176,200,238'
-        softHand(pen, x, y, size, side === 'left' ? 1 : -1, sharp, size * .09, `rgba(${colour},${(found > .5 ? .34 : .42) * strength})`)
-        pen.save()
-        handShape(pen, x, y, size, side === 'left' ? 1 : -1)
-        pen.lineJoin = 'round'
-        pen.strokeStyle = `rgba(${found > .5 ? PALE : '222,233,250'},${(.3 - found * .2) * strength})`
-        pen.lineWidth = 1.2
-        pen.stroke()
-        pen.restore()
-      }
-
-      // light where the game sees the real hands
+      // light only where a hand is being seen right now
       for (const [i, side] of ['left', 'right'].entries()) {
-        const hand = light[side], here = live && hand.present && hand.at
+        const hand = light[side], here = live && v.hands[side] !== 'unseen' && hand.at
         const want = here ? held(hand) : 0
-        gathered[side] += (want - gathered[side]) * (still() ? 1 : clamp(dt / 120))
+        gathered[side] = here ? gathered[side] + (want - gathered[side]) * (still() ? 1 : clamp(dt / 120)) : 0
         if (!here) continue
         last[side] = { x: hand.at.x, y: hand.at.y }
-        handLight(pen, w, h, hand, gathered[side], now, i * .37)
+        if (v.hands[side] !== 'low') handLight(pen, w, h, hand, gathered[side], now, i * .37)
       }
       while (flashes.length && now - flashes[0].t > 700) flashes.shift()
       for (const f of flashes) flash(pen, w, h, f.x * w, f.y * h, now - f.t)
-      if (live) feather(pen, w, h)
+      if (live) feather(pen, w, h, .05)
+      for (const side of ['left', 'right']) if (live && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].at, v.hands[side], v.good[side])
     }
 
     function frame() {
@@ -459,10 +482,10 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 
 /** The advice rules of hand-help.js, said in a few words. */
 /** @type {[RegExp, string][]} */
-const SHORT = [[/dark/, 'Put a lamp in front of you.'], [/slow/, 'Close other apps, or use the mouse.'], [/cannot see/, 'Lift your hands to your chest.'],
+const SHORT = [[/dark/, 'Put a lamp in front of you.'], [/slow/, 'Camera is slow. The mouse works too.'], [/cannot see/, 'Hold your hands up to the camera.'],
   [/palm/, 'Turn your palm to the camera.'], [/inside/, 'Bring your hand back into the picture.'], [/closer/, 'Come a little closer.'], [/back/, 'Move your hand back a little.']]
 
-/** A small mark for one hand: hollow when unseen, pale when ready, a warm fist when closed, rays when thrown. */
+/** A small mark for one hand: dashed with a question mark when unseen, pale when seen, a warm fist when closed, rays when thrown. */
 function mark(pen, x, y, size, thumb, state) {
   if (state === 'closed') {
     glow(pen, x, y, size * .62, AMBER, .75)
@@ -488,7 +511,7 @@ function mark(pen, x, y, size, thumb, state) {
   }
   pen.save()
   handShape(pen, x, y, size, thumb)
-  if (state === 'ready') {
+  if (state === 'seen') {
     pen.shadowColor = `rgb(${AMBER})`
     pen.shadowBlur = 8
     pen.fillStyle = `rgb(${PALE})`
@@ -497,9 +520,16 @@ function mark(pen, x, y, size, thumb, state) {
     pen.fillStyle = `rgba(${NIGHT},.75)`
     pen.fill()
     pen.lineJoin = 'round'
-    pen.strokeStyle = 'rgba(190,204,228,.6)'
-    pen.lineWidth = 1.2
+    pen.strokeStyle = 'rgba(190,204,228,.8)'
+    pen.lineWidth = 1.4
+    pen.setLineDash([3, 3])
     pen.stroke()
+    pen.setLineDash([])
+    pen.fillStyle = `rgb(${PALE})`
+    pen.font = `600 ${Math.round(size * .55)}px Space, system-ui, sans-serif`
+    pen.textAlign = 'center'
+    pen.textBaseline = 'middle'
+    pen.fillText('?', x, y + size * .1)
   }
   pen.restore()
 }
@@ -520,6 +550,7 @@ export function createMirror(source, root = document.body) {
   const video = source.video
   const advise = createAdvice()
   const meter = lightMeter(video, 900)
+  const fresh = createFresh()
   let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = ''
   const thrown = { left: null, right: null }
   const stop = source.listen?.(events => {
@@ -541,15 +572,16 @@ export function createMirror(source, root = document.body) {
       const dt = Math.min(200, t - drawn)
       drawn = t
       const present = light.left.present || light.right.present
-      let line = advise({ luma: meter(t), fps: fps || 30, light, turned: t < turnedUntil }, t)
+      let line = advise({ luma: meter(t), fps: fps || 30, light, turned: !present && t < turnedUntil }, t)
       line = line && (SHORT.find(([match]) => match.test(line))?.[1] ?? line)
       // gone for a moment, not a blink between two frames
       if (!present && light.lostMs > 900) { lost = true; back = 0 } else if (lost && present) {
         back += dt
         if (back >= 700) { lost = false; back = 0; reason = '' }
       }
-      if (line) reason = line
-      const words = lost ? reason || 'Show me your hands.' : line
+      // a reason already put right is not why the hands go next time
+      if (line || present) reason = line
+      const words = lost ? reason || 'Hold your hands up to the camera.' : line
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''
@@ -564,7 +596,7 @@ export function createMirror(source, root = document.body) {
       const tall = Math.round(innerHeight * .27)
       if (h > tall) { h = tall; w = Math.round(h * shape) }
       const sharp = Math.min(devicePixelRatio || 1, 1.5)
-      const size = clamp(w * .15, 26, 38), strip = Math.round(size * 1.25)
+      const size = clamp(w * .17, 30, 42), strip = Math.round(size * 1.2) + 20
       if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round((h + strip) * sharp)) {
         canvas.width = Math.round(w * sharp)
         canvas.height = Math.round((h + strip) * sharp)
@@ -583,11 +615,14 @@ export function createMirror(source, root = document.body) {
       pen.fillStyle = 'rgba(46,72,128,.18)'
       pen.fillRect(0, 0, w, h)
       const states = {}
-      for (const [i, side] of ['left', 'right'].entries()) {
+      for (const [i, side] of /** @type {const} */ (['left', 'right']).entries()) {
         const hand = light[side], flung = thrown[side] && t - thrown[side].t < 500
-        const warm = hand.present ? held(hand) : 0
-        states[side] = flung ? 'thrown' : !hand.present ? 'unseen' : warm > .5 ? 'closed' : 'ready'
-        if (hand.present && hand.at) {
+        const reading = source.detector?.seen(side)
+        // a source with no readings to check is taken at its word
+        const here = hand.present && (!source.detector || !!fresh(side, reading, t, fps))
+        const warm = here ? held(hand) : 0
+        states[side] = flung ? 'thrown' : !here ? 'unseen' : warm > .5 ? 'closed' : 'seen'
+        if (here && hand.at) {
           thrown[side] && Object.assign(thrown[side], { x: hand.at.x, y: hand.at.y })
           handLight(pen, w, h, hand, warm, t, i * .37)
         }
@@ -595,10 +630,18 @@ export function createMirror(source, root = document.body) {
       }
       pen.restore()
       feather(pen, w, h)
-      // one mark per hand under its side of the picture, readable at a glance
-      mark(pen, w / 2 - size * .8, h + strip / 2, size, 1, states.left)
-      mark(pen, w / 2 + size * .8, h + strip / 2, size, -1, states.right)
-      canvas.setAttribute('aria-label', `Your camera. Left hand ${states.left}, right hand ${states.right}.`)
+      // one mark and one word per hand under its side of the picture
+      pen.fillStyle = `rgba(${NIGHT},.82)`
+      pen.fillRect(0, h, w, strip)
+      for (const [side, x, thumb] of /** @type {const} */ ([['left', w * .27, 1], ['right', w * .73, -1]])) {
+        mark(pen, x, h + size * .62, size, thumb, states[side])
+        pen.font = '600 12px Space, system-ui, sans-serif'
+        pen.textAlign = 'center'
+        pen.textBaseline = 'alphabetic'
+        pen.fillStyle = states[side] === 'unseen' ? '#aab8d2' : `rgb(${PALE})`
+        pen.fillText({ unseen: 'not seen', seen: 'seen', closed: 'fist', thrown: 'thrown' }[states[side]], x, h + strip - 6)
+      }
+      canvas.setAttribute('aria-label', `Your camera. Left hand ${states.left === 'unseen' ? 'not seen' : states.left}, right hand ${states.right === 'unseen' ? 'not seen' : states.right}.`)
     },
     toggle,
     dispose() {

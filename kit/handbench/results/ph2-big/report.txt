@@ -1,0 +1,73 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+dirs-bright-light               10/12    2   0     0     54      -   99%    1.1   3.1   0.70   30
+dirs-dim-light                   8/12    4   0     1     50      -   66%    0.8   2.3   0.89   50
+dirs-lamp-dark                   0/12   12   0     0      -      -   98%    1.2   2.9   0.60   40
+dirs-screen-far                 12/12    0   0     0     18      -   99%    0.6   2.0   0.43   35
+face-screen-dark                 0/0     0   0     1      -      -   42%    2.4   3.8   5.64   70
+fast-bright-light                4/4     0   0     0     57      -  100%    1.0   3.0   0.51   40
+fast-screen-light                4/4     0   0     0     24      -   99%    1.0   2.8   0.42   60
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.3   3.3   0.31   30
+loose-window-dark                3/3     0   0     0     29      -  100%    3.7   4.0   0.43   30
+relaxed-bright-light             0/0     0   0     1      -      -   89%    1.9   2.9   0.09   35
+shieldbig-bright-dark            1/2     0   1     0     15    1/1   86%    1.1   1.8   0.08   30
+sideup-screen-light              4/4     0   0     0     43      -   83%    0.4   2.2   0.25   45
+slow-bright-light                3/3     0   0     0     73      -  100%    2.1   2.3   0.71    -
+slow-window-light                3/3     0   0     0     73      -  100%    1.8   2.3   0.55    -
+stillmove-bright-light           0/0     0   0     0      -      -   99%    1.0   2.2   0.04   20
+stillmove-screen-dark            0/0     0   0     0      -      -   94%    1.3   2.8   0.07   20
+talk-bright-light                0/0     0   0     2      -      -   99%    2.6   2.1   0.05   25
+toward-lamp-light                3/3     0   0     0     28      -   99%    1.4   3.8   0.22   70
+
+  clips                  18
+  shots                  74
+  found                  55
+  missed                 18
+  mixup                  1
+  false_shots            5
+  shields                1/1
+  false_shields          0
+  delay_ms_median        45
+  delay_ms_p90           74.2
+  tracker_sees_pct       93.4
+  tracker_err_pct        1.1
+  drawn_present_pct      98.0
+  drawn_ghost_pct        26.3
+  still_err_pct          1.1
+  still_err_p90          2.8
+  move_err_pct           2.3
+  move_err_p90           6.8
+  shake_pct              0.48
+  drawn_lag_ms           30
+  side_swapped_samples   1
+
+worst failures:
+  1. dirs-dim-light: false shot - left lance at 24.33s  (results/ph2-big/worst-1.jpg)
+  2. talk-bright-light: false shot - left lance at 14.73s  (results/ph2-big/worst-2.jpg)
+  3. dirs-lamp-dark: missed shot - burst forward left 100ms  (results/ph2-big/worst-3.jpg)
+
+all failures:
+  dirs-bright-light: missed shot - burst out right 120ms
+  dirs-bright-light: missed shot - burst out left 120ms
+  dirs-dim-light: missed shot - burst out right 120ms
+  dirs-dim-light: missed shot - burst out left 120ms
+  dirs-dim-light: missed shot - burst down left 120ms
+  dirs-dim-light: missed shot - burst upout left 100ms
+  dirs-dim-light: false shot - left lance at 24.33s
+  dirs-lamp-dark: missed shot - burst forward left 100ms
+  dirs-lamp-dark: missed shot - burst forward right 100ms
+  dirs-lamp-dark: missed shot - burst out right 120ms
+  dirs-lamp-dark: missed shot - burst out left 120ms
+  dirs-lamp-dark: missed shot - burst up left 110ms
+  dirs-lamp-dark: missed shot - burst up right 110ms
+  dirs-lamp-dark: missed shot - burst down right 120ms
+  dirs-lamp-dark: missed shot - burst down left 120ms
+  dirs-lamp-dark: missed shot - burst in left 130ms
+  dirs-lamp-dark: missed shot - burst in right 130ms
+  dirs-lamp-dark: missed shot - burst upout right 100ms
+  dirs-lamp-dark: missed shot - burst upout left 100ms
+  face-screen-dark: false shot - both big at 6.27s
+  relaxed-bright-light: false shot - both big at 4.20s
+  shieldbig-bright-dark: wrong hand - big both fists both 160ms: fired left
+  talk-bright-light: false shot - left lance at 14.73s
+  talk-bright-light: false shot - left lance at 23.53s

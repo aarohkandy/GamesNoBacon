@@ -33,6 +33,25 @@ test('Blackwater’s clock clears the HUD and frames the opening street', () => 
   }
 })
 
+test('the clock hands turn about the middle of a face that can be moved', () => {
+  const scene = new THREE.Scene()
+  buildSkyline(scene, 'medium')
+  const face = scene.getObjectByName('Blackwater / clock face')
+  for (const name of ['hour', 'minute']) {
+    const hand = face.getObjectByName('Blackwater / clock ' + name)
+    scene.updateMatrixWorld(true)
+    const at = hand.getWorldPosition(new THREE.Vector3())
+    assert.ok(Math.abs(at.x) < .001 && Math.abs(at.y - 21.11) < .001)
+    // At rotation 0 a hand points at twelve; a quarter turn clockwise is minus pi over two.
+    for (const [turn, x, y] of [[0, 0, 1], [-Math.PI / 2, 1, 0]]) {
+      hand.rotation.z = turn
+      scene.updateMatrixWorld(true)
+      const reach = new THREE.Box3().setFromObject(hand).getCenter(new THREE.Vector3()).sub(at)
+      assert.ok(Math.abs(Math.sign(Math.round(reach.x * 4)) - x) < .001 && Math.abs(Math.sign(Math.round(reach.y * 4)) - y) < .001, name)
+    }
+  }
+})
+
 test('Blackwater skyline uses finite, bounded meshes on all presets', () => {
   for (const [quality,budget] of [['low',41000],['medium',59000],['high',59000]]) {
     const scene = new THREE.Scene()
@@ -44,7 +63,8 @@ test('Blackwater skyline uses finite, bounded meshes on all presets', () => {
       triangles += object.geometry.index.count / 3
       for (const a of Object.values(object.geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
     })
-    assert.ok(calls <= 14, quality)
+    // Three of these are the clock: a face and two hands that the nights move on their own.
+    assert.ok(calls <= 17, quality)
     assert.ok(triangles > 20000 && triangles <= budget, 'Unexpected triangle count: ' + triangles)
   }
 })

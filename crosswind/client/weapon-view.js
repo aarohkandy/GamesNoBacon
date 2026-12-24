@@ -13,13 +13,15 @@ const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d
 
 // hip: carried position. eye: rear sight distance when aiming. kick: metres
 // back, radians up, decay. grip: firing hand [y, z]. trigger: [y, z]. fore: z of the
-// support hand under the stock, or `front` for a second grip [y, z].
+// support hand under the stock, or `front` for a second grip [y, z]. wrap: how the firing hand
+// lies, [fingers x, fingers y, palm y, knuckle x, y, z], searched per gun so the last three
+// fingers close round it; laid along the stock they stuck out in the air beside it.
 const poses = {
-  pulse: { hip: [0.13, -0.135, -0.5], eye: 0.52, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043] },
-  gust: { hip: [0.17, -0.16, -0.57], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], front: [-0.058, -0.152] },
-  vector: { hip: [0.18, -0.17, -0.55], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], fore: -0.2 },
-  prism: { hip: [0.18, -0.17, -0.57], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], fore: -0.23 },
-  coach: { hip: [0.18, -0.17, -0.55], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.058, 0.122], trigger: [-0.042, 0.06], fore: -0.19 },
+  pulse: { hip: [0.13, -0.135, -0.5], eye: 0.52, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043], wrap: [-1.1, -0.25, -0.05, 0.022, 0.012, -0.025] },
+  gust: { hip: [0.17, -0.16, -0.57], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], wrap: [-0.3, 0.12, -0.05, 0.032, 0.012, -0.025], front: [-0.058, -0.152] },
+  vector: { hip: [0.18, -0.17, -0.55], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], wrap: [-0.3, -1.6, 0.35, 0.032, 0.012, -0.025], fore: -0.2 },
+  prism: { hip: [0.18, -0.17, -0.57], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], wrap: [-0.3, -0.6, 0.35, 0.032, 0.012, -0.025], fore: -0.23 },
+  coach: { hip: [0.18, -0.17, -0.55], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.058, 0.122], trigger: [-0.042, 0.06], wrap: [-0.7, -1, 0.35, 0.032, 0.012, -0.025], fore: -0.19 },
 }
 // Where each gun's working parts are, measured on the models.
 const guns = {
@@ -42,8 +44,9 @@ function hold(arms, id, gun) {
   }
   const touch = surface(meshes.filter(m => !(m.material instanceof THREE.MeshBasicMaterial)))
   const [gy, gz] = spec.grip, [ty, tz] = spec.trigger
+  const [fx, fy, py, kx, ky, kz] = spec.wrap
   const right = createPose(arms.sides.R, {
-    knuckle: [0.03, gy + 0.012, gz - 0.042], forward: [-0.3, 0.12, -1], palm: [-1, -0.05, 0.1],
+    knuckle: [kx, gy + ky, gz + kz], forward: [fx, fy, -1], palm: [-1, py, 0.1],
     thumb: THUMB, touch, trigger: [0, ty + 0.002, tz - 0.004], press: 7
   })
   let left
@@ -243,6 +246,9 @@ export function createPeriodView(camera) {
   const gate = createFlashGate()
   let glaring = false, clock = 0
   const glare = new THREE.PointLight(0xffa451, 0, 2.2, 2)
+  // Named, so the sweep that takes stray studio lamps out of the hand scene leaves it: losing it
+  // would change the light count and relink every hand and gun material mid-match.
+  glare.name = 'Muzzle glare'
   group.add(glare)
   // Cold sky from above left and fire bounce from below keep the steel legible.
   const edge = new THREE.PointLight(0xa9c4ff, 0.8, 3, 2)

@@ -14,6 +14,10 @@ test('the server keeps every rule each night of the week sends', () => {
       assert.deepEqual(matchOptions(JSON.parse(JSON.stringify(rules))), rules, MATCHES[i].day)
     }
   }
+  const landmarks = ['searchlight', 'tram-down:burning']
+  assert.deepEqual(matchOptions({ landmarks }), { landmarks })
+  assert.equal(matchOptions({ landmarks: Array(9).fill('a') }), null)
+  assert.equal(matchOptions({ landmarks: ['../x'] }), null)
   assert.equal(matchOptions({ mate: '<img>' }), null)
   assert.equal(matchOptions({ site: 'C' }), null)
   assert.equal(matchOptions({ broadcast: ['x'.repeat(121)] }), null)

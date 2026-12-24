@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import { boxes, fires, rooms } from '../shared/storm.js'
+import { night } from './nights.js'
+
+// The night's rain: 1 is the storm as it always was, 0 a dry night, 1.6 the worst of the week.
+export const rainfall = () => night.row.rain ?? 1
 
 // A fixed height field keeps precipitation on top of roofs, cars and cover.
 // The GPU wraps individual drops around the camera without moving the rain field.
@@ -21,8 +25,9 @@ export function roofField(size = 256) {
   return texture
 }
 
+// What the ears hear as out of the rain: a room, or any spot on a dry night.
 export function sheltered(p) {
-  return rooms.some(b => Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2)
+  return rainfall() === 0 || rooms.some(b => Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2)
 }
 
 const rainVertex = /* glsl */ `
@@ -30,6 +35,7 @@ const rainVertex = /* glsl */ `
   uniform sampler2D elevation;
   uniform float clockTime;
   uniform float flash;
+  uniform float drive;
   uniform vec3 origins[3];
   varying vec3 light;
   varying float alpha;
@@ -40,15 +46,16 @@ const rainVertex = /* glsl */ `
     float speed = 15.6 + seed.w * 5.4;
     vec3 a = seed.xyz;
     a.y = mod(a.y - t * speed, 15.);
-    a.x += t * 2.7 + seed.w * .6 + sin(.79 * t + a.z * .12) * .4;
-    a.z -= t * .9;
+    // The wind drives it harder on the worst night, and the streaks lean with it.
+    a.x += t * 2.7 * drive + seed.w * .6 + sin(.79 * t + a.z * .12) * .4;
+    a.z -= t * .9 * drive;
     a.xz = mod(a.xz - cameraPosition.xz + 21., 42.) + cameraPosition.xz - 21.;
     float floorY = texture2D(elevation, (a.xz + 40.) / 80.).r * 31.875;
     float stretch = (.11 + .24 * seed.w);
     float depth = distance(a, cameraPosition);
     alpha = smoothstep(.45, 1.3, depth) * (1. - smoothstep(12., 21., depth));
     alpha *= smoothstep(floorY, floorY + .08, a.y) * (.14 + .29 * seed.w);
-    vec3 local = a + vec3(-.133, 1., .046) * position.y * stretch;
+    vec3 local = a + vec3(-.133 * drive, 1., .046 * drive) * position.y * stretch;
     vec4 view = viewMatrix * vec4(local, 1.);
     view.x += position.x * (.006 + depth * .0011);
     gl_Position = projectionMatrix * view;
@@ -106,7 +113,7 @@ export function buildWeather(scene, quality) {
   let seed = 94532
   const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const uniforms = {
-    elevation: { value: roofField() }, clockTime: { value: 0 }, flash: { value: 0 },
+    elevation: { value: roofField() }, clockTime: { value: 0 }, flash: { value: 0 }, drive: { value: 1 },
     origins: { value: fires.map(f => new THREE.Vector3(f.x, f.y + 1.3, f.z)) }
   }
   function drops(name, count, vertexShader, fragmentShader) {
@@ -115,6 +122,8 @@ export function buildWeather(scene, quality) {
     geometry.setIndex(source.index)
     geometry.setAttribute('position', source.attributes.position)
     geometry.setAttribute('uv', source.attributes.uv)
+    // Room for the heaviest night, made once: the count only moves within it.
+    count = Math.ceil(count * 1.6)
     const seeds = new Float32Array(count * 4)
     for (let i = 0; i < count; i++) {
       seeds.set([rng() * 42, rng() * 15, rng() * 42, rng()], i * 4)
@@ -130,18 +139,32 @@ export function buildWeather(scene, quality) {
     particles.frustumCulled = false
     particles.renderOrder = 35
     scene.add(particles)
-    return geometry
+    return { geometry, particles }
   }
   const rain = drops('Crosswind / rain', 26000, rainVertex, rainFragment)
   const splash = drops('Crosswind / splash', 2200, splashVertex, splashFragment)
-  function setQuality(q) {
-    rain.instanceCount = q === 'low' ? 6600 : q === 'medium' ? 15500 : 26000
-    splash.instanceCount = q === 'low' ? 320 : q === 'medium' ? 1100 : 2200
+  let level = q(quality), amount = 1
+  function q(name) { return name === 'low' ? [6600, 320] : name === 'medium' ? [15500, 1100] : [26000, 2200] }
+  function pour() {
+    for (const [i, part] of [rain, splash].entries()) {
+      part.geometry.instanceCount = Math.round(level[i] * amount)
+      part.particles.visible = amount > 0
+    }
   }
-  setQuality(quality)
+  function setQuality(name) {
+    level = q(name)
+    pour()
+  }
+  pour()
   function update(t, flash) {
     uniforms.clockTime.value = t
     uniforms.flash.value = flash
+    const next = Math.max(0, Math.min(1.6, rainfall()))
+    if (next !== amount) {
+      amount = next
+      uniforms.drive.value = 1 + Math.max(0, amount - 1) * 2
+      pour()
+    }
   }
   return { update, setQuality }
 }

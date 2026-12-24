@@ -137,20 +137,25 @@ export default async function wheelhouse(kit) {
   // Caged lamp under the deckhead, off to starboard so it rakes across faces.
   batch.add('iron', cyl(.1, .12, .04, 16), { p: [.95, HEIGHT - .11, -.95] });
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
-  const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: 6.5, distance: 6, size: .9 });
+  const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: .001, distance: 6, size: .9 }); // dark: this is the room of an instrument
   // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
-  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 3.5, distance: 4, size: .45 });
+  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 1.5, distance: 4, size: .45 });
   batch.add('brass', cyl(.035, .15, .09, 18, true), { p: [-1.22, 1.6, .5] });
   rod(batch, 'brass', [-HW + .05, 1.78, .5], [-1.22, 1.66, .5], .011);
   // The telegraph dial and the shortwave dial are lit from inside.
   kit.basic('dialGlow', { color: new T.Color(1.5, 1.05, .55) });
   batch.add('dialGlow', new T.RingGeometry(.082, .112, 28), { p: [-.897, .98, -1.05], r: [0, PI / 2, 0] });
-  batch.add('dialGlow', new T.PlaneGeometry(.17, .045), { p: [HW - .345, 1.07, .1], r: [0, -PI / 2, 0] });
-  for (const [x, y, z, color, power] of [[-.78, 1.04, -1.0, 0xffc47c, .45], [HW - .46, 1.1, .1, 0xe6c488, .35]]) {
+    for (const [x, y, z, color, power] of [[-.78, 1.04, -1.0, 0xffc47c, .3]]) {
     const light = new T.PointLight(color, power, 2.4, 2);
     light.position.set(x, y, z);
     group.add(light);
   }
+  // The shortwave dial is the light in here: green from below on whoever leans into it, amber from the chart behind.
+  kit.basic('dialGreen', { color: new T.Color(0x6dffb0).multiplyScalar(1.6) });
+  batch.add('dialGreen', new T.PlaneGeometry(.2, .065), { p: [HW - .347, 1.07, .1], r: [0, -PI / 2, 0] });
+  const dial = new T.PointLight(0x6dffb0, 2.2, 2.4, 2);
+  dial.position.set(HW - .52, 1.12, .1);
+  group.add(dial);
   batch.build(group);
 
   // Rain on the glass: standing beads and runs that catch the lamps.
@@ -182,7 +187,7 @@ export default async function wheelhouse(kit) {
           float t = wetTime * (.05 + .2 * h(vec2(lane, 4.))) + seed * 9.;
           t += .025 * sin(t * 23. + seed * 6.); // stick and slip
           float split = smoothstep(0., .22, m.y - 1.2 - .7 * h(vec2(lane, 11.))); // 1 above the join
-          float r = (.007 + .004 * h(vec2(lane, 8.))) * (1.45 - .45 * split), on = step(.4, h(vec2(lane, 5. + float(k))));
+          float r = (.007 + .004 * h(vec2(lane, 8.))) * (1.45 - .45 * split), on = step(.22, h(vec2(lane, 5. + float(k))));
           for (int b = -1; b < 2; b += 2) {
             float x = path + float(b) * .017 * split;
             float above = mod(m.y + t + float(b) * .06 * split, period), dy = above > period * .5 ? above - period : above;
@@ -196,6 +201,11 @@ export default async function wheelhouse(kit) {
           }
         }
         shade += run; glint += lit;
+        // water sheeting down the pane in slow wavering curtains, and what it gathers at the foot
+        float sheet = sin(m.x * 31. + 2.6 * sin(m.y * 4.3 + wetTime * 1.7) + 1.4 * sin(m.y * 11. - wetTime * .9))
+          * sin(m.x * 13. - m.y * 2. + wetTime * .4);
+        float curtain = smoothstep(.45, .95, sheet) * (.6 + .4 * sin(m.y * 7. + wetTime * 5.));
+        shade += curtain * .55; glint += curtain * .12;
         float side = .5 + .5 * sin(wPos.x * 2.3 + wPos.z * 1.7);
         vec3 light = mix(vec3(.3, .48, .6), vec3(.85, .62, .4), side * side);
         float alpha = clamp(.05 + shade * .2 + glint * .45, 0., .85);
@@ -220,12 +230,12 @@ export default async function wheelhouse(kit) {
       [-55, -65, 45, PI / 4], [55, -62, 45, -PI / 4], [55, 55, 45, -3 * PI / 4], [-55, 55, 45, 3 * PI / 4]],
   });
 
-  group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, 1));
+  group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, .06));
   // Cold harbor light through the front glass.
-  const moon = new T.DirectionalLight(0x8aa4c4, .9);
+  const moon = new T.DirectionalLight(0x8aa4c4, .35);
   moon.position.set(-3, 3, -6);
   group.add(moon);
-  const key = L.createSpotKey({ intensity: 7, distance: 7, angle: 1.2 });
+  const key = L.createSpotKey({ intensity: 1.2, distance: 7, angle: 1.2 });
   key.position.set(.95, 2.2, .35);
   key.target.position.set(-.2, .7, -.55);
   group.add(key, key.target);
@@ -276,14 +286,18 @@ export default async function wheelhouse(kit) {
 
   return {
     group, fog, time, practicals,
-    rig: { key: .25, rim: 0, look: .6 },
+    rig: { key: .2, rim: .25, look: .35 },
     write: list => writing.write(list),
-    tick: (_time, _dt, camera) => fold(camera),
+    tick: (t, _dt, camera) => {
+      fold(camera);
+      // the harbour rolls outside: she is what moves
+      shore.rotation.z = water.rotation.z = .025 * Math.sin(t * .5);
+    },
     // not a practical (the baked lamp tint follows those), so film.js eases it on faces by name
     closeKey: { light: key, base: key.intensity },
     background: new T.Color(0x111c28),
     exposure: 1.15,
-    envIntensity: .7,
+    envIntensity: .2,
     envAt: [0, 1.45, 0],
     mirrors: [],
     water(m) { shore.position.y = -m; },

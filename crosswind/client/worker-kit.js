@@ -1,17 +1,18 @@
-// What a striker wears over his work clothes, so he reads apart from a watchman at any range:
-// by shape (flat cap, kitbag or haversack on a strap) and by value (pale shirt sleeves, a light
-// cap and an apron against the Company's long dark coats). Each set is built once from that
-// person's own standing pose. Whatever lies on the body takes the body's skin weights, so it
-// moves with him and nothing pokes through.
+// What each side wears over the kit's clothes, so the two are told apart by outline at any range.
+// A striker: flat cap, short jacket, kitbag or haversack on a strap, pale sleeves rolled below
+// the elbow, a neckerchief. A watchman: a long skirted coat, flared to mid-calf, and a lantern on
+// his hip. Each set is built once from that person's own standing pose. Whatever lies on the body
+// takes the body's skin weights, so it moves with him and nothing pokes through.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const outfits = {
-  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, apron: 0x9d8c6c, bib: true, bag: 'kitbag', scarf: 0x7a2e1f },
-  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, apron: 0x8f8875, bag: 'haversack' },
-  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, apron: 0x80796a, bib: true, bag: 'haversack', scarf: 0x7d6231 },
-  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, apron: 0x9a8660, bag: 'kitbag' },
+  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, bag: 'kitbag', scarf: 0x8a2a1c },
+  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, bag: 'haversack', scarf: 0xd6d0c0 },
+  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, bag: 'haversack', scarf: 0xd6d0c0 },
+  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, bag: 'kitbag', scarf: 0x8a2a1c },
+  company_1: { coat: 0x191c24 }, company_2: { coat: 0x191c24 }, company_3: { coat: 0x191c24 }, company_4: { coat: 0x191c24 },
 }
 
 // The pose the kit is built in here: feet at the origin, facing -z, his right hand towards +x.
@@ -228,8 +229,81 @@ function flatCap(head, colour, bind) {
   return [piece(crown, colour, bind), piece(band, dark, bind), piece(brim, dark, bind)]
 }
 
+// The skirt of a watchman's greatcoat, from the belt to mid-calf, flaring as it falls, and the
+// lantern that hangs outside it on his left hip.
+function watchKit(person, bones, look) {
+  const body = surface(person, bones, ['body'])
+  const where = bone => person.bones['Bip01 ' + bone].getWorldPosition(V())
+  const pelvis = where('Pelvis'), knee = where('R Calf'), foot = where('R Foot')
+  const waist = pelvis.y + 0.1, hem = THREE.MathUtils.lerp(foot.y, knee.y, 0.42)
+  const around = 32, down = 12
+  // How far out the body and its own coat reach, at a height and a bearing.
+  const out = (y, x, z) => {
+    let r = 0.1
+    for (const { p } of body) {
+      if (Math.abs(p.y - y) > 0.05) continue
+      const dx = p.x - pelvis.x, dz = p.z - pelvis.z, d = Math.hypot(dx, dz)
+      if (d < 0.27 && (dx * x + dz * z) / d > 0.94) r = Math.max(r, d)
+    }
+    return r
+  }
+  const rows = []
+  for (let k = 0; k <= down; k++) {
+    const t = k / down, y = THREE.MathUtils.lerp(waist, hem, t), row = []
+    for (let i = 0; i <= around; i++) {
+      const a = i / around * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a)
+      // deep folds that open toward the hem
+      const fold = 0.016 * t * Math.sin(a * 9 + 1.3)
+      let r = Math.max(out(y, x, z) + 0.014, out(waist, x, z) + 0.014 + 0.13 * t) + fold
+      if (k) r = Math.max(r, Math.hypot(rows[k - 1][i].x - pelvis.x, rows[k - 1][i].z - pelvis.z) + 0.004)
+      row.push(V(pelvis.x + x * r, y, pelvis.z + z * r))
+    }
+    rows.push(row)
+  }
+  const legs = ['Pelvis', 'R Thigh', 'L Thigh'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
+  const onLegs = p => {
+    const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
+    const thigh = Math.min(0.72, t * 1.25), right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.1, 0.1)
+    return { index: [...legs, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
+  }
+  const fixed = { index: [legs[0], 0, 0, 0], weight: [1, 0, 0, 0] }, hips = () => fixed
+  // mud along the hem
+  const kit = [piece(sheet(rows), look.coat, onLegs, p => 1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))]
+  const belt = rows[0].slice(0, around)
+  kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt, true), 64, 0.018, 5, true), 0x20160f, hips))
+  // The lantern, clear of the skirt, a little back of the hip.
+  const y = pelvis.y - 0.11, row = rows[Math.round((waist - y) / (waist - hem) * down)]
+  const hang = row[Math.round(around * 0.72)]
+  const at = V(hang.x - 0.07, y, hang.z)
+  kit.push(piece(new THREE.CylinderGeometry(0.048, 0.052, 0.11, 8).translate(at.x, at.y, at.z), 0x8a7a52, hips),
+    piece(new THREE.CylinderGeometry(0.064, 0.064, 0.016, 10).translate(at.x, at.y - 0.064, at.z), 0x2b2317, hips),
+    piece(new THREE.ConeGeometry(0.068, 0.05, 10).translate(at.x, at.y + 0.08, at.z), 0x2b2317, hips),
+    piece(new THREE.TorusGeometry(0.036, 0.006, 5, 14).translate(at.x, at.y + 0.135, at.z), 0x2b2317, hips))
+  return { cap: null, kit: mergeGeometries(kit), inverses: bones.map(bone => bone.matrixWorld.clone().invert()) }
+}
+
+// A roll of shirt sleeve below each elbow.
+function rolls(person, bones, colour) {
+  const body = surface(person, bones, ['body'])
+  return ['L', 'R'].map(side => {
+    const fore = person.bones[`Bip01 ${side} Forearm`], elbow = fore.getWorldPosition(V())
+    const axis = person.bones[`Bip01 ${side} Hand`].getWorldPosition(V()).sub(elbow).normalize()
+    const centre = elbow.clone().addScaledVector(axis, 0.055)
+    let r = 0.035
+    for (const { p } of body) {
+      const to = p.clone().sub(centre), along = to.dot(axis), d = to.addScaledVector(axis, -along).length()
+      if (Math.abs(along) < 0.03 && d < 0.075) r = Math.max(r, d)
+    }
+    const ring = new THREE.TorusGeometry(r + 0.008, 0.02, 7, 20)
+    ring.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), axis)).translate(centre.x, centre.y, centre.z)
+    const fixed = { index: [bones.indexOf(fore), 0, 0, 0], weight: [1, 0, 0, 0] }
+    return piece(ring, colour, () => fixed)
+  })
+}
+
 function build(person, name, bones) {
   const look = outfits[name]
+  if (look.coat) return watchKit(person, bones, look)
   const body = surface(person, bones, ['body']), head = surface(person, bones, ['head', 'hair'])
   const where = bone => person.bones['Bip01 ' + bone].getWorldPosition(V())
   const only = bone => {
@@ -320,49 +394,7 @@ function build(person, name, bones) {
     strap(1, canvas)
   }
   kit.push(piece(sleeves(person, bones), look.shirt, null))
-  // The apron, from the waist to the lower thigh, so the legs still show under it and his shape
-  // stays apart from a long coat. It hangs from what stands out furthest above it, in folds.
-  const knee = where('R Calf'), waist = pelvis.y + 0.1, hem = knee.y + 0.13
-  const fall = y => THREE.MathUtils.clamp((waist - y) / (waist - hem), 0, 1)
-  const front = (top, bottom, rows, half, fold = 0) => {
-    const list = []
-    for (let r = 0; r <= rows; r++) {
-      const t = r / rows, y = THREE.MathUtils.lerp(top, bottom, t), wide = half(t), row = []
-      for (let c = 0; c <= 14; c++) row.push(skin(middle + (c / 7 - 1) * wide, y, -1))
-      const forward = Math.min(...row.map(p => p.z))
-      row.forEach((p, c) => {
-        p.z = Math.min(p.z, forward + 0.05 * (c / 7 - 1) ** 2 + 0.004)
-        if (r) p.z = Math.min(p.z, list[r - 1][c].z + 0.006)
-        p.z -= fold * t * (1 + Math.sin(c * 1.9 + t * 2.1))
-        // a torn and uneven hem
-        if (r === rows) p.y += fold * 1.5 * Math.sin(c * 2.7 + 1)
-      })
-      list.push(row)
-    }
-    return list
-  }
-  const legBones = ['Pelvis', 'R Thigh', 'L Thigh'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
-  const onLegs = p => {
-    const thigh = Math.min(0.94, fall(p.y) * 1.5), right = THREE.MathUtils.smoothstep(p.x - middle, -0.07, 0.07)
-    return { index: [...legBones, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
-  }
-  // Blacked by work down the middle, where hands are wiped, and along the hem.
-  const worked = p => (1 - 0.2 * fall(p.y) ** 3) * (1 - 0.3 * Math.max(0, 1 - Math.hypot(p.x - middle, (p.y - waist + 0.17) * 0.8) / 0.13))
-  const skirt = front(waist, hem, 12, t => THREE.MathUtils.lerp(0.135, 0.155, t), 0.009)
-  kit.push(piece(sheet(skirt), look.apron, onLegs, worked))
-  kit.push(piece(ribbon(skirt[0], 0.03, V(0, 0, -1)), look.apron, onLegs, () => 0.6))
-  if (look.bib) {
-    const top = spine.y + 0.06
-    kit.push(piece(sheet(front(top, waist, 7, t => THREE.MathUtils.lerp(0.085, 0.115, t))), look.apron, nearest, worked))
-    for (const side of [-1, 1]) {
-      const path = []
-      for (let i = 0; i <= 6; i++) {
-        const t = i / 6
-        path.push(skin(middle + side * THREE.MathUtils.lerp(0.085, 0.05, t), THREE.MathUtils.lerp(top, neck.y - 0.03, t), -1))
-      }
-      kit.push(piece(ribbon(path, 0.026, V(0, 0, -1)), look.apron, nearest, () => 0.75))
-    }
-  }
+  kit.push(...rolls(person, bones, look.shirt))
   if (look.scarf) {
     const base = neck.y - 0.005
     const around = []
@@ -391,8 +423,9 @@ function build(person, name, bones) {
 
 const wardrobe = new Map()
 /**
- * Puts a striker's cap and bag on a freshly made person, before he first moves and with his
- * root already scaled and turned. Returns the two meshes, or null for someone who wears neither.
+ * Dresses a freshly made person, before he first moves and with his root already scaled and
+ * turned. Returns {cap, kit} (cap is null for a watchman, whose own is on him), or null for
+ * someone with no outfit.
  */
 export function dressWorker(person) {
   if (!Object.hasOwn(outfits, person.name)) return null
@@ -402,6 +435,7 @@ export function dressWorker(person) {
   let worn = wardrobe.get(person.name)
   if (!worn) wardrobe.set(person.name, worn = build(person, person.name, bones))
   const [cap, kit] = [worn.cap, worn.kit].map((geometry, i) => {
+    if (!geometry) return null
     const mesh = new THREE.SkinnedMesh(geometry, wool())
     mesh.name = i ? 'worker-kit' : 'worker-cap'
     mesh.castShadow = mesh.receiveShadow = true

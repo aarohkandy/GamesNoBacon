@@ -396,6 +396,7 @@ function createLabel(root) {
     ctx.lineTo(160, 77)
     ctx.closePath()
     ctx.fill()
+    texture.needsUpdate = true
   }
   return { sprite, update }
 }

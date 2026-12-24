@@ -271,6 +271,48 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     renderer.setRenderTarget(null)
     return done.finally(() => target.dispose())
   }
+  // A set that comes on in the middle of the night (the great lamp, the ferry's deck), made ready behind a black
+  // screen without ever holding the page: the driver builds its shaders side by side, then a few objects a frame
+  // go up with their textures and shadows. Nothing else may draw the scene until the promise is kept.
+  async function settle(pose) {
+    const roots = scene.children.filter(o => o.visible), parts = [], unhide = [], uncull = []
+    for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).isMesh || /** @type {any} */ (o).isPoints || /** @type {any} */ (o).isLine || /** @type {any} */ (o).isSprite) parts.push(o) })
+    const masks = parts.map(o => o.layers.mask), target = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType })
+    const draw = work => { renderer.setRenderTarget(target); try { return work() } finally { renderer.setRenderTarget(null) } }
+    camera.position.set(pose.x, pose.y, pose.z)
+    camera.rotation.set(pose.pitch || 0, pose.yaw || 0, 0, 'YXZ')
+    camera.updateMatrixWorld()
+    // Lights come from the scene as it stands; the materials only from what is on show, not the hidden street.
+    const shown = /** @type {any} */ ({ traverse: f => roots.forEach(o => o.traverse(f)), traverseVisible() {} })
+    try {
+      await draw(() => renderer.compileAsync(shown, camera, scene))
+      for (const root of roots) root.traverse(o => {
+        if (o.frustumCulled) { o.frustumCulled = false; uncull.push(o) }
+        if (o.visible) return
+        let lit = false
+        o.traverse(c => { lit ||= !!/** @type {any} */ (c).isLight })
+        if (!lit) { o.visible = true; unhide.push(o) }
+      })
+      for (const o of parts) o.layers.mask = 0
+      for (let i = 0, step = 4; i < parts.length;) {
+        const batch = parts.slice(i, i + step), t = performance.now()
+        batch.forEach((o, k) => { o.layers.mask = masks[i + k] })
+        renderer.shadowMap.needsUpdate = true
+        draw(() => renderer.render(scene, camera))
+        for (const o of batch) o.layers.mask = 0
+        i += batch.length
+        const ms = performance.now() - t
+        step = ms > 14 ? Math.max(1, step >> 1) : ms < 6 ? Math.min(64, step * 2) : step
+        await new Promise(resolve => requestAnimationFrame(resolve))
+      }
+    } finally {
+      parts.forEach((o, i) => { o.layers.mask = masks[i] })
+      for (const o of unhide) o.visible = false
+      for (const o of uncull) o.frustumCulled = true
+      renderer.shadowMap.needsUpdate = true
+      target.dispose()
+    }
+  }
   function shot(e, local) {
     effects.shot(e, local)
     flash.fire(e, local)
@@ -286,7 +328,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, walk, warm, precompile, pace, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, walk, warm, precompile, settle, pace, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,scale:frame.scale,quality:currentQuality,conserving:reduced}) }
 }
 

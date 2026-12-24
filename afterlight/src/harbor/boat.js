@@ -784,8 +784,12 @@ export function createBoat({ quality = 'high' } = {}) {
     deckFittings(b, m, lite)
     orchard(b, m, lite)
     lamp = lanterns(group, b, m, flares)
-    controls = helm(group, b, m, needles, lite)
   })
+  // the dash sits low: the wheel's rim and the rail, and the water over them
+  const dash = new T.Group()
+  dash.position.y = -.17
+  group.add(dash)
+  batch(dash, 'Quince dash', b => { controls = helm(dash, b, m, needles, lite) })
 
   const materials = new Set(Object.values(m))
   const geometries = new Set()

@@ -8,12 +8,25 @@ import { arenaHref, launcherMode, storage } from './launcher-mode.js'
 import { openCampaign } from './campaign-ui.js'
 import { BINDINGS, bindable, crouchNote, keyName, setKeys } from './input.js'
 import { MATCHES, ledgerLine } from '../shared/campaign.js'
+import { setNight } from './nights.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 const arenaOrder = Object.keys(ARENAS)
 const currentIndex = arenaOrder.indexOf(mapId)
 const padded = n => String(n).padStart(2, '0')
 const arenaName = ARENAS[mapId]
+// Each arena heads its own papers; the page is printed for Blackwater.
+const PAPERS = {
+  cape: {
+    tagline: 'The Cape, 1947. Hired men come in by boat, and the jetty is their way ashore.',
+    committee: 'Cape Solis Strike Committee', bill: 'No boat lands tonight.', ticket: 'Cape Solis Harbour Trust'
+  },
+  ridge: {
+    tagline: 'The mountain line, 1947. The troop train has to come through this station.',
+    committee: 'Frostline Strike Committee', bill: 'Hold the line above the city.', ticket: 'Frostline Mountain Railway'
+  }
+}
+const TICKET = PAPERS[mapId]?.ticket ?? 'Blackwater Corporation Tramways'
 // The style classes that carry each spawn's colour.
 const TEAM = { a: 'Ember', b: 'Tide' }
 // Two sides in the street: the strikers who raise the wire and the Company who stop it. In Strike
@@ -406,6 +419,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   for (const face of ['500 16px Archivo', '800 16px Barlow']) document.fonts?.load(face)
   document.documentElement.dataset.arena = mapId
   document.title = 'Crosswind · ' + arenaName
+  // The kill ticket is drawn elsewhere and reads the same heading.
+  document.documentElement.dataset.ticket = TICKET
+  setText('blind-name', arenaName)
+  const paper = PAPERS[mapId]
+  if (paper) {
+    show('blind-number', false)
+    for (const key of ['tagline', 'committee', 'bill']) setText(key === 'tagline' ? key : 'bill-' + key, paper[key])
+  }
   setText('map-name', arenaName)
   setText('score-map', arenaName)
   show('tram-guide', mapId === 'storm')
@@ -827,6 +848,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('menu-error', false)
     connecting = true
     renderMode()
+    // A match from this form belongs to no night of the week.
+    setNight('quick')
     try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber }) }
     catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
   })
@@ -903,6 +926,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   bulletin.hidden = true
   let word = null
   hud.append(goal, wire, radio, bulletin)
+  const sizes = new WeakMap()
   let radioTimer, pinned = [], work = null, purse = null, health = null
   // The number that fell says so.
   function paintHurt(view) {
@@ -992,11 +1016,26 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     clearTimeout(radioTimer)
     radioTimer = setTimeout(() => radio.classList.remove('on'), 2400)
   }
-  function marks(points, project) {
-    const block = byId('map-block')
+  // Asking the page for a size makes it lay itself out, so it is asked when a size changes and not in every frame.
+  let room = null
+  const resized = () => { room = null }
+  window.addEventListener?.('resize', resized)
+  const watch = globalThis.ResizeObserver && new ResizeObserver(resized)
+  if (watch) for (const el of [byId('map-block'), document.querySelector('.scorebug')]) watch.observe(el)
+  function measure() {
+    const block = byId('map-block'), top = /** @type {HTMLElement} */ (document.querySelector('.scorebug'))
     // The map and street plate take the top left, the score and orders the top middle.
-    const left = block.offsetLeft + block.offsetWidth, under = block.offsetTop + block.offsetHeight
-    const top = /** @type {HTMLElement} */ (document.querySelector('.scorebug')), middle = top.offsetTop + top.offsetHeight + 96
+    const sheet = {
+      width: hud.clientWidth, height: hud.clientHeight,
+      left: block.offsetLeft + block.offsetWidth, under: block.offsetTop + block.offsetHeight,
+      middle: top.offsetTop + top.offsetHeight + 96
+    }
+    // A hidden HUD measures nothing: ask again next time.
+    if (sheet.width) room = sheet
+    return sheet
+  }
+  function marks(points, project) {
+    const { width, height, left, under, middle } = room ?? measure()
     const taken = []
     for (let i = pinned.length; i < points.length; i++) {
       const el = element('div', '')
@@ -1017,10 +1056,16 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       el.className = point.kind
       setNodeText(el.children[0], point.tag)
       setNodeText(el.children[1], point.label)
-      setNodeText(el.children[2], yards(at.range) + ' yd')
+      const range = yards(at.range) + ' yd'
+      setNodeText(el.children[2], range)
       // A pin hangs above its point: move the point so the plate stands clear.
-      const width = hud.clientWidth, high = el.offsetHeight, half = el.offsetWidth / 2
-      let px = x * width, py = y * hud.clientHeight
+      const shape = point.kind + point.label + range.length + width
+      if (el.dataset.shape !== shape && el.offsetWidth) {
+        el.dataset.shape = shape
+        sizes.set(el, [el.offsetHeight, el.offsetWidth / 2])
+      }
+      const [high, half] = sizes.get(el) ?? [0, 0]
+      let px = x * width, py = y * height
       if (px - half < left + 12 && py - high < under + 8) px = left + 12 + half
       if (Math.abs(px - width / 2) < 170 + half && py - high < middle) py = middle + high
       for (const other of taken) {
@@ -1038,7 +1083,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function downed(hit, by, from, delay = 0) {
     const card = deathCard(hit, by, from)
     const stub = element('div', '', 'fx-stub')
-    stub.append(element('small', 'Blackwater Corporation Tramways'), element('span', card.kicker, 'death-kicker'), element('b', card.name))
+    stub.append(element('small', TICKET), element('span', card.kicker, 'death-kicker'), element('b', card.name))
     if (card.gun) stub.append(element('span', card.gun, 'death-gun'))
     if (card.from) stub.append(element('span', card.from, 'death-from'))
     if (card.head) {

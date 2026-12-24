@@ -21,6 +21,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from './materials.js'
 import { fitFace, liveFace } from './eyes.js'
+import { loadMouth, fitMouth, liveMouth } from './mouth.js'
 
 /* global __PEOPLE_BASE__ */
 let base = typeof __PEOPLE_BASE__ === 'string' ? __PEOPLE_BASE__ : new URL(/* @vite-ignore */ 'assets/', import.meta.url).href
@@ -52,7 +53,9 @@ async function setup() {
   loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder)
   const [data, module] = await Promise.all([
     fetch(base + 'cast.json').then(r => { if (!r.ok) throw new Error(`people: ${r.url} ${r.status}`); return r.json() }),
-    import('./acting.js').catch(error => { console.warn('people: acting.js did not load', error); return null })
+    import('./acting.js').catch(error => { console.warn('people: acting.js did not load', error); return null }),
+    // without its maps the heads simply keep the mouth they came with
+    loadMouth(base + 'mouth/').catch(error => console.warn('people: mouth did not load', error))
   ])
   cast = data.people
   acting = module
@@ -68,6 +71,7 @@ export async function preload(names, { lod = 'near' } = {}) {
       gltf.scene.updateMatrixWorld(true)
       const materials = dress(gltf.scene, wetness, cast[name].age, !!cast[name].hair, !!cast[name].softTemple)
       fitFace(gltf.scene, cast[name], lod)
+      fitMouth(gltf.scene, cast[name], lod)
       for (const m of materials) for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) renderer?.initTexture(t)
       loaded.set(key, { scene: gltf.scene, materials })
     }))
@@ -79,7 +83,7 @@ export async function preload(names, { lod = 'near' } = {}) {
 export function unload(name, lod) {
   const key = `${name}_${lod}`, entry = loaded.get(key)
   if (!entry) return
-  entry.scene.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.userData.eyeKit) o.material.dispose() })
+  entry.scene.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.userData.eyeKit || o.userData.mouth) o.material.dispose() })
   for (const m of entry.materials) { for (const t of [m.map, m.normalMap, m.roughnessMap]) t?.dispose(); m.dispose() }
   loaded.delete(key)
   loading.delete(key)
@@ -109,12 +113,15 @@ export function createPerson(name, { lod = 'near' } = {}) {
   const face = liveFace(model)
   face.tears(0)
   person.eyes = face
+  const mouth = liveMouth(model)
+  person.mouth = mouth
   for (const key of forwarded) person[key] = (...args) => act[key]?.(...args)
   person.update = (dt, camera) => act.update(dt, camera)
   Object.defineProperties(person, { dead: { get: () => act.dead ?? false }, state: { get: () => act.state ?? {} } })
   person.dispose = () => {
     act.dispose?.()
     face.dispose()
+    mouth.dispose()
     root.removeFromParent()
     for (const m of meshes) m.skeleton?.dispose()
   }

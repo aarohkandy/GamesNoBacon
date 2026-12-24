@@ -89,3 +89,9 @@ body[data-campaign] #reason, body[data-campaign] #match-actions { display: none 
 .replays { display: grid; grid-template-columns: repeat(auto-fit,minmax(13rem,1fr)); gap: .45rem; margin-top: 1rem }
 .replays h3 { grid-column: 1 / -1; font: 800 1.1rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .1em }
 .replays button { min-height: 2.4rem; padding: .3rem .6rem; font: 800 1rem/1.15 var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); background: var(--paper); border: 1px solid #1c161088; box-shadow: 0 2px 5px #0007 }
+
+/* Which keys do what, on the first night's sheet. */
+.hands { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .35rem .5rem; margin: .7rem 0 0; font-size: var(--small) }
+.hands dt { font: 800 var(--small)/1.35 var(--display); text-transform: uppercase; padding: .05em .5em; color: var(--ink); background: var(--paper); border-radius: 3px }
+.hands dd { margin: 0 .7rem 0 0 }
+.stands { margin: .6rem 0 0; text-align: center; font-size: var(--small); letter-spacing: .04em; color: #e9c778 }

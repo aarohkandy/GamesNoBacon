@@ -239,7 +239,7 @@ export function buildRidge(scene, quality = 'high') {
     const {x,z,w,d,h}=b
     world.solid(x,h/2,z,w,h,d,b.kind==='spruce' ? 0x71695e : rock,'stone')
     world.solid(x,h-.105,z,w+.048,.11,d+.048,steel,'metal')
-    caps.top(world,x,h-.045,z,w+.05,d+.05,b.kind==='spruce' ? .24 : .1)
+    caps.top(world,x,h-.045,z,w+.05,d+.05,b.kind==='spruce' ? .12 : .1)
     const boundary=Math.max(w,d)>40
     faces(b,(f,span) => {
       if (span<1.2) return
@@ -365,14 +365,15 @@ export function buildRidge(scene, quality = 'high') {
     const count=Math.max(2,Math.round(d/3.2))
     for (let j=0;j<=count;j++) {
       const v=(j-count*.5)*(d-.35)/count
-      floor.solid(0,y-.13,v,w,.22,.175,teak,'timber')
+      // The beam ends stop short of the outer face, or the two would flicker.
+      floor.solid(0,y-.13,v,w-.06,.22,.175,teak,'timber')
       if (hall) {
-        floor.solid(0,y-.43,v,w,.18,.145,trim,'metal')
+        floor.solid(0,y-.43,v,w-.06,.18,.145,trim,'metal')
         if (!low) {
-          const n=Math.round(w/1.4)
+          const n=Math.round(w/1.4), bay=(w-.16)/n
           for (let i=0;i<n;++i) {
-            const u=(i-n/2)*w/n
-            diagonal(floor,u,y-(i%2?.43:.1),u+w/n,y-(i%2?.1:.43),v,.079,0x6b5240)
+            const u=(i-n/2)*bay
+            diagonal(floor,u,y-(i%2?.43:.1),u+bay,y-(i%2?.1:.43),v,.079,0x6b5240)
           }
         }
       }
@@ -476,6 +477,7 @@ export function buildRidge(scene, quality = 'high') {
       case 'canopy': canopy(b); break
       case 'plug': break
       case 'column': break // client/city-changes.js draws the standpipe.
+      case 'stove': break // ridge-interior.js draws the barrel stoves.
       default: throw new Error('Unexpected Frostline fixture: '+b.kind)
     }
   }

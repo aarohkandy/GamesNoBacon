@@ -48,7 +48,7 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       const group = buildArena(scene, quality)
       assert.equal(group.parent, scene)
       // One batch a surface and one for the glass: the draw calls stay flat however much is built.
-      assert.equal(group.children.length, 19)
+      assert.equal(group.children.length, 18)
       let triangles = 0
       for (const mesh of group.children) {
         const geo = mesh.geometry

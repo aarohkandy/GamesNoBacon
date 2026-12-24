@@ -60,7 +60,8 @@ export function gathered(charge) {
 export const retro = {
   retroPos: { value: new THREE.Vector3() },
   retroDir: { value: new THREE.Vector3(0, 0, -1) },
-  retroPower: { value: 0 }
+  retroPower: { value: 0 },
+  retroNear: { value: 0 } // how much of a throw is on: holds the band back from whoever stands close
 }
 
 // While a burst is on (k 0..1), bright surfaces roll off instead of clipping to white, hue kept:
@@ -81,7 +82,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
   Object.assign(shader.uniforms, retro)
   shader.vertexShader = 'varying vec3 vRetroPos;\n' + shader.vertexShader.replace('#include <project_vertex>',
     '#include <project_vertex>\nvRetroPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-  shader.fragmentShader = 'uniform vec3 retroPos, retroDir;\nuniform float retroPower;\nvarying vec3 vRetroPos;\n' +
+  shader.fragmentShader = 'uniform vec3 retroPos, retroDir;\nuniform float retroPower, retroNear;\nvarying vec3 vRetroPos;\n' +
     shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     {
       vec3 toFlash = retroPos - vRetroPos;
@@ -95,7 +96,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
   // The include stays literal so a material's own patch of this chunk still finds it.
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     {
-      float nearK = mix(1., clamp(pow(length(retroPos - vRetroPos) / 7., 1.6), .14, 1.), clamp(retroPower * 4., 0., 1.));
+      float nearK = mix(1., clamp(pow(length(retroPos - vRetroPos) / 7., 1.6), .14, 1.), clamp(retroNear * 4., 0., 1.));
       reflectedLight.directDiffuse *= nearK;
       reflectedLight.directSpecular *= nearK;
     }`)
@@ -394,6 +395,7 @@ export function createFlash(scene, overlay) {
     ember.flash = own ? level : 0
     // tape blazes as the light leaves, and again for whoever it reaches late
     retro.retroPower.value = Math.max(level * 1.2, ember.tape)
+    retro.retroNear.value = Math.max(level, after)
     // the eye keeps what the palm did
     if (burnAt >= 0 && age >= burnAt) { burn = reduced ? .05 : .16; burnAt = -1 }
 
@@ -486,7 +488,7 @@ export function createFlash(scene, overlay) {
       burnAt = -1
       impact.reset()
       gutter = 0
-      burn = hold.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
+      burn = hold.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = retro.retroNear.value = 0
       core.visible = false
     }
   }

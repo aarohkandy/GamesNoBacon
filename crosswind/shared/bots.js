@@ -440,6 +440,27 @@ function findCover(p, target, reach = 8) {
 
 const spent = (game, team) => game.ledger?.some(e => e.round === game.round && e.team === team)
 
+// The city is the player's game. Bots leave it alone while a round opens, spend it only where it
+// helps them, and nearly always where a person will see or hear it.
+const QUIET = 20
+// A man at the controls, or the seat a measurement stands him in.
+const person = q => !q.bot || q.level != null
+function witnessed(game, radio, at) {
+  const near = game.players.filter(q => q.alive && person(q))
+  // One squad in five does not care who is looking.
+  return !near.length || radio.changeRoll % 5 === 0 ||
+    near.some(q => dist(q, at) < 26 || (dist(q, at) < 40 && visible(q.x, q.z, at.x, at.z)))
+}
+// Night one: the first mark of the week is left to the player.
+const untouched = game => !!game.escort && !game.ledger?.some(e => game.players.some(q => q.name === e.name && person(q)))
+// An opening serves the push on a site behind it. Anything else wants an enemy on or by the ground.
+function helps(game, b, radio, c) {
+  const z = c.zone
+  if (c.kind === 'open') return !!radio.main && dist(radio.main, { x: (z.minX + z.maxX) / 2, z: (z.minZ + z.maxZ) / 2 }) < 26
+  return [b.sound, b.contact, radio.report].some(r => r && game.time - r.time < 5 &&
+    r.x > z.minX - 9 && r.x < z.maxX + 9 && r.z > z.minZ - 9 && r.z < z.maxZ + 9)
+}
+
 function wantsTram(p, radio, skill) {
   const eastPressure = p.team === 'a' ? radio.main.id === 'B' : radio.report?.x > 0
   return radio.switchRoll < 16 + skill.teamwork * 23 + (eastPressure ? 12 : 0)
@@ -450,7 +471,7 @@ function wantsTram(p, radio, skill) {
 // track alone, and abandon the diversion when contact or an uplink takes priority.
 function choosePanel(game, p, b, radio, skill, elapsed) {
   if (!game.tram || game.lastTram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
-      game.device || (b.called && !p.interact) || elapsed < 2.7 || elapsed > 14 || game.remaining < 24 ||
+      game.device || (b.called && !p.interact) || elapsed < QUIET || elapsed > 55 || game.remaining < 24 || untouched(game) ||
       b.focus || p.hp < 35 || !p.ammo || p.reload > 0 || game.time - p.lastHurt < 2 ||
       (b.contact && game.time - b.contact.time < 1.6) ||
       (radio.deploy && game.time - radio.deploy.time < 5)) return null
@@ -458,7 +479,7 @@ function choosePanel(game, p, b, radio, skill, elapsed) {
   if (b.role !== (attack ? 'inside' : 'scout')) return null
   if (radio.used || spent(game, p.team) || !wantsTram(p, radio, skill)) return null
   const panel = PANELS[attack ? 0 : 1]
-  if (dist(p, panel) > 11) return null
+  if (dist(p, panel) > 11 || !witnessed(game, radio, panel)) return null
   for (const q of game.players) {
     if (q === p || !q.alive) continue
     if (!q.bot && q.interact > 0 && tramControl(q)) return null
@@ -473,15 +494,13 @@ function choosePanel(game, p, b, radio, skill, elapsed) {
 // defenders flood and shut. The crane also works as a trap on whoever is under it.
 function chooseChange(game, p, b, radio, skill, elapsed) {
   const now = game.time
-  if (b.focus || !p.ammo || p.reload > 0 || p.hp < 30 || now - p.lastHurt < 1.5) return null
+  if (elapsed < QUIET || untouched(game) || b.focus || !p.ammo || p.reload > 0 || p.hp < 30 || now - p.lastHurt < 1.5) return null
   const attack = p.team === 'a'
-  const done = radio.used || spent(game, p.team) ||
-    (game.tram && game.tram.activatedBy == null && elapsed <= 14 && wantsTram(p, radio, skill))
-  // The night should show early: a city still barely marked by round 3 gets a push.
-  const overdue = game.round > 1 && (game.ledger?.length ?? 3) < 3
+  const done = radio.used || spent(game, p.team)
   for (const c of CHANGES[game.map] || []) {
     if (changed(game.city?.mask ?? 0, game.map, c.id)) continue
     const t = c.trigger.shoot || c.trigger.hold
+    if (!witnessed(game, radio, t)) continue
     const d = dist(p, t)
     const sees = () => !c.trigger.shoot || (d < 30 && visible(p.x, p.z,
       t.x + (p.x - t.x) * .7 / Math.max(d, 1), t.z + (p.z - t.z) * .7 / Math.max(d, 1), eye(p), t.y))
@@ -497,9 +516,9 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
       if (radio.claim.by === p.id && radio.claim.id === c.id && sees()) return c
       continue
     }
-    if (done || game.device || b.called || elapsed < 2.7 || elapsed > 30 || (b.contact && now - b.contact.time < 1.6) ||
+    if (done || game.device || b.called || game.remaining < 15 || (b.contact && now - b.contact.time < 1.6) ||
         attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 18 : 11) ||
-        (radio.changeRoll >= 55 + skill.teamwork * 22 && !overdue) || !sees()) continue
+        radio.changeRoll >= 55 + skill.teamwork * 22 || !helps(game, b, radio, c) || !sees()) continue
     radio.claim = { id: c.id, by: p.id, until: now + (c.trigger.shoot ? 4 : 7) }
     radio.used = true
     return c

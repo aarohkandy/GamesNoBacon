@@ -1,7 +1,7 @@
 // Injected into a running game (truth.mjs) before its scripts: watches every three.js renderer through three's own
 // devtools hook, so no game needs a loader of its own. window.__truth.dump() writes the scene as it is shown.
 (() => {
-  const T = window.__truth = { calls: [], freeze: false, cam: null };
+  const T = window.__truth = { calls: new Map(), freeze: false, cam: null };
   const hub = window.__THREE_DEVTOOLS__ = new EventTarget();
   hub.addEventListener('observe', e => {
     const r = e.detail;
@@ -14,8 +14,9 @@
           camera.position.set(...T.cam.from); camera.lookAt(...T.cam.to); camera.fov = T.cam.fov;
           camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
         }
-        T.calls.push({ r, render, scene, camera, area: t ? t.width * t.height : r.domElement.width * r.domElement.height });
-        if (T.calls.length > 40) T.calls.shift();
+        // one entry per scene, so a game that draws many small scenes each frame cannot push the world out
+        const area = t ? t.width * t.height : r.domElement.width * r.domElement.height, was = T.calls.get(scene);
+        if (!was || area >= was.area || performance.now() - was.at > 500) T.calls.set(scene, { r, render, scene, camera, area, at: performance.now() });
       }
       return render(scene, camera);
     };
@@ -23,11 +24,9 @@
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = fn => raf(function tick(t) { if (T.freeze) return raf(tick); fn(t); });
 
-  const main = () => {
-    const meshes = new Map(), size = s => { if (!meshes.has(s)) { let n = 0; s.traverse(o => o.isMesh && n++); meshes.set(s, n); } return meshes.get(s); };
-    let best = null;
-    for (const c of T.calls) if (size(c.scene) && (!best || c.scene === best.scene && c.area >= best.area || size(c.scene) > size(best.scene))) best = c;
-    return best;
+  const main = () => { // the scene with the most meshes among those drawn
+    const count = s => { let n = 0; s.traverse(o => o.isMesh && n++); return n; };
+    return [...T.calls.values()].map(c => [count(c.scene), c]).filter(([n]) => n).sort((a, b) => b[0] - a[0] || b[1].at - a[1].at)[0]?.[1];
   };
 
   T.dump = async ({ maxTex = 1024, skyRadius = 100 }) => {

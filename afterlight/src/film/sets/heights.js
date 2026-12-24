@@ -4,6 +4,8 @@
 import * as T from 'three';
 import * as L from './lib.js';
 import { createCity } from './city.js';
+import { createStage } from './city-stage.js';
+import { stageHeights } from './heights-stage.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -269,6 +271,9 @@ export default async function heights(kit) {
   batch.add('iron', cyl(.06, .2, .2, 10), { p: [5.05, .82, -3.2] });
   batch.add('glassDark', new T.SphereGeometry(.09, 10, 8), { p: [5.05, .72, -3.2] });
   batch.build(group);
+  // The story's signs, tubs, nets and visitors (heights-stage.js).
+  const stage = createStage(kit, group);
+  await stageHeights(kit, group, stage, {}, { water: WATER });
 
   // Skiffs ride the water, so they are their own group and water() lifts them.
   const boats = new T.Group();
@@ -325,14 +330,15 @@ export default async function heights(kit) {
     envAt: [0, 1.5, 0],
     mirrors: [],
     hide: [water, rain],
-    anchors: {
+    anchors: stage.merge({
       mara: { p: [-.6, 0, .1], yaw: PI / 2 },
       sil: { p: [.62, 0, .05], yaw: -PI / 2 },
       ines: { p: [1.65, 0, .5], yaw: -PI / 2 },
       teo: { p: [-1.45, 0, -.35], yaw: PI / 2 },
       table: { p: [tx, .53, tz], yaw: 0 },
       window: { p: [1.5, -.9, -9.4], yaw: 0 },
-    },
+    }),
+    write: stage.write,
     walk: {
       floorY: 0,
       polygon: [[-2.6, -1.35], [2.6, -1.35], [2.6, 1.35], [-2.6, 1.35]],
@@ -353,5 +359,18 @@ export default async function heights(kit) {
   };
   set.water(0);
   skies(kit, set, { sky, water, hemi, sun, lamps, lampSet });
+  // The roof is lit by its lanterns and one moon that throws shadows: the sky's flat share is turned well down.
+  const sky_ = set.tick, light = set.light;
+  set.light = name => {
+    light(name);
+    if (name !== 'day') { hemi.intensity *= name === 'first' ? .55 : .3; sun.intensity *= name === 'first' ? .8 : .55; }
+  };
+  set.tick = (t, dt = .016, camera = undefined) => {
+    sky_();
+    const scene = /** @type {any} */ (set.group.parent);
+    if (scene?.isScene) scene.environmentIntensity *= .7;
+    stage.tick(dt, camera);
+  };
+  set.light('night');
   return set;
 }

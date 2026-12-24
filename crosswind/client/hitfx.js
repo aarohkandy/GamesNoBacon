@@ -163,8 +163,9 @@ export function createHitFX(root = document.getElementById('hud')) {
   function dying(k) {
     if (Math.abs(k - gone) < .004 && !(k === 0 && gone)) return
     gone = k
+    // A fixed picture, faded and drawn in: nothing is repainted while you die.
     dim.style.opacity = String(k)
-    dim.style.setProperty('--open', 66 - 34 * k + '%')
+    dim.style.transform = `scale(${(2.06 - 1.06 * k).toFixed(3)})`
   }
 
   return {

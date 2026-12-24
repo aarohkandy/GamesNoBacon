@@ -17,8 +17,8 @@ test('Cape dressing adds nothing to stand behind and closes no line of sight', (
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
         assert.ok(Number.isFinite(x + y + z), name)
-        // Flat on the ground, above head height, or hard against a wall.
-        if (y > .2 && y < 2.25 && reach(x, z) > .55) bad.push(`${name} at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}: ${reach(x, z).toFixed(2)} m out`)
+        // Flat on the ground, above head height, or no deeper out of a wall than a shin.
+        if (y > .2 && y < 2.25 && reach(x, z) > .16) bad.push(`${name} at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}: ${reach(x, z).toFixed(2)} m out`)
       }
     }
   }

@@ -248,7 +248,8 @@ export function createArms(kind, parent) {
     copy.attach(arm.upper)
     arm.mesh = mesh
     arm.holder = holder
-    arm.shoulder = V(side === 'R' ? 0.21 : -0.23, -0.4, side === 'R' ? 0.02 : -0.02)
+    // Low enough that the sleeve's open end stays under the frame at the longest reach.
+    arm.shoulder = side === 'R' ? V(0.21, -0.46, 0.02) : V(-0.27, -0.62, -0.02)
     arm.pole = V(side === 'R' ? 0.75 : -0.75, -0.85, 0.15)
     holder.add(armband(arm, kind))
     sides[side] = arm

@@ -9,10 +9,11 @@ const STEPS = [
   { id: 'stop', text: 'Stop walking before you shoot.' },
   { id: 'head', text: 'Aim for the cap: a head hit does far more harm than the body.' },
   { id: 'pull', text: 'The gun climbs. Pull the mouse down as you fire.' },
-  { id: 'wire', text: () => 'The brass plates marked A and B are the sites. Hold ' + kbd('use') + ' on one to set the strike wire.' },
+  { id: 'wire', text: () => 'The brass plates marked A and B are the sites. Hold ' + kbd('use') + ' on one to set the strike wire. The others leave that to you.' },
   { id: 'guard', text: 'It is in. Now hold the site: they need ' + RULES.unlink + ' seconds to cut it.' },
-  { id: 'tram', text: () => 'Hold ' + kbd('use') + ' at the tram box in the middle lane.' },
-  { id: 'stay', text: 'It will stay there.' }
+  // Tonight the tram box is dead: the driver has the key and leaves by the clock.
+  { id: 'tram', text: 'When either side needs one more round, the last tram leaves by itself. It will not wait for you.' },
+  { id: 'stay', text: 'Whatever breaks tonight stays broken for the rest of the week.' }
 ]
 
 export function createTutorial() {
@@ -38,11 +39,12 @@ export function createTutorial() {
       case 'guard':
         if (state.device) since ??= state.round
         return since != null && (state.phase === 'end' || state.round > since)
-      case 'tram': return !!state.tram && state.tram.shift > 0
-      // Shown until the player has seen the tram still there next round.
+      // Each of these two is read between rounds and cleared when the next one starts.
+      case 'tram':
       case 'stay':
-        if (state.phase !== 'buy') { since ??= state.round; return false }
-        return since != null && state.round > since
+        if (state.phase !== 'buy') return since != null
+        if (state.round > 1) since ??= state.round
+        return false
     }
   }
 
@@ -53,15 +55,17 @@ export function createTutorial() {
     seen.add(state.round)
     // Never hold the rest of the lesson hostage to one head shot or one spray.
     const stuck = ['head', 'pull', 'wire', 'guard'].includes(current.id) && seen.size > 2
-    const acting = current.id === 'buy' || (me.alive && state.phase === 'live') || current.id === 'stay'
-    if (stuck || ((acting || ['tram', 'wire', 'guard'].includes(current.id)) && done(current.id, state, me))) {
+    const between = current.id === 'tram' || current.id === 'stay'
+    const acting = current.id === 'buy' || (me.alive && state.phase === 'live') || between
+    if (stuck || ((acting || ['wire', 'guard'].includes(current.id)) && done(current.id, state, me))) {
       burst = since = null
       seen = new Set()
       return { step: step + 1, text: null }
     }
     const visible = current.id === 'buy' ? state.phase === 'buy'
       : current.id === 'guard' ? state.phase === 'live' && !!state.device && me.alive
-      : current.id === 'stay' || (me.alive && state.phase === 'live')
+      : between ? state.phase === 'buy' && state.round > 1
+      : me.alive && state.phase === 'live'
     return { step, text: visible ? typeof current.text === 'function' ? current.text() : current.text : null }
   }
 }

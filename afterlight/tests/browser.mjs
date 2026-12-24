@@ -67,9 +67,8 @@ async function drainDialogue(page, expectedScene) {
     const previous = await at();
     if (previous.scene !== expectedScene || previous.chapterEnd) break;
     if (await page.locator('#screen .act:not(.done)').count()) await perform(page);
-    const dialogue = page.locator('#screen .dialogue');
-    if (!await dialogue.isVisible()) return;
-    await dialogue.click();
+    // clicked in the page: the line can change under a slow picture, and a waiting click would then never land
+    if (!await page.evaluate(() => { const line = document.querySelector('#screen .dialogue'); line?.click(); return Boolean(line); })) return;
     await page.waitForFunction((before) => {
       const element = document.querySelector('#screen');
       return element.dataset.scene !== before.scene || element.dataset.line !== before.line

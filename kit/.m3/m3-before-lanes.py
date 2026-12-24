@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""m3.py: run a browser test on the owner's M3 Pro MacBook. Real graphics card, near real speed.
+  m3.py shot <game> [--out DIR] [--timeout S] [--no-build] [--with PATH]... -- node script.mjs ...
+  m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
+  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped; waits for a speed
+                                                            window that the coordinator opens; ask when it matters
+Up to 6 jobs at once, as memory allows. --with sends a file or folder under gamebacon/ along (never downloads/).
+Blender: "blender -b file.blend -P script.py" renders on the M3 Pro's graphics cores with Cycles and Metal; use it for
+one or two frames at a time and farm.py bake for many. Set the device to METAL in your script.
+<game>: crosswind, parallax or afterlight. Every job gets its own fresh copy of the working tree, builds the game,
+runs your command in the game's folder and is then wiped. Paths under /Users/aaroh/gamebacon are translated.
+New files the command makes come back into --out (default round2/leads/<game>/m3/), at their path below gamebacon/.
+Playwright launches use the installed Chrome: hidden, muted, a fake camera, a fresh profile, Metal graphics.
+The owner said on Dec 23: use this computer fully, fans on all the time. So keep it busy. It is still a personal
+computer: only through this script, nothing installed, nothing personal read, no visible window, no camera.
+Memory is 18 GB: a job over 6 GB goes to farm.py. Default time limit 300 s, at most 3600.
+The M3 Pro is faster than the owner's M5 Air may be: a bad number here is bad, a good number is not yet proof."""
+import fcntl, json, os, re, shlex, subprocess, sys, time, uuid
+GB = "/Users/aaroh/gamebacon"
+CONF = f"{GB}/downloads/m3-ssh.conf"
+SSH = ["ssh", "-F", CONF, "m3"]
+STATE = f"{GB}/kit/.m3"
+SLOTS = 6
+NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=/kit/out", "--exclude=*.tmp", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
+         "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
+
+HOOK = r"""const Module = require('module'), load = Module._load
+const perf = process.env.M3_PERF === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []
+const fix = (o = {}) => ({ ...o, channel: 'chrome', executablePath: undefined, headless: true, args: [
+  ...(o.args || []).filter(a => !/--use-angle|--use-gl|swiftshader|--headless|--use-file-for-fake/.test(a) || /^--use-file-for-fake/.test(a)),
+  '--mute-audio', '--use-fake-device-for-media-stream', '--use-angle=metal', ...perf] })
+Module._load = function (...a) {
+  const m = load.apply(this, a), c = m && typeof m === 'object' && m.chromium
+  if (c && !c.m3) {
+    const launch = c.launch.bind(c), keep = c.launchPersistentContext.bind(c)
+    c.launch = o => launch(fix(o)); c.launchPersistentContext = (d, o) => keep(d, fix(o)); c.m3 = true
+  }
+  return m
+}
+"""
+
+# Runs on the M3: one job, its own process group, gone when it ends, times out or the connection drops.
+REMOTE = r"""
+import os, re, select, shutil, signal, subprocess, sys, time
+job, game, limit, perf, build, cmd = sys.argv[1:7]
+home = os.path.expanduser('~/gamesnobacon'); J = f'{home}/jobs.noindex/{job}'; R = f'{J}/gb'
+def clean(p=None):
+    if p:
+        try: os.killpg(p.pid, signal.SIGTERM); time.sleep(1.5); os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError): pass
+    subprocess.run(['pkill', '-9', '-f', J + '/tmp/'])
+os.makedirs(f'{J}/tmp')
+for base, dirs, files in os.walk(R):
+    dirs[:] = [d for d in dirs if d not in ('node_modules', 'public', 'dist')]
+    for f in files:
+        if f.endswith(('.mjs', '.js', '.cjs', '.ts', '.py', '.sh')):
+            p = os.path.join(base, f); b = open(p, 'rb').read()
+            if b'/Users/aaroh/gamebacon' in b: open(p, 'wb').write(b.replace(b'/Users/aaroh/gamebacon', R.encode()))
+env = {**os.environ, 'PATH': f'{home}/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'TMPDIR': f'{J}/tmp/', 'M3_PERF': perf,
+       'NODE_OPTIONS': f'--require={J}/hook.cjs'}
+D = f'{R}/GamesNoBacon/{game}'
+t0 = time.time(); end = t0 + int(limit); rc = 1
+def run(c):
+    p = subprocess.Popen(['/bin/bash', '-c', c], cwd=D, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
+    while p.poll() is None:
+        if select.select([sys.stdin], [], [], .2)[0] and not os.read(0, 1): clean(p); sys.exit(1)
+        if time.time() > end: print(f'TIMEOUT after {limit} s', flush=True); clean(p); return 124
+    clean(p); return p.returncode
+try:
+    if build == '1':
+        rc = run(f'npm run build > {J}/tmp/build.log 2>&1')
+        if rc: print('BUILD FAILED\n' + open(f'{J}/tmp/build.log').read()[-3000:], flush=True); sys.exit(rc)
+        print(f'built in {time.time()-t0:.0f} s', flush=True)
+    open(f'{J}/start', 'w').close(); time.sleep(.05)
+    rc = run(cmd)
+finally: clean()
+sys.exit(rc)
+"""
+
+
+def roomy():
+    """Memory decides how many jobs run together; the reading comes from the owner's always-on screen."""
+    seen = f"{STATE}/mem.json"  # one reading serves everybody who waits
+    try:
+        if not (os.path.exists(seen) and time.time() - os.path.getmtime(seen) < 6):
+            r = subprocess.run([*SSH, "curl -s -m 3 http://localhost:4700/now.json"], capture_output=True, text=True, timeout=15)
+            json.loads(r.stdout)
+            with open(f"{seen}.{os.getpid()}", "w") as f: f.write(r.stdout)
+            os.replace(f"{seen}.{os.getpid()}", seen)
+        m = json.load(open(seen))["mem"]
+        return m["pressure"] == "normal" and m["used"] < 14.5e9  # above this it swaps and everything crawls
+    except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return True
+
+
+def take(kind):
+    """A place for a job as long as there is memory. Speed jobs need the machine alone: they run at once when it is
+    empty, otherwise they wait for a speed window, which the coordinator opens."""
+    os.makedirs(STATE, exist_ok=True)
+    asked, told, flag = time.time(), False, f"{STATE}/speed-window"
+    # M3_FIRST=1 (ray tracing for the look test): while such a job waits, other new jobs let it go ahead
+    first, ahead = bool(os.environ.get("M3_FIRST")), f"{STATE}/first-waits"
+    def behind():
+        try: return not first and time.time() - os.path.getmtime(ahead) < 5
+        except OSError: return False
+    def window():
+        try: return 0 <= time.time() - os.path.getmtime(flag) < 6
+        except OSError: return False
+    while True:
+        held = []
+        if kind == "perf":
+            for i in range(SLOTS):
+                f = open(f"{STATE}/slot-{i}", "w"); held.append(f)
+                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError: break
+            else:
+                open(flag, "w").close()
+                return held
+            # emptying the machine costs minutes of idling, so only the coordinator opens a speed window (touch speed-ok)
+            if os.path.exists(f"{STATE}/speed-ok"): open(flag, "w").close()
+        elif not window() and not behind():
+            if first: open(ahead, "w").close()
+            for i in range(SLOTS):
+                f = open(f"{STATE}/slot-{i}", "w")
+                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError: f.close(); continue
+                if roomy(): return [f]
+                f.close(); break
+        for f in held: f.close()
+        if not told:
+            print("waiting for a place on the M3", flush=True); told = True
+        time.sleep(4)
+
+
+def main():
+    a = sys.argv[1:]
+    if "--" not in a or a[0] not in ("shot", "run", "perf") or a[1] not in ("crosswind", "parallax", "afterlight"):
+        sys.exit(__doc__)
+    cut = a.index("--"); opts, cmd = a[2:cut], a[cut + 1:]
+    kind, game = a[:2]
+    get = lambda n, d: opts[opts.index(n) + 1] if n in opts else d
+    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 3600)
+    job = f"{game}-{uuid.uuid4().hex[:8]}"; J = f"gamesnobacon/jobs.noindex/{job}"
+    # Named scripts outside the repo and kit travel with the job, at the matching place.
+    extra = []
+    for i, t in enumerate(cmd):
+        p = os.path.abspath(t)
+        if "/" in t and os.path.isfile(p) and not p.startswith((f"{GB}/GamesNoBacon/", f"{GB}/kit/")):
+            if not p.startswith(f"{GB}/"):
+                sys.exit(f"NOT STARTED: {p} is outside {GB}; put scripts in round2/leads/{game}/")
+            if "/downloads/" in p:
+                sys.exit("NOT STARTED: nothing in downloads/ may leave this Mac")
+            d = os.path.dirname(p)
+            extra += [d if sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(d) for f in fs) < 20e6 else p]
+        if p.startswith(f"{GB}/") and "/" in t and os.path.exists(p):
+            cmd[i] = p
+    for i, o in enumerate(opts):
+        if o == "--with":
+            p = os.path.abspath(opts[i + 1])
+            if not p.startswith(f"{GB}/") or "/downloads" in p or "/.git" in p or not os.path.exists(p):
+                sys.exit(f"NOT STARTED: cannot send {p}")
+            extra.append(p)
+    slots = take(kind)
+    t0 = time.time()
+    rsh = ["-e", f"ssh -F {CONF}"]
+    try:
+        with open(f"{STATE}/sync", "w") as s:
+            fcntl.flock(s, fcntl.LOCK_EX)
+            subprocess.run([*SSH, f"mkdir -p gamesnobacon/live/GamesNoBacon gamesnobacon/live/kit {J}"], check=True)
+            for src, dst in ((f"{GB}/GamesNoBacon/{game}", "GamesNoBacon"), (f"{GB}/GamesNoBacon/kit", "GamesNoBacon")):
+                r = subprocess.run(["rsync", "-a", "--delete", *NEVER, *rsh, src, f"m3:gamesnobacon/live/{dst}/"])
+                if r.returncode not in (0, 24): sys.exit("NOT STARTED: copying failed")
+            kit = [f"{GB}/kit/{f}" for f in os.listdir(f"{GB}/kit") if f.endswith((".mjs", ".js"))]
+            subprocess.run(["rsync", "-a", *rsh, *kit, "m3:gamesnobacon/live/kit/"], check=True)
+            # APFS clones: a whole copy in a moment that takes no space
+            subprocess.run([*SSH, f"mkdir -p {J}/gb/GamesNoBacon && cp -cR gamesnobacon/live/kit {J}/gb/ && "
+                            f"cp -cR gamesnobacon/live/GamesNoBacon/{game} gamesnobacon/live/GamesNoBacon/kit {J}/gb/GamesNoBacon/ && mkdir -p {J}/gb/GamesNoBacon/afterlight/src"], check=True)
+        for e in dict.fromkeys(extra):
+            rel = os.path.relpath(os.path.dirname(e), GB)
+            subprocess.run([*SSH, f"mkdir -p {shlex.quote(f'{J}/gb/{rel}')}"], check=True)
+            subprocess.run(["rsync", "-a", *NEVER, *rsh, e, f"m3:{J}/gb/{rel}/"], check=True)
+        subprocess.run([*SSH, f"cat > {J}/hook.cjs"], input=HOOK.encode(), check=True)
+        subprocess.run([*SSH, f"cat > {J}/run.py"], input=REMOTE.encode(), check=True)
+        print(f"copied in {time.time() - t0:.0f} s", flush=True)
+        line = " ".join(shlex.quote(c) for c in cmd).replace(GB, f"$HOME/{J}/gb").replace("'$HOME", '"$HOME"\'')
+        go = " ".join(shlex.quote(x) for x in [job, game, str(limit), "1" if kind == "perf" else "0", "0" if kind == "run" or "--no-build" in opts else "1", line])
+        p = subprocess.Popen([*SSH, f"/opt/homebrew/bin/python3 -u {J}/run.py {go}"], stdin=subprocess.PIPE)
+        rc = p.wait()
+        new = subprocess.run([*SSH, f"cd {J}/gb && [ -e ../start ] && find . -type f -newer ../start -not -path '*/node_modules/*' -not -path '*/dist/*'"],
+                             capture_output=True, text=True).stdout
+        if new.strip():
+            os.makedirs(out, exist_ok=True)
+            subprocess.run(["rsync", "-a", "--files-from=-", *rsh, f"m3:{J}/gb/", out + "/"], input=new, text=True, check=True)
+            for f in new.split("\n"):
+                if f: print("->", os.path.normpath(os.path.join(out, f)))
+        print(f"rc={rc} total={time.time() - t0:.0f}s", flush=True)
+    finally:
+        subprocess.run([*SSH, f"rm -rf {J}"])
+        del slots
+    sys.exit(rc)
+
+
+main()

@@ -8,6 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { skiff } from './heights.js';
 import { quayWriting } from './ashore.js';
+import { createFlood } from './parts/flood.js';
+import { evacuation } from './parts/leftbehind.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -21,7 +23,7 @@ export default async function quay(kit) {
   kit.pbr('hull', 'weathered_brown_planks', .9, { mean: [.14, .11, .085], roughness: .6, side: T.DoubleSide });
   kit.pbr('wool', 'hessian_230', .4, { color: 0x8290a8, roughness: 1, side: T.DoubleSide });
   kit.std('tin', { color: 0x9aa4a0, roughness: .35, metalness: .6 });
-  const models = await kit.models([...FERRY_MODELS, 'industrial_wall_lamp']);
+  const models = await kit.models([...FERRY_MODELS, 'industrial_wall_lamp', 'vintage_suitcase', 'painted_wooden_chair_01']);
   const group = new T.Group();
   group.name = 'South Quay';
   const batch = L.createBatch(kit);
@@ -65,10 +67,10 @@ export default async function quay(kit) {
   // Warehouses. Facades are built facing +Z, then turned to face the water.
   const houses = [
     { z: 8.5, w: 9, h: 7.4, wall: 'brick', lit: [[1, 2]] },
-    { z: .2, w: 7.4, h: 9.2, wall: 'plaster', lit: [[2, 0]], tint: 0x9aa39a },
-    { z: -7.4, w: 7.6, h: 6.4, wall: 'brick', lit: [], tint: 0xc0b4ac },
-    { z: -14.6, w: 6.6, h: 8.4, wall: 'plaster', lit: [[1, 1]], tint: 0xa89a88 },
-    { z: -21.3, w: 6.6, h: 7, wall: 'brick', lit: [[1, 0]] },
+    { z: .2, w: 7.4, h: 9.2, wall: 'plaster', lit: [], tint: 0x9aa39a },
+    { z: -7.4, w: 7.6, h: 6.4, wall: 'brick', lit: [[2, 1]], tint: 0xc0b4ac },
+    { z: -14.6, w: 6.6, h: 8.4, wall: 'plaster', lit: [], tint: 0xa89a88 },
+    { z: -21.3, w: 6.6, h: 7, wall: 'brick', lit: [[1, 1]] },
   ];
   for (const [index, house] of houses.entries()) facade(batch, house, r, index);
 
@@ -143,7 +145,7 @@ export default async function quay(kit) {
     batch.add('iron', cyl(.055, .09, 3.6, 10), { p: [x, 1.95, z] });
     batch.add('iron', new T.TorusGeometry(.075, .02, 6, 14), { p: [x, 3.1, z], r: [PI / 2, 0, 0] });
     batch.add('iron', tube([[x, 3.7, z], [x - .15, 4.02, z], [x - .55, 3.98, z], [x - .66, 3.72, z]], .028, 20));
-    lamps.push(L.lantern(kit, batch, group, [x - .66, 3.5, z], { power: z < -20 ? 42 : 26, size: 1.25 }));
+    lamps.push(L.lantern(kit, batch, group, [x - .66, 3.5, z], { power: 26, size: 1.25 }));
     batch.add('iron', cyl(.008, .008, .14, 4), { p: [x - .66, 3.72, z] });
   }
   for (const z of [-7, -19]) {
@@ -151,10 +153,11 @@ export default async function quay(kit) {
     batch.add('iron', tube([[-5.2, 3.1, z], [-4.95, 3.22, z], [-4.62, 3.08, z]], .022, 12));
     lamps.push(L.lantern(kit, batch, group, [-4.6, 2.84, z], { power: 13, distance: 11, light: z > -10 }));
   }
-  // A lantern on a post at the head of the gangway: the light the two of them stand in.
-  batch.add('iron', cyl(.09, .12, .2, 10), { p: [-1.55, .1, -25.55] });
-  batch.add('iron', cyl(.032, .05, 2.75, 8), { p: [-1.55, 1.5, -25.55] });
-  lamps.push(L.lantern(kit, batch, group, [-1.55, 2.95, -25.55], { power: 16, distance: 11 }));
+  // The gangway lantern, on a bracket off the deckhouse beside her: the light the two of them stand in.
+  // (A post on the quay stood across the middle of the title picture.)
+  rod(batch, 'iron', [-1.55, 3.0, -28.05], [-1.55, 3.0, -27.15], .018);
+  rod(batch, 'iron', [-1.55, 2.6, -28.05], [-1.55, 2.98, -27.5], .012);
+  lamps.push(L.lantern(kit, batch, group, [-1.55, 2.76, -27.15], { power: 17, distance: 11, size: .9 }));
   // Over the saloon door, turned up.
   if (ferryLamps[0]?.light) { ferryLamps[0].light.intensity *= 2.4; ferryLamps[0].power *= 2.4; }
   // Light that is only baked (hidden, so it costs nothing per frame): the far wall lamp, the skiff's lamp,
@@ -182,7 +185,10 @@ export default async function quay(kit) {
   for (const name of ['rope', 'rubber', 'burlap']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
   // The clock on its tower off the quay head: what is left of the night, red on white.
-  const clock = addClockTower(kit, group, { at: [9.5, WATER - .6, -30], turn: -.42, height: 11.5 });
+  const clock = addClockTower(kit, group, { at: [6.5, WATER - .6, -34], turn: -.42, height: 14 });
+  // the second thing seen: its face burns red-white over the boat
+  group.traverse(o => { if (o.name === 'clock-face') { o.material.emissive.set(0xffa090); o.material.emissiveIntensity = 1.7; o.material.fog = false; } });
+  const adrift = evacuation(kit, group, models, r);
   L.blockers(kit, group, [
     [1, 8, 38, -5.75, 4, -6], // warehouse fronts
     [9.6, 2.4, 3.7, -5.2, 2, -29.9], // saloon of the Quince
@@ -194,9 +200,9 @@ export default async function quay(kit) {
       [72, -80, 55, -PI / 4, 2], [-55, -75, 55, PI / 4, 2], [70, 55, 55, -3 * PI / 4, 1]],
   });
 
-  const moon = new T.DirectionalLight(0x93aac6, .35);
+  const moon = new T.DirectionalLight(0x93aac6, .25);
   moon.position.set(-4, 11, 4);
-  group.add(moon, new T.HemisphereLight(0x45566c, 0x141210, 1.5));
+  group.add(moon, new T.HemisphereLight(0x45566c, 0x141210, .1));
   // The one shadow caster follows whichever quay lamp the camera is looking past.
   const key = L.createSpotKey({ intensity: 20, distance: 15, angle: 1.3 });
   group.add(key, key.target);
@@ -228,26 +234,28 @@ export default async function quay(kit) {
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, mirror: seaMirror, fog });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 3600 : 2000, floor: -.1 });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 3.4, -25, 4, .005], count: 220 });
-  group.add(water, rain, splashes, haze, L.createSky(kit));
+  // the far third of the street is already under
+  const flood = createFlood(kit, { rect: [-5.2, 3.3, -25.7, -11.5], time, lamps: lampSet, mirror: groundMirror, fog });
+  group.add(water, rain, splashes, haze, flood, L.createSky(kit));
 
   return {
     group, fog, time, practicals,
     background: new T.Color(0x111c28),
     exposure: 1.15,
-    envIntensity: .35,
+    envIntensity: .2,
     // who lights a face here: the lamps and the bake, not a rig (film/camera.js)
     rig: { key: .25, rim: 0, look: .5 },
     envAt: [0, 1.7, -8],
     mirrors: [groundMirror, seaMirror],
     mirrorEvery: 2,
     // Small clutter never reads in a rippled reflection, so it is not drawn there.
-    hide: [water, rain, splashes, haze, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
+    hide: [water, rain, splashes, haze, flood, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
     clock: clock.set,
     write: written.write,
     water(m) {
       water.position.y = seaMirror.height = WATER + m;
     },
-    tick(t, dt, camera) { followKey(camera, dt); },
+    tick(t, dt, camera) { followKey(camera, dt); adrift(t); },
     anchors: {
       start: { p: [0, 0, 1], yaw: PI },
       gangway: { p: [.8, 0, -25], yaw: PI },
@@ -264,7 +272,7 @@ export default async function quay(kit) {
       blocks: [
         ...posts.map(([x, z]) => ({ x, z, r: .32 })),
         { x: 2.95, z: -3.2, r: .28 }, { x: 2.95, z: -14.2, r: .28 }, { x: 2.55, z: -24.3, r: .28 },
-        { x: -1.55, z: -25.55, r: .2 }, { x: -4, z: -7, r: .75 }, { x: 1.75, z: -6.1, r: .75 }, { x: -3.7, z: -1.4, r: .4 }, { x: 2.35, z: 1, r: .4 }, { x: 2.3, z: -9.4, r: .4 }, { x: 2.3, z: -23, r: .34 },
+        { x: -4, z: -7, r: .75 }, { x: 1.75, z: -6.1, r: .75 }, { x: -3.7, z: -1.4, r: .4 }, { x: 2.35, z: 1, r: .4 }, { x: 2.3, z: -9.4, r: .4 }, { x: 2.3, z: -23, r: .34 }, { x: -2.1, z: -15.6, r: .8 },
       ],
     },
   };

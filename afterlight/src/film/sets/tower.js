@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
 import { createCity } from './city.js';
 import { roof, skies } from './heights.js';
+import { createStage } from './city-stage.js';
+import { stageTower } from './tower-stage.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -15,6 +17,7 @@ const DESK = { x: -.1, y: .78, z: -.85 };
 
 export default async function tower(kit) {
   L.commonMaterials(kit);
+  const models = await kit.models(['vintage_radio_transceiver', 'painted_wooden_chair_01']);
   kit.pbr('floor', 'weathered_brown_planks', 1.6, { mean: [.11, .084, .062], roughness: .5 });
   kit.pbr('walnut', 'dark_wood', .9, { mean: [.15, .122, .1], roughness: .52, normal: .8 });
   kit.pbr('lime', 'plastered_wall_04', 2.2, { color: 0x8c8878, roughness: .9, normal: 1.3, side: T.DoubleSide });
@@ -220,6 +223,9 @@ export default async function tower(kit) {
   group.add(spill);
   lamps.push({ p: spill.position.toArray(), light: spill, glow: null, power: .1 });
   batch.build(group);
+  // The story's papers, boards, line keys and visitors (tower-stage.js).
+  const stage = createStage(kit, group);
+  const staged = await stageTower(kit, group, stage, models, { radius: R, doorTurn: DOOR * STEP });
 
   // Rain on the glass: standing beads and crooked runs, lit from inside by the lamps.
   const glassLight = { value: new T.Color() };
@@ -298,18 +304,20 @@ export default async function tower(kit) {
     practicals: lamps,
     background: new T.Color(0x0d141c),
     exposure: 1.15,
-    envIntensity: .8,
+    envIntensity: .5,
     envAt: [0, 1.6, .3],
     mirrors: [],
     hide: [water, rain, glazing],
-    anchors: {
+    anchors: stage.merge({
       mara: { p: [-.7, 0, .15], yaw: PI / 2 },
       sil: { p: [.65, 0, .3], yaw: -PI / 2 },
       ines: { p: [.55, 0, -.02], yaw: -PI / 2 },
       teo: { p: [1.5, 0, -.7], yaw: -PI / 2 },
       table: { p: [x, y, z + .14], yaw: 0 },
       window: { p: [0, 1.55, -R + .1], yaw: 0 },
-    },
+    }),
+    write: stage.write,
+    clock: staged.clock,
     walk: {
       floorY: 0,
       polygon: Array.from({ length: 10 }, (_, i) => [Math.sin(i * STEP) * 2.6, Math.cos(i * STEP) * 2.6]),
@@ -321,12 +329,21 @@ export default async function tower(kit) {
   const day = set.light;
   set.light = name => {
     day(name);
+    // by night the lamps do the work: the skylight and the moon through the panes only hint
+    if (name !== 'day') { hemi.intensity *= name === 'first' ? .6 : .35; sun.intensity *= name === 'first' ? .5 : .25; }
     key.color.set(name === 'day' ? 0xc8d4da : L.WARM);
     // Glass takes the sky's tone by day, the lamps' by night.
     glassLight.value.set({ first: 0x9a8a88, day: 0xaab2b6 }[name] ?? 0x8a7260);
     kit.materials.pilot.emissiveIntensity = name === 'day' ? .15 : 2.2;
-    hemi.intensity *= name === 'day' ? 1 : .8;
     city.lights(name === 'day' ? 1 : 1.5); // the only lights left, so they must carry
+  };
+  // skies() ticks the sky's share of the light; in this lamp-lit room less of it, and the story's boards turn
+  const sky_ = set.tick;
+  set.tick = (t, dt = .016, camera = undefined) => {
+    sky_();
+    const scene = /** @type {any} */ (set.group.parent);
+    if (scene?.isScene) scene.environmentIntensity *= .65;
+    stage.tick(dt, camera);
   };
   set.light('night');
   return set;

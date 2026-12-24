@@ -120,7 +120,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 26px; border: 0; bord
 @keyframes preparing { from { transform: translateX(-105%) } to { transform: translateX(715%) } }
 
 /* Menu: title, destination blind, one plate to press. */
-#menu { display: flex; padding: 4vh 6vw; overflow: auto; background: linear-gradient(90deg,#0b1110e8 0,#0b1110b0 26%,#0b111033 46%,transparent 62%) }
+#menu { display: flex; padding: 4vh 6vw; overflow: auto; background: linear-gradient(90deg,#0b1110e0 0,#0b1110a0 24%,transparent 46%) }
 #lobby { width: clamp(330px,28vw,440px); margin: auto 0; flex-shrink: 0; text-shadow: 0 1px 3px #000c }
 .brand { margin-bottom: 3.4vh }
 .brand h1 { font: 800 clamp(3.4rem,7vw,7rem)/.9 var(--display); text-transform: uppercase; letter-spacing: .06em }
@@ -342,7 +342,7 @@ dialog.panel { overflow: auto }
 #progress { height: 100%; background: var(--paper); transform: scaleX(0); transform-origin: left }
 #toast { bottom: 17vh; position: fixed; max-width: 56vw; text-align: center; font-size: var(--small) }
 /* The death ticket: the kill stub's paper, made large enough to read at a glance. */
-#downed { position: absolute; top: 58%; left: 66%; transform: translateX(-50%) rotate(-1.6deg); pointer-events: none; filter: drop-shadow(0 6px 14px #000c) }
+#downed { position: absolute; top: 58%; left: 66%; transform: translateX(-50%) rotate(-1.6deg); pointer-events: none }
 #downed .fx-stub { width: max-content; min-width: 19rem; max-width: min(86vw,30rem); padding: .55rem 2.3rem .5rem 2.1rem; font-family: var(--text); background: var(--paper) }
 #downed small { font-size: var(--small); letter-spacing: .04em }
 #downed span { display: block; line-height: 1.3 }
@@ -488,3 +488,6 @@ dialog.panel { overflow: auto }
 .fx-bulletin:empty, .fx-bulletin[hidden] { display: none }
 .fx-bulletin.cut { color: var(--oxide) }
 #site-keys.one-site span + span { display: none }
+
+/* The ticket's shadow is its own: a filter would repaint the street behind it in every frame. */
+#downed .fx-stub { box-shadow: 0 6px 16px #000c }

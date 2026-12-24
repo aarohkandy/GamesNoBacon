@@ -18,7 +18,7 @@ import { createCampaign } from './campaign-ui.js'
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
 let lastGap
-let audio = createAudio(mapId)
+const audio = createAudio(mapId)
 const radar = createRadar(document.getElementById('radar'))
 const hitfx = createHitFX()
 const ui = createUI({
@@ -132,9 +132,9 @@ function welcome(state, id, resumed) {
 }
 
 function end(error = '') {
-  audio.dispose().catch(err => console.warn('Could not close match audio.', err))
-  audio = createAudio(mapId)
-  audio.setVolume(ui.settings.volume)
+  // One AudioContext for the life of the page: a new one decodes every sound again.
+  audio.duck(false)
+  audio.muffle?.(0)
   hitfx.clear()
   bodies.length = 0
   game = previous = player = predicted = death = null

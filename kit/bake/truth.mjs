@@ -19,7 +19,7 @@ try {
   await page.exposeFunction('__put', (name, data) => writeFileSync(join(work, name), Buffer.from(data, 'base64')));
   await page.addInitScript({ content: readFileSync(join(here, 'truth_capture.js'), 'utf8') });
   await page.reload();
-  const loaded = () => page.waitForFunction(() => document.querySelector('canvas') && window.__truth?.calls.length
+  const loaded = () => page.waitForFunction(() => document.querySelector('canvas') && window.__truth?.calls.size
     && !/PREPARING|LIGHTING|LOADING/i.test(document.body.innerText), null, { timeout: 120000, polling: 500 })
     .catch(() => console.log('WARNING: still loading after 120 s'));
   await loaded();

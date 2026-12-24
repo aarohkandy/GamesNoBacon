@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createCheck, LIMITS, type CheckInput, type CheckView } from '../tactical/client/camera-check.js'
+import { createCheck, createFresh, LIMITS, type CheckInput, type CheckView } from '../tactical/client/camera-check.js'
 import { createAdvice } from '../tactical/client/hand-help.js'
-import type { LightState } from '../tactical/client/fist'
+import { createFistDetector, type LightState } from '../tactical/client/fist'
 
 let seed = 1
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -92,7 +92,7 @@ describe('camera check, good runs', () => {
     expect(r.first('nohands')).toBeLessThan(2)
     expect(r.log.find(l => l.s > 9)!.view.actions).toEqual(['retry', 'defaults', 'mouse'])
     expect(r.view.stage).toBe('ready')
-    expect(r.log.filter(l => l.s > 14.05).every(l => !l.view.fault)).toBe(true)
+    expect(r.log.filter(l => l.s > 14.25).every(l => !l.view.fault)).toBe(true)
   })
   it('16:9 or portrait positions work: only the fractions matter', () => {
     const r = run(good({ left: { o: 1.8, x: .1, y: .75 }, right: { o: 1.8, x: .9, y: .2 } }), 8)
@@ -221,6 +221,112 @@ describe('camera check, noise at a limit', () => {
       const r = run(() => random() < .9 ? {} : both(), 30)
       expect(r.log.every(l => l.view.stage === 'find')).toBe(true)
     }
+  })
+})
+
+describe('camera check, only what is true now', () => {
+  const stuckFor = (scene: Scene) => {
+    const check = createCheck()
+    let now = 1000
+    for (; now < 10000; now += 33) check.push(input({}), now)
+    const titles: string[] = []
+    for (let i = 0; i < 90; i++, now += 33) {
+      const { title } = check.push(input(i % 3 ? scene : both()), now)
+      if (title !== titles.at(-1)) titles.push(title)
+    }
+    return titles
+  }
+  it('does not flicker when stuck and a hand is good only now and then', () => {
+    for (const scene of [both({ o: 1.2 }), both({ size: .06 }), {}]) expect(stuckFor(scene).length).toBeLessThanOrEqual(3)
+  })
+  it('an open hand reading near the limit passes without flickering', () => {
+    for (const mean of [1.47, 1.49]) {
+      seed = 7
+      const r = run(() => both({ o: mean + (random() + random() + random() - 1.5) * .08 }), 4, { profile: { F: 1, O: 1.9 } })
+      expect(r.view.stage).toBe('ready')
+      expect(new Set(r.log.map(l => l.view.title)).size).toBeLessThanOrEqual(2)
+    }
+  })
+  it('asks for the fist before the fling, and never says faster without a slow opening', () => {
+    const titles = new Set<string>()
+    const r = run((s, view) => {
+      if (view) titles.add(view.stage + ': ' + view.title)
+      return view?.stage === 'fists' ? fists : both()
+    }, 14)
+    expect(r.view).toMatchObject({ stage: 'throw', fault: 'nothrow', title: 'Make a fist first.' })
+    expect([...titles].filter(t => t.startsWith('throw'))).toEqual(['throw: Make a fist.', 'throw: Make a fist first.'])
+  })
+  it('a slow camera is a note under the instruction, and says nothing of the light', () => {
+    const r = run(() => ({}), 1.4, { fps: 8 })
+    expect(r.view).toMatchObject({ title: 'Show me your hands.', fault: 'slow' })
+    expect(r.view.note).not.toMatch(/bright|light|lamp/i)
+  })
+  it('says which hand is seen and how', () => {
+    const r = run(() => ({ left: { o: 1.85, size: .4 }, right: null }), 2)
+    expect(r.view.hands).toEqual({ left: 'near', right: 'unseen' })
+  })
+  it('skipping does not claim the hands were found', () => {
+    const r = run(() => ({}), 9)
+    r.check.useDefaults()
+    expect(r.check.push(input({}), 11000)).toMatchObject({ title: 'Carry on.', good: { left: false, right: false }, progress: 0 })
+  })
+  it('offers no retry it cannot do, and one when tracking is slow to load', () => {
+    expect(run(() => ({ stream: 'frozen', canRetry: false }), 1).view.actions).toEqual(['mouse'])
+    expect(run(() => ({ model: 'loading' }), 9).view).toMatchObject({ title: 'Still getting ready.', actions: ['retry', 'mouse'] })
+  })
+  it('sends a denied player to system settings only when the browser already allows', () => {
+    expect(run(() => ({ stream: 'denied' }), 1).view.line).toContain('address bar')
+    expect(run(() => ({ stream: 'denied', blocked: 'mac' }), 1).view.line).toContain('Privacy & Security')
+  })
+})
+
+/** The real detector feeds the check, as camera-view.js wires them: 30 camera frames a second, read at 60. */
+describe('camera check with the real detector', () => {
+  function hand(x: number, o: number, size = .12) {
+    const local = Array.from({ length: 21 }, () => [0, 0])
+    ;[[-.42, -.93], [0, -1], [.38, -.95], [.7, -.82]].forEach(([bx, by], f) => {
+      for (let j = 0; j < 4; j++) local[5 + f * 4 + j] = [bx * (1 + (o - 1) * j / 3), by * (1 + (o - 1) * j / 3)]
+    })
+    for (let j = 1; j <= 4; j++) local[j] = [-.3 - .15 * j, -.2 - .12 * j]
+    const palm = [0, 1].map(k => [0, 5, 9, 13, 17].reduce((a, i) => a + local[i][k] / 5, 0))
+    return local.map(([a, b]) => ({ x: 1 - x + (a - palm[0]) * size * .75, y: .6 + (b - palm[1]) * size, z: 0 }))
+  }
+  function real(script: (t: number, stage: string) => number, ms: number, profile: { F: number; O: number } | null = null) {
+    const detector = createFistDetector(), check = createCheck({ profile }), fresh = createFresh()
+    let camera = 0, view: CheckView | null = null
+    const stages = new Set<string>()
+    for (let t = 0; t < ms; t += 1000 / 60) {
+      const now = 1000 + t
+      if (t >= camera) {
+        camera += 1000 / 30
+        const o = script(t, view?.stage ?? 'find')
+        detector.push({ time: now, hands: o ? [hand(.3, o), hand(.7, o)] : [], sourceWidth: 640, sourceHeight: 480 })
+      }
+      const light = detector.state(now)
+      const seen = (side: 'left' | 'right') => {
+        const q = fresh(side, detector.seen(side), now)
+        return q && light[side].present ? { o: q.o, size: q.S } : null
+      }
+      view = check.push({ stream: 'on', model: 'ready', luma: 120, fps: 30, light, seen: { left: seen('left'), right: seen('right') }, burst: false, turned: false }, now)
+      stages.add(view.stage)
+    }
+    return [...stages]
+  }
+  it('a fist that leaves the picture does not finish the fists step', () => {
+    for (const held of [200, 300, 400]) {
+      let from = -1
+      const stages = real((t, stage) => {
+        if (stage === 'fists' && from < 0) from = t + 300
+        return from < 0 || t < from ? 1.85 : t < from + held ? 1 : 0
+      }, 4000)
+      expect(stages).toEqual(['find', 'fists'])
+    }
+  })
+  it('two camera frames do not pass a saved player', () => {
+    expect(real(t => t < 1 || Math.abs(t - 400) < 17 ? 1.85 : 0, 2000, { F: 1, O: 1.9 })).toEqual(['find'])
+  })
+  it('hands held there do', () => {
+    expect(real(() => 1.85, 1500, { F: 1, O: 1.9 })).toEqual(['find', 'ready'])
   })
 })
 

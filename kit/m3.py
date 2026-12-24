@@ -2,9 +2,10 @@
 """m3.py: run a browser test on the owner's M3 Pro MacBook. Real graphics card, near real speed.
   m3.py shot <game> [--out DIR] [--timeout S] [--no-build] [--with PATH]... -- node script.mjs ...
   m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
-  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped; waits for a speed
-                                                            window that the coordinator opens; ask when it matters
-Up to 6 jobs at once, as memory allows. --with sends a file or folder under gamebacon/ along (never downloads/).
+  m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   true speed, frame rate uncapped, at most 600 s: no other page
+                                                            runs, renders are paused meanwhile. At most one in 10 minutes. M3_VSYNC=1 keeps 60 a second.
+Three queues, oldest first in each: renders (anything that names blender, 3 places), pages over 400 s (3, at most 900 s), short pages (5, so
+an honest short --timeout starts sooner). All only while memory is free. --with sends a file or folder under gamebacon/ along (never downloads/).
 Blender: "blender -b file.blend -P script.py" renders on the M3 Pro's graphics cores with Cycles and Metal; use it for
 one or two frames at a time and farm.py bake for many. Set the device to METAL in your script.
 <game>: crosswind, parallax or afterlight. Every job gets its own fresh copy of the working tree, builds the game,
@@ -20,7 +21,7 @@ GB = "/Users/aaroh/gamebacon"
 CONF = f"{GB}/downloads/m3-ssh.conf"
 SSH = ["ssh", "-F", CONF, "m3"]
 STATE = f"{GB}/kit/.m3"
-SLOTS = 6
+RENDER, LONG, SHORT = (0, 1, 2), (3, 4, 5), (7, 6, 5, 4, 3)
 NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=/kit/out", "--exclude=*.tmp", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
          "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
 
@@ -44,6 +45,13 @@ REMOTE = r"""
 import os, re, select, shutil, signal, subprocess, sys, time
 job, game, limit, perf, build, cmd = sys.argv[1:7]
 home = os.path.expanduser('~/gamesnobacon'); J = f'{home}/jobs.noindex/{job}'; R = f'{J}/gb'
+quiet = f'{home}/quiet'; OTHERS = '[M]acOS/Blender .*gamesnobacon|[g]amesnobacon/fill/|[s]cripts/matches.js 7'
+def others(sig): subprocess.run(['pkill', sig, '-f', OTHERS])
+def hush():
+    open(quiet, 'w').close(); others('-STOP')
+    # if this job dies badly, everything still goes on afterwards
+    subprocess.Popen(['/bin/sh', '-c', f"sleep {int(limit) + 200}; rm -f '{quiet}'; pkill -CONT -f '{OTHERS}'"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 def clean(p=None):
     if p:
         try: os.killpg(p.pid, signal.SIGTERM); time.sleep(1.5); os.killpg(p.pid, signal.SIGKILL)
@@ -56,13 +64,15 @@ for base, dirs, files in os.walk(R):
         if f.endswith(('.mjs', '.js', '.cjs', '.ts', '.py', '.sh')):
             p = os.path.join(base, f); b = open(p, 'rb').read()
             if b'/Users/aaroh/gamebacon' in b: open(p, 'wb').write(b.replace(b'/Users/aaroh/gamebacon', R.encode()))
-env = {**os.environ, 'PATH': f'{home}/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'TMPDIR': f'{J}/tmp/', 'M3_PERF': perf,
+env = {**os.environ, 'PATH': f'{home}/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'TMPDIR': f'{J}/tmp/', 'M3_PERF': '0' if os.environ.get('M3_VSYNC') else perf,
        'NODE_OPTIONS': f'--require={J}/hook.cjs'}
 D = f'{R}/GamesNoBacon/{game}'
 t0 = time.time(); end = t0 + int(limit); rc = 1
 def run(c):
+    global end
     p = subprocess.Popen(['/bin/bash', '-c', c], cwd=D, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
     while p.poll() is None:
+        if perf == '0' and os.path.exists(quiet): end += .2  # paused time does not count
         if select.select([sys.stdin], [], [], .2)[0] and not os.read(0, 1): clean(p); sys.exit(1)
         if time.time() > end: print(f'TIMEOUT after {limit} s', flush=True); clean(p); return 124
     clean(p); return p.returncode
@@ -72,13 +82,16 @@ try:
         if rc: print('BUILD FAILED\n' + open(f'{J}/tmp/build.log').read()[-3000:], flush=True); sys.exit(rc)
         print(f'built in {time.time()-t0:.0f} s', flush=True)
     open(f'{J}/start', 'w').close(); time.sleep(.05)
+    if perf == '1': hush(); time.sleep(5); t0 = time.time(); end = t0 + int(limit)
     rc = run(cmd)
-finally: clean()
+finally:
+    clean()
+    if perf == '1': os.path.exists(quiet) and os.remove(quiet); others('-CONT')
 sys.exit(rc)
 """
 
 
-def roomy():
+def roomy(most):
     """Memory decides how many jobs run together; the reading comes from the owner's always-on screen."""
     seen = f"{STATE}/mem.json"  # one reading serves everybody who waits
     try:
@@ -88,48 +101,68 @@ def roomy():
             with open(f"{seen}.{os.getpid()}", "w") as f: f.write(r.stdout)
             os.replace(f"{seen}.{os.getpid()}", seen)
         m = json.load(open(seen))["mem"]
-        return m["pressure"] == "normal" and m["used"] < 14.5e9  # above this it swaps and everything crawls
+        return m["pressure"] == "normal" and m["used"] < most
     except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         return True
 
 
-def take(kind):
-    """A place for a job as long as there is memory. Speed jobs need the machine alone: they run at once when it is
-    empty, otherwise they wait for a speed window, which the coordinator opens."""
-    os.makedirs(STATE, exist_ok=True)
-    asked, told, flag = time.time(), False, f"{STATE}/speed-window"
-    # M3_FIRST=1 (ray tracing for the look test): while such a job waits, other new jobs let it go ahead
-    first, ahead = bool(os.environ.get("M3_FIRST")), f"{STATE}/first-waits"
-    def behind():
-        try: return not first and time.time() - os.path.getmtime(ahead) < 5
-        except OSError: return False
-    def window():
-        try: return 0 <= time.time() - os.path.getmtime(flag) < 6
-        except OSError: return False
-    while True:
-        held = []
-        if kind == "perf":
-            for i in range(SLOTS):
-                f = open(f"{STATE}/slot-{i}", "w"); held.append(f)
-                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except OSError: break
-            else:
-                open(flag, "w").close()
-                return held
-            # emptying the machine costs minutes of idling, so only the coordinator opens a speed window (touch speed-ok)
-            if os.path.exists(f"{STATE}/speed-ok"): open(flag, "w").close()
-        elif not window() and not behind():
-            if first: open(ahead, "w").close()
-            for i in range(SLOTS):
-                f = open(f"{STATE}/slot-{i}", "w")
-                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except OSError: f.close(); continue
-                if roomy(): return [f]
-                f.close(); break
-        for f in held: f.close()
-        if not told:
-            print("waiting for a place on the M3", flush=True); told = True
-        time.sleep(4)
+def lock(i):
+    f = open(f"{STATE}/slot-{i}", "w")
+    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return f
+    except OSError: f.close()
+
+
+def waiting():
+    """Tickets of living jobs as (time, pid, lane), oldest first."""
+    out = []
+    for n in os.listdir(f"{STATE}/tickets"):
+        t, pid, lane = n.split("_")
+        try: os.kill(int(pid), 0); out.append((float(t), int(pid), lane))
+        except OSError:
+            try: os.remove(f"{STATE}/tickets/{n}")
+            except OSError: pass
+    return sorted(out)
+
+
+def age(f):
+    try: return time.time() - os.path.getmtime(f"{STATE}/{f}")
+    except OSError: return 1e9
+
+
+def take(lane):
+    """A place in the job's lane, oldest ticket first. M3_FIRST=1 (the look test) counts as having waited 15 minutes already.
+    A speed job collects all page places while renders go on, so the machine never idles for it."""
+    os.makedirs(f"{STATE}/tickets", exist_ok=True)
+    me = time.time() - (900 if os.environ.get("M3_FIRST") else 0)
+    ticket, told, held = f"{STATE}/tickets/{me:.3f}_{os.getpid()}_{lane}", None, {}
+    open(ticket, "w").close()
+    try:
+        while True:
+            q = waiting(); ahead = sum(l == lane and (t, p) < (round(me, 3), os.getpid()) for t, p, l in q)
+            rested = age("speed-last") > 600; due = rested and any(l == "speed" for _, _, l in q)
+            if ahead or (lane == "speed" and not rested): pass
+            elif lane == "speed":
+                for i in LONG + (6, 7):  # the long pages first; short ones go on in 6 and 7 until those are done
+                    if i > 5 and not all(k in held for k in LONG): break
+                    if i not in held and (f := lock(i)): held[i] = f
+                if len(held) == 5 and roomy(16.6e9): return list(held.values())
+            elif not (lane == "long" and due):
+                for i in {"render": RENDER, "long": LONG, "short": SHORT[:2] if due else SHORT}[lane]:
+                    if f := lock(i):
+                        # a page needs under 2 GB; a render brings its own turn (bin/blender) and up to 9 GB
+                        if roomy({"render": 15.5e9, "long": 16e9, "short": 16.8e9}[lane]): return [f]
+                        f.close(); break
+            if told != ahead:
+                print(f"waiting for a place on the M3: {ahead} ahead in the {lane} queue", flush=True); told = ahead
+            time.sleep(4)
+    finally: os.remove(ticket)
+
+
+def names_blender(cmd):
+    for c in cmd:
+        if "blender" in c.lower(): return True
+        if os.path.isfile(c) and os.path.getsize(c) < 1e6 and "blender" in open(c, errors="ignore").read().lower(): return True
+    return False
 
 
 def main():
@@ -139,7 +172,7 @@ def main():
     cut = a.index("--"); opts, cmd = a[2:cut], a[cut + 1:]
     kind, game = a[:2]
     get = lambda n, d: opts[opts.index(n) + 1] if n in opts else d
-    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 3600)
+    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 600 if kind == "perf" else 3600)
     job = f"{game}-{uuid.uuid4().hex[:8]}"; J = f"gamesnobacon/jobs.noindex/{job}"
     # Named scripts outside the repo and kit travel with the job, at the matching place.
     extra = []
@@ -160,7 +193,9 @@ def main():
             if not p.startswith(f"{GB}/") or "/downloads" in p or "/.git" in p or not os.path.exists(p):
                 sys.exit(f"NOT STARTED: cannot send {p}")
             extra.append(p)
-    slots = take(kind)
+    render = kind != "perf" and (bool(os.environ.get("M3_FIRST")) or names_blender(cmd))
+    if not render: limit = min(limit, 900)  # split longer page work: one long page would hold up every speed test
+    slots = take("speed" if kind == "perf" else "render" if render else "long" if limit > 400 else "short")
     t0 = time.time()
     rsh = ["-e", f"ssh -F {CONF}"]
     try:
@@ -184,7 +219,7 @@ def main():
         print(f"copied in {time.time() - t0:.0f} s", flush=True)
         line = " ".join(shlex.quote(c) for c in cmd).replace(GB, f"$HOME/{J}/gb").replace("'$HOME", '"$HOME"\'')
         go = " ".join(shlex.quote(x) for x in [job, game, str(limit), "1" if kind == "perf" else "0", "0" if kind == "run" or "--no-build" in opts else "1", line])
-        p = subprocess.Popen([*SSH, f"/opt/homebrew/bin/python3 -u {J}/run.py {go}"], stdin=subprocess.PIPE)
+        p = subprocess.Popen([*SSH, f"M3_VSYNC={'1' if os.environ.get('M3_VSYNC') else ''} /opt/homebrew/bin/python3 -u {J}/run.py {go}"], stdin=subprocess.PIPE)
         rc = p.wait()
         new = subprocess.run([*SSH, f"cd {J}/gb && [ -e ../start ] && find . -type f -newer ../start -not -path '*/node_modules/*' -not -path '*/dist/*'"],
                              capture_output=True, text=True).stdout
@@ -196,6 +231,7 @@ def main():
         print(f"rc={rc} total={time.time() - t0:.0f}s", flush=True)
     finally:
         subprocess.run([*SSH, f"rm -rf {J}"])
+        if kind == "perf": open(f"{STATE}/speed-last", "w").close()
         del slots
     sys.exit(rc)
 

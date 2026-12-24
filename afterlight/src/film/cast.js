@@ -89,7 +89,7 @@ export async function createActor(name, options = {}) {
   const head = bone('Head'), eyes = [bone('LEye'), bone('REye')].filter(Boolean), hand = bone('R Hand');
   const jaw = person.morphs.map(m => [m, Object.entries(m.morphTargetDictionary).find(([k]) => /(^|_)jawOpen$/i.test(k))?.[1]])
     .filter(([, i]) => i !== undefined);
-  const eye = new T.Vector3(), ahead = new T.Vector3();
+  const eye = new T.Vector3(), ahead = new T.Vector3(), aim = new T.Vector3();
   let clip = 'idle', cue = '', felt = '', track = null, said = 0, talking = 0, loud = 0;
   person.update(.05);
   if (options.silhouette || options.far) alive(person);
@@ -113,22 +113,38 @@ export async function createActor(name, options = {}) {
       return head.getWorldPosition(target);
     },
     hand(target) { root.updateMatrixWorld(true); return hand.getWorldPosition(target); },
+    /** who is attended to on this frame (film.js); acting/direct.js reads it */
+    eyes:/** @type {any} */ (null),
     place(position, yaw) { root.position.copy(position); root.rotation.y = yaw; },
     lamp() {},
     update(dt, {look = null, mouth = 0, mood = '', still = false, speech = null} = {}) {
       clock += dt / 4; // several people share it; only the order of magnitude matters
       const speaking = Boolean(speech) || mouth > .02;
       if (speaking) { talking = .8; heardAt = clock; } else talking -= dt;
-      const tone = MOOD[mood] ?? PLAIN, staged = actor.staged;
+      const tone = MOOD[mood] ?? PLAIN, staged = actor.staged, eyes = actor.eyes;
       // weighing a choice (film.js) comes before the staging note, which comes before the line's mood
-      const feel = actor.reaction ?? (staged?.feel && staged.feel !== 'neutral' ? [staged.feel, .75] : tone.feel);
-      if (felt !== feel.join()) { felt = feel.join(); person.feel(feel[0], feel[1], still ? .05 : 1.2); }
+      let feel = actor.reaction ?? eyes?.feel ?? (staged?.feel && staged.feel !== 'neutral' ? [staged.feel, .75] : tone.feel);
+      // a listener's face answers once the words have reached it, not before them
+      if (!actor.reaction && eyes?.feel && !eyes.speaking && eyes.since < .7 && felt) feel = null;
+      if (feel && felt !== feel.join()) {
+        // a feeling comes in within a second and is let go slowly
+        const easing = felt && +felt.split(',')[1] > feel[1];
+        felt = feel.join();
+        person.feel(feel[0], feel[1], still ? .05 : easing ? 2.6 : .9);
+      }
       // walking, sitting or busy with something: the body keeps to it and only the face talks
       const want = talking > 0 ? TALK[mood] ?? 'talk' : staged?.cue ?? (clock - heardAt < 1.5 ? (tone.still.startsWith('listen') ? tone.still : 'listen') : tone.still);
       if (want !== cue && (clip === 'idle' || clip === 'sit') && !staged?.busy) { cue = want; person.act(want); }
       // no line and nothing to look at is a sitting: straight ahead, into the lens
       if (still && !mood) look = actor.head(ahead).add(eye.set(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)));
-      person.look(staged?.look?.(actor) ?? look, 1);
+      let point = eyes?.own ? look : staged?.look?.(actor) ?? look;
+      // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline
+      if (point && eyes?.level) {
+        const head = actor.head(ahead);
+        point = aim.copy(point);
+        point.y = Math.max(point.y, head.y - .27 * Math.hypot(point.x - head.x, point.z - head.z));
+      }
+      person.look(point, 1);
       if (still && !mood) for (let i = 0; i < 20; i++) person.update(.05);
       if (speech?.track !== track) {
         track = speech?.track ?? null;

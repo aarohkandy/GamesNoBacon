@@ -5,6 +5,7 @@
 // Night is baked. set.light('first'|'day') switches the bake off and you get the old live lighting.
 // Lamp colour and brightness follow set.practicals (dim, flicker, retune: no rebake); shadow lights stay live.
 import * as T from 'three';
+import { precompile } from './sets/lib.js';
 
 const MARK = 2.001; // light.decay that tells the shader "my diffuse is already in the lightmap"
 
@@ -312,6 +313,7 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   const parent = set.group.parent;
   scene.add(set.group);
   set.hide?.forEach(o => { o.visible = false; });
+  await precompile(renderer, scene);
   const pmrem = new T.PMREMGenerator(renderer);
   const target = pmrem.fromScene(scene, .02, .1, 420, { position: new T.Vector3(...(set.envAt ?? [0, 1.7, 0])), size: 128 });
   pmrem.dispose();

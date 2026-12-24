@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { masonryBatch } from './city-mesh.js'
 import { scannedMaterial, SCAN_METRES } from './materials.js'
-import { buildTerminus } from './skyline-station.js'
+import { buildTerminus, CLOCK } from './skyline-station.js'
 import { buildObservatory } from './skyline-observatory.js'
 import { buildStormSky } from './skyline-weather.js'
 export { stormFlash, stormLightningTime } from './skyline-weather.js'
@@ -114,9 +114,34 @@ function blocks(frame, quality) {
   }
 }
 
+// The dial as a thing of its own: 'Blackwater / clock face' stands at the dial's centre, and in it
+// 'Blackwater / clock hour' and 'Blackwater / clock minute' turn about that centre. rotation.z is
+// minus the turn clockwise from twelve, in radians.
+function clockFace(parts, surfaces) {
+  const centred = batch => batch.finish(surfaces).children.slice().map(mesh => {
+    mesh.geometry.translate(-CLOCK.x, -CLOCK.y, -CLOCK.z)
+    mesh.castShadow = mesh.receiveShadow = false
+    mesh.name = mesh.name.replace('Blackwater / ', 'Blackwater / terminus / ')
+    return mesh
+  })
+  const face = new THREE.Group()
+  face.name = 'Blackwater / clock face'
+  face.position.set(CLOCK.x, CLOCK.y, CLOCK.z)
+  for (const mesh of centred(parts.face)) face.add(mesh)
+  for (const name of /** @type {const} */ (['hour', 'minute'])) {
+    const [hand] = centred(parts[name])
+    hand.name = 'Blackwater / clock ' + name
+    hand.rotation.z = CLOCK[name]
+    face.add(hand)
+  }
+  return face
+}
+
 export function buildSkyline(scene, quality = 'medium') {
   const city = masonryBatch(SCAN_METRES)
-  buildTerminus(city.frame, quality === 'low')
+  const parts = { face: masonryBatch(SCAN_METRES), hour: masonryBatch(SCAN_METRES), minute: masonryBatch(SCAN_METRES) }
+  buildTerminus(city.frame, quality === 'low', { face: parts.face.frame(CLOCK.x,CLOCK.z),
+    hour: parts.hour.frame(CLOCK.x,CLOCK.z), minute: parts.minute.frame(CLOCK.x,CLOCK.z) })
   const updateObservatory = buildObservatory(city.frame, scene, quality === 'low')
   blocks(city.frame, quality)
   const surfaces = {
@@ -138,6 +163,7 @@ export function buildSkyline(scene, quality = 'medium') {
     mesh.name = mesh.name.replace('Blackwater / ', 'Blackwater / terminus / ')
   }
   scene.add(group)
+  scene.add(clockFace(parts, surfaces))
   const update = buildStormSky(scene, quality)
   return (timeSeconds, _camera) => {
     update(timeSeconds)

@@ -1,7 +1,7 @@
 // The 1947 names and shop copy. Ids stay the ones in shared/gear.js.
 /** @type {Record<string, [string, string]>} */
 const period = {
-  pulse: ['Harbour Pistol', 'Every striker has one. Tap, do not spray.'],
+  pulse: ['Harbour Pistol', 'Everyone carries one. Tap, do not spray.'],
   coach: ['Coach Gun', 'Two barrels of buckshot. Nothing past the next room.'],
   gust: ['Dockyard SMG', 'Fast and short ranged. Rooms and doorways.'],
   vector: ['Relief Carbine', 'Climbs, then drifts. Learn it and pull against it.'],

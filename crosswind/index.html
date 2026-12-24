@@ -32,8 +32,8 @@
     <section id="lobby">
       <header class="brand">
         <h1>Crosswind</h1>
-        <div class="blind"><b>17</b><span>Blackwater</span></div>
-        <p>A northern port, 1947. The trams are on strike, and one telegraph wire can tell the country why.</p>
+        <div class="blind"><b id="blind-number">17</b><span id="blind-name">Blackwater</span></div>
+        <p id="tagline">A northern port, 1947. The trams are on strike, and one telegraph wire can tell the country why.</p>
       </header>
       <form id="match-form">
         <button id="play" type="submit" class="primary"><span id="play-label">Play</span><svg class="icon"><use href="#i-arrow"/></svg></button>
@@ -258,9 +258,9 @@
   </dialog>
   <div id="loading" class="surface" role="status" aria-live="polite">
     <div class="load-lockup">
-      <p class="bill-top">Blackwater Strike Committee</p>
+      <p class="bill-top" id="bill-committee">Blackwater Strike Committee</p>
       <div class="load-brand">Crosswind</div>
-      <p class="bill-line">The trams stand tonight. Get the word out.</p>
+      <p class="bill-line" id="bill-bill">The trams stand tonight. Get the word out.</p>
       <div class="load-line" aria-hidden="true"><i id="load-fill"></i></div>
       <div class="kicker" id="load-label"></div>
       <div id="load-note"></div>

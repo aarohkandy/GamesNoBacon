@@ -102,3 +102,24 @@ test('live quality switches adjust active shader work without rebuilding the sce
   assert.deepEqual(settings(), middle)
   assert.equal(scene.getObjectByName('Fire / billowing smoke'), smoke)
 })
+
+test('a night says which fires burn: alight, burnt out and smoking, or cold', async () => {
+  const { night } = await import('../client/nights.js')
+  const scene = new THREE.Scene()
+  const tick = buildFires(scene, 'medium')
+  const part = (i, name) => scene.getObjectByName('Hotspot ' + (i + 1)).getObjectByName('Fire / ' + name)
+  try {
+    night.row = { fires: [true, false, 'off'] }
+    tick(1, null)
+    assert.ok(part(0, 'hot vapour').visible && tick.lights[0].intensity > 0)
+    assert.ok(!part(1, 'hot vapour').visible && !part(1, 'burning bed').visible && part(1, 'billowing smoke').visible)
+    assert.ok(!part(2, 'billowing smoke').visible)
+    assert.equal(tick.lights[1].intensity, 0)
+    assert.equal(tick.lights[2].intensity, 0)
+    night.row = {}
+    tick(2, null)
+    assert.ok([0, 1, 2].every(i => part(i, 'hot vapour').visible && tick.lights[i].intensity > 0))
+  } finally {
+    night.row = {}
+  }
+})

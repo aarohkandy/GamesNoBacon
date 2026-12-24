@@ -6,17 +6,22 @@ import {
   letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo
 } from '../shared/campaign.js'
 import { RULES } from '../shared/game.js'
+import { LANDMARKS } from '../shared/landmarks.js'
 import { keyName } from './input.js'
 import { arenaHref, storage } from './launcher-mode.js'
+import { setNight } from './nights.js'
 import { paintPlan } from './radar.js'
 import { createTutorial } from './tutorial.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
-const REOPEN = 'crosswind.campaign.open'
-// Safe to use with site data blocked, where the plain names throw.
-const week = storage()
-const visit = storage('sessionStorage')
-let api
+// What a night leaves standing in the city, as the papers name it.
+const STANDS = {
+  searchlight: 'the Company\'s searchlight', 'tram-9': 'Tram 9 through the wall', balloon: 'the barrage balloon',
+  flare: 'the flare over the jetty', 'tram-hung': 'the tram hanging from the crane', 'troop-train': 'the troop train',
+  'fallen-face': 'the clock face in the road', 'wall-boarded': 'boards over the hole Tram 9 made', banners: 'our cloth across the avenue',
+  sails: 'the sails in the harbour', 'mail-plane': 'the mail plane'
+}
+const named = ids => ids.map(id => STANDS[id.split(':')[0]]).filter(Boolean).join(', and ')
 
 /** Entry point for the menu's "Strike Night" button. */
 export function openCampaign() { api?.open() }
@@ -60,6 +65,19 @@ function wireCard({ side, escort, site }) {
     : `The Company has its own, to call in the army. Keep them off ${site ?? 'A and B'}. If theirs goes up, stand at it and hold ${use} for ${RULES.unlink} seconds to cut it.`))
   card.append(picture, text)
   return card
+}
+
+// The first night also says which keys do what, before there is a street to be lost in.
+function hands() {
+  const list = element('dl', 'hands')
+  for (const [keys, does] of [
+    [['forward', 'left', 'back', 'right'].map(keyName).join(' '), 'walk'],
+    ['Mouse', 'look, left button fires'],
+    [keyName('use'), 'hold at A or B to raise the wire'],
+    [keyName('stores'), 'buy a gun before the round'],
+    ['Esc', 'stop and breathe']
+  ]) list.append(element('dt', '', keys), element('dd', '', does))
+  return list
 }
 
 // The street on a printed handbill: the two sites and where you set out from.
@@ -112,8 +130,10 @@ export function createCampaign({ start, leave }) {
 
   const close = () => dialog?.close()
 
-  // The menu's big button says where the week stands.
+  // The title says where the week stands, in the button and in the night behind it.
   function nameButton() {
+    // Another window can write the week while a night is on: that night keeps its own sky.
+    if (!active) setNight(MATCHES[Math.min(loadSave(week).match, MATCHES.length - 1)].day)
     const label = document.getElementById('campaign')?.firstChild
     if (!label) return
     const save = loadSave(week)
@@ -143,11 +163,12 @@ export function createCampaign({ start, leave }) {
   }
 
   // The telegram, what the night is about, and the way there.
-  function sheet(parts, match, options, lines, actions, start) {
+  function sheet(parts, match, options, lines, actions, start, first = false) {
     const here = match.map === mapId
     const left = changesIn(match.map, options.mask).map(changeText)
     const words = element('div', 'briefing-words')
     words.append(telegram(lines), wireCard(match))
+    if (first) words.append(hands())
     if (left.length) words.append(damage('As you left it', left))
     const columns = element('div', 'briefing')
     columns.append(words)
@@ -156,8 +177,8 @@ export function createCampaign({ start, leave }) {
     screen([...parts, columns], [[here ? 'Report for duty' : 'Take the night tram to ' + ARENAS[match.map], start], ...actions])
   }
 
-  const nightHeading = (kicker, match) => heading(kicker, match.title, ARENAS[match.map] + '  ·  ' +
-    (match.side === 'attack' ? 'Raise the wire' : 'Hold the street') + '  ·  First to ' + match.wins)
+  const nightHeading = (kicker, match) => heading(kicker, match.title, 'You are a striker  ·  ' + ARENAS[match.map] + '  ·  ' +
+    (match.side === 'attack' ? 'Raise the wire' : 'Hold the street') + '  ·  First to ' + match.wins + ' rounds')
 
   // Changing arena reloads the page; the telegram is opened again on the other side.
   function ride(map, errand) {
@@ -182,7 +203,7 @@ export function createCampaign({ start, leave }) {
       if (now.match !== save.match) return open()
       close()
       begin(now.match, matchOptions(now))
-    })
+    }, !save.match)
   }
 
   // After Sunday any night can be walked again. It changes nothing that is written down.
@@ -205,6 +226,7 @@ export function createCampaign({ start, leave }) {
       screen([heading('Strike Night', 'Not ready', err.message)], [['Back', close, true]])
       return
     }
+    setNight(MATCHES[index].day)
     active = { index, map, team, options, replay }
     tutorial = index === 0 && !replay ? createTutorial() : null
     document.body.dataset.campaign = String(index + 1)
@@ -248,6 +270,8 @@ export function createCampaign({ start, leave }) {
       parts.push(damage(kept.length && ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
         kept, 'Nothing. It is put right by morning.'))
     }
+    const leaves = won && !replay && !stale && named(LANDMARKS.filter(l => l.from === index).map(l => l.id))
+    if (leaves) parts.push(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
     if (replay) parts.push(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
     if (stale) parts.push(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
     screen(parts, [
