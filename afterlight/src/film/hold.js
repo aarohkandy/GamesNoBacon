@@ -125,6 +125,8 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
   const how = steady ? (touching() ? STEADY.touch : STEADY.how) : (touching() ? TOUCH : HOW)[kind];
   root.innerHTML = `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="fill" cx="22" cy="22" r="19" pathLength="1"/></svg>
     <span class="verb">${verb}</span><small${taught(kind) ? ' hidden' : ''}>${how}</small>`;
+  const picture = onProgress; // a picture that throws does not hold the story
+  onProgress = (...args) => { try { picture(...args); } catch (error) { console.warn('Afterlight action picture', error); } };
   screen.append(root);
   const word = root.querySelector('.verb'), hint = root.querySelector('small'), abort = new AbortController();
   const signal = abort.signal;
@@ -193,12 +195,12 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
     if (was) onEvent('release');
     if (ready) finish('hand'); // let go
   };
-  function step(dt) {
+  function step(dt, real) {
     t += dt;
     if (story >= 0) { // somebody else does it, and we watch
-      story += dt;
-      p = Math.min(1, p + dt / 2);
-      if (kind === 'catch') thrown = Math.min(toss.fly, thrown + dt);
+      story += real;
+      p = Math.min(1, p + real / 2);
+      if (kind === 'catch') thrown = Math.min(toss.fly, thrown + real);
       if (steady && !lost && p >= steady) { lost = true; onEvent('lost'); }
       onProgress(p, false, {down:false, flight:thrown / toss.fly, swell:0});
       root.style.setProperty('--p', String(p));
@@ -206,7 +208,7 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
       return;
     }
     const pressed = down || keys > 0;
-    if (!pressed) idle += dt;
+    if (!pressed) idle += real;
     if (!nudged && idle > NUDGE) {
       nudged = true;
       root.classList.add('nudge');
@@ -278,10 +280,12 @@ export function mountAct(screen, {kind, verb, steady = 0, reducedMotion = false,
   }
   const tick = now => {
     if (done || !root.isConnected) return;
-    const dt = Math.min(.1, (now - last) / 1000);
+    // waiting is counted in real seconds, however few frames are drawn; the hand's own work is not
+    const real = Math.min(2, (now - last) / 1000);
     last = now;
-    if (!paused) step(dt);
-    if (!done) frame = requestAnimationFrame(tick);
+    frame = requestAnimationFrame(tick); // first, so that nothing thrown below stops the loop
+    if (!paused) step(Math.min(.1, real), real);
+    if (done) cancelAnimationFrame(frame);
   };
   frame = requestAnimationFrame(tick);
   // the whole picture is the button, so nobody has to aim; menus and other buttons keep working

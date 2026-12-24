@@ -33,13 +33,13 @@ function lattice() {
   return merged
 }
 
-/** @param {{dawn:{value:number},clock:{value:number},haze:{value:THREE.Color}}} shared */
+/** @param {{dawn:{value:number},clock:{value:number},haze:{value:THREE.Color},flash:{value:number}}} shared */
 export function createRing(shared) {
-  const uniforms = { dawn: shared.dawn, clock: shared.clock, haze: shared.haze, ringLit: { value: 0 } }
+  const uniforms = { dawn: shared.dawn, clock: shared.clock, haze: shared.haze, flash: shared.flash, ringLit: { value: 0 } }
   const body = new THREE.Mesh(lattice(), new THREE.ShaderMaterial({
     uniforms, fog: false,
     vertexShader: 'varying vec3 p, n; void main(){ p=position; n=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float dawn, clock, ringLit; uniform vec3 haze; varying vec3 p, n;
+    fragmentShader: `uniform float dawn, clock, ringLit, flash; uniform vec3 haze; varying vec3 p, n;
       ${NOISE}
       ${ARCH}
       void main(){
@@ -56,6 +56,8 @@ export function createRing(shared) {
         float face=max(m.z,0.);
         vec3 gold=vec3(1.,.55,.18)*own*(mix(.34,.6,dawn)+face*.3+pane*mix(2.4,.7,dawn)) + vec3(1.,.82,.5)*front*3.;
         c += gold*on*mix(1.,.65,dawn);
+        // A throw runs round the whole circle, lit or not.
+        c += vec3(1.,.55,.2)*flash*(.22 + .5*pane + .6*pow(max(dot(m,radial),0.),2.));
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

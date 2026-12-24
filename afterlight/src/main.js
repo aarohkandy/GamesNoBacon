@@ -268,7 +268,7 @@ function play(list, i = 0) {
       if (want.world === 'together' && film.drowning) {
         playing = true;
         world.free();
-        Promise.resolve(film.drowning()).then(after, after);
+        Promise.race([film.drowning(), new Promise(done => setTimeout(done, 40000))]).then(after, after);
       // a breath to see what it did
       } else actTimer = window.setTimeout(after, by === 'story' || slips ? 2200 : 900);
     },
@@ -764,10 +764,11 @@ function startClock(seconds) {
   Promise.resolve(film.loading).then(() => { seen = true; });
   function tick(now) {
     if (token !== renderCount || !clock || suspended()) return;
+    frame = requestAnimationFrame(tick); // first, so that nothing thrown below stops the clock
     // turned off from the pause menu: the line goes and nothing happens on its own
     if (prefs.timers === 'off') { clock = null; el.remove(); film.pressure(null); sound.heartbeat(0); return; }
     // only time the player could watch counts: a stalled frame never eats the limit
-    if (!held && seen) clock.remaining -= Math.min(.25,(now - clock.now)/1000);
+    if (!held && seen) clock.remaining -= Math.min(2,(now - clock.now)/1000);
     clock.now = now;
     if (!held) {
       const squeeze = pressure(1 - clock.remaining / seconds);
@@ -776,7 +777,6 @@ function startClock(seconds) {
     }
     if (clock.remaining <= 0) { take(fallback.id); return; }
     bar.style.transform = `scaleX(${clock.remaining / seconds})`;
-    frame = requestAnimationFrame(tick);
   }
 }
 function syncPause() {
@@ -1105,6 +1105,26 @@ window.addEventListener('keydown',event => {
 });
 document.addEventListener('visibilitychange',syncPause);
 document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings' || panel === 'controls') options(panel); });
+// Nobody answers: after 25 s of nothing pressed the story answers for itself, so it always moves. Actions have their
+// own clock (hold.js), and so do the night's pieces (night/play.js).
+let calm = performance.now(), calmOn = '';
+for (const type of ['pointerdown','pointermove','keydown','keyup','wheel']) window.addEventListener(type, () => { calm = performance.now(); }, true);
+setInterval(() => {
+  const at = renderCount + view, now = performance.now();
+  if (at !== calmOn || suspended() || covered() || committing || held || voice.speaking && now - calm < 90000 ||
+      app.dataset.staging !== undefined || busy()) { calmOn = at; calm = now; return; }
+  if (now - calm < 25000) return;
+  calm = now;
+  if (view === 'line') { if (!auto) advance(); }
+  else if (view === 'walk') { walked = true; render(); }
+  else if (view === 'chapter') render(true);
+  else if (atChoices() && !['title','night','kept','end'].includes(view)) {
+    // a running time limit answers for itself, and a player who turned limits off is left to think
+    if (clock && prefs.timers !== 'off' || game.node.seconds && prefs.timers === 'off') return;
+    const choice = storyDefault(game.choices) || offered(game.choices)[0];
+    if (choice) take(choice.id);
+  }
+},1000);
 applyOptions();
 bindPad();
 // local testing only: ?piece=<id>&flags=a,b stands the story where that piece begins (src/night/play.js)

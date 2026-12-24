@@ -123,7 +123,7 @@ export function reflectionPass(scene, ground, uniforms) {
       return
     }
     renderer.getDrawingBufferSize(size)
-    const ratio = Math.min(high ? .5 : .333, (high ? 960 : 608) / Math.max(size.x, size.y, 1))
+    const ratio = Math.min(high ? .5 : .25, (high ? 960 : 480) / Math.max(size.x, size.y, 1))
     const w = Math.max(1, Math.round(size.x * ratio)), h = Math.max(1, Math.round(size.y * ratio))
     if (!target) {
       const hdr = renderer.extensions.has('EXT_color_buffer_float') ||
@@ -143,7 +143,7 @@ export function reflectionPass(scene, ground, uniforms) {
     }
     // Persist the old projector between captures. Reflections stay attached to
     // the deck during a rapid turn without re-rendering the whole city at 60 Hz.
-    if (time >= last && time - last < (high ? 1 / 45 : 1 / 25) - .001) return
+    if (time >= last && time - last < (high ? 1 / 24 : 1 / 12) - .001) return
     if (!mirror.align(camera)) {
       uniforms.deckBlend.value = 0
       last = -Infinity

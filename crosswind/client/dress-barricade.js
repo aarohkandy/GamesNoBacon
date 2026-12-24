@@ -400,8 +400,6 @@ export function buildBarricade(boxes, atlas) {
       fill(b, k, w, h)
       if (name >= 0) {
         compose[layouts[gate][i][name]](b, k, w, h, bill)
-        // East box: out of the title camera's view, well to the right of the clock from the south start.
-        if (i === 2 && name === 0) k.flag(w * .15, h)
       }
     }
     // Planks and sacking over the top, for whoever looks down on it.

@@ -7,6 +7,10 @@
 //   harbour.lamp(level 0..1, spread 0..1, yaw?)   spread 0 = narrow, 1 = wide; yaw 0 = -Z, + = left;
 //                                                 omit yaw and the beam finds the Morrow
 //   harbour.fill(k 0..1)                  the lens's rings light from the bottom up: how long you have held
+//   harbour.ferry                          her lamps: raise(k) at the rail, flare(k) while she is only a light
+//   harbour.aim(lance 0..1, metres, tint)  the beam as a ribbon that ends on her; tint = how warm the lamp is
+//   harbour.reach(k, from, to)             while it waits: its light leans from the glass toward `to`
+//   harbour.flash(at, k)                   a throw answered on water, house fronts and the ring
 //   harbour.ship.position / .rotation      move the Morrow (bow = +Z)
 //   harbour.shipLit(k 0..1)                her forty windows
 //   harbour.houses.light(count), .total    town windows; the first 27 are the bright earned ones
@@ -19,7 +23,7 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { batch, at, block, rand, stoneMaterial, metalMaterial, NOISE } from './meridian-stone.js'
-import { createGreatLamp, LENS_Y, BEAM } from './meridian-lamp.js'
+import { createGreatLamp, createReach, LENS_Y, BEAM } from './meridian-lamp.js'
 import { createMorrow } from './meridian-ferry.js'
 import { textured } from './blackout-textures.js'
 import { DAWN, SUN, RIM, rims, catchSun, createDawnLife } from './meridian-dawn.js'
@@ -104,7 +108,7 @@ function sea(shared) {
     textureWidth: 720, textureHeight: 405, multisample: 0, clipBias: .003,
     shader: {
       name: 'MeridianSea',
-      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 },
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 }, flash: { value: 0 }, flashAt: { value: null },
         lampAt: { value: null }, home: { value: null }, dawn: { value: 0 }, ringLit: { value: 0 }, ringSeat: { value: null }, ringSize: { value: 1 }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
         void main(){
@@ -112,7 +116,7 @@ function sea(shared) {
           vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz;
           gl_Position=projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn, ringLit, ringSize; uniform vec3 haze, lampAt, home, ringSeat; varying vec4 vUv; varying vec3 vWorld;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn, ringLit, ringSize, flash; uniform vec3 haze, lampAt, home, ringSeat, flashAt; varying vec4 vUv; varying vec3 vWorld;
         ${NOISE}
         ${BEAM}
         ${DAWN}
@@ -149,6 +153,10 @@ function sea(shared) {
           vec3 to=vWorld-lampAt;
           float chop=pow(clamp(.5+dot(slope, normalize(eye.xz))*7.+(mNoise(p*vec2(2.1,2.6)+clock*.8)-.5)*1.6, 0., 1.), 3.);
           c+=vec3(1.,.64,.32)*min(lampOn(to),1.2)*(.012+chop*.5)*smoothstep(3.,14.,length(to));
+          // A thrown light: the water under it takes it and runs with it.
+          vec2 hit_ = vWorld.xz - home.xz - flashAt.xz;
+          float near_ = dot(hit_, hit_);
+          c+=vec3(1.,.55,.2)*flash*(exp(-near_/90.)*.7 + exp(-near_/1600.)*.16)*(.25 + chop*2.2);
           if(dawn>0.){
             // One gold road from under the sun to your feet; blue lies in the troughs beside it.
             vec2 view=normalize(-eye.xz), sunward=vec2(.605,-.796);
@@ -432,7 +440,7 @@ function town(beam) {
     Object.assign(shader.uniforms, beam, scans)
     shader.vertexShader = 'varying vec3 vAt, vOut;\n' + shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n vAt = (modelMatrix*vec4(transformed,1.)).xyz; vOut = normalize(mat3(modelMatrix)*objectNormal);')
-    shader.fragmentShader = `uniform sampler2D brickScan, plasterScan; uniform vec3 haze, lampAt, home; uniform float dawn, clock; varying vec3 vAt, vOut;\n${BEAM}\n${NOISE}\n${DAWN}\n` + shader.fragmentShader
+    shader.fragmentShader = `uniform sampler2D brickScan, plasterScan; uniform vec3 haze, lampAt, home, flashAt; uniform float dawn, clock, flash; varying vec3 vAt, vOut;\n${BEAM}\n${NOISE}\n${DAWN}\n` + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 to = vAt - lampAt;
@@ -464,6 +472,8 @@ function town(beam) {
         totalEmissiveRadiance += vec3(1.,.55,.2) * diffuseColor.rgb * (.15 + .85*max(0., dot(normalize(vOut), bulb*inversesqrt(away2))))
           * 27./(5. + away2) * (.55 + .45*min(1., lampPower)) * (1. - .85*dawn);
         totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 4.5;
+        vec3 thrown_ = flashAt - from;
+        totalEmissiveRadiance += vec3(1.,.6,.28) * flash * (.2 + max(0., dot(normalize(vOut), normalize(thrown_)))) * diffuseColor.rgb * 14. / (1. + dot(thrown_, thrown_)/600.);
       }`)
       // A thinner haze than the scene's, so the far shore keeps its shape. At dawn: three depths,
       // the quay row dark, mist lying in the valley behind it, the hills blue beyond.
@@ -532,6 +542,9 @@ function town(beam) {
     windows.setColorAt(i, colour.setRGB(pane + warm, pane * 1.2 + warm * (.34 + b * .24), pane * 1.6 + warm * (.06 + b * b * .24)))
   }
   spots.forEach((_, i) => paint(i))
+  // The windows the night lost: that many, next after the earned ones, stay black when the town wakes.
+  let lostFrom = 0, lost = 0
+  function keepDark(from, n) { lostFrom = from; lost = n; settled = false }
   function light(count) {
     count = Math.min(spots.length, Math.floor(count))
     if (count !== wanted) settled = false
@@ -543,7 +556,7 @@ function town(beam) {
     reached = wanted > reached && !dayGlass ? Math.min(wanted, reached + dt * spots.length / 4) : wanted
     settled = reached === wanted
     spots.forEach((_, i) => {
-      const target = rank[i] < reached ? 1 : 0
+      const target = rank[i] < reached && !(rank[i] >= lostFrom && rank[i] < lostFrom + lost) ? 1 : 0
       if (glow[i] === target) return
       glow[i] = target > glow[i] ? Math.min(target, glow[i] + dt * 2) : Math.max(target, glow[i] - dt * 2)
       paint(i)
@@ -575,7 +588,7 @@ function town(beam) {
     sunEdges.visible = k > .01
     sunEdges.material.color.setScalar(k * k)
   }
-  return { group, total: spots.length, light, update, scatter, sunlit, smoking }
+  return { group, total: spots.length, light, keepDark, update, scatter, sunlit, smoking }
 }
 
 // Everyone who had a lamp, coming down to the water as the ring lights: a figure and its flame, far off.
@@ -633,14 +646,14 @@ function quayFolk() {
 export function createHarbour(set) {
   const group = new THREE.Group()
   group.name = 'Meridian'
-  const shared = { dawn: { value: 0 }, clock: { value: 0 }, haze: { value: new THREE.Color(0x070b12) } }
+  const shared = { dawn: { value: 0 }, clock: { value: 0 }, haze: { value: new THREE.Color(0x070b12) }, flash: { value: 0 }, flashAt: { value: new THREE.Vector3() } }
   const dome = sky(shared)
   const water = sea(shared)
   const dock = pier()
   const great = createGreatLamp()
   great.group.position.set(LAMP.x, 0, LAMP.z)
   const home = { value: set.position } // the set's origin in the world, for things drawn in its coordinates
-  const beam = { ...great.uniforms, lampAt: { value: new THREE.Vector3() }, haze: shared.haze, dawn: shared.dawn, clock: shared.clock, home }
+  const beam = { ...great.uniforms, lampAt: { value: new THREE.Vector3() }, haze: shared.haze, dawn: shared.dawn, clock: shared.clock, home, flash: shared.flash, flashAt: shared.flashAt }
   const across = town(beam)
   const life = createDawnLife(across.smoking, shared)
   const aphelion = createRing(shared)
@@ -650,7 +663,8 @@ export function createHarbour(set) {
   const morrow = createMorrow()
   morrow.group.position.set(-9, SEA, -88)
   morrow.group.rotation.y = .5
-  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group, aphelion.group, folk.mesh)
+  const waiting = createReach()
+  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group, aphelion.group, folk.mesh, waiting.mesh)
   set.add(group)
   // The great lamp's beam on her hull: it finds the Morrow only while it is pointing at her.
   const found = new THREE.SpotLight(0xffd9a0, 0, 70, .2, .7, 1.4)
@@ -658,17 +672,33 @@ export function createHarbour(set) {
   group.add(found, found.target)
   group.traverse(o => { if (/^(Great lamp \/ (rain|mist|shaft|beam)|Meridian \/ (smoke|gulls|rope|boxes))$/.test(o.name)) water.userData.mirror.skip.push(o) })
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
-  Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf, ringLit: aphelion.lit, ringSeat: { value: aphelion.group.position } })
+  Object.assign(sea_, { dawn: shared.dawn, flash: shared.flash, flashAt: shared.flashAt, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf, ringLit: aphelion.lit, ringSeat: { value: aphelion.group.position } })
   let clock = 0
 
   return {
-    group, houses: across, ship: morrow.group, shipLit: morrow.setWindows,
+    group, houses: across, ship: morrow.group, shipLit: morrow.setWindows, ferry: morrow,
+    aim(lance, metres, tint) {
+      great.uniforms.lance.value = lance
+      great.uniforms.reach.value = metres
+      great.uniforms.tint.value.copy(tint)
+    },
+    reach(k, from, to) {
+      waiting.mesh.visible = k > .001
+      waiting.uniforms.k.value = k
+      if (from) waiting.uniforms.from.value.copy(from)
+      if (to) waiting.uniforms.to.value.copy(to)
+    },
+    flash(at_, k) {
+      shared.flashAt.value.copy(at_)
+      shared.flash.value = k
+    },
     lamp(level, spread = 0, yaw = Math.atan2(LAMP.x - morrow.group.position.x, LAMP.z - morrow.group.position.z)) {
       great.set(level, spread, yaw)
       const ship = morrow.group.position, dx = ship.x - LAMP.x, dz = ship.z - LAMP.z
       const on = Math.max(0, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)) ** 40
       found.target.position.set(ship.x, SEA + 3, ship.z)
-      found.intensity = level * on * (1 - shared.dawn.value) * 16
+      // Brighter as she comes near, so she stands in it beside the pier.
+      found.intensity = level * on * (1 - shared.dawn.value) * (16 + 90 * THREE.MathUtils.smoothstep(-Math.hypot(dx, dz), -70, -16))
     },
     fill: great.fill,
     sunrise(k) {
@@ -685,7 +715,8 @@ export function createHarbour(set) {
     },
     update(dt, eye) {
       clock += dt
-      shared.clock.value = sea_.clock.value = clock
+      shared.clock.value = sea_.clock.value = waiting.uniforms.clock.value = clock
+      shared.flash.value *= Math.exp(-dt * 2.4)
       great.update(dt)
       across.update(dt)
       // The beam finds her, and after a breath the ring answers.

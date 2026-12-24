@@ -48,7 +48,7 @@ export function createFolk(list, name, seed = 7) {
     const stand = new THREE.Matrix4().compose(new THREE.Vector3(who.x, who.y, who.z),
       new THREE.Quaternion().setFromAxisAngle(UP, who.face), new THREE.Vector3(scale, scale, scale))
     // lift: how much of the raise each vertex takes. `own`: it gives light and takes none.
-    const add = (geometry, matrix, tint, lift = v => 0, own = false) => {
+    const add = (geometry, matrix, tint, lift = (/** @type {THREE.Vector3} */ _v) => 0, own = false) => {
       const g = geometry.index ? geometry.toNonIndexed() : geometry
       if (g !== geometry) geometry.dispose()
       g.applyMatrix4(matrix)

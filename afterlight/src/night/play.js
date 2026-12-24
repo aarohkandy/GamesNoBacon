@@ -68,12 +68,12 @@ export async function runPiece(piece, env, signal) {
 
   const tick = now => {
     raf = requestAnimationFrame(tick);
-    const dt = last ? Math.min(.25, (now - last) / 1000) : 0; // a slow machine still waits in real seconds
+    const real = last ? Math.min(2, (now - last) / 1000) : 0, dt = Math.min(.25, real); // waits are real seconds
     last = now;
     if (paused || document.hidden) return;
     time += dt;
     for (const fn of [...frames]) {
-      try { fn(dt, time); } catch (error) { console.warn('Afterlight night frame', piece.id, error); frames.delete(fn); }
+      try { fn(dt, time, real); } catch (error) { console.warn('Afterlight night frame', piece.id, error); frames.delete(fn); }
     }
   };
   if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(tick);
@@ -101,7 +101,7 @@ export async function runPiece(piece, env, signal) {
   };
   const wait = seconds => during(done => {
     let left = seconds;
-    const off = onFrame(dt => { left -= dt; if (left <= 0) { off(); done(); } });
+    const off = onFrame((dt, _, real) => { left -= real; if (left <= 0) { off(); done(); } });
   });
 
   // ---- words ----
@@ -135,7 +135,7 @@ export async function runPiece(piece, env, signal) {
       };
       const cut = () => { voice?.stop(); finish(); };
       saying = cut;
-      off = onFrame(dt => { age += dt; if (age >= length && !voice?.speaking) finish(); });
+      off = onFrame((dt, _, real) => { age += real; if (age >= length && !voice?.speaking) finish(); });
       // already read: a click on the words, or Enter, goes on
       said.addEventListener('click', () => { if (!paused && !blocked) cut(); });
     });
@@ -166,7 +166,7 @@ export async function runPiece(piece, env, signal) {
       let age = 0, off = () => {};
       const press = () => { if (paused) return; off(); el.remove(); sound?.cue('select'); done(); };
       el.addEventListener('click', press);
-      if (idle) off = onFrame(dt => { age += dt; if (age >= idle) press(); });
+      if (idle) off = onFrame((dt, _, real) => { age += real; if (age >= idle) press(); });
     });
   }
   /** A tray of cards, keys 1 to 9. Resolves with the index. After `idle` seconds the first one is taken (0: never). */
@@ -185,7 +185,7 @@ export async function runPiece(piece, env, signal) {
         const i = Number(e.key) - 1;
         if (!e.repeat && i >= 0 && i < list.length) { e.preventDefault(); take(i); }
       });
-      if (idle) off = onFrame(dt => { age += dt; if (age >= idle) take(0); });
+      if (idle) off = onFrame((dt, _, real) => { age += real; if (age >= idle) take(0); });
     });
   }
   /** Hold (or let go, or tap) a button, as choices do (bindHold). Resolves when done; after `idle` seconds it does itself. */
@@ -200,7 +200,7 @@ export async function runPiece(piece, env, signal) {
         onCommit:finish,
       });
       cleanups.add(() => bound.dispose());
-      if (idle) off = onFrame(dt => { if (!down) age += dt; if (age >= idle) { onProgress(1, false); finish(); } });
+      if (idle) off = onFrame((dt, _, real) => { if (!down) age += real; if (age >= idle) { onProgress(1, false); finish(); } });
     });
   }
   const putDown = () => { world?.ui.dispose(); world?.thing?.end(); world = null; };
@@ -327,6 +327,18 @@ export function createNight({game, film, voice, sound, catalog, voiced, prefs, s
       app.dataset.night = piece.id;
       const stop = new AbortController();
       let controls = null, paused = false, gone = false;
+      // a prompt of the piece's own that nobody answers: nothing pressed and nothing new on screen for 35 s ends it
+      let since = performance.now();
+      const stir = () => { since = performance.now(); };
+      const ears = new AbortController();
+      const watch = new MutationObserver(stir);
+      watch.observe(root, {childList:true, subtree:true, characterData:true});
+      for (const type of ['pointerdown', 'pointermove', 'keydown', 'keyup']) window.addEventListener(type, stir, {capture:true, signal:ears.signal});
+      const idler = setInterval(() => {
+        if (paused || document.hidden || voice?.speaking) stir();
+        else if (performance.now() - since > 35000) stop.abort();
+      }, 1000);
+      const rest = () => { clearInterval(idler); watch.disconnect(); ears.abort(); };
       runPiece(piece, {
         root, film, voice, sound, catalog, voiced, prefs, screen, node, line, choice, volume,
         state:state(), marks:ledger.marks(), history:game().history, show,
@@ -336,6 +348,7 @@ export function createNight({game, film, voice, sound, catalog, voiced, prefs, s
       }, stop.signal).then(result => {
         if (gone) return;
         gone = true;
+        rest();
         ledger.finish(id, result.marks);
         if (piece.id === forced) forced = '';
         root.remove();
@@ -348,6 +361,7 @@ export function createNight({game, film, voice, sound, catalog, voiced, prefs, s
         destroy() {
           if (gone) return;
           gone = true;
+          rest();
           stop.abort();
           root.remove();
           delete app.dataset.night;

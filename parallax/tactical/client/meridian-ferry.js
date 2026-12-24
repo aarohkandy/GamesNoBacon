@@ -218,7 +218,7 @@ export function createMorrow() {
   const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: /** @type {THREE.PointsMaterial} */ (glows([], 1).material).map,
     color: new THREE.Color(3, 2.1, 1.1), sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   flare.position.set(0, DECK + 8.3, 2.6)
-  flare.scale.setScalar(.04)
+  flare.scale.setScalar(.065)
   group.add(folk.group, bulbs, halos, flare)
 
   const colour = new THREE.Color()

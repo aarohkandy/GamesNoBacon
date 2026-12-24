@@ -46,7 +46,7 @@ export function create(ctx) {
   for (const m of echoes) m.visible = false
   come(60)
 
-  let t = 0, call = 0, since = -1.6, clock = 0, thrown = '', last = 0, wrong = 0, answered = 0
+  let t = 0, call = 0, since = -1.6, clock = 0, thrown = '', last = 0, answered = 0
   let dist = FAR[0], bright = 0, flicker = 0, dim = 0, wasOn = false, over = -1, woke = false, said = 0
   let taughtQuick = false, taughtLong = false, missed = 0, silent = 0, away = 0, lit = '', quiet = 0
 

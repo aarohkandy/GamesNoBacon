@@ -242,6 +242,55 @@ function note(prefs, midi = 57) {
   knock.stop(t + .1);
 }
 
+/** A fishwife's apron, laid on her front as she stands: bib to mid-thigh, canvas gone grey with salt. */
+function apron(shop, person) {
+  const bone = name => person.bones?.['Bip01 ' + name];
+  const root = person.root;
+  if (!bone('Spine2') || !bone('Pelvis') || !bone('Spine')) return null;
+  root.updateMatrixWorld(true);
+  const at = new T.Vector3(), height = name => root.worldToLocal(bone(name).getWorldPosition(at)).y;
+  const top = height('Spine2') + .05, hip = height('Pelvis'), foot = hip - .33;
+  const ROWS = 10, COLS = 7, front = new Array(ROWS * COLS).fill(-1);
+  const half = y => y > hip + .2 ? .105 : .19;                       // a narrow bib, a wider skirt
+  const rowY = row => top - row / (ROWS - 1) * (top - foot);
+  for (const mesh of person.meshes) {                                // how far her clothes come forward, cell by cell
+    if (!mesh.isSkinnedMesh) continue;
+    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+      root.worldToLocal(mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld));
+      const row = Math.round((top - at.y) / (top - foot) * (ROWS - 1));
+      if (row < 0 || row >= ROWS) continue;
+      const col = Math.round((at.x / half(rowY(row)) + 1) / 2 * (COLS - 1));
+      if (col < 0 || col >= COLS || at.z > .22) continue;
+      front[row * COLS + col] = Math.max(front[row * COLS + col], at.z);
+    }
+  }
+  const cloth = new T.PlaneGeometry(1, 1, COLS - 1, ROWS - 1), p = cloth.attributes.position;
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    let z = .08;                                                     // the fullest of its neighbours, so nothing pokes through
+    for (let r2 = row - 1; r2 <= row + 1; r2++) for (let c2 = col - 1; c2 <= col + 1; c2++) if (r2 >= 0 && r2 < ROWS && c2 >= 0 && c2 < COLS) z = Math.max(z, front[r2 * COLS + c2]);
+    p.setXYZ(row * COLS + col, (col / (COLS - 1) * 2 - 1) * half(rowY(row)), rowY(row), z + .016 - (col === 0 || col === COLS - 1 ? .025 : 0));
+  }
+  cloth.computeVertexNormals();
+  const worn = shop.mesh(cloth, shop.mat({color:0x8a7c66, roughness:.86, side:T.DoubleSide}));
+  root.add(worn);
+  root.updateMatrixWorld(true);
+  bone('Spine').attach(worn);
+  return worn;
+}
+
+/** For one close picture: everybody else between the lens and the gate steps out of it. Returns the way back. */
+function alone(scene, eye, toward, keep) {
+  const ahead = toward.clone().sub(eye).setY(0).normalize(), p = new T.Vector3(), gone = [];
+  scene.traverse(o => {
+    if (o === keep || !o.visible || !(o.name === 'crowd' || o.userData.headBone)) return;
+    o.getWorldPosition(p);
+    if (p.z < -3.7) return; // behind the bars: the far crowd stays
+    const d = p.sub(eye).setY(0), far = d.length();
+    if (far < 4 && d.dot(ahead) > far * .6) { o.visible = false; gone.push(o); }
+  });
+  return () => gone.forEach(o => { o.visible = true; });
+}
+
 /** Compile the new materials for this set's lights before they are first drawn. */
 async function warm(ctx, set) {
   const renderer = ctx.renderer;
@@ -297,6 +346,10 @@ async function run(ctx) {
     room.now.look.copy(mid).addScaledVector(u, -.45).setY(1.56 + bob - .44);
     room.now.fov = 52;
   }
+  /** Where somebody's eyes go when they speak to you: just beside the lens, never into it (only the fishwife does). */
+  const aside = new T.Vector3();
+  const beside = (room, by = .45) => () => aside.setFromMatrixColumn(room.eye.matrixWorld, 0).multiplyScalar(by).add(room.eye.position).clone();
+  let steering = false; // somebody's run() has the old woman's eyes
   const face = (actor, target) => {
     if (!actor) return;
     const to = vec(target);
@@ -335,7 +388,7 @@ async function run(ctx) {
 
   const PLACE = {
     set:'market',
-    cast:['sil', 'nurse', 'woman', 'girl', 'keeper'],
+    cast:['sil', 'striker_4', 'woman', 'girl', 'keeper'],
     question:'Who can’t manage the stairs?',
     views:[
       {pos:[.1, 1.6, 1.25], look:[-2.2, 1.02, -1.35], fov:42},   // her stall, the watch booth
@@ -348,7 +401,7 @@ async function run(ctx) {
     async enter(room) {
       const {set} = room;
       await Promise.race([loading, ctx.wait(6)]);
-      Object.assign(people, {fish:set.actors.nurse, old:set.actors.woman, girl:set.actors.girl, man:set.actors.keeper, sil:set.actors.sil});
+      Object.assign(people, {fish:set.actors.striker_4, old:set.actors.woman, girl:set.actors.girl, man:set.actors.keeper, sil:set.actors.sil});
 
       // the crowd makes room where these five are
       const keepClear = [OLD, GIRL, MAN, SIL, FISH_AFTER, [2.3, -.5], [-.6, -.2], [-.5, -2.0], [.9, -2.1], [-1, -2.7], [-.8, -2.3]];
@@ -388,7 +441,7 @@ async function run(ctx) {
       put(caseGroup, CASE.x, CASE.y, CASE.z, .5);
 
       // the people
-      room.stand('nurse', [TRAY0.x - U0.x * .72, TRAY0.z - U0.z * .72], [TRAY0.x + U0.x, 1, TRAY0.z + U0.z], 'work_mid');
+      room.stand('striker_4', [TRAY0.x - U0.x * .72, TRAY0.z - U0.z * .72], [TRAY0.x + U0.x, 1, TRAY0.z + U0.z], 'work_mid');
       room.stand('woman', OLD, [-.2, 1, .6], 'sit');
       const girl = room.stand('girl', GIRL, [MAN[0], 1, MAN[1]], 'idle');
       if (girl) { girl.root.scale.setScalar(.8); room.onEnd(() => girl.root.scale.setScalar(1)); }
@@ -409,6 +462,8 @@ async function run(ctx) {
           seat.position.set(hips.x, 0, hips.z);
         }
       }
+      const worn = people.fish && apron(shop, people.fish.person);
+      if (worn) room.onEnd(() => worn.removeFromParent());
       await warm(ctx, set);
 
       // ---- you come in off the quay; she is already holding her end ----
@@ -421,7 +476,7 @@ async function run(ctx) {
       const eyeAt = mid.clone().addScaledVector(u, .98).setY(1.56), lookAt = mid.clone().addScaledVector(u, -.45).setY(1.12);
       await room.walk({pos:eyeAt, look:lookAt, fov:50}, 2.4);
       room.lamp(mid, 1.2);
-      const asked = room.say('n1', {as:'nurse'});
+      const asked = room.say('n1', {as:'striker_4'});
       asked.catch(() => {});
       await ctx.wait(1.2);
 
@@ -461,7 +516,7 @@ async function run(ctx) {
       room.rest();
       people.fish?.person.reach('left', null);
       people.fish?.person.reach('right', null);
-      send(room, people.fish, FISH_AFTER, .85, () => face(people.fish, [.2, 1.5, .4]));
+      send(room, people.fish, FISH_AFTER, .85, () => { face(people.fish, [.2, 1.5, .4]); people.fish?.play('work_mid'); });
       room.used.add('tray');
       room.lamp(null);
       // step back from the gates to where the whole row can be seen
@@ -476,8 +531,8 @@ async function run(ctx) {
         else if (!close && moved.delete(figure)) figure.visible = true;
       }
       const near = (actor, range) => actor && room.now.p.distanceTo(actor.root.position.clone().setY(1.5)) < range;
-      if (near(people.old, 3.2)) room.look(people.old, 'me');
-      if (near(people.sil, 1.9)) room.look(people.sil, 'me'); else room.look(people.sil, [-.2, 3.2, -4]);
+      if (!steering && near(people.old, 3.2)) room.look(people.old, beside(room));
+      if (near(people.sil, 1.9)) room.look(people.sil, beside(room)); else room.look(people.sil, [-.2, 3.2, -4]);
     },
 
     things:[
@@ -498,7 +553,8 @@ async function run(ctx) {
       {id:'arm', label:'An old woman on a crate', at:[OLD[0], 1.0, OLD[1]], async run(room) {
         const her = people.old;
         await room.walk({pos:[.52, 1.45, -.55], look:[OLD[0], .98, OLD[1]], fov:40});
-        room.look(her, 'me');
+        steering = true;
+        room.look(her, beside(room));
         face(her, room.now.p);
         room.lamp(V(OLD[0], 1.15, OLD[1]), 1.2);
         await room.say('w1', {as:'woman'});
@@ -516,10 +572,15 @@ async function run(ctx) {
         if (!up) her?.play('idle');
         if (her) her.root.position.y = room.set.floor;
         ctx.cue('splash');
-        // up the floor together, her weight on your arm
-        const from = her ? her.root.position.clone() : V(OLD[0], 0, OLD[1]), to = V(1.35, from.y, -2.95);
+        // up the floor together, her weight on your arm: you at her side, her forearm in your hand
+        const from = her ? her.root.position.clone() : V(OLD[0], 0, OLD[1]), to = V(1.35, from.y, -2.7);
+        const way = to.clone().sub(from).setY(0).normalize(), flank = V(way.z, 0, -way.x); // her left
+        const elbow = her?.person.bones['Bip01 L Forearm'], wrist = her?.person.bones['Bip01 L Hand'], w = V(0, 0, 0);
+        const forearm = new T.Vector3(), held = () => elbow && wrist
+          ? elbow.getWorldPosition(forearm).lerp(wrist.getWorldPosition(w), .45).add(V(0, -.035, 0)) : forearm;
         face(her, to);
         her?.play('walk_slow');
+        room.look(her, beside(room, .35));
         const eyeFrom = room.now.p.clone(), lookFrom = room.now.look.clone();
         let t = ctx.reducedMotion ? 1 : 0, on = true; // reduced motion: you are simply there
         const off = ctx.frame(dt => {
@@ -527,15 +588,14 @@ async function run(ctx) {
           t = Math.min(1, t + dt / 6);
           const at = from.clone().lerp(to, ease(t));
           her?.root.position.copy(at);
-          const beside = at.clone().add(V(-.74, 0, .58)).setY(1.52 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 16)) * .016));
+          const eye = at.clone().addScaledVector(flank, .9).addScaledVector(way, .36).setY(1.55 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 16)) * .016));
           const k = ease(t * 3);
-          room.now.p.lerpVectors(eyeFrom, beside, k);
-          room.now.look.lerpVectors(lookFrom, at.clone().setY(1.2), k);
-          room.now.fov = 40 + k * 14;
-          const arm = at.clone().add(V(-.3, 1.03, .22));
-          her?.person.reach('left', arm, 1);
+          room.now.p.lerpVectors(eyeFrom, eye, k);
+          room.now.look.lerpVectors(lookFrom, at.clone().setY(1.28), k);
+          room.now.fov = 40 + k * 11;
+          her?.person.reach('left', at.clone().addScaledVector(flank, .24).addScaledVector(way, .2).setY(at.y + 1.05), 1);
           her?.person.reach('right', null);
-          room.reach(arm, {grip:'grip', curl:.7, from:[1.3, -1.7]});
+          room.reach(held, {grip:'cup', curl:.6, from:[1.3, -1.7]});
           room.lamp(at.clone().setY(1.3), 1.1);
           if (her && t === 1) her.play('idle');
         });
@@ -548,23 +608,30 @@ async function run(ctx) {
         on = false;
         her?.person.reach('left', null);
         face(her, BELL);
+        steering = false;
       }},
       {id:'promise', label:'A girl looking back', at:[GIRL[0], 1.2, GIRL[1]], async run(room) {
         const girl = people.girl;
         const at = girl ? girl.head(new T.Vector3()) : V(GIRL[0], 1.2, GIRL[1]);
-        await room.walk({pos:[at.x - .2, at.y - .02, at.z + .95], look:[at.x, at.y - .09, at.z], fov:36}, 1.8);
+        const lens = V(at.x - .2, at.y - .02, at.z + .95);
+        // a cut, so nobody is seen to go: the girl, the bars and the flood behind her
+        const back2 = alone(room.set.scene, lens, at, girl?.root);
+        const rig = room.set.data.rig;
+        // the water's light: cold, from low at one side, off the flood behind the bars
+        room.set.data.rig = {...rig, lamp:{p:[at.x + 1.1, at.y - .45, at.z - .15], color:0x8fbcd0, cd:5}};
+        room.onEnd(() => { back2(); room.set.data.rig = rig; });
+        await room.walk({pos:lens, look:[at.x, at.y - .09, at.z], fov:34}, 0);
         room.lamp(at, 1.15);
         room.look(girl, [MAN[0], 1.2, MAN[1]]);
         await ctx.wait(.5);
         await room.say('w8', {as:'girl'});
-        face(girl, room.now.p);
-        room.look(girl, 'me');
+        face(girl, beside(room, .6)());
+        room.look(girl, beside(room, .4));
         await room.say('w9');
         await room.say('w10', {as:'girl'});
         // only if you choose to
         const meet = at.clone().add(V(.04, -.22, .34));
         room.reach(meet.clone().add(V(.1, -.06, .12)), {grip:'open', curl:.1, from:[1.3, -1.7]});
-        ctx.tip('She is waiting.');
         const back = document.createElement('button');
         back.type = 'button';
         back.className = 'night-btn';
@@ -593,18 +660,24 @@ async function run(ctx) {
         }
         girl?.person.reach('right', null);
         room.rest();
+        await room.walk(PLACE.views[1], 0);
+        back2();
+        room.set.data.rig = rig;
         room.look(girl, [MAN[0], 1.2, MAN[1]]);
         face(girl, [MAN[0], 1, MAN[1]]);
         if (room.used.has('case')) reunite(room);
       }},
       {id:'case', label:'A man and his case', at:[CASE.x - .02, 1.05, CASE.z + .06], async run(room) {
         const man = people.man;
-        await room.walk({pos:[CASE.x - 1.12, 1.52, CASE.z - .34], look:[CASE.x, 1.14, CASE.z + .2], fov:46});
+        const head = man ? man.head(new T.Vector3()) : V(MAN[0], 1.68, MAN[1]);
+        const mid = head.clone().lerp(V(CASE.x, 1.05, CASE.z), .5);
+        await room.walk({pos:mid.clone().add(V(-.74, .34, -1.09)), look:mid, fov:50});
         room.lamp(CASE.clone().add(V(0, .6, .2)), 1.7, .65);
+        man?.play('work_mid');
+        face(man, CASE);
+        room.look(man, CASE.clone().add(V(0, .45, 0)));
         await room.say('w4');
-        man?.play('idle');
-        face(man, room.now.p);
-        room.look(man, 'me');
+        room.look(man, beside(room, .55));
         await room.say('w5', {as:'keeper'});
         const rest = caseGroup.position.clone(), handle = V(0, 0, 0);
         const grab = () => handle.copy(caseGroup.position).add(V(0, .45, 0));
@@ -621,7 +694,7 @@ async function run(ctx) {
         await room.say('w6');
         room.rest();
         man?.play('idle');
-        room.look(man, null);
+        room.look(man, beside(room, .55));
         man?.person.reach('left', null);
         man?.person.reach('right', null);
         // he has it: up to the gates, the case dragging at his arm
@@ -633,11 +706,12 @@ async function run(ctx) {
           caseGroup.rotation.y = man.root.rotation.y + PI / 2;
         });
         room.onEnd(off);
+        await room.say('w7', {as:'keeper'}); // said where he stands, his face in the picture; then he goes
+        room.look(man, null);
         send(room, man, [.95, -.5], .6, () => {
           if (room.used.has('promise')) reunite(room); // her father, when you have told her
           else face(man, [GIRL[0], 1, GIRL[1]]);       // or he stands looking for her
         });
-        await room.say('w7', {as:'keeper'});
       }},
       {id:'piano', label:'A piano on a handcart', at:[PIANO.x - .2, 1.0, PIANO.z + .05], async run(room) {
         cart.updateMatrixWorld(true);
@@ -662,7 +736,7 @@ async function run(ctx) {
         verb:'look', write:{text:'PULL BELL,\nGATES OPEN', by:'and the roof post beside it is split'}},
     ],
     asks:[
-      {id:'fridays', label:'“Fridays?”', after:'board', at:[FISH_AFTER[0], 1.5, FISH_AFTER[1]], say:[{key:'n3', as:'nurse'}],
+      {id:'fridays', label:'“Fridays?”', after:'board', at:[FISH_AFTER[0], 1.5, FISH_AFTER[1]], say:[{key:'n3', as:'striker_4'}],
         shot:{pos:[-.55, 1.55, .1], look:[FISH_AFTER[0], 1.42, FISH_AFTER[1]], fov:32},
         async run() { await ctx.wait(.6); }},
     ],

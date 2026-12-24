@@ -130,28 +130,45 @@ def age(f):
     except OSError: return 1e9
 
 
-def take(lane):
+def noted(held, limit):
+    for f in held:
+        with open(f.name.replace("slot-", "end-"), "w") as e: e.write(str(time.time() + limit + 40))
+    return held
+
+
+def busy_until():
+    """When the last running page must be over. Its owner wrote that down; a place without a note counts for one minute."""
+    out = 0
+    for i in SHORT:
+        if f := lock(i): f.close(); continue
+        try: t = float(open(f"{STATE}/end-{i}").read())
+        except (OSError, ValueError): t = 0
+        out = max(out, t if t > time.time() else time.time() + 60)
+    return out
+
+
+def take(lane, limit):
     """A place in the job's lane, oldest ticket first. M3_FIRST=1 (the look test) counts as having waited 15 minutes already.
-    A speed job collects all page places while renders go on, so the machine never idles for it."""
+    A speed job needs all page places at once. Until the last running page ends, others that finish before then may go first (backfill)."""
     os.makedirs(f"{STATE}/tickets", exist_ok=True)
     me = time.time() - (900 if os.environ.get("M3_FIRST") else 0)
-    ticket, told, held = f"{STATE}/tickets/{me:.3f}_{os.getpid()}_{lane}", None, {}
+    ticket, told = f"{STATE}/tickets/{me:.3f}_{os.getpid()}_{lane}", None
     open(ticket, "w").close()
     try:
         while True:
             q = waiting(); ahead = sum(l == lane and (t, p) < (round(me, 3), os.getpid()) for t, p, l in q)
             rested = age("speed-last") > (600 if sum(l == "speed" for _, _, l in q) < 3 else 200); due = rested and any(l == "speed" for _, _, l in q)
-            if ahead or (lane == "speed" and not rested): pass
+            fits = due and lane != "speed" and lane != "render" and time.time() + limit + 40 < busy_until()
+            if (ahead and not fits) or (lane == "speed" and not rested): pass
             elif lane == "speed":
-                for i in LONG + (5,):  # the long pages first; short ones go on in 5 until those are done
-                    if i == 5 and not all(k in held for k in LONG): break
-                    if i not in held and (f := lock(i)): held[i] = f
-                if len(held) == 3 and roomy(16.6e9): return list(held.values())
-            elif not (lane == "long" and due):
-                for i in {"render": RENDER, "long": LONG, "short": SHORT[:1] if due else SHORT}[lane]:
+                held = [lock(i) for i in SHORT]
+                if all(held) and roomy(16.6e9): return noted(held, limit)
+                for f in held: f and f.close()
+            elif lane == "render" or not due or fits:
+                for i in {"render": RENDER, "long": LONG, "short": SHORT}[lane]:
                     if f := lock(i):
                         # a page needs under 2 GB; a render brings its own turn (bin/blender) and up to 9 GB
-                        if roomy({"render": 14.5e9, "long": 15.5e9, "short": 16.2e9}[lane]): return [f]
+                        if roomy({"render": 14.5e9, "long": 15.5e9, "short": 16.2e9}[lane]): return noted([f], limit)
                         f.close(); break
             if told != ahead:
                 print(f"waiting for a place on the M3: {ahead} ahead in the {lane} queue", flush=True); told = ahead
@@ -196,7 +213,7 @@ def main():
             extra.append(p)
     render = kind == "run" and (bool(os.environ.get("M3_FIRST")) or names_blender(cmd))
     if not render: limit = min(limit, 900)  # split longer page work: one long page would hold up every speed test
-    slots = take("speed" if kind == "perf" else "render" if render else "long" if limit > 400 else "short")
+    slots = take("speed" if kind == "perf" else "render" if render else "long" if limit > 400 else "short", limit)
     t0 = time.time()
     rsh = ["-e", f"ssh -F {CONF}"]
     try:

@@ -1,64 +1,90 @@
-// Flight Deck, stops 1 and 2: people asleep under the stars, and three embers for the four of them. A slow
-// opening over one leaves it by their head as a small lamp. A throw only stirs them.
+// Flight Deck, stops 1 and 2: who is asleep. Hammocks on both sides, each with a lamp that is not lit, and three
+// embers for the six of them. A closed hand carried past wakes nobody; opened slowly beside a sleeper it lights
+// their lamp; a throw, or a bright fist held high, makes them stir and a lamp you lit goes out.
 import { LINES } from '../places.js'
+import { BEDS, deck } from '../places-art/flight-deck.js'
+import { createBody, loadBodies, coals } from '../crew-body.js'
 
-// x, z = the sleeper's chest; lamp = where theirs is set down (the near side of them). stand = where you go.
+// The hammocks are drawn by the place; this is where its people come from.
+let cast = false
+loadBodies().then(() => { cast = true })
+deck.coals = coals
+deck.make = (who, child) => {
+  if (!cast) return null
+  const body = createBody('stripped', child ? { who, scale: .77, head: 1.28, short: .85 } : { who })
+  return body.fallback ? null : body
+}
+
 export const at = [
-  { place: 'flight-deck', stop: 0, deed: false, stand: { x: 5.4, z: -1.4 }, look: { x: 6.1, z: -5.5, y: .35 },
-    sleepers: [{ x: 5.2, z: -5.45, lamp: { x: 5.35, z: -4.75 } }, { x: 6.9, z: -5.45, lamp: { x: 6.5, z: -4.75 } }] },
-  { place: 'flight-deck', stop: 1, stand: { x: -1.4, z: -6.3 }, look: { x: -.3, z: -11, y: .3 },
-    sleepers: [{ x: -2.95, z: -12.05, lamp: { x: -2.35, z: -11.85 } }, { x: 2.45, z: -10.4, lamp: { x: 1.9, z: -10.2 } }] },
+  { place: 'flight-deck', stop: 0, deed: false, beds: [0, 1, 2], stand: { x: 5.4, z: -1.4 }, look: { x: 5.5, z: -5, y: .8 } },
+  { place: 'flight-deck', stop: 1, beds: [3, 4, 5], stand: { x: -1.4, z: -6.3 }, look: { x: -1.05, z: -10, y: .65 } },
 ]
-const EMBERS = 3, NEAR = 15 * Math.PI / 180, END = 45
+const EMBERS = 3, NEAR = 17 * Math.PI / 180, END = 45, IDLE = 10
 const purses = new WeakMap()
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx, spot) {
   // Three for both stops together.
-  if (spot.stop === 0 || !purses.has(ctx.save)) purses.set(ctx.save, { left: EMBERS })
+  if (spot.stop === 0 || !purses.has(ctx.save)) {
+    purses.set(ctx.save, { left: EMBERS })
+    deck.reset()
+  }
   const purse = purses.get(ctx.save)
-  const asleep = spot.sleepers.map(s => ({ ...s, lantern: null, gutter: 0 }))
-  let t = 0, over = 0, stir = 0, glow = 0
+  deck.stop = spot.stop
+  deck.face = deck.held = null
+  // x, z = their chest, towards the head: what a hand aims at.
+  const asleep = spot.beds.map(n => ({ n, x: BEDS[n].at[0] + BEDS[n].head[0] * .45, y: BEDS[n].at[1] + .2, z: BEDS[n].at[2] + BEDS[n].head[1] * .45 }))
+  let t = 0, over = 0, stir = 0, glow = 0, progress = 0, loud = 0
   if (spot.stop === 0) ctx.say(LINES.f1)
   const off = (s, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - s.x, ctx.pose.z - s.z) - aim.yaw))
-  const under = (aim, list = asleep.filter(s => !s.lantern)) =>
+  const under = (aim, list = asleep.filter(s => !deck.lit[s.n])) =>
     list.map(s => [off(s, aim), s]).filter(([gap]) => gap < NEAR).sort((a, b) => a[0] - b[0])[0]?.[1]
 
   function give(s) {
     purse.left--
-    s.lantern = ctx.lamp(s.lamp.x, .24, s.lamp.z, .72)
-    glow = 3
-    ctx.flash.caught?.({ x: s.x, y: .5, z: s.z })
+    deck.lit[s.n] = true
+    deck.last = s.n
+    glow = 2.5
+    progress = t
+    ctx.flash.caught?.({ x: s.x, y: s.y, z: s.z })
     ctx.sound.ting?.((EMBERS - purse.left) / EMBERS)
     if (purse.left === 1) ctx.say(LINES.f2)
-    if (!purse.left) ctx.say(LINES.f3)
-    if (!purse.left) ctx.earn('Window earned. You warmed three.')
+    if (!purse.left) {
+      ctx.say(LINES.f3)
+      ctx.earn('Window earned. You warmed three.')
+    }
+  }
+  // Too much light: everyone near it turns over, and the lamp you lit nearest to it goes out.
+  function wake(aim) {
+    stir = 2.5
+    for (const s of asleep) deck.stir[s.n] = 3
+    const lit = asleep.filter(s => deck.lit[s.n]).sort((a, b) => off(a, aim) - off(b, aim))[0]
+    if (lit) deck.lit[lit.n] = false
   }
 
   const play = {
     ghost: purse.left ? 'give' : undefined,
     look: spot.look,
     restful: false,
-    get cold() { return purse.left ? asleep.filter(s => !s.lantern) : [] },
+    get cold() { return purse.left ? asleep.filter(s => !deck.lit[s.n]) : [] },
     receiver: aim => !!(purse.left && under(aim)),
     filter(event) {
       if (event.type === 'give') return true
       if (event.type !== 'burst') return false
-      // Seen and heard, and nobody is hurt by it: they turn over, and a lamp you left gutters.
+      // Seen and heard, and nobody is hurt by it.
       ctx.flare(event)
-      stir = 2.5
-      const s = under(event.aim, asleep)
-      if (s?.lantern) s.gutter = 2.5
+      wake(event.aim)
       return true
     },
     update(dt, { events, light }) {
       t += dt
       stir = Math.max(0, stir - dt)
       glow = Math.max(0, glow - dt)
-      // A few steps closer, to kneel among them.
+      loud = Math.max(0, loud - dt)
+      // A few steps closer, to stand among them.
       const b = ctx.body, far = Math.hypot(spot.stand.x - b.x, spot.stand.z - b.z)
-      if (far > .05 && t > .4) {
-        const step = Math.min(far, dt * 1.1)
+      if (far > .05 && t > .2) {
+        const step = Math.min(far, dt * 1.3)
         b.x += (spot.stand.x - b.x) / far * step
         b.z += (spot.stand.z - b.z) / far * step
       }
@@ -68,35 +94,50 @@ export function create(ctx, spot) {
         give(gift)
         play.ghost = undefined
       }
-      for (const s of asleep) {
-        if (!s.lantern) continue
-        s.gutter = Math.max(0, s.gutter - dt)
-        s.lantern.glass.emissiveIntensity = s.gutter ? .25 + Math.random() * .5 : 2.4
-      }
-      // The one spare lamp: over whoever your fist is above (brighter the longer you hold), else on the last one
-      // warmed; left alone a while, it breathes over one who is still cold.
-      let lit = null, want = 0
+      // A closed hand is a small light that moves with it: it throws the ropes on the walls.
+      deck.fist = null
+      let over_ = null
       for (const h of [light.left, light.right]) {
-        const s = h && (h.charge > 0 || h.open < 1 && h.open > 0) && purse.left ? under(h.aim) : null
-        if (s) { lit = s; want = .8 + Math.min(1.6, (h.charge || 0) * 1.4) }
+        if (!h || !(h.charge > 0 || h.open < .9 && h.open > 0)) continue
+        const d = ctx.aimDir(h.aim)
+        // carried low past the beds, so the ropes are thrown up the canvas
+        deck.fist = { x: ctx.pose.x + d.x * .5, y: ctx.pose.y - .75 + d.y * .5, z: ctx.pose.z + d.z * .5, dx: d.x, dy: d.y, dz: d.z, k: Math.min(1, .45 + (h.charge || 0) * .5) }
+        over_ = purse.left ? under(h.aim) || over_ : null
+        // Held up high and bright, it wakes them as a throw does.
+        if ((h.charge || 0) > .9 && d.y > .08 && !loud) {
+          loud = 3
+          wake(h.aim)
+          ctx.sound.ting?.(0)
+        }
       }
-      if (!lit && glow) { lit = asleep.filter(s => s.lantern).at(-1); want = 2.6 }
-      if (!lit && t > 9 && purse.left) { lit = asleep.find(s => !s.lantern); want = lit ? .7 + .5 * Math.sin(t * 3) : 0 }
+      // Nothing for a while: the nearest dark lamp catches the eye. Nothing finishes by itself.
+      const cold = asleep.filter(s => !deck.lit[s.n])
+      deck.glint = purse.left && t - progress > IDLE && cold.length
+        ? cold.reduce((a, s) => Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(a.x - b.x, a.z - b.z) ? s : a).n : -1
+      // The one spare lamp: on whoever your closed hand is beside, else on the last one warmed.
+      let lit = over_, want = over_ ? .55 : 0
+      if (!lit && glow) { lit = asleep.find(s => s.n === deck.last); want = lit ? 1.1 : 0 }
       if (ctx.beacon) {
-        if (lit) ctx.beacon.position.set(lit.x + (ctx.pose.x - lit.x) * .12, 1.1, lit.z + (ctx.pose.z - lit.z) * .12)
+        if (lit) ctx.beacon.position.set(lit.x + (ctx.pose.x - lit.x) * .2, 1.25, lit.z + (ctx.pose.z - lit.z) * .2)
         ctx.beacon.intensity += (want - ctx.beacon.intensity) * Math.min(1, dt * 7)
       }
-      if (!over && (!purse.left || asleep.every(s => s.lantern))) over = t
-      if (!over && t >= END && !asleep.some(s => s.lantern)) ctx.say({ who: '', text: 'They sleep on in the cold.' })
-      if (over ? t < over + 4 : t < END) return false
+      if (!over && (!purse.left || !cold.length)) over = t
+      // With nothing left to give you only look, and walk on.
+      const last = purse.left ? END : 6
+      if (!over && t >= last && purse.left === EMBERS) ctx.say({ who: '', text: 'They sleep on in the dark.' })
+      if (over ? t < over + 4 : t < last) return false
+      deck.fist = null
+      deck.glint = -1
+      deck.stop = spot.stop + 1
       if (ctx.beacon) ctx.beacon.intensity = 0
       return true
     },
     goal() {
-      if (over) return ''
+      if (over || !purse.left) return ''
       if (stir) return "Softly. They're asleep."
-      return ctx.camera ? 'Open slowly over one.' : 'Hold E: open slowly.'
+      return ctx.camera ? 'Open slowly beside one.' : 'Hold E: open slowly.'
     },
+    dispose() { deck.fist = null; deck.glint = -1 },
   }
   return play
 }

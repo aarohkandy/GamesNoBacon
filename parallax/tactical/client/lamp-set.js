@@ -2,6 +2,10 @@
 // The director (campaign.js) owns time and input; this file only builds and moves what is seen.
 import * as THREE from 'three'
 import { createHarbour, LAMP } from './meridian.js'
+import { horn } from './meridian-ferry.js'
+import { createFolk } from './meridian-folk.js'
+import { catchSun } from './meridian-dawn.js'
+import { rand } from './meridian-stone.js'
 import { createBody } from './crew-body.js'
 import { makeLantern } from './lamps.js'
 import { textured } from './blackout-textures.js'
@@ -212,14 +216,39 @@ function createPrompt() {
 const WORDS = {
   mouse: {
     ready: 'Hold the button and Space', one: 'Both: button and Space', holding: 'Hold it\u2026',
-    open: 'Keep holding. Now press E', again: 'Hold button and Space again', opening: 'Gently\u2026',
-    threw: 'Too fast. Hold, then press E'
+    open: 'Now let go, or press E', opening: 'Gently\u2026',
+    wait: 'The lamp is waiting for both your hands', waitOpen: 'Let go. Give it to her.'
   },
   hands: {
     ready: 'Close both hands, and hold them', one: 'Both hands', holding: 'Hold it\u2026',
-    open: 'Now open your hands, slowly', again: 'Open your hands, slowly', opening: 'Gently\u2026',
-    threw: 'Too fast. Close, then open slowly'
+    open: 'Now open your hands', opening: 'Gently\u2026',
+    wait: 'The lamp is waiting for both your hands', waitOpen: 'Open your hands to her'
   }
+}
+// Seconds of both fists closed before letting go opens the lamp, and before it is full.
+const ENOUGH = 1, FULL = 3
+// The Morrow's way in, [seconds after the lamp opens, x, z, heading]: a light out past the harbour mouth, head on,
+// then her side in the beam as she turns, and to rest along the pier.
+const COURSE = [[0, -1, -136, 0], [8, -4, -74, .06], [12.5, -10, -42, .7], [16, -12, -25, .62], [20.5, -9.4, -9.5, .3]]
+const way = new THREE.CatmullRomCurve3(COURSE.map(([, x, z]) => new THREE.Vector3(x, -1.5, z)), false, 'centripetal')
+function course(ship, k) {
+  let i = 0
+  while (i < COURSE.length - 2 && k > COURSE[i + 1][0]) i++
+  let f = clamp((k - COURSE[i][0]) / (COURSE[i + 1][0] - COURSE[i][0]), 0, 1)
+  if (i === COURSE.length - 2) f = Math.sin(f * Math.PI / 2) // she takes the way off her
+  way.getPoint((i + f) / (COURSE.length - 1), ship.position)
+  ship.rotation.y = lerp(COURSE[i][3], COURSE[i + 1][3], f)
+}
+// Everyone else who came down: places further back on the pier, the nearer rows filled first.
+function behind(count) {
+  const random = rand(58), seats = []
+  for (let row = 0; row < 7; row++) for (let col = 0; col < 7; col++) {
+    const x = (col - 3) * 1.08 + (random() - .5) * .5, z = 16.9 + row * 1.3 + (random() - .5) * .8
+    seats.push({ x: clamp(x, -3.45, 3.45), z })
+  }
+  for (const side of [-1, 1]) for (const z of [13.6, 15.1]) seats.push({ x: side * (3.3 + random() * .2), z })
+  return seats.map(seat => ({ ...seat, order: seat.z + random() * 4 })).sort((a, b) => a.order - b.order).slice(0, count).map(({ x, z }) => ({
+    x, y: 0, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (random() - .5) * .6, scale: random() < .12 ? .72 : .95 + random() * .11 }))
 }
 
 // A light thrown when it should have been given: it leaves your hands, falls across the harbour and drowns.
@@ -282,6 +311,7 @@ export function createEnding(stage, { save, say }) {
   const harbour = createHarbour(set)
   const ship = harbour.ship, houses = harbour.houses
   const earned = Math.max(1, earnedWindows(save.windows))
+  houses.keepDark(earned, earnedWindows(save.dark || []))
 
   // Only the people you helped tonight have come down to meet the boat (save.kept): each with their lamp, watching
   // you, then the great lamp, then her. [name, how the lamp is held, what the body does meanwhile]
@@ -329,8 +359,11 @@ export function createEnding(stage, { save, say }) {
     const mate = SPOTS[i][3]
     return i > 1 && mate < i ? new THREE.Vector3(SPOTS[mate][0], 1.5, Z + SPOTS[mate][1]) : null
   })
+  // Behind those, the rest of the town that came: more of them the more windows are lit. None, if nobody was helped.
+  const outline = createFolk(behind(waiting.length ? clamp(Math.round(4 + earnedWindows(save.windows) * .85), 4, 27) : 0), 'the great lamp / behind', 58)
+  set.add(outline.group)
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
-  let deck = null, reunion = null, cast = null, gone = false
+  let reunion = null, cast = null, gone = false
   const aboard = new Map()
   const loading = typeof document === 'undefined' ? Promise.resolve() : loadDeckCast().then(kit => { if (!gone) cast = kit })
     .catch(error => console.warn('nobody on deck', error))
@@ -343,26 +376,19 @@ export function createEnding(stage, { save, say }) {
     const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x, (top + foot) / 2, z, .46, top - foot, .4)
     seat.rotation.y = face
   }
-  // Her deck at dawn: built only when the screen is black. You stand at the rail; they stand beside you.
-  function board() {
-    for (const person of crowd) person.dispose()
-    crowd.length = 0
-    const kept = [harbour.group, sky, moon, moon.target, ...lanterns]
-    set.children.filter(o => !kept.includes(o)).forEach(o => set.remove(o))
-    for (const light of lanterns) light.intensity = 0
-    harbour.board()
-    houses.group.visible = true
-    houses.light(choice === 'wide' ? houses.total : earned)
-    // The great lamp, small on its pier across the water, still burning.
-    for (const part of harbour.group.children.flatMap(o => o.name === 'Meridian' ? o.children : [o])) {
-      if (part.name !== 'Great lamp' && part.name !== 'Meridian / pier') continue
-      part.visible = true
-      part.position.x += -17
-      part.position.z += -44
-    }
-    harbour.lamp(.6, 0, 0)
-    deck = new THREE.Group()
-    set.add(deck)
+  // Her deck at dawn, where you stand at the rail and they stand beside you. It is all made now and kept hidden,
+  // so the night is not stopped for it when you go aboard: the set's first black builds its shaders.
+  const deck = new THREE.Group()
+  deck.name = 'the great lamp / deck'
+  deck.visible = false
+  set.add(deck)
+  // Two dark spares stand for the ferry's saloon lamp and the thrown ember, neither in the picture from her deck:
+  // how many lamps are lit is part of every shader.
+  const spares = [new THREE.PointLight(0, 0, 1), new THREE.PointLight(0, 0, 1)]
+  for (const spare of spares) spare.visible = false
+  set.add(...spares)
+  buildDeck()
+  function buildDeck() {
     const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.85, 0], [.3, -1], [3.4, -1]]
     const shape = new THREE.Shape([...edge, [3.4, 8], [-4, 8]].map(([x, z]) => new THREE.Vector2(x, -z)))
     const planks = std('planks', [.45, .45], { color: 0xa18a72, roughness: .42, metalness: .05 })
@@ -380,24 +406,64 @@ export function createEnding(stage, { save, say }) {
       rod(deck, cap, [ax, 1.045, az], [bx, 1.045, bz], .042).castShadow = true
       rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
     }
-    // Iri and her mother a step along the rail, the neighbours on crates behind you.
-    const ready = cast && { ...cast, createPerson: (who, options) => aboard.get(who) ?? cast.createPerson(who, options) }
-    try { reunion = ready && createReunion(ready, deck, { osei: save.osei === 'give', seat: crate }) }
-    catch (error) { console.warn('nobody on deck', error) } // an empty deck beats a game that cannot end
-    // The sun is behind them as it comes. What lights their faces until then is here to be seen: a storm lantern
-    // on two crates by the rail.
+    // The sun is behind them as it comes. What lights their faces until then is a storm lantern on a crate by the
+    // rail, low enough that no view catches only its handle.
     crate(LANTERN.x, LANTERN.z, .3, .62)
-    crate(LANTERN.x, LANTERN.z, -.2, 1.02, .6)
     const lantern = makeLantern()
-    lantern.position.set(LANTERN.x, 1.35, LANTERN.z)
+    lantern.position.set(LANTERN.x, .95, LANTERN.z)
+    deck.add(lantern)
+    // The renderer only redraws shadows when it is told to (render.js); these people move.
+    hull.onBeforeRender = renderer => { renderer.shadowMap.needsUpdate = true }
+  }
+  // Her people, one a frame, then the whole deck drawn a few times while the screen is still black: every
+  // texture and shadow of hers goes up then, and nothing is left to build when you step aboard.
+  let ready = false, seated = false, shownFor = 0
+  function prepare() {
+    if (ready || !arrived) return
+    const who = cast && !seated && ABOARD(save).find(([name]) => !aboard.has(name))
+    if (who) return void aboard.set(who[0], cast.createPerson(who[0], { lod: who[1] }))
+    if (cast && !seated) {
+      // Iri and her mother a step along the rail, the neighbours on crates behind you.
+      seated = true
+      try { reunion = createReunion({ ...cast, createPerson: (name, options) => aboard.get(name) ?? cast.createPerson(name, options) }, deck, { osei: save.osei === 'give', seat: crate }) }
+      catch (error) { console.warn('nobody on deck', error) } // an empty deck beats a game that cannot end
+      // The sunrise's warm edge, on the people only (as meridian.js would at the first light), patched now.
+      for (const thing of deck.children) {
+        let person = /** @type {any} */ (thing).geometry?.type === 'LatheGeometry'
+        thing.traverse((/** @type {any} */ node) => { person ||= node.isSkinnedMesh })
+        if (person) catchSun(thing)
+      }
+      return
+    }
+    deck.visible = true
+    deck.traverse(o => { o.frustumCulled = false })
+    if (++shownFor > 3) { deck.visible = false; ready = true }
+  }
+  function board() {
+    for (const person of crowd) person.dispose()
+    crowd.length = 0
+    outline.dispose()
+    const kept = [harbour.group, sky, moon, moon.target, ...lanterns, ...spares, deck]
+    set.children.filter(o => !kept.includes(o)).forEach(o => set.remove(o))
+    for (const light of lanterns) light.intensity = 0
+    harbour.reach(0)
+    harbour.board()
+    houses.group.visible = true
+    houses.light(choice === 'wide' ? houses.total : earned)
+    // The great lamp, small on its pier across the water, still burning.
+    for (const part of harbour.group.children.flatMap(o => o.name === 'Meridian' ? o.children : [o])) {
+      if (part.name !== 'Great lamp' && part.name !== 'Meridian / pier') continue
+      part.visible = true
+      part.position.x += -17
+      part.position.z += -44
+    }
+    harbour.lamp(.6, 0, 0)
+    deck.visible = true
+    for (const spare of spares) spare.visible = true
     const flame = lanterns[1]
     flame.color.set(0xff9a48)
     Object.assign(flame, { distance: 6, decay: 1.8, intensity: 3.4 })
     flame.position.set(LANTERN.x, 1.17, LANTERN.z)
-    // Two dark spares stand for the ferry's saloon lamp and the thrown ember, neither in the picture from here.
-    deck.add(lantern, new THREE.PointLight(0, 0, 1), new THREE.PointLight(0, 0, 1))
-    // The renderer only redraws shadows when it is told to (render.js); these people move.
-    hull.onBeforeRender = renderer => { renderer.shadowMap.needsUpdate = true }
     // The moon's shadow closes in on the deck while the screen is black; its light comes up where you can see it.
     Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 60 })
     moon.shadow.camera.updateProjectionMatrix()
@@ -421,19 +487,14 @@ export function createEnding(stage, { save, say }) {
     stage.environmentIntensity = lerp(.18, .42, k)
     harbour.sunrise?.(k)
   }
-  let t = 0, phase = 'arrive', held = 0, waited = 0, open = 0, choice = null, narrowing = false, since = 0, said = {}
-  // Seconds left of the answer to a throw, and whether these are hands on a camera (a mouse has no landmarks and never loses one).
-  let thrown = 0, camera = false
+  let t = 0, phase = 'arrive', held = 0, open = 0, choice = null, since = 0, said = {}, holding = 0
+  // When both fists were last closed; seconds without getting further; seconds with both hands put down.
+  let closedAt = -9, stall = 0, down = 0, level = 0, lastAim = 0, camera = false, boarded = false
   const pose = { x: 0, y: 1.55, z: Z + 11, yaw: 0, pitch: 0, roll: 0 }
+  const white = new THREE.Color(1.04, 1.1, 1.16), warm = new THREE.Color(1.08, .78, .5), tint = new THREE.Color(1, 1, 1)
+  const lens = new THREE.Vector3(LAMP.x, LAMP.y, LAMP.z), toHands = new THREE.Vector3(), struck = new THREE.Vector3()
   const once = (key, line) => { if (!said[key]) { said[key] = true; say(line) } }
   const next = to => { phase = to; since = 0 }
-
-  // Where the palms are: apart wakes the town, together makes one narrow beam.
-  function together(light) {
-    if (light.lean) return light.lean > 0
-    const a = light.left.landmarks?.[0], b = light.right.landmarks?.[0]
-    return !!(a && b) && Math.abs(a.x - b.x) < .24
-  }
 
   // Her deck, seen three ways: the sunrise over your own hands, then the two of them, then both together.
   const OUT = { x: .12, y: 1.95, z: 1.1, yaw: -.24, pitch: -.14 }
@@ -444,39 +505,57 @@ export function createEnding(stage, { save, say }) {
   const mix = (a, b, k) => { for (const key of Object.keys(a)) pose[key] = lerp(a[key], b[key], k) }
   const eye = new THREE.Vector3()
 
-  // The player's two fists at the lamp, and what a throw does there.
-  function atLamp(dt, events, light) {
-    camera ||= !light.left.present || !light.right.present || !!(light.left.landmarks || light.right.landmarks)
-    thrown = Math.max(0, thrown - dt)
+  // What the two hands are doing this frame.
+  function hands(events, light) {
+    const { left, right } = light
+    camera ||= !left.present || !right.present || !!(left.landmarks || right.landmarks)
+    const fists = left.charge > 0 && right.charge > 0
+    if (fists) closedAt = t
     const burst = events.find(e => e.type === 'burst')
-    if (burst && since > 1) {
-      if (thrown < 1.5) say({ who: 'Iri', text: "Don't throw it. Hold it, then let it out slowly." })
-      thrown = 4
-      held *= .3
-      ember.throw(pose, burst.aim)
-    }
+    let give = 0
+    for (const e of events) if (e.type === 'give') give = Math.max(give, e.open)
+    // Camera hands that are simply open again count as let go, gently.
+    const apart = camera && !burst && !give && left.present && right.present && !left.charge && !right.charge && left.open > .8 && right.open > .8
+    return { fists, burst, give, apart }
   }
-  function ask(light) {
+  // A light thrown at the harbour: it flies, and the water, the house fronts and the ring answer at once.
+  function throwIt(burst) {
+    ember.throw(pose, burst.aim)
+    const yaw = pose.yaw - burst.aim.yaw
+    harbour.flash(struck.set(pose.x - Math.sin(yaw) * 32, 1.5, pose.z - Z - Math.cos(yaw) * 32), 1.25)
+  }
+  function ask() {
     if (!prompt) return
     const words = WORDS[camera ? 'hands' : 'mouse']
-    const fists = (light.left.charge > 0 ? 1 : 0) + (light.right.charge > 0 ? 1 : 0)
     if (phase === 'join') {
       if (since < .8) prompt.show('')
-      else prompt.show(held > 0 ? words.holding : thrown ? words.threw : fists ? words.one : words.ready, held / 3)
+      else prompt.show(t - closedAt < .1 ? words.holding : stall > 10 ? words.wait : words.ready, held / FULL)
     } else if (phase === 'open') {
-      const opening = open > 0 && open < .9
-      prompt.show(opening ? words.opening : thrown ? words.threw : fists || camera ? words.open : words.again, open / .9)
+      prompt.show(open > 0 ? words.opening : stall > 10 ? words.waitOpen : words.open, open > 0 ? open / .9 : 1)
     } else prompt.show('')
+  }
+
+  // Lamps go up: those at the front with their arms, the outlines behind them after.
+  const RAISED = [[-.3, -.3, .9], [.05, .92, .4]]
+  const rest = waiting.map((_, i) => crowd[i].pose.armR)
+  function raise(k) {
+    outline.raise(k)
+    crowd.forEach((person, i) => {
+      if (waiting[i][0] === 'Pia' || !rest[i]) return
+      const own = ease(k * 1.6 - i * .08)
+      person.pose.armR = rest[i].map((part, n) => part.map((v, a) => lerp(v, RAISED[n][a], own)))
+    })
   }
 
   function update(dt, { events, light }) {
     t += dt
     since += dt
-    let dim = 0, shown = light, done = false
-    const both = light.left, other = light.right
-    let flame = 0, camZ = pose.z - Z, yaw = 0, pitch = .02
+    let dim = 0, shown = light, done = false, hint = 0
+    let camZ = pose.z - Z, yaw = 0, pitch = .02, target = 0
 
     if (phase === 'arrive') {
+      // Black a moment longer while her deck is made ready (never for good: a slow load finishes it later).
+      if (!ready && (holding += dt) < 12) { prepare(); since = 0 }
       dim = 1 - ease(since / 2)
       camZ = lerp(11, 8.5, ease(since / 9))
       pitch = .05
@@ -488,52 +567,64 @@ export function createEnding(stage, { save, say }) {
       yaw = Math.PI * (ease(since / 2) - ease((since - 5.2) / 2))
       pitch = -.06
       if (since > 7.4) next('join')
-    } else if (phase === 'join') {
-      camZ = lerp(8.5, 4.6, ease(since / 4))
-      pitch = .06
-      once('ask', ENDING.ask)
-      atLamp(dt, events, light)
-      const fists = both.charge > 0 && other.charge > 0
-      waited += dt
-      // Forgiving after a while: one fist will do, and after a minute the lamp takes the light itself.
-      held = fists && (both.joined || other.joined || waited > 30) || waited > 30 && (both.charge > 0 || other.charge > 0)
-        ? held + dt : Math.max(0, held - dt * 2)
-      flame = Math.min(1, held / 3) * .45
-      if (held >= 3 || waited > 75) next('open')
-    } else if (phase === 'open') {
-      camZ = lerp(4.6, 4, ease(open))
-      pitch = .06
-      atLamp(dt, events, light)
-      let now = 0
-      for (const e of events) if (e.type === 'give') now = Math.max(now, e.open)
-      // Camera hands that are simply open count too, slowly.
-      if (!now && since > 2 && !thrown && both.present && other.present && !both.charge && !other.charge && camera && both.open > .8 && other.open > .8) now = Math.min(1, open + dt / 1.5)
-      if (!choice && now > open + .001 && open < .3) narrowing = together(light)
-      if (now > open) thrown = 0
-      open = Math.max(open, now)
-      if (since > 20) open = Math.min(1, open + dt / 3)
-      flame = .45 + open * .55
-      if (open >= .9) {
-        choice = narrowing ? 'narrow' : 'wide'
-        next('come')
+    } else if (phase === 'join' || phase === 'open') {
+      // The lamp waits as long as it takes. Nothing here moves on without the hands.
+      const act = hands(events, light)
+      if (phase === 'join') {
+        once('ask', ENDING.ask)
+        held = act.fists ? Math.min(FULL, held + dt) : Math.max(0, held - dt * .12)
+        const letGo = held >= ENOUGH && t - closedAt < .7 && (act.burst || act.give > 0 || act.apart)
+        if (letGo || held >= FULL) next('open')
+        else if (act.burst) throwIt(act.burst)
       }
+      if (phase === 'open') {
+        // Any letting go opens it: quickly, wide and bright; slowly, narrow and warm.
+        // (One hand thrown and one opened in the same breath is wide, unless you lean in to her: D.)
+        if (act.burst && !(act.give && light.lean > 0)) { choice = 'wide'; open = 1 }
+        else {
+          if (act.give) open = Math.max(open, act.give)
+          else if (act.apart) open = Math.min(1, open + dt / 1.5)
+          if (open >= .9) choice = 'narrow'
+        }
+        if (choice) {
+          harbour.flash(struck.copy(lens), choice === 'wide' ? 1.1 : .35)
+          next('come')
+        }
+      }
+      stall = act.fists || act.give > 0 || act.apart || choice ? 0 : stall + dt
+      // Both hands put down for minutes on end dims the night. It never wins it.
+      const aim = light.left.aim.yaw + light.right.aim.yaw + light.left.aim.pitch
+      const busy = events.length || light.left.charge || light.right.charge || light.left.shield || light.right.shield || Math.abs(aim - lastAim) > .03
+      lastAim = aim
+      down = busy ? 0 : down + dt
+      dim = .6 * ease((down - 150) / 40)
+      camZ = phase === 'join' ? lerp(8.5, 4.6, ease(since / 4)) : lerp(4.6, 4, ease(open))
+      if (choice) camZ = 4
+      pitch = .06
+      target = choice ? 1 : phase === 'open' ? .45 + open * .4 : held / FULL * .42
+      hint = choice ? 0 : ease((stall - 10) / 2)
     } else if (phase === 'come') {
-      const k = since
-      camZ = lerp(4, 1.2, ease(k / 15))
-      pitch = .07
-      // Narrow: she turns for home at once. Wide: the town first, and she limps in last.
-      yaw = choice === 'wide' ? Math.sin(Math.PI * ease(k / 9)) * .42 : 0
-      flame = 1
+      const k = since, wide = choice === 'wide'
+      // Over your shoulder while she crosses the harbour: the pier lifts its lamps. Then round to meet her.
+      const back = waiting.length ? ease((k - 3) / 1.8) - ease((k - 6.8) / 1.8) : 0
+      const ahead = (wide ? Math.sin(Math.PI * ease(k / 9)) * .42 : 0) + .58 * ease((k - 10) / 7)
+      yaw = lerp(ahead, Math.PI, back)
+      camZ = lerp(lerp(4, 1.4, ease(k / 16)), 8.3, back)
+      pitch = lerp(.07 + .04 * ease((k - 15) / 5), -.05, back)
+      raise(ease((k - 3.6) / 2.6))
+      harbour.ferry.raise(ease((k - 15) / 3.5))
       once('choice', ENDING[choice])
-      if (k > 16) dim = ease((k - 16) / 1.5)
-      // Held in the dark a moment longer if the people are still loading, never for good.
-      // Each of them takes up to 90 ms to make: one a frame, while it is black.
-      const who = k > 17.5 && cast && ABOARD(save).find(([name]) => !aboard.has(name))
-      if (who) aboard.set(who[0], cast.createPerson(who[0], { lod: who[1] }))
-      else if (k > 17.6 && (arrived || k > 26)) { board(); next('deck') }
-      shown = quiet(light, 0)
+      if (k > .8 && !said.horn1) { said.horn1 = true; horn(.45) }
+      if (k > 11 && !said.horn2) { said.horn2 = true; horn(.75) }
+      if (k > 18.2 && !said.horn3) { said.horn3 = true; horn(1) }
+      target = wide ? 1 : .92
+      dim = ease((k - 22.4) / 1.1)
+      if (k > 20) prepare()
+      if (k > 23.6 && (ready || k > 30)) { board(); boarded = true; next('deck') }
+      // As she draws close your hands come down, so nothing stands between you and her.
+      shown = k > 12 ? lowered(light) : quiet(light, 0)
     } else if (phase === 'deck') {
-      dim = 1 - ease((since - .4) / 2.2)
+      dim = 1 - ease((since - .1) / 1.7)
       sunrise(ease(since / 14))
       // The windows go out one by one as the sun comes up.
       const lit = choice === 'wide' ? houses.total : earned
@@ -563,26 +654,33 @@ export function createEnding(stage, { save, say }) {
       pose.pitch = pitch
     }
 
-    // The lamp.
-    const gutter = thrown > 3 ? (thrown - 3) * (.6 + .4 * Math.sin(t * 40)) : 0
-    const level = choice ? 1 : flame * (1 - .7 * Math.min(1, thrown)) + gutter * .5
-    const coming = phase === 'come' ? since : 0
-    if (!deck) {
-      // Wide opens a soft fan over the whole town and comes to rest on her; narrow is one hard lance at the ship.
-      const spreadOut = choice === 'wide' ? ease(coming / 3) * (1 - .65 * ease((coming - 9) / 4)) : choice === 'narrow' ? 0 : open * .5
-      const travel = choice === 'narrow' ? ease(coming / 13) : choice === 'wide' ? ease((coming - 5) / 12) : 0
-      ship.position.set(lerp(-9, -5.5, travel), -1.5 + Math.sin(t * .7) * .12, lerp(-88, -21, travel))
-      ship.rotation.set(Math.sin(t * .5) * .008, lerp(.5, .28, travel), Math.sin(t * .62) * (choice === 'wide' ? .03 : .014))
+    // The lamp and the Morrow.
+    level += (target - level) * Math.min(1, dt * 5)
+    if (!boarded) {
+      const coming = phase === 'come' ? since : 0, wide = choice === 'wide'
+      // The Morrow comes: straight home for a narrow lamp; a wide one wakes the town first and she follows.
+      course(ship, wide ? Math.max(0, coming - 1) * 1.05 : coming)
+      ship.position.y += Math.sin(t * .7) * .12
+      ship.rotation.x = Math.sin(t * .5) * .008
+      ship.rotation.z = Math.sin(t * .62) * .014
+      const on = !choice ? 0 : wide ? ease((coming - 6.5) / 3) : ease(coming / 2.5)
       const at = Math.atan2(LAMP.x - ship.position.x, LAMP.z - ship.position.z)
-      harbour.lamp(level, spreadOut, choice === 'narrow' ? at : choice === 'wide' ? at * ease((coming - 9) / 4) : 0)
-      harbour.fill(phase === 'join' ? held / 3 : phase === 'open' || phase === 'come' ? 1 : 0)
-      harbour.shipLit(.3 + travel * .7)
-      houses.light(choice === 'wide' ? earned + ease(coming / 8) * houses.total : earned)
-      stage.fog.density = .0135 - level * .003
+      const spreadOut = wide ? lerp(.95, .05, on) * ease(coming / 1.2) : 0
+      tint.setRGB(1, 1, 1).lerp(wide ? white : warm, choice ? ease(coming / 2) : open)
+      harbour.aim(on, Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
+      // Waiting, it breathes toward you, and its rings fill and empty.
+      harbour.lamp(level + hint * (.05 + .04 * Math.sin(t * 2.2)), spreadOut, at * on)
+      harbour.fill(phase === 'join' ? Math.max(held / FULL, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)
+      toHands.set(pose.x - Math.sin(pose.yaw) * .9, pose.y - .32, pose.z - Z - Math.cos(pose.yaw) * .9)
+      harbour.reach(hint, lens, toHands)
+      harbour.shipLit(.3 + .7 * ease(coming / 13))
+      harbour.ferry.flare(clamp((-ship.position.z - 40) / 60, 0, 1))
+      houses.light(wide ? earned + ease(coming / 8) * houses.total : earned)
+      stage.fog.density = .0135 - level * (wide ? .005 : .003)
     }
     ember.update(dt)
     harbour.update(dt, pose)
-    if (!deck) {
+    if (!boarded) {
       if (phase === 'arrive' || phase === 'behind') watched.set(pose.x, pose.y, pose.z)
       else if (phase === 'come') ship.getWorldPosition(watched).setY(3)
       else watched.set(LAMP.x, LAMP.y, Z + LAMP.z)
@@ -591,9 +689,9 @@ export function createEnding(stage, { save, say }) {
       person.body.expression.look = (phase === 'arrive' || phase === 'behind') && gaze[i] || watched
       person.update(dt)
     })
-    reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
-    ask(light)
-    return { pose, light: shown, dim, done, phase, choice }
+    if (boarded) reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
+    ask()
+    return { pose, light: shown, dim, done, phase, choice, ghost: hint > 0 && (phase === 'join' || phase === 'open') ? 'join' : null }
   }
   // Unlit and lowered: a palm asked to sit far under the screen (models.js puts it where `at` says).
   function lowered(light) {
@@ -615,6 +713,7 @@ export function createEnding(stage, { save, say }) {
     dispose() {
       for (const person of crowd) person.dispose()
       crowd.length = 0
+      outline.dispose()
       reunion?.dispose()
       prompt?.remove()
       harbour.dispose()

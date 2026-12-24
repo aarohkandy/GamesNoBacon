@@ -8,7 +8,8 @@ export function drive({ playing, dt }) {
   const lit = playing.lanterns.filter(l => !l.out)
   const near = m => Math.min(9, ...lit.map(l => Math.hypot(l.x - m.x, l.z - m.z)))
   const man = playing.walkers.sort((a, b) => near(a) - near(b))[0]
-  if (!man) return { at: { x: 21, y: 1, z: -2 } }
+  const who = man || playing.men[0]
+  if (!who) return { at: { x: 21, y: 1, z: -2 } }
   click = (click + dt) % .9
-  return { at: { x: man.x, y: 1.2, z: man.z }, fist: click > .2 && click < .5 }
+  return { at: { x: who.x, y: 1.2, z: who.z }, fist: click > .2 && click < .5 }
 }

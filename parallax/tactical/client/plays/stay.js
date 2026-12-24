@@ -1,11 +1,12 @@
-// Flight Deck, stop 3: Lio under the stairs asks you to stay. Put your hands down and you sit beside him while
+// Flight Deck, stop 3: Lio sits against the last hammock and asks you to stay. Put your hands down and you sit beside him while
 // he finds his legs; throw, or keep them up, and you leave him a lamp and go. Nothing to fight, nothing to fail.
 import { LINES } from '../places.js'
 import { clearPath } from '../../shared/physics.js'
+import { deck } from '../places-art/flight-deck.js'
 
 export const at = { place: 'flight-deck', stop: 2, deed: false }
 
-const LIO = { x: -9.75, z: -19.25 }, SEAT = { x: -7.1, z: -18.75 }
+const LIO = { x: -9.02, z: -19.15 }, SEAT = { x: -7.6, z: -18.95 }
 // seconds of nothing that mean yes; with hands up and no throw this long, you are on your way
 const STILL = 5, GOING = 20, SIT = 22
 const SITTING = { body: 1, drop: .84, spine: [0, .91, .42], head: [0, .82, .57], wR: 1, wL: 1,
@@ -16,7 +17,7 @@ export function create(ctx) {
   const face = Math.atan2(SEAT.x - LIO.x, SEAT.z - LIO.z)
   const lio = ctx.meet('Lio', LIO, { pose: 'stand', face, glow: null })
   if (lio) Object.assign(lio.pose, structuredClone(SITTING))
-  const lamp = ctx.lamp(LIO.x + .75, .34, LIO.z + .45, 1, .5)
+  const lamp = ctx.lamp(LIO.x + .45, .34, LIO.z + .6, 1, .5)
   ctx.end(null)
   ctx.say(LINES.f4)
   let t = 0, asked = 0, still = 0, stayed = 0, went = 0, stood = 0, warm = 0
@@ -38,6 +39,7 @@ export function create(ctx) {
 
   const play = {
     restful: true,
+    dispose() { deck.held = deck.face = null },
     look: { x: LIO.x, z: LIO.z, y: .75 },
     get sitting() { return !!stayed },
     receiver: aim => !!(stayed && toLio(aim)),
@@ -51,6 +53,15 @@ export function create(ctx) {
     },
     update(dt, { events, light }) {
       t += dt
+      deck.stop = 2
+      if (lio) deck.face = { x: LIO.x + .3, y: stayed && stood ? 1.6 : 1.05, z: LIO.z + .25 }
+      // His hands are never still: he works a boot's lace.
+      if (lio && stood === 0) {
+        const p = lio.pose, a = Math.sin(t * 2.3), c = Math.cos(t * 2.3)
+        p.armR = [SITTING.armR[0], [.34 + a * .12, -.02 + c * .1, .93]]
+        p.armL = [SITTING.armL[0], [-.34, -.08, .93]]
+        deck.held = lio.body.cup?.(lio.body.group.position.clone())
+      } else deck.held = null
       if (!stayed && !went) walkTo(dt, SEAT)
       if (!asked && t > 4) { asked = t; ctx.say(LINES.f5) }
       const hands = [light.left, light.right].filter(Boolean)
@@ -87,11 +98,12 @@ export function create(ctx) {
         }
       }
       if (ctx.beacon) {
-        const want = stayed ? Math.min(2.4, .6 + (t - stayed) * .09) : went ? 2 : .7
+        const want = stayed ? Math.min(2.4, 1.2 + (t - stayed) * .09) : went ? 2 : 1.3
         ctx.beacon.intensity += (want - ctx.beacon.intensity) * Math.min(1, dt * 2)
       }
       if (!(stayed && t > stayed + SIT || went && t > went + 4.5 || t > 70)) return false
       if (ctx.beacon) ctx.beacon.intensity = 0
+      deck.held = deck.face = null
       return true
     },
     goal() {

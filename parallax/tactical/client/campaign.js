@@ -220,7 +220,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const ahead = w => Math.abs(angle(pose.yaw - heading(pose, w.position))) < .55 && dist(w.position, pose) < 30
     let found = lit3.find(ahead)
     if (found) lit3.splice(lit3.indexOf(found), 1)
-    else found = theatre() ? warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, 1, .55)[0] : null
+    // None lit ahead: light one to put out, looking further round if the street in front has no window.
+    else for (const spread of theatre() ? [.55, 1.1, 1.8] : []) if ((found = warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, 1, spread)[0])) break
     if (found) dying = { mesh: found.mesh, t: 0 }, darkened.push(found.mesh.position.clone())
   }
   function windowsFrame(dt) {
@@ -246,6 +247,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     losses++
     if (losses === 1) {
       darken()
+      if (dying) dying.watch = true
       say(iri("They knocked you back. Somebody's window just went dark."))
     } else if (losses === 2 && FOR[place.id]) {
       const name = FOR[place.id]
@@ -1118,8 +1120,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       } else if (phase === 'play') {
         playFrame(dt, light)
       } else if (phase === 'fight') {
-        turn(dt, place.stops[stop].look)
-        pose.pitch -= pose.pitch * Math.min(1, dt * 2)
+        // Knocked back, you look up and see the window go.
+        const gone = dying?.watch && dying.mesh.position
+        turn(dt, gone || place.stops[stop].look)
+        pose.pitch += ((gone ? Math.min(.4, Math.atan2(gone.y - EYE, dist(gone, body))) * .8 : 0) - pose.pitch) * Math.min(1, dt * 2)
         fight(dt)
       } else if (phase === 'payoff') {
         payoff(dt)

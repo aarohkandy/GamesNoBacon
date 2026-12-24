@@ -10,6 +10,7 @@ import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
 import { stageAt, daylight, tide, planShots, speakerId, footing } from './shots.js';
 import { solidFrom } from './framing.js';
+import { standCard } from '../clock-card.js';
 import { paced, ready, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
@@ -159,6 +160,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
   const factory = () => import('./sets/index.js');
+  // a place or a person that is not there in 20 s is done without: the scene goes on over its clock card
+  const within = promise => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error('Afterlight: not there after 20 s')), 20000))]);
+  let failed = false;
+  const unstand = () => { failed = false; host.querySelector(':scope > .cc-stand')?.remove(); };
+  const stand = node => { unstand(); failed = true; standCard(host, node.time, node.place); };
 
   function loadSet(name) {
     if (sets.has(name)) return sets.get(name);
@@ -418,6 +424,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     await stepAside(name);
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
+    if (cast.some(who => !set.actors[who])) throw new Error('Afterlight person missing in ' + name);
     if (fresh || !set.warmed) { await upload(renderer, set.scene); await compile(set); }
     await stepAside(name);
     if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
@@ -836,8 +843,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const midway = Boolean(!spec.title && current && !fromTitle && (unbuilt || fromChart && rest.length));
       const others = midway && !inScene ? rest : [];
       let going = null, shown = null, staged = null;
-      const build = () => going ??= (made => spec.title ? made : jumpQueue([...needed.keys(), ...others.map(one => one.place)], made))(
-        Promise.all([...[...needed].map(([name, who]) => stage(name, who)), ...others.map(({place, people}) => stage(place, people))]));
+      const build = () => {
+        if (going) return going;
+        const mine = Promise.all([...needed].map(([name, who]) => stage(name, who)));
+        // the rest of the chapter is a kindness: its failures are its own
+        const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
+        if (spec.title) return going = mine;
+        return going = jumpQueue([...needed.keys(), ...others.map(one => one.place)],
+          within(mine).then(built => within(extra).catch(() => {}).then(() => built)));
+      };
       curtain = midway;
       if (midway || !spec.title && unbuilt) {
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
@@ -850,12 +864,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
         } else if (api.card) setTimeout(() => { if (request === token && cover.isConnected) shown = card(build()); }, 3000);
       }
       staged ??= build();
+      // under the card, so that no black is left behind when it goes
+      staged.catch(() => { if (request === token && !spec.title) stand(node); });
       this.loading = staged.finally(() => shown).finally(() => {
         if (request !== token) return;
         curtain = false;
         host.querySelector(':scope > .world-loading.cover')?.remove();
       }).then(built => {
         if (request !== token || dead) return;
+        unstand();
         if (walking) return;
         const places = new Map([...needed.keys()].map((name, i) => [name, built[i]]));
         rig.dropEnding();
@@ -937,7 +954,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
         run();
       }).catch(error => {
         console.warn('Afterlight film shot failed, keeping the last picture:', set, error);
-        if (request === token) lastSpec = '';
+        if (request !== token) return;
+        lastSpec = '';
+        if (!spec.title) stand(node);
       });
       return true;
     },
@@ -958,7 +977,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     place:'',
     /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
     act(want) {
-      if (dead || !current || walking) return null;
+      if (dead || !current || walking || failed) return null;
       const made = acts.start(current, want);
       if (!made) return made;
       // while something is being done with the hands, the camera stays with it
@@ -1000,11 +1019,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
         black = !held && Boolean(api.card);
       }
-      const start = () => jumpQueue([name], stage(name, cast));
+      const start = () => jumpQueue([name], within(stage(name, cast)));
       const staged = black ? painted().then(start) : start(), shown = black ? card(staged) : null;
       const set = await staged.finally(() => shown).finally(() => { if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove(); });
       for (const who of cast) promised.delete(name + ' ' + who);
       if (request !== token || dead) throw new Error('Another picture took over');
+      unstand();
       rig.reset();
       const here = cast.filter(who => set.actors[who]);
       for (const actor of Object.values(set.actors)) {
@@ -1209,6 +1229,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       rig.reset();
       squeeze = flare = null;
       carried = inFrame();
+      unstand();
       const held = new Set();
       const signal = new AbortController();
       const position = new T.Vector3(), camAt = new T.Vector3(), camTarget = new T.Vector3();

@@ -11,6 +11,12 @@ export { direct };
 let kit = null;
 const people = () => kit ??= import('../../../kit/people/people.js');
 
+// Mara's oilskin cap (kit/people/headwear.js): her head everywhere she is seen close or at play distance
+let capData = null;
+const cap = () => capData ??= import('../../../kit/people/headwear.js')
+  .then(async made => ({made, data:await made.loadHeadwear(new URL('../../../kit/people/assets/headwear/', import.meta.url).href)}))
+  .catch(error => { console.warn('Afterlight cap missing', error); return null; });
+
 // how wet skin and cloth are, by place: out in the rain, or just come in from it. Every other place is dry,
 // and so is the gate nine years ago.
 const WET = {lane:.9, quay:.9, deck:.9, stairs:.85, market:.8, heights:.9, wheelhouse:.4, kitchen:.4, sump:.35};
@@ -40,6 +46,7 @@ export const preload = async (names, lite = false) => {
   const {preload:load} = await people();
   return Promise.all(names.map(name => {
     const {who, lod} = wanted(name, {lite});
+    if (who === 'mara') cap();
     return load([who], {lod}).catch(() => null);
   }));
 };
@@ -128,9 +135,12 @@ export async function createActor(name, options = {}) {
   const api = await people();
   const {who, lod} = wanted(name, options);
   await api.preload([who], {lod});
+  const worn = who === 'mara' && !options.silhouette ? await cap() : null;
   const person = api.createPerson(who, {lod});
   const root = person.root, owned = [];
   root.name = name;
+  let hat = null;
+  try { hat = worn?.made.attachHeadwear(person, worn.data, {lod, wet:api.wetness}) ?? null; } catch (error) { console.warn('Afterlight cap', error); }
   for (const mesh of person.meshes) {
     mesh.castShadow = !options.silhouette;
     mesh.receiveShadow = !options.silhouette;
@@ -231,6 +241,7 @@ export async function createActor(name, options = {}) {
     },
     dispose() {
       actor.staged?.clear?.();
+      hat?.dispose();
       person.dispose();
       owned.forEach(m => m.dispose());
     },

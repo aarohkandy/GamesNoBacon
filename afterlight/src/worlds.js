@@ -58,6 +58,14 @@ export function enterWorld(screen, options) {
       look();
     }))?.catch(error => console.warn('Afterlight clock card', error));
   });
+  // a view that has not drawn in 20 s is done without: the story's own buttons take over (main.js fallback)
+  setTimeout(() => {
+    if (shown || closed || paused) return;
+    closed = true;
+    world?.destroy();
+    loading.remove();
+    options.fallback(new Error('Afterlight view not there after 20 s'));
+  }, 20000);
   Promise.all([import('./immersive.js'),builders[options.kind](),painted()])
     .then(([{mountWorld},build]) => {
       if (closed) return;

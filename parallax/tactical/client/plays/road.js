@@ -7,7 +7,7 @@ import { LINES } from '../places.js'
 
 export const at = { place: 'port-meridian', stop: 1, deed: false }
 
-const HELD = .6, GRACE = 1.5, DWELL = 3.4, LAST = 76
+const HELD = .6, GRACE = 1.5, DWELL = 4.6, LAST = 76
 const HANDS = /** @type {const} */ (['left', 'right'])
 // [who, x, z, lamps lit, seconds after]: they come for each lamp you light.
 const FOES = /** @type {[string, number, number, number, number][]} */ ([['thrower', 23, -12.7, 1, 1], ['prybar', 20.3, -10.4, 2, .5], ['thrower', 26.4, -12.9, 3, .5], ['prybar', 23, -12.7, 4, .5], ['prybar', 20.3, -10.4, 4, 2.5]])
@@ -51,6 +51,7 @@ export function create(ctx) {
     for (const l of lamps) if (!l.lit) l.glass && (l.glass.emissiveIntensity = 0)
     ctx.setLampMask()
     if (yours) {
+      for (const id of ids) ctx.crew.ember?.(id)
       ctx.earn('Window earned. You lit it.')
       ctx.windows(7)
       ctx.sound.wake?.()
@@ -78,6 +79,7 @@ export function create(ctx) {
     },
     // A blow takes the flame and nothing else: no window, no reeling.
     hurt() {
+      if (done) return true
       out()
       ctx.sound.muffle?.(1.1)
       return true
@@ -116,7 +118,7 @@ export function create(ctx) {
           aim = hand.aim
           // In the fist it is one small steady flame, whatever the clock says of its charge.
           hand.charge = .95 + .12 * (flick - 1)
-        } else if ((gone += dt) > GRACE) out()
+        } else if ((gone += dt) > GRACE && !done) out()
       }
       // A spent fist is a dead one until it opens.
       for (const h of HANDS) if (spent[h] && light[h]?.charge) light[h].charge = .02

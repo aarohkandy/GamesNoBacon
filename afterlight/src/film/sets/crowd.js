@@ -111,9 +111,11 @@ const lanternFrame = () => merge([
 // what hangs from a hand has its grip at the origin
 const LOADS = {
   roll: mattress,
-  sack: () => shape(new T.IcosahedronGeometry(.17, 2), (x, y, z) => {
-    const lump = 1 + .13 * Math.sin(x * 31 + y * 17) * Math.sin(z * 23);
-    return [x * lump, y * 1.2 * lump, z * .9 * lump];
+  // canvas, long across the shoulder, tied at the neck, with folds: not a ball that reads as a second head
+  sack: () => shape(new T.SphereGeometry(.16, 30, 20), (x, y, z) => {
+    const u = y / .16, tied = u > .6 ? 1 - (u - .6) * 1.4 : 1;
+    const fold = tied * (1 + .07 * Math.sin(Math.atan2(z, x) * 7 + u * 3) * (1 - u * u));
+    return [x * .95 * fold, y * .78 - x * x * .9, z * 1.3 * fold];
   }),
   case: () => merge([new T.BoxGeometry(.13, .3, .44).translate(0, -.21, 0), new T.TorusGeometry(.055, .011, 4, 10, PI).rotateY(PI / 2).translate(0, -.06, 0)]),
   basket: () => merge([
@@ -219,7 +221,7 @@ export function outfit(kit, person, mix, {busy = '', hang = false, seed = 0} = {
       pin(person, item, bone('Spine2'), back.x, back.y + .05, back.z - .2);
     } else {
       const shoulder = local(person, bone('R UpperArm'));
-      pin(person, item, bone('Spine2'), shoulder.x * .8, shoulder.y + .15, shoulder.z - .09);
+      pin(person, item, bone('Spine2'), shoulder.x * .8, shoulder.y + .08, shoulder.z - .09);
     }
     made.items.push(item);
   } else if (LOADS[who.load]) {
@@ -357,6 +359,23 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
       f.person.reach(hand, target ? f.targets[hand] : null, 1);
     }
     if (f === umbrella) f.person.reach('right', handle, 1);
+    // nobody waits with their arms hanging: at the gate they hold the bars, elsewhere the coat shut against the wet
+    if (!f.spot.reach && !f.spot.route && f !== umbrella && !CHILDREN.some(c => c.on === f.spec.id)) {
+      const [x, z] = f.spot.at;
+      if (z < -2.9 && Math.abs(Math.abs(f.spot.yaw) - PI) < .6) { // facing the gate, near enough to lean on it
+        const up = 1.18 + (f.i % 3) * .12;
+        f.targets.left.position.set(x - .2, up, -3.68);
+        f.targets.right.position.set(x + .2, up - .1 * (f.i % 2), -3.68);
+        f.person.reach('left', f.targets.left, 1);
+        if (f.spec.load !== 'sack') f.person.reach('right', f.targets.right, 1);
+      } else if (f.i % 3 === 0) { // arms across the chest
+        f.person.reach('left', marker(f, 'arm', -.1, 1.17, .2), 1);
+        if (f.spec.load !== 'sack') f.person.reach('right', marker(f, 'strap', .1, 1.11, .23), 1);
+      } else { // one hand closing the collar, the other with what they carry
+        const free = ['basket', 'case', 'cage', 'lantern'].includes(f.spec.load) ? 'left' : f.i % 2 ? 'left' : 'right';
+        if (!(free === 'right' && f.spec.load === 'sack')) f.person.reach(free, marker(f, 'arm', free === 'left' ? .03 : -.03, 1.36, .17), 1);
+      }
+    }
     // a child on the arm: the hand under its seat
     if (!f.spot.reach && CHILDREN.some(c => c.on === f.spec.id)) f.person.reach('left', marker(f, 'arm', .15, .98, .2), 1);
     if (f.spec.load === 'sack' && !reach.right) f.person.reach('right', marker(f, 'strap', -.2, 1.5, .04), 1);
@@ -385,6 +404,13 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
   /** One step of one person: the body plays on, then an old back bends and what is in the hand follows. */
   function step(f, dt) {
     f.person.update(dt);
+    // the weight goes from one foot to the other: the back and shoulders follow, never in step with a neighbour
+    if (!f.walking && !f.child) {
+      f.shift = (f.shift ?? f.i * 2.1) + dt * (.55 + (f.i % 4) * .08);
+      f.root.updateMatrixWorld(true);
+      axis.set(0, 0, 1).applyQuaternion(f.root.quaternion);
+      turnWorld(f.person.bones['Bip01 Spine'], q.setFromAxisAngle(axis, Math.sin(f.shift) * .028));
+    }
     const bent = f.spec.bent;
     if (bent) {
       f.root.updateMatrixWorld(true);

@@ -8,10 +8,10 @@ export const at = { place: 'turbine', stop: 2, deed: false }
 
 const BEATS = 16, SNUFF_AT = [4, 9, 12, 12], LAMPS = [5, 11, 16]
 // SETTLE: how long a blade takes to come round; a throw inside it jams her
-const HARD = 76, IDLE = 5, SLIP = 2.5, LISTEN = 9, SETTLE = 1.15
+const HARD = 76, IDLE = 5, SLIP = 2.5, LISTEN = 9, SETTLE = 1.4
 // ahead of the stop: the three lanterns she lights, Marek at the brake, and where the snuffers come from
 const LANTERNS = [[-28.7, -17], [-25, -18.4], [-27, -16]], MAREK = { x: -23.3, z: -17.4 }
-const FROM = [{ x: -29.4, z: -19.2 }, { x: -23.6, z: -20.4 }, { x: -30.4, z: -17.6 }, { x: -24, z: -19.6 }]
+const FROM = [{ x: -29.4, z: -19.2 }, { x: -30.4, z: -17.6 }]
 
 export function create(ctx) {
   /** @type {any} */
@@ -37,7 +37,7 @@ export function create(ctx) {
   const standing = () => coming()[0]?.m || null
   function snuff() {
     const n = came++
-    foes.push({ id: ctx.spawn('snuffer', FROM[n].x, FROM[n].z, { now: true }), lantern: n % 3 })
+    foes.push({ id: ctx.spawn('snuffer', FROM[n % 2].x, FROM[n % 2].z, { now: true }), lantern: n % 2 ? 2 : 0 })
   }
   const clang = () => ctx.sound?.crew?.([{ type: 'sound', name: 'ring', x: -27, z: -17 }])
 

@@ -130,7 +130,7 @@ test('quality limits buffer size and pass rate, excludes expensive effects, reco
   update(1.1,camera,renderer,'high')
   update(1.102,camera,renderer,'high')
   update(1.2,camera,renderer,'medium')
-  assert.deepEqual(rendered,[[960,540],[608,342]])
+  assert.deepEqual(rendered,[[960,540],[480,270]])
   assert.equal(shader.uniforms.deckBlend.value,1)
   renderer.render=()=>{throw Error('Simulated drawing failure')}
   assert.throws(()=>update(2,camera,renderer,'medium'),/Simulated drawing failure/)

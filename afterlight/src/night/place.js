@@ -51,7 +51,8 @@ const CSS = `
 .night .place-ring.gazed,.night .place-ring:is(:hover,:focus-visible){border-color:#f3e7cc88}
 .place-ring span{position:absolute;left:50%;top:48px;translate:-50% 0;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none;
   font:420 calc(clamp(14px,1.1vw,19px) * var(--type-scale))/1.3 var(--serif);color:#f3ead4;text-shadow:0 1px 3px #000,0 0 12px #000,0 0 22px #000}
-.place-ring:is(.gazed,:hover,:focus-visible) span{opacity:1}
+.place-ring span{display:none}
+.place-label{color:#f3ead4;font:420 calc(clamp(15px,1.15vw,21px) * var(--type-scale))/1.4 var(--serif);text-shadow:0 1px 3px #000,0 0 14px #000}
 @keyframes place-glint{50%{opacity:.35}}
 .night .night-tip.place-question{top:calc(var(--bar) + 4vh);width:max-content;max-width:90vw;padding:2px 60px 30px;background:radial-gradient(closest-side,#030507d9 45%,#03050700);font-size:calc(clamp(18px,1.5vw,28px) * var(--type-scale));font-style:italic}
 .place-hint{position:absolute;left:50%;translate:-50% 0;top:calc(var(--bar) + 4vh + 2.3em);margin:0;white-space:nowrap;pointer-events:none;
@@ -319,6 +320,10 @@ export async function runPlace(ctx, place) {
 
   // ---------- every frame ----------
   const rings = [], askButtons = [];
+  // the band under the picture has one text: the question first, then what you look at, else how to look
+  const askRow = el('div', 'place-asks'), label = el('p', 'place-label');
+  label.hidden = true;
+  let standing = 0;
   let outButton = null, turners = [], hint = null;
   const open = list => list.filter(t => !used.has(t.id) && (!t.after || used.has(t.after)));
 
@@ -364,7 +369,7 @@ export async function runPlace(ctx, place) {
     lamp.p.lerp(want.p, 1 - Math.exp(-dt * 5));
     lamp.power += (want.power - lamp.power) * (1 - Math.exp(-dt * 4));
     place.tick?.(dt, room);
-    if (free) hud();
+    if (free) hud(dt);
   });
 
   // ---------- what you can do ----------
@@ -382,6 +387,7 @@ export async function runPlace(ctx, place) {
   }
   for (const ask of place.asks ?? []) {
     const button = el('button', 'place-ask', ask.label);
+    askRow.append(button);
     button.dataset.ask = ask.id;
     button.hidden = true;
     button.addEventListener('click', () => { ctx.cue('select'); pick(ask); });
@@ -418,7 +424,7 @@ export async function runPlace(ctx, place) {
     turn = best;
   }
 
-  function hud() {
+  function hud(dt) {
     const box = ctx.root.getBoundingClientRect();
     const margin = 40;
     let near = null, nearest = box.width * .2;
@@ -439,13 +445,19 @@ export async function runPlace(ctx, place) {
       const p = used.has(ask.id) || (ask.after && !used.has(ask.after)) ? null : ctx.screen(vec(ask.at));
       const show = Boolean(p?.seen);
       button.hidden = !show;
-      if (!show) continue;
-      const x = Math.max(8, Math.min(box.width - button.offsetWidth - 8, p.x + 36)), y = Math.max(box.height * .2, Math.min(box.height * .72, p.y - 20));
-      button.style.translate = `${x}px ${y}px`;
     }
+    standing += dt;
+    const which = standing < 3.5 ? 'question' : near ? 'label' : hint ? 'hint' : 'question';
+    const question = /** @type {HTMLElement|null} */ (ctx.root.querySelector('.place-question'));
+    if (question) question.hidden = which !== 'question';
+    if (hint) hint.hidden = which !== 'hint';
+    label.hidden = which !== 'label';
+    if (which === 'label' && label.textContent !== near.label) label.textContent = near.label;
   }
   function show(on) {
     free = on;
+    standing = 0;
+    label.hidden = true;
     const done = place.things.every(t => !t.required || used.has(t.id));
     outButton.hidden = !on || !done;
     for (const {button} of turners) button.hidden = !on;
