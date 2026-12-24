@@ -43,7 +43,7 @@ export const BEDS = [
 // `front` also keeps the hair and arm painted for one turned away, so that the baked hammocks still match.
 // `flip`: that one lies head to foot from the painted pillow, so their face is at the end you come from.
 Object.assign(BEDS[9], { who: 'oda', face: 1, front: true })
-Object.assign(BEDS[10], { who: 'company_4', face: 1, front: true, flip: true })
+Object.assign(BEDS[10], { who: 'sil', face: 1, front: true, flip: true })
 
 /** What the plays (plays/sleepers.js, plays/stay.js) set and this file shows.
  * lit: lamp burning, by bed. stir: seconds they are still stirring. glint: the unlit lamp that catches the eye.
@@ -592,7 +592,8 @@ export function build({ T, add, rod, rand, group, card }) {
     body.expression.blink = 1
     const rest = [[-.2, -.95, .14], [.82, -.3, .42]], other = [[.22, -.95, .12], [-.8, -.12, .46]]
     const pose = { body: 1, drop: 0, speed: 0, spine: [0, .95, .3], head: [0, .86, .5], wR: 1, wL: 1,
-      armR: b.arm === -1 ? [[-.86, -.22, .28], [-.3, -.3, -.9]] : rest, armL: b.arm === 1 ? [[.86, -.22, .28], [.3, -.3, -.9]] : other,
+      // (lying the other way round, it is their other arm that is on your side)
+      armR: (b.arm || 0)*to === -1 ? [[-.86, -.22, .28], [-.3, -.3, -.9]] : rest, armL: (b.arm || 0)*to === 1 ? [[.86, -.22, .28], [.3, -.3, -.9]] : other,
       legs: [[.06, -.95, .3], [.02, -.99, -.12]] }
     for (let i = 0; i < 4; i++) body.apply(pose, .4)
     root.updateMatrixWorld(true)

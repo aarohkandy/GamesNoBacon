@@ -3,8 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { words } from '../client/hand-help.js'
-import { SHEETS } from '../client/places-art/needle-lane.js'
+import { WET, SHEETS } from '../client/places-art/needle-lane.js'
 import { at, create } from '../client/plays/sheets.js'
+import { drive } from './plays/sheets.js'
 import { PLACES } from '../client/places.js'
 import { playFor, keepsDeed } from '../client/plays/index.js'
 import { idleHand } from '../client/light-events.js'
@@ -106,4 +107,11 @@ on('nobody pushing: it asks at 12 s, goes by itself from 25 s, and is over withi
   run(play, 5, none)
   assert.ok(play.landed && carried.length, 'by itself')
   assert.ok(run(play, 30, none) !== null)
+})
+
+on('the headless player holds toward each sheet', () => {
+  for (const [stop, { middle }] of WET.entries()) {
+    const { at: aim, shield } = drive({ stop })
+    assert.ok(shield && Math.hypot(aim.x - middle.x, aim.z - middle.z) < .1, `sheet ${stop + 1}`)
+  }
 })

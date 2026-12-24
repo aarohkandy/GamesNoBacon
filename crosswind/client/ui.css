@@ -418,7 +418,7 @@ body:has(#banner:not([hidden])) :is(.fx-last, .fx-bulletin, .fx-radio, .fx-goal,
 .fx-story:empty { display: none }
 .fx-spent { margin-left: .5rem; font-weight: 800; color: #f2957c; opacity: 0 }
 .shop-row.stamped { position: relative }
-.shop-row.stamped::after { content: 'Bought'; position: absolute; left: 2.6rem; top: 50%; transform: translateY(-50%) rotate(-8deg); font: 800 1.2rem/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--oxide); border: 3px solid currentColor; padding: .2rem .5rem; pointer-events: none }
+.shop-row.stamped::after { content: 'Bought'; position: absolute; left: 1.7rem; top: 50%; transform: translateY(-50%) rotate(-8deg); font: 800 1.2rem/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--oxide); border: 3px solid currentColor; padding: .2rem .5rem; pointer-events: none }
 #health { display: inline-block; transform-origin: left bottom }
 
 /* The effect sheet's own plates, brought into the same set (it loads after this file, so these name #hud). */
