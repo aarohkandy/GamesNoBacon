@@ -5,7 +5,8 @@ import { eyeHeight, visible } from '../shared/physics.js'
 const HALF = .9
 // A wall this near fills the picture from top to bottom. More than this share of the width is too much.
 const NEAR = 2.6, MOST = .4
-const turns = [.35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4, 1.9, -1.9, 2.4, -2.4, Math.PI]
+// Ways to look from the man's place, his own first, then by how far the eye has to turn.
+const turns = [0, ...Array.from({ length: 18 }, (_, i) => (i + 1) * .175).flatMap(t => [t, -t])]
 
 /** The share of the picture's width that a near wall covers, looking `yaw` from where p stands. */
 export function wallShare(p, yaw = p.yaw) {
@@ -36,17 +37,19 @@ export function bestMate(me, players) {
 }
 
 // How far the eye is turned from the man's own facing, so that a wall never takes half the picture.
-let held = { id: null, turn: 0, at: 0 }
+// In a passage with wall on both sides it takes the way that shows least of it.
+let held = { id: null, goal: 0, turn: 0, at: 0 }
 export function watchEye(p, now) {
   const fresh = held.id !== p.id
+  const before = fresh ? 0 : held.goal
   let goal = 0
-  if (wallShare(p) > MOST) {
-    // Stay with the turn already made while it still looks out.
-    goal = !fresh && held.turn && wallShare(p, p.yaw + held.turn) <= MOST ? held.turn
-      : turns.find(t => wallShare(p, p.yaw + t) <= MOST) ??
-        turns.reduce((a, b) => wallShare(p, p.yaw + a) <= wallShare(p, p.yaw + b) ? a : b)
+  // Once turned, it goes back only when his own view is clearly open, so that it does not rock.
+  if (wallShare(p) > (before ? .3 : MOST)) {
+    const share = t => wallShare(p, p.yaw + t)
+    const seen = turns.map(share), good = Math.max(MOST, Math.min(...seen))
+    goal = before && share(before) <= good ? before : turns[seen.findIndex(s => s <= good)]
   }
   const step = fresh ? 1 : Math.min(1, (now - held.at) / 120)
-  held = { id: p.id, turn: fresh ? goal : held.turn + (goal - held.turn) * step, at: now }
+  held = { id: p.id, goal, turn: fresh ? goal : held.turn + (goal - held.turn) * step, at: now }
   return Math.abs(held.turn) < .005 ? p : { ...p, yaw: p.yaw + held.turn, pitch: 0 }
 }

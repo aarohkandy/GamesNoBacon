@@ -1258,7 +1258,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('spectator-busy', mine && view.interact > 0)
     if (mine) {
       setText('spectator-take-name', view.name)
-      setText('spectator-busy', view.name + ' has hands on the wire')
+      setText('spectator-busy', view.name + ' has their hands full')
     }
     if (spectating) {
       byId('spectating').classList.toggle('out', !view.alive)

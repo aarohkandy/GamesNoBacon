@@ -532,6 +532,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     stall.add(spill)
 
     const wake = g.attributes.wake, glowing = spill.geometry.attributes.color
+    const spread = spill.geometry.attributes.position, whole6 = spread.array.slice()
     // A throw starts a wave that runs down the river on its own.
     const wave = { x: 0, z: 0, r: 99 }
     let last = 0
@@ -560,8 +561,11 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
           const lit = list.reduce((n, f) => n + f.glow, 0)*.06
           const n = Math.min(.26, lit)
           for (let q = 0; q < 6; q++) glowing.setXYZ(i*6 + q, n, n*.14, n*.006)
+          // A pool with no light adds nothing: folded to a point, so no pixels are blended for it.
+          if (n) spread.array.set(whole6.subarray(i*18, i*18 + 18), i*18)
+          else spread.array.fill(0, i*18, i*18 + 18)
         })
-        glowing.needsUpdate = true
+        glowing.needsUpdate = spread.needsUpdate = true
       },
     }
   })()
@@ -857,6 +861,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     flash = Math.max(Math.min(1, struck*2), flash*Math.exp(-dt/.7), end ? .6*Math.max(0, Math.sin(end*13))**8*rise : 0)
     // Still until somebody gives it light, then it turns, and keeps turning a while.
     turn += dt*(.035 + .3*energy + .5*rise)
+    // From the market side nothing of the club is drawn: no rays, no mirrors to work out.
+    if (!dance.visible) return
     findPeople(time)
     const eye = state.eye
     const bright = Math.min(1, energy*1.35)
@@ -868,6 +874,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       const k = Math.max(bright*(.55 + .45*Math.sin(r.heat*40 + time*2.3)**2)*flare, r.heat < .12 ? .22 : 0)
       if (!k || !cast(dx, dy, dz) || centre.y + dy*hit.t > .02) {
         tint(i, 0, 0, 0)
+        sp.fill(0, i*12, i*12 + 12) // and no size, or its black square is still blended
         continue
       }
       n.set(hit.nx, hit.ny, hit.nz).normalize()
@@ -973,12 +980,12 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       // Each half is drawn only from its own side of the arcade.
       if (state.eye) { stall.visible = state.eye.x < 27; dance.visible = state.eye.x > 23 }
       river.frame(dt, state)
-      patter(time)
+      if (stall.visible) patter(time)
       wheel.quaternion.copy(tipped).multiply(spin.setFromAxisAngle(axle, time*.4))
       umbrella.rotation.set(1.9 + .09*Math.sin(time*1.7), .6, .25*Math.sin(time*1.1) + .1*state.wind)
       streaks.offset.y = (time*2.4) % 1
       streaks.updateMatrix()
-      billow(time, state.eye)
+      if (dance.visible) billow(time, state.eye)
       mirrorBall(dt, time, state)
     },
   }

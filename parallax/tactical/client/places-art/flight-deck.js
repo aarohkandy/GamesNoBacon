@@ -559,6 +559,20 @@ export function build({ T, add, rod, rand, group, card }) {
 
   // ---- The people: real ones, laid in once the cast has loaded. ----
   const v = new T.Vector3(), w = new T.Vector3(), q = new T.Quaternion(), turn = new T.Quaternion(), UP = new T.Vector3(0, 1, 0)
+  // Asleep, the pose never changes: the bones are worked out and sent to the card again only when the whole body is
+  // moved (turning over), and whoever is out of view is not drawn.
+  function freeze(/** @type {any} */ mesh) {
+    if (!mesh.isSkinnedMesh) return
+    mesh.computeBoundingSphere()
+    mesh.boundingSphere.radius *= 1.15
+    mesh.frustumCulled = true
+    const skeleton = mesh.skeleton, work = skeleton.update.bind(skeleton), now = skeleton.bones[0].matrixWorld.elements, was = new Float64Array(16)
+    skeleton.update = () => {
+      if (was.every((value, i) => value === now[i])) return
+      was.set(now)
+      work()
+    }
+  }
   function lay(one) {
     const { b, n, cradle, side } = one, body = deck.make(b.who, !!b.child)
     if (!body) return
@@ -615,6 +629,8 @@ export function build({ T, add, rod, rand, group, card }) {
       }
     }
     root.traverse(o => { if (/** @type {any} */ (o).isMesh) o.castShadow = false })
+    root.updateMatrixWorld(true)
+    root.traverse(freeze)
     one.person = { root, position: root.position.clone(), quaternion: root.quaternion.clone(), hips: new T.Vector3(x, y + .15, z), head }
   }
 

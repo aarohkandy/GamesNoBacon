@@ -7,7 +7,6 @@ import { sites as stormSites } from '../shared/storm.js'
 import { cableTop } from './nights/Wednesday.js'
 import * as rules from '../shared/night-rules.js'
 import { boyHands } from './boy-sound.js'
-import { scans } from './dress-cover.js'
 
 // A soft round glow, made once.
 function glowTexture(size = 64) {
@@ -285,13 +284,20 @@ function rings(ground) {
 }
 
 // The crate of guns on the crane's rope, lowering onto the Plaza with a lamp on it.
-function crate(map) {
-  const here = new THREE.Group(), load = new THREE.Group(), body = new THREE.Group()
+function crate(map, scene) {
+  const here = new THREE.Group(), load = new THREE.Group()
   const wood = new THREE.MeshStandardMaterial({ color: 0x2e2116, roughness: .9 })
-  const hemp = new THREE.MeshStandardMaterial({ color: 0x8a7550, roughness: 1 })
-  // The scanned WTEC case of the stacks beside it, loaded with them so its shader is built then.
-  scans(body, { long: [{ at: [0, 0, 0], size: [1.5, .92, 1], yaw: 0, tint: 0xc4bcae }] }, 'Night / gun crate / ')
-  load.add(body)
+  const hemp = new THREE.MeshStandardMaterial({ color: 0x6a5e44, roughness: 1 })
+  // The WTEC case of the stacks beside it: their own shape and paint (they are in the street by now),
+  // so it takes the same light and builds no shader of its own.
+  const stack = /** @type {any} */ (scene.getObjectByName('Blackwater / cover / long'))
+  if (stack) {
+    const body = new THREE.InstancedMesh(stack.geometry, stack.material, 1)
+    body.setMatrixAt(0, new THREE.Matrix4().makeScale(1.5, .92, 1))
+    body.setColorAt(0, new THREE.Color(0xffffff))
+    body.receiveShadow = true   // it moves, so it throws no shadow into the held ones
+    load.add(body)
+  }
   load.scale.setScalar(1.4)
   // Two rope strops round it, and their legs up to the hook.
   const strops = new THREE.Group(), legs = new THREE.Group()
@@ -325,8 +331,6 @@ function crate(map) {
       rope.visible = legs.visible = !open && load.position.y > .05
       strops.visible = !open
       lid.visible = open
-      // It moves, so it throws no shadow into the held ones.
-      for (const mesh of body.children) mesh.castShadow = false
       lamp.visible = beam.visible = !open && time % 1.2 < .95
     }
   }
@@ -361,7 +365,7 @@ export function buildNightThings(scene, mapName, ground) {
   const map = glowTexture()
   const things = {}
   if (mapName === 'storm') Object.assign(things, { cable: winch(map, ground), wade: rings(ground), clock: beacon(map, ground) })
-  if (mapName === 'cape') Object.assign(things, { flare: flare(map), crate: crate(map) })
+  if (mapName === 'cape') Object.assign(things, { flare: flare(map), crate: crate(map, scene) })
   if (mapName === 'ridge') things.boys = rags()
   for (const [rule, thing] of Object.entries(things)) {
     thing.group.name = 'Night rule / ' + rule

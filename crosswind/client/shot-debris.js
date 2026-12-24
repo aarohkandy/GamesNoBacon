@@ -10,14 +10,29 @@ function brass() {
   return new THREE.LatheGeometry(shape.map(([r, y]) => new THREE.Vector2(r, y - .5)), 9)
 }
 
+// A broken bit of wall: a block with every corner knocked somewhere else, flat faces.
+function broken() {
+  const shape = new THREE.BoxGeometry(1.15, 1.15, 1.15).toNonIndexed(), at = shape.attributes.position
+  for (let i = 0; i < at.count; i++) {
+    const corner = (at.getX(i) > 0 ? 4 : 0) + (at.getY(i) > 0 ? 2 : 0) + (at.getZ(i) > 0 ? 1 : 0)
+    const knock = k => .52 + .48 * Math.abs(Math.sin(corner * 12.9 + k * 78.2))
+    at.setXYZ(i, at.getX(i) * knock(1), at.getY(i) * knock(2), at.getZ(i) * knock(3))
+  }
+  shape.computeVertexNormals()
+  return shape
+}
+
 /** onLand({x, y, z, speed, surface}) is called for a shell the first two times it strikes. */
 export function createDebris(root, onLand) {
   const shellMesh = new THREE.InstancedMesh(brass(),
     new THREE.MeshStandardMaterial({ color: 0xe0b256, metalness: .7, roughness: .28, emissive: 0x42300a, side: THREE.DoubleSide }), SHELLS)
-  const chipMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1),
-    new THREE.MeshLambertMaterial({ color: 0xffffff }), CHIPS)
+  const chipMesh = new THREE.InstancedMesh(broken(),
+    new THREE.MeshLambertMaterial({ color: 0xc6bdb6 }), CHIPS)
   shellMesh.name = 'Spent brass'
   chipMesh.name = 'Chips'
+  // One that flies past the eye would fill the picture: within arm's reach it shrinks to nothing.
+  const eye = new THREE.Vector3(0, 1e6, 0)
+  chipMesh.onBeforeRender = (_renderer, _scene, camera) => { eye.setFromMatrixPosition(camera.matrixWorld) }
   const white = new THREE.Color(1, 1, 1)
   for (let i = 0; i < CHIPS; i++) chipMesh.setColorAt(i, white)
   for (const mesh of [shellMesh, chipMesh]) {
@@ -97,7 +112,8 @@ export function createDebris(root, onLand) {
       if (!item.rest) move(item, dt, shellLike)
       dummy.position.copy(item.p)
       dummy.rotation.copy(item.r)
-      dummy.scale.copy(item.size).multiplyScalar(Math.min(1, (item.life - item.age) * 1.5))
+      dummy.scale.copy(item.size).multiplyScalar(Math.min(1, (item.life - item.age) * 1.5)
+        * (shellLike ? 1 : THREE.MathUtils.smoothstep(eye.distanceTo(item.p), .45, 1.5)))
       dummy.updateMatrix()
       mesh.setMatrixAt(live, dummy.matrix)
       if (!shellLike) mesh.setColorAt(live, item.color)

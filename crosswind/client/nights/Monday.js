@@ -369,6 +369,17 @@ export function build(ctx) {
   // that swells as the beam goes by: [x, y, z] a little out from the wall it lies on.
   const pools = [[-17.5, 6.5, -6.4], [-12.4, 6.8, 25.1], [-22.5, 6.5, -15.7], [-19.5, 6, 29.9], [24.2, 6.5, 12.5]]
   ctx.night.addLamps(pools.map(([x, y, z], i) => ({ x, y, z, color: [30, 44, 66], radius: 6.5, soft: .5, night: 'Monday', mark: 'monday-pool-' + i })))
+  // Two lanterns on brackets down the Distillery's back alley, which had no light at all: dim, so the
+  // wall beside you is a wall and not a black half of the screen.
+  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa85a).multiplyScalar(3), fog: false })
+  const alley = parts()
+  for (const z of [10.4, 16]) {
+    alley.add(iron, box(.6, .05, .05), -31.3, 3.22, z)
+    alley.add(iron, box(.24, .05, .24), -31.6, 3.17, z)
+    alley.add(glass, box(.14, .2, .14), -31.6, 3.04, z)
+  }
+  group.add(alley.finish(new THREE.Group()))
+  ctx.night.addLamps([10.4, 16].map((z, i) => ({ x: -31.7, y: 3, z, color: [26, 16, 8], radius: 6.5, soft: .5, night: 'Monday', mark: 'monday-alley-' + i })))
   const beam = shaft()
   const aim = v(0, 13, 4), dir = v(0, 0, 1), to = v(0, 0, 0)
   glare.onBeforeRender = (_, __, camera) => {
