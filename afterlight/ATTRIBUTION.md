@@ -63,7 +63,8 @@ All from [Poly Haven](https://polyhaven.com), CC0 1.0 (public domain), downloade
   (the far city, rendered from them) are assembled from Poly Haven's modular_urban_apartments_facade and
   modular_factory_facade, CC0 1.0.
 
-Other pictures: `assets/art/title-quay.webp` is the game's own quay, captured by `scripts/title-still.mjs`;
+Other pictures: `assets/art/title-quay.webp` is the game's own quay, a 1280x720 render-server capture of the title with the menu
+hidden, scaled to 1920x1080 (`scripts/title-still.mjs` captures the same view);
 `assets/art/loading.jpg` is a frame of the running game written by the `plate` step of `tests/screen.mjs` (added in
 the same commit as the picture); `assets/art/kitchen-view.jpg` is rendered by `scripts/render-kitchen-view.py` (a
 re-render on 24 December matched it pixel for pixel); `preview.jpg` is the live title view captured from the running
