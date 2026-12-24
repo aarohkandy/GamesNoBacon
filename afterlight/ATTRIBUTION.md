@@ -68,7 +68,7 @@ hidden, scaled to 1920x1080 (`scripts/title-still.mjs` captures the same view);
 `assets/art/loading.jpg` is a frame of the running game written by the `plate` step of `tests/screen.mjs` (added in
 the same commit as the picture); `assets/art/kitchen-view.jpg` is rendered by `scripts/render-kitchen-view.py` (a
 re-render on 24 December matched it pixel for pixel); `preview.jpg` is the live title view captured from the running
-game (`../launcher/public/art/README.md`); `assets/beacon.svg` is written by `scripts/make-icon.py`. The baked light
+game (`../launcher/public/art/README.md`); `assets/art/open-walk.webp` is the first walk's opening frame, captured from the running game at 1920x1080 with the words hidden. `assets/beacon.svg` is written by `scripts/make-icon.py`. The baked light
 in `assets/bake/` is computed from the game's own sets by `../kit/bake/bake.py`.
 
 The newspaper, posters, lantern tag, gate board and clock dials are drawn by the game's own code. The family photograph (assets/art/family-quay.jpg) is one render made for the game: the woman is the cast's own body; the two children, the quay and the ship are modelled by the render script. The opening picture of Mara (assets/art/mara-opening.jpg) is a still the game rendered of her on the boat's deck (round2 render script, the cast's own body and the game's own lantern and set). The handwriting on private papers is drawn stroke by stroke by src/film/lettering.js; it uses no font.

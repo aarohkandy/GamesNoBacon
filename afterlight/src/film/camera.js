@@ -624,7 +624,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     // the talk rooms: this line's own pictures, one after another (closes.js)
     const said = node.id + ':' + (spec.choosing ? 'choice' : spec.line);
     // (a voice from elsewhere has no close picture of whoever listens)
-    const list = !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && !wire && (ROOMS.test(loaded.name) || said === 'postage:1')
+    const list = !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && !wire && ROOMS.test(loaded.name)
       && closesFor(said);
     if (loaded.name !== roomIn) { roomIn = ''; seen = {last:{}, n:{}}; }
     const was = cover;
