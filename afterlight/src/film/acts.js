@@ -17,48 +17,48 @@ export const VIEWS = {lantern:[.55, .42, .8], poster:[.55, -.05, 1.35], engine:[
 export async function equip(set, {renderer, quality}) {
   const {name, scene, anchor} = set;
   const tmp = new T.Vector3();
-    set.papers = {};
-    for (const kind of PAPERS[name] ?? []) {
-      const sheet = set.papers[kind] = await makePaper({renderer, own:x => x}, kind);
-      sheet.visible = false;
-      scene.add(sheet);
-      sheet.material.emissiveIntensity = .1;
+  set.papers = {};
+  for (const kind of PAPERS[name] ?? []) {
+    const sheet = set.papers[kind] = await makePaper({renderer, own:x => x}, kind);
+    sheet.visible = false;
+    scene.add(sheet);
+    sheet.material.emissiveIntensity = .1;
+  }
+  if (name === 'wheelhouse') { // and where she keeps them: the photograph by the radio, the order on the chart table
+    const photo = set.papers.photo.clone(), order = set.papers.order.clone();
+    photo.position.copy(anchor('radio').p).add(tmp.set(-.1, .06, .2));
+    photo.rotation.set(0, -Math.PI / 2 + .2, .04);
+    order.position.copy(anchor('table').p).add(tmp.set(.04, .006, -.16));
+    order.rotation.set(-Math.PI / 2, 0, .35);
+    photo.visible = order.visible = true;
+    scene.add(photo, order);
+  }
+  if (HANDS.includes(name)) {
+    set.hand = await createHand(renderer).catch(error => (console.warn('Afterlight hand missing', error), null));
+    if (set.hand) scene.add(set.hand.root);
+  }
+  if (name === 'quay' || name === 'wheelhouse') {
+    const stuff = set.tackle = new T.Group();
+    stuff.visible = false;
+    if (name === 'quay') { // the mooring line
+      const hemp = new T.MeshStandardMaterial({color:0xb59a6c, roughness:1, emissive:0x2a2014});
+      // built with a real tube, so the shader it compiles is the one it is drawn with
+      stuff.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(new T.Vector3(), new T.Vector3(0, 1, 0)), 1, .016, 7), hemp));
+      stuff.children[0].frustumCulled = false;
+    } else { // the lantern going into its socket on the engine casing
+      const lantern = createLantern({quality});
+      const box = new T.Box3().setFromObject(lantern.group), size = box.getSize(new T.Vector3());
+      lantern.group.scale.setScalar(.3 / size.y);
+      lantern.group.position.y = -box.min.y * .3 / size.y;
+      const iron = new T.MeshStandardMaterial({color:0x2b2a27, roughness:.55, metalness:.8});
+      const casing = new T.Mesh(new RoundedBoxGeometry(.42, .16, .3, 3, .025), iron);
+      casing.position.y = -.09;
+      const collar = new T.Mesh(new T.TorusGeometry(.085, .016, 10, 40).rotateX(Math.PI / 2), new T.MeshStandardMaterial({color:0xa98445, roughness:.38, metalness:.9}));
+      stuff.add(casing, collar, lantern.group);
+      stuff.userData.lantern = lantern.group;
     }
-    if (name === 'wheelhouse') { // and where she keeps them: the photograph by the radio, the order on the chart table
-      const photo = set.papers.photo.clone(), order = set.papers.order.clone();
-      photo.position.copy(anchor('radio').p).add(tmp.set(-.1, .06, .2));
-      photo.rotation.set(0, -Math.PI / 2 + .2, .04);
-      order.position.copy(anchor('table').p).add(tmp.set(.04, .006, -.16));
-      order.rotation.set(-Math.PI / 2, 0, .35);
-      photo.visible = order.visible = true;
-      scene.add(photo, order);
-    }
-    if (HANDS.includes(name)) {
-      set.hand = await createHand(renderer).catch(error => (console.warn('Afterlight hand missing', error), null));
-      if (set.hand) scene.add(set.hand.root);
-    }
-    if (name === 'quay' || name === 'wheelhouse') {
-      const stuff = set.tackle = new T.Group();
-      stuff.visible = false;
-      if (name === 'quay') { // the mooring line
-        const hemp = new T.MeshStandardMaterial({color:0xb59a6c, roughness:1, emissive:0x2a2014});
-        // built with a real tube, so the shader it compiles is the one it is drawn with
-        stuff.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(new T.Vector3(), new T.Vector3(0, 1, 0)), 1, .016, 7), hemp));
-        stuff.children[0].frustumCulled = false;
-      } else { // the lantern going into its socket on the engine casing
-        const lantern = createLantern({quality});
-        const box = new T.Box3().setFromObject(lantern.group), size = box.getSize(new T.Vector3());
-        lantern.group.scale.setScalar(.3 / size.y);
-        lantern.group.position.y = -box.min.y * .3 / size.y;
-        const iron = new T.MeshStandardMaterial({color:0x2b2a27, roughness:.55, metalness:.8});
-        const casing = new T.Mesh(new RoundedBoxGeometry(.42, .16, .3, 3, .025), iron);
-        casing.position.y = -.09;
-        const collar = new T.Mesh(new T.TorusGeometry(.085, .016, 10, 40).rotateX(Math.PI / 2), new T.MeshStandardMaterial({color:0xa98445, roughness:.38, metalness:.9}));
-        stuff.add(casing, collar, lantern.group);
-        stuff.userData.lantern = lantern.group;
-      }
-      scene.add(stuff);
-    }
+    scene.add(stuff);
+  }
 }
 
 export function createActs({camera, canvas, lens, speaker, motion}) {
@@ -202,7 +202,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       progress(p, done) { mine.p = p; if (done && !mine.done) mine.done = mine.age || .001; },
       end() { if (act === mine) clearAct(); },
     };
-    }
+  }
 
   return {start, update, clear:clearAct};
 }

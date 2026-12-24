@@ -98,11 +98,13 @@ export function createWorldGun(id) {
   }
   model.userData.range(0, 1)
   whenLoaded(() => {
-    for (const [mesh, level] of [[near, '_near'], [far, '_far']]) {
+    const fill = (mesh, level) => {
       const source = /** @type {THREE.Mesh} */ (assets.world.getObjectByName(id + level))
       mesh.geometry = source.geometry
       mesh.material = source.material
     }
+    fill(near, '_near')
+    fill(far, '_far')
   })
   return model
 }

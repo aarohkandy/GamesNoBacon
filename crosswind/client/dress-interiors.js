@@ -2,7 +2,7 @@
 // Geometry goes into the city's material batches; scanned models are instanced.
 // Nothing here blocks movement: loose furniture stays against walls.
 import { rooms } from '../shared/storm.js'
-import { turned } from './city-fittings.js'
+import { turned, clockFace } from './city-fittings.js'
 import { placeProps } from './dress-kit.js'
 
 const brass = 0x8a7040, iron = 0x2b2a29, glassGreen = 0x2f5238, paleGlass = 0x93a89c
@@ -348,6 +348,79 @@ function strewn(world, art, x0, z0, x1, z1, y, n, seed) {
   for (let i = 0; i < n; i++) {
     paper(world, x0 + rand() * (x1 - x0), y + i * .00012, z0 + rand() * (z1 - z0), art, [0, 2, 4, 5, 3][i % 5], rand() * 6.3)
   }
+}
+
+// The station hall's tiling: odd tiles from later repairs, a few gone to the
+// mortar, grime up from the floor, and bills pasted over it for the strike.
+export function stationWall(f, art, w, clear) {
+  aged(f, w, .175, 2.645, .018, 0xc4dddb, 'tile')
+  const rand = seeded(Math.round(f.x * 23 + f.z * 41 + f.nx * 5))
+  for (let x = .2; x + .39 < w - .05; x += .39) for (let y = .22; y < 2.4; y += .19) {
+    const odd = rand(), u = x + .195 - w / 2
+    if (odd > .24) continue
+    if (odd > .018) f.plane(u, y + .095, .0205, .381, .181, [0xaebfba, 0xd6e3de, 0x9fb0a4, 0xc3c7b4][Math.floor(rand() * 4)], 'tile')
+    else blot(f, u + (rand() - .5) * .1, y + .095, .0285, .16, .09, 0x6d6354, 'concrete', rand, 9)
+  }
+  if (!clear || w < 1.3) return
+  billWall(f, art, Math.min(w - .4, 2.4), (rand() - .5) * Math.max(0, w - 2.8), 1.62)
+  if (w > 2.6) tornBill(f, art, (rand() < .5 ? -1 : 1) * (w / 2 - .5), 1.45, Math.floor(rand() * 6), rand, .5)
+}
+
+// A booking counter: brass window bars at one end, the day's papers still tied.
+export function bookingCounter(f, b, art) {
+  const y = b.h + .034, rand = seeded(Math.round(b.x * 11 + b.z * 7))
+  const along = b.w > b.d, len = along ? b.w : b.d
+  const p = f.child(0, 0, along ? 0 : Math.PI / 2)
+  const u0 = len / 2 - 1.12
+  for (let i = 0; i <= 9; i++) {
+    const u = u0 + i * .11, gap = i > 2 && i < 7
+    p.beam([u, y + (gap ? .2 : 0), 0], [u, y + .54, 0], i === 0 || i === 9 ? .02 : .007, brass, 'iron', 6)
+  }
+  for (const h of [.2, .42, .54]) p.beam([u0, y + h, 0], [u0 + .99, y + h, 0], h > .5 ? .022 : .01, brass, 'iron', 6)
+  // Bundles of the evening edition, still tied.
+  let top = y
+  for (let i = 0; i < 3; i++) {
+    p.relief(-len * .3 + (rand() - .5) * .04, top + .045, .16, .44, .085, .3, [0xb7ae98, 0xa89e86, 0xc1b8a3][i], 'tile', true)
+    p.beam([-len * .3, top + .091, -.142], [-len * .3, top + .091, .162], .006, 0x6a5232, 'cloth', 4)
+    top += .09
+  }
+  for (let i = 0; i < 5; i++) paper(p, -len * .1 + rand() * .5, y + .002 + i * .0005, (rand() - .5) * .4, art, i % 5, rand() * 6.3)
+  // A japanned cash box with its lid up, and the hand ticket punch.
+  p.relief(len * .02, y + .06, -.02, .34, .115, .22, 0x1f2b24, 'iron', true)
+  p.relief(len * .02, y + .135, -.16, .34, .016, .2, 0x2c3a30, 'iron', true)
+  turned(p, len * .16, y, .2, [[0, .001], [0, .05], [.04, .052], [.07, .025], [.16, .022], [.17, .001]], brass, 'iron', 10)
+}
+
+// Fire buckets, the penny weighing machine, a news stand and the last tram's litter.
+export function stationFurnish(world, art) {
+  const at = (x, z, turn) => world.child(x, z, turn)
+  const rail = at(20.45, 6.9, -Math.PI / 2)
+  rail.relief(0, 1.27, .03, 1.2, .07, .03, 0x6f5138, 'walnut')
+  for (const u of [-.4, 0, .4]) {
+    turned(rail, u, .86, .15, [[0, .001], [0, .09], [.29, .13], [.3, .122], [.02, .085]], 0x8c2a20, 'tile', 14)
+    rail.beam([u - .12, 1.14, .15], [u, 1.26, .05], .006, iron, 'iron', 4)
+    rail.beam([u + .12, 1.14, .15], [u, 1.26, .05], .006, iron, 'iron', 4)
+  }
+  const scale = at(9.05, 15.1, Math.PI / 2)
+  scale.relief(0, .06, .36, .42, .12, .34, iron, 'iron', true)
+  scale.relief(0, .75, .2, .12, 1.3, .12, 0x6d2a22, 'iron', true)
+  turned(scale, 0, 1.38, .14, [[0, .09], [.03, .19], [.3, .19], [.36, .13], [.39, .001]], 0x6d2a22, 'iron', 16)
+  clockFace(scale.child(0, .165, 0), art, 1.55, .15, false)
+  const stand = at(10.7, 16.45, Math.PI)
+  for (let i = 0; i < 3; i++) {
+    stand.relief(0, .34 + i * .33, .09 + (2 - i) * .07, 1.1, .03, .1, 0x8a6a4c, 'walnut', true)
+    for (let k = 0; k < 4; k++) if ((i * 4 + k) % 5 !== 2) stand.plane(-.39 + k * .26, .49 + i * .33, .07 + (2 - i) * .07, .22, .29, 0xbdb5a2, 'bill', art.dress.tiles[(i + k) % 6])
+  }
+  for (const u of [-.56, .56]) stand.relief(u, .55, .2, .04, 1.1, .2, 0x6f5138, 'walnut', true)
+  strewn(world, art, 9.2, 5.7, 20.2, 16.2, .089, 34, 113)
+  const rand = seeded(19)
+  // Punched tickets trodden in by the counters.
+  for (const [x, z] of [[12.6, 13.2], [16.9, 9.7]]) for (let i = 0; i < 46; i++) {
+    const cx = x + (rand() - .5) * 2.4, cz = z + (rand() - .5) * .8
+    world.child(cx, cz, rand() * 3.2).horizontal(0, .0892 + i * .00006, 0, .06, .032, [0xd9c58a, 0xc7a9a0, 0xd8d2bc][i % 3], 'tile')
+  }
+  placard(at(19.4, 16.42, Math.PI), art, 0, 13)
+  placard(at(9.08, 7.4, Math.PI / 2), art, .1, 12)
 }
 
 export function furnish(world, art, scene) {

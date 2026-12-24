@@ -73,6 +73,15 @@ def material(uid, vcol):
         a = N('ShaderNodeAttribute'); a.attribute_name = 'vcol'
         colour = times(colour, a.outputs['Color'])
     alpha = d['opacity']
+    if d.get('patched') and S.get('albedo'):  # the colour the game's own shader gave it, projected from the camera
+        if 'albedo' not in images:
+            images['albedo'] = bpy.data.images.load(os.path.join(work, 'albedo.png'))
+        seen = N('ShaderNodeTexImage'); seen.image, seen.extension = images['albedo'], 'EXTEND'
+        L(N('ShaderNodeTexCoord').outputs['Window'], seen.inputs[0])
+        pick = N('ShaderNodeMix'); pick.data_type = 'RGBA'
+        L(N('ShaderNodeLightPath').outputs['Is Camera Ray'], pick.inputs['Factor'])
+        L(colour, pick.inputs[6]); L(seen.outputs['Color'], pick.inputs[7])
+        colour = pick.outputs[2]
     cut = d.get('transparent') or d.get('alphaTest', 0) > 0
     if cut:
         if base: alpha = math_('MULTIPLY', alpha, base.outputs['Alpha'])

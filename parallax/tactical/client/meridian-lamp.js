@@ -283,12 +283,9 @@ export function createGreatLamp() {
   light.position.y = LENS_Y
   group.add(wick, light)
 
-  // Lamp light on the faces waiting down the pier.
-  const faces = new THREE.PointLight(0xffc084, 0, 22, 1.6)
-  faces.position.set(-3.6, 2.8, 9)
   const scatter = rand(9173)
   const haze = mist(shared, scatter), ray = shaft(shared, scatter)
-  group.add(faces, rain(shared, scatter), haze, ray)
+  group.add(rain(shared, scatter), haze, ray)
 
   let power = 0, spread = 0, clock = 0, heading = 0
   // A wide lamp turns slowly, so the town and the water light up where it passes.
@@ -305,7 +302,6 @@ export function createGreatLamp() {
     haze.visible = ray.visible = p > .001 // nothing to light, nothing to pay for
     shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
     light.intensity = p * (34 + 30 * s)
-    faces.intensity = p * 30
     wick.material.color.copy(WARM).multiplyScalar(.012 + p * 45)
     aim()
   }

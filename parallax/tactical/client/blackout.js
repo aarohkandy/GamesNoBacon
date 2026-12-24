@@ -831,7 +831,7 @@ export function buildBlackout(group, quality = 'medium') {
     }
     steam.show(moodIds.indexOf(lampState.place))
   }
-  // The place's own air: sky, fog, and a low edge light from the side the night crew comes from.
+  // The place's own air: the sky's glow and the fog it lights.
   function air() {
     const mood = MOODS[lampState.place]
     if (mood?.map !== 'ridge' || !dark) return
@@ -841,13 +841,6 @@ export function buildBlackout(group, quality = 'medium') {
       dark.fog.color.set(tint)
       dark.fog.density = mood.density * (lampState.woken ? .8 : 1)
     }
-    const rim = dark.children.find(l => l.isDirectionalLight && !l.castShadow)
-    const place = PLACES.find(p => p.id === lampState.place)
-    if (!rim || !place) return
-    const { at, look } = place.stops[0], far = Math.hypot(look.x-at.x, look.z-at.z)
-    rim.position.set((look.x-at.x)/far*30, 9, (look.z-at.z)/far*30)
-    rim.color.set(mood.rim)
-    rim.intensity = .34
   }
   // Grid down: almost no sky. night.js set the scene for a moonlit city; take it to black.
   function darken() {
@@ -855,10 +848,11 @@ export function buildBlackout(group, quality = 'medium') {
     while (scene.parent) scene = scene.parent
     if (!scene.isScene) return false
     for (const light of scene.children) {
-      if (light.isHemisphereLight) light.intensity = .15
-      else if (light.isDirectionalLight) light.intensity = light.castShadow ? .16 : .06
+      // No fill from nowhere: only the moon through the overcast, which has a direction and throws shadows.
+      if (light.isHemisphereLight) light.intensity = 0
+      else if (light.isDirectionalLight) light.intensity = light.castShadow ? .26 : 0
     }
-    scene.environmentIntensity = .3
+    scene.environmentIntensity = .07
     scene.background?.set(0x04060a)
     scene.fog?.color.set(0x05080d)
     if (scene.fog) scene.fog.density = .019

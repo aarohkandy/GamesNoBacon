@@ -73,10 +73,10 @@
     const material = m => {
       if (out.materials[m.uuid]) return m.uuid;
       const basic = !!m.isMeshBasicMaterial;
-      if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) note(out.warnings, 'material with a custom shader patch: truth uses its plain colour and maps');
+      const patched = !basic && Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && (m.metalness ?? 0) < .5;
       const e = m.emissive && !basic ? m.emissive.toArray().map(v => v * (m.emissiveIntensity ?? 1)) : [0, 0, 0];
       out.materials[m.uuid] = {
-        name: m.name, basic, color: m.color?.toArray() ?? [.5, .5, .5], rough: m.roughness ?? 1, metal: m.metalness ?? 0, emissive: e,
+        name: m.name, patched, basic, color: m.color?.toArray() ?? [.5, .5, .5], rough: m.roughness ?? 1, metal: m.metalness ?? 0, emissive: e,
         map: texture(m.map), emissiveMap: texture(m.emissiveMap), roughMap: texture(m.roughnessMap), metalMap: texture(m.metalnessMap),
         normalMap: texture(m.normalMap), normalScale: m.normalScale?.x ?? 1, alphaMap: texture(m.alphaMap),
         opacity: m.transparent ? m.opacity : 1, transparent: !!m.transparent, alphaTest: m.alphaTest || 0,
@@ -144,7 +144,7 @@
         if (m.blending === 2) return note(out.skipped, 'additive glow (a fake of light)'), null;
         if (m.transparent && m.opacity < .02) return null;
         if (m.isShaderMaterial) {
-          if (!/water|sea|flood|ocean/i.test(label(o) + m.name)) return note(out.skipped, 'custom shader mesh ' + label(o)), null;
+          if (!/(water|sea|flood|ocean)(?![a-z])|puddle/i.test(o.name + ' ' + m.name) || /fire|smoke|vapour|flame/i.test(label(o))) return note(out.skipped, 'custom shader mesh ' + label(o)), null;
           note(out.warnings, 'custom water shader replaced by dark glossy water: ' + label(o));
           out.materials[m.uuid] ??= { name: 'water', basic: false, color: [.012, .018, .022], rough: .12, metal: 0, emissive: [0, 0, 0], opacity: 1, alphaTest: 0, front: false };
           return m.uuid;
@@ -182,6 +182,38 @@
     out.hadEnvironment = !!scene.environment;
     out.environmentIntensity = scene.environmentIntensity;
     out.camera = { matrix: Array.from(camera.matrixWorld.elements), projection: Array.from(camera.projectionMatrix.elements), near: camera.near, far: camera.far };
+
+    // Materials that paint themselves in a patched shader (soot, wet, wear): photograph the colour the game gives
+    // them from this camera (white light from everywhere, minus the same picture with that light off).
+    const lamp = [];
+    scene.traverse(o => { if (o.isLight && o.visible) lamp.push(o); });
+    const white = lamp.find(o => o.isHemisphereLight);
+    if (white && Object.values(out.materials).some(m => m.patched)) {
+      const was = [white.color.clone(), white.groundColor.clone(), white.intensity, r.toneMapping, r.autoClear, r.getRenderTarget(), scene.environment, scene.background, scene.fog, camera.view];
+      const off = [];
+      scene.traverse(o => {
+        const m = o.material && [].concat(o.material)[0];
+        if (o.visible && (o.isLight && o !== white || o.isSprite || o.isPoints || o.isLine || m && (m.isShaderMaterial || m.blending === 2 || m.transparent && !m.alphaTest))) { o.visible = false; off.push(o); }
+      });
+      white.color.setRGB(1, 1, 1); white.groundColor.setRGB(1, 1, 1);
+      r.toneMapping = 0; r.autoClear = true; r.setRenderTarget(null); scene.environment = scene.background = scene.fog = null;
+      const W = r.domElement.width, H = r.domElement.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const shot = intensity => { white.intensity = intensity; render(scene, camera); g.clearRect(0, 0, W, H); g.drawImage(r.domElement, 0, 0); return g.getImageData(0, 0, W, H); };
+      const lit = shot(Math.PI), dark = shot(0), lin = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }
+      for (let i = 0; i < lit.data.length; i++) {
+        if (i % 4 === 3) { lit.data[i] = 255; continue; }
+        const v = Math.max(0, lin[lit.data[i]] - lin[dark.data[i]]);
+        lit.data[i] = 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055);
+      }
+      g.putImageData(lit, 0, 0);
+      jobs.push(window.__put('albedo.png', c.toDataURL('image/png').split(',')[1]));
+      out.albedo = true;
+      for (const o of off) o.visible = true;
+      white.color.copy(was[0]); white.groundColor.copy(was[1]); white.intensity = was[2];
+      [r.toneMapping, r.autoClear] = [was[3], was[4]]; r.setRenderTarget(was[5]); [scene.environment, scene.background, scene.fog] = [was[6], was[7], was[8]];
+    } else if (Object.values(out.materials).some(m => m.patched)) note(out.warnings, 'no hemisphere light to photograph patched colours with: truth uses plain colour and maps');
 
     // The sky as the game draws it (background and sky meshes only), six faces, no tone mapping.
     const hidden = [];

@@ -41,4 +41,5 @@ https://gibranbenitez.github.io/IPN_Hand/ · https://creativecommons.org/license
 Every person is from the shared cast in `../kit/people`: Microsoft Rocketbox avatar library and animations,
 MIT, Copyright (c) Microsoft Corporation. Some motion is from mocap.cs.cmu.edu (database created with funding
 from NSF EIA-0196217; BVH conversion by B. Hahne, via github.com/una-dinosauria/cmu-mocap). Textures are read
-with the Basis Universal transcoder, Binomial LLC, Apache 2.0. Licence texts are beside the files.
+with the Basis Universal transcoder, Binomial LLC, Apache 2.0, changed for this project as noted in
+`../kit/people/assets/basis/LICENSE.txt`. Licence texts are beside the files.

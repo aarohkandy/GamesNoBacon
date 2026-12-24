@@ -8,7 +8,7 @@ import { createActor, direct } from './cast.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { setFor, castFor, daylight, tide } from './shots.js';
 import { castId } from '../story/stage.js';
-import { createCamera, UP, DIM, vec, flat } from './camera.js';
+import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
@@ -51,8 +51,6 @@ async function envelope(url) {
 }
 
 // Small boat lamps on the water for a fleet that came: [x, z] and the water level per set.
-// how soft the background goes: at full strength the far windows turned into big dots
-const SOFT = .4;
 // Sil's hair turns ash under the wheelhouse's pale light, so it is pulled back to the brown the deck shows.
 function wardrobe(actor, set, who) {
   actor.root.traverse((/** @type {any} */ mesh) => {
@@ -171,6 +169,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
   let carried = inFrame(), squeeze = null, flare = null;
+  let unseen = []; // taken out of this picture by the camera (camera.js unbehead); they are still there
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 

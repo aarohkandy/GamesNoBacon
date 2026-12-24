@@ -20,7 +20,7 @@ CONF = f"{GB}/downloads/m3-ssh.conf"
 SSH = ["ssh", "-F", CONF, "m3"]
 STATE = f"{GB}/kit/.m3"
 SLOTS = 5
-NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
+NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=/kit/out", "--exclude=*.tmp", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
          "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
 
 HOOK = r"""const Module = require('module'), load = Module._load
@@ -42,8 +42,7 @@ Module._load = function (...a) {
 REMOTE = r"""
 import os, re, select, shutil, signal, subprocess, sys, time
 job, game, limit, perf, build, cmd = sys.argv[1:7]
-home = os.path.expanduser('~/gamesnobacon'); J = f'{home}/jobs.noindex/{job}'  # Spotlight leaves .noindex folders alone
-; R = f'{J}/gb'
+home = os.path.expanduser('~/gamesnobacon'); J = f'{home}/jobs.noindex/{job}'; R = f'{J}/gb'
 def clean(p=None):
     if p:
         try: os.killpg(p.pid, signal.SIGTERM); time.sleep(1.5); os.killpg(p.pid, signal.SIGKILL)
@@ -79,30 +78,32 @@ sys.exit(rc)
 
 
 def take(kind):
-    """One of three places for pictures, or all three for a speed measurement."""
+    """One of the places, or all of them at the same moment for a speed measurement. A speed job lets the others go on
+    while it waits; only after eight minutes do new jobs hold back for it."""
     os.makedirs(STATE, exist_ok=True)
-    told = False
-    door = open(f"{STATE}/door", "w")
+    asked, told, flag = time.time(), False, f"{STATE}/speed-waits"
     while True:
-        fcntl.flock(door, fcntl.LOCK_EX)  # held by a waiting speed job, so newcomers cannot overtake it for ever
         held = []
-        while True:
-            for i in range(SLOTS):
-                if any(h.name.endswith(f"slot-{i}") for h in held):
-                    continue
-                f = open(f"{STATE}/slot-{i}", "w")
-                try:
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); held.append(f)
-                except OSError:
-                    f.close(); continue
-                if kind != "perf":
-                    break
-            if len(held) >= (1 if kind != "perf" else SLOTS):
-                fcntl.flock(door, fcntl.LOCK_UN)
-                return held
-            if not told:
-                print("waiting for a place on the M3", flush=True); told = True
-            time.sleep(1)
+        try:
+            hold = kind != "perf" and 0 < time.time() - os.path.getmtime(flag) < 5
+        except OSError:
+            hold = False
+        for i in [] if hold else range(SLOTS):
+            f = open(f"{STATE}/slot-{i}", "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); held.append(f)
+            except OSError:
+                f.close()
+                if kind == "perf": break
+                continue
+            if kind != "perf": return held
+        if kind == "perf":
+            if len(held) == SLOTS: return held
+            if time.time() - asked > 480: open(flag, "w").close()
+        for f in held: f.close()
+        if not told:
+            print("waiting for a place on the M3", flush=True); told = True
+        time.sleep(1)
 
 
 def main():

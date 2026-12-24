@@ -11,9 +11,12 @@ import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 // rounds): where planters stand to watch the wire, and how long attackers gather before going in.
 // A list of four is the value at levels 2, 4, 7 and 10, read in between.
 export const TUNE = {
-  storm: { post: 8, push: .5 }, cape: { post: 6, push: .3 },
+  // Sharp squads are hard to break on Blackwater: the whole attack goes in one way and its
+  // defenders hold farther out.
+  storm: { post: 8, push: [.5, .5, 1.4, 1.5], lurk: [16, 8, 0, 0], deep: [.85, 1.3, 1.6, 1] },
+  cape: { post: 6, push: .3, lurk: [16, 16, 8, 4] },
   // Cliff Walk's east site falls too easily: its defenders sit deeper and both halves run to help.
-  ridge: { post: 13, push: 1.5, rally: .7, holdB: [[-4, -5], [3, -7], [-9, -2], [4, -1], [-2, -8]] }
+  ridge: { post: 13, push: 1.5, rally: .7, hold: [2, 1, 2, 0], holdB: [[-4, -5], [3, -7], [-9, -2], [4, -1], [-2, -8]] }
 }
 function tuned(game, key, fallback) {
   const v = TUNE[game.map]?.[key] ?? fallback
@@ -564,10 +567,10 @@ function defence(game, radio) {
   const near = Math.min(...us.map(q => dist(q, device)))
   const late = device.remaining < RULES.unlink + Math.max(0, near - 2.3) / 5.8
   const odds = them - us.length
-  const shy = (radio.switchRoll * 37 + radio.changeRoll) % 100 < tuned(game, 'save', 20)
-  // Two men down and alone, keep the gun. Short-handed but together, it depends on the night.
+  // Two men down and alone, he usually keeps the gun; three down, always. Together they mostly go.
+  const chance = us.length === 1 ? (odds >= 3 ? 100 : 55) : tuned(game, 'save', 6)
   const save = !human && !cutter && them > 0 &&
-    (late || (odds >= 2 && (us.length === 1 || shy)) || (r.save && odds >= 2))
+    (late || (odds >= 2 && (radio.switchRoll * 37 + radio.changeRoll) % 100 < chance) || (r.save && odds >= 2))
   if (save && !r.save) say(game, us.find(q => q.bot), 'save')
   r.save = save
   if (save || r.go) return r
@@ -1027,7 +1030,15 @@ export function botInput(game, p, dt) {
     }
   } else if (now >= b.think || !!game.device !== b.planted) {
     b.planted = !!game.device
-    b.goal = decide(game, p, b, radio, skill, elapsed)
+    const next = decide(game, p, b, radio, skill, elapsed)
+    // Two calls pulling opposite ways would rock him on the spot: having turned, he carries on a while.
+    if (next === game.device || !(b.was && dist(next, b.was) < 2 && now - b.turned < 2)) {
+      if (b.goal && dist(next, b.goal) > 2) {
+        b.was = point(b.goal)
+        b.turned = now
+      }
+      b.goal = next
+    }
     if (layout && !free(b.goal, b.goal, .35)) b.goal = nearAnchor(b.goal.x, b.goal.z)
   }
   // The wire is being cut and this post cannot see it: go and look.

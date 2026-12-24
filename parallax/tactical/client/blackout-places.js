@@ -185,7 +185,7 @@ export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
     // The water past the parapet, and the buoy leaning on its mooring.
     box('glass', 4, -.32, -54, 68, .2, 33.6, 0x35505c)
     const bx = 9, bz = -39.6
-    const lean = g => g.translate(-bx, 0, -bz).scale(1.55, 1.55, 1.55).rotateZ(.13).rotateX(-.07).translate(bx, -.12, bz)
+    const lean = g => g.translate(-bx, 0, -bz).scale(1.55, 1.55, 1.55).rotateZ(.13).rotateX(-.07).translate(bx, .55, bz)
     add('iron', lean(new T.CylinderGeometry(1.25, .95, .85, 18).translate(bx, .42, bz)), 0xe0584a)
     add('iron', lean(new T.CylinderGeometry(1.3, 1.3, .2, 18).translate(bx, .88, bz)), 0xd8d0c0)
     for (let i = 0; i < 4; i++) {
@@ -292,14 +292,15 @@ function sleeper(add, x, z, yaw, tint, bend) {
   g.computeVertexNormals()
   add('wool', place(g), tint)
   // Pillow, then the head: a face turned to the lamp and hair over the crown.
-  add('wool', place(new T.SphereGeometry(1, 12, 8).scale(.19, .08, .25).translate(-.9, .06, 0)), 0xc4bcaa)
-  add('skin', place(new T.SphereGeometry(.12, 14, 10).scale(1.08, .96, .94).translate(-.86, .2, .02)), 0xb07a5c)
-  add('skin', place(new T.SphereGeometry(.128, 14, 10, 0, Math.PI*2, 0, Math.PI*.6).rotateX(-.6).rotateZ(.95).translate(-.875, .208, .01)), [0x1c120c, 0x3a2416, 0x6a6258][Math.floor(rand()*3)])
-  // Boots, set down beside the blanket.
-  for (const s of [0, 1]) {
-    const at = [.5 + s*.2, .66 + s*.02]
-    add('skin', place(new T.CylinderGeometry(.062, .068, .24, 10).translate(at[0], .12, at[1])), 0x2a1c14)
-    add('skin', place(new T.SphereGeometry(.072, 10, 8).scale(1, .75, 1.7).translate(at[0], .045, at[1] + .08)), 0x2a1c14)
+  add('wool', place(new T.SphereGeometry(1, 12, 8).scale(.2, .075, .27).translate(-.74, .05, 0)), 0xc4bcaa)
+  add('skin', place(new T.SphereGeometry(.12, 14, 10).scale(1.08, .96, .94).translate(-.69, .19, .03)), 0xb07a5c)
+  add('skin', place(new T.SphereGeometry(.128, 14, 10, 0, Math.PI*2, 0, Math.PI*.6).rotateX(-.6).rotateZ(.95).translate(-.705, .198, .02)), [0x1c120c, 0x3a2416, 0x6a6258][Math.floor(rand()*3)])
+  // Boots, set down beside the blanket, one leaning on the other.
+  const shaft = [[0, .02], [.055, .02], [.06, .1], [.078, .3], [.066, .3], [.052, .12]].map(([r, y]) => new T.Vector2(r, y))
+  for (const side of [0, 1]) {
+    const boot = new T.LatheGeometry(shaft, 10).rotateZ(side ? .22 : 0).translate(.5 + side*.17, 0, .62)
+    add('skin', place(boot), 0x3a2a1c)
+    add('skin', place(new T.SphereGeometry(.066, 10, 8).scale(1, .7, 2).translate(.5 + side*.15, .042, .71)), 0x3a2a1c)
   }
 }
 
@@ -328,13 +329,12 @@ export function buildDeckPlaces(scene) {
   const blankets = [0x6a6e74, 0x7a4a34, 0x5a5e3c, 0x4a5a70, 0x8a7a5a, 0x6a3a38]
   ;[[4.3, -6.35, 3.16, .5], [6.9, -6.4, .08, -.7], [8.1, -3.5, 1.5, .6], [6.6, -2.2, -2.75, -.5], [7.6, -.3, 3.0, .8], [-.2, -6.55, .05, -.4]]
     .forEach(([x, z, yaw, bend], i) => sleeper(add, x, z, yaw, blankets[i], bend))
-  for (const [x, z] of [[5.6, -6.5], [7.2, -3.0], [8.3, -1.6]]) add('wool', new T.BoxGeometry(.42, .24, .3, 3, 2, 3).rotateY(x*3).translate(x, .12, z), 0x5a4a38)
 
   // Port Meridian: the great lamp's tower, up on the deckhouse, dark until the boat needs it.
   {
-    const x = 32, z = -22, base = 8.9, gallery = 16.6
+    const x = 32, z = -22, base = 8.9, gallery = 18.4
     const at = (y, a, r) => [x + Math.cos(a)*r, y, z + Math.sin(a)*r]
-    const radius = y => 2.1 - (y - base)/(gallery - base)*.95
+    const radius = y => 2.4 - (y - base)/(gallery - base)*1.1
     for (let i = 0; i < 4; i++) {
       const a = i*Math.PI/2 + Math.PI/4, b = a + Math.PI/2
       rod('steel', at(base, a, radius(base)), at(gallery, a, radius(gallery)), .14, 0x8a8478, 8)
@@ -345,6 +345,9 @@ export function buildDeckPlaces(scene) {
         rod('steel', at(up, a, radius(up)), at(up, b, radius(up)), .07, 0x7a746a, 5)
       }
     }
+    // The lantern room is big enough to read from the quay.
+    const room = new T.Matrix4().makeTranslation(x, gallery, z).scale(new T.Vector3(1.4, 1.4, 1.4)).multiply(new T.Matrix4().makeTranslation(-x, -gallery, -z))
+    const from = new Map([...batches].map(([key, list]) => [key, list.length]))
     add('steel', new T.CylinderGeometry(2.1, 1.9, .3, 16).translate(x, gallery + .15, z), 0x6a645c)
     for (let i = 0; i < 16; i++) {
       const a = i*Math.PI/8
@@ -355,6 +358,7 @@ export function buildDeckPlaces(scene) {
     add('steel', new T.ConeGeometry(1.75, 1.1, 16).translate(x, gallery + 3.6, z), 0x5a6a64)
     add('steel', new T.SphereGeometry(.22, 10, 8).translate(x, gallery + 4.35, z), 0x9a8a60)
     for (let i = 0; i < 9; i++) add('lens', new T.TorusGeometry(.72 - Math.abs(i - 4)*.075, .06, 6, 28).rotateX(Math.PI/2).translate(x, gallery + .65 + i*.26, z), 0xffffff)
+    for (const [key, list] of batches) for (const g of list.slice(from.get(key) || 0)) g.applyMatrix4(room)
   }
 
   // The turbine: a lit bulkhead behind her blades, so she stands against it.
@@ -406,7 +410,7 @@ export function buildDeckPlaces(scene) {
     const turning = place === 'turbine' ? lit : place === 'flight-deck' || place === 'port-meridian'
     if (turning) louvre.color.setRGB(1.1, .58, .22)
     else louvre.color.setRGB(.09, .14, .21)
-    lens.color.setRGB(.32, .25, .16).multiplyScalar(lit ? 2.4 : 1)
+    lens.color.setRGB(.62, .47, .28).multiplyScalar(lit ? 2.6 : 1)
   }
   return { show, time: steam.time }
 }

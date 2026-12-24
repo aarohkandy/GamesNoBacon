@@ -153,6 +153,7 @@ export function titleWindows(stage, windows) {
 
 // ---- the ending ----
 const Z = -600 // far from either map, so nothing of it can leak in
+const LANTERN = { x: .62, z: .52 } // on her deck
 
 const std = (name, tile, options) => {
   const { map, normalMap, roughnessMap } = textured(name)
@@ -254,11 +255,11 @@ export function createEnding(stage, { save, say }) {
   const night = new THREE.Color(0x070b12)
   stage.background = night.clone()
   stage.fog = new THREE.FogExp2(night.getHex(), .0135)
-  stage.environmentIntensity = .55
+  stage.environmentIntensity = .15
   stage.add(set)
 
-  const sky = new THREE.HemisphereLight(0x52648a, 0x14100c, .5)
-  const moon = new THREE.DirectionalLight(0x93a9d0, .55)
+  const sky = new THREE.HemisphereLight(0x52648a, 0x14100c, .12)
+  const moon = new THREE.DirectionalLight(0x93a9d0, .4)
   moon.position.set(-20, 30, -40)
   moon.target.position.set(0, 0, 0)
   set.add(sky, moon, moon.target)
@@ -286,9 +287,9 @@ export function createEnding(stage, { save, say }) {
   loading.finally(() => { arrived = true })
   const prompt = createPrompt()
   const ember = createEmber(set)
-  // A crate under someone who sits.
-  function crate(x, z, face, top) {
-    const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x, top / 2, z, .46, top, .4)
+  // A crate: under someone who sits, or under the lantern.
+  function crate(x, z, face, top, foot = 0) {
+    const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x, (top + foot) / 2, z, .46, top - foot, .4)
     seat.rotation.y = face
   }
   // Her deck at dawn: built only when the screen is black. You stand at the rail; they stand beside you.
@@ -329,11 +330,22 @@ export function createEnding(stage, { save, say }) {
     // Iri and her mother a step along the rail, the neighbours on crates behind you.
     try { reunion = cast && createReunion(cast, deck, { osei: save.osei === 'give', seat: crate }) }
     catch (error) { console.warn('nobody on deck', error) } // an empty deck beats a game that cannot end
-    // The dawn is behind them: a little of it comes back off the wet deck into their faces.
-    const bounce = new THREE.PointLight(0xffc7a0, 0, 4.5, 1.6)
-    bounce.position.set(.55, 1.75, .35)
-    bounce.name = 'bounce'
-    deck.add(bounce)
+    // The sun is behind them as it comes. What lights their faces until then is here to be seen: a storm lantern
+    // on two crates by the rail.
+    crate(LANTERN.x, LANTERN.z, .3, .62)
+    crate(LANTERN.x, LANTERN.z, -.2, 1.02, .6)
+    const lantern = makeLantern()
+    lantern.position.set(LANTERN.x, 1.35, LANTERN.z)
+    const flame = new THREE.PointLight(0xff9a48, 3.4, 6, 1.8)
+    flame.position.set(LANTERN.x, 1.17, LANTERN.z)
+    flame.name = 'flame'
+    flame.castShadow = true
+    flame.shadow.mapSize.set(512, 512)
+    flame.shadow.bias = -.004
+    flame.shadow.camera.near = .12
+    deck.add(lantern, flame)
+    // The renderer only redraws shadows when it is told to (render.js); these people move.
+    hull.onBeforeRender = renderer => { renderer.shadowMap.needsUpdate = true }
     // Shadows are switched on while the screen is black; the light itself comes up where you can see it.
     moon.castShadow = true
     moon.shadow.mapSize.set(2048, 2048)
@@ -351,14 +363,14 @@ export function createEnding(stage, { save, say }) {
     const blend = (colour, a, b) => colour.set(a).lerp(from.set(b), k)
     blend(sky.color, 0x52648a, 0x8197bb)
     blend(sky.groundColor, 0x14100c, 0x4a3728)
-    sky.intensity = lerp(.55, 1.25, k)
+    sky.intensity = lerp(.12, .55, k)
     blend(moon.color, 0x93a9d0, 0xff9a4c)
-    moon.intensity = lerp(.7, 5.5, k)
+    moon.intensity = lerp(.5, 5.5, k)
     moon.position.copy(moonAt).lerp(sunAt, ease(k * 1.6))
     blend(stage.background, 0x070b12, 0x7d7480)
     stage.fog.color.copy(stage.background)
     stage.fog.density = lerp(.0135, .0085, k)
-    stage.environmentIntensity = lerp(.55, .75, k)
+    stage.environmentIntensity = lerp(.18, .42, k)
     harbour.sunrise?.(k)
   }
   let t = 0, phase = 'arrive', held = 0, waited = 0, open = 0, choice = null, narrowing = false, since = 0, said = {}
@@ -474,8 +486,8 @@ export function createEnding(stage, { save, say }) {
       // The windows go out one by one as the sun comes up.
       const lit = choice === 'wide' ? houses.total : earned
       houses.light(lit * (1 - .8 * ease((since - 4) / 17)))
-      const bounce = deck.getObjectByName('bounce')
-      if (bounce) /** @type {THREE.PointLight} */ (bounce).intensity = 2.2 * ease(since / 6)
+      const flame = deck.getObjectByName('flame')
+      if (flame) /** @type {THREE.PointLight} */ (flame).intensity = 3.4 + Math.sin(t * 9) * .15 + Math.sin(t * 23) * .1
       if (since > LINE_AT) once('after', ENDING.after)
       if (since > 15.6 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
       if (since > 21) dim = ease((since - 21) / 1.8)

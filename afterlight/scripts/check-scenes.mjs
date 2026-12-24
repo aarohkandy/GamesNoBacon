@@ -41,6 +41,7 @@ const statements = pattern => {
   return found[0];
 };
 const filmShot = new Function('spec', 'node', 'art', 'setFor', 'castFor', 'endings', [
+  statements(/const openingPlace = [^;]+;/),
   statements(/(?:const early =[\s\S]*?)?const row = !spec\.title[\s\S]*?const set = [^;]+;/),
   statements(/(?:const|let) cast = spec\.title [^;]+;(?:\s*if \(.*?\) cast = [^\n]+)*/),
   // moved: film.js names a different set for this one line
@@ -50,9 +51,6 @@ const filmShot = new Function('spec', 'node', 'art', 'setFor', 'castFor', 'endin
 const setIndex = new Map([...source('src/film/sets/index.js').matchAll(/^\s*(\w+): \(\) => import\('\.\/([\w-]+)\.js'\)/gm)]
   .map(m => [m[1], m[2]]));
 for (const [name, file] of setIndex) if (!has(`src/film/sets/${file}.js`)) fault('-', `set "${name}" has no module`, 'src/film/sets/index.js');
-for (const who of ['mara', 'sil', 'teo', 'ines', 'oda', 'spare']) {
-  if (!has(`assets/models/humans/${who}.glb`)) fault('-', `no body model for ${who}`, `assets/models/humans/${who}.glb`);
-}
 
 // ---- the graph ----
 for (const node of nodes) {

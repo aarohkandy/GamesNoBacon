@@ -28,7 +28,7 @@ export function direct(actors, node, line, {choosing = false} = {}) {
     const beat = beats.get(id);
     actor.staged?.clear();
     actor.staged = null;
-    if (!beat) { actor.play('idle'); continue; }
+    if (!beat || !actor.root.visible) { actor.play('idle'); continue; }
     const kind = heldKind(beat.do);
     let thing = null;
     let grip = null;

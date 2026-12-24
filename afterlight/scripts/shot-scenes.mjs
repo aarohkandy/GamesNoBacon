@@ -227,7 +227,7 @@ async function rayPage() {
       if (!source.includes(hook)) throw new Error('shot-scenes: film.js no longer has ' + hook);
     }
     return route.fulfill({contentType:'text/javascript', body:source
-      .replace('const api = {', 'const api = {probe:() => ({camera, set:current, shot}),')
+      .replace('const api = {', 'const api = {probe:() => ({camera, set:current, shot:rig.shot}),')
       .replaceAll('lens.render(', 'window.__dry || lens.render(')});
   });
   await page.goto(url + '/__harness');

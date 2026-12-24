@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join, relative, resolve } from 'node:path'
 import { startHost } from '../server/host.js'
 
@@ -22,3 +22,14 @@ for (const folder of ['../../public', '../../../kit/people/assets']) {
     }
   })
 }
+
+// Our policy forbids building code from strings. A library that does it dies inside its worker and the title waits forever.
+test('no script of the shared people builds code from strings', () => {
+  const root = resolve(import.meta.dirname, '../../../kit/people')
+  const scripts = readdirSync(root, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && /\.m?js$/.test(f.name))
+  assert.ok(scripts.length > 2)
+  for (const f of scripts) {
+    const file = join(f.parentPath, f.name)
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /\bnew Function\b|\bnewFunc\(Function\b|(?<![\w.])eval\(/, relative(root, file))
+  }
+})

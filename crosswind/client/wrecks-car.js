@@ -9,40 +9,78 @@ import { fireOut } from './fires.js'
 export const FAR = 26
 const coats = [0x3a3f4a, 0x40563f, 0x6e2f24, 0x2b3f63]
 
-// Burnt paint: char, then rust where it ran hottest, pale ash lying on whatever faces up, and the
-// last of the fire working in the cracks near the flames.
-function burn(source, heat, part) {
+// A burnt-out shell. Heat falls off from where the fire sits: nearest it the paint is gone to
+// scaled steel and rust, further off it survives as blistered, smoke-dulled lacquer. Soot climbs
+// from the openings, water has dragged the rust down the panels, and the shut lines still show.
+function burn(source, heat, part, coat) {
   const material = source.clone()
   material.name = 'burnt ' + source.name
-  Object.assign(material, { transparent: false, opacity: 1, envMapIntensity: .5, side: T.DoubleSide })
+  Object.assign(material, { transparent: false, opacity: 1, envMapIntensity: 1, side: T.DoubleSide })
   material.color.set(0xffffff)
-  material.customProgramCacheKey = () => 'burnt-car-' + part
+  material.customProgramCacheKey = () => 'burnt-car-2-' + part
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, heat)
-    shader.vertexShader = 'varying vec3 vCar; varying float vUpward;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvCar = position; vUpward = objectNormal.y;')
-    shader.fragmentShader = `varying vec3 vCar; varying float vUpward; uniform float carHeat, carTime; uniform vec3 carFire;
+    Object.assign(shader.uniforms, heat, { carCoat: { value: new T.Color(coat).multiplyScalar(.5) }, carBody: { value: part === 'paint' ? 1 : 0 } })
+    shader.vertexShader = 'varying vec3 vCar, vCarNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvCar = position; vCarNormal = objectNormal;')
+    shader.fragmentShader = `varying vec3 vCar, vCarNormal; uniform float carHeat, carTime, carBody; uniform vec3 carFire, carCoat;
       float carHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float carNoise(vec3 p) {
         vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(mix(carHash(i), carHash(i + vec3(1,0,0)), f.x), mix(carHash(i + vec3(0,1,0)), carHash(i + vec3(1,1,0)), f.x), f.y),
           mix(mix(carHash(i + vec3(0,0,1)), carHash(i + vec3(1,0,1)), f.x), mix(carHash(i + vec3(0,1,1)), carHash(i + vec3(1,1,1)), f.x), f.y), f.z);
       }
+      float carCloud(vec3 p) { return carNoise(p) * .57 + carNoise(p * 2.7) * .29 + carNoise(p * 7.1) * .14; }
+      // A thin groove: 1 on the line, fading inside a few millimetres.
+      float carSeam(float d) { return 1. - smoothstep(.005, .012, abs(d)); }
     ` + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float blotch = carNoise(vCar * 2.3) * .6 + carNoise(vCar * 7.) * .28 + carNoise(vCar * 23.) * .12;
-        float scale = smoothstep(.46, .66, blotch);
-        float drift = smoothstep(.52, .76, carNoise(vCar * 5.3 + 9.)) * smoothstep(.45, .95, vUpward);
-        float relief = .45 + .55 * diffuseColor.r;
-        diffuseColor.rgb = mix(vec3(.016, .014, .013), vec3(.145, .052, .019) * (.6 + .8 * carNoise(vCar * 17.)), scale);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .16, .148), drift * .8) * relief;
+        float cavity = .25 + .75 * diffuseColor.r;
+        // Ragged, not round: the field is bent by another before it is read.
+        vec3 bent = vCar + (carCloud(vCar * 2.1 + 4.) - .5) * .9;
+        float up = max(0., vCarNormal.y);
+        float cooked = 1.15 - .42 * length((bent - carFire) * vec3(1., .9, .62)) + .28 * up
+          + (carCloud(bent * 1.5) - .5) * .9 + (carNoise(bent * 9.) - .5) * .22;
+        float bare = smoothstep(.34, .42, cooked);
+        float run = carNoise(vec3(vCar.x * 19., vCar.y * 1.7, vCar.z * 19.));
+        float rusted = smoothstep(.38, .68, carCloud(bent * 3.3 + 11.) + .24 * up + (run - .5) * .5);
+        float pit = carNoise(vCar * 46.), blister = smoothstep(.56, .8, carNoise(vCar * 31.) * .7 + carNoise(vCar * 77.) * .3);
+        vec3 steel = mix(vec3(.028, .030, .036), vec3(.085, .078, .072), carCloud(bent * 6.));
+        vec3 rust = mix(vec3(.040, .014, .006), vec3(.165, .058, .017), smoothstep(.3, .75, carCloud(bent * 8. + 2.))) * (.7 + .6 * pit);
+        vec3 lacquer = mix(carCoat * (.55 + .5 * carNoise(vCar * 4.)), vec3(.012, .009, .007), max(blister, smoothstep(.2, .36, cooked)));
+        vec3 skin = mix(lacquer, mix(steel, rust, rusted), bare);
+        // Smoke: heavy over the window openings and the roof edge.
+        float soot = smoothstep(.42, .78, carCloud(bent * 2.4 + 7.) + .5 * smoothstep(1.02, 1.3, vCar.y) - .3 * up) * (1. - .5 * bare * rusted);
+        skin = mix(skin, vec3(.006, .0055, .005), soot * .88);
+        // Shut lines of the doors, bonnet hinge and sides, the boot lid.
+        float side = step(.55, abs(vCar.x)) * step(.36, vCar.y) * step(vCar.y, 1.2);
+        float seam = side * max(carSeam(vCar.z - .62), carSeam(vCar.z + .66));
+        seam = max(seam, step(.55, abs(vCar.x)) * step(-.66, vCar.z) * step(vCar.z, .62) * carSeam(vCar.y - .37));
+        seam = max(seam, step(.66, vCar.z) * step(.62, vCar.y) * up * carSeam(vCar.x));
+        seam = max(seam, step(.66, vCar.z) * step(vCar.z, 2.05) * carSeam(vCar.y - .79) * step(.25, abs(vCar.x)));
+        seam = max(seam, step(vCar.z, -1.45) * step(.55, vCar.y) * carSeam(abs(vCar.x) - .42));
+        seam *= carBody;
+        float scorched = 1. - carBody;
+        // Rubber burns black, bright work goes brown and blue.
+        skin = mix(skin, mix(vec3(.007), rust * .55 + steel * .5, smoothstep(.04, .2, diffuseColor.r) * rusted), scorched);
+        diffuseColor.rgb = skin * cavity * (1. - .8 * seam);
+        float carRelief = bare * (pit * .0016 + carNoise(vCar * 12.) * .004 * rusted) + (1. - bare) * blister * .0045 - seam * .006;
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = .88 - .26 * scale;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = .34 * (1. - drift);')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(mix(.34, .8, max(blister, soot)), mix(.46, .92, rusted), bare);
+        roughnessFactor = mix(mix(roughnessFactor, .93, soot), .72, scorched);`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(.12, mix(.78, .12, rusted), bare) * (1. - soot);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          // Bumps from the height's screen slope, so blisters and scale catch the flame.
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          vec3 grad = sign(det) * (dFdx(carRelief) * r1 + dFdy(carRelief) * r2);
+          normal = normalize(abs(det) * normal - grad);
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float near = 1. - smoothstep(.35, 1.45, length((vCar - carFire) * vec3(1., 1.5, .8)));
-        float crack = smoothstep(.6, .74, carNoise(vCar * 13. + vec3(0., -carTime * .35, 0.)));
-        totalEmissiveRadiance += vec3(1.5, .34, .035) * crack * near * carHeat * (.85 + .2 * sin(carTime * 7. + vCar.z * 9.));
+        float near = 1. - smoothstep(.3, 1.1, length((vCar - carFire) * vec3(1., 1.5, .8)));
+        float crack = smoothstep(.66, .78, carNoise(vCar * 17. + vec3(0., -carTime * .35, 0.)));
+        totalEmissiveRadiance += vec3(1.2, .26, .025) * crack * near * carHeat * (.85 + .2 * sin(carTime * 7. + vCar.z * 9.));
       `)
   }
   return material
@@ -54,13 +92,13 @@ function wet(source, part, coat) {
   material.name = 'wet ' + source.name
   if (part === 'paint') {
     material.color.set(coat)
-    Object.assign(material, { roughnessMap: null, metalnessMap: null, roughness: .16, metalness: .35, envMapIntensity: 2.2 })
+    Object.assign(material, { roughnessMap: null, metalnessMap: null, roughness: .16, metalness: .35, envMapIntensity: 1 })
   } else if (part === 'glass') {
     material.color.set(0x8fa0a8)
-    Object.assign(material, { opacity: .55, envMapIntensity: 2.4, depthWrite: false })
+    Object.assign(material, { opacity: .55, envMapIntensity: 1, depthWrite: false })
   } else {
     material.roughness = .62
-    material.envMapIntensity = 1.6
+    material.envMapIntensity = 1
   }
   return material
 }
@@ -69,7 +107,7 @@ function wet(source, part, coat) {
 function parked(source, part, coat) {
   const material = wet(source, part, coat)
   material.name = 'parked ' + source.name
-  if (part === 'paint') Object.assign(material, { roughness: .36, envMapIntensity: 1.2 })
+  if (part === 'paint') material.roughness = .36
   return material
 }
 
@@ -99,7 +137,7 @@ export function saloon(model, v, look, low = false) {
     copy.traverse(o => {
       if (!(o instanceof T.Mesh)) return
       const part = /** @type {T.Material} */ (o.material).name
-      o.material = look === 'burnt' ? burn(o.material, heat, part) : (look === 'wet' ? wet : parked)(o.material, part, coats[v.tone % 4])
+      o.material = look === 'burnt' ? burn(o.material, heat, part, coats[v.tone % 4]) : (look === 'wet' ? wet : parked)(o.material, part, coats[v.tone % 4])
       // Fire takes the glass first.
       if (look === 'burnt' && part === 'glass') o.visible = false
       o.name = `Saloon / ${look} ${part}`

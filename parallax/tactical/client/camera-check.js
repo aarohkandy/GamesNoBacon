@@ -15,7 +15,7 @@ export const LIMITS = {
 const AFTER = { dark: 700, nohands: 1500, turned: 1100, far: 800, near: 800, edge: 700, slow: 500, onehand: 1000, notclosed: 1700, nothrow: 0 }
 const STAYS = 700, BLINK = 250    // a cue stays this long; a fault gone for less than BLINK never went
 const GAP = 220                   // a hold survives this long without a good frame
-const ALONE = 1400, ALONE_TWO = 4000, HOLD = 550, SLOW_HOLD = 1400
+const ALONE = 1400, LONE_FIST = 500, ALONE_TWO = 4000, HOLD = 550, SLOW_HOLD = 1400
 const STUCK = 8000, LATE_THROW = 450
 const OPEN = 1.5                  // createCalibration's and the detector's open hand
 const SIDES = /** @type {const} */ (['left', 'right'])
@@ -152,7 +152,8 @@ export function createCheck({ profile = null } = {}) {
       if (step === 'find') palms = []
     }
     // one hand is enough once the other is plainly not coming, and longer when it is there but wrong
-    const wait = step === 'fists' && alone ? 0 : SIDES.every(s => hands[s]) ? ALONE_TWO : ALONE
+    // (a clenched hand is the one the tracker loses most, so a lone fist is believed sooner)
+    const wait = SIDES.every(s => hands[s]) ? ALONE_TWO : step === 'find' ? ALONE : alone ? 0 : LONE_FIST
     const solo = good.length === 1 && t - oneSince >= wait
     const length = slow ? SLOW_HOLD : HOLD
     if (good.length === 2 || solo) {
@@ -226,7 +227,9 @@ export function createCheck({ profile = null } = {}) {
     for (const side of SIDES) {
       const h = light?.[side], s = input.seen?.[side]
       if (!h?.present || !h.at || !s) continue
-      const where = placed(side, h.at)
+      let where = placed(side, h.at)
+      // a curled or flying hand measures short: distance was settled while finding
+      if (where === 'far' && step !== 'find') where = ''
       const shape = step === 'find' ? s.o >= OPEN : step === 'fists' ? s.o <= closed : true
       hands[side] = { o: s.o, size: s.size, where, shape, good: !where && shape }
     }

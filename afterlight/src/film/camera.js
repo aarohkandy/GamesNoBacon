@@ -10,6 +10,8 @@ export const UP = T.Object3D.DEFAULT_UP;
 export const vec = p => new T.Vector3(...p);
 export const flat = v => v.setY(0).normalize();
 export const DIM = .45;
+// how soft the background goes: at full strength the far windows turned into big dots
+const SOFT = .4;
 // The sea gate is one place seen from a few fixed marks: [camera, target, fov].
 const gate = {
   'insert:wheel':[[.95, 1.42, .75], [-.15, 1.1, -.9], 30],
@@ -312,7 +314,6 @@ export function createCamera({camera, lens, canvas, fit}) {
 
   /** Someone whose head is outside the picture stands there as a headless body: out they go, unless they are
    *  speaking or are the shoulder an over-the-shoulder shot looks past. Never everyone. */
-  let unseen = [];
   function unbehead(set, cast, speaker) {
     const views = shot.move ? [shot.move.from, shot.move.to].map(v => [vec(v.p), vec(v.at)]) : [[shot.pos, shot.target]];
     const there = cast.map(who => [who, set.actors[who]]).filter(([, actor]) => actor?.root.visible);

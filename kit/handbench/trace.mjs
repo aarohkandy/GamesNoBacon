@@ -76,11 +76,11 @@ function probe({ K, speed }) {
   window.Worker = class extends Real {
     constructor(url, options) {
       // On a server without a graphics card the hand model must run on the processor.
-      super(url, !speed && options?.name ? { type: options.type } : options)
+      super(url, !speed && options?.name === 'hands-gpu' ? { ...options, name: 'hands' } : options)
       this.addEventListener('message', ({ data }) => {
         if (data?.type !== 'frame') return
         const r = v => Math.round(v * 1e4) / 1e4
-        trace.raw.push({ t: data.frame.time, age: performance.now() - data.frame.time, hands: data.frame.hands.map(h => h.map(p => [r(p.x), r(p.y)])) })
+        trace.raw.push({ t: data.frame.time, age: performance.now() - data.frame.time, hands: data.frame.hands.map(h => h.map(p => [r(p.x), r(p.y)])), seen: data.frame.seen?.map(q => [q.x, q.y, q.size, ...q.p].map(r)) })
       })
     }
   }

@@ -1,4 +1,20 @@
-# Baked light (path-traced on the render boxes, read from textures on the Mac)
+# Baked light (path-traced in Blender, read from textures on the Mac)
+
+## Truth mode: the game beside a path-traced picture of the same scene
+    python3 kit/bake/truth.py crosswind first-start          # title picture; about 1.5 min on the M3 Pro
+    python3 kit/bake/truth.py afterlight <segment> --play    # press Continue, then look
+    node kit/segments.mjs <game>                             # the segment names
+Writes `round2/light/<game>/truth/<segment>/{game.jpg, truth.jpg, compare.jpg (game left, truth right), report.json}`;
+`--out DIR` puts them elsewhere. Any camera: `--cam x,y,z:x,y,z:fov` (from:to:vertical fov, game metres).
+Any moment: `--drive my.mjs` (`export default async page => { ...clicks, keys... }`). `--wait S` settles longer (8).
+It hooks three.js in the running game, so no per-set loader: it exports every visible mesh, the lamps (point, spot,
+shadow-casting directional, rect), glowing surfaces and the sky as drawn, and renders them with Cycles at 1920x1080,
+denoised, with the game's exposure, tone curve and fog. Menus and HUD are hidden in both.
+Removed as fill: hemisphere, ambient, probes and probe grids, the environment map, directional lights without shadow
+(`--keep-dir` keeps them). `--strict` also removes lamps with no glowing thing within 0.8 m; `--drop RE` by name.
+`report.json`: brightness of both (0-255 dark/median/bright), every lamp with `source` (metres to the nearest glowing
+surface), what was removed, and `skipped`/`warnings`. READ THOSE before believing a difference: sprites, additive glows,
+flames, smoke and rain drawn by custom shaders are not in the truth, and no bloom or grade is applied.
 
 ## Bake
     python3 kit/bake/bake.py afterlight wheelhouse deck quay      # any number of sets, run in parallel

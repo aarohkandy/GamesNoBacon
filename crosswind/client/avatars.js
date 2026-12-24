@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
+import { dressWorker } from './worker-kit.js';
 
 // Players are the shared cast (kit/people): strikers against company men. The kit acts
 // (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
 // to the hit zones in shared/physics.js (eye 1.55 standing, 1.02 crouched).
 export const layers = { near: 1, mirror: 2, shadow: 3 };
 const farRange = 18;
-const cast = { a: [1, 2, 3, 4].map(i => 'striker_' + i), b: [1, 2, 3, 4].map(i => 'company_' + i) };
+// Strikers are dockers and tram men in work clothes; the Company watch wear long coats.
+const cast = { a: ['striker_1', 'striker_2', 'townsfolk_5', 'crew_2'], b: [1, 2, 3, 4].map(i => 'company_' + i) };
 // The kit is imported when first wanted, so the server and the tests need not resolve it.
 let kit, loading;
 /** @param {{ headless?: boolean, renderer?: any }} [options] */
@@ -116,8 +118,15 @@ function createBody(team, variant) {
     person.root.rotation.y = Math.PI;
   }
   const band = armband(near, team);
+  let worn = null;
+  if (team === 'a') {
+    // His flat cap takes the place of any knitted one, and nobody hides his face.
+    for (const mesh of [...near.meshes, ...far.meshes]) if (['knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
+    near.root.updateMatrixWorld(true);
+    worn = dressWorker(near);
+  }
   const copies = Object.entries(far.bones).filter(([key]) => near.bones[key]).map(([key, bone]) => [bone, near.bones[key]]);
-  const caps = [];
+  const caps = worn ? [worn.cap] : [];
   for (const mesh of [...near.meshes, ...far.meshes]) {
     if (mesh.material.name === 'cap') caps.push(mesh);
   }
@@ -148,7 +157,7 @@ function createBody(team, variant) {
     }
   }
   return {
-    near, far, scale, range, mirror, caps, sex: near.spec.sex === 'm' ? 'm' : 'f',
+    near, far, scale, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f',
     dispose() {
       band.removeFromParent();
       near.dispose();
@@ -394,7 +403,7 @@ export function createAthlete(team, createTagger) {
       dropped.turn.copy(socket.quaternion);
     }
     // The game drops the dead man's cap on the street: never show two.
-    for (const mesh of body.caps) mesh.visible = alive && (range <= farRange || body.far.meshes.includes(mesh));
+    for (const mesh of body.caps) mesh.visible = alive && (mesh === body.cap || range <= farRange || body.far.meshes.includes(mesh));
     if (alive) {
       sight.position.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
         .multiplyScalar(30).add(group.getWorldPosition(_b));

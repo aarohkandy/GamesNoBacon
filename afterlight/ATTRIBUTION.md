@@ -3,7 +3,7 @@
 ## People (`../kit/people`)
 Characters and movement: Microsoft Rocketbox avatar library, MIT, Copyright (c) Microsoft Corporation
 (`../kit/people/LICENSE-rocketbox.txt`, `assets/clips/LICENSE-rocketbox.txt`). Basis Universal transcoder,
-Binomial LLC, Apache 2.0. Some clips: "The data used in this project was obtained from mocap.cs.cmu.edu.
+Binomial LLC, Apache 2.0 (its JavaScript was changed, see `../kit/people/assets/basis/LICENSE.txt`). Some clips: "The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217." (BVH conversion by B. Hahne).
 
 ## Textures and props (`assets/textures/`, `assets/models/sets/`)

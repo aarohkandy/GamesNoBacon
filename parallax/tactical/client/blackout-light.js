@@ -84,12 +84,6 @@ lamps.push({ x: 34.4, y: 3.2, z: -3.2, power: 1.2, range: 9, color: new T.Color(
 lamps.push({ x: 30.6, y: 3.1, z: -2.5, power: .7, range: 7, color: new T.Color(DIM), fixture: true, stage: 'relay-club', pole: false, lit: false })
 // Spill from the lit ground floor behind Relay Club's last wave.
 lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SODIUM), fixture: false, stage: '', pole: false, lit: true })
-// Light with no lamp to see: the cold sky behind the covered cart, lantern spill from the open shop,
-// and the yards behind it.
-for (const [x, y, z, power, range, color] of [
-  [7.2, 3.2, 15.4, 1.1, 8, 0xa6b4d2], [-26.5, 2.8, 24.5, .5, 7, SODIUM], [2, 3.4, 14.5, .6, 9, 0xaab6d4], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
-]) lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: false, stage: '', pole: false, lit: true })
-
 // Each place's own lamps (blackout-moods.js), after all the others so saved and title indices stay put.
 // On the ship there are no walls here to stop them: they only give the crew something to stand against.
 for (const [id, mood] of Object.entries(MOODS)) mood.lamps.forEach(([x, y, z, power, range, color, how = {}], i) =>
@@ -100,8 +94,8 @@ export const lampColor = l => !l.own && !lampState.woken && tints[lampState.plac
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
-// The sky's colour in the shade, outside any place.
-const FILL = new T.Vector3(.29, .46, .78), FLOOR = new T.Vector3(.0094, .0144, .025)
+// The overcast sky: only what can see it gets it. The floor only keeps the far corner off pure black.
+const FILL = new T.Vector3(.16, .26, .46), FLOOR = new T.Vector3(.0016, .0024, .0042)
 export const bakeUniforms = {
   placeFill: { value: FILL.clone() }, placeFloor: { value: FLOOR.clone() },
   bakeColor: { value: null }, bakeDir: { value: null },
@@ -242,7 +236,7 @@ export const lampState = { version: 0, place: /** @type {string | null} */ (null
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */
-export function lampLit(material, { gain = 10, grime = true, glass = false, cloth = false } = {}) {
+export function lampLit(material, { gain = 14, grime = true, glass = false, cloth = false } = {}) {
   bakedLight()
   // Scanned props share one material between meshes: patch it once.
   if (material.userData.lampLit) return material
@@ -276,14 +270,22 @@ export function lampLit(material, { gain = 10, grime = true, glass = false, clot
         diffuseColor.rgb *= mix(.55, 1.12, blotch) * mix(.72, 1.05, streak) * mix(.48, 1., splash);
         // standing damp: patches that never dry, more of them near the ground
         diffuseColor.rgb *= 1. - .34*smoothstep(.55, .78, grimeNoise(vec2((lampPos.x + lampPos.z)*.9, lampPos.y*.7)) + .28*(1. - smoothstep(0., 1.8, lampPos.y)));
-        roughnessFactor = clamp(roughnessFactor * mix(.55, 1.05, smoothstep(.2, .8, streak*blotch*1.6)) * mix(.5, 1., splash), .16, 1.);
+        roughnessFactor = clamp(roughnessFactor * mix(.75, 1.15, smoothstep(.2, .8, streak*blotch*1.6)) * mix(.75, 1., splash), .36, 1.);
         // Rain: tops and run-off streaks go dark and glossy.
         vec3 faceN = normalize(cross(dFdx(lampPos), dFdy(lampPos)));
         float run = grimeNoise(vec2((lampPos.x + lampPos.z)*7., lampPos.y*.6 + blotch*2.));
         float wet = max(smoothstep(.7, .95, faceN.y), smoothstep(.56, .84, run) * (1.-abs(faceN.y)));
         diffuseColor.rgb *= mix(1., .6, wet);
-        roughnessFactor = mix(roughnessFactor, .24, wet*.8);
+        roughnessFactor = mix(roughnessFactor, .38, wet*.8);
       ` : '#include <roughnessmap_fragment>')
+      // Water lies unevenly on stone: it breaks a lamp's reflection up instead of mirroring it.
+      .replace('#include <normal_fragment_maps>', grime ? `
+        #include <normal_fragment_maps>
+        if (faceN.y > .9) {
+          vec2 ripple = vec2(grimeNoise(lampPos.xz*11.), grimeNoise(lampPos.xz*11. + 17.)) + .5*vec2(grimeNoise(lampPos.xz*31.), grimeNoise(lampPos.xz*31. + 5.)) - .75;
+          normal = normalize(normal + (viewMatrix*vec4(ripple.x, 0., ripple.y, 0.)).xyz*.42);
+        }
+      ` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `
         #include <lights_fragment_end>
         vec3 lampN = inverseTransformDirection(normal, viewMatrix);
@@ -323,8 +325,8 @@ export function lampLit(material, { gain = 10, grime = true, glass = false, clot
         float sky = mix(.2, 1., lampC.a);
         reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);
         reflectedLight.indirectSpecular *= mix(mix(.35, 1., lampC.a), 1., burstOn);
-        // Cold overcast fills every shade, so the lamps are the only warm thing and nothing is pure black.
-        reflectedLight.directDiffuse += (placeFill * diffuseColor.rgb + placeFloor) * max(sky, .65) * (.78 + .22*lampN.y);
+        // The sky is a source too, with a direction: it reaches what is open to it, most on what faces its bright side.
+        reflectedLight.directDiffuse += placeFill * diffuseColor.rgb * lampC.a*lampC.a * (.25 + .75*max(dot(lampN, vec3(-.3, .86, -.41)), 0.)) + placeFloor;
         // the burst from a hand (flash.js): behind its running front, brighter on what faces it
         vec3 toBurst = burstAt - lampPos;
         float away = length(toBurst);
@@ -335,15 +337,15 @@ export function lampLit(material, { gain = 10, grime = true, glass = false, clot
       `)
       // near walls and sandbags keep their texture at the peak of a burst
       .replace('#include <fog_fragment>', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', 'mix(.19, .12, smoothstep(.6, .95, lampN.y))', 'mix(.29, .2, smoothstep(.6, .95, lampN.y))'))
-    // a thin cool edge of sky on people, so they never vanish into the dark after a burst,
-    // and the lit edge of whatever lamp stands behind them
-    // They stay darker than the street behind them until a burst finds their faces.
+    // the lit edge of whatever lamp stands behind them
+    // People take the light of where they stand: the side away from the lamp stays dark until a burst or the
+    // player's own light finds it.
     if (/** @type {any} */ (shader).skinning) shader.fragmentShader = shader.fragmentShader
-      .replace('reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);', 'reflectedLight.indirectDiffuse *= mix(sky*.45, 1., burstOn);')
-      .replace('reflectedLight.directDiffuse += (placeFill', 'reflectedLight.directDiffuse += mix(.5, 1., burstOn) * (placeFill')
+      .replace('float facing = mix(.5,', 'float facing = mix(.22,')
+      .replace('reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);', 'reflectedLight.indirectDiffuse *= mix(sky*.3, 1., burstOn);')
       .replace('#include <opaque_fragment>', `
       float edge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
-      outgoingLight += edge * (vec3(.035, .06, .11) + lampE * (.24 * smoothstep(-.2, .8, -dot(lampL, lampV)) * clamp(dot(lampN, lampL) + .4, 0., 1.)));
+      outgoingLight += edge * lampE * (.3 * lampD.a * smoothstep(-.2, .8, -dot(lampL, lampV)) * clamp(dot(lampN, lampL) + .4, 0., 1.));
       #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + cloth + before.toString().length

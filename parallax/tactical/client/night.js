@@ -53,7 +53,7 @@ export const emergency = [
 // changes (no shader rebuilds) and a lamp reaches zero before its light moves on.
 // Every lamp is worked out on every pixel, lit or not. The streets keep the nearest few; the rest are glow and
 // baked pools.
-const LIT = mapId === 'ridge' ? 5 : 8, POWER = 58
+const LIT = mapId === 'ridge' ? 5 : 8, POWER = 82
 
 
 // Condensate falling through each lamp's pool.
@@ -198,7 +198,8 @@ function darkDeck(material) {
         diffuseColor.rgb = vec3(grey)*.55*mix(vec3(1.), scan*4., .75);
         float rust = smoothstep(.55,.78,mFbm(floorXZ*.62+17.));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045,.017,.007)*(.5+mNoise(floorXZ*23.)), rust*.7);
-        roughnessFactor = clamp(roughnessFactor*mix(.5, 1.5, texture2D(ironRough, floorXZ/2.6).g) + rust*.3, .08, 1.);
+        // Wet steel plate, not a mirror.
+        roughnessFactor = clamp(roughnessFactor*mix(.6, 1.6, texture2D(ironRough, floorXZ/2.6).g) + rust*.3, .34, 1.);
       }
       #include <normal_fragment_maps>`)
   }
@@ -304,10 +305,9 @@ export function setNight(scene, renderer, city) {
   scene.background = new THREE.Color(city ? 0x0d131f : 0x222d42)
   scene.fog = new THREE.FogExp2(city ? 0x141c2a : 0x1b2233, city ? .016 : .019)
   scene.environment = nightImage(renderer)
-  scene.environmentIntensity = city ? 1.25 : 1.3
-  // City: cloud glow from above, weak enough that the lamps own the street.
-  // Ship: a veiled moon, enough that deck, walls and a standing body hold shape between lamps.
-  const key = new THREE.DirectionalLight(city ? 0x9db4e6 : 0xaab4c8, city ? .7 : 1.05)
+  // Nothing is lit from everywhere: the lamps, the windows and one moon with shadows do the work.
+  scene.environmentIntensity = city ? .1 : .2
+  const key = new THREE.DirectionalLight(city ? 0x9db4e6 : 0xaab4c8, city ? .3 : .8)
   key.position.set(-47, 78, 33)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -51, right: 51, top: 56, bottom: -56, near: 1, far: 202 })
@@ -315,12 +315,8 @@ export function setNight(scene, renderer, city) {
   key.shadow.bias = -.00016
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
-  const hemi = new THREE.HemisphereLight(city ? 0x7a92c6 : 0x93a0b8, city ? 0x3a2e26 : 0x3d3026, city ? 1.15 : .95)
+  const hemi = new THREE.HemisphereLight(city ? 0x7a92c6 : 0x93a0b8, city ? 0x3a2e26 : 0x3d3026, city ? .02 : .05)
   scene.add(key, key.target, hemi)
-  if (city) {
-    const rim = new THREE.DirectionalLight(0x6f8fc4, .38)
-    rim.position.set(36, 17, 38)
-    scene.add(rim)
-  } else sodiumLamps(scene, key, hemi)
+  if (!city) sodiumLamps(scene, key, hemi)
   return { key }
 }

@@ -84,8 +84,8 @@ function handLight(pen, W, H, h, warm, now, seed) {
   glow(pen, x, y, s * (2.4 + warm * 1.4), GOLD, .5 + warm * .45, 'soft-light', .5)
   glow(pen, x, y, s * (1.25 - warm * .3), AMBER, .08 + warm * .26)
   // the core: small and hot, only as the fist gathers; the knuckles stay readable round it
-  glow(pen, x, y, s * .46, AMBER, warm * warm * .72, 'lighter', .4)
-  glow(pen, x, y, s * .15, PALE, warm * warm * .8, 'lighter', .5)
+  glow(pen, x, y, s * .46, AMBER, warm * warm * .85, 'screen', .4)
+  glow(pen, x, y, s * .15, PALE, warm * warm * .9, 'screen', .5)
   if (warm < .12 || W < 360 || still()) return // too small to read in the corner mirror
   pen.globalCompositeOperation = 'lighter'
   for (let i = 0; i < 16; i++) {
@@ -124,6 +124,17 @@ function mirrored(pen, video, W, H, tone) {
   pen.scale(-1, 1)
   pen.drawImage(video, 0, 0, W, H)
   pen.restore()
+}
+
+/** The corners and sides fall into the night, so the player is the lit thing in it. */
+function dusk(pen, W, H) {
+  const g = pen.createRadialGradient(W / 2, H * .46, Math.min(W, H) * .34, W / 2, H * .46, Math.hypot(W, H) * .56)
+  g.addColorStop(0, `rgba(${NIGHT},0)`)
+  g.addColorStop(1, `rgba(${NIGHT},.82)`)
+  pen.globalCompositeOperation = 'source-atop'
+  pen.fillStyle = g
+  pen.fillRect(0, 0, W, H)
+  pen.globalCompositeOperation = 'source-over'
 }
 
 /** No frame round the picture: its edges go out into the night. */
@@ -418,7 +429,10 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       }
       while (flashes.length && now - flashes[0].t > 700) flashes.shift()
       for (const f of flashes) flash(pen, w, h, f.x * w, f.y * h, now - f.t)
-      if (live) feather(pen, w, h)
+      if (live) {
+        dusk(pen, w, h)
+        feather(pen, w, h)
+      }
     }
 
     function frame() {
@@ -556,6 +570,11 @@ export function createMirror(source, root = document.body) {
       }
       pen.setTransform(sharp, 0, 0, sharp, 0, 0)
       pen.clearRect(0, 0, w, h + strip)
+      // light falls on the picture, not on the strip under it
+      pen.save()
+      pen.beginPath()
+      pen.rect(0, 0, w, h)
+      pen.clip()
       // dim while all is well, brighter when the player has to look
       mirrored(pen, video, w, h, lost ? 'saturate(.8) brightness(.85)' : 'saturate(.55) brightness(.55)')
       pen.fillStyle = 'rgba(46,72,128,.18)'
@@ -571,7 +590,8 @@ export function createMirror(source, root = document.body) {
         }
         if (flung && thrown[side].x !== undefined) flash(pen, w, h, thrown[side].x * w, thrown[side].y * h, t - thrown[side].t)
       }
-      feather(pen, w, h, .12)
+      pen.restore()
+      feather(pen, w, h)
       // one mark per hand under its side of the picture, readable at a glance
       mark(pen, w / 2 - size * .8, h + strip / 2, size, 1, states.left)
       mark(pen, w / 2 + size * .8, h + strip / 2, size, -1, states.right)

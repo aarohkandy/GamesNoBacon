@@ -31,7 +31,7 @@ export function setFor({id = '', place = ''}, art = '') {
   return set;
 }
 
-export const people = ['mara', 'sil', 'teo', 'ines', 'oda'];
+export const people = ['mara', 'sil', 'teo', 'ines', 'oda', 'old_man'];
 
 /** Who stands in the picture: Mara and whoever the scene names, three at most. */
 export function castFor(set, art = '', speakers = []) {

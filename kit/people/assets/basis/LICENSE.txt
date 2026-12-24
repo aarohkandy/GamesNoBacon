@@ -1,3 +1,7 @@
 basis_transcoder.js and basis_transcoder.wasm: Basis Universal texture transcoder,
 Copyright Binomial LLC, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
-Taken unmodified from the three.js npm package (examples/jsm/libs/basis).
+Taken from the three.js npm package (examples/jsm/libs/basis). The .wasm file is unmodified.
+CHANGED: basis_transcoder.js was modified on 23 December 2026 for this project: the two places that
+built functions from text now use plain functions, so it runs under a Content-Security-Policy
+without 'unsafe-eval'. Decoded textures are identical. ../../build/patch_transcoder.py makes the
+changed file from the original; run it again after updating three.js.
