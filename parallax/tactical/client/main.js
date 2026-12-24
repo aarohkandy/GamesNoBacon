@@ -14,7 +14,7 @@ import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { setReducedFlashes } from './flash.js'
-import { createCampaign, loadSave, aimDir, SAVE_KEY } from './campaign.js'
+import { createCampaign, loadSave, writeSave, aimDir, SAVE_KEY } from './campaign.js'
 import { createPerson, PEOPLE } from './lamp-set.js'
 import { createMouseSource } from './mouse-light.js'
 import { createSound } from './sound.js'
@@ -146,9 +146,10 @@ async function startStory(opts) {
     voice.unlock()
     const { flash } = renderer.world
     await createNightCrew()
-    source = opts.camera ? await cameraSource() : createMouseSource()
+    const asked = opts.camera
+    source = asked ? await cameraSource(() => { opts = { ...opts, camera: false } }) : createMouseSource()
     if (mine !== attempt) return source.dispose()
-    if (opts.camera) ui.askDone()
+    if (asked) ui.askDone()
     // The title hands throw their light, then the district goes black.
     if (!pageDark()) {
       if (mapId === 'ridge') {
@@ -271,18 +272,17 @@ function useMouse() {
   pauseStory(false)
 }
 
-async function cameraSource() {
-  const fist = /** @type {any} */ (await import('./fist.ts'))
-  if (!fist.createCameraSource) throw new Error('Camera play is not ready yet. Choose Play with the mouse.')
+/** The camera, checked and mirrored in the corner; the mouse if the player takes it on the check screen. */
+async function cameraSource(onMouse) {
+  const { startCamera } = await import('./camera-start.js')
   const { F, O } = loadSave(localStorage)
-  const source = await fist.createCameraSource({
+  return await startCamera({
     profile: F === null ? null : { F, O },
+    onProfile: p => { const save = loadSave(localStorage); save.F = p.F; save.O = p.O; writeSave(localStorage, save) },
+    onMouse,
     receiver: aim => !!story?.run.receiver(aim),
     targets: () => story?.run.targets() ?? []
-  })
-  // The camera check goes here, before the night gets the source: showCheck(source, { profile }) from
-  // camera-view.js. createMirror(source) starts here too, and is disposed with the source.
-  return source
+  }) ?? createMouseSource()
 }
 
 function pauseStory(paused, note = '') {

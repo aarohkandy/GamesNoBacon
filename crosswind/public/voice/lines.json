@@ -1,323 +1,1642 @@
 {
- "letter_final_lost_1": ["THE MEN WENT BACK THIS MORNING AT THE OLD RATE", "The men went back this morning at the old rate."],
- "letter_final_lost_2": ["WE TOOK THE BANNERS DOWN WITHOUT SPEAKING", "We took the banners down without speaking."],
- "letter_final_lost_3": ["YOUR MOTHER KEPT YOUR SUPPER WARM. COME HOME", "Your mother kept your supper warm. Come home."],
- "letter_final_won_1": ["THE STRIKE IS OVER. THE CITY WILL BE MENDED BY SPRING", "The strike is over. The city will be mended by spring."],
- "letter_final_won_2": ["SOME OF IT YOU WILL STILL SEE", "Some of it you will still see."],
- "letter_final_won_3": ["YOU NEED NOT LOOK AWAY", "You need not look away."],
- "letter_friday_before_1": ["THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES", "The strike fund they seized is in the bonded stores."],
- "letter_friday_before_2": ["HERE IS A LITTLE FOR KIT. SPEND IT WELL", "Here is a little for Kit. Spend it well."],
- "letter_friday_before_3": ["ALL OF IT WAS COLLECTED IN PENNIES", "All of it was collected in pennies."],
- "letter_friday_lost_1": ["THE FUND STAYS BEHIND THEIR IRON DOOR", "The fund stays behind their iron door."],
- "letter_friday_lost_2": ["THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT", "The hall kitchen will make soup without meat."],
- "letter_friday_lost_3": ["IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU", "If anyone asks, it is not because of you."],
- "letter_friday_won_1": ["THREE HUNDRED AND TWELVE FAMILIES EAT THIS WEEK", "312 families eat this week."],
- "letter_friday_won_2": ["MRS QUILL HAS HER RING BACK ON", "Mrs. Quill has her ring back on."],
- "letter_friday_won_3": ["SHE PAWNED IT ON SUNDAY", "She pawned it on Sunday."],
- "letter_monday_before_1": ["THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD", "The last tram runs at nine with company men aboard."],
- "letter_monday_before_2": ["WE HAVE PISTOLS AND TWO GUNS FROM THE DOCKS", "We have pistols and two guns from the docks."],
- "letter_monday_before_3": ["GET THE WIRE UP AT A OR B. THEN COME HOME", "Get the wire up at A or B, then come home."],
- "letter_monday_lost_1": ["THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON", "The tram went through with all its lights on."],
- "letter_monday_lost_2": ["NOBODY IS BLAMING YOU", "Nobody is blaming you."],
- "letter_monday_lost_3": ["WE GO AGAIN BEFORE THEY SWEEP THE GLASS", "We go again before they sweep the glass."],
- "letter_monday_won_1": ["THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS", "The wire held, they heard us as far as the gas works."],
- "letter_monday_won_2": ["YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN", "Your mother asked at the hall if you had eaten."],
- "letter_monday_won_3": ["I TOLD HER YES", "I told her, yes."],
- "letter_saturday_before_1": ["SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE", "Soldiers are coming down by the mountain line."],
- "letter_saturday_before_2": ["RIFLES AND PISTOLS ONLY. THERE ARE NOT MANY ROUNDS", "Rifles and pistols only, there are not many rounds."],
- "letter_saturday_before_3": ["THEY ARE SOMEBODY'S SONS. SO ARE YOU", "They are somebody's sons. So are you."],
- "letter_saturday_lost_1": ["THE TRAIN IS DOWN IN THE VALLEY", "The train is down in the valley"],
- "letter_saturday_lost_2": ["THE SIGNAL BOX LAMP IS STILL BURNING", "The signal box lamp is still burning."],
- "letter_saturday_lost_3": ["SOMEONE MUST GO UP AND PUT IT OUT", "Someone must go up and put it out."],
- "letter_saturday_won_1": ["THE TRAIN STOOD AT THE HALT TILL MORNING", "The train stood at the halt till morning."],
- "letter_saturday_won_2": ["THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN", "The soldiers shared their tea with the signalmen."],
- "letter_saturday_won_3": ["I HAD NOT PLANNED FOR THAT", "I had not planned for that."],
- "letter_sunday_before_1": ["THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT", "The wireless station can carry one voice tonight."],
- "letter_sunday_before_2": ["BLACKWATER IS AS YOU LEFT IT. SOME OF IT IS BROKEN", "Blackwater is as you left it. Some of it is broken."],
- "letter_sunday_before_3": ["GET US ON THE AIR", "Get us on the air."],
- "letter_sunday_lost_1": ["THE AIR WENT DEAD AT THE THIRD SENTENCE", "The air went dead at the third sentence."],
- "letter_sunday_lost_2": ["PEOPLE LEFT THEIR SETS ON AFTERWARDS", "People left their sets on afterwards."],
- "letter_sunday_lost_3": ["THEY ARE STILL LISTENING. GO AGAIN", "They are still listening. Go again."],
- "letter_sunday_won_1": ["THIS IS BLACKWATER", "This is Blackwater."],
- "letter_sunday_won_2": ["THEY HEARD IT IN EVERY KITCHEN", "They heard it in every kitchen."],
- "letter_sunday_won_3": ["COME HOME. THE KETTLE IS ON", "Come home, the kettle is on."],
- "letter_thursday_before_1": ["A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN", "A boat reaches the Cape before light with hired men."],
- "letter_thursday_before_2": ["THE TIDE GIVES THEM SEVENTY FIVE SECONDS A TRY", "The tide gives them 75 seconds a try."],
- "letter_thursday_before_3": ["HOLD THE JETTY. DO NOT BE BRAVE TWICE", "Hold the jetty. Do not be brave twice."],
- "letter_thursday_lost_1": ["THEY ARE ASHORE", "they are ashore."],
- "letter_thursday_lost_2": ["SOME OF THEM WERE AT SCHOOL WITH OUR BOYS", "Some of them were at school with our boys."],
- "letter_thursday_lost_3": ["THEY LOOKED AT THE GROUND AS THEY PASSED", "They looked at the ground as they passed."],
- "letter_thursday_won_1": ["THE BOAT TURNED ROUND IN THE FOG", "The boat turned round in the fog."],
- "letter_thursday_won_2": ["ONE MAN AT THE RAIL TOOK OFF HIS CAP", "One man at the rail took off his cap."],
- "letter_thursday_won_3": ["I DO NOT KNOW WHAT HE MEANT BY IT", "I do not know what he meant by it."],
- "letter_tuesday_before_1": ["THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET", "They have opened the standpipe to wash us off the street."],
- "letter_tuesday_before_2": ["THE WATER IS ANKLE DEEP AND IT CARRIES SOUND", "The water is ankle deep and it carries sound."],
- "letter_tuesday_before_3": ["WALK SOFT. HOLD BOTH CORNERS", "Walk soft, hold both corners."],
- "letter_tuesday_lost_1": ["THE CORNER IS THEIRS AND THE COAL STORE WITH IT", "The corner is theirs and the coal store with it."],
- "letter_tuesday_lost_2": ["DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS", "Davey Rue came in carrying a cap that was not his."],
- "letter_tuesday_lost_3": ["TAKE THE STREET BACK", "Take the street back."],
- "letter_tuesday_won_1": ["CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING", "Children floated paper boats in it this morning."],
- "letter_tuesday_won_2": ["ONE BOAT WAS FOLDED FROM OUR LEAFLET", "One boat was folded from our leaflet."],
- "letter_tuesday_won_3": ["IT GOT QUITE FAR", "It got quite far."],
- "letter_wednesday_before_1": ["THE CORPORATION PULLED THE AVENUE FUSES", "The corporation pulled the avenue fuses."],
- "letter_wednesday_before_2": ["THE LAMPLIGHTERS HAVE REFUSED TO PUT THEM BACK", "The lamplighters have refused to put them back."],
- "letter_wednesday_before_3": ["GOOD MEN. DO NOT WASTE THEIR DARK", "Good men do not waste their dark."],
- "letter_wednesday_lost_1": ["THE DARK DID NOT TAKE SIDES", "The dark did not take sides."],
- "letter_wednesday_lost_2": ["WE ARE COUNTING THE CHALK ON THE AVENUE", "We are counting the chalk on the avenue."],
- "letter_wednesday_lost_3": ["GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS", "Go again when you can see your own hands."],
- "letter_wednesday_won_1": ["A LAMPLIGHTER CALLED ABEL CAME TO THE HALL", "A lamplighter called Abel came to the hall."],
- "letter_wednesday_won_2": ["HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS", "He has lit that avenue for 31 years."],
- "letter_wednesday_won_3": ["HE SAID HE DID NOT MIND IT DARK ONCE", "He said he did not mind it dark once."],
- "voice_company1_cutter_1": ["They are on the wire!", "They are on the wire."],
- "voice_company1_cutter_2": ["They are cutting our wire!", "They are cutting our wire."],
- "voice_company1_cutter_3": ["Get them off that wire!", "Get them off that wire."],
- "voice_company1_cutter_4": ["Intruders on the wire!", "Intruders on the wire!"],
- "voice_company1_cutting_1": ["Cutting it. Cover me.", "Cutting it. Cover me."],
- "voice_company1_cutting_2": ["I will cut it. Cover me.", "I will cut it, cover me."],
- "voice_company1_cutting_3": ["Cutting now. Keep them back.", "Cutting now. Keep them back."],
- "voice_company1_cutting_4": ["Stand over me while I cut.", "Stand over me while I cut."],
- "voice_company1_down_1": ["Man down.", "Man down."],
- "voice_company1_down_2": ["We have a man down.", "We have a man down."],
- "voice_company1_down_3": ["One of ours is hit.", "One of ours is hit."],
- "voice_company1_down_4": ["Watchman down!", "Watchmen down!"],
- "voice_company1_got_1": ["Got one.", "Got one."],
- "voice_company1_got_2": ["I have got him.", "I have got him."],
- "voice_company1_got_3": ["That one is finished.", "That one is finished."],
- "voice_company1_got_4": ["One of them down.", "One of them down."],
- "voice_company1_planting_1": ["Setting the wire.", "Setting the wire."],
- "voice_company1_planting_2": ["Laying the wire now.", "Laying the wire now."],
- "voice_company1_planting_3": ["I am setting it. Stand by.", "I am setting it. Stand by."],
- "voice_company1_planting_4": ["The wire is going in.", "The wire is going in."],
- "voice_company1_reload_1": ["Reloading, cover me.", "Reloading, cover me!"],
- "voice_company1_reload_2": ["Loading! Cover me.", "Loading. Cover me."],
- "voice_company1_reload_3": ["Hold them while I load.", "Hold them while I load."],
- "voice_company1_reload_4": ["I am reloading. Stand fast.", "I am reloading. Stand fast."],
- "voice_company1_save_1": ["Leave it. Keep your guns.", "Leave it. Keep your guns."],
- "voice_company1_save_2": ["Leave it. Preserve your arms.", "Leave it. Preserve your arms."],
- "voice_company1_save_3": ["Withdraw. Keep your weapons.", "Withdraw, keep your weapons."],
- "voice_company1_save_4": ["It is lost. Fall back.", "It is lost. Fall back."],
- "voice_company1_set_1": ["Wire is set. Hold it.", "Wire is set. Hold it."],
- "voice_company1_set_2": ["The wire is laid. Hold your posts.", "The wire is laid. Hold your posts."],
- "voice_company1_set_3": ["It is set. Nobody moves.", "It is set. Nobody moves."],
- "voice_company1_set_4": ["Wire in place. Guard it.", "Wire in place. Guard it."],
- "voice_company1_together_1": ["All of us, together. Now.", "All of us, together, now."],
- "voice_company1_together_2": ["All together. Advance.", "ALL TOGETHER ADVANCE"],
- "voice_company1_together_3": ["On my word, together.", "On my word, together."],
- "voice_company1_together_4": ["Move as one. Now.", "Move as one, now."],
- "voice_company2_cutter_1": ["They are on the wire!", "They are on the wire!"],
- "voice_company2_cutter_2": ["They are cutting our wire!", "They are cutting our wire."],
- "voice_company2_cutter_3": ["Get them off that wire!", "Get them off that wire."],
- "voice_company2_cutter_4": ["Intruders on the wire!", "Intruders on the wire."],
- "voice_company2_cutting_1": ["Cutting it. Cover me.", "Cutting it. Cover me."],
- "voice_company2_cutting_2": ["I will cut it. Cover me.", "I will cut it! Cover me!"],
- "voice_company2_cutting_3": ["Cutting now. Keep them back.", "Cutting now. Keep them back."],
- "voice_company2_cutting_4": ["Stand over me while I cut.", "Stand over me while I cut."],
- "voice_company2_down_1": ["Man down.", "Man down!"],
- "voice_company2_down_2": ["We have a man down.", "We have a man down!"],
- "voice_company2_down_3": ["One of ours is hit.", "One of ours is hit."],
- "voice_company2_down_4": ["Watchman down!", "Watchmen down!"],
- "voice_company2_got_1": ["Got one.", "Got one."],
- "voice_company2_got_2": ["I have got him.", "I have got him!"],
- "voice_company2_got_3": ["That one is finished.", "That one is finished."],
- "voice_company2_got_4": ["One of them down.", "One of them down."],
- "voice_company2_planting_1": ["Setting the wire.", "Setting the wire."],
- "voice_company2_planting_2": ["Laying the wire now.", "Laying the wire now."],
- "voice_company2_planting_3": ["I am setting it. Stand by.", "I am setting it. Stand by."],
- "voice_company2_planting_4": ["The wire is going in.", "The wire is going in."],
- "voice_company2_reload_1": ["Reloading, cover me.", "Reloading! Cover me!"],
- "voice_company2_reload_2": ["Loading! Cover me.", "Loading! Cover me!"],
- "voice_company2_reload_3": ["Hold them while I load.", "Hold them while I load."],
- "voice_company2_reload_4": ["I am reloading. Stand fast.", "I am reloading. Stand fast."],
- "voice_company2_save_1": ["Leave it. Keep your guns.", "Leave it! Keep your guns!"],
- "voice_company2_save_2": ["Leave it. Preserve your arms.", "Leave it. Preserve your arms."],
- "voice_company2_save_3": ["Withdraw. Keep your weapons.", "Withdraw. Keep your weapons."],
- "voice_company2_save_4": ["It is lost. Fall back.", "It is lost. Fall back."],
- "voice_company2_set_1": ["Wire is set. Hold it.", "Wire is set. Hold it."],
- "voice_company2_set_2": ["The wire is laid. Hold your posts.", "The wire is laid. Hold your posts."],
- "voice_company2_set_3": ["It is set. Nobody moves.", "It is set. Nobody moves."],
- "voice_company2_set_4": ["Wire in place. Guard it.", "Wire in place. Guard it."],
- "voice_company2_together_1": ["All of us, together. Now.", "All of us, together, now!"],
- "voice_company2_together_2": ["All together. Advance.", "ALL TOGETHER, ADVANCE!"],
- "voice_company2_together_3": ["On my word, together.", "On my word, together."],
- "voice_company2_together_4": ["Move as one. Now.", "Move as one now!"],
- "voice_company3_cutter_1": ["They are on the wire!", "They are on the wire."],
- "voice_company3_cutter_2": ["They are cutting our wire!", "They are cutting our wire!"],
- "voice_company3_cutter_3": ["Get them off that wire!", "Get them off that wire."],
- "voice_company3_cutter_4": ["Intruders on the wire!", "Intruders on the wire."],
- "voice_company3_cutting_1": ["Cutting it. Cover me.", "Cutting it. Cover me."],
- "voice_company3_cutting_2": ["I will cut it. Cover me.", "I will cut it. Cover me."],
- "voice_company3_cutting_3": ["Cutting now. Keep them back.", "Cutting now. Keep them back."],
- "voice_company3_cutting_4": ["Stand over me while I cut.", "Stand over me while I cut."],
- "voice_company3_down_1": ["Man down.", "Man down."],
- "voice_company3_down_2": ["We have a man down.", "We have a man down."],
- "voice_company3_down_3": ["One of ours is hit.", "One of ours is hit."],
- "voice_company3_down_4": ["Watchman down!", "Watchmen down."],
- "voice_company3_got_1": ["Got one.", "Got one."],
- "voice_company3_got_2": ["I have got him.", "I have got him."],
- "voice_company3_got_3": ["That one is finished.", "That one is finished."],
- "voice_company3_got_4": ["One of them down.", "One of them down."],
- "voice_company3_planting_1": ["Setting the wire.", "Setting the wire"],
- "voice_company3_planting_2": ["Laying the wire now.", "Laying the wire now."],
- "voice_company3_planting_3": ["I am setting it. Stand by.", "I am setting it. Stand by."],
- "voice_company3_planting_4": ["The wire is going in.", "The wire is going in."],
- "voice_company3_reload_1": ["Reloading, cover me.", "Reloading! Cover me!"],
- "voice_company3_reload_2": ["Loading! Cover me.", "Loading! Cover me!"],
- "voice_company3_reload_3": ["Hold them while I load.", "Hold them while I load."],
- "voice_company3_reload_4": ["I am reloading. Stand fast.", "I am reloading. Stand fast."],
- "voice_company3_save_1": ["Leave it. Keep your guns.", "Leave it, keep your guns."],
- "voice_company3_save_2": ["Leave it. Preserve your arms.", "Leave it. Preserve your arms."],
- "voice_company3_save_3": ["Withdraw. Keep your weapons.", "Withdraw, keep your weapons."],
- "voice_company3_save_4": ["It is lost. Fall back.", "It is lost, fall back."],
- "voice_company3_set_1": ["Wire is set. Hold it.", "Wire is set. Hold it."],
- "voice_company3_set_2": ["The wire is laid. Hold your posts.", "The wire is laid. Hold your posts."],
- "voice_company3_set_3": ["It is set. Nobody moves.", "It is set. Nobody moves."],
- "voice_company3_set_4": ["Wire in place. Guard it.", "Wire in place, guard it."],
- "voice_company3_together_1": ["All of us, together. Now.", "All of us, together, now."],
- "voice_company3_together_2": ["All together. Advance.", "All together, advance!"],
- "voice_company3_together_3": ["On my word, together.", "On my word, together."],
- "voice_company3_together_4": ["Move as one. Now.", "Move as one, now."],
- "voice_striker1_cutter_1": ["They are on the wire!", "They are on the wire."],
- "voice_striker1_cutter_2": ["They're at the wire!", "They're at the wire."],
- "voice_striker1_cutter_3": ["There's one on the wire!", "There's one on the wire."],
- "voice_striker1_cutter_4": ["The wire! Get to the wire!", "The wire! Get to the wire!"],
- "voice_striker1_cutting_1": ["Cutting it. Cover me.", "Cutting it! Cover me!"],
- "voice_striker1_cutting_2": ["I'm on it, cover us.", "I'm on it! Cover us!"],
- "voice_striker1_cutting_3": ["Cutting now. Watch my back.", "Cutting now. Watch my back."],
- "voice_striker1_cutting_4": ["Keep them off, I'm cutting.", "Keep them off, I'm cutting."],
- "voice_striker1_down_1": ["Man down.", "Man down."],
- "voice_striker1_down_2": ["He's down! He's down!", "He's down! He's down!"],
- "voice_striker1_down_3": ["We've lost one.", "We've lost one!"],
- "voice_striker1_down_4": ["Our lad's hit.", "Our lads hit."],
- "voice_striker1_got_1": ["Got one.", "Got one."],
- "voice_striker1_got_2": ["Got him.", "Got him!"],
- "voice_striker1_got_3": ["That's one of them.", "That's one of them."],
- "voice_striker1_got_4": ["One less to fret about.", "One less to fret about."],
- "voice_striker1_planting_1": ["Setting the wire.", "Setting the wire."],
- "voice_striker1_planting_2": ["Wire's going in.", "Wires going in."],
- "voice_striker1_planting_3": ["Laying it now.", "Laying it now!"],
- "voice_striker1_planting_4": ["Give us a tick, I'm wiring.", "Give us a tick, I'm wiring."],
- "voice_striker1_reload_1": ["Reloading, cover me.", "Reloading! Cover me!"],
- "voice_striker1_reload_2": ["I'm out, cover us!", "I'm out! Cover us!"],
- "voice_striker1_reload_3": ["Hang on, I'm loading.", "Hang on, I'm loading."],
- "voice_striker1_reload_4": ["Watch me, I'm reloading.", "Watch me, I'm reloading!"],
- "voice_striker1_save_1": ["Leave it. Keep your guns.", "Leave it! Keep your guns!"],
- "voice_striker1_save_2": ["Let it go. Hang on to your gun.", "Let it go! Hang on to your gun!"],
- "voice_striker1_save_3": ["Not this one. Stay alive.", "Not this one. Stay alive."],
- "voice_striker1_save_4": ["Drop back. Save your kit.", "Drop back. Save your kit."],
- "voice_striker1_set_1": ["Wire is set. Hold it.", "Wire is set! Hold it!"],
- "voice_striker1_set_2": ["It's set! Hold them off.", "It's set! Hold them off!"],
- "voice_striker1_set_3": ["Wire's in. Stop here and hold it.", "Wires in! Stop here and hold it!"],
- "voice_striker1_set_4": ["Done. Don't let them near it.", "Done! Don't let them near it!"],
- "voice_striker1_together_1": ["All of us, together. Now.", "All of us, together, now."],
- "voice_striker1_together_2": ["Everybody in, now!", "Everybody in now"],
- "voice_striker1_together_3": ["Go together! Go!", "Go together! Go!"],
- "voice_striker1_together_4": ["Now, all of us!", "Now all of us!"],
- "voice_striker2_cutter_1": ["They are on the wire!", "They are on the wire."],
- "voice_striker2_cutter_2": ["They're at the wire!", "They're at the wire!"],
- "voice_striker2_cutter_3": ["There's one on the wire!", "There's one on the wire."],
- "voice_striker2_cutter_4": ["The wire! Get to the wire!", "The wire! Get to the wire!"],
- "voice_striker2_cutting_1": ["Cutting it. Cover me.", "Cutting it! Cover me!"],
- "voice_striker2_cutting_2": ["I'm on it, cover us.", "I'm on it! Cover us!"],
- "voice_striker2_cutting_3": ["Cutting now. Watch my back.", "Cutting now! Watch my back!"],
- "voice_striker2_cutting_4": ["Keep them off, I'm cutting.", "Keep them off. I'm cutting."],
- "voice_striker2_down_1": ["Man down.", "Man down!"],
- "voice_striker2_down_2": ["He's down! He's down!", "He's down! He's down!"],
- "voice_striker2_down_3": ["We've lost one.", "We've lost one."],
- "voice_striker2_down_4": ["Our lad's hit.", "Our lads hit!"],
- "voice_striker2_got_1": ["Got one.", "Got one."],
- "voice_striker2_got_2": ["Got him.", "Got him!"],
- "voice_striker2_got_3": ["That's one of them.", "That's one of them."],
- "voice_striker2_got_4": ["One less to fret about.", "One less to fret about."],
- "voice_striker2_planting_1": ["Setting the wire.", "Setting the wire!"],
- "voice_striker2_planting_2": ["Wire's going in.", "WIRE'S GOING IN!"],
- "voice_striker2_planting_3": ["Laying it now.", "Laying it now."],
- "voice_striker2_planting_4": ["Give us a tick, I'm wiring.", "Give us a tick. I'm wiring."],
- "voice_striker2_reload_1": ["Reloading, cover me.", "Reloading! Cover me!"],
- "voice_striker2_reload_2": ["I'm out, cover us!", "I'm out. Cover us."],
- "voice_striker2_reload_3": ["Hang on, I'm loading.", "Hang on, I'm loading!"],
- "voice_striker2_reload_4": ["Watch me, I'm reloading.", "Watch me! I'm reloading!"],
- "voice_striker2_save_1": ["Leave it. Keep your guns.", "Leave it! Keep your guns!"],
- "voice_striker2_save_2": ["Let it go. Hang on to your gun.", "Let it go. Hang on to your gun."],
- "voice_striker2_save_3": ["Not this one. Stay alive.", "Not this one. Stay alive."],
- "voice_striker2_save_4": ["Drop back. Save your kit.", "Drop back. Save your kit."],
- "voice_striker2_set_1": ["Wire is set. Hold it.", "Wire is set. Hold it."],
- "voice_striker2_set_2": ["It's set! Hold them off.", "It's set. Hold them off."],
- "voice_striker2_set_3": ["Wire's in. Stop here and hold it.", "Wire is in. Stop here and hold it."],
- "voice_striker2_set_4": ["Done. Don't let them near it.", "Done. Don't let them near it."],
- "voice_striker2_together_1": ["All of us, together. Now.", "All of us, together, now."],
- "voice_striker2_together_2": ["Everybody in, now!", "Everybody in now"],
- "voice_striker2_together_3": ["Go together! Go!", "Go together! Go!"],
- "voice_striker2_together_4": ["Now, all of us!", "Now all of us."],
- "voice_striker3_cutter_1": ["They are on the wire!", "They are on the wire."],
- "voice_striker3_cutter_2": ["They're at the wire!", "They're at the wire!"],
- "voice_striker3_cutter_3": ["There's one on the wire!", "There's one on the wire!"],
- "voice_striker3_cutter_4": ["The wire! Get to the wire!", "The wire! Get to the wire!"],
- "voice_striker3_cutting_1": ["Cutting it. Cover me.", "Cutting it. Cover me."],
- "voice_striker3_cutting_2": ["I'm on it, cover us.", "I'm on it. Cover us."],
- "voice_striker3_cutting_3": ["Cutting now. Watch my back.", "Cutting now. Watch my back."],
- "voice_striker3_cutting_4": ["Keep them off, I'm cutting.", "Keep them off, I'm cutting."],
- "voice_striker3_down_1": ["Man down.", "Man down."],
- "voice_striker3_down_2": ["He's down! He's down!", "He's down! He's down!"],
- "voice_striker3_down_3": ["We've lost one.", "We've lost one."],
- "voice_striker3_down_4": ["Our lad's hit.", "Our lads hit."],
- "voice_striker3_got_1": ["Got one.", "Got one."],
- "voice_striker3_got_2": ["Got him.", "Got him!"],
- "voice_striker3_got_3": ["That's one of them.", "That's one of them."],
- "voice_striker3_got_4": ["One less to fret about.", "One less to fret about."],
- "voice_striker3_planting_1": ["Setting the wire.", "Setting the wire."],
- "voice_striker3_planting_2": ["Wire's going in.", "Wires going in."],
- "voice_striker3_planting_3": ["Laying it now.", "Laying it now."],
- "voice_striker3_planting_4": ["Give us a tick, I'm wiring.", "Give us a tick, I'm wiring."],
- "voice_striker3_reload_1": ["Reloading, cover me.", "Reloading! Cover me!"],
- "voice_striker3_reload_2": ["I'm out, cover us!", "I'm out. Cover us."],
- "voice_striker3_reload_3": ["Hang on, I'm loading.", "Hang on, I'm loading."],
- "voice_striker3_reload_4": ["Watch me, I'm reloading.", "Watch me, I'm reloading."],
- "voice_striker3_save_1": ["Leave it. Keep your guns.", "Leave it! Keep your guns!"],
- "voice_striker3_save_2": ["Let it go. Hang on to your gun.", "Let it go. Hang on to your gun."],
- "voice_striker3_save_3": ["Not this one. Stay alive.", "Not this one. Stay alive."],
- "voice_striker3_save_4": ["Drop back. Save your kit.", "Drop back. Save your kit."],
- "voice_striker3_set_1": ["Wire is set. Hold it.", "Wire is set. Hold it."],
- "voice_striker3_set_2": ["It's set! Hold them off.", "It's set. Hold them off."],
- "voice_striker3_set_3": ["Wire's in. Stop here and hold it.", "Wires in. Stop here and hold it."],
- "voice_striker3_set_4": ["Done. Don't let them near it.", "Done! Don't let them near it!"],
- "voice_striker3_together_1": ["All of us, together. Now.", "All of us, together, now."],
- "voice_striker3_together_2": ["Everybody in, now!", "Everybody in now."],
- "voice_striker3_together_3": ["Go together! Go!", "Go together! Go!"],
- "voice_striker3_together_4": ["Now, all of us!", "Now, all of us."],
- "voice_striker4_cutter_1": ["They are on the wire!", "They are on the wire."],
- "voice_striker4_cutter_2": ["They're at the wire!", "They're at the wire."],
- "voice_striker4_cutter_3": ["There's one on the wire!", "There's one on the wire."],
- "voice_striker4_cutter_4": ["The wire! Get to the wire!", "The wire, get to the wire."],
- "voice_striker4_cutting_1": ["Cutting it. Cover me.", "Cutting it. Cover me."],
- "voice_striker4_cutting_2": ["I'm on it, cover us.", "I'm on it. Cover us."],
- "voice_striker4_cutting_3": ["Cutting now. Watch my back.", "Cutting now. Watch my back."],
- "voice_striker4_cutting_4": ["Keep them off, I'm cutting.", "Keep them off, I'm cutting."],
- "voice_striker4_down_1": ["Man down.", "Man down."],
- "voice_striker4_down_2": ["He's down! He's down!", "He's down! He's down!"],
- "voice_striker4_down_3": ["We've lost one.", "We've lost one."],
- "voice_striker4_down_4": ["Our lad's hit.", "Our lads hit."],
- "voice_striker4_got_1": ["Got one.", "Got one."],
- "voice_striker4_got_2": ["Got him.", "Got him."],
- "voice_striker4_got_3": ["That's one of them.", "That's one of them."],
- "voice_striker4_got_4": ["One less to fret about.", "one less to fret about."],
- "voice_striker4_planting_1": ["Setting the wire.", "Setting the wire"],
- "voice_striker4_planting_2": ["Wire's going in.", "Wire is going in."],
- "voice_striker4_planting_3": ["Laying it now.", "Laying it now."],
- "voice_striker4_planting_4": ["Give us a tick, I'm wiring.", "Give us a tick. I'm wiring."],
- "voice_striker4_reload_1": ["Reloading, cover me.", "Reloading. Cover me."],
- "voice_striker4_reload_2": ["I'm out, cover us!", "I'm out. Cover us."],
- "voice_striker4_reload_3": ["Hang on, I'm loading.", "Hang on, I'm loading."],
- "voice_striker4_reload_4": ["Watch me, I'm reloading.", "Watch me. I'm reloading."],
- "voice_striker4_save_1": ["Leave it. Keep your guns.", "Leave it. Keep your guns."],
- "voice_striker4_save_2": ["Let it go. Hang on to your gun.", "Let it go. Hang on to your gun."],
- "voice_striker4_save_3": ["Not this one. Stay alive.", "Not this one. Stay alive."],
- "voice_striker4_save_4": ["Drop back. Save your kit.", "Drop back, save your kit."],
- "voice_striker4_set_1": ["Wire is set. Hold it.", "Wire is set. Hold it."],
- "voice_striker4_set_2": ["It's set! Hold them off.", "It's set. Hold them off."],
- "voice_striker4_set_3": ["Wire's in. Stop here and hold it.", "wires in stop here and hold it"],
- "voice_striker4_set_4": ["Done. Don't let them near it.", "Done. Don't let them near it."],
- "voice_striker4_together_1": ["All of us, together. Now.", "All of us together now."],
- "voice_striker4_together_2": ["Everybody in, now!", "Everybody in now."],
- "voice_striker4_together_3": ["Go together! Go!", "Go together. Go."],
- "voice_striker4_together_4": ["Now, all of us!", "Now all of us."]
+ "broadcast_1": [
+  "THIS IS BLACKWATER, AND WE HAVE HELD ONE NIGHT OUT OF SIX.",
+  "This is Blackwater, and we have held one night out of six."
+ ],
+ "broadcast_10": [
+  "TWO SOLDIERS WENT HOME FROM THE MOUNTAIN ALIVE, BECAUSE WE LET THEM GO.",
+  "Two soldiers went home from the mountain alive because we let them go."
+ ],
+ "broadcast_11": [
+  "THREE SOLDIERS WENT HOME FROM THE MOUNTAIN ALIVE, BECAUSE WE LET THEM GO.",
+  "Three soldiers went home from the mountain alive because we let them go."
+ ],
+ "broadcast_12": [
+  "FOUR SOLDIERS WENT HOME FROM THE MOUNTAIN ALIVE, BECAUSE WE LET THEM GO.",
+  "Four soldiers went home from the mountain alive because we let them go."
+ ],
+ "broadcast_13": [
+  "FIVE SOLDIERS WENT HOME FROM THE MOUNTAIN ALIVE, BECAUSE WE LET THEM GO.",
+  "Five soldiers went home from the mountain alive because we let them go."
+ ],
+ "broadcast_14": [
+  "THIS IS BLACKWATER, AND WE HAVE HELD TWO NIGHTS OUT OF SIX.",
+  "This is Blackwater, and we have held two nights out of six."
+ ],
+ "broadcast_15": [
+  "THIS IS BLACKWATER, AND WE HAVE HELD THREE NIGHTS OUT OF SIX.",
+  "This is Blackwater, and we have held three nights out of six."
+ ],
+ "broadcast_16": [
+  "THIS IS BLACKWATER, AND WE HAVE HELD FOUR NIGHTS OUT OF SIX.",
+  "This is Blackwater, and we have held four nights out of six."
+ ],
+ "broadcast_17": [
+  "THIS IS BLACKWATER, AND WE HAVE HELD FIVE NIGHTS OUT OF SIX.",
+  "This is Blackwater, and we have held five nights out of six."
+ ],
+ "broadcast_18": [
+  "THIS IS BLACKWATER, AND WE HAVE HELD EVERY NIGHT THIS WEEK.",
+  "This is Blackwater, and we have held every night this week."
+ ],
+ "broadcast_19": [
+  "COME AND SEE: THE STANDPIPE IS RUNNING AND THE STREET IS UNDER WATER.",
+  "Come and see, the standpipe is running and the street is underwater."
+ ],
+ "broadcast_20": [
+  "COME AND SEE: THE CHANDLERY IS BURNED THROUGH.",
+  "Come and see. The chandlery is burned through."
+ ],
+ "broadcast_21": [
+  "COME AND SEE: THE CRANE LOAD LIES ACROSS DOCK LANE.",
+  "Come and see, the crane load lies across Dock Lane"
+ ],
+ "broadcast_22": [
+  "COME AND SEE: THE AVENUE IS DARK.",
+  "Come and see. The avenue is dark."
+ ],
+ "broadcast_23": [
+  "COME AND SEE: THE GALLERY SHUTTER IS DOWN.",
+  "Come and see, the gallery shutter is down."
+ ],
+ "broadcast_24": [
+  "COME AND SEE: THE WATER COLUMN HAS BURST AND THE YARD IS ICE.",
+  "Come and see, the water column has burst and the yard is ice."
+ ],
+ "broadcast_25": [
+  "COME AND SEE: THE SNOW LEDGE LIES ACROSS CLIFF WALK.",
+  "Come and see. The snow ledge lies across Cliff Walk."
+ ],
+ "broadcast_26": [
+  "COME AND SEE: THE CARGO NET IS DOWN ACROSS THE PORTICO.",
+  "Come and see, the cargo net is down across the portico"
+ ],
+ "broadcast_27": [
+  "COME AND SEE: THE SLUICE IS OPEN AND THE YARD IS UNDER WATER.",
+  "Come and see. The sluice is open and the yard is underwater."
+ ],
+ "broadcast_28": [
+  "COME AND SEE: THE BONDED STORE IS BURNED THROUGH.",
+  "Come and see. The bonded store is burned through."
+ ],
+ "broadcast_3": [
+  "COME AND SEE WHAT WE ARE ASKING FOR.",
+  "Come and see what we are asking for."
+ ],
+ "broadcast_4": [
+  "COME AND SEE: TRAM 17 STANDS EAST.",
+  "Come and see, Tram 17 stands east."
+ ],
+ "broadcast_5": [
+  "THIS IS BLACKWATER, AND WE HAVE LOST EVERY NIGHT AND WE ARE STILL HERE.",
+  "This is Blackwater, and we have lost every night and we are still here."
+ ],
+ "broadcast_6": [
+  "DAVY RUE WENT OUT WITH US AND HE HAS COME HOME EVERY NIGHT.",
+  "Davy Roo went out with us and he has come home every night."
+ ],
+ "broadcast_7": [
+  "THREE HUNDRED AND TWELVE FAMILIES HAVE EATEN THIS WEEK ON THEIR OWN MONEY.",
+  "312 families have eaten this week on their own money."
+ ],
+ "broadcast_8": [
+  "OUR MOTHERS HAVE WAITED UP FOR US EVERY NIGHT THIS WEEK.",
+  "Our mothers have waited up for us every night this week."
+ ],
+ "broadcast_9": [
+  "ONE SOLDIER WENT HOME FROM THE MOUNTAIN ALIVE, BECAUSE WE LET HIM GO.",
+  "One soldier went home from the mountain alive, because we let him go."
+ ],
+ "letter_final_lost_1": [
+  "THE MEN WENT BACK THIS MORNING AT THE OLD RATE",
+  "The men went back this morning at the old rate."
+ ],
+ "letter_final_lost_2": [
+  "WE TOOK THE BANNERS DOWN WITHOUT SPEAKING",
+  "We took the banners down without speaking."
+ ],
+ "letter_final_lost_3": [
+  "YOUR MOTHER KEPT YOUR SUPPER WARM. COME HOME",
+  "Your mother kept your supper warm. Come home."
+ ],
+ "letter_final_settled_1": [
+  "THEY OFFERED HALF THE RISE AND THE EIGHT HOURS. WE TOOK IT",
+  "They offered half the rise and the eight hours we took it."
+ ],
+ "letter_final_settled_2": [
+  "SOME OF OUR MEN WILL NOT BE TAKEN BACK",
+  "Some of our men will not be taken back."
+ ],
+ "letter_final_settled_3": [
+  "I HAVE THEIR NAMES AND I WILL GO ON ASKING",
+  "I have their names and I will go on asking."
+ ],
+ "letter_final_won_1": [
+  "THE STRIKE IS OVER. THE CITY WILL BE MENDED BY SPRING",
+  "The strike is over. The city will be mended by spring."
+ ],
+ "letter_final_won_2": [
+  "SOME OF IT YOU WILL STILL SEE",
+  "Some of it you will still see."
+ ],
+ "letter_final_won_3": [
+  "YOU NEED NOT LOOK AWAY",
+  "You need not look away."
+ ],
+ "letter_friday_before_1": [
+  "THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES",
+  "The strike fund they seized is in the bonded stores."
+ ],
+ "letter_friday_before_2": [
+  "OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE",
+  "Our dockers have hoisted their boat over the town. It is still up there."
+ ],
+ "letter_friday_before_3": [
+  "HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT",
+  "Here is a little for Kit. Nobody is paid again tonight."
+ ],
+ "letter_friday_before_4": [
+  "ALL OF IT WAS COLLECTED IN PENNIES",
+  "All of it was collected in pennies."
+ ],
+ "letter_friday_before_5": [
+  "SHOOT THE TAG ON THE STORE DOOR TO BURN IT OPEN. THEN EVERY MAN CAN BUY AGAIN",
+  "Shoot the tag on the store door to burn it open, then every man can buy again."
+ ],
+ "letter_friday_lost_1": [
+  "THE FUND STAYS BEHIND THEIR IRON DOOR",
+  "The fund stays behind their iron door."
+ ],
+ "letter_friday_lost_11": [
+  "THE BOND DOOR IS BURNED OPEN AND THE FUND IS STILL THEIRS",
+  "The bond door is burned open, and the fund is still theirs."
+ ],
+ "letter_friday_lost_2": [
+  "THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT",
+  "The hall kitchen will make soup without meat."
+ ],
+ "letter_friday_lost_3": [
+  "IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU",
+  "If anyone asks, it is not because of you."
+ ],
+ "letter_friday_won_1": [
+  "THREE HUNDRED AND TWELVE FAMILIES EAT THIS WEEK",
+  "312 families eat this week."
+ ],
+ "letter_friday_won_11": [
+  "DAVY CAME IN SOAKED AND SAYS HE HAS BEEN WORSE",
+  "Davy came in soaked and says, he has been worse."
+ ],
+ "letter_friday_won_12": [
+  "NAN CAME IN WITHOUT A SCRATCH AND ASKED FOR TEA",
+  "Nan came in without a scratch and asked for tea."
+ ],
+ "letter_friday_won_13": [
+  "THE WIRE HELD. THE FUND IS OUT OF THE BOND",
+  "The wire held the fund is out of the bond."
+ ],
+ "letter_friday_won_14": [
+  "WE BURNED THE BOND OPEN AND CARRIED THE FUND OUT",
+  "We burned the bond open and carried the fund out."
+ ],
+ "letter_friday_won_15": [
+  "WE CLEARED THE QUAY. THE FUND IS OUT OF THE BOND",
+  "We cleared the quay. The fund is out of the bond."
+ ],
+ "letter_friday_won_2": [
+  "MRS QUILL HAS HER RING BACK ON",
+  "Mrs. Quill has her ring back on."
+ ],
+ "letter_friday_won_3": [
+  "SHE PAWNED IT LAST SUNDAY",
+  "She pawned it last Sunday."
+ ],
+ "letter_monday_before_1": [
+  "THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD",
+  "The last tram runs at nine with company men aboard."
+ ],
+ "letter_monday_before_2": [
+  "THEY HAVE PUT A LAMP UNDER THE CLOCK AND ARE LOOKING FOR YOU",
+  "They have put a lamp under the clock and are looking for you."
+ ],
+ "letter_monday_before_3": [
+  "WE HAVE OUR PISTOLS AND TWO SORTS OF GUN FROM THE DOCKS",
+  "We have our pistols and two sorts of gun from the docks."
+ ],
+ "letter_monday_before_4": [
+  "YOU CARRY THE WIRE. GET IT UP AT A OR B, THEN COME HOME",
+  "You carry the wire, get it up at A or B, then come home."
+ ],
+ "letter_monday_lost_1": [
+  "THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON",
+  "The tram went through with all its lights on."
+ ],
+ "letter_monday_lost_11": [
+  "THEY CLEARED THE AVENUE BEFORE THE TRAM WAS DUE",
+  "They cleared the avenue before the tram was due."
+ ],
+ "letter_monday_lost_2": [
+  "NOBODY IS BLAMING YOU",
+  "Nobody is blaming you."
+ ],
+ "letter_monday_lost_3": [
+  "WE GO AGAIN BEFORE THEY SWEEP THE GLASS",
+  "We go again before they sweep the glass."
+ ],
+ "letter_monday_won_1": [
+  "THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS",
+  "The wire held, they heard us as far as the gas works."
+ ],
+ "letter_monday_won_11": [
+  "THE SET NEVER SENT. WE TOOK THE STREET INSTEAD",
+  "The set never sent. We took the street instead."
+ ],
+ "letter_monday_won_12": [
+  "TRAM 17 IS STILL AT THE EAST END. NOBODY WILL DRIVE IT BACK",
+  "Tram 17 is still at the east end. Nobody will drive it back."
+ ],
+ "letter_monday_won_2": [
+  "YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN",
+  "Your mother asked at the hall if you had eaten."
+ ],
+ "letter_monday_won_3": [
+  "I TOLD HER YES",
+  "I told her, yes."
+ ],
+ "letter_saturday_before_1": [
+  "SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE",
+  "Soldiers are coming down by the mountain line."
+ ],
+ "letter_saturday_before_2": [
+  "THEIR TRAIN IS STOPPED ON THE VIADUCT WITH EVERY WINDOW LIT",
+  "Their train is stopped on the viaduct with every window lit."
+ ],
+ "letter_saturday_before_3": [
+  "RIFLES AND PISTOLS ONLY, AND NOT MANY CARTRIDGES",
+  "Rifles and pistols only and not many cartridges."
+ ],
+ "letter_saturday_before_4": [
+  "THEY ARE SOMEBODY'S SONS. SO ARE YOU",
+  "They are somebody's sons. So are you."
+ ],
+ "letter_saturday_before_5": [
+  "IF ONE OF THEM ASKS TO GO, YOU WILL HAVE TO DECIDE",
+  "If one of them asks to go, you will have to decide."
+ ],
+ "letter_saturday_lost_1": [
+  "THE TRAIN IS DOWN IN THE VALLEY",
+  "The train is down in the valley"
+ ],
+ "letter_saturday_lost_2": [
+  "THE SIGNAL BOX LAMP IS STILL BURNING",
+  "The signal box lamp is still burning."
+ ],
+ "letter_saturday_lost_3": [
+  "SOMEONE MUST GO UP AND PUT IT OUT",
+  "Someone must go up and put it out."
+ ],
+ "letter_saturday_won_1": [
+  "THE TRAIN STOOD ON THE VIADUCT TILL MORNING",
+  "The train stood on the viaduct till morning."
+ ],
+ "letter_saturday_won_11": [
+  "DAVY CAME IN WITH A CUT HE WILL NOT DISCUSS",
+  "Davy came in with a cut, he will not discuss."
+ ],
+ "letter_saturday_won_12": [
+  "ONE ASKED TO GO AND WAS SHOT. SOMEONE MUST WRITE TO HIS MOTHER",
+  "One asked to go and was shot. Someone must write to his mother."
+ ],
+ "letter_saturday_won_13": [
+  "ONE SOLDIER WENT HOME TO HIS MOTHER",
+  "One soldier went home to his mother."
+ ],
+ "letter_saturday_won_14": [
+  "THE SOLDIERS GOT NO FARTHER THAN THE STATION",
+  "The soldiers got no farther than the station."
+ ],
+ "letter_saturday_won_15": [
+  "THEY WIRED THE STATION AND WE PULLED IT OUT",
+  "They wired the station and we pulled it out."
+ ],
+ "letter_saturday_won_16": [
+  "THREE ASKED TO GO AND WERE SHOT. SOMEONE MUST WRITE TO THEIR MOTHERS",
+  "Three asked to go and were shot. Someone must write to their mothers."
+ ],
+ "letter_saturday_won_17": [
+  "THREE SOLDIERS WENT HOME TO THEIR MOTHERS",
+  "Three soldiers went home to their mothers."
+ ],
+ "letter_saturday_won_18": [
+  "TWO ASKED TO GO AND WERE SHOT. SOMEONE MUST WRITE TO THEIR MOTHERS",
+  "Two asked to go and were shot. Someone must write to their mothers."
+ ],
+ "letter_saturday_won_19": [
+  "TWO SOLDIERS WENT HOME TO THEIR MOTHERS",
+  "Two soldiers went home to their mothers."
+ ],
+ "letter_saturday_won_2": [
+  "THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN",
+  "The soldiers shared their tea with the signalmen."
+ ],
+ "letter_saturday_won_3": [
+  "I HAD NOT PLANNED FOR THAT",
+  "I had not planned for that."
+ ],
+ "letter_sunday_before_1": [
+  "THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT",
+  "The wireless station can carry one voice tonight."
+ ],
+ "letter_sunday_before_2": [
+  "THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT",
+  "The clock face is down. It hangs on its chains and is still lit."
+ ],
+ "letter_sunday_before_3": [
+  "BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT",
+  "Blackwater has not been mended since you saw it."
+ ],
+ "letter_sunday_before_4": [
+  "GET US ON THE AIR",
+  "Get us on the air."
+ ],
+ "letter_sunday_lost_1": [
+  "THE AIR WENT DEAD AT THE THIRD SENTENCE",
+  "The air went dead at the third sentence."
+ ],
+ "letter_sunday_lost_11": [
+  "IT WENT OUT ONCE. THEY HAD THE STATION BACK BEFORE MIDNIGHT",
+  "It went out once they had the station back before midnight."
+ ],
+ "letter_sunday_lost_12": [
+  "THE AIR WENT DEAD AT THE FIRST SENTENCE",
+  "The air went dead at the first sentence."
+ ],
+ "letter_sunday_lost_13": [
+  "THE AIR WENT DEAD AT THE SECOND SENTENCE",
+  "The air went dead at the second sentence."
+ ],
+ "letter_sunday_lost_14": [
+  "THE SET NEVER WARMED",
+  "The set never warmed."
+ ],
+ "letter_sunday_lost_2": [
+  "PEOPLE HAVE LEFT THEIR SETS ON",
+  "People have left their sets on."
+ ],
+ "letter_sunday_lost_3": [
+  "THEY ARE STILL LISTENING. GO AGAIN",
+  "They are still listening. Go again."
+ ],
+ "letter_sunday_won_1": [
+  "THIS IS BLACKWATER",
+  "This is Blackwater."
+ ],
+ "letter_sunday_won_11": [
+  "PEOPLE WILL HAVE TO HEAR IT FROM US ON THEIR DOORSTEPS",
+  "People will have to hear it from us on their doorsteps."
+ ],
+ "letter_sunday_won_12": [
+  "THE STATION IS OURS. THE SET STAYED COLD",
+  "The station is ours. The set stayed cold."
+ ],
+ "letter_sunday_won_2": [
+  "THEY HEARD IT IN EVERY KITCHEN",
+  "They heard it in every kitchen."
+ ],
+ "letter_sunday_won_3": [
+  "COME HOME. THE KETTLE IS ON",
+  "Come home, the kettle is on."
+ ],
+ "letter_thursday_before_1": [
+  "A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN ABOARD",
+  "A boat reaches the Cape before light with hired men aboard."
+ ],
+ "letter_thursday_before_2": [
+  "IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES",
+  "It comes in with every porthole lit under a string of red flares."
+ ],
+ "letter_thursday_before_3": [
+  "THE TIDE GIVES THEM ONLY A MINUTE AT A TIME",
+  "The tide gives them only a minute at a time."
+ ],
+ "letter_thursday_before_4": [
+  "WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE",
+  "When their horn sounds, they will all come at once."
+ ],
+ "letter_thursday_before_5": [
+  "HOLD THE JETTY. DO NOT BE BRAVE TWICE",
+  "Hold the jetty. Do not be brave twice."
+ ],
+ "letter_thursday_lost_1": [
+  "THEY ARE ASHORE",
+  "they are ashore."
+ ],
+ "letter_thursday_lost_2": [
+  "SOME OF THEM WERE AT SCHOOL WITH OUR BOYS",
+  "Some of them were at school with our boys."
+ ],
+ "letter_thursday_lost_3": [
+  "THEY LOOKED AT THE GROUND AS THEY PASSED",
+  "They looked at the ground as they passed."
+ ],
+ "letter_thursday_won_1": [
+  "THE BOAT TURNED ROUND IN THE FOG",
+  "The boat turned round in the fog."
+ ],
+ "letter_thursday_won_11": [
+  "DAVY CAME IN WHOLE AND ATE TWO SUPPERS",
+  "Davy came in whole and ate two suppers."
+ ],
+ "letter_thursday_won_12": [
+  "DAVY HAS A BANDAGED HAND AND BLAMES A DOOR",
+  "Davy has a bandaged hand and blames a door."
+ ],
+ "letter_thursday_won_13": [
+  "DAVY IS WITH THE DOCTOR. HE WANTS TO KNOW IF YOU GOT HOME",
+  "Davy is with the doctor. He wants to know if you got home."
+ ],
+ "letter_thursday_won_14": [
+  "NAN CAME IN WHOLE AND ATE TWO SUPPERS",
+  "Nan came in whole and ate two suppers."
+ ],
+ "letter_thursday_won_15": [
+  "NAN IS WITH THE DOCTOR. SHE WANTS TO KNOW IF YOU GOT HOME",
+  "Nan is with the doctor. She wants to know if you got home."
+ ],
+ "letter_thursday_won_16": [
+  "THE JETTY IS STILL OURS",
+  "The jetty is still ours."
+ ],
+ "letter_thursday_won_17": [
+  "THEY GOT THEIR WIRE UP ON THE JETTY AND WE PULLED IT DOWN",
+  "They got their wire up on the jetty and we pulled it down."
+ ],
+ "letter_thursday_won_2": [
+  "ONE MAN AT THE RAIL TOOK OFF HIS CAP",
+  "One man at the rail took off his cap."
+ ],
+ "letter_thursday_won_3": [
+  "I DO NOT KNOW WHAT HE MEANT BY IT",
+  "I do not know what he meant by it."
+ ],
+ "letter_tuesday_before_1": [
+  "THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET",
+  "They have opened the standpipe to wash us off the street."
+ ],
+ "letter_tuesday_before_12": [
+  "DAVY RUE WALKS WITH YOU FROM TONIGHT. LOOK OUT FOR HIM",
+  "Davy Roo walks with you from tonight. Look out for him."
+ ],
+ "letter_tuesday_before_2": [
+  "NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE",
+  "Number 9 ran off the line and came out through the station wall. It is still there."
+ ],
+ "letter_tuesday_before_3": [
+  "THE WATER IS ANKLE DEEP AND IT CARRIES SOUND",
+  "The water is ankle deep and it carries sound."
+ ],
+ "letter_tuesday_before_4": [
+  "WALK SOFT. HOLD THE SQUARE AND THE GALLERY",
+  "Walk soft. Hold the square and the gallery."
+ ],
+ "letter_tuesday_lost_1": [
+  "THE SQUARE IS THEIRS AND THE GALLERY WITH IT",
+  "The square is theirs and the gallery with it."
+ ],
+ "letter_tuesday_lost_2": [
+  "DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS",
+  "Davey Rue came in carrying a cap that was not his."
+ ],
+ "letter_tuesday_lost_3": [
+  "TAKE THE STREET BACK",
+  "Take the street back."
+ ],
+ "letter_tuesday_won_1": [
+  "CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING",
+  "Children floated paper boats in it this morning."
+ ],
+ "letter_tuesday_won_11": [
+  "CHILDREN FLOATED PAPER BOATS IN THE STREET THIS MORNING",
+  "Children floated paper boats in the street this morning."
+ ],
+ "letter_tuesday_won_12": [
+  "DAVY CAME IN WITHOUT A SCRATCH AND ASKED FOR TEA",
+  "Davy came in without a scratch and asked for tea."
+ ],
+ "letter_tuesday_won_13": [
+  "DAVY IS AT THE INFIRMARY. HE ASKED AFTER YOU",
+  "Davy is at the infirmary, he asked after you."
+ ],
+ "letter_tuesday_won_14": [
+  "NAN IS AT THE INFIRMARY. SHE ASKED AFTER YOU",
+  "Nan is at the infirmary, she asked after you."
+ ],
+ "letter_tuesday_won_15": [
+  "ONE WAS FOLDED FROM OUR LEAFLET",
+  "One was folded from our leaflet."
+ ],
+ "letter_tuesday_won_16": [
+  "THE SQUARE AND THE GALLERY ARE STILL OURS",
+  "The square and the gallery are still ours."
+ ],
+ "letter_tuesday_won_17": [
+  "THEIR WIRE WENT UP AND WE BROUGHT IT DOWN",
+  "Their wire went up and we brought it down."
+ ],
+ "letter_tuesday_won_2": [
+  "ONE BOAT WAS FOLDED FROM OUR LEAFLET",
+  "One boat was folded from our leaflet."
+ ],
+ "letter_tuesday_won_3": [
+  "IT GOT QUITE FAR",
+  "It got quite far."
+ ],
+ "letter_wednesday_before_1": [
+  "THE CORPORATION PULLED THE AVENUE FUSES",
+  "The corporation pulled the avenue fuses."
+ ],
+ "letter_wednesday_before_2": [
+  "THEY SENT A BALLOON UP WITH ONE RED LAMP. IT SITS ON THE AVENUE ROOFS",
+  "They sent a balloon up with one red lamp. It sits on the avenue roofs."
+ ],
+ "letter_wednesday_before_3": [
+  "THE LAMPLIGHTERS PUT THE FUSES BACK, A FEW SECONDS AT A TIME",
+  "The lamplighters put the fuses back a few seconds at a time."
+ ],
+ "letter_wednesday_before_4": [
+  "OLD ABEL WILL CALL BEFORE THE LAMPS COME UP",
+  "Old Abel will call before the lamps come up."
+ ],
+ "letter_wednesday_before_5": [
+  "CROSS IN THE DARK. STAY OFF THE AVENUE WHILE IT IS LIT",
+  "Cross in the dark, stay off the avenue while it is lit."
+ ],
+ "letter_wednesday_lost_1": [
+  "THE DARK DID NOT TAKE SIDES",
+  "The dark did not take sides."
+ ],
+ "letter_wednesday_lost_2": [
+  "WE ARE COUNTING THE CHALK ON THE AVENUE",
+  "We are counting the chalk on the avenue."
+ ],
+ "letter_wednesday_lost_3": [
+  "GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS",
+  "Go again when you can see your own hands."
+ ],
+ "letter_wednesday_won_1": [
+  "ABEL THE LAMPLIGHTER CAME TO THE HALL",
+  "Abel the lamplighter came to the hall."
+ ],
+ "letter_wednesday_won_11": [
+  "DAVY IS LIMPING AND SAYS HE ALWAYS WALKED LIKE THAT",
+  "Davy is limping and says he always walked like that."
+ ],
+ "letter_wednesday_won_12": [
+  "DAVY IS NOT MARKED, AND HE WILL NOT STOP SAYING SO",
+  "Davy is not marked, and he will not stop saying so."
+ ],
+ "letter_wednesday_won_13": [
+  "DAVY WAS CARRIED TO THE INFIRMARY, STILL ARGUING",
+  "Davy was carried to the infirmary, still arguing."
+ ],
+ "letter_wednesday_won_14": [
+  "NAN IS NOT MARKED, AND SHE WILL NOT STOP SAYING SO",
+  "Nan is not marked, and she will not stop saying so."
+ ],
+ "letter_wednesday_won_15": [
+  "NAN WAS CARRIED TO THE INFIRMARY, STILL ARGUING",
+  "Nan was carried to the infirmary, still arguing."
+ ],
+ "letter_wednesday_won_16": [
+  "THE WIRE SENT FROM AN AVENUE HALF IN THE DARK",
+  "The wire sent from an avenue half in the dark."
+ ],
+ "letter_wednesday_won_17": [
+  "WE TOOK THE AVENUE WITHOUT SENDING A WORD",
+  "We took the avenue without sending a word."
+ ],
+ "letter_wednesday_won_2": [
+  "HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS",
+  "He has lit that avenue for 31 years."
+ ],
+ "letter_wednesday_won_3": [
+  "HE SAID HE DID NOT MIND IT DARK ONCE",
+  "He said he did not mind it dark once."
+ ],
+ "voice_abel_lamp_1": [
+  "Lamps coming up.",
+  "Lamps coming up."
+ ],
+ "voice_company1_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire."
+ ],
+ "voice_company1_cutter_2": [
+  "They are cutting our wire!",
+  "They are cutting our wire."
+ ],
+ "voice_company1_cutter_3": [
+  "Get them off that wire!",
+  "Get them off that wire."
+ ],
+ "voice_company1_cutter_4": [
+  "Intruders on the wire!",
+  "Intruders on the wire!"
+ ],
+ "voice_company1_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it. Cover me."
+ ],
+ "voice_company1_cutting_2": [
+  "I will cut it. Cover me.",
+  "I will cut it, cover me."
+ ],
+ "voice_company1_cutting_3": [
+  "Cutting now. Keep them back.",
+  "Cutting now. Keep them back."
+ ],
+ "voice_company1_cutting_4": [
+  "Stand over me while I cut.",
+  "Stand over me while I cut."
+ ],
+ "voice_company1_down_1": [
+  "Man down.",
+  "Man down."
+ ],
+ "voice_company1_down_2": [
+  "We have a man down.",
+  "We have a man down."
+ ],
+ "voice_company1_down_3": [
+  "One of ours is hit.",
+  "One of ours is hit."
+ ],
+ "voice_company1_down_4": [
+  "Watchman down!",
+  "Watchmen down!"
+ ],
+ "voice_company1_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_company1_got_2": [
+  "I have got him.",
+  "I have got him."
+ ],
+ "voice_company1_got_3": [
+  "That one is finished.",
+  "That one is finished."
+ ],
+ "voice_company1_got_4": [
+  "One of them down.",
+  "One of them down."
+ ],
+ "voice_company1_planting_1": [
+  "Setting the wire.",
+  "Setting the wire."
+ ],
+ "voice_company1_planting_2": [
+  "Laying the wire now.",
+  "Laying the wire now."
+ ],
+ "voice_company1_planting_3": [
+  "I am setting it. Stand by.",
+  "I am setting it. Stand by."
+ ],
+ "voice_company1_planting_4": [
+  "The wire is going in.",
+  "The wire is going in."
+ ],
+ "voice_company1_reload_1": [
+  "Reloading, cover me.",
+  "Reloading, cover me!"
+ ],
+ "voice_company1_reload_2": [
+  "Loading! Cover me.",
+  "Loading. Cover me."
+ ],
+ "voice_company1_reload_3": [
+  "Hold them while I load.",
+  "Hold them while I load."
+ ],
+ "voice_company1_reload_4": [
+  "I am reloading. Stand fast.",
+  "I am reloading. Stand fast."
+ ],
+ "voice_company1_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it. Keep your guns."
+ ],
+ "voice_company1_save_2": [
+  "Leave it. Preserve your arms.",
+  "Leave it. Preserve your arms."
+ ],
+ "voice_company1_save_3": [
+  "Withdraw. Keep your weapons.",
+  "Withdraw, keep your weapons."
+ ],
+ "voice_company1_save_4": [
+  "It is lost. Fall back.",
+  "It is lost. Fall back."
+ ],
+ "voice_company1_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set. Hold it."
+ ],
+ "voice_company1_set_2": [
+  "The wire is laid. Hold your posts.",
+  "The wire is laid. Hold your posts."
+ ],
+ "voice_company1_set_3": [
+  "It is set. Nobody moves.",
+  "It is set. Nobody moves."
+ ],
+ "voice_company1_set_4": [
+  "Wire in place. Guard it.",
+  "Wire in place. Guard it."
+ ],
+ "voice_company1_together_1": [
+  "All of us, together. Now.",
+  "All of us, together, now."
+ ],
+ "voice_company1_together_2": [
+  "All together. Advance.",
+  "ALL TOGETHER ADVANCE"
+ ],
+ "voice_company1_together_3": [
+  "On my word, together.",
+  "On my word, together."
+ ],
+ "voice_company1_together_4": [
+  "Move as one. Now.",
+  "Move as one, now."
+ ],
+ "voice_company2_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire!"
+ ],
+ "voice_company2_cutter_2": [
+  "They are cutting our wire!",
+  "They are cutting our wire."
+ ],
+ "voice_company2_cutter_3": [
+  "Get them off that wire!",
+  "Get them off that wire."
+ ],
+ "voice_company2_cutter_4": [
+  "Intruders on the wire!",
+  "Intruders on the wire."
+ ],
+ "voice_company2_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it. Cover me."
+ ],
+ "voice_company2_cutting_2": [
+  "I will cut it. Cover me.",
+  "I will cut it! Cover me!"
+ ],
+ "voice_company2_cutting_3": [
+  "Cutting now. Keep them back.",
+  "Cutting now. Keep them back."
+ ],
+ "voice_company2_cutting_4": [
+  "Stand over me while I cut.",
+  "Stand over me while I cut."
+ ],
+ "voice_company2_down_1": [
+  "Man down.",
+  "Man down!"
+ ],
+ "voice_company2_down_2": [
+  "We have a man down.",
+  "We have a man down!"
+ ],
+ "voice_company2_down_3": [
+  "One of ours is hit.",
+  "One of ours is hit."
+ ],
+ "voice_company2_down_4": [
+  "Watchman down!",
+  "Watchmen down!"
+ ],
+ "voice_company2_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_company2_got_2": [
+  "I have got him.",
+  "I have got him!"
+ ],
+ "voice_company2_got_3": [
+  "That one is finished.",
+  "That one is finished."
+ ],
+ "voice_company2_got_4": [
+  "One of them down.",
+  "One of them down."
+ ],
+ "voice_company2_planting_1": [
+  "Setting the wire.",
+  "Setting the wire."
+ ],
+ "voice_company2_planting_2": [
+  "Laying the wire now.",
+  "Laying the wire now."
+ ],
+ "voice_company2_planting_3": [
+  "I am setting it. Stand by.",
+  "I am setting it. Stand by."
+ ],
+ "voice_company2_planting_4": [
+  "The wire is going in.",
+  "The wire is going in."
+ ],
+ "voice_company2_reload_1": [
+  "Reloading, cover me.",
+  "Reloading! Cover me!"
+ ],
+ "voice_company2_reload_2": [
+  "Loading! Cover me.",
+  "Loading! Cover me!"
+ ],
+ "voice_company2_reload_3": [
+  "Hold them while I load.",
+  "Hold them while I load."
+ ],
+ "voice_company2_reload_4": [
+  "I am reloading. Stand fast.",
+  "I am reloading. Stand fast."
+ ],
+ "voice_company2_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it! Keep your guns!"
+ ],
+ "voice_company2_save_2": [
+  "Leave it. Preserve your arms.",
+  "Leave it. Preserve your arms."
+ ],
+ "voice_company2_save_3": [
+  "Withdraw. Keep your weapons.",
+  "Withdraw. Keep your weapons."
+ ],
+ "voice_company2_save_4": [
+  "It is lost. Fall back.",
+  "It is lost. Fall back."
+ ],
+ "voice_company2_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set. Hold it."
+ ],
+ "voice_company2_set_2": [
+  "The wire is laid. Hold your posts.",
+  "The wire is laid. Hold your posts."
+ ],
+ "voice_company2_set_3": [
+  "It is set. Nobody moves.",
+  "It is set. Nobody moves."
+ ],
+ "voice_company2_set_4": [
+  "Wire in place. Guard it.",
+  "Wire in place. Guard it."
+ ],
+ "voice_company2_together_1": [
+  "All of us, together. Now.",
+  "All of us, together, now!"
+ ],
+ "voice_company2_together_2": [
+  "All together. Advance.",
+  "ALL TOGETHER, ADVANCE!"
+ ],
+ "voice_company2_together_3": [
+  "On my word, together.",
+  "On my word, together."
+ ],
+ "voice_company2_together_4": [
+  "Move as one. Now.",
+  "Move as one now!"
+ ],
+ "voice_company3_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire."
+ ],
+ "voice_company3_cutter_2": [
+  "They are cutting our wire!",
+  "They are cutting our wire!"
+ ],
+ "voice_company3_cutter_3": [
+  "Get them off that wire!",
+  "Get them off that wire."
+ ],
+ "voice_company3_cutter_4": [
+  "Intruders on the wire!",
+  "Intruders on the wire."
+ ],
+ "voice_company3_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it. Cover me."
+ ],
+ "voice_company3_cutting_2": [
+  "I will cut it. Cover me.",
+  "I will cut it. Cover me."
+ ],
+ "voice_company3_cutting_3": [
+  "Cutting now. Keep them back.",
+  "Cutting now. Keep them back."
+ ],
+ "voice_company3_cutting_4": [
+  "Stand over me while I cut.",
+  "Stand over me while I cut."
+ ],
+ "voice_company3_down_1": [
+  "Man down.",
+  "Man down."
+ ],
+ "voice_company3_down_2": [
+  "We have a man down.",
+  "We have a man down."
+ ],
+ "voice_company3_down_3": [
+  "One of ours is hit.",
+  "One of ours is hit."
+ ],
+ "voice_company3_down_4": [
+  "Watchman down!",
+  "Watchmen down."
+ ],
+ "voice_company3_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_company3_got_2": [
+  "I have got him.",
+  "I have got him."
+ ],
+ "voice_company3_got_3": [
+  "That one is finished.",
+  "That one is finished."
+ ],
+ "voice_company3_got_4": [
+  "One of them down.",
+  "One of them down."
+ ],
+ "voice_company3_planting_1": [
+  "Setting the wire.",
+  "Setting the wire"
+ ],
+ "voice_company3_planting_2": [
+  "Laying the wire now.",
+  "Laying the wire now."
+ ],
+ "voice_company3_planting_3": [
+  "I am setting it. Stand by.",
+  "I am setting it. Stand by."
+ ],
+ "voice_company3_planting_4": [
+  "The wire is going in.",
+  "The wire is going in."
+ ],
+ "voice_company3_reload_1": [
+  "Reloading, cover me.",
+  "Reloading! Cover me!"
+ ],
+ "voice_company3_reload_2": [
+  "Loading! Cover me.",
+  "Loading! Cover me!"
+ ],
+ "voice_company3_reload_3": [
+  "Hold them while I load.",
+  "Hold them while I load."
+ ],
+ "voice_company3_reload_4": [
+  "I am reloading. Stand fast.",
+  "I am reloading. Stand fast."
+ ],
+ "voice_company3_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it, keep your guns."
+ ],
+ "voice_company3_save_2": [
+  "Leave it. Preserve your arms.",
+  "Leave it. Preserve your arms."
+ ],
+ "voice_company3_save_3": [
+  "Withdraw. Keep your weapons.",
+  "Withdraw, keep your weapons."
+ ],
+ "voice_company3_save_4": [
+  "It is lost. Fall back.",
+  "It is lost, fall back."
+ ],
+ "voice_company3_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set. Hold it."
+ ],
+ "voice_company3_set_2": [
+  "The wire is laid. Hold your posts.",
+  "The wire is laid. Hold your posts."
+ ],
+ "voice_company3_set_3": [
+  "It is set. Nobody moves.",
+  "It is set. Nobody moves."
+ ],
+ "voice_company3_set_4": [
+  "Wire in place. Guard it.",
+  "Wire in place, guard it."
+ ],
+ "voice_company3_together_1": [
+  "All of us, together. Now.",
+  "All of us, together, now."
+ ],
+ "voice_company3_together_2": [
+  "All together. Advance.",
+  "All together, advance!"
+ ],
+ "voice_company3_together_3": [
+  "On my word, together.",
+  "On my word, together."
+ ],
+ "voice_company3_together_4": [
+  "Move as one. Now.",
+  "Move as one, now."
+ ],
+ "voice_soldier_leaving_1": [
+  "Don't shoot. I'm going.",
+  "Don't shoot! I'm going!"
+ ],
+ "voice_striker1_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire."
+ ],
+ "voice_striker1_cutter_2": [
+  "They're at the wire!",
+  "They're at the wire."
+ ],
+ "voice_striker1_cutter_3": [
+  "There's one on the wire!",
+  "There's one on the wire."
+ ],
+ "voice_striker1_cutter_4": [
+  "The wire! Get to the wire!",
+  "The wire! Get to the wire!"
+ ],
+ "voice_striker1_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it! Cover me!"
+ ],
+ "voice_striker1_cutting_2": [
+  "I'm on it, cover us.",
+  "I'm on it! Cover us!"
+ ],
+ "voice_striker1_cutting_3": [
+  "Cutting now. Watch my back.",
+  "Cutting now. Watch my back."
+ ],
+ "voice_striker1_cutting_4": [
+  "Keep them off, I'm cutting.",
+  "Keep them off, I'm cutting."
+ ],
+ "voice_striker1_down_1": [
+  "Man down.",
+  "Man down."
+ ],
+ "voice_striker1_down_2": [
+  "He's down! He's down!",
+  "He's down! He's down!"
+ ],
+ "voice_striker1_down_3": [
+  "We've lost one.",
+  "We've lost one!"
+ ],
+ "voice_striker1_down_4": [
+  "Our lad's hit.",
+  "Our lads hit."
+ ],
+ "voice_striker1_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_striker1_got_2": [
+  "Got him.",
+  "Got him!"
+ ],
+ "voice_striker1_got_3": [
+  "That's one of them.",
+  "That's one of them."
+ ],
+ "voice_striker1_got_4": [
+  "One less to fret about.",
+  "One less to fret about."
+ ],
+ "voice_striker1_planting_1": [
+  "Setting the wire.",
+  "Setting the wire."
+ ],
+ "voice_striker1_planting_2": [
+  "Wire's going in.",
+  "Wires going in."
+ ],
+ "voice_striker1_planting_3": [
+  "Laying it now.",
+  "Laying it now!"
+ ],
+ "voice_striker1_planting_4": [
+  "Give us a tick, I'm wiring.",
+  "Give us a tick, I'm wiring."
+ ],
+ "voice_striker1_reload_1": [
+  "Reloading, cover me.",
+  "Reloading! Cover me!"
+ ],
+ "voice_striker1_reload_2": [
+  "I'm out, cover us!",
+  "I'm out! Cover us!"
+ ],
+ "voice_striker1_reload_3": [
+  "Hang on, I'm loading.",
+  "Hang on, I'm loading."
+ ],
+ "voice_striker1_reload_4": [
+  "Watch me, I'm reloading.",
+  "Watch me, I'm reloading!"
+ ],
+ "voice_striker1_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it! Keep your guns!"
+ ],
+ "voice_striker1_save_2": [
+  "Let it go. Hang on to your gun.",
+  "Let it go! Hang on to your gun!"
+ ],
+ "voice_striker1_save_3": [
+  "Not this one. Stay alive.",
+  "Not this one. Stay alive."
+ ],
+ "voice_striker1_save_4": [
+  "Drop back. Save your kit.",
+  "Drop back. Save your kit."
+ ],
+ "voice_striker1_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set! Hold it!"
+ ],
+ "voice_striker1_set_2": [
+  "It's set! Hold them off.",
+  "It's set! Hold them off!"
+ ],
+ "voice_striker1_set_3": [
+  "Wire's in. Stop here and hold it.",
+  "Wires in! Stop here and hold it!"
+ ],
+ "voice_striker1_set_4": [
+  "Done. Don't let them near it.",
+  "Done! Don't let them near it!"
+ ],
+ "voice_striker1_together_1": [
+  "All of us, together. Now.",
+  "All of us, together, now."
+ ],
+ "voice_striker1_together_2": [
+  "Everybody in, now!",
+  "Everybody in now"
+ ],
+ "voice_striker1_together_3": [
+  "Go together! Go!",
+  "Go together! Go!"
+ ],
+ "voice_striker1_together_4": [
+  "Now, all of us!",
+  "Now all of us!"
+ ],
+ "voice_striker2_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire."
+ ],
+ "voice_striker2_cutter_2": [
+  "They're at the wire!",
+  "They're at the wire!"
+ ],
+ "voice_striker2_cutter_3": [
+  "There's one on the wire!",
+  "There's one on the wire."
+ ],
+ "voice_striker2_cutter_4": [
+  "The wire! Get to the wire!",
+  "The wire! Get to the wire!"
+ ],
+ "voice_striker2_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it! Cover me!"
+ ],
+ "voice_striker2_cutting_2": [
+  "I'm on it, cover us.",
+  "I'm on it! Cover us!"
+ ],
+ "voice_striker2_cutting_3": [
+  "Cutting now. Watch my back.",
+  "Cutting now! Watch my back!"
+ ],
+ "voice_striker2_cutting_4": [
+  "Keep them off, I'm cutting.",
+  "Keep them off. I'm cutting."
+ ],
+ "voice_striker2_down_1": [
+  "Man down.",
+  "Man down!"
+ ],
+ "voice_striker2_down_2": [
+  "He's down! He's down!",
+  "He's down! He's down!"
+ ],
+ "voice_striker2_down_3": [
+  "We've lost one.",
+  "We've lost one."
+ ],
+ "voice_striker2_down_4": [
+  "Our lad's hit.",
+  "Our lads hit!"
+ ],
+ "voice_striker2_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_striker2_got_2": [
+  "Got him.",
+  "Got him!"
+ ],
+ "voice_striker2_got_3": [
+  "That's one of them.",
+  "That's one of them."
+ ],
+ "voice_striker2_got_4": [
+  "One less to fret about.",
+  "One less to fret about."
+ ],
+ "voice_striker2_planting_1": [
+  "Setting the wire.",
+  "Setting the wire!"
+ ],
+ "voice_striker2_planting_2": [
+  "Wire's going in.",
+  "WIRE'S GOING IN!"
+ ],
+ "voice_striker2_planting_3": [
+  "Laying it now.",
+  "Laying it now."
+ ],
+ "voice_striker2_planting_4": [
+  "Give us a tick, I'm wiring.",
+  "Give us a tick. I'm wiring."
+ ],
+ "voice_striker2_reload_1": [
+  "Reloading, cover me.",
+  "Reloading! Cover me!"
+ ],
+ "voice_striker2_reload_2": [
+  "I'm out, cover us!",
+  "I'm out. Cover us."
+ ],
+ "voice_striker2_reload_3": [
+  "Hang on, I'm loading.",
+  "Hang on, I'm loading!"
+ ],
+ "voice_striker2_reload_4": [
+  "Watch me, I'm reloading.",
+  "Watch me! I'm reloading!"
+ ],
+ "voice_striker2_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it! Keep your guns!"
+ ],
+ "voice_striker2_save_2": [
+  "Let it go. Hang on to your gun.",
+  "Let it go. Hang on to your gun."
+ ],
+ "voice_striker2_save_3": [
+  "Not this one. Stay alive.",
+  "Not this one. Stay alive."
+ ],
+ "voice_striker2_save_4": [
+  "Drop back. Save your kit.",
+  "Drop back. Save your kit."
+ ],
+ "voice_striker2_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set. Hold it."
+ ],
+ "voice_striker2_set_2": [
+  "It's set! Hold them off.",
+  "It's set. Hold them off."
+ ],
+ "voice_striker2_set_3": [
+  "Wire's in. Stop here and hold it.",
+  "Wire is in. Stop here and hold it."
+ ],
+ "voice_striker2_set_4": [
+  "Done. Don't let them near it.",
+  "Done. Don't let them near it."
+ ],
+ "voice_striker2_together_1": [
+  "All of us, together. Now.",
+  "All of us, together, now."
+ ],
+ "voice_striker2_together_2": [
+  "Everybody in, now!",
+  "Everybody in now"
+ ],
+ "voice_striker2_together_3": [
+  "Go together! Go!",
+  "Go together! Go!"
+ ],
+ "voice_striker2_together_4": [
+  "Now, all of us!",
+  "Now all of us."
+ ],
+ "voice_striker3_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire."
+ ],
+ "voice_striker3_cutter_2": [
+  "They're at the wire!",
+  "They're at the wire!"
+ ],
+ "voice_striker3_cutter_3": [
+  "There's one on the wire!",
+  "There's one on the wire!"
+ ],
+ "voice_striker3_cutter_4": [
+  "The wire! Get to the wire!",
+  "The wire! Get to the wire!"
+ ],
+ "voice_striker3_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it. Cover me."
+ ],
+ "voice_striker3_cutting_2": [
+  "I'm on it, cover us.",
+  "I'm on it. Cover us."
+ ],
+ "voice_striker3_cutting_3": [
+  "Cutting now. Watch my back.",
+  "Cutting now. Watch my back."
+ ],
+ "voice_striker3_cutting_4": [
+  "Keep them off, I'm cutting.",
+  "Keep them off, I'm cutting."
+ ],
+ "voice_striker3_down_1": [
+  "Man down.",
+  "Man down."
+ ],
+ "voice_striker3_down_2": [
+  "He's down! He's down!",
+  "He's down! He's down!"
+ ],
+ "voice_striker3_down_3": [
+  "We've lost one.",
+  "We've lost one."
+ ],
+ "voice_striker3_down_4": [
+  "Our lad's hit.",
+  "Our lads hit."
+ ],
+ "voice_striker3_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_striker3_got_2": [
+  "Got him.",
+  "Got him!"
+ ],
+ "voice_striker3_got_3": [
+  "That's one of them.",
+  "That's one of them."
+ ],
+ "voice_striker3_got_4": [
+  "One less to fret about.",
+  "One less to fret about."
+ ],
+ "voice_striker3_planting_1": [
+  "Setting the wire.",
+  "Setting the wire."
+ ],
+ "voice_striker3_planting_2": [
+  "Wire's going in.",
+  "Wires going in."
+ ],
+ "voice_striker3_planting_3": [
+  "Laying it now.",
+  "Laying it now."
+ ],
+ "voice_striker3_planting_4": [
+  "Give us a tick, I'm wiring.",
+  "Give us a tick, I'm wiring."
+ ],
+ "voice_striker3_reload_1": [
+  "Reloading, cover me.",
+  "Reloading! Cover me!"
+ ],
+ "voice_striker3_reload_2": [
+  "I'm out, cover us!",
+  "I'm out. Cover us."
+ ],
+ "voice_striker3_reload_3": [
+  "Hang on, I'm loading.",
+  "Hang on, I'm loading."
+ ],
+ "voice_striker3_reload_4": [
+  "Watch me, I'm reloading.",
+  "Watch me, I'm reloading."
+ ],
+ "voice_striker3_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it! Keep your guns!"
+ ],
+ "voice_striker3_save_2": [
+  "Let it go. Hang on to your gun.",
+  "Let it go. Hang on to your gun."
+ ],
+ "voice_striker3_save_3": [
+  "Not this one. Stay alive.",
+  "Not this one. Stay alive."
+ ],
+ "voice_striker3_save_4": [
+  "Drop back. Save your kit.",
+  "Drop back. Save your kit."
+ ],
+ "voice_striker3_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set. Hold it."
+ ],
+ "voice_striker3_set_2": [
+  "It's set! Hold them off.",
+  "It's set. Hold them off."
+ ],
+ "voice_striker3_set_3": [
+  "Wire's in. Stop here and hold it.",
+  "Wires in. Stop here and hold it."
+ ],
+ "voice_striker3_set_4": [
+  "Done. Don't let them near it.",
+  "Done! Don't let them near it!"
+ ],
+ "voice_striker3_together_1": [
+  "All of us, together. Now.",
+  "All of us, together, now."
+ ],
+ "voice_striker3_together_2": [
+  "Everybody in, now!",
+  "Everybody in now."
+ ],
+ "voice_striker3_together_3": [
+  "Go together! Go!",
+  "Go together! Go!"
+ ],
+ "voice_striker3_together_4": [
+  "Now, all of us!",
+  "Now, all of us."
+ ],
+ "voice_striker4_cutter_1": [
+  "They are on the wire!",
+  "They are on the wire."
+ ],
+ "voice_striker4_cutter_2": [
+  "They're at the wire!",
+  "They're at the wire."
+ ],
+ "voice_striker4_cutter_3": [
+  "There's one on the wire!",
+  "There's one on the wire."
+ ],
+ "voice_striker4_cutter_4": [
+  "The wire! Get to the wire!",
+  "The wire, get to the wire."
+ ],
+ "voice_striker4_cutting_1": [
+  "Cutting it. Cover me.",
+  "Cutting it. Cover me."
+ ],
+ "voice_striker4_cutting_2": [
+  "I'm on it, cover us.",
+  "I'm on it. Cover us."
+ ],
+ "voice_striker4_cutting_3": [
+  "Cutting now. Watch my back.",
+  "Cutting now. Watch my back."
+ ],
+ "voice_striker4_cutting_4": [
+  "Keep them off, I'm cutting.",
+  "Keep them off, I'm cutting."
+ ],
+ "voice_striker4_down_1": [
+  "Man down.",
+  "Man down."
+ ],
+ "voice_striker4_down_2": [
+  "He's down! He's down!",
+  "He's down! He's down!"
+ ],
+ "voice_striker4_down_3": [
+  "We've lost one.",
+  "We've lost one."
+ ],
+ "voice_striker4_down_4": [
+  "Our lad's hit.",
+  "Our lads hit."
+ ],
+ "voice_striker4_got_1": [
+  "Got one.",
+  "Got one."
+ ],
+ "voice_striker4_got_2": [
+  "Got him.",
+  "Got him."
+ ],
+ "voice_striker4_got_3": [
+  "That's one of them.",
+  "That's one of them."
+ ],
+ "voice_striker4_got_4": [
+  "One less to fret about.",
+  "one less to fret about."
+ ],
+ "voice_striker4_planting_1": [
+  "Setting the wire.",
+  "Setting the wire"
+ ],
+ "voice_striker4_planting_2": [
+  "Wire's going in.",
+  "Wire is going in."
+ ],
+ "voice_striker4_planting_3": [
+  "Laying it now.",
+  "Laying it now."
+ ],
+ "voice_striker4_planting_4": [
+  "Give us a tick, I'm wiring.",
+  "Give us a tick. I'm wiring."
+ ],
+ "voice_striker4_reload_1": [
+  "Reloading, cover me.",
+  "Reloading. Cover me."
+ ],
+ "voice_striker4_reload_2": [
+  "I'm out, cover us!",
+  "I'm out. Cover us."
+ ],
+ "voice_striker4_reload_3": [
+  "Hang on, I'm loading.",
+  "Hang on, I'm loading."
+ ],
+ "voice_striker4_reload_4": [
+  "Watch me, I'm reloading.",
+  "Watch me. I'm reloading."
+ ],
+ "voice_striker4_save_1": [
+  "Leave it. Keep your guns.",
+  "Leave it. Keep your guns."
+ ],
+ "voice_striker4_save_2": [
+  "Let it go. Hang on to your gun.",
+  "Let it go. Hang on to your gun."
+ ],
+ "voice_striker4_save_3": [
+  "Not this one. Stay alive.",
+  "Not this one. Stay alive."
+ ],
+ "voice_striker4_save_4": [
+  "Drop back. Save your kit.",
+  "Drop back, save your kit."
+ ],
+ "voice_striker4_set_1": [
+  "Wire is set. Hold it.",
+  "Wire is set. Hold it."
+ ],
+ "voice_striker4_set_2": [
+  "It's set! Hold them off.",
+  "It's set. Hold them off."
+ ],
+ "voice_striker4_set_3": [
+  "Wire's in. Stop here and hold it.",
+  "wires in stop here and hold it"
+ ],
+ "voice_striker4_set_4": [
+  "Done. Don't let them near it.",
+  "Done. Don't let them near it."
+ ],
+ "voice_striker4_together_1": [
+  "All of us, together. Now.",
+  "All of us together now."
+ ],
+ "voice_striker4_together_2": [
+  "Everybody in, now!",
+  "Everybody in now."
+ ],
+ "voice_striker4_together_3": [
+  "Go together! Go!",
+  "Go together. Go."
+ ],
+ "voice_striker4_together_4": [
+  "Now, all of us!",
+  "Now all of us."
+ ]
 }

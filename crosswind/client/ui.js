@@ -350,6 +350,10 @@ export function setupAction(game) {
   return game.awaitPartner || game.phase === 'finished' ? 'change' : 'confirm'
 }
 
+// The wire gauge is for a living player in play: a shot man has no hands on the set, so no bar.
+export function wireShown({ screen, done, alive, device, job }) {
+  return screen === 'play' && !done && !!alive && !!(device || job)
+}
 export function personalResult(game) {
   if (!game.summary || (game.phase !== 'end' && game.phase !== 'finished')) return null
   const { tags, assists, damage, earned } = game.summary
@@ -953,7 +957,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const since = work ? (performance.now() - work.at) / 1000 : Infinity
     // Silent for more than a beat: they let go, or were stopped.
     const job = since < 1.3 && (work.type === 'cutting' ? device : !device) ? work : null
-    const show = screen === 'play' && !done && !!(device || job)
+    const show = wireShown({ screen, done, alive: me.alive, device, job })
     setVisible(wire, show)
     if (!show) return
     const attacking = me.team === 'a'

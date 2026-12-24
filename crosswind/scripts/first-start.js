@@ -24,7 +24,7 @@ Set.prototype.add = function (value) {
 
 const salt = 'uFresh' + Date.now().toString(36)
 function probe(salt) {
-  const log = window.__probe = { links: 0, ready: 0, page: false, worst: 0, over100: 0, playing: false }
+  const log = window.__probe = { links: 0, ready: 0, page: false, worst: 0, over100: 0, playing: 0, long: [] }
   const proto = WebGL2RenderingContext.prototype
   const source = proto.shaderSource
   proto.shaderSource = function (shader, code) {
@@ -42,6 +42,15 @@ function probe(salt) {
     else if (shown) log.ready = performance.now()
   }).observe(document, { subtree: true, childList: true, attributes: true })
   let last = performance.now()
+  // What ran in a long frame of play, and how far into the match it came.
+  try {
+    new PerformanceObserver(list => {
+      for (const e of list.getEntries()) if (log.playing && e.startTime > log.playing && e.duration > 100) {
+        log.long.push(`at ${((e.startTime - log.playing) / 1000).toFixed(1)} s ${Math.round(e.duration)} ms: ` +
+          (e.scripts || []).map(s => `${s.invoker} ${Math.round(s.duration)}ms ${(s.sourceURL || '').split('/').pop()}:${s.sourceCharPosition}`).join(', '))
+      }
+    }).observe({ type: 'long-animation-frame' })
+  } catch { /* an older browser */ }
   requestAnimationFrame(function tick() {
     const now = performance.now()
     if (log.playing) {
@@ -65,6 +74,7 @@ async function browser(dir) {
   await context.addInitScript(probe, salt)
   const page = context.pages()[0] ?? await context.newPage()
   page.on('pageerror', e => errors.push(e.message))
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + new URL(r.url()).pathname) })
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 200)) })
   return { context, page }
 }
@@ -111,7 +121,7 @@ async function later(dir, { name, map, night }) {
     const at = await state(page)
     await page.waitForTimeout(700)
     room = null
-    await page.evaluate(() => { window.__probe.links = 0; window.__probe.playing = true })
+    await page.evaluate(() => { window.__probe.links = 0; window.__probe.playing = performance.now() })
     if (night === null) await page.click('#play')
     else { await page.click('#campaign'); await page.click('dialog.campaign[open] button.go') }
     await page.locator('#hud').waitFor({ state: 'visible', timeout: 30000 })
@@ -125,6 +135,7 @@ async function later(dir, { name, map, night }) {
     await page.waitForTimeout(2500)
     const end = await state(page)
     console.log(`${name.padEnd(12)} ready ${(at.ready / 1000).toFixed(1)} s, page ${at.page ? 'SHOWN' : 'not shown'}; play: ${end.links} shaders built, worst frame ${Math.round(end.worst)} ms, ${end.over100} over 100 ms`)
+    for (const line of end.long.slice(0, 4)) console.log('     ', line)
     return { ready: at.ready / 1000, page: at.page, links: end.links, over: end.over100 }
   } finally { await context.close() }
 }

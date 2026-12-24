@@ -161,7 +161,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   const factory = () => import('./sets/index.js');
   // a place or a person that is not there in 20 s is done without: the scene goes on over its clock card
-  const within = promise => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error('Afterlight: not there after 20 s')), 20000))]);
+  const within = promise => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error('Afterlight: not there after 20 s')), +globalThis.AFTERLIGHT_PATIENCE || 20000))]);
   let failed = false;
   const late = new Set(); // places once waited for in vain: not waited for again while they are not there
   const unstand = () => { failed = false; host.querySelector(':scope > .cc-stand')?.remove(); };
@@ -843,7 +843,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const rest = listed.filter(({place, people}) => !needed.has(place) && (!builtPlaces.has(place) || people.some(one => !stocked.has(place + ' ' + one))));
       const midway = Boolean(!spec.title && current && !fromTitle && (unbuilt || fromChart && rest.length));
       const others = midway && !inScene ? rest : [];
-      let going = null, shown = null, staged = null;
+      let going = null, covered = null, staged = null;
       const build = () => {
         if (going) return going;
         const mine = [...needed.keys()].some(name => late.has(name) && !builtPlaces.has(name)) ? Promise.reject(new Error('Afterlight: still not there'))
@@ -862,8 +862,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         // soon as it has been painted. New people only are quick; if they are not, the card comes after 3 s
         if (api.card && [...needed.keys(), ...others.map(one => one.place)].some(name => !builtPlaces.has(name))) {
           staged = painted().then(build);
-          shown = card(staged);
-        } else if (api.card) setTimeout(() => { if (request === token && cover.isConnected) shown = card(build()); }, 3000);
+          covered = card(staged);
+        } else if (api.card) setTimeout(() => { if (request === token && cover.isConnected) covered = card(build()); }, 3000);
       }
       staged ??= build();
       // under the card, so that no black is left behind when it goes
@@ -871,7 +871,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (/not there after/.test(error.message)) for (const name of needed.keys()) late.add(name);
         if (request === token && !spec.title) stand(node);
       });
-      this.loading = staged.finally(() => shown).finally(() => {
+      this.loading = staged.finally(() => covered).finally(() => {
         if (request !== token) return;
         curtain = false;
         host.querySelector(':scope > .world-loading.cover')?.remove();

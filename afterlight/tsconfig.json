@@ -11,5 +11,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["src/**/*.js", "src/**/*.mjs", "scripts/**/*.mjs"]
+  "include": ["src/**/*.js", "src/**/*.mjs", "scripts/**/*.mjs", "scripts/window-globals.d.ts"]
 }

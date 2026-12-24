@@ -39,7 +39,7 @@ body.cam-lit #calibrate.cam .ways{min-height:34px}
 body.cam-lit :is(#goal,#score-note){margin:var(--lit) 0 0 var(--lit)}
 body.cam-lit #gesture{margin:0 var(--lit) var(--lit) 0}
 body.cam-lit #captions{bottom:calc(var(--lit) + 2vh)}
-body.cam-lit #cam-mirror{margin:0 0 var(--lit) var(--lit)}
+body.cam-lit:not(:has(#rec)) #cam-mirror{margin:0 0 var(--lit) var(--lit)}
 `
 
 /** The frame on the page. tick() as often as the picture is measured. */

@@ -42,6 +42,18 @@ test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
   assert.ok(!(flat.tables + flat.field).includes('frostBlock('))
 })
 
+test('No lamp that reaches a spot outdoors is missing from the list of its cell', () => {
+  const outside = Array.from({ length: 40 }, (_, i) => ({ kind: 'lantern', x: i * 17 % 71 - 35, y: 3, z: i * 29 % 71 - 35, power: 1, range: 4 + i % 5 }))
+  const { list, starts } = lampField(false, outside)
+  // The shader's own rule: a square of cells over 74 m, and a spot past the edge reads the edge cell.
+  const cells = Math.round(Math.sqrt(starts.length - 1))
+  const cell = v => Math.floor(Math.min(cells - 1, Math.max(0, (v + 37) / (74 / cells))))
+  for (let x = -42; x <= 42; x += 1.3) for (let z = -42; z <= 42; z += 1.3) {
+    const k = cell(z) * cells + cell(x), here = new Set(list.slice(starts[k], starts[k + 1]))
+    outside.forEach((o, i) => assert.ok(here.has(i) || Math.hypot(o.x - x, o.z - z) >= o.range, `lamp ${i} missing at ${x}, ${z}`))
+  }
+})
+
 test('Trodden lanes and vehicle tracks keep out of the walls', () => {
   assert.ok(lanes().length > 25)
   for (const [kind, lines] of Object.entries(tracks)) {

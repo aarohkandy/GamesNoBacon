@@ -87,8 +87,9 @@ float frostBlock(vec3 from, vec3 to, vec3 lo, vec3 hi) {
 }
 `
 
-// Outdoors the ground is cut into cells, and each holds the lamps that reach into it.
-const cells = 6, side = 74 / cells
+// Outdoors the ground is cut into cells, and each holds the lamps that reach into it. Small ones: every lamp
+// listed costs every pixel of its cell a texture read, in reach or not.
+const cells = 12, side = 74 / cells
 
 // The GLSL for the lamps: `tables` goes at global scope and `field` after three's
 // own lights.
@@ -170,10 +171,12 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
   ${where}
   for (int k_ = frostFrom; k_ < frostTo; k_++) {
     int i = frostInt(${at.list}, k_) * 4;
-    vec4 at = frostTexel(i), colour = frostTexel(i + 1), face = frostTexel(i + 2), extra = frostTexel(i + 3);
+    vec4 at = frostTexel(i);
     vec3 rel = frostAt - at.xyz, shadeAt = at.xyz, L;
     float d2 = dot(rel, rel), k = d2 / (at.w * at.w), power;
     if (k >= 1.) continue;
+    // Read only for a lamp in reach.
+    vec4 colour = frostTexel(i + 1), face = frostTexel(i + 2), extra = frostTexel(i + 3);
     if (colour.w < 2.5) {
       vec3 out_ = vec3(face.x, 0., face.y);
       // A wall lamp does not shine through the wall it is bolted to.
