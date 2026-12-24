@@ -1,4 +1,3 @@
-import { dye } from './weapon-surfaces.js';
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
 import { dressWorker, rain } from './worker-kit.js';
@@ -187,25 +186,7 @@ function lampFor(scene) {
 // How far a kneeling man bends over his work, in radians.
 const KNEEL_LEAN = 0.55;
 
-const bandGeometry = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
-const bands = {
-  strikers: dye(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide }), 'strikers'),
-  company: dye(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide }), 'company'),
-};
 const up = new THREE.Vector3(0, 1, 0);
-// The team armband, on the left sleeve. Bones are in centimetres.
-function armband(person, side) {
-  const arm = person.bones['Bip01 L UpperArm'], fore = person.bones['Bip01 L Forearm'];
-  const band = new THREE.Mesh(bandGeometry, bands[side]);
-  band.name = 'armband';
-  const wide = side === 'company' ? 6.4 : 5.9;
-  band.scale.set(wide, 7, wide);
-  band.position.copy(fore.position).multiplyScalar(0.5);
-  band.quaternion.setFromUnitVectors(up, fore.position.clone().normalize());
-  band.layers.set(layers.near);
-  arm.add(band);
-  return band;
-}
 
 // One person at two levels of detail. The near one acts; the far one copies its bones and
 // is also what casts the shadow and shows in the puddles.
@@ -219,7 +200,6 @@ function createBody(side, variant) {
     person.root.scale.setScalar(scale);
     person.root.rotation.y = Math.PI;
   }
-  const band = armband(near, side);
   // A striker's flat cap takes the place of any knitted one, and nobody hides his face.
   if (side === 'strikers') for (const mesh of [...near.meshes, ...far.meshes]) if (['knit', 'scarf'].includes(mesh.material.name)) mesh.removeFromParent();
   near.root.updateMatrixWorld(true);
@@ -237,7 +217,6 @@ function createBody(side, variant) {
     if (next === away) return;
     away = next;
     for (const mesh of near.meshes) mesh.visible = !away;
-    band.visible = !away;
     // Close up his cap and bag are for the camera alone: two draws fewer in shadow and puddle.
     for (const mesh of [worn?.cap, worn?.kit]) mesh?.layers.set(away ? 0 : layers.near);
     for (const mesh of near.meshes) mesh.layers.set(layers.near);
@@ -261,7 +240,6 @@ function createBody(side, variant) {
   return {
     near, far, scale, ankle, range, mirror, caps, cap: worn?.cap, band: worn?.band, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern, skirt: worn?.kit?.morphTargetInfluences,
     dispose() {
-      band.removeFromParent();
       // The person frees the skeletons it was made with, not those of what was put on him.
       worn?.cap?.skeleton.dispose();
       worn?.kit.skeleton.dispose();

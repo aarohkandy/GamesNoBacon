@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { fires } from '../shared/storm.js'
+import { sharpenGLSL } from './render-scale.js'
 
 const fullscreen = /* glsl */ `
   varying vec2 st;
@@ -42,7 +43,18 @@ const develop = /* glsl */ `
   uniform float lightning;
   uniform float quality;
   uniform vec3 balance; // camera white balance, scaled to keep exposure (same setting as kit/lens.js)
+  uniform float sharpen; // 1 when the street was drawn smaller than the screen
   varying vec2 st;
+  ${sharpenGLSL}
+  // The street's own light, sharpened where it is stretched. In the 0 to 1 that an eye would grade.
+  vec3 eased(vec2 at) { vec3 c = max(texture2D(image, at).rgb, vec3(0.)); return sqrt(c / (1. + c)); }
+  vec3 street() {
+    if (sharpen < .5) return texture2D(image,st).rgb;
+    vec3 v = firm(eased(st), eased(st + vec2(0., pixel.y)), eased(st - vec2(0., pixel.y)),
+      eased(st + vec2(pixel.x, 0.)), eased(st - vec2(pixel.x, 0.)));
+    v = min(v * v, vec3(.998));
+    return v / (1. - v);
+  }
   float hash(vec2 p) {
     vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
     q += dot(q,q.yzx + 19.19);
@@ -97,7 +109,7 @@ const develop = /* glsl */ `
     vec4 v = clipToWorld * vec4(st * 2. - 1.,1.,1.);
     vec3 ray = mat3(eyeToWorld) * (v.xyz / max(-v.z,.0001));
     vec3 origin = eyeToWorld[3].xyz;
-    vec3 color = texture2D(image,st).rgb;
+    vec3 color = street();
     if (quality > .5 && z < 42.) color *= contact(st, z);
     vec3 shine = texture2D(soft,st).rgb * .045 + texture2D(broad,st).rgb * .035;
     float run = length(ray) * z;
@@ -139,7 +151,7 @@ export function createOptics(renderer) {
     image: { value: hdr.texture }, depthField: { value: hdr.depthTexture },
     soft: { value: b.texture }, broad: { value: d.texture },
     axis: { value: new THREE.Vector2() }, extractLight: { value: 0 },
-    quality: { value: 1 }, pixel: { value: new THREE.Vector2() },
+    quality: { value: 1 }, pixel: { value: new THREE.Vector2() }, sharpen: { value: 0 },
     clipRange: { value: new THREE.Vector2() },
     clipToWorld: { value: new THREE.Matrix4() }, eyeToWorld: { value: new THREE.Matrix4() },
     clockTime: { value: 0 }, lightning: { value: 0 },
@@ -151,8 +163,9 @@ export function createOptics(renderer) {
     depthWrite: false, depthTest: false, blending: THREE.NoBlending
   }))
   const blur = quad(glare, false), output = quad(develop, true)
-  function resize(quality) {
-    const { width, height } = renderer.domElement
+  function resize(quality, scale = 1) {
+    const width = Math.round(renderer.domElement.width * scale), height = Math.round(renderer.domElement.height * scale)
+    uniforms.sharpen.value = scale < 1 ? 1 : 0
     uniforms.pixel.value.set(1 / width, 1 / height)
     uniforms.quality.value = quality === 'low' ? 0 : 1
     // At 1× pixel density two presets can have the same dimensions. Changing

@@ -16,7 +16,7 @@ export const MATCHES = [
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
   },
   {
-    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 4.1, wins: 3, broken: 'hydrant',
+    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 5.1, wins: 3, broken: 'hydrant', rule: 'wade',
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD THE SQUARE AND THE GALLERY'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
     lost: ['THE SQUARE IS THEIRS AND THE GALLERY WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
@@ -29,15 +29,15 @@ export const MATCHES = [
     lost: ['THE DARK DID NOT TAKE SIDES', 'WE ARE COUNTING THE CHALK ON THE AVENUE', 'GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS']
   },
   {
-    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 4.75, wins: 3, live: 60,
+    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 5.35, wins: 3, live: 60,
     site: 'A', horn: 20, rule: 'flare',
     before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN ABOARD', 'IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES', 'THE TIDE GIVES THEM ONLY A MINUTE AT A TIME', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],
     lost: ['THEY ARE ASHORE', 'SOME OF THEM WERE AT SCHOOL WITH OUR BOYS', 'THEY LOOKED AT THE GROUND AS THEY PASSED']
   },
   {
-    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 5.4, wins: 3, money: 2400,
-    fund: 1500, shut: 'bond',
+    day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 3.9, wins: 3, money: 2400,
+    fund: 1500, shut: 'bond', rule: 'crate',
     before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'SHOOT THE TAG ON THE STORE DOOR TO BURN IT OPEN. THEN EVERY MAN CAN BUY AGAIN'],
     won: ['THREE HUNDRED AND TWELVE FAMILIES EAT THIS WEEK', 'MRS QUILL HAS HER RING BACK ON', 'SHE PAWNED IT LAST SUNDAY'],
     lost: ['THE FUND STAYS BEHIND THEIR IRON DOOR', 'THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT', 'IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU']
@@ -50,7 +50,7 @@ export const MATCHES = [
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 5.85, wins: 3,
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 5.45, wins: 3, rule: 'clock',
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT', 'BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
     lost: ['THE AIR WENT DEAD AT THE THIRD SENTENCE', 'PEOPLE HAVE LEFT THEIR SETS ON', 'THEY ARE STILL LISTENING. GO AGAIN']
@@ -112,7 +112,8 @@ export const newSave = () => ({ match: 0, maskByMap: {}, won: [], changes: [], n
 
 // What the man in the seat did himself on a night, as kept in save.deeds. A night with no entry
 // (an old save) is unknown, which is not the same as nothing.
-export const didNothing = d => !!d && !(d.kills || d.assists || d.hit?.length || d.set?.length || d.cut?.length || d.marks?.length)
+export const didNothing = d => !!d && !(d.kills || d.assists || d.hit?.length || d.set?.length || d.cut?.length || d.marks?.length ||
+  d.home || d.cable || d.crate)
 
 export function loadSave(storage) {
   try {
@@ -285,6 +286,17 @@ export function broadcastFor(save) {
   return [first, second, seen ? 'COME AND SEE: ' + seen.toUpperCase() : 'COME AND SEE WHAT WE ARE ASKING FOR.']
 }
 
+/** Which thing tonight's city shows, from the night before alone; null when there was none
+ *  (client/remembers.js shows it, shared/remembered.js makes it solid). */
+export function remembered(save, day) {
+  const i = MATCHES.findIndex(m => m.day === day)
+  if (i < 1 || typeof save.won[i - 1] !== 'boolean') return null
+  const won = save.won[i - 1], last = save.nights?.[i - 1]
+  // Sunday answers to Saturday's soldiers before it answers to the score.
+  if (day === 'Sunday') return 'sun_' + (last?.home > 0 ? 'home' : last?.shot > 0 ? 'shot' : won ? 'held' : 'lost')
+  return day.slice(0, 3).toLowerCase() + (won ? '_won' : '_lost')
+}
+
 // The city the current match starts in. A retry starts from this again, with whatever
 // mark the lost night left (finishMatch).
 export function matchOptions(save) {
@@ -311,6 +323,8 @@ export function matchOptions(save) {
   const mate = mateFor(save, save.match)
   if (mate) options.mate = mate
   if (save.match === MATCHES.length - 1) options.broadcast = broadcastFor(save)
+  const left = remembered(save, m.day)
+  if (left) options.remembers = left
   return options
 }
 

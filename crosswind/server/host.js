@@ -63,6 +63,7 @@ const limits = {
   broadcast: v => Array.isArray(v) && v.length <= 3 && v.every(t => typeof t === 'string' && t.length <= 120),
   mask: n => whole(n, 0, 31), tram: v => typeof v === 'boolean', botWait: n => whole(n, 0, 30), wins: n => whole(n, 1, 13), money: n => whole(n, 0, 12000),
   live: n => whole(n, 30, 600), foeTeam: t => t === 'a' || t === 'b', foeLevel: n => Number.isFinite(n) && n >= 1 && n <= 10,
+  remembers: v => typeof v === 'string' && /^[a-z]{3}_[a-z]{3,6}$/.test(v),
   // What earlier nights left standing on the street. The browser draws them; the match does not care.
   landmarks: list => Array.isArray(list) && list.length <= 8 && list.every(id => typeof id === 'string' && /^[a-z0-9:-]{1,32}$/i.test(id)),
   gear: list => Array.isArray(list) && list.length <= 8 && list.every(id => typeof id === 'string' && Object.hasOwn(GEAR, id))
@@ -245,7 +246,7 @@ export function snapshot(g, since, owner, watched = undefined) {
     ? { ...g.tram, activatedBy: 0 } : g.tram
   return {
     time: g.time, mode: g.mode, map: g.map, phase: g.phase, round: g.round, score: g.score,
-    wins: g.wins, gear: g.gear, site: g.site, order: g.order?.team === owner.team && g.time < g.order.until ? g.order : null, night: g.night, landmarks: g.landmarks, city: g.city, deed: deedView(g, owner.team),
+    wins: g.wins, gear: g.gear, site: g.site, order: g.order?.team === owner.team && g.time < g.order.until ? g.order : null, night: g.night, landmarks: g.landmarks, remembers: g.remembers, city: g.city, deed: deedView(g, owner.team),
     // Who did it stays secret from the other side until the night is over.
     ledger: g.mode === 'lan' && g.phase !== 'finished'
       ? g.ledger.map(entry => entry.team === owner.team ? entry : { ...entry, name: null, crushed: undefined }) : g.ledger,

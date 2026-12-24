@@ -3,12 +3,12 @@
 //   game.js calls deedStart, deedTick, deedHold, deedLamps and deedOut.
 //   bots.js calls deedBot and deedIgnores, so both sides play by it.
 //   server/host.js sends deedView; the browser reads game.deed (line, marks and the rule's own state).
-import { CHANGES, inZone } from './changes.js'
+import { CHANGES } from './changes.js'
 import { spawns, boxes } from './arena.js'
 import { eyeHeight, visible } from './physics.js'
-import { say } from './game.js'
+import { GEAR } from './gear.js'
 
-export const DEEDS = Object.freeze(['flare', 'cable', 'boys'])
+export const DEEDS = Object.freeze(['wade', 'cable', 'flare', 'crate', 'boys', 'clock'])
 
 // Thursday: the boat's red flares burst every few seconds and whichever striker moves under one is
 // shot by her riflemen. Their own men run on, so a man who stands still has them coming at him.
@@ -16,7 +16,14 @@ export const FLARE = Object.freeze({ first: 2.5, every: 9, warn: 1.2, lit: 2.2, 
 // Wednesday: the balloon lights the avenue until its cable is cut at the winch.
 export const WINCH = Object.freeze({ x: 4.5, z: 9, reach: 1.9, seconds: 3, lit: 8, period: 20 })
 // Saturday: two boys who will not shoot first, until the whistle.
-export const BOYS = Object.freeze({ at: [[12, -16], [7.5, -19]], reach: 2.8, seconds: 1.4, patience: 13, walk: 9 })
+export const BOYS = Object.freeze({ at: [[10, -20], [13.5, -18]], reach: 2.8, seconds: 1.4, patience: 13, walk: 9 })
+
+// Tuesday: the street is under water and a running step carries to the other side.
+export const WADE = Object.freeze({ speed: 3.4, after: .5, ring: .34, hear: 34, hold: 3 })
+// Friday: the crane lets a crate of guns down on the Plaza; the side that opens it takes them all.
+export const CRATE = Object.freeze({ x: 0, z: 0, reach: 2, seconds: 1.5, lands: 6, drop: 14, gun: 'vector', patience: 14 })
+// Sunday: the set only carries from one end, and the clock moves it.
+export const CLOCK = Object.freeze({ every: 18, warn: 4 })
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const ours = g => g.foeTeam === 'a' ? 'b' : 'a'
@@ -44,6 +51,8 @@ function hands(p, input, dt, seconds, label) {
   return true
 }
 
+const supply = (id, short) => ({ ammo: GEAR[id].mag, reserve: short ? GEAR[id].mag : GEAR[id].reserve, bloom: 0 })
+
 // Under a roof or an upper floor the flare does not see him.
 const roofed = (g, p) => boxes.some(b => b.y > 1.8 && Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2)
 
@@ -56,8 +65,109 @@ export function flarePhase(g) {
 }
 
 const RULES = {
-  flare: {
+  wade: {
+    start() {
+      return { line: both('The water carries every running step. HOLD SHIFT to walk'), marks: [], rings: [], run: {}, rung: {}, heard: {} }
+    },
+    tick(g, d) {
+      d.rings = d.rings.filter(r => g.time - r.at < 1.1)
+      let me = false
+      for (const p of g.players) {
+        const loud = p.alive && p.grounded && !p.walk && !p.crouch && Math.hypot(p.vx, p.vz) > WADE.speed
+        d.run[p.id] = loud ? Math.min(1.5, (d.run[p.id] ?? 0) + 1 / 60) : Math.max(0, (d.run[p.id] ?? 0) - 1 / 30)
+        if (!loud) continue
+        if (g.time - (d.rung[p.id] ?? -9) >= WADE.ring) {
+          d.rung[p.id] = g.time
+          d.rings.push({ x: p.x, z: p.z, at: g.time, team: p.team, id: p.id })
+        }
+        if (d.run[p.id] < WADE.after) continue
+        d.heard[p.id] = { x: p.x, z: p.z, at: g.time, team: p.team }
+        if (p.team === ours(g) && (!p.bot || p.level != null)) me = true
+      }
+      d.line = { a: null, b: null }
+      d.line[ours(g)] = me ? 'THEY HEAR YOU SPLASHING. HOLD SHIFT' : g.time - g.liveAt < 20 ? 'Walk: hold Shift. Red rings are their men running' : null
+    },
+    bot(g, p, d) {
+      // Ears first: go to where the other side was last heard splashing.
+      let best = null
+      for (const h of Object.values(d.heard)) {
+        if (h.team === p.team || g.time - h.at > WADE.hold) continue
+        const far = distance(p, h)
+        if (far < WADE.hear && (!best || far < best.far)) best = { far, h }
+      }
+      if (!best) return null
+      // Close in, men who know this water stop splashing.
+      return { goal: { x: best.h.x, z: best.h.z }, soft: true, walk: best.far < 13 }
+    }
+  },
+
+  crate: {
+    start() {
+      return { line: both('The crane is lowering guns onto the Plaza. GET THERE FIRST'), marks: [{ x: CRATE.x, y: 2.2, z: CRATE.z, tag: '!', label: 'Guns', kind: 'change' }], taken: null, height: CRATE.drop }
+    },
+    tick(g, d) {
+      const t = g.time - g.liveAt
+      d.height = CRATE.drop * Math.max(0, 1 - t / CRATE.lands)
+      if (d.taken) {
+        const mine = d.taken.team === ours(g)
+        d.line = both(null)
+        if (g.time - d.taken.at < 5) d.line[ours(g)] = mine ? 'YOUR SIDE HAS THE GUNS' : 'THEY HAVE THE GUNS. Hit them from cover'
+        return
+      }
+      d.line = both(d.height > 0 ? 'Guns coming down on the Plaza. RUN FOR THEM' : t < 25 ? 'The guns are down on the Plaza: hold E at the crate' : null)
+    },
+    hold(g, p, d, input, dt) {
+      if (d.taken || d.height > 0 || p.y > .08 || distance(p, CRATE) > CRATE.reach) return false
+      if (!hands(p, input, dt, CRATE.seconds, 'Break open the crate')) return true
+      d.taken = { team: p.team, at: g.time, by: p.id }
+      d.marks = []
+      for (const q of g.players) if (q.team === p.team && q.alive) arm(g, q, CRATE.gun)
+      tell(g, { type: 'crate', id: p.id, team: p.team })
+      return true
+    },
+    // Two of their side run for it. Ours leave it to the man in the seat for a while, then go too
+    // (p.level is the balance script playing him).
+    bot(g, p, d) {
+      const t = g.time - g.liveAt
+      if (d.taken || t > 30) return null
+      const bots = g.players.filter(q => q.alive && q.bot && q.team === p.team).sort((a, b) => distance(a, CRATE) - distance(b, CRATE))
+      const at = bots.indexOf(p)
+      if (p.level == null && (at < 0 || at > 1 || (p.team === ours(g) && t < CRATE.patience))) return null
+      return { goal: CRATE, interact: d.height <= 0 && distance(p, CRATE) < CRATE.reach - .3 }
+    }
+  },
+
+  clock: {
     start(g) {
+      g.site = g.round % 2 ? 'A' : 'B'
+      return { line: both('Only one end can send, and the clock moves it. RUN to Site ' + g.site), marks: [], left: CLOCK.every, moved: -99 }
+    },
+    tick(g, d) {
+      if (g.device) {
+        d.line = both(null)
+        return
+      }
+      const t = g.time - g.liveAt
+      d.left = CLOCK.every - t % CLOCK.every
+      const turn = Math.floor(t / CLOCK.every)
+      const site = (g.round + turn) % 2 ? 'A' : 'B'
+      if (site !== g.site) {
+        g.site = site
+        d.moved = g.time
+        g.calls = {}
+        tell(g, { type: 'clock', site })
+      }
+      const next = site === 'A' ? 'B' : 'A'
+      d.line = { a: g.time - d.moved < 5 ? 'THE CLOCK STRUCK: THE SET IS AT SITE ' + site + '. GO'
+        : d.left < CLOCK.warn ? 'The set moves to Site ' + next + ' in ' + Math.ceil(d.left)
+          : t < 14 ? 'Only Site ' + site + ' can send. RUN to the light' : null,
+      b: g.time - d.moved < 5 ? 'THE SET MOVED TO SITE ' + site + '. GO' : d.left < CLOCK.warn ? 'The set moves to Site ' + next + ' in ' + Math.ceil(d.left) : null }
+    },
+    bot: () => null
+  },
+
+  flare: {
+    start() {
       return { line: both("The boat's flares: when one bursts, STAND STILL"), marks: [], phase: 'dark', caught: {} }
     },
     tick(g, d) {
@@ -89,7 +199,7 @@ const RULES = {
   },
 
   cable: {
-    start(g) {
+    start() {
       return { line: { a: 'Their balloon lights the avenue. CUT ITS CABLE at the winch', b: 'The balloon is your light. Keep them off the winch' },
         marks: [{ x: WINCH.x, y: 1.9, z: WINCH.z, tag: '!', label: 'Cut the cable', kind: 'change' }], cut: null }
     },
@@ -172,7 +282,7 @@ const RULES = {
       const left = d.marks.length
       const soon = BOYS.patience - t
       d.line = { a: null, b: !left ? (d.boys.some(b => b.state === 'going' && g.time - b.at < 5) ? 'HE IS GOING HOME. Let him walk' : null)
-        : soon < 10 ? 'Their whistle in ' + Math.max(1, Math.ceil(soon)) + '. WALK UP and send him home'
+        : soon < 7 ? 'Their whistle in ' + Math.max(1, Math.ceil(soon)) + '. WALK UP and send him home'
           : (left > 1 ? 'Two boys will not shoot' : 'One boy will not shoot') + '. WALK UP, hold E, send him home' }
     },
     hold(g, p, d, input, dt) {
@@ -216,6 +326,21 @@ const RULES = {
   }
 }
 
+// A long gun, a waistcoat and full pockets, out of the crate.
+function arm(g, p, id) {
+  if (p.primary !== id) {
+    if (p.primary) delete p.inventory[p.primary]
+    p.primary = id
+    p.inventory[id] = supply(id, g.short)
+  } else Object.assign(p.inventory[id], supply(id, g.short))
+  if (p.gun === 'pulse') Object.assign(p.inventory.pulse, { ammo: p.ammo, reserve: p.reserve, bloom: p.bloom })
+  p.gun = id
+  Object.assign(p, p.inventory[id])
+  p.reload = 0
+  p.armor = 100
+  p.hp = Math.max(p.hp, 100)
+}
+
 function both(text) {
   return { a: text, b: text }
 }
@@ -245,5 +370,8 @@ export function deedLamps(g) {
 export function deedView(g, team) {
   const d = g.deed
   if (!d) return undefined
-  return { ...d, caught: undefined, line: d.line?.[team] ?? null, marks: team === ours(g) ? d.marks : [] }
+  const own = p => p.team === team
+  // What he may hear: his own rings and theirs; who heard whom stays with the server.
+  return { ...d, caught: undefined, run: undefined, rung: undefined, heard: undefined,
+    rings: d.rings?.map(r => ({ x: r.x, z: r.z, at: r.at, mine: own(r) })), line: d.line?.[team] ?? null, marks: team === ours(g) ? d.marks : [] }
 }

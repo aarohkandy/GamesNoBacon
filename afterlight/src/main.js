@@ -424,7 +424,7 @@ function begin() {
 }
 function take(choiceId) {
   // what a hand has done (the bag, the rope) is said once: behind a loading picture it waits, it is not dropped
-  if (covered() && view !== 'choices') {
+  if (covered() && (view !== 'choices' || game.node.patch)) { // the plug's hold is spent once: never drop it
     const token = renderCount;
     setTimeout(() => { if (token === renderCount) take(choiceId); }, 200);
     return;
@@ -726,6 +726,7 @@ function mourn(done, failed) {
       screen.innerHTML = `<button class="dialogue mourn" data-do="skip-kept" aria-label="Continue">
         ${text ? `<span class="subtitle" aria-live="polite"><span class="spoken">${text}</span></span>` : ''}
         <span class="next rest">Continue ${icon('chevron')}</span></button>`;
+      film.speak('',''); // heard over the picture: nobody in it mouths the words
       if (text && voiced && prefs.voices) voice.start('Mara',text);
       // held: the words, then quiet. A paused game holds it too.
       let left = Math.max(recorded + 3.5, 6);

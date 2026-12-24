@@ -13,6 +13,7 @@ import { sideName } from './ui.js'
 import { buildNights } from './nights.js'
 import { story } from './story.js'
 import { createLightRig } from './light-rig.js'
+import { PLACE_SCALE, createScaled } from './render-scale.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
 const { damp, lerp } = THREE.MathUtils
@@ -136,6 +137,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   // The player's own field of view, about the map's: 70 on the slider is the map as built.
   let wide = baseFov
   const state = { time: 0, viewId: -1, height: 1.55, kick: 0, recover: 30, roll: 0, stride: 0, bob: 0 }
+  const scaled = createScaled(renderer)
   let preset, currentQuality, viewportHeight = 1
   function resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight)
@@ -145,8 +147,12 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
     hands.updateProjectionMatrix()
-    district?.resize(currentQuality)
+    const scale = currentQuality === 'medium' ? PLACE_SCALE[mapId] : 1
+    if (district) district.resize(currentQuality, scale)
+    else scaled.resize(scale)
   }
+  // The speed and picture probe compares sizes in one run; remove with it.
+  globalThis.__scale = s => { PLACE_SCALE[mapId] = s; resize() }
   function settings(newQuality) {
     const next = presets[newQuality]
     if (next === preset) return
@@ -206,10 +212,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       if (district) {
         district.reflect()
         district.draw(0)
-      } else {
-        renderer.clear()
-        renderer.render(scene, camera)
-      }
+      } else scaled.draw(scene, camera)
     }
     // The mirror only draws for a camera standing above the road.
     if (camera.position.y < 1) {
@@ -390,10 +393,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     const mirrored = district?.reflect()
     if (game) lights.shadows(state.time, currentQuality, mirrored)
     if (district) district.draw(state.time)
-    else {
-      renderer.clear()
-      renderer.render(scene, camera)
-    }
+    else scaled.draw(scene, camera)
     if (game && !story.running && (view.alive || view.fall != null)) {
       lights.update(camera, dt, flash)
       renderer.clearDepth()

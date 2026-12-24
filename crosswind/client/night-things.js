@@ -2,7 +2,8 @@
 // boat's flare bursting overhead, the white rags of the two boys who will not shoot. All of it is
 // built at load with plain materials and only shown, moved or hidden in play.
 import * as THREE from 'three'
-import { WINCH, FLARE } from '../shared/night-rules.js'
+import { WINCH, FLARE, CRATE } from '../shared/night-rules.js'
+import { sites as stormSites } from '../shared/storm.js'
 
 // A soft round glow, made once.
 function glowTexture(size = 64) {
@@ -67,11 +68,10 @@ function flare(map) {
   const spark = glow(map, 0xffb070, 1.3), core = glow(map, 0xffd0c0, 4.5), wash = glow(map, 0xff2a14, 34)
   here.add(spark, core, wash)
   // Tests build the nights with no page to paint on.
-  const wall = typeof document === 'undefined' ? { style: {} } : document.createElement('div')
-  wall.id = 'flare-wash'
-  wall.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .12s;' +
-    'background:radial-gradient(ellipse at 50% 20%,rgba(255,60,30,.34),rgba(200,20,10,.55) 100%);box-shadow:inset 0 0 0 6px #ff3a22'
-  if (typeof document !== 'undefined') document.body.append(wall)
+  const wall = typeof document === 'undefined' ? null : document.createElement('div')
+  if (wall) Object.assign(wall, { id: 'flare-wash' }).style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .12s;' +
+    'background:radial-gradient(ellipse at 50% 20%,rgba(255,60,30,.2),rgba(200,20,10,.45) 100%);box-shadow:inset 0 0 0 6px #ff3a22'
+  if (wall) document.body.append(wall)
   let phase = 'dark', at = 0
   return {
     group: here,
@@ -85,9 +85,9 @@ function flare(map) {
       core.position.set(-4, 16 - age * .7, 4)
       wash.position.copy(core.position)
       wash.material.opacity = .85 + .15 * Math.sin(time * 37)
-      wall.style.opacity = phase === 'lit' ? '1' : '0'
+      if (wall) wall.style.opacity = phase === 'lit' ? '1' : '0'
     },
-    off() { wall.style.opacity = '0' }
+    off() { if (wall) wall.style.opacity = '0' }
   }
 }
 
@@ -98,13 +98,13 @@ function rags() {
   const wood = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: .9 })
   const all = [0, 1].map(() => {
     const one = new THREE.Group()
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.5, 6), wood)
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.7, 6), wood)
     stick.position.y = 1.55
-    const rag = new THREE.Mesh(new THREE.PlaneGeometry(.62, .42, 6, 1), cloth)
+    const rag = new THREE.Mesh(new THREE.PlaneGeometry(.95, .62, 8, 1), cloth)
     const p = rag.geometry.getAttribute('position')
-    for (let i = 0; i < p.count; i++) p.setZ(i, .05 * Math.sin((p.getX(i) + .31) * 14))
+    for (let i = 0; i < p.count; i++) p.setZ(i, .05 * Math.sin((p.getX(i) + .48) * 11))
     rag.geometry.computeVertexNormals()
-    rag.position.set(.33, 2.07, 0)
+    rag.position.set(.49, 2.15, 0)
     one.add(stick, rag)
     here.add(one)
     return one
@@ -124,12 +124,111 @@ function rags() {
   }
 }
 
+// Rings on the water where a man is running: white for our own side, red for theirs and seen
+// through walls, because sound goes round them.
+function rings(ground) {
+  const here = new THREE.Group(), one = new THREE.Object3D()
+  const shape = new THREE.RingGeometry(.82, 1, 36).rotateX(-Math.PI / 2)
+  const make = (color, opacity, depthTest) => {
+    const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, depthTest, fog: false }), 48)
+    mesh.frustumCulled = false
+    mesh.renderOrder = 30
+    mesh.count = 0
+    here.add(mesh)
+    return mesh
+  }
+  const mine = make(0xbfd6e8, .45, true), theirs = make(0xff3a22, .85, false)
+  return {
+    group: here,
+    update(time, game) {
+      let a = 0, b = 0
+      for (const r of game.deed.rings ?? []) {
+        const age = Math.max(0, game.time - r.at)
+        if (age > 1.1) continue
+        one.position.set(r.x, ground(r.x, r.z) + .09, r.z)
+        one.scale.setScalar(.35 + age * 1.5)
+        one.updateMatrix()
+        const mesh = r.mine ? mine : theirs, i = r.mine ? a++ : b++
+        if (i < 48) mesh.setMatrixAt(i, one.matrix)
+      }
+      mine.count = Math.min(48, a)
+      theirs.count = Math.min(48, b)
+      mine.instanceMatrix.needsUpdate = theirs.instanceMatrix.needsUpdate = true
+    }
+  }
+}
+
+// The crate of guns on the crane's rope, lowering onto the Plaza with a lamp on it.
+function crate(map) {
+  const here = new THREE.Group(), load = new THREE.Group()
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: .8, emissive: 0x2a1a08 })
+  const band = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: .5, metalness: .6 })
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, .9, 1), wood)
+  box.position.y = .45
+  load.add(box)
+  for (const x of [-.52, .52]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(.09, .94, 1.04), band)
+    strap.position.set(x, .45, 0)
+    load.add(strap)
+  }
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.56, .08, 1.06), band)
+  lid.position.y = .92
+  load.add(lid)
+  const rope = rod(new THREE.Vector3(0, .95, 0), new THREE.Vector3(0, 24, 0), .04, band)
+  load.add(rope)
+  const lamp = glow(map, 0xffc060, 2.6)
+  lamp.position.y = 1.5
+  load.add(lamp)
+  // A column of light to run to, seen from either start.
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.45, .9, 30, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
+  beam.position.y = 15
+  here.add(load, beam)
+  here.position.set(CRATE.x, 0, CRATE.z)
+  let open = false
+  return {
+    group: here,
+    update(time, game) {
+      open = !!game.deed.taken
+      load.position.y = game.phase === 'live' ? game.deed.height : CRATE.drop
+      rope.visible = load.position.y > .05
+      lamp.visible = beam.visible = !open && time % 1.2 < .95
+      lid.position.set(open ? .9 : 0, open ? .08 : .92, 0)
+      lid.rotation.z = open ? -.35 : 0
+    }
+  }
+}
+
+// The clock's light stands on the one site that can send tonight.
+function beacon(map, ground) {
+  const here = new THREE.Group()
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.7, 1.6, 40, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
+  beam.position.y = 20
+  const pool = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: .7, depthWrite: false, fog: false }))
+  pool.position.y = .1
+  const star = glow(map, 0xffd890, 4)
+  star.position.y = 7
+  here.add(beam, pool, star)
+  return {
+    group: here,
+    update(time, game) {
+      const site = stormSites.find(s => s.id === game.site)
+      here.visible = !!site && !game.device
+      if (!site) return
+      here.position.set(site.x, ground(site.x, site.z), site.z)
+      // It flickers for the last seconds before the clock moves it.
+      beam.material.opacity = game.deed.left < 4 && time % .4 < .2 ? .06 : .22
+    }
+  }
+}
+
 /** Once per renderer, before warm(). Returns update(time, game). */
 export function buildNightThings(scene, mapName, ground) {
   const map = glowTexture()
   const things = {}
-  if (mapName === 'storm') things.cable = winch(map, ground)
-  if (mapName === 'cape') things.flare = flare(map)
+  if (mapName === 'storm') Object.assign(things, { cable: winch(map, ground), wade: rings(ground), clock: beacon(map, ground) })
+  if (mapName === 'cape') Object.assign(things, { flare: flare(map), crate: crate(map) })
   if (mapName === 'ridge') things.boys = rags()
   for (const [rule, thing] of Object.entries(things)) {
     thing.group.name = 'Night rule / ' + rule

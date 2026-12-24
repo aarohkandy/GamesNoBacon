@@ -146,6 +146,10 @@ function coalFlame() {
   return group
 }
 
+// The same flame for whoever else holds one (Pia's tin, lamp-set.js): clones share its shaders and its glow picture.
+let proto = null
+export const flame = () => (proto ??= coalFlame()).clone()
+
 export function createCrew(scene, flash) {
   const lamps = createLamps(scene)
   const root = new THREE.Group()
@@ -344,24 +348,26 @@ export function createCrew(scene, flash) {
       // In the two hands; walking or held out, in the right one; hands spread, just under between them.
       ;(m.hold === 'one' || m.going ? m.body.hand : m.body.cup || m.body.hand)(m.coal.position)
       m.coal.position.y += m.hold === 'warm' ? -.05 : .035
-      // A child's is a third as bright: her face is the thing to see, not the cup.
-      const small = m.look === 'child' ? .33 : 1
+      // A child's flame stands up out of her tin, not inside it, and lights her chin and fingers from just in front.
+      const tin = m.look === 'child' && m.body.group.getObjectByName('held')
+      if (tin) tin.getWorldPosition(m.coal.position).y += .072
+      const small = m.look === 'child' ? .7 : 1
       // It catches: nothing, then a flare over the steady flame, then breathing.
       m.glow = Math.min(1, m.glow + dt * 1.6)
       const flicker = 1 + .12 * Math.sin(clock * 11 + m.id) * Math.sin(clock * 7 + m.id * 3)
       const flare = 1 + .6 * Math.sin(Math.PI * Math.min(1, m.glow))
-      const size = m.glow * (small < 1 ? .65 : .9)
+      const size = m.glow * (small < 1 ? .85 : .9)
       m.coal.scale.set(size, size * flicker * flare, size)
       const far = Math.hypot(m.x - eye.x, m.z - eye.z), power = .12 * small * m.glow * flicker * flare * (m.id === favourite ? 1.25 : 1)
       // In front and above the hands, so it is the face that catches it, and off to one side, so the flame models it:
       // one cheek warm, the other left to the night.
-      const yaw = m.body.group.rotation.y, side = m.id % 2 ? .15 : -.15
-      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * .2 + Math.cos(yaw) * side, m.coal.position.y + .2, m.coal.position.z + Math.cos(yaw) * .2 - Math.sin(yaw) * side, power)
+      const yaw = m.body.group.rotation.y, side = tin ? (m.id % 2 ? .07 : -.07) : m.id % 2 ? .15 : -.15, ahead = tin ? .15 : .2
+      if (lit < coals.length) coals[lit++].set(m.coal.position.x + Math.sin(yaw) * ahead + Math.cos(yaw) * side, m.coal.position.y + (tin ? .09 : .2), m.coal.position.z + Math.cos(yaw) * ahead - Math.sin(yaw) * side, power)
       if (far < best) { best = far; nearest = m }
     }
     while (lit < coals.length) coals[lit++].w = 0
     if (nearest) spill.position.copy(nearest.coal.position).y -= .22
-    spill.intensity += ((nearest ? .05 * nearest.glow * (nearest.look === 'child' ? .33 : 1) : 0) - spill.intensity) * Math.min(1, dt * 5)
+    spill.intensity += ((nearest ? .05 * nearest.glow * (nearest.look === 'child' ? .8 : 1) : 0) - spill.intensity) * Math.min(1, dt * 5)
   }
 
   // Where each cold lamp is: hanging from the left hand, or stood beside them while they are busy. The light on its

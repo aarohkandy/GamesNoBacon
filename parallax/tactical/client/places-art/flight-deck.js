@@ -1,7 +1,7 @@
 // Flight Deck: above the weather, people asleep in hammocks close on both sides of the way through, each with a
 // lamp that is not lit. One sleeper's shadow lies eight metres long on the windbreak, breathing. Imports nothing
 // from the game: everything comes through kit (the play hands over how to make a person, `deck.make`).
-import { sag, since, glints } from './finale.js'
+import { sag, since, glints, pool } from './finale.js'
 
 const FROST = 0xc4d6ff
 // The one lamp left burning, and the canvas its light is thrown on.
@@ -533,20 +533,26 @@ export function build({ T, add, rod, rand, group, card }) {
     const at = (far, across, y) => [eye[0] + ahead[0]*far + side[0]*across, y, eye[2] + ahead[2]*far + side[2]*across]
     const HONEY = [3.4, 1.7, .45], ROSE = [3.4, .9, .5], CREAM = [3, 2.4, 1.3]
     for (const [n, [a, b, drop]] of /** @type {[number[], number[], number][]} */ ([
-      [[1.9, -2.8, 2.5], [2.2, 2.8, 2.5], .3], [[3.2, -4, 3.1], [3.6, 4, 3], .5], [[4.6, -5.2, 3.7], [4.4, 5.2, 3.8], .6],
+      [[3.2, -4, 3.1], [3.6, 4, 3], .5], [[4.6, -5.2, 3.7], [4.4, 5.2, 3.8], .6],
       // along the deckhouse wall, three tiers
       [[5.85, -6, 2], [5.85, 6, 2], .3], [[5.85, -6, 3.2], [5.85, 6, 3.1], .4], [[5.85, -6, 4.4], [5.85, 6, 4.5], .45],
       // and away over the open side
       [[9, 4, 4.5], [20, 13, 9], 1.2], [[8, 6.5, 2.8], [17, 16, 6], 1],
     ]).entries()) {
-      sag(at(...a), at(...b), n > 5 ? 17 : 11 + n, drop).forEach((p, i, all) => {
+      sag(at(...a), at(...b), a[0] > 7 ? 17 : 12 + n, drop).forEach((p, i, all) => {
         const when = .2 + n*.38 + Math.abs(i - (all.length - 1)/2)*.07
-        lanterns_.push({ at: p, delay: when, colour: [HONEY, HONEY, CREAM, ROSE][(i + n) % 4], scale: n > 5 ? 1.6 : 1 })
+        lanterns_.push({ at: p, delay: when, colour: [HONEY, HONEY, CREAM, ROSE][(i + n) % 4], scale: a[0] > 7 ? 1.5 : .8 })
       })
     }
     const part = glints(T, 'deck lanterns', lanterns_, { shape: new T.SphereGeometry(.09, 12, 9).scale(1, 1.3, 1), glow: .85, halo: .24 })
     group.add(part.group)
-    return part
+    // their light on the planks and on the deckhouse wall, so they read as lamps and not as dots in the black
+    const washes = [
+      pool(T, { at: at(3.4, 0, .05), turn: [-Math.PI/2, 0, 0], size: [10, 10], colour: [.34, .17, .06], from: .4, over: 2.4 }),
+      pool(T, { at: at(5.9, -1.8, 2.6), turn: [0, Math.atan2(-ahead[0], -ahead[2]), 0], size: [10, 6], colour: [.26, .14, .06], from: 1, over: 2.2 }),
+    ]
+    for (const wash of washes) group.add(wash.mesh)
+    return { update(t) { part.update(t); for (const wash of washes) wash.update(t) } }
   })()
 
   const from = new T.Vector3(), target = new T.Vector3()

@@ -320,7 +320,8 @@ export function build(ctx) {
   let last = null, litAt = -10, was = true
   function update(time, game) {
     // The cable cut (shared/night-rules.js): slowly at first, then away over the roofs.
-    const cut = game?.deed?.cut, rise = cut == null ? 0 : Math.min(70, 1.6 * Math.max(0, time - cut) ** 1.6)
+    // The cut is on the match's clock; `time` here is the picture's own.
+    const cut = game?.deed?.cut, rise = cut == null ? 0 : Math.min(70, 2.2 * Math.max(0, game.time - cut) ** 1.6)
     gondola.position.set(rise * .18, rise, -rise * .3)
     patch.visible = !rise
     const step = last === null ? 0 : Math.min(.1, Math.max(0, time - last))

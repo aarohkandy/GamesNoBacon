@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, joinGame, step } from '../shared/game.js'
 import { matchOptions, newSave } from '../shared/campaign.js'
-import { FLARE, WINCH, BOYS, deedView } from '../shared/night-rules.js'
+import { FLARE, WINCH, BOYS, CRATE, CLOCK, deedView } from '../shared/night-rules.js'
 
 // A story night, live, with the man in the seat.
 function night(match, seed = 3) {
@@ -91,4 +91,45 @@ test('the whistle turns the boys nobody went to', () => {
   run(g, man, BOYS.patience + 1)
   assert.ok(g.deed.boys.every(b => b.state === 'turned'))
   assert.equal(deedView(g, man.team).marks.length, 0)
+})
+
+test('running through the water rings and is heard; walking is not', () => {
+  for (const walk of [false, true]) {
+    const { g, man } = night(1)
+    for (const p of g.players) if (p !== man) p.alive = false
+    g.players.find(p => p.team !== man.team).alive = true
+    // Up Clock Avenue, where nothing is in the way for a second and more.
+    Object.assign(man, { x: 0, z: 14, yaw: 0 })
+    for (let i = 0; i < 45; i++) {
+      for (const p of g.players) if (p !== man) p.x = 30, p.z = 30, p.cooldown = 1
+      step(g, new Map([[man.id, { yaw: 0, pitch: 0, forward: 1, strafe: 0, walk }]]), 1 / 60)
+    }
+    assert.equal(!!g.deed.heard[man.id], !walk)
+    assert.equal(deedView(g, man.team).rings.some(r => r.mine), !walk)
+    assert.equal(deedView(g, man.team).heard, undefined, 'who heard whom stays with the server')
+  }
+})
+
+test('the crate lands, and the side that opens it takes long guns', () => {
+  const { g, man } = night(4)
+  run(g, man, .2)
+  for (const p of g.players) if (p !== man) p.alive = p.team === man.team
+  g.players.find(p => p.team !== man.team).alive = true
+  Object.assign(man, { x: CRATE.x + 1, z: CRATE.z, y: 0 })
+  for (const p of g.players) if (p !== man) Object.assign(p, { x: 30, z: p.team === man.team ? 30 : -30 })
+  assert.ok(g.deed.height > 0)
+  run(g, man, CRATE.lands)
+  assert.equal(man.action, 'Break open the crate')
+  run(g, man, CRATE.seconds + .2, { interact: true })
+  assert.equal(g.deed.taken.team, man.team)
+  assert.equal(man.gun, 'vector')
+  assert.equal(man.armor, 100)
+})
+
+test('the clock moves the only set that can send', () => {
+  const { g, man } = night(6)
+  const first = g.site
+  assert.ok(['A', 'B'].includes(first))
+  run(g, man, CLOCK.every + .2)
+  assert.notEqual(g.site, first)
 })

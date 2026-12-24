@@ -140,7 +140,7 @@ function showPlace(g, team) {
 // A burning shopfront or a falling load is already in the mask (it has
 // happened) but stays out of the walls until it is over.
 export function activate(g) {
-  activateMap(g.map, g.tram?.shift, g.city.mask & ~g.city.pending)
+  activateMap(g.map, g.tram?.shift, g.city.mask & ~g.city.pending, g.remembers)
 }
 
 const BURN = 12, CREAK = .5, ROLL = 1.2
@@ -304,15 +304,12 @@ const clear = (a, b) => visible(a.x, a.z, b.x, b.z, a.y + eyeHeight(a), b.y + ey
 // What the man in the seat can see: ahead of him, in range and not behind a wall.
 export const inView = (man, q) => distance(man, q) < 40 && Math.abs(turned(bearing(man, q) - man.yaw)) < .9 && clear(man, q)
 
-// No man is hurt out of nowhere. A guard he has not lately had in view shouts from where he stands
-// and puts the round past him (tracer, flash, chips, the report from that side), and nothing of that
-// man's can touch him until `beat` later.
-function wide(g, p) {
-  if (!g.foeTeam || p.team !== g.foeTeam) return null
-  const man = leader(g)
-  if (!man?.alive) return null
-  const d = Math.max(1, distance(p, man)), at = bearing(p, man)
-  if (Math.abs(turned(at - p.yaw)) > .15 + .5 / d || g.time - (g.fair.seen[p.id] ?? -Infinity) < NIGHT.recall) return null
+// No man is hurt out of nowhere. When a guard he has not lately had in view would hit him, the
+// guard shouts from where he stands and the round goes past instead (tracer, flash, chips, the report
+// from that side), and nothing of that man's can touch him until `beat` later.
+function wide(g, p, struck) {
+  const man = g.foeTeam && p.team === g.foeTeam ? leader(g) : null
+  if (!man || !struck.has(man) || g.time - (g.fair.seen[p.id] ?? -Infinity) < NIGHT.recall) return null
   let warning = g.fair.warned[p.id]
   if (!warning || g.time - warning.last > NIGHT.recall) {
     warning = g.fair.warned[p.id] = { at: g.time }
@@ -321,7 +318,7 @@ function wide(g, p) {
   warning.last = g.time
   if (g.time - warning.at >= NIGHT.beat - 1e-6) return null
   // Past him on whichever side the tracer crosses in front of his eyes.
-  const off = Math.atan2(1.2, d)
+  const d = Math.max(1, distance(p, man)), at = bearing(p, man), off = Math.atan2(1.2, d)
   const front = yaw => (man.x - p.x + Math.sin(yaw) * d) * Math.sin(man.yaw) + (man.z - p.z + Math.cos(yaw) * d) * Math.cos(man.yaw)
   return { yaw: front(at + off) >= front(at - off) ? at + off : at - off, pitch: Math.atan2(man.y + 1.5 - p.y - eyeHeight(p), d) }
 }
@@ -447,11 +444,13 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
   fund = 0, surrender = false, short = false, broadcast = null, rule = null,
   // Scenery only: what stands in the street. A night names its own.
-  landmarks = QUICK_LANDMARKS[map] ?? [] } = {}) {
+  landmarks = QUICK_LANDMARKS[map] ?? [],
+  // What last night left by the start, solid where remembered.js says.
+  remembers = null } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, landmarks: [...landmarks],
+    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, rule, landmarks: [...landmarks], remembers,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -689,25 +688,34 @@ function shoot(g, p) {
   p.acted = true
   p.cooldown = gear.interval
   p.lastShot = g.time
-  const miss = wide(g, p), kick = recoil(p)
-  const spread = miss ? 0 : shotSpread(p)
-  const yaw = miss?.yaw ?? p.yaw + kick.yaw, pitch = miss?.pitch ?? p.pitch + kick.pitch
-  // A beat after the warning, for him to answer it.
-  if (miss) p.cooldown = Math.max(p.cooldown, NIGHT.beat)
+  const kick = recoil(p), spread = shotSpread(p)
+  let yaw = p.yaw + kick.yaw, pitch = p.pitch + kick.pitch
   const eye = p.y + eyeHeight(p)
   const reaches = r => !gear.range || Math.hypot(r.x - p.x, r.y - eye, r.z - p.z) <= gear.range
   ++p.burst
   const struck = new Map()
   let result
-  for (let n = 0; n < (gear.pellets || 1); n++) {
-    const offset = Math.sqrt(random(g)) * spread
-    const theta = random(g) * 2 * Math.PI
-    const trace = traceShot(p, g.players, yaw + Math.sin(theta) * offset, pitch + Math.cos(theta) * offset)
-    result ??= trace
-    if (!trace.hit || !reaches(trace)) continue
-    const entry = struck.get(trace.hit) || { pellets: 0, trace }
-    entry.pellets++
-    struck.set(trace.hit, entry)
+  const cast = spread => {
+    struck.clear()
+    result = undefined
+    for (let n = 0; n < (gear.pellets || 1); n++) {
+      const offset = Math.sqrt(random(g)) * spread
+      const theta = random(g) * 2 * Math.PI
+      const trace = traceShot(p, g.players, yaw + Math.sin(theta) * offset, pitch + Math.cos(theta) * offset)
+      result ??= trace
+      if (!trace.hit || !reaches(trace)) continue
+      const entry = struck.get(trace.hit) || { pellets: 0, trace }
+      entry.pellets++
+      struck.set(trace.hit, entry)
+    }
+  }
+  cast(spread)
+  const miss = wide(g, p, struck)
+  if (miss) {
+    ;({ yaw, pitch } = miss)
+    cast(0)
+    // A beat after the warning, for him to answer it.
+    p.cooldown = Math.max(p.cooldown, NIGHT.beat)
   }
   p.bloom = Math.min(0.036, p.bloom + gear.kick * 0.56)
   // ponytail: the shot event names only the worst hit; a second man caught by

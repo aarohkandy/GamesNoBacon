@@ -96,6 +96,24 @@ export function glints(T, name, items, how) {
   return { group, update }
 }
 
+/**
+ * A soft wash of their light on a floor or a wall: one flat card that only adds to what is there.
+ * @param {any} T
+ * @param {{ at: number[], turn: number[], size: number[], colour: number[], from: number, over?: number }} how
+ */
+export function pool(T, { at, turn, size, colour: [r, g, b], from, over = 2 }) {
+  const mesh = new T.Mesh(new T.PlaneGeometry(size[0], size[1]), new T.MeshBasicMaterial({ color: 0, map: soft(T), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide }))
+  mesh.name = 'finale pool'
+  mesh.position.set(at[0], at[1], at[2])
+  mesh.rotation.set(turn[0], turn[1], turn[2], 'YXZ')
+  mesh.userData.skipDeckReflection = true
+  function update(t) {
+    const k = Math.max(0, Math.min(1, (t - from)/over))
+    mesh.material.color.setRGB(r*k, g*k, b*k)
+  }
+  return { mesh, update }
+}
+
 /** Points that sag between two ends: for lanterns and bulbs on a wire. */
 export function sag(a, b, n, drop) {
   return Array.from({ length: n }, (_, i) => {

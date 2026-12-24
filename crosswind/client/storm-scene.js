@@ -315,13 +315,13 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   }
   return {
     audio, update, streetHeight, rim,
-    resize(preset) {
+    resize(preset, scale) {
       setScanQuality(preset)
       city.userData.setQuality(preset)
       street.setQuality(preset)
       fire.setQuality(preset)
       weather.setQuality(preset)
-      optics.resize(preset)
+      optics.resize(preset, scale)
     },
     // True on the frames that drew the wet road's mirror, so the shadow map can wait a frame.
     // `fresh` draws the mirror whatever its clock says, for the draws behind the loading screen.

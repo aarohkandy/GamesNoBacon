@@ -123,7 +123,7 @@ function nearRain(fallen) {
 
 // The thrown light: a ragged tongue of flame with a short tail that shows the way it came. Built once, three of
 // them, drawn only while one is in the air.
-const SPAN = 20, TRAIL = .14
+const SPAN = 20, TRAIL = .18
 function tongue() {
   const geometry = new THREE.BufferGeometry()
   const points = new THREE.BufferAttribute(new Float32Array((SPAN * 2 + 4) * 3), 3)
@@ -151,10 +151,10 @@ function tongue() {
         if (q.z > .5) {
           float r = length(q.xy), a = atan(q.y, q.x);
           float d = r * (1. + .22 * sin(a * 3. + clock * 37.) + .14 * sin(a * 5. - clock * 23.));
-          c = (vec3(1., .8, .5) * 3.4 * exp(-d * d * 14.) + vec3(1., .42, .1) * .55 * exp(-d * d * 3.6)) * max(0., 1. - r * r);
+          c = (vec3(1., .82, .52) * 5.5 * exp(-d * d * 11.) + vec3(1., .42, .1) * .8 * exp(-d * d * 3.6)) * max(0., 1. - r * r);
         } else {
           float k = q.y, flick = .78 + .22 * sin(k * 38. - clock * 55.) * sin(k * 17. - clock * 31.);
-          c = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 2.4 * k * sqrt(k) * exp(-q.x * q.x * 3.5) * max(0., 1. - q.x * q.x) * flick;
+          c = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 4.2 * k * sqrt(k) * exp(-q.x * q.x * 3.2) * max(0., 1. - q.x * q.x) * flick;
         }
         gl_FragColor = vec4(c * gain, 1.);
       }`
@@ -273,14 +273,14 @@ export function createImpact(scene) {
       tangent.copy(f.over).sub(f.from).multiplyScalar(1 - u).addScaledVector(along.copy(f.to).sub(f.over), u)
       view.copy(eyeAt).sub(p)
       // the same size on screen near and far, so it can be followed
-      const wide = THREE.MathUtils.clamp(view.length() * .013, .006, .18) * (.15 + .85 * k * k)
+      const wide = THREE.MathUtils.clamp(view.length() * .021, .008, .3) * (.15 + .85 * k * k)
       across.crossVectors(tangent, view).normalize().multiplyScalar(wide)
       at.setXYZ(i * 2, p.x - across.x, p.y - across.y, p.z - across.z)
       at.setXYZ(i * 2 + 1, p.x + across.x, p.y + across.y, p.z + across.z)
     }
     // the head, drawn out a little the way it is going
     view.copy(eyeAt).sub(f.head)
-    const size = THREE.MathUtils.clamp(view.length() * .036, .018, .5)
+    const size = THREE.MathUtils.clamp(view.length() * .056, .03, .7)
     view.normalize()
     along.copy(tangent).addScaledVector(view, -tangent.dot(view))
     if (along.lengthSq() < 1e-6) along.set(0, 1, 0)
@@ -311,7 +311,7 @@ export function createImpact(scene) {
         f.to.copy(end.to)
         const far = f.from.distanceTo(f.to)
         f.over.addVectors(f.from, f.to).multiplyScalar(.5).addScaledVector(end.bend, Math.min(1.7, .17 * far))
-        f.over.y += .2 + Math.min(.6, .03 * far)
+        f.over.y += .1 + Math.min(.35, .018 * far)
         f.head.copy(f.from)
         Object.assign(f, { t: 0, seconds: end.seconds, live: true, shed: 0 })
         return f

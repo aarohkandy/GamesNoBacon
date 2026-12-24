@@ -679,7 +679,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
       group.add(hand)
       return hand
     })
-    for (const s of [-1, 1]) { const rod_ = new T.Mesh(new T.CylinderGeometry(.018, .018, .9, 5).translate(0, .45, 0), frame.material); rod_.name = 'finale clock chain'; rod_.position.fromArray(round(.75, s*.6, 0)); group.add(rod_) }
+    for (const s of [-1, 1]) { const rod_ = new T.Mesh(new T.CylinderGeometry(.03, .03, 1.6, 5).translate(0, .8, 0), frame.material); rod_.name = 'finale clock chain'; rod_.position.fromArray(round(.75, s*.6, 0)); group.add(rod_) }
     const marks = Array.from({ length: 60 }, (_, i) => ({ at: round(.91, i/60*Math.PI*2, .09), delay: .15 + i*.022, colour: [4.5, 2.9, 1.1], scale: i % 5 ? .6 : 1.25 }))
     const bulbs = []
     for (const [n, end] of [at(2.6, -2.2, 3.75), at(2.6, 2, 3.75), at(7, -5, 3.3), at(5.5, 2.8, 3.1), at(13, -4, 3.9), at(13, 3.5, 3.9)].entries()) {
@@ -692,7 +692,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     for (const part of parts) group.add(part.group)
     parts.push({ group: face, update(t) {
       const k = catching(t, .5, 1.1)
-      face.material.color.setRGB(.05 + 1.9*k, .047 + 1.55*k, .042 + 1.0*k)
+      face.material.color.setRGB(.05 + 1.0*k, .047 + .82*k, .042 + .52*k)
       // from fourteen past nine, running to catch up with the night
       const run = t ? Math.min(1, Math.max(0, (t - .6)/3.6)) : 0, turns = run*run*(3 - 2*run)*5
       for (const [i, hand] of hands.entries()) {

@@ -354,12 +354,18 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   // Her ending: the running lights round the shroud come on one after another, once round and then again inside,
   // while she climbs to speed and the furnace flares (finale.js).
   const bulbs = []
-  for (const [r, n, from, scale] of [[14.2, 56, .5, 1], [11.9, 28, 2.6, .8]]) for (let i = 0; i < n; i++) {
+  for (const [r, n, from, scale] of [[14.2, 56, 1.4, 1], [11.9, 28, 2.9, .8]]) for (let i = 0; i < n; i++) {
     const a = i/n*Math.PI*2
     bulbs.push({ at: [CENTRE[0] + Math.sin(a)*r, CENTRE[1] + Math.cos(a)*r, CENTRE[2] + 1.9], delay: from + i*(2.2/n), colour: [6, 3.4, 1.3], scale })
   }
   const running_lights = glints(T, 'turbine', bulbs, { shape: new T.SphereGeometry(.24, 10, 8), glow: 3.4, halo: .34 })
   group.add(running_lights.group)
+  // First the deck's own lamps come on in a run toward her, along the left wall and then the roof edge.
+  const deck_run = []
+  for (let i = 0; i < 9; i++) deck_run.push({ at: [-30.85, 3.05, -9.4 - i*1.02], delay: .15 + i*.09, colour: [5, 2.6, .8], yaw: Math.PI/2 })
+  for (let i = 0; i < 12; i++) deck_run.push({ at: [-27.2 + i*.72, 5.25, -17.95], delay: 1 + i*.08, colour: [5, 3.3, 1.5] })
+  const bulkheads = glints(T, 'deck run', deck_run, { shape: new T.BoxGeometry(.36, .15, .08), glow: 1.3, halo: .24 })
+  group.add(bulkheads.group)
 
   // Battery lamps on her casing, amber: every light has a reason.
   const lampDots = [[1.2, 17.0], [2.65, 15.9]]
@@ -692,7 +698,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       g.font = 'bold 56px "Chalkboard SE", "Trebuchet MS", sans-serif'
       g.fillText('BACK WHEN', W/2, 74); g.fillText('SHE TURNS', W/2, 150)
     })
-    set('card', stuff(shut, weave, .8), new T.PlaneGeometry(.56, .33).rotateZ(-.09).rotateY(-Math.PI/2).translate(-18.9, .72, Z + .94))
+    set('card', stuff(shut, weave, .8), new T.PlaneGeometry(.5, .3).rotateZ(-.09).rotateY(-Math.PI/2).translate(-18.9, .72, Z + 1.05))
 
     // On the counter and the shelf: the pan with its lid, the kettle, vinegar, salt, a stack of old paper.
     const metal = materials.steel, paint = materials.paint
@@ -764,6 +770,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
       const wound = running || beats >= 10
       const end = since('turbine', dt), up = Math.min(1, end/4.5)
       running_lights.update(end)
+      bulkheads.update(end)
       // A blade's width per beat, over-running and settling; by herself at the end.
       if (wound) {
         speed += (.5 + 1.9*up*up - speed)*Math.min(1, dt*(end ? 2 : .7))

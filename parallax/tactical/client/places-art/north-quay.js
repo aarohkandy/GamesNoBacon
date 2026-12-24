@@ -18,7 +18,7 @@ export const mood = {
     [-10.5, 3.2, -30.5, .65, 8, WARM, { wake: true, post: true }],
     [8.8, 6.1, -39.3, 1.5, 15, PALE, { wake: true }],
   ],
-  steam: [[-7.5, .2, -21.5, 3.4, .8, 1.7, .09, 1], [-7.9, 2.4, -21.6, 2.4, 1, 1.8, .06, .8]],
+  steam: [[-7.5, .2, -21.5, 3.4, .8, 1.7, .09, 1], [-7.6, 1.3, -21.4, 1.3, .6, 1.2, .045, .8]],
   // High behind the night crew, so they stand dark against it.
   spot: { at: [5, 7.5, -26], to: [-12, .5, -27], colour: 0xdfeee8, intensity: 110, angle: 1.1, penumbra: .8, distance: 34, decay: 1.5 },
   hands: { rim: 0xcfe2e6, rimDir: [.1, .5, -.85], fill: 0x5f787a, fillLevel: .55 },
@@ -453,7 +453,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
   // the far ones first, dressed from masthead to bow and stern, each with its glow lying on the water. ----
   const fleet = (() => {
     const hulls = [], masts = [], bulbs = [], heads = [], shine = []
-    const SIZE = 1.3
+    const SIZE = 1.7
     // x, z, size, turned, when, the lamps' colour
     const AMBER = [5, 2.7, .8], GOLD = [5, 3.6, 1.5], RED = [5, .9, .5], GREEN = [1, 4, 2.2]
     for (const [x, z, k0, turn, when, c] of /** @type {[number, number, number, number, number, number[]][]} */ ([
@@ -461,11 +461,11 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       [-25, -48, 1.05, .5, 2, GOLD], [30, -47, 1.05, -.5, 2.4, GREEN], [1, -52, 1.2, .12, 2.8, GOLD], [-11, -43, 1, -.25, 3.3, AMBER], [21, -42, .95, .2, 3.8, RED],
     ])) {
       const k = k0*SIZE, ax = Math.cos(turn), az = -Math.sin(turn)
-      const p = (along, y) => [x + ax*along*k, y*k - .2, z + az*along*k]
+      const p = (along, y) => [x + ax*along*k, y*k*1.15 + .9, z + az*along*k]
       hulls.push({ at: p(0, 0), delay: when, colour: [.03, .055, .065], scale: k, yaw: turn })
       masts.push({ at: p(0, 0), delay: when, colour: [.04, .07, .08], scale: k })
       heads.push({ at: p(0, 4.9), delay: when, colour: c, scale: k*1.4 })
-      for (const end of [-2.7, 2.9]) sag(p(0, 4.7), p(end, 1.05), 9, .25*k).forEach((at, i) => bulbs.push({ at, delay: when + .12 + i*.055, colour: c, scale: k*.55 }))
+      for (const end of [-2.7, 2.9]) sag(p(0, 4.7), p(end, 1.05), 9, .25*k).forEach((at, i) => bulbs.push({ at, delay: when + .12 + i*.055, colour: c, scale: k*.8 }))
       for (const along of [-1.3, -.4, .5, 1.4]) bulbs.push({ at: [p(along, .62)[0], p(along, .62)[1], p(along, .62)[2] + .72*k], delay: when + .3, colour: GOLD, scale: k*.8 })
       shine.push({ at: [x, -.19, z + 2.6*k], delay: when + .1, colour: [c[0]*.14, c[1]*.14, c[2]*.14], scale: k, pitch: -Math.PI/2 })
     }
@@ -473,8 +473,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     const parts = [
       glints(T, 'fleet hulls', hulls, { shape: hull, over: .9 }),
       glints(T, 'fleet masts', masts, { shape: new T.BoxGeometry(.1, 4.2, .1).translate(0, 2.9, 0), over: .9 }),
-      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8), glow: 3.6, halo: .3 }),
-      glints(T, 'fleet bulbs', bulbs, { shape: new T.SphereGeometry(.12, 8, 6), glow: 1.1, halo: .22, over: .25 }),
+      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8), glow: 6, halo: .34 }),
+      glints(T, 'fleet bulbs', bulbs, { shape: new T.SphereGeometry(.12, 8, 6), glow: 2, halo: .24, over: .25 }),
       glints(T, 'fleet shine', shine, { shape: new T.CircleGeometry(.6, 16).scale(.75, 4, 1) }),
     ]
     for (const part of parts) group.add(part.group)

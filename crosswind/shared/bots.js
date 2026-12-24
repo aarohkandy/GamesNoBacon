@@ -1073,6 +1073,12 @@ export function botInput(game, p, dt) {
   const skill = BOT_LEVELS[clamp(under + ((p.index ?? 0) < Math.round((level - under) * 5) ? 1 : 0) - 1, 0, 9)]
   const [b, radio, elapsed] = squadFor(game, p)
   const now = game.time
+  // The clock moves the one site that can send: the plan moves with it.
+  if (game.deed?.rule === 'clock' && radio.main && radio.main.id !== game.site) {
+    radio.main = spots(game)[0]
+    radio.deploy = null
+    b.think = 0
+  }
   const layout = trackState()
   fires = blaze(game)
   if (b.layout !== layout || b.boxes !== boxes || b.fires !== fires.length) {
@@ -1203,7 +1209,8 @@ export function botInput(game, p, dt) {
   if (!urgent && !sent && !b.focus && !b.called && !game.device && !game.horned && elapsed < skill.creep && advanced(p) > CONTESTED &&
       !following(game, p)) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
-  else if (deed?.stand && !urgent) {
+  if (deed?.walk && !urgent && !sent) u.walk = true
+  if (!burning(p) && deed?.stand && !urgent) {
     u.forward = u.strafe = 0
     b.moving = false
   }

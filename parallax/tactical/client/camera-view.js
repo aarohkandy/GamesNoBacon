@@ -1,8 +1,9 @@
 // The camera check you see, and the small mirror in play. camera-check.js has the rules; this draws them:
-// your own picture, mirrored, a ring and a word on each hand the game sees, one title, one line, one bar.
+// your own picture, mirrored, a ring and a word on each hand the game sees, one title, one line, one bar,
+// and a lamp to throw at (or, if the camera misses the throw, to rest a hand over).
 // Nothing here records, saves or sends a picture.
-import { createCheck, createFresh } from './camera-check.js'
-import { createAdvice } from './hand-help.js'
+import { createCheck, createFresh, TARGET } from './camera-check.js'
+import { createAdvice, createRings, picture as drawing } from './hand-help.js'
 import { createScreenLight } from './camera-light.js'
 
 const PALE = '255,232,200', GOLD = '255,212,150', AMBER = '255,192,116', NIGHT = '4,6,11'
@@ -104,6 +105,25 @@ function flash(pen, W, H, x, y, age) {
   pen.globalCompositeOperation = 'source-over'
 }
 
+/** The lamp on the check screen: a small storm lantern. lit 0..1. */
+function lantern(pen, x, y, s, lit) {
+  glow(pen, x, y, s * (3 + lit * 4), GOLD, .5 + lit * .45, 'soft-light', .5)
+  glow(pen, x, y, s * (1.6 + lit), AMBER, .34 + lit * .4)
+  pen.fillStyle = `rgba(${AMBER},${.3 + lit * .45})`
+  pen.beginPath()
+  pen.roundRect(x - s * .46, y - s * .62, s * .92, s * 1.24, s * .3)
+  pen.fill()
+  glow(pen, x, y + s * .08, s * .5, PALE, .95, 'lighter', .5)
+  // cap, base and handle in dark brass
+  pen.fillStyle = pen.strokeStyle = 'rgb(58,42,28)'
+  pen.fillRect(x - s * .6, y - s * .84, s * 1.2, s * .26)
+  pen.fillRect(x - s * .6, y + s * .58, s * 1.2, s * .3)
+  pen.lineWidth = Math.max(1.5, s * .12)
+  pen.beginPath()
+  pen.arc(x, y - s * .84, s * .44, Math.PI, 0)
+  pen.stroke()
+}
+
 /** The video, mirrored, filling the canvas (which has the camera's own shape). */
 function mirrored(pen, video, W, H, tone) {
   pen.save()
@@ -173,6 +193,8 @@ const STYLE = `
 #calibrate.cam p{margin:0;color:#c3c9d1;font-size:clamp(16px,1.35vw,20px);line-height:1.4;max-width:36em;text-wrap:balance}
 #calibrate.cam .fill{display:grid;justify-items:center;gap:5px;color:rgb(${AMBER});font-size:14px;transition:opacity .2s}
 #calibrate.cam .bar{width:min(340px,70vw);height:9px;background:#f4efe324;border-radius:5px;overflow:hidden}
+#calibrate.cam .art{height:clamp(50px,7.5vh,68px)}
+#calibrate.cam .art svg{display:block;height:100%}
 #calibrate.cam .bar b{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER});box-shadow:0 0 10px rgb(${AMBER})}
 #calibrate.cam .note{color:#aab2bf;font-size:14px}
 #calibrate.cam .foot{position:relative;width:100%;display:grid;justify-items:center;gap:7px}
@@ -259,6 +281,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
     <div class="under"><span class="hand" data-side="left"><i></i><span></span></span><span class="private">The picture stays on this device.</span><span class="hand" data-side="right"><i></i><span></span></span></div>
     <div class="words"><div aria-live="polite" aria-atomic="true"><h2 id="cam-title"></h2><p id="cam-line"></p></div>
       <div class="fill"><span></span><div class="bar" role="progressbar" aria-labelledby="cam-title" aria-valuemin="0" aria-valuemax="100"><b></b></div></div>
+      <div class="art" hidden></div>
       <span class="note"></span></div>
     <span class="sr" role="status"></span>
     <div class="foot"><div class="ways"><span class="choices"></span><button type="button" class="mouse">Use the mouse instead</button></div><span class="cost"></span></div>`
@@ -268,6 +291,8 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   const chips = ['left', 'right'].map(side => { const chip = q(`[data-side="${side}"]`); return { side, chip, text: /** @type {HTMLElement} */ (chip.querySelector('span')) } })
   const view = q('.view'), canvas = /** @type {HTMLCanvasElement} */ (q('.picture')), pen = canvas.getContext('2d')
   const weather = rain(/** @type {HTMLCanvasElement} */ (q('.rain')))
+  const art = q('.art')
+  const rings = createRings(box) // the game's own closing ring
 
   const before = /** @type {HTMLElement | null} */ (document.activeElement)
   const hushed = [...root.children].filter(el => el instanceof HTMLElement && !el.inert)
@@ -279,6 +304,9 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   const detector = source.detector
   const video = source.video
   detector.profile = profile // a newcomer's hands are learned afresh
+  // the lamp here is something to throw at, though the night has not listed it: judge a throw as at a thing in play
+  const config = detector.config, farGate = config?.farGate
+  if (config) config.farGate = config.gate
   const meter = lightMeter(video, 300)
   const lamp = source.lamp ??= createScreenLight(root) // the source takes it down
   const fresh = createFresh()
@@ -293,14 +321,15 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   const stop = source.listen(events => {
     for (const e of events) {
       if (e.type === 'fizzle') turnedUntil = performance.now() + 2500
-      if (e.type !== 'burst') continue
+      // the check judges the resting hand itself, on its own lamp: a shot at something unseen is not a throw
+      if (e.type !== 'burst' || e.by === 'lock') continue
       burst = true
       for (const side of e.hand === 'both' ? ['left', 'right'] : [e.hand]) flashes.push({ side, t: performance.now(), ...last[side] })
     }
   })
 
   return new Promise(resolve => {
-    let timer = 0, shown = '', actions = '', readyAt = 0, moved = 0, movedAt = performance.now(), then = performance.now()
+    let timer = 0, shown = '', drawn = '', actions = '', readyAt = 0, moved = 0, movedAt = performance.now(), then = performance.now()
     const gathered = { left: 0, right: 0 }
 
     function finish(choice, learned) {
@@ -310,9 +339,11 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       removeEventListener('keydown', key, true)
       // skipping leaves a saved player their own hands
       detector.profile = choice === 'hands' ? learned : profile
+      if (config) config.farGate = farGate
       source.reset?.()
       box.classList.add('gone')
       setTimeout(() => {
+        rings.dispose()
         box.remove()
         for (const el of hushed) /** @type {HTMLElement} */ (el).inert = false
         before?.focus?.()
@@ -357,7 +388,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         return s && light[side].present ? { o: s.o, size: s.S } : null
       }
       const luma = meter(now)
-      const out = { stream, model: source.status?.model ?? 'ready', luma, lit: lamp.tick(luma, now), fps, blocked, canRetry: !!source.restart, span: source.stats?.span,
+      const out = { stream, model: source.status?.model ?? 'ready', luma, aspect: (video.videoWidth || 4) / (video.videoHeight || 3), lit: lamp.tick(luma, now), fps, blocked, canRetry: !!source.restart, span: source.stats?.span,
         light, seen: { left: seen('left'), right: seen('right') }, burst, turned: now < turnedUntil }
       burst = false
       return out
@@ -393,6 +424,13 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       fill.style.transform = `scaleX(${progress})`
       gauge.style.opacity = FILLING[v.stage] && progress > .02 ? '1' : '0'
       if (FILLING[v.stage]) put(filling, FILLING[v.stage])
+      if (v.art !== drawn) {
+        drawn = v.art
+        art.innerHTML = drawn ? drawing(drawn, true) : ''
+        art.hidden = !drawn
+      }
+      gauge.style.display = drawn ? 'none' : ''
+      line.hidden = !v.line
       bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)))
       put(note, v.note)
       const watching = ['find', 'fists', 'throw'].includes(v.stage)
@@ -451,6 +489,9 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       const dim = Math.max(gathered.left, gathered.right)
       if (live && dim > .05) { pen.fillStyle = `rgba(${NIGHT},${dim * .28})`; pen.fillRect(0, 0, w, h) }
 
+      const lamped = live && (v.stage === 'throw' || v.stage === 'ready')
+      if (lamped) lantern(pen, TARGET.x * w, TARGET.y * h, h * .05, v.stage === 'ready' ? 1 : v.restP)
+
       // light only where a hand is being seen right now
       for (const [i, side] of ['left', 'right'].entries()) {
         const hand = light[side], here = live && v.hands[side] !== 'unseen' && hand.at
@@ -464,7 +505,17 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       while (flashes.length && now - flashes[0].t > 700) flashes.shift()
       for (const f of flashes) flash(pen, w, h, f.x * w, f.y * h, now - f.t)
       if (live) feather(pen, w, h, .05)
-      for (const side of ['left', 'right']) if (live && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].cam ?? light[side].at, v.hands[side], v.good[side])
+      // the hand on the lamp wears the closing ring instead of its own
+      for (const side of ['left', 'right']) if (live && side !== v.restHand && v.hands[side] !== 'unseen' && light[side].at) ring(w, h, light[side].cam ?? light[side].at, v.hands[side], v.good[side])
+    }
+
+    /** The game's ring (hand-help.js) closing on the lamp. It takes an aim, so the lamp's place on screen is turned into one. */
+    function closing(v) {
+      const at = canvas.getBoundingClientRect(), tall = Math.tan(36 * Math.PI / 180)
+      const yaw = Math.atan((2 * (at.left + TARGET.x * at.width) / innerWidth - 1) * tall * innerWidth / innerHeight)
+      const pitch = Math.atan((1 - 2 * (at.top + TARGET.y * at.height) / innerHeight) * Math.cos(yaw) * tall)
+      const lock = side => ({ lock: v.restHand === side ? { p: v.restP, aim: { yaw, pitch } } : null })
+      rings.show(/** @type {any} */ ({ left: lock('left'), right: lock('right') }))
     }
 
     function frame() {
@@ -476,7 +527,10 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       weather(now)
       words(v)
       picture(v, seen.light, now, dt)
+      closing(v)
       if (v.stage === 'ready') {
+        // the resting hand's light has gone to the lamp: show it arrive
+        if (!readyAt && v.rested) flashes.push({ side: 'right', t: now, ...TARGET })
         readyAt ||= now
         // long enough to read it and to see the last throw out
         if (now - readyAt > 800) return finish(defaults || !v.profile ? 'defaults' : 'hands', v.profile)

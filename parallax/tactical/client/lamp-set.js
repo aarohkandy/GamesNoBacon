@@ -7,6 +7,7 @@ import { createFolk, glows } from './meridian-folk.js'
 import { catchSun } from './meridian-dawn.js'
 import { rand } from './meridian-stone.js'
 import { createBody } from './crew-body.js'
+import { flame } from './crew.js'
 import { makeLantern } from './lamps.js'
 import { textured } from './blackout-textures.js'
 import { loadDeckCast, createReunion, LINE_AT } from './close-up.js'
@@ -42,11 +43,12 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   body.group.position.set(x, y, z)
   body.group.rotation.y = face
   stage.add(body.group)
-  // Pia keeps hers in the tin she came with: a coal of light above her cupped hands.
+  // Pia keeps hers in the tin she came with: a small flame standing up out of it.
   const tin = look === 'child' && pose !== 'stand'
-  const lamp = pose === 'stand' ? null : tin ? new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(.8, .38, .13) })) : makeLantern()
+  const lamp = pose === 'stand' ? null : tin ? flame() : makeLantern()
   if (lamp) { if (!tin) lamp.scale.setScalar(.75); stage.add(lamp) }
-  // Pia's coal sits on bare tin: a third as strong, or the cup is a white blot.
+  const cup = tin ? body.group.getObjectByName('held') : null
+  // Pia's flame is a hand from her chin: a third as strong as a lantern, or her face is a white blot.
   const shine = tin ? 1.7 : 5
   if (glow) { glow.intensity = shine; glow.color.setRGB(1, tin ? .52 : .29, tin ? .22 : .05) }
   const at = new THREE.Vector3()
@@ -57,15 +59,16 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
     body.apply(state, dt)
     if (!lamp) return
     // The hand is found in the world; the lamp and its light are children of `stage`, which may sit far from it.
-    stage.worldToLocal(body.hand(at))
-    if (tin) {
+    stage.worldToLocal(cup ? cup.getWorldPosition(at) : body.hand(at))
+    if (cup) at.y += .072
+    else if (tin) {
       const turn = body.group.rotation.y
       at.x += Math.cos(turn) * .08 + Math.sin(turn) * .06
       at.y += .07
       at.z += -Math.sin(turn) * .08 + Math.cos(turn) * .06
     }
     lamp.position.copy(at)
-    glow?.position.set(at.x + Math.sin(body.group.rotation.y) * .15, at.y + (tin ? .14 : 0), at.z + Math.cos(body.group.rotation.y) * .15)
+    glow?.position.set(at.x + Math.sin(body.group.rotation.y) * .15, at.y + (tin ? .07 : 0), at.z + Math.cos(body.group.rotation.y) * .15)
   }
   update(0)
   return {

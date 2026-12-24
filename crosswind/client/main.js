@@ -368,6 +368,10 @@ function cue(e, view) {
     if (e.phase !== 'dark') audio.play(e.phase === 'warn' ? 'lastBell' : 'lamps', { lit: true, wall: 0 })
   } else if (e.type === 'cable') {
     audio.play('tramBell')
+  } else if (e.type === 'clock') {
+    audio.play('lastBell')
+  } else if (e.type === 'crate') {
+    audio.play('buy')
   } else if (e.type === 'death') {
     if (e.id !== myId) {
       renderer.shove(e.id, e.dx, e.dz)
@@ -440,7 +444,7 @@ function snapshot(state) {
   game = state
   // The city remembers: collision follows the server's change mask.
   const mask = game.city?.mask & ~game.city?.pending
-  activateMap(game.map, game.tram?.shift, mask)
+  activateMap(game.map, game.tram?.shift, mask, game.remembers)
   if (previous && mask !== (previous.city?.mask & ~previous.city?.pending)) predicted = null
   received = performance.now()
   player = game.players.find(p => p.id === myId) || game.waitingPlayer

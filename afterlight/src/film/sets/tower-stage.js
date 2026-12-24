@@ -344,8 +344,7 @@ export async function stageTower(kit, group, stage, models, { radius, doorTurn }
     walk('court-clerk', 'townsfolk_5', [-1.0, 0, -.55], 1.75, 'docs_hold', court, { holding: slip('paper'), grip: { pos: [.06, .03, 0], type: 'flat' }, anchor: false }),
     walk('clerk', 'townsfolk_5', [1.75, 0, -1.25], -1.75, 'point_right', ['spire-entry'], { holding: slip(), grip: { pos: [.05, .02, 0], type: 'flat' } }),
     walk('night-clerk', 'townsfolk_5', [-1.55, 0, .85], 2.0, 'docs_hold', ['spire-needle', 'spire-case', 'spire-claims'], { holding: slip('paper'), grip: { pos: [.06, .03, 0], type: 'flat' }, anchor: false }),
-    walk('nurse', 'townsfolk_4', [-1.45, 0, .9], 2.2, 'idle_2', ['spire-jack']),
-    walk('porter', 'townsfolk_3', [1.7, 0, -.9], -1.9, 'wait_1', ['spire-shutters', 'spire-calls']),
+    // the nurse and the market porter are voices on a line: they are seen where they are (story/where.js), not up here
     walk('gatekeeper', 'townsfolk_2', [-1.9, 0, -.2], 1.6, 'wait_2', ['spire-orders']),
     walk('courier', 'townsfolk_2', [1.5, 0, 1.95], -2.5, 'idle_2', ['spire-successor']),
     walk('keeper', 'townsfolk_6', [-1.6, 0, .9], 2.2, 'wait_2', ['spire-seal']),

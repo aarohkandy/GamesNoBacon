@@ -475,9 +475,10 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
     const blooms = [], hearts = [], lanterns = [], stems = []
     const eye = [-21.8, 1.55, 12], ahead = [.867, 0, .498], side = [-.498, 0, .867]
     const at = (far, across, y) => [eye[0] + ahead[0]*far + side[0]*across, y, eye[2] + ahead[2]*far + side[2]*across]
-    const TONES = [[2.4, .42, 1.05], [2, 1.7, 1.6], [1.5, .2, 1.5], [2.6, .8, 1.2]]
+    const TONES = [[1.25, .16, .5], [1.05, .82, .8], [.62, .07, .75], [1.35, .36, .5]]
     const flower = (x, y, z, when, tone, scale) => {
-      blooms.push({ at: [x, y, z], delay: when, colour: TONES[tone % 4], scale, roll: rand()*.9 - .45 })
+      const light = .45 + rand()*.75
+      blooms.push({ at: [x, y, z], delay: when, colour: TONES[tone % 4].map(v => v*light), scale: scale*.56, roll: rand()*.9 - .45 })
       if (blooms.length % 3 === 0) hearts.push({ at: [x, y, z], delay: when, colour: [3, 2.1, .5] })
     }
     // overhead, in front of the bridge
@@ -495,13 +496,13 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
       for (let j = 0; j < long; j++) flower(-16.25 + rand()*.1, 5.5 - j*.17 - rand()*.05, z + (rand() - .5)*.3, 1.3 + Math.abs(n - 8)*.07 + j*.05, n % 5 === 2 ? 1 : n, 1.25 - j*.04 + rand()*.3)
     }
     // climbing the house fronts, right (z 17.7) and left (z 10.5), from the ground up
-    for (const [z, out, x0, x1] of [[17.55, -1, -20.3, -16.7], [10.75, 1, -19.6, -17]]) {
+    for (const [z, out, x0, x1] of [[17.55, -1, -20.3, -16.7], [10.75, 1, -18.1, -16.5]]) {
       for (let n = 0; n < 7; n++) {
         let x = x0 + (n + .5)*(x1 - x0)/7
         for (let j = 0; j < 17; j++) {
           x += (rand() - .5)*.2
           flower(x + (rand() - .5)*.2, .25 + j*.28, z + out*rand()*.08, 1.6 + n*.11 + j*.09, (n + (j > 11 ? 1 : 0)) % 4, .75 + rand()*.6)
-          if (rand() < .5) flower(x + (rand() - .5)*.5, .25 + j*.28 + rand()*.15, z + out*rand()*.08, 1.75 + n*.11 + j*.09, n + 1, .55 + rand()*.4)
+          if (rand() < .9) flower(x + (rand() - .5)*.5, .25 + j*.28 + rand()*.15, z + out*rand()*.08, 1.75 + n*.11 + j*.09, n + 1, .55 + rand()*.4)
         }
       }
     }
@@ -513,7 +514,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
     const parts_ = [
       glints(T, 'orchid vines', stems, { shape: new T.BoxGeometry(.035, .035, .34), over: .2 }),
       glints(T, 'orchid blooms', blooms, { shape: face, face: eye, over: .35 }),
-      glints(T, 'orchid hearts', hearts, { shape: new T.SphereGeometry(.022, 6, 4), glow: .42, halo: .16 }),
+      glints(T, 'orchid hearts', hearts, { shape: new T.SphereGeometry(.022, 6, 4), glow: .3, halo: .1 }),
       glints(T, 'orchid lanterns', lanterns, { shape: new T.SphereGeometry(.17, 14, 10).scale(1, 1.15, 1), glow: 1.6, halo: .28 }),
     ]
     for (const part of parts_) group.add(part.group)

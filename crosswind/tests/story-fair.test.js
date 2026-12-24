@@ -84,7 +84,8 @@ test('a long quiet brings an order that says where and why, and a party with it'
   // The company is held far up the street, behind him, and nobody can be worn down.
   const tick = () => {
     for (const p of g.players) p.hp = 100
-    for (const p of g.players) if (p.team !== man.team) p.x = 0, p.z = -30
+    // Held, with their guns idle: a shot at him from behind would end the quiet the test is about.
+    for (const p of g.players) if (p.team !== man.team) p.x = 0, p.z = -30, p.cooldown = 1
     step(g, new Map([[man.id, { yaw: Math.PI, pitch: 0, forward: 0, strafe: 0 }]]), 1 / 30)
   }
   man.yaw = Math.PI

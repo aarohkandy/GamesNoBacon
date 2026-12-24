@@ -27,6 +27,15 @@ test('only what the man in the seat did is counted, once', () => {
   assert.doesNotMatch(said, /Sora|Hale|cut/)
 })
 
+test('the night\u2019s own thing is his when his hands did it', () => {
+  const d = newDeeds(), seen = {}, man = { ...me, kills: 0, assists: 0, action: 'Tell him to go home' }
+  const at = state => ({ players: [man], ledger: [], events: [], deed: { boys: [{ id: 6, state }] } })
+  tally(d, seen, at('waiting'), man)
+  tally(d, seen, at('going'), { ...man, assists: 1, action: '' })
+  tally(d, seen, { ...at('going'), events: [{ n: 1, type: 'cable', id: 11 }, { n: 2, type: 'crate', id: 2 }] }, { ...man, assists: 1, action: '' })
+  assert.deepEqual(deedLines(d), ['You sent a boy home.', 'You cut the balloon\u2019s cable.'])
+})
+
 test('a night of nothing is nobody\u2019s credit, and the deeds survive a reload', () => {
   const idle = tally(newDeeds(), {}, { players: state.players, events: [], ledger: [] }, { ...me, kills: 0 })
   assert.ok(didNothing(idle))

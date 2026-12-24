@@ -36,7 +36,7 @@ export const opening = [
       '0 | ots:oldman | mara: offer-tag-and-lantern, worry, >oldman ; oldman: stand-with-hands-down, grief, >lantern | cut: at his door, he sees what she carries',
       '1 | insert:hands | mara: guide-his-hands-to-shutter, warm, >oldman ; oldman: take-lantern-two-hands, grief, >lantern | player holds: open the shutter',
       '3 | pov:memory | kitchen by day, floury hands, the same man young and laughing, coming close; 10 s, a thin ring at the frame edge empties; player looks',
-      '2 | cu:oldman | oldman: say-it-to-mara, grief, >mara | cut: his face, close, as he says what the rent was for',
+      '2 | cu:oldman | oldman: speak-to-mara, grief, >mara | cut: his face, close, as he says what the rent was for',
       '2 | cu:mara | mara: hand-over-mouth@.5, grief, >oldman | cut: what he says reaches her',
       '2 | wide:lane | oldman: hold-lantern-to-coat, grief, >lantern ; mara: hand-on-shoulder@.8, grief, >oldman | the light goes out; he holds it to his chest',
       '3 | low:bag | mara: kneel-open-bag, tired, >bag ; oldman: sit-on-step-lantern-in-lap, grief, >lantern | cut: one lit lantern left, and a stiff paper showing in the torn lining',

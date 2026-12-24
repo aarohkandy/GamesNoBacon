@@ -473,11 +473,11 @@ export function createFlash(scene, overlay) {
       spill.position.copy(carrier.head)
       // (short of them and a little above, so it is their front and the ground before them that take it)
       if (since >= 0) spill.position.lerp(camera.position, Math.min(.3, .8 / Math.max(1, spill.position.distanceTo(camera.position))))
-      spill.position.y += since < 0 ? .1 : .3
+      spill.position.y += since < 0 ? 0 : .3
       spill.color.setRGB(1, .6, .27)
       spill.distance = 10
       spill.decay = 1.6
-      const power = since < 0 ? 11 * Math.min(1, .3 + carrier.t / .15) : 18 * Math.exp(-since / .13)
+      const power = since < 0 ? 24 * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / .14)
       spill.intensity = Math.max(spill.intensity, power * (full ? 1 : .35) * (reduced ? .4 : 1))
     }
 

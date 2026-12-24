@@ -54,7 +54,9 @@ test('every variant fits the server hit zones standing and crouched, and shares 
         assert.equal(mesh.material, theirs[i].material)
         assert.notEqual(mesh.skeleton, theirs[i].skeleton)
       }
-      assert.ok(actor.group.getObjectByName('armband'), 'no team colour')
+      // Dyed cloth is part of the clothes, so it is there at any range: -2 the strikers', -3 the Company's.
+      const dyed = new Set(mine.flatMap(mesh => mesh.name === 'worker-kit' ? [...mesh.geometry.getAttribute('lit').array].filter(v => v < -1.5) : []))
+      assert.deepEqual([...dyed], [team === 'b' ? -3 : -2], 'no team colour')
       for (const crouch of [false, true]) {
         pose(actor, { id, crouch })
         const eye = eyeHeight({ crouch })

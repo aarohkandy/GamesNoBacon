@@ -163,7 +163,7 @@ const WAYS = {
   // Bring the hidden in.
   concourse: { stops: [2], from: at(25.5, -17) },
   // Empty hands first; at the door there is nobody to fight, only Osei.
-  'relay-club': { stops: [1, 2], from: at(20.5, 8), say: 0, fight: { 2: [] } },
+  'relay-club': { stops: [1, 2], from: at(19.3, 12.5), say: 0, fight: { 2: [] } },
   // Wind her.
   turbine: { stops: [2], from: at(-28.5, -4.7), say: 0 },
 }

@@ -101,11 +101,12 @@ function helmet(width) {
     mesh(new THREE.TorusGeometry(width * 1.17, .011, 8, 36).rotateX(Math.PI / 2).scale(1, 1, 1.1), helmetShell))
 }
 // Worn or carried by one person, built around the bone that holds it.
+// Pia's: an old food tin, dark, no handle. A white mug is what a bright one reads as, with a flame two fingers away.
+const cupTin = new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: .62, metalness: .5, side: THREE.DoubleSide })
 const tinCup = () => group(
-  mesh(new THREE.CylinderGeometry(.04, .034, .085, 18, 1, true), tin),
-  mesh(new THREE.CircleGeometry(.034, 18).rotateX(-Math.PI / 2), tin, 0, -.041, 0),
-  mesh(new THREE.TorusGeometry(.04, .004, 6, 24).rotateX(Math.PI / 2), tin, 0, .043, 0),
-  mesh(new THREE.TorusGeometry(.024, .005, 6, 14, Math.PI * 1.3).rotateZ(-Math.PI * .65), tin, .048, 0, 0))
+  mesh(new THREE.CylinderGeometry(.04, .036, .085, 18, 1, true), cupTin),
+  mesh(new THREE.CircleGeometry(.036, 18).rotateX(-Math.PI / 2), cupTin, 0, -.041, 0),
+  mesh(new THREE.TorusGeometry(.04, .0035, 6, 24).rotateX(Math.PI / 2), cupTin, 0, .043, 0))
 const clock = () => group(
   mesh(new THREE.BoxGeometry(.2, .15, .085), walnut),
   mesh(new THREE.CylinderGeometry(.1, .1, .086, 20, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), walnut, 0, .072, 0),
@@ -201,7 +202,7 @@ function dressWorn() {
   if (dressed || mapId !== 'ridge') return
   dressed = true
   for (const soft of [sail, oilcloth, hide, maskShell, helmetShell, hemp, ...blankets, ...Object.values(teams)]) lampLit(soft, { grime: false })
-  for (const hard of [wood, tin, walnut, dial, band]) lampLit(hard, { grime: false })
+  for (const hard of [wood, tin, cupTin, walnut, dial, band]) lampLit(hard, { grime: false })
   // The baked lamps' highlight turns a thin bar into a white tube: iron takes a fraction of it.
   for (const iron of [steel, rust, maskShell]) lampLit(iron, { grime: false, gain: 4 })
 }
@@ -337,7 +338,17 @@ function street(material) {
     // Only the shared cast's skin, hair and cloth shaders say which pixel is what.
     const has = (name, or) => shader.fragmentShader.includes('float ' + name) || shader.fragmentShader.includes(', ' + name + ' = ') ? name : or
     const skin = has('kitSkin', '0.'), hair = has('kitHair', '0.'), eye = has('kitEye', '0.')
-    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight;\n' + shader.fragmentShader
+    // Cloth over skin, where a mesh says so (`coat`, below): x coat, y scarf, z stockings and boots.
+    shader.vertexShader = 'attribute vec3 aCoat;\nvarying vec3 vCoat;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = aCoat;')
+    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight;\nvarying vec3 vCoat;\n' + shader.fragmentShader
+      .replace('#include <lights_physical_fragment>', `
+      if (vCoat.x + vCoat.y + vCoat.z > .5) {
+        float fold = .7 + .6 * sqrt(clamp(dot(diffuseColor.rgb, vec3(.3, .6, .1)), 0., 1.));
+        diffuseColor.rgb = fold * (vCoat.y > .35 ? vec3(.23, .022, .018) : vCoat.z > vCoat.x ? vec3(.016, .013, .012) : vec3(.016, .062, .15));
+        roughnessFactor = .93;
+        ${skin === '0.' ? '' : 'kitSkin = 0.;'}
+      }
+      #include <lights_physical_fragment>`)
       // Little light from everywhere, and what there is has the night's colour: the side away from a flame falls into it.
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n      reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(.45, .55, .8), crewNight);')
       // A soft top on the light that lands on them, not on the colour that comes back: under a strong lamp skin, cloth
@@ -396,6 +407,29 @@ function street(material) {
   if (mapId === 'ridge') lampLit(material, { grime: false })
 }
 
+// Pia's body is a grown woman's in a bare-shouldered dress of nearly her skin's colour. She is a child out on a cold
+// night: everything but head and hands gets a long coat, a scarf at the neck and dark stockings, a finger proud of the
+// body so that it hangs like cloth. Marked once on the shared geometry, by which bone each point follows.
+function coat(person) {
+  for (const { geometry, skeleton, bindMatrix, material } of person.meshes) {
+    if (!/^(body|head)$/.test(material.name) || geometry.attributes.aCoat) continue // never the hair, eyes or teeth
+    const { position, normal, skinIndex, skinWeight } = geometry.attributes
+    const units = new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().multiplyMatrices(skeleton.bones[0].matrixWorld, skeleton.boneInverses[0]).multiply(bindMatrix), 0).length()
+    const part = skeleton.bones.map(({ name }) => /Neck/.test(name) ? 1 : /Calf|Foot|Toe/.test(name) ? 2 : /Pelvis|Spine|Thigh|Clavicle|UpperArm|Fore/.test(name) ? 0 : -1)
+    const cloth = new Float32Array(position.count * 3), at = new Float32Array(position.count * 3)
+    for (let i = 0; i < position.count; i++) {
+      for (let k = 0; k < 4; k++) {
+        const p = part[skinIndex.getComponent(i, k)]
+        if (p >= 0) cloth[i * 3 + p] += skinWeight.getComponent(i, k)
+      }
+      const [x, y, z] = cloth.subarray(i * 3, i * 3 + 3), out = (x * .012 + y * .014 + z * .003) / units
+      at.set([position.getX(i) + normal.getX(i) * out, position.getY(i) + normal.getY(i) * out, position.getZ(i) + normal.getZ(i) * out], i * 3)
+    }
+    geometry.setAttribute('aCoat', new THREE.BufferAttribute(cloth, 3))
+    geometry.setAttribute('position', new THREE.BufferAttribute(at, 3))
+  }
+}
+
 let loading = null, loaded = false
 // Loaded on first use: the kit needs the page's own three, and the tests have no page.
 let kit = null
@@ -408,6 +442,7 @@ export function loadBodies() {
     for (const name of CAST) {
       const p = kit.createPerson(name)
       for (const mesh of p.meshes) for (const m of [mesh.material].flat()) street(m)
+      if (name === looks.child.who) coat(p)
       p.dispose()
     }
     loaded = true

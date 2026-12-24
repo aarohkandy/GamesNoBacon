@@ -10,9 +10,9 @@ export const GREAT = 'great-lamp'
 const on = map => PLACES.filter(place => place.map === map)
 // seconds: about what each load takes on an M3 Pro that has never seen it.
 const LOADS = /** @type {[string, string, number, { id: string, name: string }[]][]} */ ([
-  ['ridge', 'Rain District', 30, on('ridge')],
-  ['cape', 'Aphelion', 20, on('cape')],
-  ['cape', 'The harbour', 25, [{ id: GREAT, name: 'The great lamp' }]]
+  ['ridge', 'Rain District', 20, on('ridge')],
+  ['cape', 'Aphelion', 10, on('cape')],
+  ['cape', 'The harbour', 18, [{ id: GREAT, name: 'The great lamp' }]]
 ])
 
 export const loads = path => LOADS.map(([map, sub, seconds, places]) => ({

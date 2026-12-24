@@ -35,14 +35,13 @@ let api
 
 // What the player did himself tonight, gathered from what the server tells the page. Nothing a
 // team mate did goes in.
-export const newDeeds = () => ({ kills: 0, assists: 0, dropped: {}, hit: [], set: [], cut: [], covered: [], gun: {}, marks: [], shot: false })
+export const newDeeds = () => ({ kills: 0, assists: 0, dropped: {}, hit: [], set: [], cut: [], covered: [], gun: {}, marks: [], shot: false, home: 0, cable: false, crate: false })
 const COVER = 5   // seconds: the man dropped had just been shooting a mate
 
 /** Adds one snapshot to `deeds`. `seen` carries what has to be remembered between snapshots. */
 export function tally(deeds, seen, state, me) {
   if (!me) return deeds
   deeds.kills = me.kills || 0
-  deeds.assists = me.assists || 0
   const man = id => state.players?.find(p => p.id === id)
   const once = (list, value) => { if (value && !list.includes(value)) list.push(value) }
   for (const e of state.events ?? []) {
@@ -60,10 +59,22 @@ export function tally(deeds, seen, state, me) {
       if (mate?.alive) once(deeds.covered, mate.name)
       if (seen.leaving === e.id) deeds.shot = true
     } else if (e.type === 'say' && e.line === 'leaving') seen.leaving = e.id
+    else if (e.type === 'cable' && e.id === me.id) deeds.cable = true
+    else if (e.type === 'crate' && e.id === me.id) deeds.crate = true
     else if (e.type === 'link' && e.id === me.id) once(deeds.set, e.site)
     else if (e.type === 'unlink' && e.id === me.id) once(deeds.cut, e.site)
   }
   for (const entry of state.ledger ?? []) if (entry.name === me.name) once(deeds.marks, entry.change)
+  // A boy (night-rules.js) who turns for home just as this man's hands were telling him to was sent by him.
+  for (const boy of state.deed?.boys ?? []) {
+    if (boy.state === 'going' && seen.doing === 'Tell him to go home' && !(seen.sent ??= []).includes(boy.id)) {
+      seen.sent.push(boy.id)
+      deeds.home++
+    }
+  }
+  seen.doing = me.action
+  // The server counts a boy sent home as an assist: he is told of once, as what it was.
+  deeds.assists = Math.max(0, (me.assists || 0) - deeds.home)
   return deeds
 }
 
@@ -82,6 +93,9 @@ export function deedLines(d, changes = true) {
   if (!d || didNothing(d)) return []
   return [
     d.kills && 'You dropped ' + fallen(d) + '.',
+    d.home && 'You sent ' + (d.home > 1 ? d.home + ' boys' : 'a boy') + ' home.',
+    d.cable && 'You cut the balloon\u2019s cable.',
+    d.crate && 'You broke open the gun crate.',
     d.assists && 'You helped drop ' + d.assists + (d.kills ? ' more.' : '.'),
     !d.kills && !d.assists && d.hit.length && 'You wounded ' + list(d.hit.slice(0, 3)) + ', and dropped nobody.',
     d.set.length && 'You set the wire at ' + list(d.set) + '.',

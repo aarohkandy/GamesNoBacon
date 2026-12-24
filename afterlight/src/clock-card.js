@@ -60,7 +60,7 @@ export async function clockCard({time, place, scene, order = [], did = [], visit
   const under = (cls, text) => text && foot.appendChild(Object.assign(document.createElement('p'), {className:cls, textContent:text}))
   under('cc-line', first)
   under('cc-line cc-next', second)
-  const line = radio && troubleReached(order, scene) && pickRadio(time, place, visited)
+  const line = (radio && troubleReached(order, scene) && pickRadio(time, place, visited)) || null
   let words = null
   if (line) {
     words = under('cc-radio', line.words)

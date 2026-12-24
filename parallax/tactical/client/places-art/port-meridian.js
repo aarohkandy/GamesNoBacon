@@ -2,7 +2,7 @@
 // lighthouse, and in each flash of lightning a wall of black water taller than it. Far out, after you throw,
 // a small warm light blinks back.
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
-import { flares, glints, sag, since as ending } from './finale.js'
+import { flares, glints, since as ending } from './finale.js'
 
 const PALE = 0xffd6a8
 // The two flares: the nearer one carries the casting place lamp, the further one the walk's key lamp.
@@ -724,18 +724,20 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   const RED = [3.6, .5, .25], GOLD = [3.4, 2.2, .7], WHITE = [2.2, 2.6, 2.8]
   const sendoff = flares(T, [
     { from: [9, 3, -9], to: [-1, 19, -9], at: .1, colour: RED },
-    { from: [12, 2, 3], to: [8, 11, 2], at: .55, colour: GOLD },
-    { from: [12, 2, -20], to: [8, 11, -21], at: 1, colour: WHITE },
-    { from: [6, 4, -13], to: [-6, 23, -15], at: 1.5, colour: GOLD },
-    { from: [6, 4, -6], to: [-4, 21, -3], at: 2.05, colour: WHITE },
-    { from: [14, 3, 1], to: [11, 9, -1], at: 2.5, colour: RED },
-    { from: [8, 4, -10], to: [-2, 18, -12], at: 3, colour: RED },
-    { from: [14, 3, -19], to: [11, 9, -18], at: 3.4, colour: GOLD },
-  ], { stars: 140, size: .6, spread: 6 })
-  // and her road: strings of lamps taking light away from you, shed to shed, to the board and up its wall
-  const road = [[20.2, 4.6], [18, 5], [15.4, 5.6], [12.6, 6.8], [12.4, 8.6]].flatMap(([x, y], n) =>
-    sag([x, y, -6.9], [x, y, -15.2], 20, n > 3 ? 0 : .55).map((p, i) => ({ at: p, delay: .3 + n*.55 + Math.abs(i - 9.5)*.035, colour: i % 5 === 2 ? [4, .9, .4] : [4.4, 3, 1.3] })))
-  const lamps_ = glints(T, 'road', road, { shape: new T.SphereGeometry(.07, 8, 6), glow: .8, halo: .22, over: .3 })
+    { from: [12, 2, 3], to: [8, 11, 2], at: .7, colour: GOLD },
+    { from: [12, 2, -20], to: [8, 11, -21], at: 1.3, colour: WHITE },
+    { from: [6, 4, -13], to: [-6, 22, -15], at: 1.8, colour: GOLD },
+    { from: [6, 4, -6], to: [-4, 20, -4], at: 2.3, colour: RED },
+    { from: [14, 3, 1], to: [11, 10, -1], at: 2.7, colour: WHITE },
+    { from: [8, 4, -10], to: [-2, 17, -12], at: 2.85, colour: RED },
+    { from: [14, 3, -19], to: [11, 10, -18], at: 3, colour: GOLD },
+], { stars: 170, size: 1.15, spread: 8 })
+  // and her road: two rows of lamps on the ground run away from your feet to the board, and frame it
+  const road = []
+  for (let i = 0; i < 16; i++) for (const z of [-8.3, -14.9]) road.push({ at: [20.6 - i*.53, .14, z + (z > -11 ? -1 : 1)*i*.04], delay: .15 + i*.11, colour: i % 4 === 3 ? [4.4, 1, .4] : [4.6, 3.1, 1.3] })
+  for (let i = 0; i <= 18; i++) for (const y of [3.14, 6.04]) road.push({ at: [12.75, y, -8.95 - i*.315], delay: 2 + Math.abs(i - 9)*.07, colour: [4.6, 3.1, 1.3] })
+  for (let i = 1; i < 9; i++) for (const z of [-8.95, -14.62]) road.push({ at: [12.75, 3.14 + i*.32, z], delay: 2.6 + i*.06, colour: [4.6, 3.1, 1.3] })
+  const lamps_ = glints(T, 'road', road, { shape: new T.SphereGeometry(.09, 8, 6), glow: .75, halo: .22, over: .3 })
   group.add(lamps_.group)
   group.add(sendoff.points)
 
