@@ -105,7 +105,9 @@ function face(set, who, other, size) {
   const cam = clearest(set, eye, list);
   // the other stays only where they are no part of the face nor a wall beside it
   const keep = [who.name];
-  if (other && overFace(cam, who, other) < .04 && coverage(cam, other) < .14) keep.push(other.name);
+  // nor with their head behind a post or a frame: that is a body without one
+  const headed = body => { const head = body.head(new T.Vector3()); return !(set.solid && set.solid.ray(head, cam.pos, .25) < head.distanceTo(cam.pos) - .12); };
+  if (other && overFace(cam, who, other) < .04 && coverage(cam, other) < .14 && headed(other)) keep.push(other.name);
   return finish(set, cam, eye, keep, {kind:'cu', on:who.name, aperture:1.7, look:eye.clone(), track:() => who.head(new T.Vector3())});
 }
 

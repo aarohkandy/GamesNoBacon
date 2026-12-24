@@ -14,7 +14,7 @@ import { callouts } from './arena.js'
 export const NIGHTS = Object.freeze({
   last: { leash: 8, push: 1, mates: .5, dull: 14 },
   wade: { leash: 15, noscout: true, push: 1.6, plant: true, mates: .5, fuse: 18, dull: 20 },
-  cable: { leash: 18, push: 1.3, creep: 0, fuse: 22, dull: 14 },
+  cable: { leash: 18, push: 1.3, creep: 0, fuse: 21.5, dull: 14 },
   flare: { leash: 8, noscout: true, push: .2, creep: 20, carry: 30, mates: .65, fuse: 8, dull: 20 },
   crate: { leash: 12, push: 1.3, creep: 20, carry: 10, mates: .6, fuse: 24, dull: 20 },
   boys: { leash: 18, noscout: true, push: .2, carry: 14, mates: .5, fuse: 24, dull: 20 },

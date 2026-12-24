@@ -44,6 +44,7 @@ function handShape(pen, x, y, size, thumb) {
 
 function glow(pen, x, y, radius, colour, alpha, mode = 'lighter', mid = .45) {
   if (alpha <= .003 || radius <= 0) return
+  if (mode === 'soft-light') mode = 'screen', alpha *= .35
   const g = pen.createRadialGradient(x, y, 0, x, y, radius)
   g.addColorStop(0, `rgba(${colour},${alpha})`)
   g.addColorStop(mid, `rgba(${colour},${alpha * .38})`)
@@ -126,12 +127,13 @@ function lantern(pen, x, y, s, lit) {
 }
 
 /** The video, mirrored, filling the canvas (which has the camera's own shape). */
-function mirrored(pen, video, W, H, tone) {
+function mirrored(pen, video, W, H, shade) {
   pen.save()
-  pen.filter = tone // where unsupported the picture is simply drawn as it is
   pen.translate(W, 0)
   pen.scale(-1, 1)
   pen.drawImage(video, 0, 0, W, H)
+  pen.fillStyle = `rgba(0,0,0,${shade})`
+  pen.fillRect(0, 0, W, H)
   pen.restore()
 }
 
@@ -146,17 +148,16 @@ function dusk(pen, W, H) {
   pen.globalCompositeOperation = 'source-over'
 }
 
-/** No frame round the picture: its edges go out into the night. */
+/** No frame round the picture: its edges go out into the night. Painted over, not rubbed out: rubbing out has a
+ *  shader of its own, built (over 100 ms) the first time it is used. */
 function feather(pen, W, H, depth = .11) {
   const d = Math.min(W, H) * depth
-  pen.globalCompositeOperation = 'destination-out'
   for (const [x0, y0, x1, y1, x, y, w, h] of [[0, 0, d, 0, 0, 0, d, H], [W, 0, W - d, 0, W - d, 0, d, H], [0, 0, 0, d, 0, 0, W, d], [0, H, 0, H - d, 0, H - d, W, d]]) {
     const g = pen.createLinearGradient(x0, y0, x1, y1)
-    for (let k = 0; k <= 1; k += .125) g.addColorStop(k, `rgba(0,0,0,${1 - k * k * (3 - 2 * k)})`)
+    for (let k = 0; k <= 1; k += .25) g.addColorStop(k, `rgba(10,16,28,${1 - k * k * (3 - 2 * k)})`)
     pen.fillStyle = g
     pen.fillRect(x, y, w, h)
   }
-  pen.globalCompositeOperation = 'source-over'
 }
 
 /** A small reading of how light the picture is, a few times a second at most. */
@@ -485,7 +486,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       pen.clearRect(0, 0, w, h)
       const live = video.videoWidth > 0 && !['denied', 'missing', 'busy'].includes(v.fault)
       if (live) {
-        mirrored(pen, video, w, h, 'saturate(.85) contrast(1.04) brightness(.94)')
+        mirrored(pen, video, w, h, .06)
         // night air over the room
         pen.fillStyle = 'rgba(46,72,128,.2)'
         pen.fillRect(0, 0, w, h)
@@ -704,7 +705,7 @@ export function createMirror(source, root = document.body) {
       pen.rect(0, 0, w, h)
       pen.clip()
       // dim while all is well, brighter when the player has to look
-      mirrored(pen, video, w, h, lost ? 'saturate(.8) brightness(.85)' : 'saturate(.55) brightness(.55)')
+      mirrored(pen, video, w, h, lost ? .15 : .45)
       pen.fillStyle = 'rgba(46,72,128,.18)'
       pen.fillRect(0, 0, w, h)
       const states = {}

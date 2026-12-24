@@ -7,7 +7,7 @@ import { CRATE_DROP, CRATE_FALL } from '../shared/round-events.js'
 
 // `soft` is night-things' round glow texture.
 export function buildRoundThings(scene, soft, ground) {
-  const things = { flare: flare(soft), crate: crate(soft, scene), post: beacon(soft, ground) }
+  const things = { flare: flare(soft, .4), crate: crate(soft, scene), post: beacon(soft, ground) }
   for (const [id, thing] of Object.entries(things)) {
     thing.group.name = 'Round event / ' + id
     thing.group.visible = false

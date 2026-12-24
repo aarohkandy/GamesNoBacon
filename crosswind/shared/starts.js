@@ -17,7 +17,7 @@ export const STARTS = Object.freeze({
       { name: 'South Gate', seats: storm.a },
       // `own`: from round two these keep their own facing and do not turn to the night's landmark, which
       // on Blackwater stands at the clock end for every night and made the three starts one picture.
-      start('The Bar', [[-10.4, 22, -18, 19.6], [-12, 23.2, -8.6, 16], [-12, 20.8, -15.9, 13.8], [-10, 20, -15.3, 14], [-13.6, 22, -9.1, 15.4]], {
+      start('The Bar', [[-11.4, 22.6, -20, 23], [-9.8, 21.6, -15.3, 14], [-12, 20.8, -15.9, 13.8], [-10, 19.6, -15.3, 14], [-13.6, 22, -9.1, 15.4]], {
         own: true,
         ways: {
           A: [[[-23, 22], [-22.85, 14.4]], [[-32.5, 20.9], [-30.7, 6]], [[-16.25, 14.4], [-16.1, 9.5]]],

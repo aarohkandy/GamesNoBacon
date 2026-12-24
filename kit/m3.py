@@ -254,7 +254,11 @@ def main():
         go = " ".join(shlex.quote(x) for x in [job, game, str(limit), "1" if kind == "perf" else "0", "0" if kind == "run" or "--no-build" in opts else "1", line])
         p = subprocess.Popen([*SSH, f"M3_VSYNC={'1' if os.environ.get('M3_VSYNC') else ''} /opt/homebrew/bin/python3 -u {J}/run.py {go}"], stdin=subprocess.PIPE)
         rc = p.wait()
-        new = subprocess.run([*SSH, f"cd {J}/gb && [ -e ../start ] && find . -type f -newer ../start -not -path '*/node_modules/*' -not -path '*/dist/*'"],
+        # the machine is free from here on: copying results back over Wi-Fi once kept it reserved for minutes
+        for f in slots: f.close()
+        if kind == "perf": open(f"{STATE}/speed-last", "w").close()
+        fcntl.flock(door, fcntl.LOCK_UN); fcntl.flock(net, fcntl.LOCK_UN)
+        new = subprocess.run([*SSH, f"cd {J}/gb && [ -e ../start ] && find . -type f -newer ../start -not -path '*/node_modules/*' -not -path '*/dist/*' -not -path '*/dist-*/*'"],
                              capture_output=True, text=True).stdout
         if new.strip():
             os.makedirs(out, exist_ok=True)
@@ -264,7 +268,6 @@ def main():
         print(f"rc={rc} total={time.time() - t0:.0f}s", flush=True)
     finally:
         subprocess.run([*SSH, f"rm -rf {J}"])
-        if kind == "perf" and slots: open(f"{STATE}/speed-last", "w").close()
         del slots, door, net
     sys.exit(rc)
 

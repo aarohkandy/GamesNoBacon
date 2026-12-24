@@ -6,8 +6,8 @@ import { makeLantern } from './lamps.js'
 
 // From left to right as you see them, in the order of band-audio.js PARTS. turn: how far round from facing you.
 export const SEATS = [
-  { part: 'trumpet', x: 32.22, z: 3.3, turn: .8, who: 'crew_4', lamp: [-.52, .12] },
-  { part: 'piano', x: 31.6, z: 4.5, turn: -.6, who: 'oda', lamp: [-.68, .2] },
+  { part: 'trumpet', x: 32.22, z: 3.3, turn: .65, who: 'crew_4', lamp: [-.52, .12] },
+  { part: 'piano', x: 31.48, z: 4.5, turn: -.6, who: 'oda', lamp: [-.68, .2] },
   { part: 'drum', x: 30.52, z: 4.3, turn: .15, who: 'teo', lamp: [.72, .35] },
   { part: 'bass', x: 29.62, z: 3.8, turn: .2, who: 'company_3', lamp: [.42, .42] },
 ]
@@ -180,7 +180,7 @@ export function build(T, group, paint) {
     return t
   }
 
-  const at = new T.Vector3(), knee = [[.16, -.12, 1], [.03, -1, .05]]
+  const at = new T.Vector3(), grip = new T.Vector3(), knee = [[.16, -.12, 1], [.03, -1, .05]]
   const sit = () => ({ speed: 0, drop: .9, way: 'crate', body: 1, legs: knee, wR: 1, wL: 1, armR: [[-.2, -.86, .46], [.25, -.3, .9]], armL: [[.2, -.86, .46], [-.25, -.3, .9]], spine: [0, 1, .16], head: [0, .9, .44], fist: false })
 
   const upright = () => ({ speed: 0, drop: .03, body: 1, wR: 1, wL: 1, armR: [[-.2, -.86, .46], [.25, -.3, .9]], armL: [[.2, -.86, .46], [-.25, -.3, .9]], spine: [0, 1, .1], head: [0, .9, .3], fist: false })
@@ -390,8 +390,10 @@ export function build(T, group, paint) {
       if (p.horn && p.head) {
         p.head.getWorldPosition(at)
         p.g.worldToLocal(at)
-        // in their lap until they are asked
-        p.horn.position.set(at.x * q - .2 * (1 - q), (at.y - .045) * q + .98 * (1 - q), (at.z + .11) * q + .2 * (1 - q))
+        // hanging from their right hand, by the valves, until they are asked
+        const hand = p.body.person?.bones['Bip01 R Hand']
+        if (hand) p.g.worldToLocal(hand.getWorldPosition(grip))
+        p.horn.position.set(at.x * q + grip.x * (1 - q), (at.y - .045) * q + (grip.y + .18) * (1 - q), (at.z + .11) * q + (grip.z - .29) * (1 - q))
         p.horn.rotation.set((.06 - .22 * level + .05 * nod) * q + .5 * (1 - q), 0, 0)
       }
     })

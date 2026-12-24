@@ -51,7 +51,7 @@ function drumPaint() {
     const v = y / (H - 1), n = noise(x, y), fine = rand()
     const grime = (1 - .5 * Math.max(0, Math.abs(v - .5) * 2 - .55) / .45) * (.7 + .5 * n)
     const bare = Math.max(rubbed[y] * Math.min(1, noise((x * 3) % W, y) * 1.6), noise((x * 5) % W, (y * 5) % H) > .74 ? .9 : 0, fine > .985 ? .7 : 0)
-    const red = [126, 15, 8], steel = [52, 40, 34]
+    const red = [92, 12, 8], steel = [52, 40, 34]
     for (let k = 0; k < 3; k++) data[(y * W + x) * 4 + k] = Math.min(255, (red[k] * grime * (1 - bare) + steel[k] * bare) * (.9 + .2 * fine))
     data[(y * W + x) * 4 + 3] = 255
   }
@@ -227,7 +227,8 @@ function winch(map, ground) {
 }
 
 // The boat's flare: a spark climbing for the warning, then a burst over the middle of the town.
-export function flare(map) {
+// `red`: how strong the frame round the view burns (a round's flare asks for less than the boat's).
+export function flare(map, red = 1) {
   const here = new THREE.Group()
   const spark = glow(map, 0xffb070, 1.3), core = glow(map, 0xffd0c0, 4.5), wash = glow(map, 0xff2a14, 34)
   here.add(spark, core, wash)
@@ -249,7 +250,7 @@ export function flare(map) {
       core.position.set(-4, 16 - age * .7, 4)
       wash.position.copy(core.position)
       wash.material.opacity = .85 + .15 * Math.sin(time * 37)
-      if (wall) wall.style.opacity = phase === 'lit' ? '1' : '0'
+      if (wall) wall.style.opacity = phase === 'lit' ? String(red) : '0'
     },
     off() { if (wall) wall.style.opacity = '0' }
   }

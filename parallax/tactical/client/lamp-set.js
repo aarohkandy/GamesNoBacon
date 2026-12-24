@@ -207,9 +207,12 @@ export function* wakeWindow(stage, eye, yaw, pitch = 0) {
       const far = to.sub(from).length()
       ray.set(from, to.divideScalar(far))
       ray.far = far - .02
-      const hit = ray.intersectObjects(solid, false).length
+      // one mesh at a time, a new frame every 10 ms: a whole ray through the street is over 100 ms
+      for (let i = 0, t = performance.now(); i < solid.length; i++) {
+        if (ray.intersectObject(solid[i], false).length) { yield; return false }
+        if (performance.now() - t > 10) { yield; t = performance.now() }
+      }
       yield
-      if (hit) return false
     }
     return true
   }
