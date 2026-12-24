@@ -19,6 +19,30 @@ def frames(path, width=480):
         if len(b) < n: return
         yield np.frombuffer(b, np.uint8).reshape(nh, nw, 3)
 
+def clahe(f, clip=2.5, n=8):
+    """The same thing src/enhance.ts does in the game: contrast on the brightness, colour scaled with it."""
+    h, w = f.shape[:2]
+    y = (f[..., 0] * 77 + f[..., 1] * 150 + f[..., 2] * 29).astype(np.int32) >> 8
+    ex, ey = [w * i // n for i in range(n + 1)], [h * j // n for j in range(n + 1)]
+    lut = np.zeros((n, n, 256), np.float32)
+    for j in range(n):
+        for i in range(n):
+            t = y[ey[j]:ey[j + 1], ex[i]:ex[i + 1]]
+            hist = np.bincount(t.ravel(), minlength=256).astype(np.float32)
+            top = clip * t.size / 256
+            hist = np.minimum(hist, top) + np.maximum(hist - top, 0).sum() / 256
+            lut[j, i] = np.cumsum(hist) * 255 / t.size
+    gx = np.clip((np.arange(w) + .5) * n / w - .5, 0, n - 1)
+    gy = np.clip((np.arange(h) + .5) * n / h - .5, 0, n - 1)
+    x0, y0 = gx.astype(int), gy.astype(int)
+    x1, y1 = np.minimum(x0 + 1, n - 1), np.minimum(y0 + 1, n - 1)
+    fx, fy = (gx - x0)[None, :], (gy - y0)[:, None]
+    a = lut[y0[:, None], x0[None, :], y] * (1 - fx) + lut[y0[:, None], x1[None, :], y] * fx
+    b = lut[y1[:, None], x0[None, :], y] * (1 - fx) + lut[y1[:, None], x1[None, :], y] * fx
+    out = a * (1 - fy) + b * fy
+    return np.clip(f * ((out + 2) / (y + 2))[..., None], 0, 255).astype(np.uint8)
+
+
 def one(args):
     out, path = args
     name = os.path.splitext(os.path.basename(path))[0]
@@ -26,7 +50,7 @@ def one(args):
     if os.path.exists(dest): return
     d = float(os.environ.get('DET', .45))
     lm = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=MODEL), running_mode=vision.RunningMode.VIDEO, num_hands=2,
+        base_options=BaseOptions(model_asset_path=MODEL), running_mode=vision.RunningMode.VIDEO, num_hands=int(os.environ.get('NUM', 2)),
         min_hand_detection_confidence=d, min_hand_presence_confidence=d, min_tracking_confidence=float(os.environ.get('TRK', .5))))
     img = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=MODEL), running_mode=vision.RunningMode.IMAGE, num_hands=1,
@@ -35,6 +59,8 @@ def one(args):
     gamma = float(os.environ.get('GAMMA', 0))
     for i, f in enumerate(frames(path)):
         size = [f.shape[1], f.shape[0]]
+        if os.environ.get('CLAHE') and f.mean() < float(os.environ['CLAHE']):
+            f = clahe(f)
         if gamma and f.mean() < 90:
             f = (255 * (f / 255.0) ** gamma).astype(np.uint8)
         r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(f)), int(i * 1000 / 30) + 1)

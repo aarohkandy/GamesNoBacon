@@ -39,6 +39,11 @@ export const FIST = {
   limbo: 600,           // ms allowed between closed and open before the charge drains
   // optional per-player calibration: closed = F + kClosed (O-F), open = F + kOpen (O-F)
   kClosed: .25, kOpen: .55, spread: .4, holdMs: 250,
+  // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
+  netFist: .45, netOpen: .45,  // this sure, and it is a fist, or an open hand
+  netBirth: .6,                // this sure of a fist before it starts a hand MediaPipe has never seen
+  netOver: .75,                // this sure of a fist, it outvotes a half-open reading of the same hand
+  netReach: 2.5,               // how far (hand sizes) from where a hand was last it may be found again
   // loss and bad frames
   holdLost: 400, returnDist: 2.5, sizeJump: .4, wristJump: 2, continuity: 110,
   // a charged fist survives motion blur this long, and may come back further off
@@ -89,12 +94,15 @@ export type Hand = {
 }
 export type LightState = { left: Hand; right: Hand; lean: -1 | 0 | 1; lostMs: number }
 export type Profile = { F: number; O: number }
+export type Glimpse = { x: number; y: number; size: number; p: number[] }
 export type Frame = {
   time: number
   hands: Landmark[][]
   /** metric 3D points per hand, same order as `hands` */
   world?: Landmark[][]
   poses?: Landmark[][]
+  /** What the light net saw: hand centres in picture coords 0..1, size in picture heights, p = [fist, half, open]. */
+  seen?: Glimpse[]
   sourceWidth?: number
   sourceHeight?: number
 }
@@ -139,6 +147,8 @@ type Seen = {
   o: number; maxFinger: number; curled: number; tilt: number; ratios: number[]
   /** Openness per finger from the joint angles of the 3D points, when the tracker gave them. */
   joints: number[] | null
+  /** Known only from the light net: no fingers, only fist, open or in between. */
+  blind?: boolean
 }
 
 /** x and z are multiplied by the aspect, so every distance is in frame heights. */
@@ -163,6 +173,12 @@ function measure(raw: Landmark[], aspect: number, zWeight: number, world?: Landm
   const tilt = Math.abs(Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y)) / DEG
   const joints = world && world.length >= 21 ? jointOpenness(world) : null
   return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt, ratios, joints }
+}
+
+/** A hand only the light net saw, as the rules see hands. `o` is the openness its verdict stands for. */
+function guess(x: number, y: number, S: number, o: number): Seen {
+  const palm = { x, y, z: 0 }, ratios = [o, o, o, o]
+  return { raw: [], p: [], S, wrist: { x, y: y + .7 * S, z: 0 }, palm, o, maxFinger: o, curled: o < FIST.open ? 4 : 0, tilt: 0, ratios, joints: null, blind: true }
 }
 
 /** Constant velocity in two dimensions (units: picture heights). The noise is the hand's own size times
@@ -364,7 +380,7 @@ export function createFistDetector(options: FistOptions = {}) {
       ? Math.hypot(seen.palm.x / aspect - from.x, seen.palm.y / aspect - from.y) / ((t - from.t) / 1000) : Infinity
 
     const o = seen.o
-    calibrate(o, t)
+    if (!seen.blind) calibrate(o, t)
     const openRef = th.open + .12
     track.closing = seen.palm.y < cfg.loweredY ? clamp((openRef - o) / (openRef - th.closed + .08), 0, 1) : 0
 
@@ -372,7 +388,7 @@ export function createFistDetector(options: FistOptions = {}) {
     track.heights.push({ t, y: height })
     while (track.heights.length > 1 && t - track.heights[0].t > cfg.riseWindow) track.heights.shift()
     if (track.heights.some(h => h.y - height >= cfg.shieldRise)) track.liftedAt = t
-    if (o >= th.open && height < cfg.loweredY) handSize = handSize ? handSize + .1 * (seen.S - handSize) : seen.S
+    if (!seen.blind && o >= th.open && height < cfg.loweredY) handSize = handSize ? handSize + .1 * (seen.S - handSize) : seen.S
     const inFace = Math.abs(.5 - seen.palm.x / aspect) < cfg.faceX && height > cfg.faceTop && height < cfg.faceBottom
     // tracked without a break since when (a shape on a face comes and goes)
     if (fresh > cfg.continuity * 1.5) track.steadyAt = t
@@ -474,7 +490,7 @@ export function createFistDetector(options: FistOptions = {}) {
     }
 
     // shield: a flat, upright, raised, still palm
-    const flat = o >= Math.min(cfg.flat, th.full) && seen.tilt <= cfg.shieldDeg &&
+    const flat = !seen.blind && o >= Math.min(cfg.flat, th.full) && seen.tilt <= cfg.shieldDeg &&
       seen.palm.y < cfg.shieldY && (seen.palm.y < cfg.shieldHigh || t - track.liftedAt < cfg.riseWindow) && speed < cfg.shieldSpeed &&
       t - track.closedAt >= cfg.shieldAfterFist
     if (!flat) track.flatAt = -1
@@ -516,6 +532,19 @@ export function createFistDetector(options: FistOptions = {}) {
     // a much smaller shape overlapping a hand is a piece of it, or a face behind it
     const all = measured.filter(s => !measured.some(big => big !== s && s.S < cfg.twin * big.S &&
       Math.hypot(s.palm.x - big.palm.x, s.palm.y - big.palm.y) < 1.5 * big.S))
+    const glimpses = (frame.seen ?? []).map(g => ({ x: g.x * aspect, y: g.y, S: g.size, fist: g.p[0], open: g.p[2], used: false }))
+    for (const g of glimpses) {
+      // the same hand as one MediaPipe reports: it only speaks up when it is sure of a fist and that reading is not
+      const same = all.find(s => Math.hypot(s.palm.x - g.x, s.palm.y - g.y) < 1.2 * Math.max(s.S, g.S))
+      if (!same) continue
+      g.used = true
+      if (g.fist >= cfg.netOver && g.fist > g.open && same.o >= th.closed && same.o < th.open) {
+        same.o = same.maxFinger = th.closed - .15
+        same.curled = 4
+        same.ratios = [same.o, same.o, same.o, same.o]
+        same.joints = null
+      }
+    }
 
     // drop tracks that have been gone too long
     for (const side of ['left', 'right'] as const) {
@@ -572,6 +601,26 @@ export function createFistDetector(options: FistOptions = {}) {
       taken.add(i)
       matched.set(side, all[i])
     }
+    // Hands MediaPipe has lost: the net looks where each was last (and where it was heading).
+    const lost: [Side, Seen][] = []
+    for (const side of ['left', 'right'] as const) {
+      const track = tracks[side]
+      if (!track?.seen || matched.has(side)) continue
+      const last = track.seen, ahead = Math.min(t - track.t, cfg.riseMs) / 1000
+      const hx = aspect - track.spot.x - track.spot.vx * ahead, hy = track.spot.y + track.spot.vy * ahead
+      let best = null, far = cfg.netReach * last.S
+      for (const g of glimpses) {
+        if (g.used) continue
+        const d = Math.min(Math.hypot(g.x - last.palm.x, g.y - last.palm.y), Math.hypot(g.x - hx, g.y - hy))
+        if (d < far) { far = d; best = g }
+      }
+      if (!best) continue
+      best.used = true
+      const o = best.fist >= cfg.netFist && best.fist > best.open ? th.closed - .25
+        : best.open >= cfg.netOpen && best.open > best.fist ? th.open + .3 : (th.closed + th.open) / 2
+      lost.push([side, guess(best.x, best.y, last.S, o)])
+    }
+
     all.forEach((s, i) => {
       if (taken.has(i)) return
       // Near a hand that is not otherwise accounted for: it is that hand, moved fast or grown (coming up from
@@ -602,9 +651,21 @@ export function createFistDetector(options: FistOptions = {}) {
       matched.set(side, s)
     })
 
+    for (const [side, s] of lost) if (!matched.has(side)) matched.set(side, s)
+    // and a fist MediaPipe never found at all (a dim room, knuckles first)
+    for (const g of glimpses) {
+      if (g.used || g.fist < cfg.netBirth || g.fist <= g.open) continue
+      if ([...matched.values()].some(m => Math.hypot(m.palm.x - g.x, m.palm.y - g.y) < 1.5 * Math.max(m.S, g.S))) continue
+      const home: Side = 1 - g.x / aspect < .5 ? 'left' : 'right', away: Side = home === 'left' ? 'right' : 'left'
+      const side = !tracks[home] ? home : !tracks[away] ? away : null
+      if (!side) continue
+      tracks[side] = createTrack(side, cfg)
+      matched.set(side, guess(g.x, g.y, g.S, th.closed - .25))
+    }
+
     if (joinStart >= 0 && t > joinedUntil) joinStart = joinedUntil = -1
 
-    if (all.length) lastHand = t
+    if (matched.size || all.length) lastHand = t
     for (const [side, s] of matched) {
       const track = tracks[side]!, a = track.anchor
       // small and motionless for a second (a shape on a chin, a picture on a wall) is not a hand

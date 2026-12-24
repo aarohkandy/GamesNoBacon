@@ -325,18 +325,18 @@ export function buildHarbour(scene, random, quality) {
     warehouse(stone, paint, random, x, z, length, 9, eaves, z > 0 ? Math.PI - .3 : .34, 'brick')
   }
   stone.finish(scene, { brick: [.8, .74, .72], masonry: [.95, .93, .9], stone: [1.1, 1.12, 1.15] })
-  crane(iron, 43, -12, 23, Math.PI + .5, 14)
-  crane(iron, 30, 62, 21, Math.PI / 2 + .3, 13)
+  crane(iron, 42, -12, 31, Math.PI + .35, 19)
+  crane(iron, 24, 50, 30, Math.PI / 2 + .5, 17)
   crane(iron, -80, 70, 26, .9, 17)
-  crane(iron, -20, -63, 24, -Math.PI / 2 - .5, 14)
+  crane(iron, -20, -50, 33, -Math.PI / 2 - .6, 19)
   wallLife(iron, random)
   iron.finish(scene, 'Solis / quay ironwork and gulls', false, 0xc4c8ca)
   paint.finish(scene, 'Solis / port joinery', false, 0xc4c4c6)
   tallShip(scene, random, -57, 14, 1.25, .12, 'Solis / barque alongside')
   tallShip(scene, random, -66, -46, 1.1, -.55, 'Solis / brig in the roads')
   if (quality !== 'low') {
-    tallShip(scene, random, -12, 52, 1.05, Math.PI / 2 + .08, 'Solis / south basin trader')
-    tallShip(scene, random, 16, -52, 1.15, -Math.PI / 2 + .06, 'Solis / north basin trader')
+    tallShip(scene, random, -14, 50, 1.65, Math.PI / 2 + .08, 'Solis / south basin trader')
+    tallShip(scene, random, 8, -51, 1.75, -Math.PI / 2 + .06, 'Solis / north basin trader')
     tallShip(scene, random, -108, 34, 1.4, .5, 'Solis / clipper at anchor')
   }
   const gulls = flocks(scene, random)

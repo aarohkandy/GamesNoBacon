@@ -427,7 +427,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
 
   // Eyes, lids and mouth. A caller can set body.expression = { look (world point), blink 0..1, brow -1..1, mouth 0..1 }.
   const expression = {}
-  let felt = '', gait = '', reeling = false, shielding = false
+  let felt = '', gait = '', reeling = false
   function mood(name) { if (name !== felt) person.feel(felt = name, 1, .25) }
   function morph(part, value) {
     for (const m of morphs) for (const [name, i] of Object.entries(m.morphTargetDictionary)) {
@@ -446,9 +446,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     const next = drop > .3 ? 'idle' : speed > 1.4 ? 'run' : speed > .15 ? (look.slow || speed < .95 ? 'walk_slow' : 'walk') : 'idle'
     if (next !== gait) person.play(gait = next, { fade: .25 })
 
-    // An arm over the eyes when the light hits them, and a stagger back.
-    const hurt = !!(pose.head && pose.head[0] < -.5 && drop < .3)
-    if (hurt !== shielding) person.shield(shielding = hurt)
+    // The head turned hard aside is the arm going over the eyes (the arm itself is in the pose); then a stagger.
+    const shielding = !!(pose.head && pose.head[0] < -.5 && drop < .3)
     const jolted = !!(pose.spine && pose.spine[2] < -.14)
     if (jolted && !reeling) person.hit(want.set(0, 0, -1).applyQuaternion(root.quaternion), .7)
     reeling = jolted
@@ -469,7 +468,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       point(bone('Spine1'), bone('Spine2'), pose.spine, weight)
       point(bone('Spine2'), bone('Neck'), pose.spine, weight)
     }
-    if (pose.head && !shielding) point(bone('Neck'), bone('Head'), pose.head, weight)
+    if (pose.head) point(bone('Neck'), bone('Head'), pose.head, weight)
     // Anyone brought to the ground goes down on one knee.
     const knelt = story && drop < .6 ? 0 : THREE.MathUtils.smoothstep(drop, .45, .8)
     // Legs follow the pose unless the captured walk is carrying them.
@@ -489,11 +488,13 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     }
     model.position.y = -sink / scale
 
-    if (!shielding) for (const [side, arm, w] of /** @type {[string, any, number][]} */ ([['R', pose.armR, pose.wR], ['L', pose.armL, pose.wL]])) {
+    for (const [side, arm, w] of /** @type {[string, any, number][]} */ ([['R', pose.armR, pose.wR], ['L', pose.armL, pose.wL]])) {
       if (!arm) continue
       point(bone(side + ' UpperArm'), bone(side + ' Forearm'), arm[0], w)
       point(bone(side + ' Forearm'), bone(side + ' Hand'), arm[1], w)
     }
+    // Flat of the hand out against the light, fingers across the eyes.
+    if (shielding && pose.armL) point(bone('L Hand'), hands.L[2][0], [-1, .3, .1], pose.wL ?? 1)
     if (pose.hands) {
       // Cupped, palms up, the fingers toward each other, so the two make one bowl.
       for (const [side, sign, w] of /** @type {[string, number, number][]} */ ([['R', 1, pose.wR ?? 1], ['L', -1, pose.wL ?? 1]])) {

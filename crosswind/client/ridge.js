@@ -354,24 +354,20 @@ export function buildRidge(scene, quality = 'high') {
       if (j===count) continue
       const vMid=v+(d-.35)/(count*2)
       for (const u of hall ? [-w*.29,0,w*.29] : [0]) {
-        floor.solid(u,y-.125,vMid,.48,.21,1.9,slate,'metal')
-        floor.solid(u,y-.24,vMid,.37,.045,1.73,amber,'glow')
+        // An enamel pendant: stem, shade and one warm bulb.
+        floor.solid(u,y-.17,vMid,.035,.34,.035,iron,'metal')
+        floor.solid(u,y-.35,vMid,.26,.07,.26,slate,'metal')
+        floor.solid(u,y-.4,vMid,.52,.045,.52,slate,'metal')
+        floor.solid(u,y-.45,vMid,.15,.07,.15,amber,'glow')
         lights.push({x:x+u,z:z+vMid,radius:y*.86,ceiling:true})
       }
     }
-    floor.top(0,.012,0,w-.02,d-.02,hall?0x857764:0xb8bbc0,'deck')
+    floor.top(0,.012,0,w-.02,d-.02,hall?0x9a8a74:0x8e8272,'deck')
     // Boot wear down the middle of the hall.
     if (hall) for (let k=0, v=-d/2+.7; v<d/2-.7; k++, v+=1.3) {
       const u=.34*Math.sin(k*1.7)
-      floor.top(u,.014,v,1.55+.45*Math.sin(k*2.9+1),1.32,0x716453,'deck')
-      floor.top(u+.2*Math.sin(k*4.3),.016,v,.62+.24*Math.sin(k*5.1),1.32,0x605445,'deck')
-    }
-    for (const s of [-1,1]) {
-      const edge=s*(w*.5-.9)
-      floor.top(edge,.018,0,.081,d-.4,gold)
-      if (!low) {
-        for (let v=-d/2+.36;v<d/2-.04;v+=.6) floor.top(edge-s*.19,.018,v,.092,.23,pearl)
-      }
+      floor.top(u,.014,v,1.55+.45*Math.sin(k*2.9+1),1.32,0x86765f,'deck')
+      floor.top(u+.2*Math.sin(k*4.3),.016,v,.62+.24*Math.sin(k*5.1),1.32,0x75654f,'deck')
     }
     if (h>1) {
       faces(b,(f,span) => {

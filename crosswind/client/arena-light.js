@@ -69,9 +69,9 @@ export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
   hemi.intensity = 1.75
   if (scene.fog?.isFog) {
     // Harbour fog at first light: a street away is soft, the ships are shapes.
-    scene.fog.near = 3
-    scene.fog.far = 118
-    scene.fog.color.set(0x9aa3a8)
+    scene.fog.near = 1
+    scene.fog.far = 96
+    scene.fog.color.set(0xa2a6a6)
     if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   }
   for (const light of overlay.children) {
@@ -87,7 +87,7 @@ export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
   const paving = scene.getObjectByName('Solis / paving')
   if (paving) {
     paving.material.envMap = scene.environment
-    paving.material.envMapIntensity = 1.15
+    paving.material.envMapIntensity = .55
   }
 }
 
@@ -110,7 +110,7 @@ function wet(material) {
         float pool = quayNoise(quay * .27) * .62 + quayNoise(quay * .93) * .28 + quayNoise(quay * 3.1) * .1;
         float puddle = smoothstep(.55, .63, pool);
         float damp = smoothstep(.34, .56, pool);
-        diffuseColor.rgb *= mix(1., .72, damp) * mix(1., .6, puddle);`)
+        diffuseColor.rgb *= mix(1., .66, damp) * mix(1., .5, puddle);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor * mix(.85, .55, damp), .045, puddle);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -128,7 +128,7 @@ export function finishCapeMaterials(group, low) {
   const scans = {
     plaster: ['concrete', .55, [7.4, 8.6, 10.2]], stone: ['stone', .8, [8, 9.6, 12]],
     brick: ['brick', 1, [3.4, 3.5, 3.7]], rubble: ['masonry', .9, [3.6, 4, 4.6]],
-    paving: ['cobbles', 1.1, [2.1, 2.35, 2.75]]
+    paving: ['cobbles', 1.25, [.8, .9, 1.06]]
   }
   for (const mesh of group.children) {
     const kind = mesh.name.slice('Solis / '.length)

@@ -9,6 +9,9 @@ const floorHeight = (x, z) => mapId === 'storm' ? streetHeight(x, z) : 0
 const UP = new THREE.Vector3(0, 1, 0)
 const MAX_QUADS = 1024
 
+// Whose eyes this is, so a hit on me throws nothing into my own face.
+let viewer
+
 // Draw every streak, glittering tip, wisp and pigment print in a single batch.
 // End points are in world space. Only the ribbon width faces the viewer.
 function createBatch(root) {
@@ -210,7 +213,7 @@ function createTags(root) {
     gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 34 : 22)
     smoke(src, dir, firstPerson)
     shots.push({
-      src, dest, dir, color: TRACER, hit: event.hit != null, head: event.head, age: 0,
+      src, dest, dir, color: TRACER, hit: event.hit != null, victim: event.hit, head: event.head, age: 0,
       width: event.gun === 'prism' ? .008 : .005,
       travel: Math.min(.108, .021 + distance * .00145)
     })
@@ -226,7 +229,8 @@ function createTags(root) {
       marks.push({ start, normal, color: HOLE, size: .026 + Math.random() * .016, age: 0 })
       if (marks.length > 100) marks.shift()
     }
-    if (s.hit) return struck(s, start)
+    // Not on me: it would hang in front of my own eyes. The screen's red rim tells me.
+    if (s.hit) return s.victim === viewer ? undefined : struck(s, start)
     const count = 6
     const axis = normal || s.dir.clone().negate()
     for (let i = 0; i < count; i++) {
@@ -466,6 +470,7 @@ export function createEffects(scene) {
     // Name plates are built ahead: the first teammate in view must not stall a frame.
     warm() { while (labels.length < 9) labels.push(createLabel(root)) },
     update(game, view, dt) {
+      viewer = view.id
       if (game.round !== round) {
         if (round != null) tags.clear()
         round = game.round

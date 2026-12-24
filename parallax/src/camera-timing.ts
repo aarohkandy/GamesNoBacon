@@ -33,8 +33,8 @@ export class FrameClock {
       if (this.fast >= 24) this.reduced = false
     }
     if (!valid || age > MAX_CAPTURE_AGE_MS) return { time: now, capturedAt, poses: [], hands: [] }
-    const { sourceWidth, sourceHeight, poses, hands, world, tracker, ms } = frame
-    return { time: now, capturedAt, sourceWidth, sourceHeight, poses, hands, ...(world && { world, tracker, ms }) }
+    const { sourceWidth, sourceHeight, poses, hands, world, seen, tracker, ms } = frame
+    return { time: now, capturedAt, sourceWidth, sourceHeight, poses, hands, ...(seen && { seen }), ...(world && { world, tracker, ms }) }
   }
 
   get underLoad() { return this.reduced }

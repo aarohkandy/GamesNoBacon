@@ -98,18 +98,18 @@ export function buildArena(scene, quality = 'high') {
     const top = 2.55, cord = 0x6d6550
     f.solid(u, top + .03, .07, 1.62, .06, .08, 0x4a3b30, 'timber')
     const drop = x => 1.35 + .45 * Math.abs(Math.sin(x * 2.3 + pattern))
-    for (let i = -7; i <= 7; i++) {
-      const x = i * .105, sag = drop(x)
+    for (let i = -5; i <= 5; i++) {
+      const x = i * .145, sag = drop(x)
       f.face(u + x, top - sag / 2, .085 + .02 * Math.cos(i * 1.7), .011, sag, cord)
     }
-    for (let j = 1; j < 14; j++) {
-      for (let i = -7; i < 7; i++) {
-        const a = i * .105, b = a + .105, y = top - j * .125
+    for (let j = 1; j < 9; j++) {
+      for (let i = -5; i < 5; i++) {
+        const a = i * .145, b = a + .145, y = top - j * .19
         if (top - y > drop(a)) continue
         const sag = .025 * Math.sin((i + j) * 1.3)
         f.quad('flat', cord, f.p(u + a, y - sag, .09), f.p(u + b, y + sag, .09), f.p(u + b, y + sag + .01, .09), f.p(u + a, y - sag + .01, .09))
       }
-      if (j % 4 === 0) f.solid(u + ((j * 5) % 11 - 5) * .11, top - j * .11, .12, .09, .12, .09, 0x9a6a42, 'timber')
+      if (j % 3 === 0) f.solid(u + ((j * 5) % 11 - 5) * .11, top - j * .17, .12, .09, .12, .09, 0x9a6a42, 'timber')
     }
   }
   function awning(f, u, y, width, color) {
@@ -184,7 +184,7 @@ export function buildArena(scene, quality = 'high') {
             details.door(f,u,pattern,shaded)
             if (shaded) awning(f, u, 2.72, Math.min(2.49,bay - .26), tone === 3 ? 0xce5a3e : color)
           } else if ((i + pattern) % 5 !== 4) windowBay(f, u, 1.87, color, (i + pattern) % 4 === 3 ? (style + 1) % 4 : style, false)
-          else if (!low) netting(f, u, pattern)
+          else if (!low && pattern % 2) netting(f, u, pattern)
         }
         if (floors > 1 && clear(f,u,4.75) && clear(f,u - .92,4.75) && clear(f,u + .92,4.75)) {
           windowBay(f, u, 4.59, color, (i + pattern) % 3 === 2 ? (alt + 1) % 3 : alt, i === door || ((i + pattern) % 4 === 0 && !low))

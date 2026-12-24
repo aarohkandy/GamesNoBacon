@@ -2,6 +2,8 @@ import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/task
 import type { Capture, Feed, InferenceMessage } from './inference-protocol'
 import type { Landmark } from './tracking'
 import { HandCadence } from './camera-timing'
+import { createLightNet, NET_H, NET_W } from './light-net.js'
+import { LIGHT_NET } from './light-net-weights.js'
 
 // The browser worker is the only place where inference runs. Permit reads of
 // packaged assets, blocking even the SDK's optional diagnostics transport.
@@ -125,6 +127,24 @@ async function initialize() {
     recent.push(...seen)
   }
 
+  // The second pair of eyes: fist and open hand found in the whole picture, for when MediaPipe loses them.
+  const net = patch ? createLightNet(Uint8Array.from(atob(LIGHT_NET), c => c.charCodeAt(0)).buffer) : undefined
+  const small = net ? new OffscreenCanvas(NET_W, NET_H).getContext('2d', { willReadFrequently: true }) : undefined
+  const grey = new Uint8Array(NET_W * NET_H)
+  /** Centres in picture coords 0..1, size in picture heights, [fist, half, open]. */
+  function glimpse(image: ImageBitmap) {
+    if (!net || !small) return undefined
+    // fitted inside, not stretched: a hand must keep its shape on a wide camera
+    const scale = Math.min(NET_W / image.width, NET_H / image.height)
+    const w = image.width * scale, h = image.height * scale, x = (NET_W - w) / 2, y = (NET_H - h) / 2
+    small.fillStyle = '#777'
+    small.fillRect(0, 0, NET_W, NET_H)
+    small.drawImage(image, x, y, w, h)
+    const { data } = small.getImageData(0, 0, NET_W, NET_H)
+    for (let i = 0; i < grey.length; i++) grey[i] = (data[i * 4] * 77 + data[i * 4 + 1] * 150 + data[i * 4 + 2] * 29) >> 8
+    return net.detect(grey).map(q => ({ x: (q.x - x) / w, y: (q.y - y) / h, size: q.size / h, p: q.p }))
+  }
+
   const cadence = new HandCadence()
   function run(image: ImageBitmap, time: number, campaign: boolean, wantBody: boolean) {
     try {
@@ -135,8 +155,9 @@ async function initialize() {
       try {
         const poses = body?.landmarks ?? []
         const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(image, time) : undefined
+        const seen = found && campaign ? glimpse(image) : undefined
         send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: found?.landmarks ?? [],
-          world: found?.worldLandmarks, tracker: found?.tracker, ms: found?.ms, looked: found?.looked } })
+          world: found?.worldLandmarks, seen, tracker: found?.tracker, ms: found?.ms, looked: found?.looked } })
       } finally {
         body?.close()
       }
@@ -190,6 +211,7 @@ async function initialize() {
     blank.getContext('2d')
     for (const task of loaded.values()) task.detectForVideo(blank, 0)
     close?.detect(blank)
+    net?.detect(grey)
   } catch (error) {
     console.warn('Hand warm-up skipped', error)
   }

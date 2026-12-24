@@ -111,6 +111,43 @@ export function bakeStationLight(group, lights, low) {
   paving.material.lightMapIntensity=3.4
 }
 
+// The waiting halls are floored in worn boards, with meltwater and grit walked in.
+function boards(mesh, paint) {
+  const scan=scanMaps('timber')
+  paint.map=scan.map
+  paint.normalMap=scan.normalMap
+  paint.roughnessMap=scan.roughnessMap
+  paint.metalness=0
+  paint.roughness=.9
+  paint.normalScale.setScalar(1.1)
+  paint.color.setRGB(2.6,3.2,3.8)
+  const uv=mesh.geometry.getAttribute('uv')
+  for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*4/SCAN_METRES.timber,uv.getY(i)*4/SCAN_METRES.timber)
+  paint.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec2 hallAt;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nhallAt = position.xz;')
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec2 hallAt;
+        float hallHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4371.7); }
+        float hallNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3. - 2. * f);
+          return mix(mix(hallHash(i), hallHash(i + vec2(1, 0)), f.x), mix(hallHash(i + vec2(0, 1)), hallHash(i + 1.), f.x), f.y);
+        }`)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        float wear = hallNoise(hallAt * .55) * .65 + hallNoise(hallAt * 2.3) * .35;
+        float melt = smoothstep(.6, .72, wear);
+        float grit = smoothstep(.74, .9, hallNoise(hallAt * 7.) * .5 + wear * .5);
+        diffuseColor.rgb *= mix(.82, 1.12, wear) * mix(1., .55, melt);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .45, .5), grit * .45);`)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, .16, melt);`)
+  }
+  paint.customProgramCacheKey=()=>'frostline-boards'
+}
+
 // Keep the painted station colours in the vertex stream. The tint compensates
 // for the dark raw scans, so relief comes from the source grain and mortar.
 export function finishRidgeMaterial(mesh, name, snow, atlas) {
@@ -128,7 +165,7 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     paint.normalScale.setScalar(.48)
     paint.metalness=.33
     paint.roughness=.8
-    if (name==='deck') { paint.roughness=.97; paint.metalness=.08 }
+    if (name==='deck') boards(mesh, paint)
   } else if (name==='timber' || name==='stone') {
     Object.assign(paint,scanMaps(name))
     const wood = name==='timber'

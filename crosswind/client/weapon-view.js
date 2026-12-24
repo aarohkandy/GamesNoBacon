@@ -86,6 +86,55 @@ function wireWork(arms) {
   }
 }
 
+// What the hands work with: the field wire being joined or cut, and the linesman's cutters.
+function wireTools() {
+  const group = new THREE.Group()
+  group.name = 'Wire in hand'
+  group.visible = false
+  const v = (x, y, z) => new THREE.Vector3(x, y, z)
+  const tube = (points, radius, material) => {
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 40, radius, 7), material)
+    group.add(mesh)
+    return mesh
+  }
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x5a1d14, roughness: .62 })
+  const copper = new THREE.MeshStandardMaterial({ color: 0xc07a48, roughness: .34, metalness: .85 })
+  const steel = new THREE.MeshStandardMaterial({ color: 0x565a5e, roughness: .38, metalness: .9 })
+  const grip = new THREE.MeshStandardMaterial({ color: 0x1c1512, roughness: .55 })
+  // Insulated twin lead: up from the set, through the left fingers, across to the right.
+  const run = [v(-.2, -.44, -.5), v(-.1, -.28, -.52), v(-.047, -.224, -.53), v(0, -.245, -.55), v(.043, -.222, -.53), v(.09, -.27, -.56), v(.14, -.44, -.62)]
+  tube(run, .0042, rubber)
+  tube(run.map(p => p.clone().add(v(.004, -.01, .004))), .0034, grip)
+  // Bared ends twisted at the join.
+  tube(Array.from({ length: 24 }, (_, i) => v(-.022 + i * .0019, -.233 - .011 * Math.sin(i / 23 * Math.PI) + .0022 * Math.sin(i * 1.7), -.541 + .0022 * Math.cos(i * 1.7))), .0017, copper)
+  const cutters = new THREE.Group()
+  for (const side of [-1, 1]) {
+    const half = new THREE.Group()
+    const jaw = new THREE.Shape()
+    jaw.moveTo(0, -.004)
+    jaw.lineTo(.012, -.009)
+    jaw.lineTo(.04, -.002)
+    jaw.lineTo(.043, .001)
+    jaw.lineTo(0, .002)
+    const head = new THREE.Mesh(new THREE.ExtrudeGeometry(jaw, { depth: .007, bevelEnabled: true, bevelSize: .0012, bevelThickness: .0012, bevelSegments: 1 }), steel)
+    head.scale.y = side
+    head.position.z = side * .001 - .0035
+    half.add(head)
+    const handle = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v(0, -.002 * side, 0), v(-.03, -.012 * side, 0), v(-.07, -.021 * side, 0), v(-.115, -.017 * side, 0)]), 18, .0052, 8), grip)
+    half.add(handle)
+    half.rotation.z = -side * .13
+    cutters.add(half)
+  }
+  const pivot = new THREE.Mesh(new THREE.CylinderGeometry(.0042, .0042, .013, 12).rotateX(Math.PI / 2), steel)
+  cutters.add(pivot)
+  cutters.position.set(.043, -.225, -.533)
+  // Jaws toward the join, flat side half turned to the eye.
+  cutters.rotation.set(-.85, 0, Math.PI + .18)
+  cutters.scale.setScalar(1.15)
+  group.add(cutters)
+  return { group, cutters }
+}
+
 function alphaTexture(size, paint) {
   const pixels = new Uint8Array(size * size * 4)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -205,6 +254,8 @@ export function createPeriodView(camera) {
   group.add(edge, bounce, key)
   const scope = scopeView()
   group.add(scope)
+  const tools = wireTools()
+  group.add(tools.group)
   const rack = new Map()
   // Every gun and both pairs of arms are built at load, never mid-match.
   const people = {}
@@ -337,6 +388,12 @@ export function createPeriodView(camera) {
 
     draw = Math.max(0, draw - step * 3.2)
     link = damp(link, progress > 0 ? 1 : 0, 12, step)
+    tools.group.visible = link > .25
+    tools.group.position.y = -.2 * (1 - link)
+    tools.cutters.visible = team === 'b'
+    // The jaws close as the cut goes through.
+    tools.cutters.children[0].rotation.z = .13 * (1 - .8 * progress)
+    tools.cutters.children[1].rotation.z = -.13 * (1 - .8 * progress)
     focus = damp(focus, state.aim && !progress && !reload ? 1 : 0, 16, step)
     motion = damp(motion, Math.min(1, speed / 5.4), 9, step)
     horizontal = damp(horizontal, clamp(state.swayX ?? 0, -0.06, 0.06), 9, step)

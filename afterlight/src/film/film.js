@@ -272,6 +272,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const sheet = set.papers[kind] = await makePaper({renderer, own:x => x}, kind);
         sheet.visible = false;
         scene.add(sheet);
+        sheet.material.emissiveIntensity = .1;
+      }
+      if (name === 'wheelhouse') { // and where she keeps them: the photograph by the radio, the order on the chart table
+        const photo = set.papers.photo.clone(), order = set.papers.order.clone();
+        photo.position.copy(anchor('radio').p).add(tmp.set(-.1, .06, .2));
+        photo.rotation.set(0, -Math.PI / 2 + .2, .04);
+        order.position.copy(anchor('table').p).add(tmp.set(.04, .006, -.16));
+        order.rotation.set(-Math.PI / 2, 0, .35);
+        photo.visible = order.visible = true;
+        scene.add(photo, order);
       }
       if (HANDS.includes(name)) {
         set.hand = await createHand(renderer).catch(error => (console.warn('Afterlight hand missing', error), null));
@@ -689,7 +699,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const [from, to, angle] = SIGNATURE[set.name];
       pos.copy(vec(from)); target.copy(vec(to));
       light(set, A, flat(pos.clone().sub(A)), side, 1);
-      return {pos, target, fov:angle, aperture:.25, focus:pos.distanceTo(A)};
+      return {pos, target, fov:angle, aperture:.25, focus:pos.distanceTo(A), fill:{at:A.clone(), from:pos.clone()}};
     }
     if (want.kind === 'cu' || want.kind === 'profile') {
       // three quarters or profile: never a face straight down the lens
@@ -760,7 +770,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }
     light(set, subject, subjectFace, side, strength);
     const look = ['cu', 'profile', 'ots', 'choose', 'tight'].includes(want.kind) ? subject.clone() : null;
-    return {pos, target, fov, aperture, look, front:subjectFace.clone(), kind:want.kind, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
+    // wider shots still get a soft light on the face that matters
+    const fill = !look && ['two', 'wide'].includes(want.kind) ? {at:subject.clone(), from:pos.clone()} : undefined;
+    return {pos, target, fov, aperture, look, fill, front:subjectFace.clone(), kind:want.kind, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
   }
 
   // From the quay, the Quince and her skipper to the right of the title.
@@ -1029,7 +1041,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       sheet.rotateX(-.12);
       sheet.rotateZ(.045);
       sheet.position.set(.12 * far * tan, (-.05 - 1.6 * (1 - up)) * far * tan, -far).applyMatrix4(camera.matrixWorld);
-      sheet.material.emissiveIntensity = .32;
+      sheet.material.emissiveIntensity = .22;
       spot.set(sheet.geometry.parameters.width * .34, -height * .36, .01).applyQuaternion(sheet.quaternion).add(sheet.position);
       held = true;
     } else if (world === 'line' && set.tackle) {
