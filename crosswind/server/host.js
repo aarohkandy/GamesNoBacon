@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { advanceRoom, setFastForward } from '../shared/fast-forward.js'
 import { eyeHeight, visible } from '../shared/physics.js'
-import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, step, activate } from '../shared/game.js'
+import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, takeOver, step, activate } from '../shared/game.js'
 import { DEEDS, deedView } from '../shared/night-rules.js'
 import { GEAR } from '../shared/gear.js'
 import { loudGround } from '../shared/bots.js'
@@ -79,7 +79,8 @@ export function matchOptions(msg) {
 }
 
 export function queueInput(room, player, msg) {
-  if (player.waiting || (msg.round != null && msg.round !== room.game.round)) return false
+  if (player.waiting || (msg.round != null && msg.round !== room.game.round) ||
+      (msg.life != null && msg.life !== (player.life || 0))) return false
   const prev = room.inputs.get(player.id)
   const input = { ...cleanInput(msg, player), firePressed: false }
   // Preserve a press independently of the final button state. A full click
@@ -146,11 +147,11 @@ function inSight(observer, target) {
 function playerState(p, hidden = false) {
   const score = {
     id: p.id, name: p.name, team: p.team, bot: p.bot, alive: p.alive, hidden,
-    kills: p.kills, deaths: p.deaths, assists: p.assists
+    kills: p.kills, deaths: p.deaths, assists: p.assists, ...(p.taken && { taken: true })
   }
   if (hidden) return { ...score, x: null, y: null, z: null, yaw: null, pitch: null, vx: null, vy: null, vz: null }
   return {
-    ...score, waiting: !!p.waiting, hp: p.hp, armor: p.armor, money: p.money,
+    ...score, ...(p.as && { as: p.as }), ...(p.life && { life: p.life }), waiting: !!p.waiting, hp: p.hp, armor: p.armor, money: p.money,
     gun: p.gun, primary: p.primary, ammo: p.ammo, reserve: p.reserve, reload: p.reload,
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, vx: p.vx, vy: p.vy, vz: p.vz,
     crouch: p.crouch, walk: p.walk, aim: p.aim, grounded: p.grounded,
@@ -502,6 +503,13 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
         case 'spectate':
           // snapshot resolves only living teammates, including for late joiners.
           if (!player.alive && Number.isSafeInteger(msg.id)) watched = msg.id
+          break
+        case 'takeover':
+          if (!room.paused && msg.round === room.game.round && takeOver(room.game, player, msg.id)) {
+            room.inputs.delete(player.id)
+            setFastForward(room, player, false)
+            watched = undefined
+          }
           break
         case 'buy':
           if (typeof msg.id === 'string') {

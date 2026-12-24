@@ -19,7 +19,8 @@ export function createAvatar(team, side) {
       // Include the helmet and near plane, but not teammates above or below.
       if (y < -camera.near || y > eyeHeight + 0.27 + camera.near) return false
       const x = camera.position.x - feet.x, z = camera.position.z - feet.z
-      return x * x + z * z < (0.5 + camera.near) ** 2
+      // A comrade this close is a screenful of sleeve: not drawn.
+      return x * x + z * z < 1.2 ** 2
     },
     update(state, dt) {
       athlete.update(state, dt)

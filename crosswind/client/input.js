@@ -41,7 +41,7 @@ const controls = new Set([...BINDINGS.map(b => b[2]), ...FIXED, 'ShiftRight', 'C
 const ctrlSafe = () => /mac/i.test(globalThis.navigator?.platform ?? '') || !!globalThis.document?.fullscreenElement
 export const crouchNote = () => ctrlSafe() ? 'or Ctrl' : ''
 
-export function createInput(canvas, ui, { pause, resume: _resume, spectate, pulse, begin, fastForward, kit, call, changeMatch, hasMatch }) {
+export function createInput(canvas, ui, { pause, resume: _resume, spectate, pulse, begin, fastForward, kit, call, changeMatch, takeOver, hasMatch }) {
   let fire = false, aim = false, tap = false, jump = false, swap = 0, reload = false
   let sensitivity = 1, focusScale = 1, yaw = 0, pitch = 0, swayX = 0, swayY = 0, seq = 0
   let requested = false, warned = false
@@ -181,6 +181,8 @@ export function createInput(canvas, ui, { pause, resume: _resume, spectate, puls
     }
     if (!active()) return
     e.preventDefault()
+    // The press that takes over a team-mate is spent on that: a hold needs a new one.
+    if (code === 'KeyE' && takeOver?.()) return
     down.add(code)
     if (code === 'KeyF') fastForward(true)
     if (code === 'KeyQ') kit()

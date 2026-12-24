@@ -360,6 +360,8 @@ dialog.panel { overflow: auto }
 #spectating.out .kicker { display: none }
 #spectator-controls { display: flex; gap: .75rem; white-space: nowrap }
 #spectating #spectator-fast.active { color: var(--brass); font-weight: 700 }
+#spectating #spectator-take { color: var(--brass); font: 800 1.05rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .06em }
+#spectating #spectator-take[hidden] { display: none }
 /* The result: a sign hung across the middle of the street, high enough to leave the sights. */
 #banner { top: 19%; display: grid; justify-items: center; gap: .25rem; min-width: min(84vw,500px); max-width: min(92vw,760px); max-height: 74vh; overflow: auto; padding: .4rem 2rem; text-align: center }
 #banner strong { font: 800 clamp(3.2rem,7vh,5.4rem)/1 var(--display); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap }

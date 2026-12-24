@@ -1,6 +1,6 @@
 import { callouts, mapId, sites } from '../shared/arena.js'
 import { CHANGES, TRAM_BIT } from '../shared/changes.js'
-import { RULES } from '../shared/game.js'
+import { RULES, canTake } from '../shared/game.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon, gearName, gearNote } from './ui-gear.js'
@@ -170,7 +170,7 @@ function scoreTable(game, team, me) {
   for (const title of [sideName(team, me.team) + '  ' + game.score[team], 'Up', 'Kills', 'Aided', 'Fell']) {
     tr.append(element('th', title))
   }
-  const squad = game.players.filter(p => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+  const squad = game.players.filter(p => p.team === team && !p.taken).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
   for (const p of squad) {
     const row = table.insertRow()
     row.classList.toggle('local', p.id === me.id)
@@ -343,7 +343,7 @@ function paintFeed(feed, me) {
 }
 
 // The death beat: the camera turns to the shooter and "Round lost" waits.
-export const DOWNED = 2200
+export const DOWNED = 1500
 const SIDES = ['ahead', 'your right', 'behind you', 'your left']
 
 // by is the killing shot: a position for a man in sight, else the coarse bearing
@@ -1218,8 +1218,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('armor', Math.ceil(view.armor))
     setText('wallet', pounds(view.money))
     const teamTag = byId('my-team')
-    if (teamTag.textContent !== sideName(me.team, me.team)) {
-      teamTag.textContent = sideName(me.team, me.team)
+    // Whose body you are going on in, after your own fell.
+    const tag = sideName(me.team, me.team) + (me.as ? '  ·  as ' + me.as : '')
+    if (teamTag.textContent !== tag) {
+      teamTag.textContent = tag
       teamTag.className = TEAM[me.team].toLowerCase()
     }
     byId('health-fill').style.width = Math.max(0, view.hp) + '%'
@@ -1251,6 +1253,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('spectating', spectating)
     show('spectator-switch', spectating && view.alive)
     show('spectator-fast', spectating && game.mode === 'solo')
+    const mine = spectating && view.alive && view.bot && !me.waiting && game.phase === 'live'
+    show('spectator-take', mine && canTake(me, view))
+    show('spectator-busy', mine && view.interact > 0)
+    if (mine) {
+      setText('spectator-take-name', view.name)
+      setText('spectator-busy', view.name + ' has hands on the wire')
+    }
     if (spectating) {
       byId('spectating').classList.toggle('out', !view.alive)
       setText('spectator-name', view.alive ? view.name : 'Your side is out')

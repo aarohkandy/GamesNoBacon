@@ -62,6 +62,8 @@ export function createScaled(renderer) {
   function use(next) {
     rung = next
     picture = rungs[rung].picture
+    // For test scripts: the share of the screen the street is drawn at.
+    Object.assign(globalThis, { __rung: rungs[rung].share })
     if (!picture) return
     uniforms.image.value = picture
     uniforms.pixel.value.set(1 / picture.image.width, 1 / picture.image.height)

@@ -241,14 +241,15 @@ ${rays('if (dot(frostN, L) <= 0.) continue;', 'frostAt + frostN * .05')}    dire
 }
 #endif
 `
-  // The volume, one layer a draw. A point inside a crate is moved out through its nearest face, so
-  // that no surface reads the dark inside it.
+  // The volume, one layer a draw. A point just inside a crate is moved out through its nearest face,
+  // so that no face reads the dark within; deeper points stay dark, as a recessed panel is.
   const out_ = cover.length ? `
   for (int b = 0; b < ${cargo.length}; b++) {
     vec3 lo = frostTexel(${at.lo} + b).xyz, hi = frostTexel(${at.hi} + b).xyz;
     if (all(greaterThan(frostAt, lo)) && all(lessThan(frostAt, hi))) {
       vec3 a = frostAt - lo, c = hi - frostAt;
       float m = min(min(a.x, c.x), min(c.y, min(a.z, c.z)));
+      if (m > ${n(CELL / 2)}) continue;
       if (m == a.x) frostAt.x = lo.x - .02; else if (m == c.x) frostAt.x = hi.x + .02;
       else if (m == c.y) frostAt.y = hi.y + .04; else if (m == a.z) frostAt.z = lo.z - .02; else frostAt.z = hi.z + .02;
     }
@@ -288,8 +289,9 @@ ${rays('', 'frostAt')}    vec3 c = colour.rgb * (power * open_);
   const baked = `
 ${here}
   bool frostRoom = ${inside};
-  // Half a cell off the surface, so that the far side of a wall or a crate is not read.
-  vec3 frostP = frostAt + frostN * vec3(${n(CELL / 2)}, ${n(TALL / 2)}, ${n(CELL / 2)});
+  // Off the surface, so that the far side of a crate is not read: half a cell sideways, less upright,
+  // or the underside of a lamp's own hood is read from below the lamp.
+  vec3 frostP = frostAt + frostN * vec3(${n(CELL / 2)}, ${n(TALL / 4)}, ${n(CELL / 2)});
   vec2 frostUv = (frostP.xz + 37.) / 74.;
   float frostH = clamp((frostP.y - ${n(LOW)}) / ${n(TALL)}, .5, ${n(LAYERS - .5)});
   float frostSlab = frostRoom ? 1. : 0.;
@@ -297,6 +299,8 @@ ${here}
   if (frostSum.a > .004) {
     vec3 way = texture(frostLight, vec3(frostUv, ((frostSlab + 2.) * ${n(LAYERS)} + frostH) / ${n(4 * LAYERS)})).xyz / frostSum.a;
     float one = min(length(way), 1.);
+    // Light reaching an underside comes from below; the cells beside a lamp's own hood can say otherwise.
+    if (frostN.y < -.5) way.y = -abs(way.y);
     vec3 light = frostSum.rgb * (1. - smoothstep(${n(LOW + LAYERS * TALL - .2)}, ${n(LOW + LAYERS * TALL + 1.2)}, frostP.y));
     vec3 around = light * (${n(AROUND)} * (1. - one));
     directLight.color = light * one;
@@ -328,7 +332,9 @@ export function lightRooms(low, outside = []) {
   const texture = new THREE.DataTexture(data, WIDE, data.length / 4 / WIDE, THREE.RGBAFormat, THREE.FloatType)
   texture.name = 'Frostline / lamps'
   texture.needsUpdate = true
-  let uniform = 'frostData', value = texture
+  let uniform = 'frostData'
+  /** @type {THREE.Texture} */
+  let value = texture
   if (!live) {
     const target = new THREE.WebGL3DRenderTarget(GRID, GRID, 4 * LAYERS,
       { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
@@ -336,7 +342,7 @@ export function lightRooms(low, outside = []) {
     value.name = 'Frostline / lamp light'
     // Three would hand each material an empty copy of a drawn texture: hand on this one.
     value.isRenderTargetTexture = false
-    value.clone = () => target.texture
+    Object.assign(value, { clone: () => target.texture })
     uniform = 'frostLight'
     const material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false,
@@ -355,7 +361,8 @@ export function lightRooms(low, outside = []) {
 
 // Fills the volume, once, behind the loading card, before anything is drawn with it.
 export function bakeLamps(renderer) {
-  if (!volume) return
+  // The tests configure the map's lights with a bare stand-in for the renderer.
+  if (!volume || !renderer.getRenderTarget) return
   const { target, material } = volume
   const scene = new THREE.Scene(), camera = new THREE.Camera()
   const corners = new THREE.BufferGeometry()

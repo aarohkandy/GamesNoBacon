@@ -7,6 +7,7 @@ import { sites as stormSites } from '../shared/storm.js'
 import { cableTop } from './nights/Wednesday.js'
 import * as rules from '../shared/night-rules.js'
 import { boyHands } from './boy-sound.js'
+import { scans } from './dress-cover.js'
 
 // A soft round glow, made once.
 function glowTexture(size = 64) {
@@ -285,23 +286,27 @@ function rings(ground) {
 
 // The crate of guns on the crane's rope, lowering onto the Plaza with a lamp on it.
 function crate(map) {
-  const here = new THREE.Group(), load = new THREE.Group()
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: .8, emissive: 0x4a2e10 })
-  const band = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: .5, metalness: .6 })
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, .9, 1), wood)
-  box.position.y = .45
-  load.add(box)
+  const here = new THREE.Group(), load = new THREE.Group(), body = new THREE.Group()
+  const wood = new THREE.MeshStandardMaterial({ color: 0x2e2116, roughness: .9 })
+  const hemp = new THREE.MeshStandardMaterial({ color: 0x8a7550, roughness: 1 })
+  // The scanned WTEC case of the stacks beside it, loaded with them so its shader is built then.
+  scans(body, { long: [{ at: [0, 0, 0], size: [1.5, .92, 1], yaw: 0, tint: 0xc4bcae }] }, 'Night / gun crate / ')
+  load.add(body)
   load.scale.setScalar(1.4)
-  for (const x of [-.52, .52]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(.09, .94, 1.04), band)
-    strap.position.set(x, .45, 0)
-    load.add(strap)
+  // Two rope strops round it, and their legs up to the hook.
+  const strops = new THREE.Group(), legs = new THREE.Group()
+  const rope3 = (to, a, b) => to.add(rod(new THREE.Vector3(...a), new THREE.Vector3(...b), .026, hemp))
+  for (const x of [-.5, .5]) {
+    const loop = [[x, -.01, -.52], [x, -.01, .52], [x, .94, .52], [x, .94, -.52]]
+    loop.forEach((from, i) => rope3(strops, from, loop[(i + 1) % 4]))
+    for (const z of [-.52, .52]) rope3(legs, [x, .94, z], [0, 1.95, 0])
   }
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.56, .08, 1.06), band)
-  lid.position.y = .92
-  load.add(lid)
-  const rope = rod(new THREE.Vector3(0, .95, 0), new THREE.Vector3(0, 24, 0), .04, band)
-  load.add(rope)
+  // Shown only once it is broken open: the lid, thrown aside.
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.56, .08, 1.06), wood)
+  lid.position.set(.9, .08, 0)
+  lid.rotation.z = -.35
+  const rope = rod(new THREE.Vector3(0, 1.95, 0), new THREE.Vector3(0, 24, 0), .04, hemp)
+  load.add(strops, legs, lid, rope)
   const lamp = glow(map, 0xffc060, 2.6)
   lamp.position.y = 1.5
   load.add(lamp)
@@ -317,10 +322,12 @@ function crate(map) {
     update(time, game) {
       open = !!game.deed.taken
       load.position.y = game.phase === 'live' ? game.deed.height : CRATE.drop
-      rope.visible = load.position.y > .05
+      rope.visible = legs.visible = !open && load.position.y > .05
+      strops.visible = !open
+      lid.visible = open
+      // It moves, so it throws no shadow into the held ones.
+      for (const mesh of body.children) mesh.castShadow = false
       lamp.visible = beam.visible = !open && time % 1.2 < .95
-      lid.position.set(open ? .9 : 0, open ? .08 : .92, 0)
-      lid.rotation.z = open ? -.35 : 0
     }
   }
 }

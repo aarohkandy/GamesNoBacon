@@ -4,7 +4,8 @@ import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
 import { CHANGES, changed, inZone, holdAt } from './changes.js'
 import { RULES, QUIET, LONE, leader, say } from './game.js'
-import { GEAR, recoil } from './gear.js'
+import { GEAR, recoil, shotSpread } from './gear.js'
+import { FAIR_UP_TO } from './campaign.js'
 import { deedBot, deedIgnores } from './night-rules.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
@@ -282,6 +283,30 @@ function acknowledge(game, p, b) {
 const leftToHim = (game, p, foe) => {
   const v = game.visit
   return !!v && !v.done && foe.id === v.id && p !== leader(game) && (v.arrived == null || game.time - v.arrived < LONE.spare)
+}
+
+// The person a company bot owes a fair first contact, if `q` is one (story nights, Easy and Medium).
+const owed = (game, p, q) => q && game.foeTeam && p.team === game.foeTeam && p.level == null &&
+  game.level <= FAIR_UP_TO && (!q.bot || q.level != null) ? q : null
+// Beyond 6 m nothing is fired at him around the end of the night's own grace (game.js, 1.2 s),
+// so from the first hit to his fall is never under 1.5 s.
+const holding = (man, d, now) => d > 6 && now - man.hitAt >= 1.1 && now - man.hitAt < 1.55
+
+// This bot's first burst at a man nobody has hit for four seconds: {left} rounds still to go past him.
+function warning(b, man, now, shots) {
+  if (now - man.lastHurt < 4) return null
+  let w = b.warn
+  if (!w || w.id !== man.id || now - w.last > 4) w = b.warn = { id: man.id, left: shots, last: now }
+  return w.left > 0 ? w : null
+}
+
+// Past him, on the side where the tracer crosses in front of his eyes and chips what is behind.
+function past(p, man) {
+  const d = Math.max(1, dist(p, man)), at = heading(p, man), off = Math.atan2(1.2, d) + shotSpread(p) + .012
+  const kick = recoil({ gun: p.gun, bloom: p.bloom || 0, burst: p.burst })
+  const front = yaw => (man.x - p.x + Math.sin(yaw) * d) * Math.sin(man.yaw) + (man.z - p.z + Math.cos(yaw) * d) * Math.cos(man.yaw)
+  const yaw = front(at + off) >= front(at - off) ? at + off : at - off
+  return { yaw: yaw - kick.yaw, pitch: Math.atan2((man.y || 0) + 1.4 - eye(p), d) - kick.pitch }
 }
 
 function perceive(game, p, b, radio, skill) {
@@ -906,7 +931,7 @@ function aim(game, p, b, skill, waypoint, u, dt) {
   const focus = b.focus
   const memory = b.contact && now - b.contact.time < Math.min(skill.memory, 1.7) && b.contact
   const sound = b.sound && now - b.sound.time < 1.1 && b.sound
-  let yaw = p.yaw, pitch = -.01
+  let yaw = p.yaw, pitch = -.01, exact = null
   if (focus && now >= focus.ready - skill.reaction * .55) {
     // Use a sampled track and independent drift, never an unseen live position.
     const elapsed = (now - focus.time) * skill.accuracy
@@ -924,7 +949,11 @@ function aim(game, p, b, skill, waypoint, u, dt) {
     yaw = heading(p, tracked) + b.noiseX - kick.yaw * skill.accuracy + (focus.off?.x || 0) * loose / range
     pitch = Math.atan2((b.head ? focus.top : focus.height - skill.drop) - eye(p), range) + b.noiseY - kick.pitch * skill.accuracy +
       (focus.off?.y || 0) * loose / range
-    if (now >= focus.ready && p.ammo > 0 && !p.reload && p.cooldown <= 0 &&
+    const man = owed(game, p, game.players.find(q => q.id === focus.id))
+    const warn = man && warning(b, man, now, p.gun === 'coach' || p.gun === 'prism' ? 1 : 3)
+    const wide = warn && past(p, man)
+    if (wide) ({ yaw, pitch } = wide)
+    if (now >= focus.ready && !(man && holding(man, range, now)) && p.ammo > 0 && !p.reload && p.cooldown <= 0 &&
         now >= b.pause && Math.abs(angle(yaw - p.yaw)) < .012 + .3 / range &&
         Math.abs(pitch - p.pitch) < .022 + .31 / range &&
         visible(p.x, p.z, tracked.x, tracked.z, eye(p), focus.height)) {
@@ -935,9 +964,17 @@ function aim(game, p, b, skill, waypoint, u, dt) {
         b.burst = range < 7 ? 5 + Math.floor(b.random() * 3) : range < 18 ? 3 + Math.floor(b.random() * 2) : 2
       }
       u.fire = true
+      // A warning round goes exactly where it is meant to, not wherever the muzzle has got to.
+      exact = wide
       b.burst--
       b.pause = now + skill.gap
-      if (!b.burst) {
+      // Still shooting at him: no new warning until this man has left him alone for four seconds.
+      if (man && b.warn?.id === man.id) b.warn.last = now
+      if (warn) {
+        // A beat after the warning, for him to answer it.
+        if (!--warn.left) { b.burst = 0; b.pause = now + .6 }
+      }
+      if (!b.burst && !warn) {
         b.pause = now + .42 - .2 * skill.accuracy + .2 * b.random() + skill.gap
         // Peek: duck back behind near cover between bursts, then swing out again.
         if (skill.accuracy > .4 && range > 8 && b.random() < skill.accuracy * .7) {
@@ -970,6 +1007,22 @@ function aim(game, p, b, skill, waypoint, u, dt) {
   const maxTurn = Math.max(0, dt) * skill.turn
   u.yaw = p.yaw + clamp(angle(yaw - p.yaw) * Math.min(1, dt * (7 + 13 * skill.accuracy)), -maxTurn, maxTurn)
   u.pitch = p.pitch + clamp((pitch - p.pitch) * Math.min(1, dt * 15), -maxTurn, maxTurn)
+  if (exact) Object.assign(u, exact)
+}
+
+// Which way a man steps to get 1.6 m out of a person's view of the street ahead: a comrade there
+// fills the screen. Null when he is clear of it, or no step is open to him.
+function outOfView(game, p) {
+  for (const q of game.players) {
+    if (q === p || !q.alive || q.team !== p.team || (q.bot && q.level == null) || Math.abs(q.y - p.y) > 2) continue
+    const x = p.x - q.x, z = p.z - q.z, fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw)
+    const ahead = x * fx + z * fz, side = x * -fz + z * fx
+    if (ahead < -.3 || ahead > 7 || Math.abs(side) >= 1.6) continue
+    for (const way of side < 0 ? [-1, 1] : [1, -1]) {
+      if (free(p, { x: p.x - fz * way * .6, z: p.z + fx * way * .6 }, .36)) return { x: -fz * way, z: fx * way }
+    }
+  }
+  return null
 }
 
 // The distance each gun wants to fight at.
@@ -1027,6 +1080,11 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
     u.walk = !planted && d > 14
   } else if (!waypoint && p.team === 'b' && skill.accuracy > .4) {
     u.crouch = b.crouchBias > .5
+  }
+  const aside = !urgent && outOfView(game, p)
+  if (aside) {
+    dx += aside.x * 1.5
+    dz += aside.z * 1.5
   }
   // Near a known enemy, cross water and ice without a sound.
   if (game.level >= 5 && !urgent && !b.focus && b.contact && now - b.contact.time < 4 &&
@@ -1105,7 +1163,13 @@ function comeAt(game, p, b, u, dt) {
       Math.abs(angle(heading(p, man) - u.yaw)) < .08) {
     u.yaw += (b.random() - .5) * .07
     u.pitch += (b.random() - .5) * .05
-    u.fire = true
+    const owes = owed(game, p, man), warn = owes && warning(b, man, now, 1)
+    if (warn) {
+      Object.assign(u, past(p, man))
+      warn.left--
+    }
+    if (owes && b.warn?.id === man.id) b.warn.last = now
+    u.fire = !(owes && holding(man, d, now))
     Object.assign(v, { next: now + LONE.gap, shift: now + .45, side: b.random() < .5 ? -1 : 1 })
   }
   return u

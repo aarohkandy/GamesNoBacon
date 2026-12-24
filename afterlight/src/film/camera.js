@@ -6,7 +6,7 @@ import { actionLost, coverage, frameShot, inFrame, MOST, nearCover, overFace, th
 import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
-import { closesFor, closeShot, ROOMS, SECS } from './closes.js';
+import { closesFor, closeShot, noteSize, ROOMS, SECS, sized } from './closes.js';
 import { makeProp } from './props.js';
 import { faceLight } from './facelight.js';
 import { beatsFor } from './acting/direct.js';
@@ -504,7 +504,7 @@ export function createCamera({camera, lens, canvas, fit}) {
   }
 
   // the line whose pictures are up (closes.js), the room already set, and the framing last shown
-  let cover = null, roomIn = '', lastFraming = '';
+  let cover = null, roomIn = '', lastFraming = '', seen = {last:{}, n:{}};
   const whose = entry => entry.split(':')[0] === 'hands' ? entry : entry.split(':')[0];
 
   /**
@@ -598,7 +598,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     const said = node.id + ':' + (spec.choosing ? 'choice' : spec.line);
     const list = !spec.insert && !spec.title && !spec.pov && !spec.peek && !last && ROOMS.test(loaded.name)
       && closesFor(said);
-    if (loaded.name !== roomIn) roomIn = '';
+    if (loaded.name !== roomIn) { roomIn = ''; seen = {last:{}, n:{}}; }
     const was = cover;
     cover = null;
     if (list) {
@@ -608,23 +608,27 @@ export function createCamera({camera, lens, canvas, fit}) {
         // never the framing that is already up: begin on the next one
         if (lastFraming && state.list.length > 1 && whose(state.list[0]) === whose(lastFraming)) state.list.unshift(...state.list.splice(1, 1));
         // the two of them once, as the room is first seen
-        if (!spec.choosing && loaded.name !== 'vault' && roomIn !== loaded.name) state.list.unshift('two');
+        if (!spec.choosing && /^(office|wheelhouse)$/.test(loaded.name) && roomIn !== loaded.name) state.list.unshift('two');
       }
       state.put = () => {
         const hidden = cast.filter(id => loaded.actors[id] && !loaded.actors[id].root.visible);
         for (const id of cast) if (loaded.actors[id]) loaded.actors[id].root.visible = true;
-        const entry = state.list[state.i];
+        const made = state.as ??= [];
+        const entry = made[state.i] ?? sized(state.list[state.i], seen);
         const hand = entry.startsWith('move:') && moveFor(entry.slice(5), 'open');
         const next = hand ? Object.assign(stageMove(loaded, hand), {kind:'wide', on:'', hide:hand.hide}) : closeShot(loaded, entry, frame);
         if (!next) { for (const id of hidden) loaded.actors[id].root.visible = false; return false; }
         done(next);
         next.cover = true;
+        if (!made[state.i]) { made[state.i] = entry; noteSize(entry, seen); }
         if (spec.choosing) { next.kind = 'choose'; asked = next; }
         next.speaker = next.kind === 'cu' ? next.on : next.kind === 'two' ? speaker : '';
         if (hand) cut(loaded, next);
         else show(loaded, next);
         // a thing or a hand must not sit in the dark
-        if (next.kind === 'insert') loaded.key.intensity *= 6;
+        // (more than this and the shot's own two lamps mirror in the desk like a torch under the table; the blue one
+        // behind does so even when weak)
+        if (next.kind === 'insert') { loaded.key.intensity *= 1.8; loaded.rim.intensity = 0; }
         lastFraming = entry;
         lastBig = '';
         roomIn = loaded.name;
@@ -784,7 +788,7 @@ export function createCamera({camera, lens, canvas, fit}) {
 
   return {
     get shot() { return shot; },
-    reset() { shot = null; relief = null; lastBig = ''; cover = null; roomIn = lastFraming = ''; },
+    reset() { shot = null; relief = null; lastBig = ''; cover = null; roomIn = lastFraming = ''; seen = {last:{}, n:{}}; },
     /** time passes; a face or a hand that moves takes the frame a little way with it */
     advance(dt, busy = false) {
       shotTime += dt;

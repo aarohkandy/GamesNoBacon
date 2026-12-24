@@ -4,6 +4,8 @@ import { eyeHeight, visible, clearPath } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
 import { CHANGES } from '../shared/changes.js'
 import { predictMotion } from './prediction.js'
+import { canTake } from '../shared/game.js'
+import { bestMate, watchEye } from './watch.js'
 import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.js'
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
@@ -43,6 +45,13 @@ let lastHUD = 0, connecting = false
 const strides = new Map()
 const input = createInput(canvas, ui, {
   pause, resume, spectate, pulse, hasMatch: () => !!game,
+  takeOver: () => {
+    if (!player || player.alive || game.phase !== 'live' || dyingStill()) return false
+    const mate = game.players.find(p => p.id === watched)
+    if (!canTake(player, mate)) return false
+    connection.send({ type: 'takeover', id: mate.id, round: game.round })
+    return true
+  },
   call: site => {
     if (!player?.alive || game.device || !['buy','live'].includes(game.phase)) return
     if (game.call?.site === site) return
@@ -187,18 +196,22 @@ function resume() {
   pulse()
 }
 
+function watch(id) {
+  if (id == null || id === watched) return
+  watched = id
+  if (game.mode === 'lan') connection.send({ type: 'spectate', id })
+}
+// A click: the next team-mate.
 function spectate() {
   if (!player || player.alive) return false
   const team = game.players.filter(p => p.team === player.team && p.alive)
-  if (team.length) {
-    watched = team[(team.findIndex(p => p.id === watched) + 1) % team.length].id
-    if (game.mode === 'lan') connection.send({ type: 'spectate', id: watched })
-  }
+  if (team.length) watch(team[(team.findIndex(p => p.id === watched) + 1) % team.length].id)
   return true
 }
 
 // The death beat: you go down where you stood, turned to the man who did it.
 let death = null
+const dyingStill = () => !!death && performance.now() - death.at < FALL + DOWNED
 // Where the dying man's eyes come to rest, and which way they look from there.
 function startDeath(at, body, by, away) {
   const yaw = by?.x != null ? bearingTo(body, by) : by?.bearing ?? body.yaw
@@ -258,8 +271,13 @@ function listener(state) {
   if (!player.alive && since < FALL + DOWNED) return deathView(since, state)
   // Use the camera's current yaw even between look updates from the server.
   if (player.alive) return { ...player, yaw: input.sample().yaw }
+  // As the death card goes, whoever can see the most of the fight.
+  if (death && !death.chosen && !dyingStill()) {
+    death.chosen = true
+    watch(bestMate(player, state.players)?.id)
+  }
   const mate = state.players.find(p => p.id === watched && p.alive && p.team === player.team)
-  if (mate) return mate
+  if (mate) return watchEye(mate, performance.now())
   // Nobody left to stand behind: the round is decided at the wire, so look at that.
   const device = state.device ?? (state.phase === 'end' ? post?.device : null)
   return device && !state.players.some(p => p.team === player.team && p.alive) ? wireWatch(device) : player
@@ -286,7 +304,7 @@ function wireWatch(device) {
 
 function pulse() {
   if (!game) return
-  connection.send({ ...input.sample(true), round: game.round })
+  connection.send({ ...input.sample(true), round: game.round, life: player?.life ?? 0 })
   lastSent = performance.now()
 }
 
@@ -371,6 +389,8 @@ function cue(e, view) {
     else renderer.shove(e.id, e.dx, e.dz)
     // A marksman's round under a flare has no shot of its own to be heard.
     if (e.flare && e.id === myId) audio.play('hurt', { strength: e.strength })
+  } else if (e.type === 'takeover') {
+    if (local) audio.play('swap', { gun: view.gun }), ui.notify('You are ' + e.name + ' now')
   } else if (e.type === 'flare') {
     if (e.phase !== 'dark') audio.play(e.phase === 'warn' ? 'lastBell' : 'lamps', { lit: true, wall: 0 })
   } else if (e.type === 'cable') {
@@ -489,7 +509,7 @@ function snapshot(state) {
     ui.downed(game.feed.findLast(f => f.victim === player.name), death.by, death.body, FALL)
   }
   if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
-  if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) spectate()
+  if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) watch(bestMate(player, game.players)?.id)
   const view = listener(game)
   for (const e of game.events) cue(e, view)
   for (const team of lastStanding(previous, game)) {

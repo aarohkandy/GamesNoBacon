@@ -123,7 +123,7 @@ function resetPlayer(g, p, fresh) {
     ...inventory[gun], cooldown: 0, reload: 0, interact: 0, action: '',
     lastShot: -100, lastHurt: -100, bloom: 0, burst: 0, trigger: false, attackers: {},
     roundStats: emptyRound(), from: null, acted: false,
-    eliminatedAt: -100, killBy: '', lastSeq: 0
+    eliminatedAt: -100, killBy: '', lastSeq: 0, as: null, taken: false, latch: false
   })
 }
 
@@ -578,7 +578,30 @@ export function leaveGame(g, id) {
   if (!p || p.bot) return
   event(g, { type: 'leave', id: p.id, name: p.name, team: p.team })
   const index = g.players.indexOf(p)
-  g.players[index] = { ...p, bot: true, mate: false, name: names[index], id: index + 1, interact: 0, trigger: false }
+  g.players[index] = { ...p, bot: true, mate: false, name: names[index], id: index + 1, interact: 0, trigger: false, as: null, latch: false }
+}
+
+// A dead player goes on as a living team-mate's bot, as in Counter-Strike. The two bodies change
+// places: the seat (id, name, money, score) stays the player's, so joining, leaving and the next
+// round need know nothing of it. A bot with his hands on a job is not for taking, so no half-set
+// or half-cut wire is ever lost.
+const BODY = ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'grounded', 'jumpHeld', 'walk', 'crouch', 'aim',
+  'alive', 'hp', 'armor', 'gun', 'primary', 'inventory', 'ammo', 'reserve', 'bloom', 'burst', 'reload', 'cooldown',
+  'lastShot', 'lastHurt', 'burn', 'attackers']
+export const canTake = (p, q) => !!(p && !p.alive && !p.waiting && !p.bot && q?.bot && q.alive && q.team === p.team && !q.interact)
+export function takeOver(g, p, id) {
+  const q = g.players.find(player => player.id === id)
+  if (g.phase !== 'live' || !g.players.includes(p) || !canTake(p, q)) return false
+  const fallen = Object.fromEntries(BODY.map(key => [key, p[key]]))
+  for (const key of BODY) p[key] = q[key]
+  // The bot is gone from the roll until the next round.
+  Object.assign(q, fallen, { taken: true, interact: 0, action: '', eliminatedAt: -100 })
+  // `life` tells the host which inputs were aimed from the old body; `latch` holds the use key
+  // until it is let go, so the press that took him starts nothing.
+  Object.assign(p, { as: q.name, life: (p.life || 0) + 1, latch: true, eliminatedAt: -100, killBy: '',
+    interact: 0, action: '', from: null, trigger: false })
+  event(g, { type: 'takeover', id: p.id, team: p.team, name: q.name })
+  return true
 }
 
 // Site calls carry only the caller and a public objective label. The network
@@ -903,6 +926,10 @@ function objective(g, p, input, dt) {
 
 function tickPlayer(g, p, input, dt) {
   if (!p.alive) return
+  if (p.latch) {
+    if (input.interact) input = { ...input, interact: false }
+    else p.latch = false
+  }
   p.aim = Boolean(input.aim)
   if (g.phase === 'live') {
     p.from ??= { x: p.x, z: p.z }

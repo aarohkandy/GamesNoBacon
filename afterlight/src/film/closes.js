@@ -5,44 +5,44 @@ import * as T from 'three';
 import { coverage, findThing, overFace } from './framing.js';
 
 export const SECS = 3;
-// who:size (c close, t tighter, m looser), hands:who, thing:name, move:node (the hand-set opening of that scene).
-// Voss is 'ines'.
+// who (chest and face in turn, never the same size twice running on one person; who:x extreme, eyes to chin half
+// the frame), hands:who (only where the hands do something), thing:name, move:node. Voss is 'ines'.
 const LINES = {
-  'archive:0':['move:archive', 'ines:c', 'mara:c'],
-  'advance-tag:0':['ines:c', 'thing:tags', 'mara:c'],
-  'advance-tag:1':['ines:m', 'hands:ines', 'mara:m'],
-  'advance-tag:2':['mara:t', 'ines:c', 'hands:mara'],
-  'sixpence:0':['mara:c', 'thing:bill', 'ines:m'],
-  'sixpence:1':['ines:c', 'hands:ines', 'mara:m'],
-  'sixpence:2':['mara:c', 'hands:mara', 'ines:t'],
-  'backhand:0':['ines:c', 'hands:mara', 'mara:c'],
-  'rent:0':['ines:c', 'mara:c', 'hands:ines', 'ines:t'],
-  'number:0':['ines:m', 'hands:ines', 'mara:m'],
-  'number:1':['ines:t', 'mara:c', 'hands:mara'],
-  'name:0':['ines:c', 'mara:m', 'hands:ines'],
-  'name:1':['mara:t', 'ines:m'],
-  'name:2':['ines:c', 'hands:ines', 'mara:c'],
-  'authority:0':['ines:c', 'mara:c', 'hands:ines', 'ines:m'],
-  'authority:1':['ines:t', 'thing:key', 'mara:c', 'ines:c'],
-  'signature:0':['ines:c', 'hands:mara', 'mara:m'],
-  'signature:1':['mara:c', 'ines:c', 'hands:mara'],
-  'refusal:0':['mara:t', 'thing:key', 'ines:c'],
+  'archive:0':['move:archive', 'ines', 'mara'],
+  'advance-tag:0':['ines', 'thing:tags', 'mara'],
+  'advance-tag:1':['ines', 'hands:ines', 'mara'],
+  'advance-tag:2':['mara', 'ines', 'thing:tags'],
+  'sixpence:0':['mara', 'thing:bill', 'ines'],
+  'sixpence:1':['ines', 'hands:ines', 'mara'],
+  'sixpence:2':['mara', 'hands:mara', 'ines'],
+  'backhand:0':['ines', 'mara:x', 'ines'],
+  'rent:0':['ines', 'mara', 'thing:key', 'ines'],
+  'number:0':['ines', 'mara:x', 'ines'],
+  'number:1':['ines', 'mara', 'thing:window'],
+  'name:0':['ines', 'mara', 'thing:window'],
+  'name:1':['mara', 'ines'],
+  'name:2':['ines', 'mara:x', 'thing:key'],
+  'authority:0':['ines', 'mara', 'thing:window', 'ines'],
+  'authority:1':['ines', 'thing:key', 'mara', 'ines'],
+  'signature:0':['ines', 'mara:x', 'thing:key'],
+  'signature:1':['mara', 'ines', 'thing:key'],
+  'refusal:0':['mara', 'thing:key', 'ines'],
   // while choosing: her, against the lit window (the computed picture was half black wall)
-  'rent:choice':['ines:m'],
+  'rent:choice':['ines:w'],
   // a voice on the tower's wire: her face, not the desk and the black floor
   'spire-shutters:0':['mara:c'],
   // the wheelhouse (a line said from somewhere else keeps the script's cut to them)
-  'sealed:1':['mara:c', 'hands:mara'],
-  'home:0':['sil:c', 'mara:c', 'hands:sil'],
-  'home:1':['mara:t', 'hands:mara', 'sil:m'],
-  'uniform:0':['sil:c', 'hands:mara', 'mara:m'],
-  'uniform:1':['mara:c', 'sil:t'],
-  'call:0':['sil:c', 'thing:radio', 'mara:c'],
-  'answer:0':['mara:c', 'sil:m'],
-  'quiet:0':['sil:m', 'mara:c'],
-  'ferry-promise:0':['sil:c', 'mara:m', 'hands:sil'],
-  'ferry-promise:1':['mara:c', 'sil:t'],
-  'ferry-promise:2':['sil:m', 'hands:sil', 'mara:t'],
+  'sealed:1':['mara', 'sil:x'],
+  'home:0':['sil', 'mara:x', 'thing:window'],
+  'home:1':['mara', 'sil:x', 'mara'],
+  'uniform:0':['sil', 'mara:x', 'sil'],
+  'uniform:1':['mara', 'sil'],
+  'call:0':['sil', 'thing:radio', 'mara'],
+  'answer:0':['mara', 'sil'],
+  'quiet:0':['sil', 'mara'],
+  'ferry-promise:0':['sil', 'mara:x', 'sil'],
+  'ferry-promise:1':['mara', 'sil'],
+  'ferry-promise:2':['sil', 'mara:x', 'sil'],
 };
 export const ROOMS = /^(office|wheelhouse|vault|tower)$/;
 export const closesFor = key => LINES[key] ?? null;
@@ -51,7 +51,7 @@ const UP = new T.Vector3(0, 1, 0);
 const flat = v => { v.y = 0; return v.lengthSq() > 1e-8 ? v.normalize() : v.set(0, 0, 1); };
 const tan = fov => Math.tan(fov * Math.PI / 360);
 // the head's share of the picture height
-const SIZES = {m:.4, c:.5, t:.6};
+const SIZES = {m:.32, w:.4, c:.5, t:.65, x:1};
 
 /** One side of the line between Mara and the other, the same for both faces, so the eyelines meet. */
 function sideOf(set, a, b) {
@@ -116,7 +116,7 @@ function hands(set, who) {
   // a hand at work is the raised one; two close together are both in
   at.sort((a, b) => b.y - a.y);
   const point = at.length > 1 && at[0].distanceTo(at[1]) < .3 ? at[0].clone().lerp(at[1], .5) : at[0];
-  if (point.y < eye - .72) return null;
+  if (point.y < eye - .6) return null;
   const facing = new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y)), list = [];
   for (const up of [.42, .7, .15]) for (const angle of [.7, -.7, 1.2, -1.2, 0]) {
     const dir = facing.clone().applyAxisAngle(UP, angle).multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up));
@@ -125,6 +125,19 @@ function hands(set, who) {
   }
   return finish(set, clearest(set, point, list), point, [who.name],
     {kind:'insert', on:'hands', aperture:1, fill:{at:point.clone(), from:list[0].pos}, track:() => who.hand(new T.Vector3())});
+}
+
+/** The size a bare face gets: chest and face in turn, and Voss once from behind Mara's shoulder. seen: {last, n}. */
+export function sized(entry, seen) {
+  if (entry.includes(':') || entry === 'two') return entry;
+  if (entry === 'ines' && seen.n.ines === 2) return 'ines:o';
+  return entry + (seen.last[entry] === 'm' ? ':t' : ':m');
+}
+export function noteSize(entry, seen) {
+  const [who, size] = entry.split(':');
+  if (who === 'two' || who === 'hands' || who === 'thing' || who === 'move') return;
+  seen.last[who] = size;
+  seen.n[who] = (seen.n[who] ?? 0) + 1;
 }
 
 /** The picture for one entry, or null where this set cannot give it. frame: camera.js frameShot, bound. */
@@ -139,6 +152,10 @@ export function closeShot(set, entry, frame) {
   if (what === 'thing') return findThing(set, size) ? frame({kind:'insert', on:size, people:[]}) : null;
   const who = there(what);
   if (!who) return null;
+  if (size === 'o') {
+    const over = there('mara') && frame({kind:'ots', on:what, second:'mara', people:[]});
+    return over && over.kind === 'ots' && !(over.bad > 8) ? over : face(set, who, there('mara'), 't');
+  }
   const other = what === 'mara' ? there('ines') ?? there('sil') : there('mara');
   return face(set, who, other, size);
 }

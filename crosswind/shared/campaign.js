@@ -4,6 +4,9 @@ import { CHANGES, TRAM_BIT } from './changes.js'
 import { landmarksFor } from './landmarks.js'
 
 export const SAVE_KEY = 'crosswind.campaign'
+// Story nights of this bot level or lower (Easy and Medium) owe a person a fair first contact
+// (bots.js): the company's first burst goes past them, and they cannot be dropped at once.
+export const FAIR_UP_TO = 6
 
 // side: 'attack' plays team a, 'hold' plays team b. `broken` starts that change already done,
 // `shut` starts it undone. The rest of a night's rules are options of the match (game.js).

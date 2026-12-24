@@ -797,6 +797,7 @@ function quiet(done) {
   app.dataset.film = 'black';
   screenMode('kept');
   header();
+  /** @type {HTMLElement} */ (hud.querySelector('.where')).hidden = true; // and no hour in the corner
   auto = false;
   sound.music(false);
   screen.replaceChildren();
