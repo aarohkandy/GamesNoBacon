@@ -6,7 +6,8 @@ import { buildTerrain, ground } from './alpine-terrain.js'
 import { forest } from './alpine-forest.js'
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
-const steel = 0x424e58, snow = 0xeaf4ff, bright = 0xfab343
+const steel = 0x424e58, snow = 0xeaf4ff, bright = 0x7c4a34
+const slab = new THREE.BoxGeometry()
 
 function generator(seed) {
   return () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
@@ -50,33 +51,59 @@ function pylon(mesh, x, top) {
   mesh.box(x, top + .95, z, .95, .22, .95, snow)
 }
 
+// A wood-framed aerial tram car of the period: bottle green below the waist,
+// cream above, a bowed tin roof, and one weak lamp showing who is aboard.
 function cabin(scene) {
   const cab = new District()
-  const red = 0xe64628, cream = 0xffedcc, frame = 0x252c36
+  const green = 0x2c4a3d, cream = 0xcabd97, frame = 0x2a2420, tin = 0x5d6264, coat = 0x17191c
+  const long = 1.34, wide = .98
   // Origin is the hanger's grip. The body hangs beneath and can rock about it.
   cab.box(0, -.074, 0, 1.03, .23, .22, frame)
-  cab.span(v(.22, -.1, 0), v(-.18, -.88, 0), .08, steel)
-  cab.span(v(-.18, -.88, 0), v(.12, -1.38, 0), .085, steel)
-  cab.box(0, -1.45, 0, 1.61, .22, .6, frame)
-  cab.box(0, -1.65, 0, 2.78, .24, 2.27, red)
-  cab.box(0, -1.48, 0, 2.68, .125, 2.15, snow)
-  cab.box(0, -3.3, 0, 2.66, .66, 2.17, red)
-  cab.box(0, -3.04, 0, 2.69, .13, 2.19, cream)
-  cab.box(0, -3.69, 0, 2.28, .17, 1.96, frame)
+  cab.span(v(.22, -.1, 0), v(-.18, -.88, 0), .075, steel)
+  cab.span(v(-.18, -.88, 0), v(.02, -1.42, 0), .08, steel)
+  for (const x of [-.62, .62]) cab.span(v(.02, -1.4, 0), v(x, -1.72, 0), .05, steel)
+  // Bowed roof: slats stepping down to the eaves, with a lip of snow on the crown.
+  const bow = [[0, -1.66], [.4, -1.69], [.74, -1.77], [1.06, -1.92]]
   for (const side of [-1, 1]) {
-    for (const x of [-1.28, -.56, .56, 1.28]) cab.box(x, -2.36, side * 1.055, .086, 1.31, .092, frame)
-    for (const x of [-.54, .54]) cab.box(x, -3.32, side * 1.093, .035, .57, .025, frame)
-    cab.box(0, -2.01, side * 1.06, 2.47, .043, .055, 0x7999ac)
-    cab.box(1.302 * side, -2.37, 0, .063, 1.31, .097, frame)
-    cab.box(1.344 * side, -3.32, 0, .036, .34, .092, cream)
-    cab.box(1.346 * side, -3.32, 0, .036, .092, .34, cream)
+    for (let i = 1; i < bow.length; i++) {
+      const [z0, y0] = bow[i - 1], [z1, y1] = bow[i]
+      const turn = new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), side * Math.atan2(y0 - y1, z1 - z0))
+      cab.shape(slab, i < 3 ? snow : tin, v(0, (y0 + y1) / 2, side * (z0 + z1) / 2),
+        v(2.86 - i * .09, .075, Math.hypot(z1 - z0, y1 - y0) + .03), turn)
+    }
+  }
+  cab.box(0, -1.97, 0, long * 2 + .06, .11, wide * 2 + .06, frame)
+  // Waist, skirt and floor; the corners are turned posts so the plan reads round.
+  cab.box(0, -3.22, 0, long * 2 - .3, .78, wide * 2, green)
+  cab.box(0, -3.22, 0, long * 2, .78, wide * 2 - .3, green)
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) cab.post(x * (long - .15), -3.61, z * (wide - .15), .15, .78, green, .15, 6)
+  }
+  cab.box(0, -2.8, 0, long * 2 + .05, .09, wide * 2 + .05, cream)
+  cab.box(0, -3.68, 0, long * 2 - .16, .14, wide * 2 - .16, frame)
+  cab.box(0, -3.8, 0, long * 2 - .7, .12, wide * 2 - .7, tin)
+  for (const side of [-1, 1]) {
+    cab.box(0, -3.22, side * (wide + .008), long * 2 - .34, .035, .014, cream)
+    for (let i = 0; i <= 5; i++) cab.box(-long + .14 + i * (long * 2 - .28) / 5, -2.39, side * (wide - .02), i % 5 ? .045 : .11, .76, .06, i % 5 ? frame : cream)
+    cab.box(0, -2.05, side * (wide - .02), long * 2 - .2, .09, .065, cream)
+    cab.box(0, -2.29, side * (wide - .015), long * 2 - .24, .03, .04, frame)
+    for (let i = 0; i <= 3; i++) cab.box(side * (long - .02), -2.39, -wide + .14 + i * (wide * 2 - .28) / 3, .06, .76, i % 3 ? .045 : .11, i % 3 ? frame : cream)
+    cab.box(side * (long - .02), -2.05, 0, .065, .09, wide * 2 - .2, cream)
+    // Running rail and a destination board.
+    cab.box(0, -3.53, side * (wide + .03), long * 2 - .4, .035, .035, tin)
+    cab.box(side * (long + .02), -3.08, 0, .02, .2, .62, cream)
+    // Heads and shoulders against the lamp.
+    for (const [x, tall] of [[-.72, .02], [.18, -.05], [.66, .05]]) {
+      cab.box(x * side, -2.66 + tall, side * (wide - .075), .27, .22, .03, coat)
+      cab.box(x * side, -2.43 + tall, side * (wide - .075), .15, .17, .03, coat)
+      cab.box(x * side, -2.35 + tall, side * (wide - .06), .23, .035, .03, coat)
+    }
   }
   const car = cab.finish(scene, 'Pass gondola')
-  // Lit from inside, so the cars read as warm lanterns against the dusk.
-  const windows = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.28, 2.1),
-    new THREE.MeshBasicMaterial({ color: 0xffc084 }))
-  windows.position.y = -2.38
-  car.add(windows)
+  const lamplight = new THREE.Mesh(new THREE.BoxGeometry(long * 2 - .26, .72, wide * 2 - .24),
+    new THREE.MeshBasicMaterial({ color: 0x8e6138 }))
+  lamplight.position.y = -2.38
+  car.add(lamplight)
   return car
 }
 

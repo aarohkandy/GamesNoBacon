@@ -5,6 +5,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { textured } from './blackout-textures.js'
+import { driftingSteam } from './blackout-rain.js'
+import { MOODS } from './blackout-moods.js'
 
 let seed = 40503
 const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
@@ -23,31 +25,35 @@ function letters(text, pixel, dot) {
   })
 }
 
-/** kit = { add, box, rod, glow, washing } from blackout.js. glow(geometry, place, asleep, lit) is a
+/** kit = { add, box, rod, glow, washing, dress } from blackout.js. glow(geometry, place, asleep, lit) is a
  * piece of its lamp batch: a colour while the place waits and another once its lamp is lit. */
-export function ridgePlaces({ add, box, rod, glow, washing }) {
+export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
 
   // ---- South Quay: washing on two lines, and the ferry road ----
-  washing(add, rod, [-7.4, 3.12, 11.5], [-2.5, 3.02, 11.5])
-  washing(add, rod, [-2.5, 3.02, 11.5], [1.5, 3.16, 11.5])
-  for (const [x, y, foot] of [[-7.4, 3.12, 0], [-2.5, 3.02, 0], [1.5, 3.16, 2.35]]) rod('planks', [x + .04, foot, 11.47], [x, y + .12, 11.5], .045, 0x6a5540, 6)
-  for (const x of [-10.35, -8.05]) rod('planks', [x, 0, 10.86], [x, 3.2, 10.9], .06, 0x5a4a3a, 6)
-  box('planks', -9.2, 2.74, 10.9, 2.55, .78, .07, 0x1f2e3a, .01)
-  letters('FERRY', .062, (u, v) => box('leaf', -9.38 + u, 2.78 + v*1.15, 10.945, .06, .07, .012, 0xd8d0ba))
-  for (const [u, v, w] of [[-8.2, 2.76, .26], [-8.12, 2.86, .09], [-8.12, 2.66, .09], [-8.05, 2.81, .09], [-8.05, 2.71, .09]]) box('leaf', u, v, 10.945, w, .06, .012, 0xd8d0ba)
-  rod('trim', [-9.2, 3.12, 10.9], [-9.2, 3.55, 11.22], .018, 0x8a8a86, 4)
-  add('trim', new T.ConeGeometry(.14, .11, 8).translate(-9.2, 3.55, 11.25), 0x666055)
-  glow(ball(.055, -9.2, 3.47, 11.25), 'south-quay', [2.4, 1.6, .85], [3, 2, 1.05])
-  // A third line between the walk and the crew, high enough to pass under: the lamp behind shines through it.
-  washing(add, rod, [-6.9, 3.6, 15.3], [1.9, 3.45, 14.7])
-  for (const [x, y, z] of [[-6.9, 3.6, 15.3], [1.9, 3.45, 14.7]]) rod('planks', [x, 0, z], [x, y + .1, z], .045, 0x6a5540, 6)
-  // Mooring bollards and a coil of rope at the top of the ferry road.
-  for (const x of [-7.9, -6.2]) {
-    add('iron', new T.CylinderGeometry(.11, .15, .5, 10).translate(x, .25, 10.55), 0x3a3734)
-    add('iron', new T.CylinderGeometry(.19, .15, .12, 10).translate(x, .55, 10.55), 0x4a4540)
-  }
-  for (let i = 0; i < 4; i++) add('leaf', new T.TorusGeometry(.26 - i*.025, .03, 4, 14).rotateX(Math.PI/2).translate(-7.05 + i*.015, .03 + i*.045, 10.5), 0x6a5a3c)
+  dress('south-quay', () => {
+    // Pale linen: it is what the eye finds first here.
+    const linen = [0xf4eee0, 0xc4dce4, 0xecc884, 0xe8e2d2]
+    washing(add, rod, [-7.4, 3.12, 11.5], [-2.5, 3.02, 11.5], linen, 1.25)
+    washing(add, rod, [-2.5, 3.02, 11.5], [1.5, 3.16, 11.5], linen, 1.25)
+    for (const [x, y, foot] of [[-7.4, 3.12, 0], [-2.5, 3.02, 0], [1.5, 3.16, 2.35]]) rod('planks', [x + .04, foot, 11.47], [x, y + .12, 11.5], .045, 0x6a5540, 6)
+    for (const x of [-10.35, -8.05]) rod('planks', [x, 0, 10.86], [x, 3.2, 10.9], .06, 0x5a4a3a, 6)
+    box('planks', -9.2, 2.74, 10.9, 2.55, .78, .07, 0x1f2e3a, .01)
+    letters('FERRY', .062, (u, v) => box('leaf', -9.38 + u, 2.78 + v*1.15, 10.945, .06, .07, .012, 0xd8d0ba))
+    for (const [u, v, w] of [[-8.2, 2.76, .26], [-8.12, 2.86, .09], [-8.12, 2.66, .09], [-8.05, 2.81, .09], [-8.05, 2.71, .09]]) box('leaf', u, v, 10.945, w, .06, .012, 0xd8d0ba)
+    rod('trim', [-9.2, 3.12, 10.9], [-9.2, 3.55, 11.22], .018, 0x8a8a86, 4)
+    add('trim', new T.ConeGeometry(.14, .11, 8).translate(-9.2, 3.55, 11.25), 0x666055)
+    glow(ball(.055, -9.2, 3.47, 11.25), 'south-quay', [2.4, 1.6, .85], [3, 2, 1.05])
+    // A third line between the walk and the crew, high enough to pass under: the lamp behind shines through it.
+    washing(add, rod, [-6.9, 3.6, 15.3], [1.9, 3.45, 14.7], linen, 1.25)
+    for (const [x, y, z] of [[-6.9, 3.6, 15.3], [1.9, 3.45, 14.7]]) rod('planks', [x, 0, z], [x, y + .1, z], .045, 0x6a5540, 6)
+    // Mooring bollards and a coil of rope at the top of the ferry road.
+    for (const x of [-7.9, -6.2]) {
+      add('iron', new T.CylinderGeometry(.11, .15, .5, 10).translate(x, .25, 10.55), 0x3a3734)
+      add('iron', new T.CylinderGeometry(.19, .15, .12, 10).translate(x, .55, 10.55), 0x4a4540)
+    }
+    for (let i = 0; i < 4; i++) add('leaf', new T.TorusGeometry(.26 - i*.025, .03, 4, 14).rotateX(Math.PI/2).translate(-7.05 + i*.015, .03 + i*.045, 10.5), 0x6a5a3c)
+  })
 
   // ---- Orchid Row: Mrs Han's glasshouse, beyond the parapet ----
   {
@@ -84,8 +90,8 @@ export function ridgePlaces({ add, box, rod, glow, washing }) {
     for (const [x, y] of [[-37.7, 1.42], [-39.2, 2.05]]) box('planks', x, y, (z0 + z1)/2, .62, .06, z1 - z0 - .5, 0x7a6450, .01)
     // Orchids: an arching stem over each pot, the flowers in a row along it, turned to the street.
     const petals = [0xf4ecd8, 0xd8789c, 0xf0e4d0, 0x9c6cb4, 0xe2c25a]
-    for (const [shelf, x, y] of [[0, -37.7, 1.9], [1, -39.2, 2.53]]) for (let n = 0; n < (shelf ? 9 : 12); n++) {
-      const z = z0 + .55 + n*(shelf ? .87 : .655) + (rand() - .5)*.2
+    for (const [shelf, x, y] of [[0, -37.7, 1.9], [1, -39.2, 2.53]]) for (let n = 0; n < (shelf ? 9 : 8); n++) {
+      const z = z0 + .55 + n*(shelf ? .87 : .98) + (rand() - .5)*.2
       const tint = petals[(n*2 + shelf*3) % petals.length], lean = (rand() < .5 ? -1 : 1)*(.28 + rand()*.25), tall = .55 + rand()*.4
       const at = t => [x + .1*t, y + tall*Math.sin(t*2.1), z + lean*t*t]
       for (let i = 0; i < 6; i++) rod('leaf', at(i/6), at((i + 1)/6), .008, 0x4a6a34, 3)
@@ -113,50 +119,57 @@ export function ridgePlaces({ add, box, rod, glow, washing }) {
   }
 
   // ---- Needle Lane: the foundry mouth, cold but for one dying bed of embers ----
+  // It is built facing -z at the origin and turned onto the west face of the works, where you meet it head on.
   {
-    const x = 11, face = 18.5
-    box('leaf', x, 1.75, face - .04, 2.9, 3.5, .05, 0x030201)
+    const x = 0, face = 0
+    const turn = g => g.rotateY(Math.PI/2).translate(12, 0, 12.2)
+    const at = ([u, v, w]) => [12 + w, v, 12.2 - u]
+    const put = (key, g, tint) => add(key, turn(g), tint)
+    const slab = (key, u, v, w, wide, high, deep, tint, bevel) => box(key, 12 + w, v, 12.2 - u, deep, high, wide, tint, bevel)
+    const bar = (key, a, b, r, tint, sides) => rod(key, at(a), at(b), r, tint, sides)
+    const ember = (g, asleep, lit) => glow(turn(g), 'needle-lane', asleep, lit)
+    slab('leaf', x, 1.75, face - .04, 2.9, 3.5, .05, 0x030201)
     for (const s of [-1, 1]) {
-      for (let y = .16, i = 0; y < 2.2; y += .29, i++) box('brick', x + s*(1.68 + (i%2)*.03), y, face - .3, .6, .27, .55, [0xa87a68, 0x8a6258, 0x74605a][i%3], .025)
+      for (let y = .16, i = 0; y < 2.2; y += .29, i++) slab('brick', x + s*(1.68 + (i%2)*.03), y, face - .3, .6, .27, .55, [0xa87a68, 0x8a6258, 0x74605a][i%3], .025)
       // The iron doors, swung back and left open.
       const door = new T.BoxGeometry(1.15, 2.3, .07).translate(s*.57, 0, 0).rotateY(s*-.55).translate(x + s*1.98, 1.4, face - .55)
-      add('iron', door, 0x5a4c44)
-      for (const y of [.55, 1.4, 2.25]) add('trim', new T.BoxGeometry(1.1, .09, .03).translate(s*.57, 0, -.05).rotateY(s*-.55).translate(x + s*1.98, y, face - .55), 0x8a7a6a)
+      put('iron', door, 0x5a4c44)
+      for (const y of [.55, 1.4, 2.25]) put('trim', new T.BoxGeometry(1.1, .09, .03).translate(s*.57, 0, -.05).rotateY(s*-.55).translate(x + s*1.98, y, face - .55), 0x8a7a6a)
     }
     for (let i = 0; i <= 14; i++) {
       const a = Math.PI*i/14
-      add('brick', new T.BoxGeometry(.56, .33, .56).rotateZ(a).translate(x + Math.cos(a)*1.66, 2.2 + Math.sin(a)*1.66, face - .3), i%2 ? 0xb08472 : 0x80605a)
+      put('brick', new T.BoxGeometry(.56, .33, .56).rotateZ(a).translate(x + Math.cos(a)*1.66, 2.2 + Math.sin(a)*1.66, face - .3), i%2 ? 0xb08472 : 0x80605a)
     }
-    box('iron', x, 4.3, face - .42, 4.5, .2, .85, 0x3a3430, .04)
-    box('concrete', x, .24, face - .42, 2.8, .48, .8, 0x6a625a, .04)
+    slab('iron', x, 4.3, face - .42, 4.5, .2, .85, 0x3a3430, .04)
+    slab('concrete', x, .24, face - .42, 2.8, .48, .8, 0x6a625a, .04)
     for (let i = 0; i < 150; i++) {
       const u = (rand() - .5)*2.3, v = (rand() - .5)*.56, high = .5 + .1*(1 - (u/1.2)**2) + rand()*.09
       const g = ball(.045 + rand()*.06, x + u, high, face - .42 + v)
       // One corner still alive; the rest is clinker and grey ash.
       const hot = Math.hypot(u + .25, v*2)
-      if (hot < .72 && rand() < .7) glow(g, 'needle-lane', [2.2*(1 - hot), .5*(1 - hot), .09*(1 - hot)], [4.2, 1.5, .3])
-      else if (rand() < .3) glow(g, 'needle-lane', [.14, .025, .006], [2.6, .75, .12])
-      else add('leaf', g, rand() < .5 ? 0x4a4440 : 0x1c1816)
+      if (hot < .72 && rand() < .7) ember(g, [2.2*(1 - hot), .5*(1 - hot), .09*(1 - hot)], [4.2, 1.5, .3])
+      else if (rand() < .3) ember(g, [.14, .025, .006], [2.6, .75, .12])
+      else put('leaf', g, rand() < .5 ? 0x4a4440 : 0x1c1816)
     }
     // The chimney above, without its smoke.
-    for (let i = 0; i < 9; i++) box('brick', x, 5.9 + i*.66, face + 1.1, 1.5 - i*.05, .65, 1.5 - i*.05, i%2 ? 0x8a6a62 : 0x7a5c56, .03)
-    for (const y of [6.8, 9.4, 11.5]) box('iron', x, y, face + 1.1, 1.62 - (y - 5.9)*.075, .1, 1.62 - (y - 5.9)*.075, 0x2e2a28)
-    box('concrete', x, 11.9, face + 1.1, 1.3, .16, 1.3, 0x5a5650, .03)
+    for (let i = 0; i < 9; i++) slab('brick', x, 5 + i*.66, face + 1.1, 1.5 - i*.05, .65, 1.5 - i*.05, i%2 ? 0x8a6a62 : 0x7a5c56, .03)
+    for (const y of [5.9, 8.5, 10.6]) slab('iron', x, y, face + 1.1, 1.62 - (y - 5)*.075, .1, 1.62 - (y - 5)*.075, 0x2e2a28)
+    slab('concrete', x, 11, face + 1.1, 1.3, .16, 1.3, 0x5a5650, .03)
     // A ladle on its chain, and the long irons left leaning.
-    rod('iron', [13.3, 4.3, face - .1], [13.5, 3.5, face - .75], .05, 0x4a4440, 6)
-    for (let y = 3.5; y > 2.1; y -= .13) add('trim', new T.TorusGeometry(.055, .012, 4, 8).rotateY((y*23) % 3).translate(13.5, y, face - .75), 0x6a625a)
-    add('iron', new T.CylinderGeometry(.44, .3, .62, 12, 1, true).rotateZ(.22).translate(13.5, 1.75, face - .75), 0x6a4a3a)
-    for (const s of [0, 1, 2]) rod('iron', [8.75 + s*.13, 0, face - .55 - s*.06], [8.9 + s*.19, 2.5 + s*.2, face - .06], .022, 0x6a6258, 5)
+    bar('iron', [2.3, 4.3, face - .1], [2.5, 3.5, face - .75], .05, 0x4a4440, 6)
+    for (let y = 3.5; y > 2.1; y -= .13) put('trim', new T.TorusGeometry(.055, .012, 4, 8).rotateY((y*23) % 3).translate(2.5, y, face - .75), 0x6a625a)
+    put('iron', new T.CylinderGeometry(.44, .3, .62, 12, 1, true).rotateZ(.22).translate(2.5, 1.75, face - .75), 0x6a4a3a)
+    for (const s of [0, 1, 2]) bar('iron', [-2.25 + s*.13, 0, face - .55 - s*.06], [-2.1 + s*.19, 2.5 + s*.2, face - .06], .022, 0x6a6258, 5)
   }
 
   // ---- North Quay: the bathhouse door with its steam, and the bell buoy out on the water ----
   {
     const x = -7.5, face = -20.75, out = face - .08
-    glow(new T.PlaneGeometry(1.9, 2.5).rotateY(Math.PI).translate(x, 1.3, face - .02), 'north-quay', [.42, .22, .1], [.95, .58, .28])
+    glow(new T.PlaneGeometry(1.9, 2.5).rotateY(Math.PI).translate(x, 1.3, face - .02), 'north-quay', [.62, .34, .15], [1.2, .76, .39])
     for (const s of [-1, 1]) {
       box('concrete', x + s*1.12, 1.4, face - .14, .36, 2.8, .3, 0xb0a898, .04)
-      // Half-open doors, and the glazing bars over them.
-      add('planks', new T.BoxGeometry(.92, 2.3, .07).translate(s*-.46, 0, 0).rotateY(s*-.9).translate(x + s*.94, 1.18, out), 0x3a5048)
+      // One door stands open; you come from the side the other would hide the light from.
+      if (s > 0) add('planks', new T.BoxGeometry(.92, 2.3, .07).translate(-.46, 0, 0).rotateY(-.9).translate(x + .94, 1.18, out), 0x3a5048)
       rod('planks', [x + s*.32, .1, out], [x + s*.32, 2.55, out], .025, 0x3a3024, 4)
     }
     for (const y of [1.9, 2.55]) box('planks', x, y, out, 1.9, .07, .05, 0x3a3024)
@@ -171,9 +184,9 @@ export function ridgePlaces({ add, box, rod, glow, washing }) {
 
     // The water past the parapet, and the buoy leaning on its mooring.
     box('glass', 4, -.32, -54, 68, .2, 33.6, 0x35505c)
-    const bx = 7, bz = -40.5
-    const lean = g => g.translate(-bx, 0, -bz).rotateZ(.13).rotateX(-.07).translate(bx, -.08, bz)
-    add('iron', lean(new T.CylinderGeometry(1.25, .95, .85, 18).translate(bx, .42, bz)), 0xb0503c)
+    const bx = 9, bz = -39.6
+    const lean = g => g.translate(-bx, 0, -bz).scale(1.55, 1.55, 1.55).rotateZ(.13).rotateX(-.07).translate(bx, -.12, bz)
+    add('iron', lean(new T.CylinderGeometry(1.25, .95, .85, 18).translate(bx, .42, bz)), 0xe0584a)
     add('iron', lean(new T.CylinderGeometry(1.3, 1.3, .2, 18).translate(bx, .88, bz)), 0xd8d0c0)
     for (let i = 0; i < 4; i++) {
       const a = i*Math.PI/2 + .5, strut = new T.CylinderGeometry(.06, .06, 2.5, 6).applyQuaternion(
@@ -194,7 +207,13 @@ export function ridgePlaces({ add, box, rod, glow, washing }) {
     add('iron', new T.ConeGeometry(1.85, 1.3, 4).rotateY(Math.PI/4).translate(face + 1.03, 8.72, z), 0x4a5458)
     rod('trim', [face + 1.03, 9.3, z], [face + 1.03, 10.1, z], .03, 0x8a8a86)
     add('trim', new T.TorusGeometry(1.08, .09, 8, 40).rotateY(Math.PI/2).translate(face - .04, 6.3, z), 0x8a7a50)
-    glow(new T.CircleGeometry(1.06, 40).rotateY(-Math.PI/2).translate(face - .02, 6.3, z), 'concourse', [.3, .25, .17], [1.05, .86, .55])
+    glow(new T.CircleGeometry(1.06, 40).rotateY(-Math.PI/2).translate(face - .03, 6.3, z), 'concourse', [.46, .4, .29], [1.15, .96, .64])
+    // Stopped at fourteen minutes past nine.
+    const hand = (turns, long, wide, out) => add('leaf', new T.BoxGeometry(.02, long, wide).translate(0, long/2, 0).rotateX(turns*Math.PI*2).translate(face - out, 6.3, z), 0x161210)
+    for (let i = 0; i < 12; i++) add('leaf', new T.BoxGeometry(.02, i % 3 ? .11 : .2, i % 3 ? .03 : .06).translate(0, .88, 0).rotateX(i*Math.PI/6).translate(face - .05, 6.3, z), 0x161210)
+    hand((9 + 14/60)/12, .56, .085, .07)
+    hand(14/60, .84, .05, .09)
+    add('trim', new T.SphereGeometry(.07, 10, 8).translate(face - .09, 6.3, z), 0x8a7a50)
     // A hood lamp over the face.
     rod('trim', [face, 7.75, z], [face - .7, 7.72, z], .025, 0x8a8a86, 4)
     add('trim', new T.ConeGeometry(.22, .15, 8).translate(face - .75, 7.66, z), 0x666055)
@@ -230,14 +249,14 @@ export function ridgePlaces({ add, box, rod, glow, washing }) {
         const [px, py, pz] = at(i/13)
         add('trim', new T.CylinderGeometry(.022, .03, .06, 6).translate(px, py - .04, pz), 0x3a3a34)
         const on = (i*5 + Math.round(z)) % 4 === 0
-        glow(ball(.052, px, py - .11, pz, 1), 'relay-club', on ? [2.4, 1.55, .8] : [.03, .02, .012], [3.2, 2.1, 1.1])
+        glow(ball(.052, px, py - .11, pz, 1), 'relay-club', on ? [2.4, 1.55, .8] : [.3, .19, .09], [3.2, 2.1, 1.1])
       }
     }
     // A sign of bulbs beside the passage: half of them still going.
     const z = 4.86
     box('planks', 21.45, 2.86, z - .06, 2.95, .72, .07, 0x241a16, .01)
-    letters('CLUB', .11, (u, v, n) => glow(ball(.047, 21.45 + u, 2.86 + v, z), 'relay-club',
-      rand() < (n === 2 ? .15 : .7) ? [2.3, 1.35, .62] : [.05, .032, .018], [3, 1.9, .9]))
+    letters('CLUB', .11, (u, v) => glow(ball(.047, 21.45 + u, 2.86 + v, z), 'relay-club',
+      rand() < .72 ? [2.3, 1.35, .62] : [.55, .33, .15], [3, 1.9, .9]))
     // A stall left standing: striped awning, a trestle and what was on it.
     for (const s of [-1, 1]) rod('planks', [17.55, 0, 9.4 + s*.95], [17.55, 2.05, 9.4 + s*.95], .035, 0x6a5540, 6)
     for (let i = 0; i < 8; i++) add('tarp', new T.BoxGeometry(.9, .035, .25).rotateZ(-.28).translate(17.25, 2.2, 8.53 + i*.25), i%2 ? 0xc8b890 : 0x8a3c30)
@@ -252,31 +271,39 @@ export function ridgePlaces({ add, box, rod, glow, washing }) {
 }
 
 // ---- Aphelion ----
+// Height of a body on its side from the neck (-.62) to the feet (.82): shoulder, waist, hip, knees, ankles.
+const BODY = [[-.72, .06], [-.56, .3], [-.42, .34], [-.18, .25], [.04, .3], [.24, .22], [.4, .23], [.62, .12], [.76, .13], [.9, .02]]
+function lie(u) {
+  if (u <= BODY[0][0] || u >= BODY[BODY.length-1][0]) return 0
+  const i = BODY.findIndex(([at]) => at > u), [a, low] = BODY[i-1], [b, high] = BODY[i], t = (u - a)/(b - a)
+  return low + (high - low)*t*t*(3 - 2*t)
+}
 function sleeper(add, x, z, yaw, tint, bend) {
   const place = g => g.rotateY(yaw).translate(x, 0, z)
-  const g = new T.PlaneGeometry(1.75, 1.05, 44, 26).rotateX(-Math.PI/2), p = g.attributes.position
-  const bump = (u, c, w) => Math.exp(-(((u - c)/w)**2))
+  const g = new T.PlaneGeometry(1.7, 1, 34, 18).rotateX(-Math.PI/2), p = g.attributes.position
   for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i)/.875, v = p.getZ(i)/.525
-    // On their side, knees drawn up: shoulder, hip, knees, feet under a wool blanket.
-    const long = .34*bump(u, -.62, .24) + .3*bump(u, -.02, .24) + .24*bump(u, .42, .2) + .15*bump(u, .86, .12) + .12
-    const spine = bend*.34*bump(u, .38, .3)
-    const across = Math.max(0, 1 - ((v - spine)/.62)**2)
-    const fold = .022*Math.sin(u*17 + v*9)*Math.sin(v*13 - u*5) + .014*Math.sin(u*31 - v*21)
-    p.setY(i, .02 + long*across**.8 + fold*(.35 + across))
-    p.setZ(i, p.getZ(i)*(1 + .05*Math.sin(u*11)))
+    const u = p.getX(i) + .1, v = p.getZ(i)
+    // Knees drawn up a little to one side; the blanket falls round the body and lies flat past it.
+    const spine = bend*.16*Math.exp(-(((u - .38)/.24)**2)), across = Math.min(1, Math.abs(v - spine)/.34)
+    const fold = .006*Math.sin(u*13 + v*11)*Math.sin(v*17 - u*4)
+    p.setY(i, .025 + lie(u)*Math.sqrt(1 - across*across)*(1 - .25*across) + fold)
+    p.setX(i, u)
   }
   g.computeVertexNormals()
   add('wool', place(g), tint)
-  add('wool', place(new T.PlaneGeometry(2.05, 1.2).rotateX(-Math.PI/2).translate(-.06, .012, 0)), 0x3a382e)
-  // Pillow, then the head: hair over the crown, an ear and a cheek turned to the lamp.
-  add('wool', place(new T.SphereGeometry(1, 14, 8).scale(.2, .075, .28).translate(-1.02, .07, .02)), 0xb8b0a0)
-  add('skin', place(new T.SphereGeometry(.105, 16, 12).scale(1.05, .95, .92).translate(-.97, .2, .03)), 0x8a5a42)
-  add('skin', place(new T.SphereGeometry(.112, 16, 12, 0, Math.PI*2, 0, Math.PI*.62).rotateX(-.75).rotateZ(.5).translate(-.985, .208, .015)), [0x1c120c, 0x3a2416, 0x5a5048][Math.floor(rand()*3)])
-  add('skin', place(new T.SphereGeometry(.024, 8, 6).scale(1, 1.4, .5).translate(-.96, .2, .125)), 0x8a5a42)
+  // Pillow, then the head: a face turned to the lamp and hair over the crown.
+  add('wool', place(new T.SphereGeometry(1, 12, 8).scale(.19, .08, .25).translate(-.9, .06, 0)), 0xc4bcaa)
+  add('skin', place(new T.SphereGeometry(.12, 14, 10).scale(1.08, .96, .94).translate(-.86, .2, .02)), 0xb07a5c)
+  add('skin', place(new T.SphereGeometry(.128, 14, 10, 0, Math.PI*2, 0, Math.PI*.6).rotateX(-.6).rotateZ(.95).translate(-.875, .208, .01)), [0x1c120c, 0x3a2416, 0x6a6258][Math.floor(rand()*3)])
+  // Boots, set down beside the blanket.
+  for (const s of [0, 1]) {
+    const at = [.5 + s*.2, .66 + s*.02]
+    add('skin', place(new T.CylinderGeometry(.062, .068, .24, 10).translate(at[0], .12, at[1])), 0x2a1c14)
+    add('skin', place(new T.SphereGeometry(.072, 10, 8).scale(1, .75, 1.7).translate(at[0], .045, at[1] + .08)), 0x2a1c14)
+  }
 }
 
-/** The ship's three pieces. Returns (place, lit) => what has changed since. */
+/** The ship's three pieces, there only while the campaign is at a place (never in a match). */
 export function buildDeckPlaces(scene) {
   const root = new T.Group()
   root.name = 'Aphelion places'
@@ -334,9 +361,8 @@ export function buildDeckPlaces(scene) {
   for (let i = 0; i < 7; i++) add('louvre', new T.RingGeometry(.55 + i*.26, .73 + i*.26, 48).translate(-22.35, 10.78, -20.755), new T.Color().setScalar(1 - i*.11).getHex())
 
   const canvas = textured('hessian')
-  const worn = map => { const copy = map.clone(); copy.repeat.set(3, 2); copy.needsUpdate = true; return copy }
   const materials = {
-    wool: new T.MeshStandardMaterial({ vertexColors: true, map: canvas.map, normalMap: worn(canvas.normalMap), roughness: .97, side: T.DoubleSide }),
+    wool: new T.MeshStandardMaterial({ vertexColors: true, map: canvas.map, normalMap: canvas.normalMap, roughness: .97, side: T.DoubleSide }),
     skin: new T.MeshStandardMaterial({ vertexColors: true, roughness: .72 }),
     steel: new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .45 }),
     lens: new T.MeshBasicMaterial({ vertexColors: true }),
@@ -346,7 +372,8 @@ export function buildDeckPlaces(scene) {
     const mesh = new T.Mesh(mergeGeometries(list.map(g => { if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count*2), 2)); return g })), materials[key])
     for (const g of list) g.dispose()
     mesh.name = 'Aphelion places / ' + key
-    mesh.castShadow = mesh.receiveShadow = key === 'wool' || key === 'steel'
+    mesh.receiveShadow = true
+    mesh.castShadow = key === 'skin'
     root.add(mesh)
   }
   // The lantern's flame, and the scanned lantern around it.
@@ -355,7 +382,7 @@ export function buildDeckPlaces(scene) {
   root.add(flame)
   if (typeof document !== 'undefined' && document.createElementNS) new GLTFLoader().load('/props/wooden_lantern_01/wooden_lantern_01.gltf', gltf => {
     const lantern = gltf.scene
-    lantern.position.set(6.85, .2, -5.7)
+    lantern.position.set(6.85, 0, -5.7)
     lantern.rotation.y = -.6
     lantern.traverse(node => {
       const mesh = /** @type {any} */ (node)
@@ -363,13 +390,23 @@ export function buildDeckPlaces(scene) {
     })
     root.add(lantern)
   }, undefined, error => console.warn('The lantern did not load', error))
+  flame.position.y = .2
+  // Steam off the plant and the deck vents.
+  const ids = Object.keys(MOODS)
+  const steam = driftingSteam(ids.filter(id => MOODS[id].map === 'cape').flatMap(id => MOODS[id].steam.map(([x, y, z, rise, spread, size, alpha, warm]) =>
+    ({ at: [x, y, z], rise, spread, size, alpha, warm, only: ids.indexOf(id) }))), 12)
+  root.add(steam.mesh)
+  root.visible = false
 
-  return (place, lit) => {
+  function show(place, lit) {
+    root.visible = !!place
+    steam.show(ids.indexOf(place))
     const louvre = /** @type {T.MeshBasicMaterial} */ (materials.louvre), lens = /** @type {T.MeshBasicMaterial} */ (materials.lens)
     // Once she turns, she keeps turning for the rest of the night.
     const turning = place === 'turbine' ? lit : place === 'flight-deck' || place === 'port-meridian'
-    if (turning) louvre.color.setRGB(1.5, .86, .4)
-    else louvre.color.setRGB(.16, .24, .34)
+    if (turning) louvre.color.setRGB(1.1, .58, .22)
+    else louvre.color.setRGB(.09, .14, .21)
     lens.color.setRGB(.32, .25, .16).multiplyScalar(lit ? 2.4 : 1)
   }
+  return { show, time: steam.time }
 }

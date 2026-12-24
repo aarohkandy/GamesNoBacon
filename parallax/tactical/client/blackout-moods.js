@@ -21,7 +21,7 @@ export const MOODS = {
       [2.6, 3.3, 11.6, 1.2, 8, WARM, { wake: true }],
       [-7.6, 3.2, 12.2, 1.1, 8, WARM, { wake: true }],
     ],
-    steam: [[-1.2, .1, 9.8, 1.7, 1.2, 1.5, .11, .8], [-4.6, .1, 10, 1.5, 1, 1.3, .09, .8]],
+    steam: [[-1.2, .1, 9.8, 1.7, 1.2, 1.5, .07, .8], [-4.6, .1, 10, 1.5, 1, 1.3, .06, .8]],
   },
   'orchid-row': {
     word: 'tending', map: 'ridge',
@@ -42,11 +42,11 @@ export const MOODS = {
     rim: 0xc4d6ff, tint: FROST,
     lamps: [
       [4.6, 3.7, 16.1, 2.5, 13, FROST, { post: true }],
-      [11, .95, 17.6, .75, 5, FIRE],
-      [11, 1.5, 17.5, 2.2, 10, FIRE, { wake: true }],
+      [11.3, .95, 12.35, .8, 5, FIRE],
+      [11.2, 1.6, 12.2, 2.2, 10, FIRE, { wake: true }],
       [7.4, 3.4, 15.4, 1.2, 9, WARM, { wake: true }],
     ],
-    steam: [[11, .9, 17.9, 2.4, .35, .7, .12, .35], [2.6, .05, 15.6, .5, 1.8, 1.8, .08, 0]],
+    steam: [[11.5, .9, 12.2, 2.4, .35, .7, .09, .35], [2.6, .05, 15.6, .5, 1.8, 1.8, .06, 0]],
   },
   'north-quay': {
     word: 'listening', map: 'ridge',
@@ -54,11 +54,11 @@ export const MOODS = {
     rim: 0xa8ccd2, tint: SEA,
     lamps: [
       [-7.5, 2.5, -21.5, 2.6, 11, WARM],
-      [7, 3.5, -40.5, 1.6, 9, PALE],
+      [7.4, 4.6, -37.9, 1.8, 10, PALE],
       [-6.4, 3.3, -25.4, 1.2, 9, WARM, { wake: true, post: true }],
-      [7, 3.6, -40.2, 2.5, 14, PALE, { wake: true }],
+      [9, 5.4, -39.2, 2.5, 15, PALE, { wake: true }],
     ],
-    steam: [[-7.5, .2, -21.5, 3.6, .9, 2.2, .2, 1], [-7.9, 2.4, -21.6, 2.6, 1.2, 2.4, .12, .8], [-6.4, 6.3, -18.5, 3.2, 1, 2.6, .12, .2], [1, .1, -37.4, .5, 6, 3.2, .1, 0]],
+    steam: [[-7.5, .2, -21.5, 3.4, .8, 1.7, .09, 1], [-7.9, 2.4, -21.6, 2.4, 1, 1.8, .06, .8], [-6.4, 6.3, -18.5, 3.2, 1, 2, .06, .2], [1, .1, -37.4, .5, 6, 3.2, .08, 0]],
   },
   concourse: {
     word: 'remembrance', map: 'ridge',
@@ -70,7 +70,7 @@ export const MOODS = {
       [17.9, 3.3, -28.6, 1.3, 9, WARM, { wake: true, post: true }],
       [18.6, 3.4, -22.6, 1.1, 8, WARM, { wake: true }],
     ],
-    steam: [[18.8, .3, -25.3, 1.8, 1.6, 1.1, .08, .8], [18.6, 5.4, -25.3, 1.4, 1.4, 2.2, .07, .6]],
+    steam: [[18.8, .3, -25.3, 1.8, 1.6, 1.1, .06, .8]],
   },
   'relay-club': {
     word: 'welcome', map: 'ridge',
@@ -82,12 +82,13 @@ export const MOODS = {
       [20.4, 3.3, 11.4, 1.1, 8, PALE, { wake: true }],
       [18.6, 3.2, 14.2, .9, 7, PALE, { wake: true }],
     ],
-    steam: [[19.6, .1, 3.6, 1.8, 1.2, 1.4, .12, 1]],
+    steam: [[19.6, .1, 3.6, 1.8, 1.2, 1.4, .07, 1]],
   },
   turbine: {
     word: 'stilled', map: 'cape',
     lamps: [[-30.4, 3.2, -1.6, 2.4, 11, FROST]],
     key: { at: [-30.4, 3.2, -1.6], colour: 0xdbe6ff, power: 82, woken: 0xffc48c },
+    dim: .6, litDim: 1.15,
     sky: 0x111a24, litSky: 0x211b1a, density: .019, hemi: .55, litHemi: .95, moon: .5, litMoon: .8,
     steam: [[-28.9, .05, -.2, 2.6, .5, 1.2, .15, .2], [-31.6, .05, -3.5, 3, .7, 1.5, .13, .1], [-27.2, .05, 2.2, 1.6, .9, 1, .09, .4], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
   },
@@ -98,14 +99,14 @@ export const MOODS = {
     // The work lamps are turned down so that nobody wakes.
     dim: .34, litDim: .75,
     sky: 0x0e1730, litSky: 0x22202a, density: .017, hemi: .5, litHemi: .85, moon: .62, litMoon: .8,
-    steam: [],
+    steam: [[9.3, .05, -4.6, 1.4, .5, 1.1, .08, .3]],
   },
   'port-meridian': {
     word: 'nearly', map: 'cape',
     lamps: [[25.4, 3.3, -5.2, 2, 10, PALE]],
     key: { at: [25.4, 3.3, -5.2], colour: 0xffd3a0, power: 74, woken: 0xffc084 },
     dim: .62, litDim: 1,
-    sky: 0x1a2740, litSky: 0x3a3038, density: .013, hemi: .6, litHemi: 1, moon: .85, litMoon: 1.1,
+    sky: 0x1a2740, litSky: 0x372c2a, density: .013, hemi: .6, litHemi: 1, moon: .85, litMoon: 1.1,
     steam: [[23.8, .05, -3, 1.4, 1.2, 1.4, .09, .5], [28, .05, -5, 1.2, 1.5, 1.6, .08, .3]],
   },
 }

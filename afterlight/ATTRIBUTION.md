@@ -1,17 +1,10 @@
 # Afterlight credits and licences
 
-## Body movement (`assets/motion/`, see `assets/motion/LICENCES.md`)
-Motion: The 100STYLE Dataset by Ian Mason (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), retargeted, trimmed and looped.
-The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
-
 ## People (`../kit/people`)
 Characters and movement: Microsoft Rocketbox avatar library, MIT, Copyright (c) Microsoft Corporation
 (`../kit/people/LICENSE-rocketbox.txt`, `assets/clips/LICENSE-rocketbox.txt`). Basis Universal transcoder,
 Binomial LLC, Apache 2.0. Some clips: "The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217." (BVH conversion by B. Hahne).
-
-The night market crowd still uses the older bodies in `assets/models/humans/`: MPFB and MakeHuman community
-assets, CC0.
 
 ## Textures and props (`assets/textures/`, `assets/models/sets/`)
 CC0 scans and models from Poly Haven (https://polyhaven.com).

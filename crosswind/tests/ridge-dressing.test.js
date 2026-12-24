@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { boxes } from '../shared/ridge.js'
+import { lampField, indoors, rooms } from '../client/ridge-light.js'
+import { bootSheet, lanes, rutSheet, tracks } from '../client/ridge-snow.js'
+
+const inside = (b, x, z, margin) => Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin
+const solid = boxes.filter(b => b.y === 0 && b.kind !== 'curb')
+
+test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
+  assert.equal(rooms.length, boxes.filter(b => b.kind === 'canopy').length)
+  for (const room of rooms) {
+    assert.ok(room.lamps.some(l => l.kind === 'pendant'))
+    for (const lamp of room.lamps) {
+      assert.ok(indoors(lamp.x, lamp.y, lamp.z), lamp.kind + ' outside its room at ' + [lamp.x, lamp.z])
+      if (lamp.kind === 'stove') assert.ok(!solid.some(b => inside(b, lamp.x, lamp.z, .28)), 'stove inside cover')
+      if (lamp.kind === 'pendant') assert.ok(lamp.y > 2.9, 'shade at head height')
+    }
+  }
+  assert.ok(!indoors(0, 1, 20) && !indoors(-23, 1, -10), 'the open yard and cableway stay under the sky')
+  const glsl = lampField(true)
+  assert.ok(!glsl.includes('NaN') && !glsl.includes('undefined'))
+  assert.equal((glsl.match(/RE_Direct\(/g) || []).length, rooms.reduce((n, r) => n + r.lamps.length, 0))
+  assert.ok(glsl.includes('frostBlock') && !lampField(false).includes('frostBlock('))
+})
+
+test('Trodden lanes and vehicle tracks keep out of the walls', () => {
+  assert.ok(lanes().length > 25)
+  for (const [kind, lines] of Object.entries(tracks)) {
+    for (const line of lines) {
+      for (let i = 1; i < line.length; i++) {
+        for (let k = 0; k <= 20; k++) {
+          const x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * k / 20
+          const z = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * k / 20
+          const hit = solid.find(b => inside(b, x, z, kind === 'lorry' ? .75 : .34))
+          assert.ok(!hit, kind + ' track meets ' + hit?.kind + ' at ' + [x.toFixed(1), z.toFixed(1)])
+        }
+      }
+    }
+  }
+})
+
+test('Snow sheets are sized by quality and wrap without a seam in height', () => {
+  assert.equal(bootSheet(true).image.width, 256)
+  assert.equal(bootSheet(false).image.width, 512)
+  for (const kind of ['lorry', 'sledge']) {
+    const { map, normalMap } = rutSheet(kind, true)
+    assert.equal(map.image.width, normalMap.image.width)
+    const { data, width, height } = map.image
+    let covered = 0
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 200) covered++
+    assert.ok(covered > height * 8 && covered < width * height * .4, kind + ' ' + covered)
+    // The verges are clear, so a ribbon has no hard edge.
+    for (let y = 0; y < height; y += 17) assert.ok(data[y * width * 4 + 3] < 20)
+  }
+})

@@ -80,7 +80,7 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
 }
 
 // Three little shirts and a sheet, forgotten on a line.
-export function washing(add, rod, from, to) {
+export function washing(add, rod, from, to, tints = [0xd8cdb4, 0x8fa3ad, 0xc9a45c, 0x5f7896], size = 1) {
   const a = new T.Vector3(...from), b = new T.Vector3(...to)
   const at = t => a.clone().lerp(b, t).add(new T.Vector3(0, -.16*4*t*(1-t), 0))
   for (let i = 0; i < 12; i++) rod('trim', at(i/12).toArray(), at((i+1)/12).toArray(), .007, 0x777060, 4)
@@ -123,10 +123,8 @@ export function washing(add, rod, from, to) {
     }
     g.dispose()
   }
-  hang(.2, .5, .46, 0xd8cdb4, true, 1)
-  hang(.37, .46, .42, 0x8fa3ad, true, 4)
-  hang(.53, .42, .4, 0xc9a45c, true, 8)
-  hang(.77, .95, 1.05, 0x5f7896, false, 2)
+  ;[[.2, .5, .46, true, 1], [.37, .46, .42, true, 4], [.53, .42, .4, true, 8], [.77, .95, 1.05, false, 2]]
+    .forEach(([t, w, h, shirt, seed], i) => hang(t, w*size, h*size, tints[i], shirt, seed))
 }
 
 const HALF = Math.PI/2
@@ -140,27 +138,23 @@ const PLACED = {
   wooden_crate_02: [[8.12, 0, 20.95, .1], [8.14, .47, 20.98, -.22], [-24.55, 0, 18.6, HALF + .15], [-17.95, 0, 4.2, HALF - .1], [-30.6, 0, -10.2, .2], [-30.55, .47, -10.2, -.15], [-29.3, 0, -9.62, 1.9]],
   wooden_bucket_01: [[-14.4, 0, 17.14, .5], [-17.95, 0, 5.25, 2], [-28.9, 0, 21.9, 1], [7.95, 0, 19.9, 4]],
   old_tyre: [[2.5, .31, 16.62, 0], [2.5, .31, 18.98, 0], [5.95, .31, 16.62, 0], [5.95, .31, 18.98, 0], [1.72, .07, 19.55, .4, -HALF], [-24.8, .3, 12.55, HALF, 0, -.18]],
-  planter_pot_clay: [[-28.45, .46, 21.8, 0], [-28.05, .46, 21.86, 2], [-27.6, .46, 21.8, 4], [-27.05, 0, 21.84, 1], [-26.7, 0, 21.72, 3]],
+  planter_pot_clay: [[-28.45, .46, 21.8, 0], [-28.05, .46, 21.86, 2], [-27.6, .46, 21.8, 4], [-27.05, 0, 21.84, 1], [-26.7, 0, 21.72, 3],
+    // Mrs Han's, under the orchids.
+    ...Array.from({ length: 8 }, (_, i) => [-37.7, 1.45, 17.85 + i*.98, i*2.1, 0, 0, 1.3]), ...Array.from({ length: 9 }, (_, i) => [-39.2, 2.08, 17.85 + i*.87, i*1.3, 0, 0, 1.3])],
   painted_wooden_chair_01: [[-13.45, 0, 16.9, -2.2], [27.9, 0, 3.6, 1.1, 0, HALF]],
   barrel_stove: [[-26.3, 0, -15.62, 0]],
-  // Orchid Row: the pots under Mrs Han's orchids. Concourse: the clock, its hands where the power left them.
-  potted_plant_04: [...Array.from({ length: 12 }, (_, i) => [-37.7, 1.45, 17.85 + i*.655, i*2.1, 0, 0, 1.7]), ...Array.from({ length: 9 }, (_, i) => [-39.2, 2.08, 17.85 + i*.87, i*1.3, 0, 0, 1.7])],
-  wall_clock: [[19.24, 6.3, -25.3, -HALF, 0, 0, 6.2]],
 }
-// The scans that are not packed as one .glb file.
-const UNPACKED = new Set(['potted_plant_04', 'wall_clock'])
 
 export function buildProps(group) {
   // Node tests have no image loader, and need no props.
   if (typeof document === 'undefined' || !document.createElementNS) return
   const loader = new GLTFLoader()
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), size = new T.Vector3()
-  for (const [name, placed] of Object.entries(PLACED)) loader.load(UNPACKED.has(name) ? `/props/${name}/${name}.gltf` : `/props/${name}.glb`, gltf => {
+  for (const [name, placed] of Object.entries(PLACED)) loader.load(`/props/${name}.glb`, gltf => {
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse(node => {
       const source = /** @type {T.Mesh} */ (node)
-      // A clock's glass would cost a whole extra pass of the street.
-      if (!source.isMesh || /glass/.test(/** @type {any} */ (source.material).name)) return
+      if (!source.isMesh) return
       const material = /** @type {T.MeshStandardMaterial} */ (source.material)
       // Everything out here is wet.
       material.roughness = .78

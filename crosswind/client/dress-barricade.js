@@ -20,7 +20,8 @@ const layouts = {
 }
 
 let shared
-function materials(atlas) {
+/** The trades' materials, shared with the harbour dressing on Cape Solis. */
+export function materials(atlas) {
   if (shared) return shared
   const wood = scannedMaterial('timber', { vertexColors: true, roughness: .95 })
   wood.color.setRGB(2.1, 2.7, 3.3)
@@ -37,11 +38,11 @@ function materials(atlas) {
   return shared
 }
 
-const METRES = { wood: 1.8, paint: 1.6, iron: 1.2, canvas: .9 }
+const METRES = { wood: 1.8, paint: 1.6, iron: 1.2, canvas: .9, stone: 2.5, water: 1 }
 
 // Collects parts per material. Positions arrive in the space of one face:
 // u along it, y up, z out of it (negative is into the box).
-function builder() {
+export function builder() {
   const parts = {}, items = {}
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler()
   const one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), normal = new THREE.Vector3()
@@ -95,7 +96,7 @@ function builder() {
   return { add, scan, at, rand, pick, parts, items }
 }
 
-function kit(b, world) {
+export function kit(b, world) {
   const { add, scan, at, rand, pick } = b
   const chain = (...m) => m.reduce((a, n) => a.multiply(n), new THREE.Matrix4())
 

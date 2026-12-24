@@ -1,0 +1,237 @@
+// A morning's work left where it was on Cape Solis: washing out, carts stood against walls, fish boxes,
+// nets drying, a trough, strike bills and a half-painted front. None of it is cover: everything lies flat,
+// hangs above head height, or stands within half a metre of a wall that already stops a body.
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { scannedMaterial } from './materials.js'
+import { builder, kit, materials } from './dress-barricade.js'
+import { scans } from './dress-cover.js'
+import { makeDressAtlas } from './dress-posters.js'
+
+const PI = Math.PI
+const teal = 0x4f6f6a, red = 0x86392d, ochre = 0xa98a4c, blue = 0x55687c
+
+/** The dressing as merged parts and scanned pieces, before any material is made. */
+export function capeLife(atlas) {
+  const b = builder(), { add, at, rand, pick } = b
+
+  // A frame on a wall: u runs rightward as you face it, +z comes out of it.
+  function wall(x, z, nx, nz, out = 0) {
+    const world = new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)).setPosition(x + nx * out, 0, z + nz * out)
+    return { world, k: kit(b, world) }
+  }
+  const ground = wall(0, 0, 0, 1)
+
+  function handcart(x, z, nx, nz, tint) {
+    const { k } = wall(x, z, nx, nz, .17)
+    k.cart(0, .56, 1.65, .09 * (rand() < .5 ? -1 : 1), tint)
+    for (const v of [-.14, .06]) k.rod('wood', [.45, .5 + v, -.03], [1.3, .03, -.1 + v * .3], .028, 0xc4a67e)
+  }
+
+  // Slatted boxes off the morning boat, the top one still with its catch.
+  function fishBoxes(x, z, nx, nz, stacks) {
+    const { world } = wall(x, z, nx, nz, .03)
+    const piece = (mat, sx, sy, sz, px, py, pz, tint, turn) =>
+      add(mat, new THREE.BoxGeometry(sx, sy, sz), world, at(px, py, pz, 0, turn, 0), tint)
+    stacks.forEach((count, s) => {
+      const u = s * .78 - (stacks.length - 1) * .39
+      for (let i = 0; i < count; i++) {
+        const turn = (rand() - .5) * .07, x0 = u + (rand() - .5) * .05, y = i * .19, tint = pick([0xd8c4a0, 0xb8a484, 0xc8b090])
+        piece('wood', .68, .02, .38, x0, y + .012, .23, tint, turn)
+        for (const dz of [-.19, .19]) for (const dy of [.055, .13]) piece('wood', .7, .055, .016, x0, y + dy, .23 + dz, tint, turn)
+        for (const dx of [-.345, .345]) piece('wood', .024, .185, .39, x0 + dx, y + .095, .23, tint, turn)
+        if (i === count - 1) {
+          for (let n = 0; n < 11; n++) {
+            const fish = new THREE.SphereGeometry(.1, 10, 6).scale(1, .22, .34)
+            add('paint', fish, world, at(x0 + (rand() - .5) * .46, y + .06 + (n % 3) * .022, .13 + rand() * .2, 0, rand() * 1.2 - .6, 0), pick([0x9fb0b8, 0x7d919c, 0xb8c4c4]), { flat: 1 })
+          }
+        }
+      }
+    })
+  }
+
+  // A stone trough, its water standing dark, with a hand pump behind.
+  function trough(x, z, nx, nz) {
+    const { world, k } = wall(x, z, nx, nz)
+    const block = (sx, sy, sz, px, py, pz) => add('stone', new THREE.BoxGeometry(sx, sy, sz), world, at(px, py, pz), 0xc8c2b4)
+    block(1.5, .12, .42, 0, .14, .25)
+    for (const dz of [.07, .43]) block(1.5, .34, .08, 0, .37, dz)
+    for (const dx of [-.71, .71]) block(.08, .34, .3, dx, .37, .25)
+    for (const dx of [-.5, .5]) block(.2, .14, .4, dx, .05, .25)
+    add('water', new THREE.PlaneGeometry(1.36, .3), world, at(0, .48, .25, -PI / 2), 0xffffff, { flat: 1 })
+    k.rod('iron', [-.55, .1, -.06], [-.55, 1.12, -.06], .045, 0x4a5450, 10)
+    k.rod('iron', [-.55, .96, -.06], [-.55, .84, -.24], .022, 0x4a5450)
+    k.rod('iron', [-.55, 1.1, -.06], [-.2, 1.32, -.1], .016, 0x4a5450)
+  }
+
+  // Twine knotted in squares, hanging from pegs, its foot gathered on the stones.
+  function net(x, z, nx, nz, width, top = 2.35) {
+    const { world, k } = wall(x, z, nx, nz)
+    const cols = Math.round(width / .13), rows = 18, phase = rand() * 6
+    const point = (i, j) => {
+      const s = i / cols, t = j / rows
+      const sag = .11 * Math.sin(s * PI * 3) * (1 - t)
+      return [(s - .5) * width * (1 - .12 * Math.sin(t * PI)) + .03 * Math.sin(t * 9 + i),
+        Math.max(.03 + .02 * Math.sin(i * 2.1), top - t * (top + .25) - Math.abs(sag)),
+        -(.07 + .05 * Math.sin(s * 11 + phase) * t + .16 * t * t)]
+    }
+    for (let i = 0; i <= cols; i++) for (let j = 0; j < rows; j++) k.rod('canvas', point(i, j), point(i, j + 1), .006, 0x6a5a44, 3)
+    for (let j = 1; j <= rows; j += 1) for (let i = 0; i < cols; i++) k.rod('canvas', point(i, j), point(i + 1, j), .006, 0x6a5a44, 3)
+    k.board('wood', 0, top + .03, -.09, width + .24, .07, .07, 0, 0x8a6a48)
+    for (let i = 1; i < cols; i += 2) {
+      const [u, y, depth] = point(i, 1)
+      add('wood', new THREE.CylinderGeometry(.045, .045, .09, 8), world, at(u, y, -depth + .02, 0, 0, PI / 2), 0xc08048)
+    }
+    // The netting needle and the twine, where the mending stopped.
+    k.board('wood', width * .5 + .02, 1.02, -.2, .26, .045, .02, 1.1, 0xe0c08c)
+    k.rope([[width * .5, 1.05, -.19], [width * .3, .6, -.24], [width * .42, .08, -.3], [width * .62, .03, -.22]], 0xb09a6c)
+  }
+
+  function bills(x, z, nx, nz, list) {
+    const { world } = wall(x, z, nx, nz)
+    list.forEach(([u, y, tile, roll], i) => {
+      const g = new THREE.PlaneGeometry(.56, .82), uv = g.getAttribute('uv')
+      const [l, bottom, r, , , t] = atlas.tiles[tile]
+      uv.setXY(0, l, t); uv.setXY(1, r, t); uv.setXY(2, l, bottom); uv.setXY(3, r, bottom)
+      add('bill', g, world, at(u, y, .022 + i * .002, 0, 0, roll), 0xded6c6, { uv: false, flat: 1 })
+    })
+  }
+
+  // A front half painted: the new coat stops mid-stroke, ladder, pail and brush still there.
+  function painting(x, z, nx, nz, tint) {
+    const { world, k } = wall(x, z, nx, nz)
+    const coat = new THREE.Shape()
+    coat.moveTo(-.95, .68)
+    coat.lineTo(.6, .68)
+    for (let i = 0; i <= 9; i++) coat.lineTo(.6 - i * .172, 2.05 + .42 * Math.sin(i * .5) * (i < 6) + (rand() - .5) * .16 - (i > 6 ? .5 : 0))
+    add('paint', new THREE.ShapeGeometry(coat), world, at(0, 0, .016), tint, { flat: 1 })
+    for (const dx of [-.22, .22]) k.rod('wood', [.5 + dx, 0, -.46], [.5 + dx * .72, 2.75, -.05], .032, 0xc8aa7c)
+    for (let i = 1; i < 10; i++) {
+      const t = i / 10.3
+      k.rod('wood', [.5 - .22 * (1 - .28 * t), 2.75 * t, -(.46 - .41 * t)], [.5 + .22 * (1 - .28 * t), 2.75 * t, -(.46 - .41 * t)], .018, 0xb89a6e)
+    }
+    add('iron', new THREE.CylinderGeometry(.15, .12, .25, 14, 1, true), world, at(-.45, .125, .3), 0x9aa0a0)
+    add('paint', new THREE.CircleGeometry(.142, 14), world, at(-.45, .215, .3, -PI / 2), tint, { flat: 1 })
+    k.board('wood', -.42, .262, -.32, .34, .03, .035, .18, 0xc09a68)
+    add('paint', new THREE.CircleGeometry(.11, 10), world, at(-.12, .012, .34, -PI / 2), tint, { flat: 1 })
+  }
+
+  function coil(x, z, r = .34) {
+    for (let turn = 0; turn < 4; turn++) {
+      add('canvas', new THREE.TorusGeometry(r - turn * .045, .028, 6, 28), ground.world, at(x + turn * .012, .03 + turn * .03, z, PI / 2), 0x9a8660, { flat: 1 })
+    }
+  }
+
+  // A seine spread out to dry, flat on the stones.
+  function spread(x, z, w, d, turn) {
+    const world = new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z)
+    const k = kit(b, world)
+    const point = (i, j) => [(i / 16 - .5) * w + .08 * Math.sin(j * 1.3 + i * .4), .014 + .012 * Math.abs(Math.sin(i * 1.7 + j)),
+      -((j / 12 - .5) * d + .08 * Math.sin(i * 1.1 + j * .5))]
+    for (let i = 0; i <= 16; i++) for (let j = 0; j < 12; j++) k.rod('canvas', point(i, j), point(i, j + 1), .006, 0x5c5040, 3)
+    for (let j = 0; j <= 12; j++) for (let i = 0; i < 16; i++) k.rod('canvas', point(i, j), point(i + 1, j), .006, 0x5c5040, 3)
+    for (let i = 0; i <= 16; i += 2) {
+      const [u, , depth] = point(i, 0)
+      add('wood', new THREE.CylinderGeometry(.04, .04, .1, 8), world, at(u, .045, -depth, 0, 0, PI / 2), 0xc08048)
+    }
+  }
+
+  // Washing between two fronts. Nothing hangs lower than a man's reach.
+  function washing(ax, az, bx, bz, y = 3.55) {
+    const length = Math.hypot(bx - ax, bz - az)
+    const world = new THREE.Matrix4().makeRotationY(Math.atan2(-(bz - az), bx - ax)).setPosition((ax + bx) / 2, 0, (az + bz) / 2)
+    const k = kit(b, world)
+    const sag = u => y - .2 * (1 - (2 * u / length) ** 2)
+    k.rope(Array.from({ length: 9 }, (_, i) => {
+      const u = (i / 8 - .5) * length
+      return [u, sag(u), 0]
+    }), 0xb8a880)
+    for (const end of [-1, 1]) k.rod('iron', [end * length / 2, y, 0], [end * (length / 2 - .12), y, 0], .025, 0x4a4d4c)
+    for (let u = -length / 2 + .45; u < length / 2 - .7;) {
+      const kind = Math.floor(rand() * 4)
+      const w = [1.05, .56, .46, .34][kind], tall = [.86, .66, .8, .5][kind]
+      const tint = pick([0xd8d2c0, 0xd8d2c0, 0xc4ccd0, 0x6a8098, 0x9a4a3c, 0x8a8a70, 0x3f4a52])
+      let g
+      if (kind === 1 || kind === 2) {
+        const s = new THREE.Shape()
+        const outline = kind === 1
+          // A shirt, hung by its tail; trousers by the waist.
+          ? [[-.28, 0], [.28, 0], [.28, -.42], [.44, -.34], [.5, -.5], [.26, -.66], [-.26, -.66], [-.5, -.5], [-.44, -.34], [-.28, -.42]]
+          : [[-.23, 0], [.23, 0], [.22, -.8], [.07, -.8], [0, -.26], [-.07, -.8], [-.22, -.8]]
+        outline.forEach(([px, py], i) => i ? s.lineTo(px, py) : s.moveTo(px, py))
+        g = new THREE.ShapeGeometry(s)
+      } else {
+        g = new THREE.PlaneGeometry(w, tall, 10, 6).translate(0, -tall / 2, 0)
+        const p = g.getAttribute('position'), phase = rand() * 6
+        for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 11 + phase) * .05 * -p.getY(i) / tall)
+        g.computeVertexNormals()
+      }
+      const mid = u + w / 2
+      const slope = (sag(mid + .05) - sag(mid - .05)) * 10
+      add('canvas', g, world, at(mid, sag(mid) - .01, 0, (rand() - .5) * .22, (rand() - .5) * .18, Math.atan(slope)), tint, { flat: 1 })
+      for (const side of [-.38, .38]) add('wood', new THREE.BoxGeometry(.022, .07, .03), world, at(mid + side * w, sag(mid + side * w), 0), 0xd0b080, { flat: 1 })
+      u += w + .14 + rand() * .3
+    }
+  }
+
+  // Start and the quay.
+  handcart(-10.1, 22, 0, 1, teal)
+  bills(-6.3, 22, 0, 1, [[0, 1.62, 1, .02], [.64, 1.58, 5, -.03], [.3, 1.02, 2, .06]])
+  trough(11.3, 23.5, 0, 1)
+  fishBoxes(13, 23.5, 0, 1, [3, 2])
+  fishBoxes(-16.9, 25, 0, 1, [4, 2])
+  net(-19.3, 25, 0, 1, 2.1)
+  coil(-17.9, 26.1)
+  // Moorings.
+  net(-28.4, 21, 0, 1, 2.6)
+  fishBoxes(-26.4, 21, 0, 1, [3, 4])
+  spread(-32.9, 14.8, 3.4, 2.4, .2)
+  coil(-31.2, 11.4, .42)
+  coil(-24.6, 28.6)
+  // Plaza, arcade and the exchange.
+  handcart(8.8, -7, 0, 1, ochre)
+  bills(6.2, -7, 0, 1, [[0, 1.66, 5, -.02], [.62, 1.7, 1, .03], [.34, 1.04, 4, .05]])
+  painting(-3.6, -8.8, 1, 0, 0xc8b88c)
+  bills(-3.6, -6.6, 1, 0, [[0, 1.7, 2, .02], [.6, 1.64, 0, -.04]])
+  fishBoxes(-13.8, -11.6, 1, 0, [3, 2])
+  handcart(-13.8, -16.1, 1, 0, red)
+  painting(-20.2, -18.5, 0, 1, 0x8ea6a0)
+  trough(-15.4, -32, 0, 1)
+  handcart(15.2, -31, 0, 1, blue)
+  bills(17.4, -31, 0, 1, [[0, 1.6, 0, .03], [.6, 1.66, 2, -.02]])
+  // Atrium, market and nursery.
+  trough(31, -13, -1, 0)
+  handcart(26, 7.1, 1, 0, teal)
+  fishBoxes(32, 12.2, -1, 0, [3, 3, 1])
+  net(26, 14.4, 1, 0, 1.7)
+  bills(32, 5.6, -1, 0, [[0, 1.66, 4, .02], [.58, 1.6, 1, -.05]])
+
+  washing(-20, -32, -20, -23.9)
+  washing(-13.8, -12.6, -8.5, -12.6)
+  washing(-3.6, -8.8, 3.1, -8.8, 3.75)
+  washing(26, 12.9, 32, 12.9)
+  washing(-15.2, 25, -15.2, 33.5)
+  washing(-19, 3.2, -15, 3.2)
+  return b
+}
+
+export function buildCapeLife(scene, low) {
+  const atlas = makeDressAtlas(), b = capeLife(atlas)
+  const made = {
+    ...materials(atlas),
+    stone: scannedMaterial('stone', { vertexColors: true, roughness: .9 }),
+    water: new THREE.MeshStandardMaterial({ color: 0x16242a, roughness: .04, metalness: .5 })
+  }
+  const group = new THREE.Group()
+  group.name = 'Solis / harbour life'
+  for (const [name, list] of Object.entries(b.parts)) {
+    const mesh = new THREE.Mesh(mergeGeometries(list), made[name])
+    mesh.name = 'Solis / life ' + name
+    mesh.castShadow = !low && name !== 'bill' && name !== 'water'
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  scans(group, b.items, 'Solis / life ')
+  scene.add(group)
+  return group
+}

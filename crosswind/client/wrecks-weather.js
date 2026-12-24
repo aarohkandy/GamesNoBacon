@@ -25,7 +25,7 @@ function contactMask() {
   return map
 }
 
-export function attachContacts(group, vehicles) {
+export function attachContacts(group, vehicles, saloonAxles = [-1.44,1.472]) {
   const pos=[], uv=[], index=[], color=[]
   const stamp=(x,z,halfW,halfD,alpha)=>{
     const i=pos.length/3
@@ -38,7 +38,7 @@ export function attachContacts(group, vehicles) {
   for (const v of vehicles) {
     const van=v.kind==='van', tram=v.kind==='tram'
     stamp(v.x,v.z,v.w*.663,v.d*.65,tram?.78:.83)
-    const axles=van ? [-1.762,1.817] : tram ? [-4.014,-2.646,2.646,4.014] : [-1.44,1.472]
+    const axles=van ? [-1.762,1.817] : tram ? [-4.014,-2.646,2.646,4.014] : saloonAxles
     for (const s of [-1,1]) for (const z of axles) {
       const offset= s*(van ? 1.009 : tram ? .971 : .872)
       const a=v.yaw+Math.PI

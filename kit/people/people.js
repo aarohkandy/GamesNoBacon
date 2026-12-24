@@ -20,6 +20,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from './materials.js'
+import { fitFace, liveFace } from './eyes.js'
 
 /* global __PEOPLE_BASE__ */
 let base = typeof __PEOPLE_BASE__ === 'string' ? __PEOPLE_BASE__ : new URL(/* @vite-ignore */ 'assets/', import.meta.url).href
@@ -65,7 +66,8 @@ export async function preload(names, { lod = 'near' } = {}) {
     const key = `${name}_${lod}`
     if (!loading.has(key)) loading.set(key, loader.loadAsync(`${base}people/${key}.glb`).then(gltf => {
       gltf.scene.updateMatrixWorld(true)
-      const materials = dress(gltf.scene, wetness)
+      const materials = dress(gltf.scene, wetness, cast[name].age)
+      fitFace(gltf.scene, cast[name], lod)
       for (const m of materials) for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) renderer?.initTexture(t)
       loaded.set(key, { scene: gltf.scene, materials })
     }))
@@ -77,7 +79,7 @@ export async function preload(names, { lod = 'near' } = {}) {
 export function unload(name, lod) {
   const key = `${name}_${lod}`, entry = loaded.get(key)
   if (!entry) return
-  entry.scene.traverse(o => o.isMesh && o.geometry.dispose())
+  entry.scene.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.userData.eyeKit) o.material.dispose() })
   for (const m of entry.materials) { for (const t of [m.map, m.normalMap, m.roughnessMap]) t?.dispose(); m.dispose() }
   loaded.delete(key)
   loading.delete(key)
@@ -99,15 +101,20 @@ export function createPerson(name, { lod = 'near' } = {}) {
     if (o.isBone) bones[o.userData.name ?? o.name.replaceAll('_', ' ')] = o
     else if (o.isMesh) { meshes.push(o); if (o.morphTargetDictionary) morphs.push(o) }
   })
+  meshes.sort((a, b) => !!a.userData.eyeKit - !!b.userData.eyeKit)
   root.updateMatrixWorld(true)
   const person = { name, lod, spec, root, model, bones, morphs, meshes }
   const act = acting?.createActing?.(person) ?? standing(person)
   person.acting = act
+  const face = liveFace(model)
+  face.tears(0)
+  person.eyes = face
   for (const key of forwarded) person[key] = (...args) => act[key]?.(...args)
   person.update = (dt, camera) => act.update(dt, camera)
   Object.defineProperties(person, { dead: { get: () => act.dead ?? false }, state: { get: () => act.state ?? {} } })
   person.dispose = () => {
     act.dispose?.()
+    face.dispose()
     root.removeFromParent()
     for (const m of meshes) m.skeleton?.dispose()
   }

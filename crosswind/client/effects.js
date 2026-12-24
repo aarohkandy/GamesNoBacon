@@ -4,7 +4,7 @@ import { RULES } from '../shared/game.js'
 import { boxes, mapId } from '../shared/arena.js'
 import { streetHeight } from './rainstreet-height.js'
 import { visible, eyeHeight, clearPath } from '../shared/physics.js'
-import { createFlashGate } from './flash.js'
+import { createGunlight } from './light-rig.js'
 
 const floorHeight = (x, z) => mapId === 'storm' ? streetHeight(x, z) : 0
 const UP = new THREE.Vector3(0, 1, 0)
@@ -159,28 +159,6 @@ const HOLE = new THREE.Color(0.035, 0.03, 0.027)
 const CLOTH = new THREE.Color(0.34, 0.29, 0.23)
 const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
-
-function createGunlight(host) {
-  // Lights the shooter's own patch of street and no further.
-  const light = new THREE.PointLight(0xffc486, 0, 6, 1.6)
-  light.name = 'Gunfire light'
-  host.add(light)
-  let age = 1, peak = 0
-  const gate = createFlashGate()
-  return {
-    fire(position, strength) {
-      if (!gate(performance.now() / 1000)) return
-      light.position.copy(position)
-      age = 0
-      peak = strength
-    },
-    update(dt) {
-      age += dt
-      light.intensity = age < 0.11 ? peak * (1 - age / 0.11) : 0
-    },
-    dispose: () => light.removeFromParent()
-  }
-}
 
 function createTags(root) {
   const batch = createBatch(root)

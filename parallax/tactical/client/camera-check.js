@@ -12,10 +12,10 @@ export const LIMITS = {
   side: [.05, .075], top: [.06, .09], low: [.8, .77]  // low: below the chest a fist does not count (FIST.loweredY)
 }
 /** ms a fault must last before it is worth a word */
-const AFTER = { dark: 700, nohands: 1500, turned: 1100, far: 800, near: 800, edge: 700, slow: 900, onehand: 1000, notclosed: 1700, nothrow: 0 }
+const AFTER = { dark: 700, nohands: 1500, turned: 1100, far: 800, near: 800, edge: 700, slow: 500, onehand: 1000, notclosed: 1700, nothrow: 0 }
 const STAYS = 700, BLINK = 250    // a cue stays this long; a fault gone for less than BLINK never went
 const GAP = 220                   // a hold survives this long without a good frame
-const ALONE = 1800, ALONE_TWO = 4000, HOLD = 550, SLOW_HOLD = 1600
+const ALONE = 1400, ALONE_TWO = 4000, HOLD = 550, SLOW_HOLD = 1400
 const STUCK = 8000, LATE_THROW = 450
 const OPEN = 1.5                  // createCalibration's and the detector's open hand
 const SIDES = /** @type {const} */ (['left', 'right'])

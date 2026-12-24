@@ -12,21 +12,34 @@ const ARKIT = ('browDownLeft browDownRight browInnerUp browOuterUpLeft browOuter
 const ID = Object.fromEntries(ARKIT.map((n, i) => [n, i]));
 const N = ARKIT.length;
 
-// A feeling is brows, lids and mouth together. Names without Left/Right move both sides. Kept well under 1 so a
-// close-up reads as a person holding something in, not a mask.
+// A feeling is brows, lids and mouth together. Names without Left/Right move both sides. Values are in real-face
+// ARKit units (as captured performance gives them); GAIN below turns them into what these heads need.
 const FEEL = {
   neutral: {},
-  worry: { browInnerUp: .75, browDown: .18, eyeWide: .08, eyeSquint: .12, mouthFrown: .14, mouthPress: .16 },
-  grief: { browInnerUp: 1, browDown: .22, eyeSquint: .42, eyeBlink: .08, mouthFrown: .2, mouthShrugLower: .02, mouthStretch: .18, noseSneer: .1, eyeLookDown: .15 },
-  anger: { browDown: .95, eyeSquint: .42, eyeWide: .18, noseSneer: .42, mouthPress: .3, mouthFrown: .16, jawForward: .16, mouthUpperUp: .1 },
-  fear: { browInnerUp: .85, browOuterUp: .4, eyeWide: .42, mouthStretch: .32, jawOpen: .12, mouthFrown: .1 },
-  warm: { mouthSmile: .46, cheekSquint: .42, eyeSquint: .24, mouthDimple: .16, browInnerUp: .1 },
-  tired: { eyeBlink: .2, browDown: .08, browInnerUp: .2, mouthFrown: .08, eyeLookDown: .14, jawOpen: .03 },
+  worry: { browInnerUp: 1, browDownLeft: .45, browDownRight: .25, eyeWide: .16, eyeSquint: .25, mouthFrown: .26, mouthStretch: .22, mouthPress: .18 },
+  grief: { browInnerUp: 1, browDown: .25, eyeSquint: .75, cheekSquint: .2, eyeBlink: .16, mouthFrown: .3, mouthShrugLower: .35, mouthStretch: .3, noseSneer: .15, mouthUpperUp: .12, eyeLookDown: .15, jawOpen: .04 },
+  anger: { browDown: 1, eyeSquint: .7, eyeWide: .38, noseSneer: .65, mouthPress: .5, mouthFrown: .35, jawForward: .4, mouthUpperUp: .25, mouthShrugUpper: .2 },
+  fear: { browInnerUp: .9, browOuterUp: .75, eyeWide: 1, mouthStretch: .55, jawOpen: .2, mouthFrown: .15, mouthUpperUp: .1 },
+  warm: { mouthSmileLeft: .92, mouthSmileRight: .8, cheekSquint: .85, eyeSquint: .55, mouthDimple: .3, browInnerUp: .1, browOuterUp: .12 },
+  tired: { eyeBlink: .55, browInnerUp: .28, browOuterUp: .22, mouthFrown: .1, eyeLookDown: .2, jawOpen: .1 },
 };
+// Rocketbox shapes travel far less than a real face (measured against the ARKit-named rig of Audio2Face-3D:
+// brows down a quarter, smiles and frowns under half). Each number was then looked at alone on the head and pulled
+// back to where the mesh still holds together.
+const GAIN = {
+  browDown: 1.7, browInnerUp: 1.35, browOuterUp: 1.45, cheekSquint: 1.3, eyeSquint: 1, eyeWideLeft: 1.8, eyeWideRight: 1.2, eyeLookDown: 2.4,
+  jawOpen: 1.15, jawForward: 1.4, mouthClose: .7, mouthFunnel: 1.15, mouthPucker: 2.1, mouthSmile: 1.9, mouthFrownLeft: 1.8, mouthFrownRight: 2.6,
+  mouthDimple: 1.7, mouthStretchLeft: 1.6, mouthStretchRight: 2.1, mouthRollUpper: 1.3, mouthShrugLower: .7, mouthPressLeft: 1.8, mouthPressRight: 1.3,
+  mouthLowerDownLeft: 1.35, mouthLowerDownRight: 1.7, mouthUpperUpLeft: 1.3, mouthUpperUpRight: 1.6, noseSneerLeft: 2, noseSneerRight: 1.7,
+};
+const gain = Float32Array.from(ARKIT, n => GAIN[n] ?? GAIN[n.replace(/(Left|Right)$/, '')] ?? 1);
+const mouth = ARKIT.map(n => /^(jaw|mouth|tongue|cheekPuff)/.test(n));
 const table = {};
 for (const [name, set] of Object.entries(FEEL)) {
   const v = table[name] = new Float32Array(N);
-  for (const [k, w] of Object.entries(set)) for (const full of k in ID ? [k] : [k + 'Left', k + 'Right']) v[ID[full]] = w;
+  for (const [k, w] of Object.entries(set)) {
+    for (const full of k in ID ? [k] : [k + 'Left', k + 'Right']) v[ID[full]] = w;
+  }
 }
 
 function decode(track) {
@@ -58,7 +71,7 @@ export function createFace(person, rand) {
   const tilt = (rand() - .5) * .28;   // no face moves the same on both sides
   ARKIT.forEach((n, i) => { side[i] = n.endsWith('Left') ? 1 + tilt : n.endsWith('Right') ? 1 - tilt : 1; });
 
-  let moodRate = 2.2, track = null, clock = null, wasTime = 0, speechW = 0;
+  let moodRate = 2.2, mode = 'say', track = null, clock = null, wasTime = 0, speechW = 0;
   let blinkAt = .6 + rand() * 3, blinkT = -1, again = false;
   let microT = 0, microId = ID.browInnerUp, microW = 0, microNext = 2 + rand() * 4;
   let t = rand() * 100;
@@ -74,7 +87,9 @@ export function createFace(person, rand) {
       for (let i = 0; i < N; i++) want[i] = src[i] * weight;
       moodRate = 3 / Math.max(.05, seconds);
     },
-    say(data, time) {
+    // mode 'listen': the same take played on somebody who is hearing it
+    say(data, time, how = 'say') {
+      mode = how;
       track = data ? decode(data) : null;
       clock = time || null;
       known.length = 0;
@@ -98,13 +113,27 @@ export function createFace(person, rand) {
       if (microT < 1.1) set(microId, mood[microId] + microW * Math.sin(Math.PI * microT / 1.1) ** 2);
       set(ID.mouthClose, .02);
 
-      let time = -1;
+      let time = -1e9;
       if (track && clock) time = clock();
-      const live = time >= 0 && time < (track?.dur ?? (track ? Object.values(track.ch)[0].length / track.fps : 0));
+      // a performed take (round2/real/face-acting/src/perform.py) starts `lead` seconds before its sound: breath, brows and eyes move first
+      const lead = track?.lead ?? 0;
+      const live = time >= -lead && time < (track?.dur ?? (track ? Object.values(track.ch)[0].length / track.fps : 0));
       speechW = Math.max(0, Math.min(1, speechW + (live ? dt / .1 : -dt / .2)));
       if (live) wasTime = time;
       let blinkCurve = 0;
-      if (track && speechW > 0) {
+      if (track?.perf && speechW > 0) {
+        const f = (wasTime + lead - (mode === 'listen' ? .45 : 0)) * track.fps;
+        curves.fill(0);
+        for (let i = 0; i < known.length; i += 2) curves[known[i]] = at(known[i + 1], Math.max(0, f)) / 255;
+        for (let id = 0; id < N; id++) {
+          const name = ARKIT[id], v = curves[id];
+          if (mode === 'listen') {   // takes it in: some of the brow and eye, half a second late, mouth mostly still
+            const share = /^(brow|eyeSquint|eyeWide|cheekSquint)/.test(name) ? .5 : /^mouth(Frown|Smile|Press)/.test(name) ? .35 : 0;
+            now[id] += (v * share - now[id] * share * .5) * speechW;
+          } else if (name.startsWith('eyeBlink')) blinkCurve = Math.max(blinkCurve, v * speechW);
+          else now[id] += (v - now[id]) * speechW;   // the take owns the whole face
+        }
+      } else if (track && speechW > 0) {
         const f = wasTime * track.fps;
         curves.fill(0);
         for (let i = 0; i < known.length; i += 2) curves[known[i]] = at(known[i + 1], f) / 255;
@@ -122,14 +151,15 @@ export function createFace(person, rand) {
       out.speaking = live ? curves[ID.jawOpen] : 0;
       const mo = track?.mo;
       for (const key of ['pitch', 'yaw', 'roll', 'gazeX', 'gazeY', 'breath']) {
-        const a = key === 'breath' ? track?.ch.breath : mo?.[key];
-        const v = !a || !live ? 0 : key === 'breath' ? at(a, time * track.fps) / 255 : (at(a, time * track.fps) - 128) / 127 * .4;
+        const a = mode === 'listen' && key !== 'breath' ? null : key === 'breath' ? track?.ch.breath : mo?.[key];
+        const f = !a || !live ? 0 : Math.max(0, (time + lead) * track.fps);
+        const v = !a || !live ? 0 : key === 'breath' ? at(a, f) / 255 : (at(a, f) - 128) / 127 * .4;
         motion[key] += (v - motion[key]) * (1 - Math.exp(-(key.startsWith('gaze') ? 40 : 12) * dt));
       }
 
       // blinks: fast shut, slower open, sometimes twice
       blinkAt -= dt;
-      if (blinkAt <= 0 && blinkT < 0) { blinkT = 0; blinkAt = 1.6 + rand() * 4.2; again = rand() < .12; }
+      if (blinkAt <= 0 && blinkT < 0 && !(track?.perf && live && mode === 'say')) { blinkT = 0; blinkAt = 1.6 + rand() * 4.2; again = rand() < .12; }
       let lid = 0;
       if (blinkT >= 0) {
         blinkT += dt;
@@ -143,7 +173,7 @@ export function createFace(person, rand) {
       if (gaze) {
         const down = Math.max(0, -gaze.pitch) * 1.6, up = Math.max(0, gaze.pitch) * 1.4;
         for (const s of ['Left', 'Right']) {
-          set(ID['eyeLookDown' + s], Math.min(.8, down));
+          set(ID['eyeLookDown' + s], Math.min(.45, down * .7));
           set(ID['eyeLookUp' + s], Math.min(.6, up));
         }
       }
@@ -159,7 +189,9 @@ export function createFace(person, rand) {
 
       for (let s = 0; s < slots.length; s++) {
         const { mesh, map } = slots[s], inf = mesh.morphTargetInfluences;
-        for (let i = 0; i < N; i++) if (map[i] >= 0) inf[map[i]] = now[i];
+        // old lip files carry their own boost for the mouth: hand the mouth over to them as the speech fades in
+        const own = track && !track.perf ? speechW : 0;
+        for (let i = 0; i < N; i++) if (map[i] >= 0) inf[map[i]] = now[i] * (mouth[i] ? gain[i] + (1 - gain[i]) * own : gain[i]);
       }
       return out;
     },

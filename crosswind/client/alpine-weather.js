@@ -2,6 +2,18 @@ import * as THREE from 'three'
 
 export const ridgeSun = new THREE.Vector3(-44, 9, 28)
 
+// Air between the eye and a far thing: shared with the village, so both sit in one dusk.
+export const aerial = `
+  vec3 aerial(vec3 colour, vec3 at, vec3 mist, vec3 sun) {
+    vec3 view = at - cameraPosition;
+    float d = length(view);
+    float veil = 1. - exp(-max(0., d - 45.) * .0022);
+    veil += (1. - veil) * .5 * (1. - smoothstep(-22., 8., at.y)) * smoothstep(50., 150., d);
+    vec3 haze = mist * 1.3 + vec3(.2, .09, .045) * pow(max(0., dot(view / d, sun)), 5.);
+    return mix(colour, haze, min(veil, .9));
+  }
+`
+
 // The same seamless fractal field gives the clouds their silhouette and
 // breaks up the snow line on the cliffs. No image or network fetches.
 function alpineNoise(size) {
@@ -38,14 +50,15 @@ const skyFragment = `
   uniform vec3 mist;
   uniform vec3 sunPosition;
   uniform sampler2D weather;
+  uniform float skyLight;
   void main() {
     vec3 d = normalize(ray);
     vec3 sun = normalize(sunPosition);
     float face = max(0., dot(d, sun));
     float h = max(0., d.y);
-    vec3 amber = vec3(.5, .2, .16);
-    vec3 horizon = mix(mist, vec3(.34, .17, .2), .1 + .75 * pow(face, 4.));
-    vec3 zenith = mix(vec3(.038, .075, .17), vec3(.006, .014, .05), smoothstep(.16, .92, h));
+    vec3 amber = vec3(.52, .24, .11);
+    vec3 horizon = mix(mist * 1.3, vec3(.42, .23, .14), .75 * pow(face, 4.));
+    vec3 zenith = mix(vec3(.042, .1, .195), vec3(.01, .028, .072), smoothstep(.16, .92, h));
     vec3 sky = mix(horizon, zenith, smoothstep(.015, .58, h));
     sky += amber * (.29 * pow(face, 6.) + .41 * pow(face, 26.));
     vec2 p = d.xz * vec2(.24, .36) / (h + .095);
@@ -59,22 +72,20 @@ const skyFragment = `
     float density = .84 * broad + .16 * fold;
     float mask = smoothstep(.508, .587, density) * smoothstep(.065, .235, h);
     float lighting = clamp(.765 + (broad - bright) * 3.85 - (density - .53) * 2.4, .05, 1.);
-    vec3 shade = mix(vec3(.03, .048, .095), vec3(.2, .09, .11), pow(face, 4.));
-    vec3 cloud = mix(shade, vec3(.16, .17, .27), lighting);
+    vec3 shade = mix(vec3(.035, .065, .11), vec3(.19, .1, .08), pow(face, 4.));
+    vec3 cloud = mix(shade, vec3(.15, .215, .31), lighting);
     cloud += amber * pow(face, 9.) * (.44 + (1. - mask) * .64);
     float cirrus = texture2D(weather, p * vec2(.58, 3.85) + drift * .78).r;
-    sky = mix(sky, vec3(.14, .15, .26), smoothstep(.522, .742, cirrus) * .32 * h);
+    sky = mix(sky, vec3(.15, .2, .3), smoothstep(.522, .742, cirrus) * .32 * h);
     sky = mix(sky, cloud, mask * .95);
     sky += amber * (.37 * pow(face, 80.) + .83 * pow(face, 860.) );
-    gl_FragColor = vec4(sky, 1.);
+    gl_FragColor = vec4(sky * skyLight, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `
 
-// Visible slopes have both metre-scale gullies and small bands of stone.
-// Snow settles in the shallow creases, giving the silhouette readable relief
-// even on the inexpensive geometry used for the far ridge.
+// The near slopes and the boulders in them. The far range is ridge-peaks.js.
 const rockFragment = `
   varying vec3 world;
   varying float ridge;
@@ -83,40 +94,30 @@ const rockFragment = `
   uniform vec3 sunPosition;
   uniform sampler2D weather;
   uniform sampler2D shadeMap;
+  ${aerial}
   void main() {
     vec3 flatN = normalize(cross(dFdx(world), dFdy(world)));
-    vec3 smoothN = normalize(normalWorld);
-    vec3 n = normalize(mix(flatN, smoothN, .78));
+    vec3 n = normalize(mix(flatN, normalize(normalWorld), .8));
     vec3 sun = normalize(sunPosition);
-    float face = dot(n, sun);
-    float light = smoothstep(-.37, .79, face);
-    vec2 uv = vec2(world.x * .037 + world.z * .027, world.y * .054 - world.x * .012);
-    float rock = texture2D(weather, uv).r;
-    float seam = texture2D(weather, uv * vec2(.49, 3.61) + .095 * rock).r;
-    float grit = texture2D(weather, uv * vec2(3.78, 5.1)).r;
-    float slope = n.y + .85 * (rock - .49) + .71 * (seam - .5) + .38 * (grit - .5);
-    float level = smoothstep(1., 78., world.y + (rock - .5) * 26.);
-    float snow = smoothstep(.774 - level * .45, .913 - level * .45, slope);
-    vec3 slate = mix(vec3(.012, .022, .046), vec3(.09, .055, .06), light);
-    slate *= .21 + .64 * seam + .68 * rock + .36 * grit;
-    vec3 ice = mix(vec3(.05,.09,.2), vec3(.45,.24,.25), light);
-    ice *= .73 + .19 * rock + .12 * slope + .12 * grit;
-    vec3 albedo = mix(slate, ice, snow);
-    float heightFog = 1. - smoothstep(-12., 54., world.y);
-    float distanceFog = smoothstep(52., 266., length(cameraPosition - world));
-    vec3 haze = mix(mist, vec3(.3, .16, .2), .12 + .3 *
-      pow(max(0., dot(normalize(world - cameraPosition), sun)), 8.));
-    float veil = min(.9, ridge * .087 + .54 * distanceFog + .36 * heightFog);
+    float drift = texture2D(weather, world.xz * .013).r;
+    float grit = texture2D(weather, world.xz * .11).r;
+    float fine = texture2D(weather, world.xz * .53 + world.y * .21).r;
+    vec3 albedo = vec3(.68, .73, .8) * (.8 + .3 * drift + .12 * grit);
+    float shade = 0.;
     if (ridge < -.5) {
-      float shade = texture2D(shadeMap, world.xz / 280. + .5).r;
-      float drift = texture2D(weather, world.xz * .067).r;
-      vec3 snowfield = mix(vec3(.065,.11,.22), vec3(.33,.22,.28), light);
-      albedo = mix(albedo, snowfield, .77 + .12 * drift);
-      albedo *= .835 + .22 * drift + .08 * grit;
-      albedo *= mix(vec3(1.), vec3(.321, .455, .653), shade);
-      veil = .49 * distanceFog + .115 * heightFog;
+      shade = texture2D(shadeMap, world.xz / 500. + .5).r;
+      // Scrub and dead grass standing through the thin snow of the slopes.
+      float scrub = smoothstep(.54, .66, grit + (fine - .5) * .7 + (drift - .5) * .5);
+      albedo = mix(albedo, vec3(.075, .065, .055), scrub * smoothstep(40., 70., length(world.xz)) * .75);
+      albedo *= mix(vec3(1.), vec3(.36, .46, .62), shade);
+    } else {
+      vec3 rock = mix(vec3(.04, .04, .044), vec3(.15, .128, .11), texture2D(weather, world.xz * .19 + world.y * .15).r);
+      rock *= .5 + 1.1 * fine;
+      albedo = mix(rock, albedo, smoothstep(.6, .78, n.y + (grit - .5) * .5 + (fine - .5) * .35));
     }
-    gl_FragColor = vec4(mix(albedo, haze, veil), 1.);
+    vec3 sky = mix(vec3(.12, .14, .19), vec3(.26, .4, .65), .5 + .5 * n.y);
+    vec3 colour = albedo * (sky + vec3(1.7, .78, .42) * max(0., dot(n, sun)) * (1. - shade * .85));
+    gl_FragColor = vec4(aerial(colour, world, mist, sun), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -127,7 +128,8 @@ export function buildSky(scene, quality) {
     sunPosition: { value: ridgeSun },
     weather: { value: alpineNoise(quality === 'low' ? 256 : 512) },
     mist: { value: scene.fog?.color ?? new THREE.Color(0xb9cfdf) },
-    time: { value: 0 }
+    time: { value: 0 },
+    skyLight: { value: 1 }
   }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({
     uniforms,

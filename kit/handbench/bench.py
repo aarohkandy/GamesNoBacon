@@ -76,8 +76,11 @@ if not speed:
     under = f'{R}/under/{label}'
     remote(f'cd ~ && rm -rf {under} && mkdir -p {under}')
     upload(app, CODE, under)
+    # hands.html draws the crew from the shared people kit, two folders up from the app
+    upload(os.path.dirname(app), ['kit'], f'{R}/under')
     remote(f"""set -e; cd ~; cd {under}; here=$PWD; L=$HOME/gamesnobacon/live/GamesNoBacon/parallax
 ln -s $L/node_modules node_modules; ln -s $L/public public
+ln -sfn $L/node_modules ../kit/node_modules
 cat > bench.vite.config.mjs <<'EOF'
 {BENCH_CONFIG}EOF
 export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH

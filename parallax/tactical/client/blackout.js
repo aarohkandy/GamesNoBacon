@@ -718,10 +718,18 @@ export function buildBlackout(group, quality = 'medium') {
     glows.push({ start, end: lampVerts(), place, asleep, lit })
   }
 
+  // Posts and lines that would stand in a neighbour's view are there only at their own place (and the title).
+  const dressed = []
+  const ends = () => new Map([...batches].map(([key, list]) => [key, list.reduce((n, g) => n + g.attributes.position.count, 0)]))
+  function dress(place, build) {
+    const from = ends()
+    build()
+    for (const [key, end] of ends()) if (end > (from.get(key) || 0)) dressed.push({ place, key, start: from.get(key) || 0, end, kept: null })
+  }
+
   // Sodium bulkhead lamps: a bracket, a cast hood and a caged bowl you can see.
   const bulbs = []
-  for (const l of lamps) {
-    if (!l.fixture) continue
+  function fixture(l) {
     const { x, y, z } = l
     add('lamp', new T.SphereGeometry(.09, 10, 8).scale(1, .75, 1).translate(x, y, z), 0xffffff, false)
     bulbs.push(l)
@@ -738,10 +746,14 @@ export function buildBlackout(group, quality = 'medium') {
       box('concrete', x+.34, .09, z, .46, .18, .46, 0x6a665e, .04)
     }
   }
+  for (const l of lamps) if (l.fixture) {
+    if (l.own) dress(l.stage, () => fixture(l))
+    else fixture(l)
+  }
 
   const bulbVerts = lampVerts()
   // What you know each place by.
-  ridgePlaces({ add, box, rod, glow, washing })
+  ridgePlaces({ add, box, rod, glow, washing, dress })
 
   // Sagging service cables strung between roofs.
   /** @type {[number[], number[], number][]} */
@@ -780,8 +792,9 @@ export function buildBlackout(group, quality = 'medium') {
   const rain = lampRain(low ? 60 : 130)
   group.add(rain.mesh)
   // Steam off the vendor's pot and a street drain, mist creeping along two quays, and each place's own air.
-  const airs = Object.values(MOODS).filter(m => m.map === 'ridge').flatMap(m => m.steam.map(([x, y, z, rise, spread, size, alpha, warm]) =>
-    ({ at: [x, y, z], rise, spread, size, alpha, warm })))
+  const moodIds = Object.keys(MOODS)
+  const airs = Object.entries(MOODS).filter(([, m]) => m.map === 'ridge').flatMap(([id, m]) => m.steam.map(([x, y, z, rise, spread, size, alpha, warm]) =>
+    ({ at: [x, y, z], rise, spread, size, alpha, warm, only: moodIds.indexOf(id) })))
   const steam = driftingSteam([...airs,
     { at: [-23.6, 1.3, 22.35], rise: 1.5, spread: .35, size: .55, alpha: .2, warm: 1 },
     { at: [3.6, .05, 17.2], rise: 2.3, spread: .7, size: 1.3, alpha: .14, warm: .4 },
@@ -809,6 +822,14 @@ export function buildBlackout(group, quality = 'medium') {
       for (let k = g.start; k < g.end; k++) bulbColor.setXYZ(k, r, gr, b)
     }
     bulbColor.needsUpdate = true
+    for (const d of dressed) {
+      const at = /** @type {T.Mesh} */ (root.getObjectByName('Rain District / ' + d.key)).geometry.attributes.position
+      d.kept ||= at.array.slice(d.start*3, d.end*3)
+      if (!lampState.place || lampState.place === d.place) at.array.set(d.kept, d.start*3)
+      else at.array.fill(0, d.start*3, d.end*3)
+      at.needsUpdate = true
+    }
+    steam.show(moodIds.indexOf(lampState.place))
   }
   // The place's own air: sky, fog, and a low edge light from the side the night crew comes from.
   function air() {

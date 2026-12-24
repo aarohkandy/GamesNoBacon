@@ -4,34 +4,21 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
-import { createActor } from './cast.js';
+import { createActor, direct } from './cast.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { setFor, castFor, shotFor, daylight, tide } from './shots.js';
+import { setFor, castFor, daylight, tide } from './shots.js';
+import { castId } from '../story/stage.js';
+import { createCamera, UP, DIM, vec, flat } from './camera.js';
+import { createActs, equip } from './acts.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { createLookLight } from './kit/skin.js';
-import { moveFor } from './moves.js';
 import { inFrame } from './state.js';
-import { endings, framing } from './endings.js';
-import { makeProp } from './props.js';
-import { createHand } from './sets/hand.js';
-import { makePaper } from './sets/paper.js';
+import { endings } from './endings.js';
 
-const UP = T.Object3D.DEFAULT_UP;
-// The sea gate is one place seen from a few fixed marks: [camera, target, fov].
-const gate = {
-  'insert:wheel':[[.95, 1.42, .75], [-.15, 1.1, -.9], 30],
-  'insert:water':[[1.5, 1.35, 1.5], [.1, .15, -.7], 34],
-  'profile:oda':[[-2.3, 1.45, -.15], [.15, 1.3, -.7], 30],
-  'ots:oda':[[1.25, 1.55, 1.9], [0, 1.15, -.9], 32],
-  'ots:ines':[[-.85, 1.68, .55], [1.45, 1.35, -2.4], 30],
-  'wide:oda':[[.7, 1.6, 3], [.4, 1.15, -1.6], 36],
-};
 const damp = T.MathUtils.damp;
-const vec = p => new T.Vector3(...p);
-const flat = v => v.setY(0).normalize();
 // A set still being built, or one that failed, borrows its neighbour.
 const borrow = {lane:'quay', kitchen:'wheelhouse', stairs:'market', quay:'deck', wheelhouse:'deck', memory:'deck', vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
 // Where each person stands in the sets that already have marks. Elsewhere an anchor
@@ -44,20 +31,6 @@ const spots = {
   lane:{mara:'mara', old_man:'old_man'},
   kitchen:{old_man:'old_man', oda:'oda', mara:'mara'},
   stairs:{mara:'mara', sil:'sil'},
-};
-// The lane, line by line: over her shoulder at the lit door, closer, the lantern on the step, her bag.
-const hand = (from, to, at, fov) => ({from:{p:from, at}, to:{p:to, at}, fov, secs:9});
-const LANE = [
-  hand([.95, 1.66, -7.7], [.8, 1.63, -8.1], [-.12, 1.3, -10.9], 34),
-  hand([1.25, 1.55, -9.0], [1.1, 1.53, -9.15], [-.1, 1.28, -10.5], 36),
-  hand([-.5, .95, -9.3], [-.3, .9, -9.55], [.3, .55, -10.6], 32),
-  hand([-.3, 1.5, -8.6], [-.45, 1.4, -8.9], [-1.05, .72, -10.0], 32),
-];
-// The crane up to what is left of the night, and his wife's memory of the kitchen by day.
-const HAND = {
-  'lane:returns':LANE,
-  'quay:wick':[hand([-1, 1.55, -8], [-.75, 2.3, -9], [5, 3.7, -28], 32)],
-  'kitchen:returns':[null, null, {...hand([.1, 1.55, .72], [0, 1.5, .3], [-.3, 1.1, -1.2], 46), lantern:true}],
 };
 // The opening's own places, by scene (and by line where it moves on).
 const openingPlace = (node, line) => node.id === 'returns' && line === 2 ? 'kitchen' : ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
@@ -80,16 +53,6 @@ async function envelope(url) {
 // Small boat lamps on the water for a fleet that came: [x, z] and the water level per set.
 // how soft the background goes: at full strength the far windows turned into big dots
 const SOFT = .4;
-// One establishing angle per set that no other set has: [camera, target, fov]. Used where nobody is speaking.
-const SIGNATURE = {
-  office:[[-1.15, 1.4, -1.05], [-.27, 1.3, .85], 32], // from behind the desk lamp
-  ward:[[-3.4, 1.15, -.75], [0, 1.05, -.2], 36], // low along the beds
-  heights:[[0, 1.85, 4.3], [.35, 1.25, -1], 32], // wide from behind them, the lit city beyond
-  tower:[[.5, 1.75, -4.1], [.3, 1.25, .2], 36], // through the window from outside
-};
-// The tight close-up, kept for the strongest lines only. false puts them back on the normal close-up.
-const TIGHT = true;
-const STRONG = ['wake:3', 'home:1', 'wick:2', 'little:4', 'advance-tag:0', 'spire-needle:0', 'spire-pledge:1'];
 // Sil's hair turns ash under the wheelhouse's pale light, so it is pulled back to the brown the deck shows.
 function wardrobe(actor, set, who) {
   actor.root.traverse((/** @type {any} */ mesh) => {
@@ -103,7 +66,6 @@ function wardrobe(actor, set, who) {
 }
 // a portrait light on close-ups (soft warm key from the side, cool fill, set lamps held down). false = off.
 const LOOK_LIGHT = true;
-const DIM = .45;
 const fleets = {
   deck:{y:-1.05, at:[[-7,-5],[-10,-12],[-14,-2],[-9,-19],[-17,-9],[-12,3]]},
   quay:{y:-.95, at:[[7,-9],[10,-17],[8,-26],[15,-12],[13,-31],[19,-22]]},
@@ -112,13 +74,6 @@ const fleets = {
 };
 // Where people still waiting to be taken off stand.
 const waiting = {quay:[[-2.6,0,-22],[-1.9,0,-21.4],[2,0,-19]], heights:[[-2.4,0,.9],[2.3,0,-.9]]};
-
-// What is held up to be looked at in each place (hold.js MOMENTS).
-const PAPERS = {lane:['order', 'tag'], wheelhouse:['photo', 'order']};
-const HANDS = ['lane', 'quay', 'wheelhouse', 'memory'];
-// Where the camera goes to work on a thing, from the thing.
-/** @type {Record<string, [number, number, number]>} */
-const VIEWS = {lantern:[.55, .42, .8], poster:[.55, -.05, 1.35], engine:[.3, .42, .85], wheel:[.55, .3, 1.55], rope:[.75, .2, 1.25]};
 
 // The night bag and what is in it, and the lantern on its own.
 const tmpBox = new T.Vector3();
@@ -210,13 +165,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
-  const ray = new T.Raycaster();
   const sets = new Map();
   const events = new AbortController();
-  let current = null, shot = null, token = 0, walking = null, pinned = null, face = null, shown = [];
-  let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0, shotTime = 0;
+  let current = null, token = 0, walking = null, pinned = null, face = null, shown = [];
+  let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
-  let carried = inFrame(), squeeze = null, flare = null, ending = null;
+  let carried = inFrame(), squeeze = null, flare = null;
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
@@ -268,48 +222,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
-      set.papers = {};
-      for (const kind of PAPERS[name] ?? []) {
-        const sheet = set.papers[kind] = await makePaper({renderer, own:x => x}, kind);
-        sheet.visible = false;
-        scene.add(sheet);
-        sheet.material.emissiveIntensity = .1;
-      }
-      if (name === 'wheelhouse') { // and where she keeps them: the photograph by the radio, the order on the chart table
-        const photo = set.papers.photo.clone(), order = set.papers.order.clone();
-        photo.position.copy(anchor('radio').p).add(tmp.set(-.1, .06, .2));
-        photo.rotation.set(0, -Math.PI / 2 + .2, .04);
-        order.position.copy(anchor('table').p).add(tmp.set(.04, .006, -.16));
-        order.rotation.set(-Math.PI / 2, 0, .35);
-        photo.visible = order.visible = true;
-        scene.add(photo, order);
-      }
-      if (HANDS.includes(name)) {
-        set.hand = await createHand(renderer).catch(error => (console.warn('Afterlight hand missing', error), null));
-        if (set.hand) scene.add(set.hand.root);
-      }
-      if (name === 'quay' || name === 'wheelhouse') {
-        const stuff = set.tackle = new T.Group();
-        stuff.visible = false;
-        if (name === 'quay') { // the mooring line
-          const hemp = new T.MeshStandardMaterial({color:0xb59a6c, roughness:1, emissive:0x2a2014});
-          // built with a real tube, so the shader it compiles is the one it is drawn with
-          stuff.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(new T.Vector3(), new T.Vector3(0, 1, 0)), 1, .016, 7), hemp));
-          stuff.children[0].frustumCulled = false;
-        } else { // the lantern going into its socket on the engine casing
-          const lantern = createLantern({quality});
-          const box = new T.Box3().setFromObject(lantern.group), size = box.getSize(new T.Vector3());
-          lantern.group.scale.setScalar(.3 / size.y);
-          lantern.group.position.y = -box.min.y * .3 / size.y;
-          const iron = new T.MeshStandardMaterial({color:0x2b2a27, roughness:.55, metalness:.8});
-          const casing = new T.Mesh(new RoundedBoxGeometry(.42, .16, .3, 3, .025), iron);
-          casing.position.y = -.09;
-          const collar = new T.Mesh(new T.TorusGeometry(.085, .016, 10, 40).rotateX(Math.PI / 2), new T.MeshStandardMaterial({color:0xa98445, roughness:.38, metalness:.9}));
-          stuff.add(casing, collar, lantern.group);
-          stuff.userData.lantern = lantern.group;
-        }
-        scene.add(stuff);
-      }
+      await equip(set, {renderer, quality});
       await compile(set);
       return set;
     })();
@@ -526,321 +439,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (set.waiting) set.waiting.visible = carried.waiting;
   }
 
-  function dropEnding() {
-    ending?.forEach(prop => { prop.removeFromParent(); prop.userData.dispose(); });
-    ending = null;
-  }
-
-  /** The last picture of an ending: one object, one light on it, one move (endings.js). */
-  function stageEnding(set, row, cast) {
-    const prop = makeProp(row.prop.kind, row.prop.color, row.prop.count);
-    const big = prop.userData.radius > .4;
-    const {anchors} = set.data;
-    const person = set.actors[cast[0]]?.root;
-    const P = !big && (anchors.table || anchors.bench) ? set.anchor(anchors.table ? 'table' : 'bench').p
-      : set.name === 'quay' ? set.anchor('gangway').p.clone().add(tmp.set(-.9, 0, 1.4))
-        : person.position.clone().add(tmp.set(Math.sin(person.rotation.y) * .9, 0, Math.cos(person.rotation.y) * .9));
-    prop.position.copy(P);
-    set.scene.add(prop);
-    ending = [prop];
-    const f = framing(row.framing, P, prop.userData.radius);
-    if (f.door) {
-      const door = makeProp('doorway', 0x3a2c20);
-      door.position.fromArray(f.door.p);
-      door.scale.setScalar(f.door.s);
-      set.scene.add(door);
-      ending.push(door);
-    }
-    // indoors there is no port to crane out over: rise a little and stay on the object
-    if (row.framing === 'crane' && !['quay', 'deck', 'heights', 'market'].includes(set.name)) {
-      f.to = {p:[f.from.p[0], f.from.p[1] + .7, f.from.p[2]], at:f.from.at};
-    }
-    // keep the camera this side of the walls (measured from the object, not from a far view)
-    const on = vec(f.from.at);
-    for (const end of [f.from, f.to]) {
-      const from = vec(end.p), distance = on.distanceTo(from);
-      const free = clear(set, on, from);
-      if (free < distance) end.p = from.sub(on).setLength(Math.max(.5, free)).add(on).toArray();
-    }
-    // the object is the subject: anyone standing between it and the lens steps out of the picture
-    for (const who of cast) {
-      const root = set.actors[who]?.root;
-      if (!root) continue;
-      const blocks = [f.from, f.to].some(end => {
-        const x = end.p[0] - P.x, z = end.p[2] - P.z, length = x * x + z * z || 1;
-        const t = ((root.position.x - P.x) * x + (root.position.z - P.z) * z) / length;
-        return t > .1 && t < 1.3 && Math.hypot(root.position.x - P.x - x * t, root.position.z - P.z - z * t) < .42;
-      });
-      if (blocks || row.alone || !shows(set, f, who)) root.visible = false;
-    }
-    if (row.noCrowd) set.data.group.traverse(o => { if (o.name === 'crowd') o.visible = false; });
-    // where asked, the crane starts far enough along that every head is in from the first frame
-    const kept = !row.whole ? [] : cast.filter(who => set.actors[who]?.root.visible);
-    for (let i = 0; i < 4 && !kept.every(who => shows(set, {...f, to:f.from}, who)); i++)
-      f.from = {...f.from, p:f.from.p.map((n, k) => n + (f.to.p[k] - n) / (4 - i))};
-    light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
-    return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}, fill:{at:P.clone(), from:vec(f.from.p)}};
-  }
-
-  /** Does the camera a move ends on still see the person speaking? */
-  function shows(set, m, who) {
-    const actor = set.actors[who];
-    if (!actor?.root.visible || m.hide?.includes(who)) return true;
-    const head = actor.head(new T.Vector3()), from = vec(m.to.p);
-    camera.position.copy(from);
-    camera.fov = m.fov;
-    camera.lookAt(vec(m.to.at));
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    const at = head.clone().project(camera);
-    return Math.abs(at.x) < .9 && Math.abs(at.y) < .9 && at.z < 1 && clear(set, head, from) >= head.distanceTo(from) - .2;
-  }
-
-  /** A hand-set camera (moves.js) for one line. */
-  function stageMove(set, m) {
-    for (const who of m.hide ?? []) if (set.actors[who]) set.actors[who].root.visible = false;
-    for (const [who, yaw] of Object.entries(m.turn ?? {})) if (set.actors[who]) set.actors[who].root.rotation.y = yaw;
-    set.data.hold?.(m.wheel ?? null);
-    const at = vec(m.to.at);
-    const face = flat(vec(m.to.p).sub(at));
-    const side = new T.Vector3().crossVectors(UP, face).normalize();
-    if (m.lantern) set.key.intensity = set.rim.intensity = 0;
-    else if (set.name === 'memory') { // gate light behind, a low soft fill so skin and cloth read
-      set.key.position.copy(vec(m.to.p)).add(tmp.set(-.8, .5, 0));
-      set.key.target.position.copy(at);
-      set.key.intensity = 4;
-      set.rim.position.copy(at).addScaledVector(face, -1.6).add(tmp.set(.6, 1.8, 0));
-      set.rim.target.position.copy(at);
-      set.rim.intensity = 18;
-    } else light(set, at, face, side, .9);
-    return {move:m, fov:m.fov, aperture:.7};
-  }
-
-  /** Mara's own eyes on the person she was choosing about (kept.js). */
-  function stageEyes(set, on) {
-    const mara = set.actors.mara;
-    const pos = mara ? mara.head(new T.Vector3()) : vec([0, 1.55, 1.4]);
-    const who = set.actors[on];
-    let target;
-    if (who?.root.visible) target = who.head(new T.Vector3());
-    else {
-      target = set.props ? set.props.mark('lamp', new T.Vector3()) : set.anchor('table').p.clone();
-      pos.copy(target).add(tmp.set(.25, .35, .8));
-    }
-    if (mara) mara.root.visible = false;
-    light(set, target, flat(pos.clone().sub(target)), new T.Vector3(1, 0, 0), .8);
-    return {pos, target, fov:52, aperture:.6, focus:pos.distanceTo(target)};
-  }
-
-  // How far the camera can stand before something in the set is in the way.
-  function clear(set, from, to) {
-    const distance = from.distanceTo(to);
-    ray.set(from, tmp2.subVectors(to, from).normalize());
-    ray.far = distance;
-    ray.camera = camera;
-    const hit = ray.intersectObject(set.data.group, true)
-      .find(h => {
-        const mesh = /** @type {any} */ (h.object);
-        return mesh.isMesh && h.distance > .12 && !mesh.material?.transparent && mesh.visible;
-      });
-    return hit ? hit.distance - .1 : distance;
-  }
-
-  function light(set, subject, face, side, strength = 1) {
-    const {key, rim} = set;
-    key.position.copy(subject).addScaledVector(face, .9).addScaledVector(side, -1.05).addScaledVector(UP, .55);
-    key.target.position.copy(subject).addScaledVector(UP, -.15);
-    // soft key, strong rim: the edge of the head carries the shape, not the skin
-    key.intensity = 5 * strength;
-    rim.position.copy(subject).addScaledVector(face, -1).addScaledVector(side, -.55).addScaledVector(UP, .65);
-    rim.target.position.copy(subject).addScaledVector(UP, -.2);
-    rim.intensity = 13 * strength;
-  }
-
-  // One setup from the shot list, as camera position, target and lens.
-  function frame(set, want, cast) {
-    const mark = set.name === 'memory' && gate[want.key];
-    if (mark) { // nine years ago: real people, the gate light behind them
-      const [from, to, fov] = mark;
-      const pos = vec(from), target = vec(to);
-      set.key.position.copy(pos).add(tmp.set(-.8, .5, 0)); // a low soft fill so skin and cloth read
-      set.key.target.position.copy(target);
-      set.key.intensity = 4;
-      set.rim.position.copy(target).addScaledVector(flat(target.clone().sub(pos)), 1.6).add(tmp.set(.6, 1.8, 0));
-      set.rim.target.position.copy(target);
-      set.rim.intensity = 18;
-      return {pos, target, fov, aperture:.5, focus:pos.distanceTo(target)};
-    }
-    // no lantern on a table here: a close-up of whoever carries it, not their coat
-    if (want.kind === 'insert' && want.on === 'lantern' && !set.props && !set.data.anchors.lantern) {
-      want = {kind:'cu', on:cast.includes('mara') ? 'mara' : cast[0]};
-    }
-    // a hand on its own reads as a coat with no head: show the person
-    if (want.kind === 'insert' && want.on === 'hands') want = {kind:'cu', on:cast.includes('sil') ? 'sil' : cast[0]};
-    if (want.on === 'radio') for (const name of cast) if (set.actors[name]) set.actors[name].root.visible = false;
-    const who = set.actors[want.on] ?? set.actors[cast[0]];
-    const otherName = cast.find(n => n !== who.name);
-    const other = otherName ? set.actors[otherName] : null;
-    const A = who.head(new T.Vector3());
-    const B = other ? other.head(new T.Vector3())
-      : A.clone().add(tmp.set(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y)).multiplyScalar(1.6));
-    const face = flat(B.clone().sub(A));
-    // one side of the line for every angle, so eyelines never cross
-    const first = set.actors[cast[0]], second = set.actors[cast[1]];
-    const axis = first && second ? flat(second.root.position.clone().sub(first.root.position)) : face;
-    const side = new T.Vector3().crossVectors(UP, axis).normalize();
-    const pos = new T.Vector3(), target = new T.Vector3();
-    let fov, aperture = 0, subject = A, subjectFace = face, strength = 1;
-    const at = (from, ...parts) => {
-      pos.copy(from);
-      for (const [v, k] of parts) pos.addScaledVector(v, k);
-    };
-    // the other rooms turn her to the other side from one scene to the next
-    if (set.flip) side.negate();
-    if (want.kind === 'signature') {
-      const [from, to, angle] = SIGNATURE[set.name];
-      pos.copy(vec(from)); target.copy(vec(to));
-      light(set, A, flat(pos.clone().sub(A)), side, 1);
-      return {pos, target, fov:angle, aperture:.25, focus:pos.distanceTo(A), fill:{at:A.clone(), from:pos.clone()}};
-    }
-    if (want.kind === 'cu' || want.kind === 'profile') {
-      // three quarters or profile: never a face straight down the lens
-      // medium close, never tighter: head and shoulders with the port behind
-      const angle = want.kind === 'profile' ? 1.4 : 1.08;
-      at(A, [face, Math.cos(angle) * 2.35], [side, Math.sin(angle) * 2.35], [UP, .04]);
-      target.copy(A).addScaledVector(face, .45).addScaledVector(UP, -.13); // her on a third, looking into the frame
-      fov = 24; aperture = .8;
-    } else if (want.kind === 'ots') {
-      // behind the listener's shoulder, on the speaker
-      at(B, [face, 1.1], [side, 1.15], [UP, .14]);
-      target.copy(A).addScaledVector(side, .05).addScaledVector(UP, -.25);
-      subjectFace = face;
-      fov = 29; aperture = .7;
-    } else if (want.kind === 'choose') {
-      // the speaker alone, three quarters, in the middle third: the answers hang either side.
-      // She turns 25 degrees toward us, so the face is not lost over the edge of the picture.
-      const turned = face.clone().multiplyScalar(Math.cos(.44)).addScaledVector(side, Math.sin(.44));
-      who.root.rotation.y = Math.atan2(turned.x, turned.z);
-      who.root.updateMatrixWorld(true);
-      who.head(A);
-      subjectFace = turned;
-      at(A, [face, Math.cos(.75) * 1.9], [side, Math.sin(.75) * 1.9], [UP, .05]);
-      target.copy(A).addScaledVector(UP, -.14);
-      fov = 24; aperture = .9;
-    } else if (want.kind === 'tight') {
-      at(A, [face, Math.cos(.85) * 1.35], [side, Math.sin(.85) * 1.35], [UP, .02]);
-      target.copy(A).addScaledVector(face, .07).addScaledVector(UP, -.07);
-      fov = 22; aperture = .9;
-    } else if (want.kind === 'insert') {
-      const radio = want.on === 'radio';
-      const holder = set.actors[cast.includes('sil') && want.on === 'hands' ? 'sil' : cast[0]];
-      if (want.on === 'lantern' && set.props) set.props.mark('lamp', target);
-      else if (set.data.anchors[want.on]) target.copy(set.anchor(want.on).p);
-      else holder.hand(target);
-      if (want.on === 'water' || want.on === 'wheel') {
-        at(target, [side, 1.7], [face, .4], [UP, want.on === 'water' ? .75 : .25]);
-        fov = 34;
-      } else {
-        at(target, [side, .72], [face, .3], [UP, radio ? .14 : .42]);
-        fov = 28;
-      }
-      subject = target.clone();
-      aperture = 1.1; strength = .45;
-    } else if (want.kind === 'bag') {
-      set.props.mark('key', target);
-      const toward = tmp.set(Math.sin(set.props.group.rotation.y), 0, Math.cos(set.props.group.rotation.y));
-      at(target, [toward, .72], [UP, .62]);
-      target.addScaledVector(UP, -.02);
-      subject = target.clone(); subjectFace = toward.clone(); fov = 30; strength = .4;
-    } else {
-      const middle = A.clone().lerp(B, .5);
-      const wide = want.kind === 'wide';
-      at(middle, [side, wide ? 4.4 : 2.9], [face, wide ? -1.5 : 0], [UP, wide ? .45 : -.05]);
-      target.copy(middle).addScaledVector(UP, wide ? -.45 : -.22);
-      subject = middle;
-      fov = wide ? 36 : 30;
-    }
-    // if the set is in the way, try the mirror side, else come closer
-    const distance = pos.distanceTo(target);
-    let free = clear(set, target, pos);
-    if (free < distance) {
-      const mirrored = pos.clone().sub(target);
-      mirrored.addScaledVector(side, -2 * mirrored.dot(side)).add(target);
-      const other2 = clear(set, target, mirrored);
-      if (other2 >= distance) { pos.copy(mirrored); side.negate(); }
-      else pos.sub(target).setLength(Math.max(.55, free)).add(target);
-    }
-    light(set, subject, subjectFace, side, strength);
-    const look = ['cu', 'profile', 'ots', 'choose', 'tight'].includes(want.kind) ? subject.clone() : null;
-    // wider shots still get a soft light on the face that matters
-    const fill = !look && ['two', 'wide'].includes(want.kind) ? {at:subject.clone(), from:pos.clone()} : undefined;
-    return {pos, target, fov, aperture, look, fill, front:subjectFace.clone(), kind:want.kind, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
-  }
-
-  // From the quay, the Quince and her skipper to the right of the title.
-  function titleShot(set) {
-    const sil = set.actors.sil.head(new T.Vector3());
-    const goal = set.anchor('gangway').p;
-    const pos = goal.clone().add(tmp.set(-.9, 1.9, 9.5));
-    const target = sil.clone().add(tmp.set(-2.6, .1, 0));
-    light(set, sil, flat(pos.clone().sub(sil)), new T.Vector3(1, 0, 0), 1.3);
-    return {pos, target, fov:34, aperture:.25, focus:pos.distanceTo(sil)};
-  }
-
-  /** Someone whose head is outside the picture stands there as a headless body: out they go, unless they are
-   *  speaking or are the shoulder an over-the-shoulder shot looks past. Never everyone. */
-  let unseen = [];
-  function unbehead(set, cast, speaker) {
-    const views = shot.move ? [shot.move.from, shot.move.to].map(v => [vec(v.p), vec(v.at)]) : [[shot.pos, shot.target]];
-    const there = cast.map(who => [who, set.actors[who]]).filter(([, actor]) => actor?.root.visible);
-    const heads = new Map(there.map(([who, actor]) => [who, actor.head(new T.Vector3())]));
-    const framed = who => views.some(([from, at]) => {
-      camera.position.copy(from);
-      camera.lookAt(at);
-      camera.updateMatrixWorld();
-      const p = heads.get(who).clone().project(camera);
-      return Math.abs(p.x) < .98 && Math.abs(p.y) < .98 && p.z < 1;
-    });
-    const shoulder = shot.kind !== 'ots' ? null : there.filter(([who]) => who !== speaker)
-      .sort((a, b) => heads.get(a[0]).distanceTo(views[0][0]) - heads.get(b[0]).distanceTo(views[0][0]))[0]?.[0];
-    const out = there.filter(([who]) => who !== speaker && who !== shoulder && !framed(who));
-    if (out.length === there.length) return [];
-    for (const [, actor] of out) actor.root.visible = false;
-    return out.map(([, actor]) => actor);
-  }
-
-  function cut(set, next) {
-    // faces in close-up are never drawn under 85 percent
-    size(/^(cu|ots|tight|profile|choose)$/.test(next.kind) || next.fov < 32 ? Math.min(wanted, 1) : wanted);
-    shot = next;
-    shotTime = 0;
-    // on a face, or filling an ending's object so it never sits in the dark; otherwise parked unlit
-    const lit = next.look ?? next.fill?.at;
-    if (set.look) {
-      const toward = lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP;
-      // the key comes from the side the face is turned to, so the hairline falls away into shade
-      const yaw = Math.atan2(toward.x, toward.z), lights = a => Math.sin(a) * (next.front?.x ?? 0) + Math.cos(a) * (next.front?.z ?? 0);
-      set.look.aim(lit ?? UP, toward, next.kind === 'choose' ? 1.3 : next.look ? .9 : next.fill ? .6 : 0, lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
-      set.look.key.color.set(next.kind === 'choose' ? 0xffc27a : 0xf2ddc2);
-      // while choosing, the key is the lantern's: warm, low, from the left of the picture
-      if (next.kind === 'choose') set.look.key.position.copy(lit).addScaledVector(toward.normalize(), .8)
-        .add(tmp.set(-toward.z, 0, toward.x).multiplyScalar(.75)).add(tmp.set(0, -.3, 0));
-    }
-    // and the lamp behind her is only an edge of warm light
-    set.rimColor ??= set.rim.color.clone();
-    set.rim.color.copy(set.rimColor);
-    if (next.kind === 'choose') {
-      set.rim.color.set(0xffb066);
-      set.rim.position.copy(next.look).addScaledVector(flat(tmp.copy(next.pos).sub(next.look)), -1).add(tmp.set(0, .55, 0));
-      set.rim.target.position.copy(next.look);
-    }
-    if (next.look) { set.key.intensity *= .35; set.rim.intensity = next.kind === 'choose' ? 14 : set.rim.intensity * DIM; }
-    canvas.dataset.cam = [next.pos, next.target].map(v => v?.toArray().map(n => +n.toFixed(2)).join()).join(' ');
-    camera.fov = next.fov;
-    camera.updateProjectionMatrix();
-    if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture * SOFT} : null});
-  }
-
   // A slow machine draws fewer pixels: 85 then 72 percent after half a second over budget. The size
   // only changes on a cut, where it cannot be seen happening, and the grain covers the rest.
   const SIZES = [1, .85, .72];
@@ -871,6 +469,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
+  const rig = createCamera({camera, lens, canvas,
+    // faces in close-up are never drawn under 85 percent
+    fit:close => size(close ? Math.min(wanted, 1) : wanted)});
+  const acts = createActs({camera, canvas, lens, speaker:() => line.who, motion:() => api.motion});
   const viewport = new ResizeObserver(resize);
   viewport.observe(host);
 
@@ -909,7 +511,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     pace(gap);
     const dt = Math.min(.05, gap);
     time += dt;
-    shotTime += dt;
+    rig.advance(dt);
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
@@ -922,7 +524,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (other && (!walking || other.root.position.distanceTo(actor.root.position) < 3)) look = other.head(lookAt);
       }
       // turned toward us while chosen about: eyes follow the turn, not the person beside
-      if (shot?.kind === 'choose' && actor === speaking) {
+      if (rig.shot?.kind === 'choose' && actor === speaking) {
         // ...and go from one answer to the other
         const yaw = actor.root.rotation.y, aside = Math.floor(time / 1.5) % 2 ? .6 : -.6;
         look = actor.head(lookAt);
@@ -937,36 +539,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.y -= .55;
       }
       // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline
-      if (look && shot?.look && !walking) {
+      if (look && rig.shot?.look && !walking) {
         const own = actor.head(chin);
         look.y = Math.max(look.y, own.y - .27 * Math.hypot(look.x - own.x, look.z - own.z));
       }
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
       if (weighed) express(actor, face);
     }
-    const sway = api.motion ? 1 : 0;
-    const move = !walking && shot?.move;
-    if (move) {
-      const t = Math.min(1, shotTime / move.secs), k = sway ? t * t * (3 - 2 * t) : 1;
-      camera.position.fromArray(move.from.p).lerp(tmp.fromArray(move.to.p), k);
-      lookAt.fromArray(move.from.at).lerp(tmp.fromArray(move.to.at), k);
-      if (move.hand) {
-        camera.position.x += (Math.sin(time * 1.7) * .006 + Math.sin(time * 3.9) * .002) * sway;
-        camera.position.y += Math.sin(time * 2.3) * .005 * sway;
-      }
-      camera.lookAt(lookAt);
-      lens.set({dof:{focus:camera.position.distanceTo(lookAt), aperture:shot.aperture * SOFT}});
-    } else if (!walking && shot) {
-      // slow push-in and a breathing, hand-held frame; still for reduced motion
-      const k = Math.min(1, shotTime / 11);
-      let push = .085 * k * (2 - k) * sway;
-      if (squeeze && sway) push += squeeze.push / Math.max(1, shot.focus);
-      camera.position.lerpVectors(shot.pos, shot.target, push);
-      camera.position.x += (Math.sin(time * .83) * .004 + Math.sin(time * 2.1) * .0016) * sway;
-      camera.position.y += Math.sin(time * 1.55) * .0032 * sway;
-      camera.position.z += Math.sin(time * .61) * .0035 * sway;
-      camera.lookAt(tmp.copy(shot.target).addScaledVector(UP, Math.sin(time * 1.07) * .003 * sway));
-    }
+    const move = !walking && rig.follow(time, api.motion ? 1 : 0, squeeze);
+    const shot = rig.shot;
     let power = 0;
     if (shot?.lamp && !walking) { set.flame.position.copy(shot.lamp.p); power = shot.lamp.power; }
     else if (set.props) { set.props.mark('lamp', set.flame.position).y += .02; power = .55; }
@@ -983,7 +564,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
-    if (!walking) acting(current, dt);
+    if (!walking) acts.update(current, dt, time);
     // update() sets every practical from its base each frame, so this does not compound
     if (dim < 1) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
     // the wheelhouse's own warm key at full strength burned nose tips and lips orange in close-ups
@@ -995,130 +576,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
-  // --- playing: the thing being worked on (hold.js draws the verb, this moves the picture and the world)
-  let act = null;
-  const spot = new T.Vector3(), from = new T.Vector3(), aimed = new T.Vector3();
-  const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
-
-  function thing(set, target, out) {
-    if (target === 'engine') return out.copy(set.anchor('sil_helm').p).add(tmp.set(.5, .9, -.3));
-    if (target === 'lantern' && set.data.lantern) return set.data.lantern.getWorldPosition(out).add(tmp.set(0, .17, 0));
-    if (target === 'lantern' && set.props) return set.props.mark('lamp', out);
-    if (set.data.anchors[target]) return out.copy(set.anchor(target).p);
-    const who = set.actors[line.who]?.root.visible ? set.actors[line.who] : Object.values(set.actors).find(a => a.root.visible);
-    return who ? who.head(out) : out.set(0, 1.3, -1);
-  }
-
-  function acting(set, dt) {
-    if (!act) return;
-    if (act.set !== set) { act.set = set; act.fov = camera.fov; }
-    // your own hand on your own thing: nobody stands between
-    if (!act.offer && VIEWS[act.target] && act.world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
-    const {target, world, paper, kind} = act;
-    act.age += dt;
-    act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
-    const k = act.shown, come = api.motion ? smooth(act.age / .9) : 1;
-    if (!act.offer && VIEWS[target]) {
-      thing(set, target, spot);
-      from.copy(spot).add(tmp.fromArray(world === 'together' ? [0, .35, 2.7] : VIEWS[target]));
-      camera.position.lerp(from, come);
-      aimed.copy(lookAt.copy(spot)).sub(camera.position).normalize();
-      camera.getWorldDirection(tmp);
-      camera.lookAt(tmp.lerp(aimed, come).add(camera.position));
-      camera.fov = T.MathUtils.lerp(act.fov, 34, come);
-      lens.set({dof:{focus:camera.position.distanceTo(spot), aperture:.25}});
-    } else if (kind === 'look' && !paper) { // lean in and look
-      thing(set, target, spot);
-      camera.getWorldDirection(aimed);
-      tmp.copy(spot).sub(camera.position).normalize();
-      camera.lookAt(aimed.lerp(tmp, smooth(k * 2) * .8).add(camera.position));
-      camera.fov = act.fov * (1 - .28 * smooth(k * 1.6));
-    }
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    const tan = Math.tan(camera.fov * Math.PI / 360);
-    let held = false;
-    if (paper && set.papers[paper]) { // up into the light, in your hand
-      const sheet = set.papers[paper], height = sheet.geometry.parameters.height;
-      const far = height / (1.25 * tan), up = smooth(Math.max(k * 1.8, act.age / 1.2));
-      sheet.visible = true;
-      sheet.quaternion.copy(camera.quaternion);
-      sheet.rotateX(-.12);
-      sheet.rotateZ(.045);
-      sheet.position.set(.12 * far * tan, (-.05 - 1.6 * (1 - up)) * far * tan, -far).applyMatrix4(camera.matrixWorld);
-      sheet.material.emissiveIntensity = .22;
-      spot.set(sheet.geometry.parameters.width * .34, -height * .36, .01).applyQuaternion(sheet.quaternion).add(sheet.position);
-      held = true;
-    } else if (world === 'line' && set.tackle) {
-      const sil = set.actors.sil;
-      const a = sil ? sil.hand(new T.Vector3()) : set.anchor('gangway').p.clone().setY(1);
-      const far = .62, b = new T.Vector3(.2 * far * tan, -.34 * far * tan, -far).applyMatrix4(camera.matrixWorld);
-      const end = a.clone().lerp(b, come); // thrown to you; holding takes up the slack
-      const mid = a.clone().lerp(end, .5);
-      mid.y -= .04 + .16 * (1 - k);
-      const rope = set.tackle.children[0];
-      rope.geometry.dispose();
-      rope.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, end), 20, .017, 7);
-      set.tackle.visible = true;
-      spot.copy(end);
-    } else if (!paper) thing(set, target, spot);
-    if (world === 'plug' && set.tackle) {
-      thing(set, 'engine', set.tackle.position);
-      const lamp = set.tackle.userData.lantern;
-      lamp.position.x = lamp.position.z = 0;
-      lamp.position.y = .22 * (1 - smooth(k * 1.4));
-      lamp.rotation.y = k * Math.PI * 1.5;
-      set.tackle.visible = true;
-      spot.copy(set.tackle.position).add(tmp.set(.05, .24 - .14 * k, .06));
-      set.flame.position.copy(set.tackle.position).y += .16;
-      set.flame.intensity = .5 + 2.2 * k * k;
-      set.flame.visible = true;
-    }
-    if (world === 'shutter') set.data.shine(.07 + 1.3 * k);
-    if (world === 'peel') set.data.peel?.(k);
-    if (world === 'bell') set.data.pull?.(k);
-    if (world === 'release') set.data.hold?.(k < 1 ? -.2 * k + Math.sin(time * 31) * .03 * k : null);
-    if (world === 'together') { // the two of them take a side each
-      set.data.hold?.(-.5 - 2.4 * k);
-      const hub = set.anchor('wheel').p;
-      for (const [who, side] of /** @type {[string, number][]} */ ([['oda', 1], ['ines', -1]])) {
-        const actor = set.actors[who];
-        if (!actor) continue;
-        actor.root.visible = true;
-        actor.root.position.set(hub.x + side * .72, set.floor, hub.z + .34);
-        actor.root.rotation.y = Math.atan2(-side * .72, -.34);
-        for (const [limb, up] of /** @type {[string, number][]} */ ([['left', .2], ['right', -.2]]))
-          actor.person?.reach(limb, new T.Vector3(hub.x + side * .5, hub.y + side * (up + .16 * k), hub.z + .08), come);
-      }
-    }
-    act.at.copy(spot);
-    // the hand stands a fixed size in the picture, on the line from the eye to the thing
-    if (set.hand) {
-      set.hand.root.visible = !act.offer && world !== 'together' && !(act.done && act.age > act.done + .5);
-      if (set.hand.root.visible) {
-        const distance = camera.position.distanceTo(spot);
-        const near = held || world === 'line' || world === 'plug' ? distance : Math.min(distance, .3 / (.62 * tan));
-        tmp2.copy(spot).sub(camera.position).setLength(near).add(camera.position);
-        // coming in from below, and drawn after it arrives
-        tmp2.addScaledVector(tmp.setFromMatrixColumn(camera.matrixWorld, 1), -(1 - smooth(act.age / .5)) * near * tan);
-        const twist = kind === 'turn' ? k * 2.6 : 0;
-        set.hand.pose(camera, tmp2, held ? .5 : smooth(k * 2), twist);
-      }
-    }
-  }
-
-  function clearAct() {
-    if (!act) return;
-    const {set, fov} = act;
-    if (act.world === 'together') for (const actor of Object.values(set.actors)) for (const limb of ['left', 'right']) actor.person?.reach(limb, null);
-    for (const sheet of Object.values(set.papers ?? {})) sheet.visible = false;
-    if (set.hand) set.hand.root.visible = false;
-    if (set.tackle) set.tackle.visible = false;
-    camera.fov = fov;
-    camera.updateProjectionMatrix();
-    act = null;
-  }
-
   function onScreen(point) {
     const p = point.clone().project(camera);
     if (p.z > 1) return null;
@@ -1166,7 +623,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (set === 'kitchen') cast = []; // seen through her eyes
       if (node.id === 'ferry-lift') cast = cast.filter(who => who !== 'teo'); // a voice from his tunnel
       const kept = inFrame(spec.title ? null : spec.state);
-      const who = speaker.toLowerCase();
+      const who = castId(speaker);
       const key = speaker + '|' + text;
       if (key !== line.key) line = {key, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
       line.mood = mood;
@@ -1177,7 +634,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       lastSpec = same;
       face = null;
       squeeze = flare = null;
-      clearAct();
+      acts.clear();
       const request = ++token;
       // the person who was speaking a moment ago must not linger into the next set
       // main.js holds the line's voice until this settles
@@ -1196,10 +653,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (walking) return;
         cast = cast.filter(who => loaded.actors[who]);
         place(loaded, cast, art);
-        dropEnding();
+        rig.dropEnding();
         carried = kept;
         const water = spec.title ? 0 : row ? row.water : tide(node.time);
         carry(loaded, water);
+        direct(loaded.actors, node, spec.line, {choosing:spec.choosing});
         loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
         loaded.data.water?.(water);
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
@@ -1225,46 +683,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.scene.updateMatrixWorld(true);
         enter(loaded);
         resize();
-        // moves.js is set-local: not for a borrowed set, an insert or a choice
-        const doorstep = !spec.choosing && !spec.insert && HAND[loaded.name + ':' + node.id]?.[spec.line];
-        const move = !spec.insert && !spec.choosing && loaded.name === set && !last && !(TIGHT && STRONG.includes(node.id + ':' + spec.line)) && moveFor(node.id, spec.line);
-        if (spec.title) cut(loaded, titleShot(loaded));
-        else if (spec.pov) {
-          face = {...spec.face};
-          cut(loaded, stageEyes(loaded, spec.face.on));
-          for (const who of spec.hide ?? []) if (loaded.actors[who]) loaded.actors[who].root.visible = false;
-        } else if (last) {
-          this.shotKey = 'ending';
-          cut(loaded, stageEnding(loaded, row, cast));
-        } else if (doorstep) {
-          this.shotKey = 'doorstep';
-          cut(loaded, stageMove(loaded, doorstep));
-        } else if (move && shows(loaded, move, speaker.toLowerCase())) {
-          this.shotKey = 'move';
-          cut(loaded, stageMove(loaded, move));
-        } else {
-          let want;
-          const item = ['pencil', 'key', 'lamp', 'letters'].includes(spec.insert) && loaded.props;
-          if (spec.insert === 'bag' && loaded.props) want = {kind:'bag', on:'mara', key:'bag'};
-          else if (spec.insert) want = {kind:'insert', on:item ? 'lantern' : spec.insert, key:'insert:' + spec.insert};
-          else if (/^ferry-(account|forgery|promise)$/.test(node.id) && !spec.line) want = {kind:'cu', on:'mara', key:'cu:mara'}; // the wide is behind a cupboard or a post
-          else want = shotFor({set:loaded.name, art, speaker, cast, line:spec.line, prev:this.shotKey, choosing:spec.choosing});
-          loaded.flip = ['office', 'ward', 'heights', 'tower', 'vault'].includes(loaded.name) && [...node.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 === 1;
-          if (SIGNATURE[loaded.name] && ['wide', 'two', 'profile'].includes(want.kind) && !spec.choosing) want = {...want, kind:'signature'};
-          this.shotKey = want.key;
-          if (spec.choosing && ['ots', 'cu', 'profile'].includes(want.kind)) want = {...want, kind:'choose'};
-          else if (TIGHT && ['ots', 'cu', 'profile'].includes(want.kind) && STRONG.includes(node.id + ':' + spec.line)) want = {...want, kind:'tight'};
-          cut(loaded, frame(loaded, want, cast));
-          if (item) {
-            loaded.props.mark(spec.insert, shot.target);
-            shot.pos.copy(shot.target).add(spec.choosing ? tmp.set(.18, .46, .78) : tmp.set(.12, .34, .42));
-            // leave the left of frame for the words
-            shot.target.x -= .11;
-            shot.focus = shot.pos.distanceTo(shot.target);
-            cut(loaded, shot);
-          }
-        }
-        unseen = spec.title || spec.pov || last ? [] : unbehead(loaded, cast, speaker.toLowerCase());
+        if (spec.pov && !spec.title) face = {...spec.face};
+        rig.take(api, loaded, spec, {cast, name:set, last, row, speaker:castId(speaker)});
+        unseen = spec.title || spec.pov || last ? [] : rig.unbehead(loaded, cast, castId(speaker));
         shown = cast;
         // not for the title or a look through her eyes: those are not a new scene
         if (!spec.title && !spec.pov && node.id !== swept) { swept = node.id; sweep(loaded, cast); }
@@ -1288,25 +709,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
       face = lantern ? null : {...want, on};
       // profile until the faces hold up straight on
       // while choosing, the choices stand beside heads: the face answers, the camera does not move
-      if (!want.stay) cut(current, frame(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown));
+      if (!want.stay) rig.consider(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown);
     },
     shotKey:'',
     place:'',
     /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
     act(want) {
       if (dead || !current || walking) return null;
-      clearAct();
-      const mine = act = {...want, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3()};
-      thing(current, want.target, mine.at);
-      return {
-        at() {
-          const point = mine.at.clone().project(camera);
-          const x = T.MathUtils.clamp((point.x + 1) / 2, .12, .88), y = T.MathUtils.clamp((1 - point.y) / 2 - .05, .16, .64);
-          return {x:canvas.offsetLeft + x * canvas.clientWidth, y:canvas.offsetTop + y * canvas.clientHeight};
-        },
-        progress(p, done) { mine.p = p; if (done && !mine.done) mine.done = mine.age || .001; },
-        end() { if (act === mine) clearAct(); },
-      };
+      return acts.start(current, want);
     },
     /** A timed choice closing in (beats.js pressure), or a hold. null lets go. */
     pressure(value) { squeeze = value; },
@@ -1369,8 +779,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (dead) return null;
       const request = ++token;
       lastSpec = '';
-      dropEnding();
-      shot = squeeze = flare = null;
+      rig.dropEnding();
+      rig.reset();
+      squeeze = flare = null;
       carried = inFrame();
       const held = new Set();
       const signal = new AbortController();
@@ -1383,7 +794,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       function speak(entry) {
         const [who, words] = entry.lines[entry.index];
         ui.say(who, words);
-        line = {key:who + '|' + words, who:who.toLowerCase(), mood:'rain', at:time, length:who ? words.split(/\s+/).length * .33 : 0};
+        line = {key:who + '|' + words, who:castId(who), mood:'rain', at:time, length:who ? words.split(/\s+/).length * .33 : 0};
         entry.until = time + 2.6 + words.length * .055;
       }
       function use() {
@@ -1427,7 +838,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         camTarget.set(position.x - fz * .42 + fx * .5, position.y + 1.42, position.z + fx * .42 + fz * .5);
         tmp.set(position.x - fz * .72 - fx * 2.25, position.y + 1.78, position.z + fx * .72 - fz * 2.25);
-        const distance = camTarget.distanceTo(tmp), free = clear(set, camTarget, tmp);
+        const distance = camTarget.distanceTo(tmp), free = rig.clear(set, camTarget, tmp);
         if (free < distance) tmp.sub(camTarget).setLength(Math.max(.6, free)).add(camTarget);
         camAt.x = damp(camAt.x, tmp.x, 7, dt);
         camAt.y = damp(camAt.y, tmp.y, 7, dt);
@@ -1480,6 +891,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara'], '');
+        // on foot nobody keeps the last scene's business
+        for (const actor of Object.values(set.actors)) { actor.staged?.clear(); actor.staged = null; }
         const start = set.anchor('start'), goal = set.anchor('door');
         set.data.lantern.userData.rest ??= set.data.lantern.position.clone();
         set.data.door(0);

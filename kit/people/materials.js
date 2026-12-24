@@ -57,11 +57,16 @@ function detailTexture() {
 }
 
 // ---------------------------------------------------------------- per-vertex data read once from the mesh
+// gltfpack stores positions in its own integer units; the bind pose turns them back into metres.
+export function toMetres(mesh) {
+  const { bones, boneInverses } = mesh.skeleton
+  return new THREE.Matrix4().multiplyMatrices(bones[0].matrixWorld, boneInverses[0]).multiply(mesh.bindMatrix)
+}
 // signed curvature per vertex (+ = crease), welded across UV seams, smoothed twice
 function cavity(points, index) {
   const n = points.length, ids = new Map(), weld = new Int32Array(n)
   for (let i = 0; i < n; i++) {
-    const p = points[i], key = `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`
+    const p = points[i], key = `${p.x.toFixed(5)},${p.y.toFixed(5)},${p.z.toFixed(5)}`
     if (!ids.has(key)) ids.set(key, i)
     weld[i] = ids.get(key)
   }
@@ -100,8 +105,9 @@ function headAttributes(mesh) {
   const { position, skinIndex, skinWeight } = g.attributes
   const bones = mesh.skeleton.bones
   const eyes = bones.map((b, i) => /Bip01_?\s?[LR]Eye$/.test(b.name) ? i : -1).filter(i => i >= 0)
-  const centre = new Map(eyes.map(i => [i, new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert())]))
-  const points = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix))
+  const centre = new Map(eyes.map(i => [i, new THREE.Vector3().setFromMatrixPosition(bones[i].matrixWorld)]))
+  const metres = toMetres(mesh)
+  const points = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(metres))
   const curve = cavity(points, g.index.array)
   const data = new Float32Array(position.count * 3)
   for (let i = 0; i < position.count; i++) {
@@ -117,7 +123,63 @@ function headAttributes(mesh) {
     data[i * 3 + 2] = curve(i)
   }
   g.setAttribute('aKit', new THREE.BufferAttribute(data, 3))
+  // where on the face, in eye distances from between the eyes (x to the side, y up, z forward): for expression creases
+  const [a, b] = [...centre.values()]
+  const mid = a.clone().add(b).multiplyScalar(.5), iod = a.distanceTo(b)
+  const face = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++) face.set([(points[i].x - mid.x) / iod, (points[i].y - mid.y) / iod, (points[i].z - mid.z) / iod], i * 3)
+  g.setAttribute('aFace', new THREE.BufferAttribute(face, 3))
 }
+
+// Expression creases. These heads have no wrinkle maps and too few polygons to fold, so a raised brow or a knit
+// one leaves the skin smooth and the feeling unreadable. The creases are drawn from the morph weights themselves.
+const CREASE = ['BrowInnerUp', 'BrowOuterUpLeft', 'BrowDownLeft', 'BrowDownRight', 'NoseSneerLeft', 'MouthSmileLeft', 'CheekSquintLeft', 'EyeSquintLeft', 'MouthFrownLeft', 'MouthShrugLower']
+const creaseIndices = mesh => CREASE.map(n => {
+  const key = Object.keys(mesh.morphTargetDictionary ?? {}).find(k => k.endsWith('_' + n))
+  return key ? mesh.morphTargetDictionary[key] : 0
+})
+const CREASE_VERTEX = /* glsl */`
+#ifdef USE_MORPHTARGETS
+  #define W(i) morphTargetInfluences[ kitCrease[ i ] ]
+  // x: forehead furrows, y: the two lines between the brows, z: nose-to-mouth folds, w: eye corners
+  vWr = vec4( clamp( W(0) / 1.1 + W(1) / 2.0, 0.0, 1.0 ),
+              clamp( ( W(2) + W(3) ) / 2.4 + W(0) * 0.25, 0.0, 1.0 ),
+              clamp( W(4) / 1.4 + W(5) / 2.2 + W(8) / 3.0, 0.0, 1.0 ),
+              clamp( W(6) / 1.0 + W(7) / 1.1, 0.0, 1.0 ) );
+  vWr2 = vec2( clamp( W(9) / 0.3, 0.0, 1.0 ), clamp( W(1) / 1.2, 0.0, 1.0 ) );
+#endif
+`
+const CREASE_FRAGMENT = /* glsl */`
+uniform float kitAge;
+float kitLine( float d, float w ) { w *= 1.35; return exp( - d * d / ( w * w ) ); }
+float kitCreaseHeight( vec3 p, out float shade ) {
+  float ax = abs( p.x ), front = smoothstep( -0.2, 0.15, p.z );
+  float wob = sin( p.x * 7.0 + 1.3 ) * 0.022 + sin( p.x * 17.0 ) * 0.009;
+  float h = 0.0;
+  // forehead: three broken lines, strongest in the middle when the inner brow lifts, bowing with it
+  float fy = p.y - wob - 0.16 * exp( - ax * ax / 0.12 ) * vWr.x;
+  float brow = smoothstep( 0.4, 0.55, p.y ) * ( 1.0 - smoothstep( 1.15, 1.45, p.y ) ) * ( 1.0 - smoothstep( 0.55, 1.0, ax ) );
+  h -= vWr.x * brow * ( kitLine( fy - 0.6, 0.028 ) + 0.8 * kitLine( fy - 0.82, 0.026 ) + 0.55 * kitLine( fy - 1.03, 0.026 ) );
+  // between the brows
+  float between = smoothstep( 0.02, 0.18, p.y ) * ( 1.0 - smoothstep( 0.42, 0.62, p.y ) );
+  h -= vWr.y * between * ( kitLine( p.x - 0.105 - 0.05 * p.y, 0.028 ) + 0.8 * kitLine( p.x + 0.12 + 0.04 * p.y, 0.026 ) ) * 1.3;
+  // the fold from the side of the nose past the corner of the mouth
+  float t = clamp( ( -0.62 - p.y ) / 0.75, 0.0, 1.0 );
+  float fold = 0.3 + 0.3 * t + 0.05 * sin( t * 3.14 );
+  float along = smoothstep( 0.0, 0.2, t ) * ( 1.0 - smoothstep( 0.75, 1.0, t ) );
+  h -= vWr.z * along * kitLine( ax - fold, 0.05 ) * 1.2;
+  // crow's feet
+  float side = smoothstep( 0.72, 0.84, ax ) * ( 1.0 - smoothstep( 1.0, 1.15, ax ) );
+  float v = p.y + 0.02;
+  h -= vWr.w * side * ( kitLine( v - ( ax - 0.75 ) * 0.5, 0.022 ) + kitLine( v, 0.02 ) + kitLine( v + ( ax - 0.75 ) * 0.55, 0.022 ) ) * 0.6;
+  // chin pushed up: dimpled
+  h -= vWr2.x * exp( - ( p.x * p.x / 0.06 + ( p.y + 1.62 ) * ( p.y + 1.62 ) / 0.02 ) ) * ( 0.5 + 0.5 * sin( p.x * 40.0 ) * sin( p.y * 37.0 ) );
+  h *= front;
+  h *= kitAge;
+  shade = clamp( 1.0 + h * 0.13, 0.78, 1.0 );
+  return h * 0.00046;
+}
+`
 
 // ---------------------------------------------------------------- shader
 const DECLARE = /* glsl */`
@@ -153,10 +215,10 @@ function lashAttribute(mesh) {
   const g = mesh.geometry
   if (g.attributes.aLash) return
   const eyes = mesh.skeleton.bones.map((b, i) => /[LR]Eye$/.test(b.name) ? i : -1).filter(i => i >= 0)
-  const centres = eyes.map(i => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert()))
+  const centres = eyes.map(i => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.bones[i].matrixWorld)), metres = toMetres(mesh)
   const p = new THREE.Vector3(), data = new Float32Array(g.attributes.position.count)
   for (let i = 0; i < data.length; i++) {
-    p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.bindMatrix)
+    p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(metres)
     data[i] = centres.some(c => p.distanceTo(c) < .027) ? 1 : 0
   }
   g.setAttribute('aLash', new THREE.BufferAttribute(data, 1))
@@ -167,8 +229,8 @@ function patch(material, uniforms, head, body, cards) {
     Object.assign(shader.uniforms, uniforms)
     if (head) {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 aKit;\nvarying vec3 vKit;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKit = aKit;')
+        .replace('#include <common>', '#include <common>\nattribute vec3 aKit;\nvarying vec3 vKit;\nattribute vec3 aFace;\nvarying vec3 vFace;\nvarying vec4 vWr;\nvarying vec2 vWr2;\nuniform int kitCrease[ 10 ];')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKit = aKit;\nvFace = aFace;\nvWr = vec4( 0.0 );\nvWr2 = vec2( 0.0 );\n' + CREASE_VERTEX)
     }
     if (cards) {
       shader.vertexShader = shader.vertexShader
@@ -176,7 +238,7 @@ function patch(material, uniforms, head, body, cards) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLash = aLash;')
     }
     let f = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + DECLARE + 'float kitShift = 0.5;\n' + (head ? 'varying vec3 vKit;\n' : '') + (cards ? 'varying float vLash;\n' : ''))
+      .replace('#include <common>', '#include <common>\n' + DECLARE + 'float kitShift = 0.5;\n' + (head ? 'varying vec3 vKit;\nvarying vec3 vFace;\nvarying vec4 vWr;\nvarying vec2 vWr2;\n' + CREASE_FRAGMENT : '') + (cards ? 'varying float vLash;\n' : ''))
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment
         .replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', DIRECT)
         .replace('reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;',
@@ -195,9 +257,9 @@ function patch(material, uniforms, head, body, cards) {
         if ( kitEye > 0.5 ) {
           // the white is never white, and the upper lid shades the top of the eyeball
           float white = smoothstep( 0.12, 0.4, kitLum );
-          diffuseColor.rgb *= mix( 0.4, 0.5, white );
+          diffuseColor.rgb *= mix( 0.85, 0.66, white );
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.04, 0.94, 0.9 ), white );
-          kitAO = 1.0 - 0.6 * smoothstep( -0.25, 0.75, vKit.y ) - 0.18 * smoothstep( -0.5, -1.0, vKit.y );
+          kitAO = 1.0 - 0.4 * smoothstep( -0.1, 0.9, vKit.y ) - 0.1 * smoothstep( -0.5, -1.0, vKit.y );
         }
         diffuseColor.rgb *= 1.0 - 0.22 * kitWet * kitSkin;
       `)
@@ -213,6 +275,13 @@ function patch(material, uniforms, head, body, cards) {
         if ( kitEye < 0.5 ) {
           vec2 pores = ( texture2D( kitDetail, vMapUv * 30.0 ).rg - 0.5 ) * 0.5 + ( texture2D( kitDetail, vMapUv * 11.0 + 0.37 ).rg - 0.5 ) * 0.28;
           normal = normalize( normal + tbn * vec3( pores * kitSkin, 0.0 ) );
+          float kitShade;
+          float kitH = kitCreaseHeight( vFace, kitShade ) * kitSkin;
+          vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition );
+          vec3 r1 = cross( sy, normal ), r2 = cross( normal, sx );
+          float det = dot( sx, r1 );
+          normal = normalize( abs( det ) * normal - sign( det ) * ( dFdx( kitH ) * r1 + dFdy( kitH ) * r2 ) );
+          kitAO *= kitShade;
         }
         #endif
       `)
@@ -278,10 +347,10 @@ function patch(material, uniforms, head, body, cards) {
 }
 
 /** Replace a loaded person's glTF materials. `wet` is the shared { value } uniform for rain. */
-export function dress(model, wet = { value: 0 }) {
+export function dress(model, wet = { value: 0 }, age = 40) {
   const made = new Map()
   model.traverse(mesh => {
-    if (!mesh.isMesh) return
+    if (!mesh.isMesh || mesh.userData.eyeKit) return
     const src = mesh.material, name = src.name
     mesh.castShadow = mesh.receiveShadow = true
     mesh.frustumCulled = false // the bind-pose sphere does not follow the skeleton
@@ -306,7 +375,7 @@ export function dress(model, wet = { value: 0 }) {
         m.roughness = name === 'hood' ? .7 : .95
         m.side = THREE.DoubleSide
       }
-      if (head || body || hair) patch(m, { kitDetail: { value: detailTexture() }, kitWet: wet }, head, body, name === 'hair')
+      if (head || body || hair) patch(m, { kitDetail: { value: detailTexture() }, kitWet: wet, kitCrease: { value: head ? creaseIndices(mesh) : [] }, kitAge: { value: clamp((age - 12) / 50, .45, 1) } }, head, body, name === 'hair')
       made.set(name, m)
     }
     mesh.material = m

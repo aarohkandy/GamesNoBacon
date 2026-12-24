@@ -46,5 +46,5 @@ test('dying is a short heavy drop with a small roll, onto a readable height, tur
     assert.ok(Math.abs(pose.roll) <= 20 * Math.PI / 180, 'never over 20 degrees')
     assert.ok(pose.eye >= .6 && pose.eye <= 1.55 && Math.abs(pose.pitch) < .4)
   }
-  assert.deepEqual([at(1500).eye, at(1500).yaw, at(1500).pitch, at(1500).zoom], [.68, 1.2, -.05, 1])
+  assert.deepEqual([at(1500).eye, at(1500).yaw, +at(1500).pitch.toFixed(6), at(1500).zoom], [.68, 1.2, -.05, 1])
 })

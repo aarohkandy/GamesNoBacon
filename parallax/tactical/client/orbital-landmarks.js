@@ -1,3 +1,5 @@
+import { lampState } from './blackout-light.js'
+
 const tau=Math.PI*2
 const titanium=0xa4b2ba, midnight=0x0d1924, iron=0x465865, graphite=0x243746
 const blue=0x38d8ff, orange=0xff7a17, ochre=0xb9561e, cyan=0x83faff
@@ -76,7 +78,15 @@ function pressureFan(dock,scene) {
     }
   })
   rotor.position.set(x,y,z)
-  return t=>{rotor.rotation.z=-.635*t}
+  // At the turbine's own place she stands still until her lamp is lit, then takes three seconds to come up.
+  let lost=0,was=0,speed=1
+  return t=>{
+    const dt=Math.max(0,t-was)
+    was=t
+    speed=lampState.place==='turbine'&&!lampState.woken?0:Math.min(1,speed+Math.min(dt,.1)/3)
+    lost+=(1-speed)*dt
+    rotor.rotation.z=-.635*(t-lost)
+  }
 }
 
 function receiver(dock,scene) {

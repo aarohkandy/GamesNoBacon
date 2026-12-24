@@ -57,24 +57,27 @@ export function driftingSteam(sources, each) {
   const geometry = new T.InstancedBufferGeometry()
   geometry.setIndex(quad.index)
   geometry.setAttribute('position', quad.getAttribute('position'))
-  const home = new Float32Array(count*4), shape = new Float32Array(count*4), phase = new Float32Array(count*2)
+  const home = new Float32Array(count*4), shape = new Float32Array(count*4), phase = new Float32Array(count*2), when = new Float32Array(count)
   sources.forEach((source, s) => {
     for (let i = 0; i < each; i++) {
       const k = s*each + i, turn = (i*2.39996) % 6.283, out = Math.sqrt((i + .5)/each)
       home.set([...source.at, source.warm], k*4)
       shape.set([source.rise, source.spread, source.size, source.alpha], k*4)
       phase.set([i/each, turn + out*9], k*2)
+      when[k] = source.only ?? -1
     }
   })
   geometry.setAttribute('home', new T.InstancedBufferAttribute(home, 4))
   geometry.setAttribute('shape', new T.InstancedBufferAttribute(shape, 4))
   geometry.setAttribute('phase', new T.InstancedBufferAttribute(phase, 2))
+  geometry.setAttribute('only', new T.InstancedBufferAttribute(when, 1))
   geometry.instanceCount = count
-  const clock = { value: 0 }
+  // Sources with `only` belong to one place and burn while show(place) names it.
+  const clock = { value: 0 }, shown = { value: -2 }
   const material = new T.ShaderMaterial({
-    uniforms: { clock }, transparent: true, depthWrite: false,
+    uniforms: { clock, shown }, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
-      attribute vec4 home, shape; attribute vec2 phase; uniform float clock;
+      attribute vec4 home, shape; attribute vec2 phase; attribute float only; uniform float clock, shown;
       varying vec2 puff; varying float fade, warm, seed;
       void main() {
         float age = fract(phase.x + clock*(shape.x > 1. ? .14 : .035));
@@ -86,7 +89,7 @@ export function driftingSteam(sources, each) {
         mv.xy += position.xy*vec2(size*(shape.x > 1. ? 1. : 1.6), size*(shape.x > 1. ? 1. : .45));
         puff = position.xy*2.; warm = home.w; seed = a;
         fade = shape.w*sin(3.14159*age)*smoothstep(.6, 2.5, -mv.z);
-        gl_Position = projectionMatrix*mv;
+        gl_Position = only < 0. || only == shown ? projectionMatrix*mv : vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: /* glsl */`
       varying vec2 puff; varying float fade, warm, seed;
@@ -100,5 +103,5 @@ export function driftingSteam(sources, each) {
   mesh.name = 'Rain District / steam'
   mesh.frustumCulled = false
   mesh.userData.skipDeckReflection = true
-  return { mesh, time(t) { clock.value = t % 600 } }
+  return { mesh, time(t) { clock.value = t % 600 }, show(place) { shown.value = place } }
 }

@@ -3,6 +3,9 @@ import * as THREE from 'three'
 import { mapId } from '../shared/arena.js'
 import { powerSites } from '../shared/power.js'
 import { textured } from './blackout-textures.js'
+import { lampState } from './blackout-light.js'
+import { MOODS } from './blackout-moods.js'
+import { buildDeckPlaces } from './blackout-places.js'
 import { NOISE } from './meridian-stone.js'
 
 // The only reflections left in a blacked out city: a cool overcast dome, a
@@ -91,7 +94,7 @@ function drips(scene, eachFrame) {
   scene.add(lines)
 }
 
-function sodiumLamps(scene) {
+function sodiumLamps(scene, moon, hemi) {
   const colours = [new THREE.Color(0xffc084), new THREE.Color(0xffd3a0)]
   const glass = [new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 2, .9) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.3, 1.5) })]
   const iron = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: .45, metalness: .7 })
@@ -124,15 +127,45 @@ function sodiumLamps(scene) {
     return light
   })
   const ahead = new THREE.Vector3()
+  // The air of the campaign place that is up (blackout-moods.js): sky, fog, fill and the key lamp.
+  const calm = { sky: /** @type {any} */ (scene.background).getHex(), fog: scene.fog.color.getHex(), density: /** @type {any} */ (scene.fog).density, hemi: hemi.intensity, moon: moon.intensity }
+  let mood = null, seen = -1, built = null
+  function air(deck) {
+    seen = lampState.version
+    built = deck
+    const next = MOODS[lampState.place]?.map === 'cape' ? MOODS[lampState.place] : null
+    deck?.show(next ? lampState.place : null, lampState.woken)
+    if (!next && !mood) return
+    mood = next
+    const lit = lampState.woken
+    const sky = mood ? lit ? mood.litSky : mood.sky : calm.sky
+    ;/** @type {any} */ (scene.background).set(sky)
+    scene.fog.color.set(mood ? sky : calm.fog)
+    ;/** @type {any} */ (scene.fog).density = mood?.density ?? calm.density
+    hemi.intensity = mood ? lit ? mood.litHemi : mood.hemi : calm.hemi
+    moon.intensity = mood ? lit ? mood.litMoon : mood.moon : calm.moon
+  }
   function follow(camera) {
+    const deck = scene.userData.deck
+    if (lampState.version !== seen || deck !== built) air(deck)
+    deck?.time(performance.now() / 1000)
     camera.getWorldDirection(ahead)
     const x = camera.position.x + ahead.x * 7, z = camera.position.z + ahead.z * 7
     const order = emergency.map(e => ({ e, d: Math.hypot(e[0] - x, e[2] - z) })).sort((a, b) => a.d - b.d)
+    // A place's key lamp takes one of the same few lights, so their number never changes.
+    const key = mood?.key, taken = key ? 1 : 0
+    const scale = (lampState.woken ? mood?.litDim : mood?.dim) ?? 1
     lights.forEach((light, i) => {
-      const { e: [px, py, pz, warm], d } = order[i]
+      if (i < taken) {
+        light.position.set(key.at[0], key.at[1] - .3, key.at[2])
+        light.color.set(lampState.woken ? key.woken : key.colour)
+        light.intensity = key.power
+        return
+      }
+      const { e: [px, py, pz, warm], d } = order[i - taken]
       light.position.set(px, py - .3, pz)
       light.color.copy(colours[warm])
-      light.intensity = POWER * THREE.MathUtils.clamp((order[LIT].d - d) / 3, 0, 1)
+      light.intensity = POWER * scale * THREE.MathUtils.clamp((order[LIT - taken].d - d) / 3, 0, 1)
     })
   }
   follow({ position: new THREE.Vector3(0, 1.55, 29), getWorldDirection: v => v.set(0, 0, -1) })
@@ -262,6 +295,7 @@ export function blackoutShip(scene) {
       }
     })
   }
+  scene.userData.deck = buildDeckPlaces(scene)
   scene.userData.blackout = true
 }
 
@@ -287,6 +321,6 @@ export function setNight(scene, renderer, city) {
     const rim = new THREE.DirectionalLight(0x6f8fc4, .38)
     rim.position.set(36, 17, 38)
     scene.add(rim)
-  } else sodiumLamps(scene)
+  } else sodiumLamps(scene, key, hemi)
   return { key }
 }

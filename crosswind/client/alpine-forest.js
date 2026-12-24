@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { spruceTrees } from '../shared/ridge.js'
 import { ground } from './alpine-terrain.js'
+import { villageTrees } from './ridge-village.js'
 
 // Draw a little atlas of evergreen boughs once at startup. Foliage is
 // alpha-tested so branches from crossing layers interleave in depth and
@@ -129,9 +130,13 @@ export function forest(scene, quality, random, contact) {
   for (let i = 0; i < (low ? 330 : 757); i++) {
     const a = random() * Math.PI * 2, r = 61 + random() * 70
     const x = Math.sin(a) * r, z = Math.cos(a) * r
-    if ((x < -71 && x > -106 && Math.abs(z) < 47) || Math.abs(Math.sin(a * 7) + .38) < .15) continue
+    // The village slope keeps its own trees: see below.
+    if ((x < -94 && Math.abs(z) < 100) || Math.abs(Math.sin(a * 7) + .38) < .15) continue
     const h = 5.5 + random() * 10
     far.plant(x, ground(x, z) - 1.65, z, h, h * .251, 2)
+  }
+  for (const [x, z, h] of villageTrees(random).slice(0, low ? 90 : 190)) {
+    far.plant(x, ground(x, z) - .8, z, h, h * .26, 2)
   }
   far.finish()
 }

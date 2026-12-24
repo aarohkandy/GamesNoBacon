@@ -73,16 +73,15 @@ export function dressStation(frame, loc, low, lights = []) {
   duckboard(13.15,-10.5,2.9,1.15,-Math.PI/2)
   duckboard(-22.15,22.32,2.6,1.15)
 
-  // A swan-neck wall lamp with an enamel shade, and the pool under it.
+  // A swan-neck wall lamp with an enamel shade.
   function fixture(f,u,y) {
     f.solid(u,y+.16,.04,.13,.19,.05,iron,'metal')
     f.solid(u,y+.2,.24,.035,.035,.42,iron,'metal')
     f.solid(u,y+.13,.44,.035,.13,.035,iron,'metal')
     for (let k=0;k<3;k++) f.solid(u,y+.05-k*.04,.44,.14+k*.11,.042,.14+k*.11,0x2c4a3e,'metal')
     f.solid(u,y-.07,.44,.11,.09,.11,warm,'glow')
-    f.face(u,y-.5,.135,1.7,1.25,white,'lightPool',loc.lamp)
-    const [x,,z]=f.p(u,0,.75)
-    lights.push({x,z,radius:1.7,ceiling:false})
+    const [x,,z]=f.p(u,0,.44), [ox,,oz]=f.p(u,0,1.44)
+    lights.push({kind:'lantern',x,y:y-.07,z,nx:ox-x,nz:oz-z,power:7,range:7,color:[1,.66,.34]})
   }
   // Red fire buckets on their board, as on every station of the line.
   function buckets(f,u,y) {

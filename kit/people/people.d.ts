@@ -5,12 +5,15 @@ export interface Person {
   name: string; lod: Lod; spec: Record<string, any>
   root: Object3D; model: Object3D; bones: Record<string, Bone>; morphs: Mesh[]; meshes: Mesh[]; acting: any
   update(dt: number, camera?: Camera): void
+  /** pupils 0 (bright) to 1 (night); water on the lower lid and a tear running down one cheek, each 0..1 */
+  eyes: { dark(amount: number): void; tears(well: number, run?: number, side?: 'L' | 'R'): void }
   play(name: string, options?: { fade?: number; loop?: boolean; speed?: number; at?: number; layer?: string; root?: boolean }): any
   act(cue: string): any
   stop(...args: any[]): any
   feel(mood: string, weight?: number, seconds?: number): any
   look(target: Object3D | Vector3 | null, weight?: number): void
-  say(curves: any, time: number): any
+  /** time: a function giving seconds into the line. mode 'listen' plays the same take on somebody hearing it */
+  say(curves: any, time: number | (() => number), mode?: 'say' | 'listen'): any
   reach(hand: string, target: Object3D | Vector3 | null, weight?: number): any
   hold(object: Object3D | null, hand?: string, grip?: any): any
   hit(...args: any[]): any

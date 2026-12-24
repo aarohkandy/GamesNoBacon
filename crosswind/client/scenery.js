@@ -24,41 +24,72 @@ function seededRandom(seed) {
   }
 }
 
-function equipment(mesh) {
-  // A weather mast at the north station and aerials on the residential roofs.
-  const x = -18.6, z = -34
-  const y = rooftop(x, z)
-  const leg = (j, t) => v(x + (.86 - t * .064) * Math.cos(j * tau / 3), y + t,
-    z + (.86 - t * .064) * Math.sin(j * tau / 3))
-  for (let i = 0; i < 9; i++) {
-    const paint = i % 4 < 2 ? shell : vermilion
-    for (let j = 0; j < 3; j++) {
-      mesh.span(leg(j, i), leg(j, i + 1), .069, paint)
-      mesh.span(leg(j, i), leg(j + 1, i + 1), .029, paint)
-      mesh.span(leg(j, i), leg(j + 1, i), .039, paint)
+// A brick stack laid in courses, a stone cap, clay pots. w is along x.
+function chimney(mesh, x, z, w, d, h, pots, seed) {
+  const floor = rooftop(x, z), rand = seededRandom(seed)
+  const bricks = [0x9a5540, 0x8a4a38, 0xa8644a, 0x7c4636, 0x99604c]
+  mesh.box(x, floor + h / 2, z, w - .03, h, d - .03, 0xaea08a)
+  const courses = Math.round(h / .09), ht = h / courses, n = Math.max(2, Math.round(w / .24))
+  for (let c = 0; c < courses; c++) {
+    let left = -w / 2
+    for (let i = 0; i <= n; i++) {
+      const right = Math.min(w / 2, -w / 2 + (i + (c % 2 ? .5 : 1)) * w / n)
+      if (right - left < .02) continue
+      mesh.box(x + (left + right) / 2, floor + (c + .5) * ht, z, right - left - .014, ht - .016, d,
+        c > courses - 4 && rand() < .5 ? 0x4c3a32 : bricks[Math.floor(rand() * bricks.length)])
+      left = right
     }
   }
-  mesh.post(x, y + 9, z, .14, 2.7, iron, .055)
-  mesh.stone(x, y + 11.7, z, .12, .18, .12, vermilion)
-  for (const a of [0, Math.PI]) {
-    const u = Math.cos(a)
-    mesh.box(x + .62 * u, y + 8.3, z, .26, 1.83, .53, silvery)
-    mesh.box(x + .38 * u, y + 8.2, z, .31, .17, .12, iron)
+  mesh.box(x, floor + h + .045, z, w + .14, .09, d + .14, 0xa9a493)
+  mesh.box(x, floor + h + .11, z, w - .06, .05, d - .06, 0x8d8779)
+  for (let i = 0; i < pots; i++) {
+    const px = x + (i - (pots - 1) / 2) * (w / pots), tall = .34 + rand() * .2
+    mesh.post(px, floor + h + .12, z, .13, tall, 0xa4603e, .098, 10)
+    mesh.post(px, floor + h + .12 + tall - .06, z, .122, .07, 0x2e2724, .122, 10)
   }
-  for (const [u, w, h] of [[-9, 19, 3.1], [-28, 15, 2.63], [-12, 3, 2.55],
-    [24, 10, 3.48], [19, -22, 2.93], [33.5, -23, 2.12], [-34, -31, 2.49]]) {
-    const floor = rooftop(u, w)
-    mesh.post(u, floor, w, .082, h, iron, .045)
-    mesh.box(u, floor + h, w, 2.44, .064, .071, silvery)
-    for (let i = -3; i <= 3; i++) mesh.box(u + i * .35, floor + h + .04, w, .039, .038, 1.1 + i * .12, iron)
-    mesh.post(u, floor, w, .31, .26, 0x897c6c)
+}
+
+// A spar with a cross yard near its head, held by four stays with egg insulators.
+function mast(mesh, x, z, h) {
+  const y = rooftop(x, z)
+  mesh.post(x, y, z, .16, .2, iron)
+  mesh.post(x, y, z, .105, h, 0x8a6a48, .055, 10)
+  mesh.box(x, y + h - .45, z, .07, .07, 1.5, 0x7a5c3e)
+  mesh.post(x, y + h, z, .075, .09, shell, .03)
+  const head = v(x, y + h * .78, z)
+  for (const [dx, dz] of [[-1.25, -1.2], [1.25, -1.2], [-1.25, 1.2], [1.25, 1.2]]) {
+    const foot = v(x + dx, y + .05, z + dz)
+    mesh.span(head, foot, .011, 0x4a4d4c, 4)
+    const egg = head.clone().lerp(foot, .84)
+    mesh.stone(egg.x, egg.y, egg.z, .05, .075, .05, 0x5a3a28)
   }
-  for (const [u, w] of [[16, 21], [-25, -21], [-33.5, -16], [18, -3.5], [12, 5.5], [15, -33]]) {
-    const floor = rooftop(u, w)
-    mesh.post(u, floor, w, .46, .76, 0xbbc1be, .39, 10)
-    mesh.post(u, floor + .76, w, .37, .33, iron)
-    mesh.post(u, floor + 1.09, w, .52, .24, silvery, .12, 10)
+}
+
+function equipment(mesh) {
+  // The wireless station on the north roof: two spars and a flat-top aerial between them.
+  const z = -34
+  mast(mesh, -22.3, z, 8.6)
+  mast(mesh, -14.7, z, 7.7)
+  const y = rooftop(-18.6, z)
+  for (const off of [-.62, .62]) {
+    const a = v(-22.3, y + 8.15, z + off), b = v(-14.7, y + 7.25, z + off)
+    const at = t => {
+      const p = a.clone().lerp(b, t)
+      p.y -= .5 * 4 * t * (1 - t)
+      return p
+    }
+    for (let i = 0; i < 12; i++) mesh.span(at(i / 12), at((i + 1) / 12), .012, 0x6a4a36, 4)
+    for (const t of [.07, .93]) mesh.stone(at(t).x, at(t).y, at(t).z, .1, .06, .06, shell)
+    // The lead comes down off the middle to a bushing above the eaves.
+    mesh.span(at(.5), v(-18.6 + off * .1, y + .7, z + 1.6), .009, 0x6a4a36, 4)
   }
+  mesh.box(-18.6, y + .34, z + 1.6, .1, .68, .1, 0x7a5c3e)
+  mesh.stone(-18.6, y + .72, z + 1.6, .1, .09, .1, shell)
+
+  for (const [i, [u, w, width, h, pots]] of [[-9, 19, 1.05, 1.35, 3], [-28, 15, .72, 1.15, 2], [-12, 3, .72, 1.55, 2],
+    [24, 10, 1.2, 1.25, 4], [19, -22, .95, 1.5, 3], [33.5, -23, .72, 1.1, 2], [-34, -31, .9, 1.3, 2],
+    [16, 21, .62, .95, 1], [-25, -21, .62, 1.05, 2], [-33.5, -16, .55, .9, 1], [18, -3.5, .7, 1, 2], [12, 5.5, .55, .85, 1],
+    [15, -33, .9, 1.2, 3]].entries()) chimney(mesh, u, w, width, .48, h, pots, 700 + i * 37)
 }
 
 function connect(mesh, a, b, flags, quality) {

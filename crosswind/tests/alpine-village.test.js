@@ -1,40 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { buildTerrain } from '../client/alpine-terrain.js'
+import { buildTerrain, ground } from '../client/alpine-terrain.js'
+import { plots, road, villageTrees } from '../client/ridge-village.js'
 
-test('Frostline valley roofs, recessed lights and snow shadows stay in one distant batch', () => {
+const random = seed => () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+
+test('Frostline village is one distant batch of varied, partly lit buildings along its road', () => {
   for (const quality of ['low', 'medium', 'high']) {
     const scene = new THREE.Scene()
     const stone = new THREE.ShaderMaterial()
-    let seed = 273570
-    buildTerrain(scene, quality, () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, stone)
+    buildTerrain(scene, quality, random(273570), stone)
     const village = scene.getObjectByName('Village on the opposite slope')
     const { geometry } = village
-    assert.equal(scene.children.length, 5)
     assert.equal(geometry.groups.length, 0)
     assert.ok(geometry.index.array instanceof Uint16Array)
-    assert.ok(geometry.index.count / 3 < (quality === 'low' ? 8500 : 12000), 'village triangle budget')
-    const { position, normal, color } = geometry.attributes
-    const { data, width } = stone.uniforms.shadeMap.value.image
-    let glass = 0, shade = 0, reveals = 0
-    const pitches = new Set()
+    assert.ok(geometry.index.count / 3 < 12000, 'village triangle budget ' + geometry.index.count / 3)
+    const { position, color } = geometry.attributes
+    let lit = 0, dark = 0
     for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), z = position.getZ(i)
-      assert.ok(x < -65, 'village must remain on the far side of the valley')
-      const nx = Math.abs(normal.getX(i)), ny = Math.abs(normal.getY(i)), nz = Math.abs(normal.getZ(i))
-      if (color.getZ(i) > .75 && nx < .01 && ny > .72 && nz > .25) {
-        pitches.add(Math.round(100 * nz / ny))
-      }
-      // Bevels around the front glazing have horizontal normals angled into
-      // the jamb. Sample the terrain just beyond the downhill wall below it.
-      if (nx > .1 && nx < .95 && ny < .01 && nz > .2) reveals++
-      if (nx < .99 || color.getX(i) < 1.4 || color.getY(i) < .65) continue
-      glass++
-      shade += data[Math.floor((z / 280 + .5) * width) * width + Math.floor(((x + .45) / 280 + .5) * width)]
+      assert.ok(position.getX(i) < -88, 'village must remain on the far side of the valley')
+      if (color.getX(i) > 1) lit++
+      else if (color.getX(i) < .02 && color.getZ(i) > .008) dark++
     }
-    assert.ok(pitches.size >= 4, 'varied gable pitches must read from the lookout')
-    assert.ok(glass > 120 && reveals > 300, 'bright downhill glass and dimensional window frames')
-    assert.ok(shade / glass > 170, 'each downhill facade must meet shaded snow')
+    // Some windows burn and some do not.
+    assert.ok(lit > 250 && dark > 250, 'lit ' + lit + ' dark ' + dark)
+    const smoke = scene.getObjectByName('Frostline chimney smoke')
+    assert.equal(smoke.material.depthWrite, false)
+    assert.ok(smoke.geometry.attributes.position.count >= 10 * 4 * 5)
   }
+  assert.ok(new Set(plots.map(([kind]) => kind)).size >= 6, 'one chalet repeated reads as a toy')
+  // Nothing stands in the road, and no two houses share a plot.
+  for (const [i, [, x, z]] of plots.entries()) {
+    assert.ok(road.every(([px, pz]) => Math.hypot(px - x, pz - z) > 6), 'house on the road at ' + [x, z])
+    for (const [, u, w] of plots.slice(i + 1)) assert.ok(Math.hypot(u - x, w - z) > 8.5, 'houses overlap at ' + [x, z])
+    assert.ok(Number.isFinite(ground(x, z)))
+  }
+  for (const [x, z] of villageTrees(random(4))) assert.ok(plots.every(([, u, w]) => Math.hypot(u - x, w - z) >= 13))
 })

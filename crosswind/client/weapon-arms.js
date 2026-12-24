@@ -191,6 +191,34 @@ export function createPose(arm, { knuckle, forward, palm, thumb, touch = null, c
 
 export const emptyPose = () => ({ position: V(), quaternion: new THREE.Quaternion(), bones: [], fingers: [] })
 
+// Skin under a cold lamp goes grey and waxy. Where the roughness map marks skin (its red
+// channel, painted by the arm bake) light keeps its strength but loses most of its colour
+// cast, and what passes under the surface comes back red past the shadow line.
+function skin(material) {
+  if (material.userData.skin || !material.roughnessMap) return
+  material.userData.skin = true
+  material.customProgramCacheKey = () => 'skin'
+  material.onBeforeCompile = shader => {
+    const lighting = THREE.ShaderChunk.lights_physical_pars_fragment
+      .replace('vec3 irradiance = dotNL * directLight.color;',
+        'vec3 light = skinLight( directLight.color );\n\tvec3 irradiance = dotNL * light;')
+      .replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+        'vec3 wrap = vec3( .34, .17, .1 ) * skinMask;\n\tvec3 spread = saturate( ( vec3( dot( geometryNormal, directLight.direction ) ) + wrap ) / ( 1. + wrap ) ) * light;\n\treflectedLight.directDiffuse += mix( irradiance, spread, skinMask ) * diffuseBRDF * ( 1.0 - F );')
+      .replace('vec3 cosineWeightedIrradiance = irradiance * RECIPROCAL_PI;',
+        'vec3 cosineWeightedIrradiance = skinLight( irradiance ) * RECIPROCAL_PI;')
+      .replace('vec3 diffuse = irradiance * BRDF_Lambert( material.diffuseContribution )',
+        'vec3 diffuse = skinLight( irradiance ) * BRDF_Lambert( material.diffuseContribution )')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', `float skinMask = 0.;
+vec3 skinLight( vec3 light ) { return mix( light, dot( light, vec3( .2126, .7152, .0722 ) ) * vec3( 1.09, .97, .87 ), skinMask * .72 ); }
+${lighting}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+#ifdef USE_ROUGHNESSMAP
+  skinMask = texelRoughness.r;
+#endif`)
+  }
+}
+
 // One person's arms, ready to be posed every frame without allocating.
 export function createArms(kind, parent) {
   const root = assets[kind]
@@ -212,6 +240,7 @@ export function createArms(kind, parent) {
     mesh.name = side === 'R' ? 'glove/firing' : 'glove/support'
     mesh.frustumCulled = false
     mesh.material.envMapIntensity = 1.1
+    skin(mesh.material)
     const arm = readArm(copy, side)
     const holder = new THREE.Group()
     holder.add(copy)

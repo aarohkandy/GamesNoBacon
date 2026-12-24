@@ -5,6 +5,7 @@ import { district } from './arena-mesh.js'
 import { dressStation } from './ridge-details.js'
 import { furnishRooms } from './ridge-interior.js'
 import { indoors, lightRooms } from './ridge-light.js'
+import { bounceLight } from './ridge-bounce.js'
 import { layTracks, treadSnow } from './ridge-snow.js'
 import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
 import { stackFreight } from './dress-cover.js'
@@ -26,14 +27,17 @@ export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.3
   key.position.copy(ridgeSun)
-  // The sun is just gone: a low warm graze, a clear blue sky for fill, and the lamps.
-  key.color.set(0xffbe94)
-  key.intensity = 3
+  // The last of the sun grazes in low. Everything it misses is lit by the sky, by
+  // light thrown back off the snow (both baked) and by the lamps and windows.
+  key.color.set(0xffb07e)
+  key.intensity = 2.4
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
+  // No flat fill: the sky is in the bounce probes, where roofs and walls can block it.
   hemi.color.set(0x8fb1d6)
   hemi.groundColor.set(0x6c727c)
-  hemi.intensity = 2.5
+  hemi.intensity = 0
+  bounceLight(renderer, scene, hemi)
   scene.fog.color.set(0x41597a)
   // Thin mountain air: the station stays crisp, the village and peaks fade to blue.
   scene.fog.near = 30
@@ -43,19 +47,17 @@ export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
     if (light.isDirectionalLight) {
       light.position.copy(ridgeSun)
       light.color.set(0xffc9a4)
-      light.intensity = 1.5
+      light.intensity = 1.2
     } else if (light.isHemisphereLight) {
       light.color.set(0x9ab8da)
       light.groundColor.set(0x5e6674)
-      light.intensity = 1.5
+      light.intensity = .7
     }
   }
 }
 
 export function buildRidge(scene, quality = 'high') {
   const low = quality === 'low'
-  // Patched into the light chunk before anything compiles: see ridge-light.js.
-  lightRooms(low)
   const surfaces = ridgeSurfaces(low)
   const {frame, build} = district(low,surfaces,() => ridgeOcclusion(low))
   const {texture,loc} = ridgeSigns()
@@ -105,9 +107,9 @@ export function buildRidge(scene, quality = 'high') {
       f.face(u,y+h*.5+.021,v+.071,w+.06,.016,steel)
     }
     if (warm && h>1 && y<2) {
-      // The lit pane throws its own shape out across the snow.
-      const [x,,z]=f.p(u,0,0), [ox,,oz]=f.p(u,0,1)
-      lights.push({x,z,nx:ox-x,nz:oz-z,width:w,window:true})
+      // The lit pane is a light of its own: see ridge-light.js.
+      const [x,,z]=f.p(u,0,v), [ox,,oz]=f.p(u,0,v+1)
+      lights.push({kind:'window',x,y,z,nx:ox-x,nz:oz-z,w,h,power:9,range:8})
     }
     f.face(u,y,v+.025,.055,h,trim)
     f.face(u,y+h*.095,v+.026,w,.05,trim)
@@ -485,7 +487,9 @@ export function buildRidge(scene, quality = 'high') {
       lights.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,radius:camp?1.15:2.9,ceiling:camp})
     }
   }
-  bakeStationLight(group,lights,low)
+  // Patched into the light chunk before anything compiles: see ridge-light.js.
+  lightRooms(low, lights.filter(o => o.kind))
+  bakeStationLight(group,lights.filter(o => !o.kind),low)
   treadSnow(group.getObjectByName('Frostline / paving'), low)
   layTracks(scene, group.getObjectByName('Frostline / paving'), low)
   scene.add(group)

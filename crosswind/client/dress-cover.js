@@ -44,7 +44,7 @@ const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
 const tarred = [0xc4bcb0, 0xa89e92, 0xd8cab6, 0xb4a28c, 0xccc0ae]
 const pale = [0xffffff, 0xfff0d0, 0xe6dccb, 0xf4e6c8, 0xd8cdb8]
 
-function scans(group, items, prefix = 'Blackwater / cover / ') {
+export function scans(group, items, prefix = 'Blackwater / cover / ') {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
   alsoWait(new GLTFLoader().loadAsync('/dress/cover/cover.glb').then(gltf => {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)

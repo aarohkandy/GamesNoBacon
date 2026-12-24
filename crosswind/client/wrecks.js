@@ -7,10 +7,11 @@ import { attachContacts } from './wrecks-weather.js'
 import { Coachwork } from './wrecks-mesh.js'
 import { buildWagon, buildVan } from './wrecks-road.js'
 import { buildTram, buildBogieFrame } from './wrecks-tram.js'
+import { saloon } from './wrecks-car.js'
 
 const models = { car: buildWagon, van: buildVan }
-// In a browser the lorries and the tram are modelled vehicles (public/dress/street/street.glb,
-// credited in ATTRIBUTION.md). Headless geometry tests keep the authored coachwork.
+// In a browser the saloons, lorries and tram are modelled vehicles (public/dress/car/car.glb and
+// public/dress/street/street.glb, credited in ATTRIBUTION.md). Headless geometry tests keep the authored coachwork.
 const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
 // Height and length of each model as exported: the tram's pole stands above its roof.
 const shapes = { lorry: [0.759, 0.868, 1.95], tram: [0.447, 0.636, 2] }
@@ -133,12 +134,13 @@ export function buildWrecks(scene, quality = 'medium') {
     for(const v of cluster) {
       const draw=models[v.kind]
       if (!draw) throw new RangeError('Unmodeled street vehicle: '+v.kind)
-      if (!(live && v.kind === 'van')) draw(b,v)
+      if (!live) draw(b,v)
     }
     const section=b.build(group)
     section.name=['South Avenue vehicles','North Avenue vehicles','Side street vehicles'][index]
   }
-  attachContacts(group,road)
+  // The saloon model sits a little longer between its axles than the drawn wagon.
+  attachContacts(group,road,live ? [-1.445,1.823] : undefined)
 
   // The server publishes absolute travel, including on late join and round
   // reset. Geometry always starts at the original track coordinate.
@@ -162,6 +164,15 @@ export function buildWrecks(scene, quality = 'medium') {
       }
     }
     stand(body, gltf.scene.getObjectByName('tram'), tram)
+  }))
+  if (live) alsoWait(new GLTFLoader().loadAsync('/dress/car/car.glb').then(gltf => {
+    for (const v of road) {
+      if (v.kind !== 'car') continue
+      const car = saloon(gltf.scene, v, v.burning ? 'burnt' : 'wet', quality === 'low')
+      group.add(car)
+      // The strike's bullets; a burnt shell shows none.
+      if (!v.burning) scar(car)
+    }
   }))
   const lamps=frame.getObjectByName('Weathered transit / traction')
   const wash=tractionLight(frame)

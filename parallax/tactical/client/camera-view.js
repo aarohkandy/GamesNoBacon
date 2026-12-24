@@ -39,6 +39,19 @@ function handShape(pen, x, y, size, thumb) {
   pen.restore()
 }
 
+/** A hand made of soft light only: the shape is drawn far off the picture and just its blurred shadow lands. */
+function softHand(pen, x, y, size, thumb, sharp, blur, colour) {
+  const away = 4000
+  pen.save()
+  pen.shadowColor = colour
+  pen.shadowBlur = blur * sharp // shadows are measured in the canvas's own pixels
+  pen.shadowOffsetX = away * sharp
+  handShape(pen, x - away, y, size, thumb)
+  pen.fillStyle = '#000'
+  pen.fill()
+  pen.restore()
+}
+
 function glow(pen, x, y, radius, colour, alpha, mode = 'lighter', mid = .45) {
   if (alpha <= .003 || radius <= 0) return
   const g = pen.createRadialGradient(x, y, 0, x, y, radius)
@@ -54,31 +67,32 @@ function glow(pen, x, y, radius, colour, alpha, mode = 'lighter', mid = .45) {
 /** How much light a hand is holding, 0..1. */
 const held = h => h.shield ? 0 : clamp(Math.max(h.closing ?? 0, h.charge > .15 ? .75 + h.charge * .25 : 0))
 
+/** A speck of light: a soft warm dot, never a line. */
+function mote(pen, x, y, size, alpha) {
+  glow(pen, x, y, size * 3, AMBER, alpha * .5)
+  pen.fillStyle = `rgba(${PALE},${alpha})`
+  pen.beginPath()
+  pen.arc(x, y, size, 0, 7)
+  pen.fill()
+}
+
 /** The light in a real hand. It lies on the skin, gathers into a small hot core as the hand closes. */
 function handLight(pen, W, H, h, warm, now, seed) {
   // at is in fractions of the mirrored picture, size in picture heights: the same for every camera shape
   const x = h.at.x * W, y = h.at.y * H, s = Math.max(h.at.size, .05) * H
   // the light falls on the player: skin, sleeves and the room near the hand
-  glow(pen, x, y, s * (2.6 + warm * 1.6), GOLD, .5 + warm * .45, 'soft-light', .5)
-  glow(pen, x, y, s * (1.5 - warm * .35), AMBER, .1 + warm * .3)
-  // the core: small, hot, only as the fist gathers
-  glow(pen, x, y, s * (.75 - warm * .2), PALE, warm * warm * .9, 'lighter', .35)
-  if (warm < .12 || still()) return
+  glow(pen, x, y, s * (2.4 + warm * 1.4), GOLD, .5 + warm * .45, 'soft-light', .5)
+  glow(pen, x, y, s * (1.25 - warm * .3), AMBER, .08 + warm * .26)
+  // the core: small and hot, only as the fist gathers; the knuckles stay readable round it
+  glow(pen, x, y, s * .46, AMBER, warm * warm * .72, 'lighter', .4)
+  glow(pen, x, y, s * .15, PALE, warm * warm * .8, 'lighter', .5)
+  if (warm < .12 || W < 360 || still()) return // too small to read in the corner mirror
   pen.globalCompositeOperation = 'lighter'
-  pen.lineCap = 'round'
-  for (let i = 0; i < 22; i++) {
-    // motes drawn in from round the hand, each on its own slow spiral
+  for (let i = 0; i < 16; i++) {
+    // specks drawn in from round the hand, each on its own slow spiral
     const k = (now / (900 + (i % 5) * 140) + i * .618 + seed) % 1
-    const at = q => {
-      const a = i * 2.4 + seed * 3 + q * 2.2, r = s * (.22 + (1 - q) * (1.7 + (i % 3) * .25))
-      return [x + Math.cos(a) * r, y + Math.sin(a) * r * .85]
-    }
-    pen.strokeStyle = `rgba(${PALE},${Math.sin(k * Math.PI) * warm * .75})`
-    pen.lineWidth = Math.max(1, s * .022)
-    pen.beginPath()
-    pen.moveTo(...at(Math.max(0, k - .06)))
-    pen.lineTo(...at(k))
-    pen.stroke()
+    const a = i * 2.4 + seed * 3 + k * 2.2, r = s * (.25 + (1 - k) * (.8 + (i % 3) * .2))
+    mote(pen, x + Math.cos(a) * r, y + Math.sin(a) * r * .85, Math.max(.7, s * (.008 + (i % 4) * .004)), Math.sin(k * Math.PI) * warm * .85)
   }
   pen.globalCompositeOperation = 'source-over'
 }
@@ -90,18 +104,14 @@ function flash(pen, W, H, x, y, age) {
   const fade = (1 - k) * (1 - k)
   if (still()) return glow(pen, x, y, H * .7, GOLD, .45 * (1 - k), 'lighter', .5)
   const spread = 1 - (1 - k) ** 3
-  glow(pen, x, y, H * (.2 + spread * 1.1), GOLD, .7 * fade, 'lighter', .55)
-  glow(pen, x, y, H * .14 * (1 + k), PALE, fade, 'lighter', .5)
+  glow(pen, x, y, H * (.45 + spread * .9), GOLD, fade, 'soft-light', .6)
+  glow(pen, x, y, H * (.15 + spread * .7), AMBER, .55 * fade, 'lighter', .5)
+  glow(pen, x, y, H * .09 * (1 + k), PALE, .95 * fade, 'lighter', .5)
+  // embers thrown out with it, falling a little as they die
   pen.globalCompositeOperation = 'lighter'
-  pen.lineCap = 'round'
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.39996, far = H * (.08 + spread * (.28 + (i % 7) * .045)), near = far * (.72 + k * .2)
-    pen.strokeStyle = `rgba(${PALE},${fade * .9})`
-    pen.lineWidth = H * .0035 * (1 - k) + .5
-    pen.beginPath()
-    pen.moveTo(x + Math.cos(a) * near, y + Math.sin(a) * near)
-    pen.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far)
-    pen.stroke()
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.39996 + (i % 5) * .5, far = H * spread * (.08 + ((i * i * .3719) % 1) * .38)
+    mote(pen, x + Math.cos(a) * far, y + Math.sin(a) * far + H * .1 * k * k, H * (.002 + (i % 3) * .0012), 1 - k)
   }
   pen.globalCompositeOperation = 'source-over'
 }
@@ -117,14 +127,12 @@ function mirrored(pen, video, W, H, tone) {
 }
 
 /** No frame round the picture: its edges go out into the night. */
-function feather(pen, W, H, depth = .09) {
+function feather(pen, W, H, depth = .14) {
   const d = Math.min(W, H) * depth
   pen.globalCompositeOperation = 'destination-out'
   for (const [x0, y0, x1, y1, x, y, w, h] of [[0, 0, d, 0, 0, 0, d, H], [W, 0, W - d, 0, W - d, 0, d, H], [0, 0, 0, d, 0, 0, W, d], [0, H, 0, H - d, 0, H - d, W, d]]) {
     const g = pen.createLinearGradient(x0, y0, x1, y1)
-    g.addColorStop(0, '#000')
-    g.addColorStop(.45, '#0008')
-    g.addColorStop(1, '#0000')
+    for (let k = 0; k <= 1; k += .125) g.addColorStop(k, `rgba(0,0,0,${1 - k * k * (3 - 2 * k)})`)
     pen.fillStyle = g
     pen.fillRect(x, y, w, h)
   }
@@ -154,8 +162,8 @@ const STYLE = `
 #calibrate.cam .rain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #calibrate.cam .view{position:relative;flex:1;min-height:0;width:100%;display:grid;place-items:center}
 #calibrate.cam .picture{display:block}
-#calibrate.cam .words{position:relative;display:grid;justify-items:center;gap:clamp(6px,1.1vh,12px);min-height:clamp(96px,14vh,128px);align-content:start}
-#calibrate.cam h2{margin:0;font:500 clamp(28px,3.3vw,48px)/1.08 Space,system-ui,sans-serif;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 2px 24px #000}
+#calibrate.cam .words{position:relative;display:grid;line-height:1.2;justify-items:center;gap:clamp(6px,1.1vh,12px);min-height:clamp(96px,14vh,128px);align-content:start}
+#calibrate.cam h2{margin:0 0 8px;font:500 clamp(28px,3.3vw,48px)/1.08 Space,system-ui,sans-serif;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 2px 24px #000}
 #calibrate.cam p{margin:0;color:#c3c9d1;font-size:clamp(16px,1.35vw,20px);line-height:1.4;max-width:36em;text-wrap:balance}
 #calibrate.cam .bar{width:min(300px,60vw);height:3px;margin-top:4px;background:#f4efe31c;border-radius:2px;overflow:hidden;transition:opacity .3s}
 #calibrate.cam .bar b{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER});box-shadow:0 0 10px rgb(${AMBER})}
@@ -373,7 +381,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       if (live) {
         mirrored(pen, video, w, h, 'saturate(.85) contrast(1.04) brightness(.94)')
         // night air over the room
-        pen.fillStyle = 'rgba(70,100,150,.16)'
+        pen.fillStyle = 'rgba(46,72,128,.2)'
         pen.fillRect(0, 0, w, h)
       }
       const dim = Math.max(gathered.left, gathered.right)
@@ -386,17 +394,15 @@ export function showCheck(source, { profile = null, root = document.body } = {})
         z.on += ((finding ? 1 : 0) - z.on) * ease
         z.warm += ((v.good[side] ? 1 : 0) - z.warm) * ease
         if (z.on < .02) continue
-        const x = w * (side === 'left' ? .27 : .73), y = h * .6, size = Math.min(h * .4, w * .46)
-        glow(pen, x, y, size * .75, GOLD, z.warm * z.on * .3, 'lighter', .55)
+        const x = w * (side === 'left' ? .24 : .76), y = h * .6, size = Math.min(h * .4, w * .44), found = z.warm
+        glow(pen, x, y, size * .85, GOLD, found * z.on * .22, 'lighter', .55)
+        const colour = found > .5 ? AMBER : '176,200,238'
+        softHand(pen, x, y, size, side === 'left' ? 1 : -1, sharp, size * .09, `rgba(${colour},${(found > .5 ? .5 : .55) * z.on})`)
         pen.save()
         handShape(pen, x, y, size, side === 'left' ? 1 : -1)
-        pen.fillStyle = `rgba(${z.warm > .5 ? GOLD : '185,205,235'},${(.09 + z.warm * .07) * z.on})`
-        pen.fill()
         pen.lineJoin = 'round'
-        pen.shadowColor = `rgba(${z.warm > .5 ? AMBER : NIGHT},.9)`
-        pen.shadowBlur = 8 + z.warm * 14
-        pen.strokeStyle = z.warm > .5 ? `rgba(${PALE},${.85 * z.on})` : `rgba(215,228,248,${(.5 + z.warm * .3) * z.on})`
-        pen.lineWidth = 1.6 + z.warm
+        pen.strokeStyle = `rgba(${found > .5 ? PALE : '222,233,250'},${(.22 - found * .12) * z.on})`
+        pen.lineWidth = 1.2
         pen.stroke()
         pen.restore()
       }
@@ -442,7 +448,7 @@ const SHORT = [[/dark/, 'Put a lamp in front of you.'], [/slow/, 'Close other ap
 /** A small mark for one hand: hollow when unseen, pale when ready, a warm fist when closed, rays when thrown. */
 function mark(pen, x, y, size, thumb, state) {
   if (state === 'closed') {
-    glow(pen, x, y, size * 1.1, AMBER, .8)
+    glow(pen, x, y, size * .62, AMBER, .75)
     pen.fillStyle = `rgb(${PALE})`
     pen.beginPath()
     pen.roundRect(x - size * .28, y - size * .22, size * .56, size * .5, size * .16)
@@ -451,7 +457,7 @@ function mark(pen, x, y, size, thumb, state) {
     return
   }
   if (state === 'thrown') {
-    glow(pen, x, y, size * 1.3, GOLD, .9)
+    glow(pen, x, y, size * .62, GOLD, .9)
     pen.strokeStyle = `rgb(${PALE})`
     pen.lineWidth = 2
     pen.beginPath()
@@ -471,11 +477,11 @@ function mark(pen, x, y, size, thumb, state) {
     pen.fillStyle = `rgb(${PALE})`
     pen.fill()
   } else {
-    pen.fillStyle = `rgba(${NIGHT},.6)`
+    pen.fillStyle = `rgba(${NIGHT},.75)`
     pen.fill()
-    pen.setLineDash([3, 3])
-    pen.strokeStyle = 'rgba(230,236,246,.85)'
-    pen.lineWidth = 1.3
+    pen.lineJoin = 'round'
+    pen.strokeStyle = 'rgba(190,204,228,.6)'
+    pen.lineWidth = 1.2
     pen.stroke()
   }
   pen.restore()
@@ -541,16 +547,18 @@ export function createMirror(source, root = document.body) {
       const tall = Math.round(innerHeight * .27)
       if (h > tall) { h = tall; w = Math.round(h * shape) }
       const sharp = Math.min(devicePixelRatio || 1, 1.5)
-      if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) {
+      const size = clamp(w * .15, 26, 38), strip = Math.round(size * 1.25)
+      if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round((h + strip) * sharp)) {
         canvas.width = Math.round(w * sharp)
-        canvas.height = Math.round(h * sharp)
+        canvas.height = Math.round((h + strip) * sharp)
         canvas.style.width = w + 'px'
-        canvas.style.height = h + 'px'
+        canvas.style.height = h + strip + 'px'
       }
       pen.setTransform(sharp, 0, 0, sharp, 0, 0)
+      pen.clearRect(0, 0, w, h + strip)
       // dim while all is well, brighter when the player has to look
       mirrored(pen, video, w, h, lost ? 'saturate(.8) brightness(.85)' : 'saturate(.55) brightness(.55)')
-      pen.fillStyle = 'rgba(60,90,140,.14)'
+      pen.fillStyle = 'rgba(46,72,128,.18)'
       pen.fillRect(0, 0, w, h)
       const states = {}
       for (const [i, side] of ['left', 'right'].entries()) {
@@ -564,10 +572,9 @@ export function createMirror(source, root = document.body) {
         if (flung && thrown[side].x !== undefined) flash(pen, w, h, thrown[side].x * w, thrown[side].y * h, t - thrown[side].t)
       }
       feather(pen, w, h, .12)
-      // one mark per hand in its own bottom corner, readable at a glance
-      const size = clamp(h * .2, 22, 36)
-      mark(pen, size * .85, h - size * .75, size, 1, states.left)
-      mark(pen, w - size * .85, h - size * .75, size, -1, states.right)
+      // one mark per hand under its side of the picture, readable at a glance
+      mark(pen, w / 2 - size * .8, h + strip / 2, size, 1, states.left)
+      mark(pen, w / 2 + size * .8, h + strip / 2, size, -1, states.right)
       canvas.setAttribute('aria-label', `Your camera. Left hand ${states.left}, right hand ${states.right}.`)
     },
     toggle,

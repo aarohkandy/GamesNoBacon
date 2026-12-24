@@ -1165,7 +1165,7 @@ export function createActing(person) {
       else lookState.target = null;
       lookState.weight = target ? weight : 0;
     },
-    say: (curves, time) => face.say(curves, time),
+    say: (curves, time, how) => face.say(curves, time, how),
     reach(hand, target, weight = 1) {
       const h = hands[hand] ?? hands.right;
       h.reach = target ?? null; h.reachW = weight;

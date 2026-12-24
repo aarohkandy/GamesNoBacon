@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 """m3.py: run a browser test on the owner's M3 Pro MacBook. Real graphics card, near real speed.
-  m3.py shot <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   up to 3 at once
+  m3.py shot <game> [--out DIR] [--timeout S] [--no-build] [--with PATH]... -- node script.mjs ...
+  m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
   m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   alone on the machine, frame rate uncapped
+Up to 5 jobs at once. --with sends a file or folder under gamebacon/ along (never downloads/).
+Blender: "blender -b file.blend -P script.py" renders on the M3 Pro's graphics cores with Cycles and Metal; use it for
+one or two frames at a time and farm.py bake for many. Set the device to METAL in your script.
 <game>: crosswind, parallax or afterlight. Every job gets its own fresh copy of the working tree, builds the game,
 runs your command in the game's folder and is then wiped. Paths under /Users/aaroh/gamebacon are translated.
 New files the command makes come back into --out (default round2/leads/<game>/m3/), at their path below gamebacon/.
 Playwright launches use the installed Chrome: hidden, muted, a fake camera, a fresh profile, Metal graphics.
-It is somebody's own computer: nothing else may be run, read, installed or left there. No heavy CPU work, no Blender,
-no model: those go to farm.py. Default time limit 300 s, at most 1200.
+The owner said on Dec 23: use this computer fully, fans on all the time. So keep it busy. It is still a personal
+computer: only through this script, nothing installed, nothing personal read, no visible window, no camera.
+Memory is 18 GB: a job over 6 GB goes to farm.py. Default time limit 300 s, at most 3600.
 The M3 Pro is faster than the owner's M5 Air may be: a bad number here is bad, a good number is not yet proof."""
 import fcntl, os, re, shlex, subprocess, sys, time, uuid
 GB = "/Users/aaroh/gamebacon"
 CONF = f"{GB}/downloads/m3-ssh.conf"
 SSH = ["ssh", "-F", CONF, "m3"]
 STATE = f"{GB}/kit/.m3"
-SLOTS = 3
+SLOTS = 5
 NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
          "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
 
@@ -37,7 +42,8 @@ Module._load = function (...a) {
 REMOTE = r"""
 import os, re, select, shutil, signal, subprocess, sys, time
 job, game, limit, perf, build, cmd = sys.argv[1:7]
-home = os.path.expanduser('~/gamesnobacon'); J = f'{home}/jobs/{job}'; R = f'{J}/gb'
+home = os.path.expanduser('~/gamesnobacon'); J = f'{home}/jobs.noindex/{job}'  # Spotlight leaves .noindex folders alone
+; R = f'{J}/gb'
 def clean(p=None):
     if p:
         try: os.killpg(p.pid, signal.SIGTERM); time.sleep(1.5); os.killpg(p.pid, signal.SIGKILL)
@@ -50,7 +56,7 @@ for base, dirs, files in os.walk(R):
         if f.endswith(('.mjs', '.js', '.cjs', '.ts', '.py', '.sh')):
             p = os.path.join(base, f); b = open(p, 'rb').read()
             if b'/Users/aaroh/gamebacon' in b: open(p, 'wb').write(b.replace(b'/Users/aaroh/gamebacon', R.encode()))
-env = {**os.environ, 'PATH': '/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'TMPDIR': f'{J}/tmp/', 'M3_PERF': perf,
+env = {**os.environ, 'PATH': f'{home}/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'TMPDIR': f'{J}/tmp/', 'M3_PERF': perf,
        'NODE_OPTIONS': f'--require={J}/hook.cjs'}
 D = f'{R}/GamesNoBacon/{game}'
 t0 = time.time(); end = t0 + int(limit); rc = 1
@@ -89,9 +95,9 @@ def take(kind):
                     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); held.append(f)
                 except OSError:
                     f.close(); continue
-                if kind == "shot":
+                if kind != "perf":
                     break
-            if len(held) >= (1 if kind == "shot" else SLOTS):
+            if len(held) >= (1 if kind != "perf" else SLOTS):
                 fcntl.flock(door, fcntl.LOCK_UN)
                 return held
             if not told:
@@ -101,13 +107,13 @@ def take(kind):
 
 def main():
     a = sys.argv[1:]
-    if "--" not in a or a[0] not in ("shot", "perf") or a[1] not in ("crosswind", "parallax", "afterlight"):
+    if "--" not in a or a[0] not in ("shot", "run", "perf") or a[1] not in ("crosswind", "parallax", "afterlight"):
         sys.exit(__doc__)
     cut = a.index("--"); opts, cmd = a[2:cut], a[cut + 1:]
     kind, game = a[:2]
     get = lambda n, d: opts[opts.index(n) + 1] if n in opts else d
-    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 1200)
-    job = f"{game}-{uuid.uuid4().hex[:8]}"; J = f"gamesnobacon/jobs/{job}"
+    out = os.path.abspath(get("--out", f"{GB}/round2/leads/{game}/m3")); limit = min(int(get("--timeout", 300)), 3600)
+    job = f"{game}-{uuid.uuid4().hex[:8]}"; J = f"gamesnobacon/jobs.noindex/{job}"
     # Named scripts outside the repo and kit travel with the job, at the matching place.
     extra = []
     for i, t in enumerate(cmd):
@@ -121,6 +127,12 @@ def main():
             extra += [d if sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(d) for f in fs) < 20e6 else p]
         if p.startswith(f"{GB}/") and "/" in t and os.path.exists(p):
             cmd[i] = p
+    for i, o in enumerate(opts):
+        if o == "--with":
+            p = os.path.abspath(opts[i + 1])
+            if not p.startswith(f"{GB}/") or "/downloads" in p or "/.git" in p or not os.path.exists(p):
+                sys.exit(f"NOT STARTED: cannot send {p}")
+            extra.append(p)
     slots = take(kind)
     t0 = time.time()
     rsh = ["-e", f"ssh -F {CONF}"]
@@ -144,7 +156,7 @@ def main():
         subprocess.run([*SSH, f"cat > {J}/run.py"], input=REMOTE.encode(), check=True)
         print(f"copied in {time.time() - t0:.0f} s", flush=True)
         line = " ".join(shlex.quote(c) for c in cmd).replace(GB, f"$HOME/{J}/gb").replace("'$HOME", '"$HOME"\'')
-        go = " ".join(shlex.quote(x) for x in [job, game, str(limit), "1" if kind == "perf" else "0", "0" if "--no-build" in opts else "1", line])
+        go = " ".join(shlex.quote(x) for x in [job, game, str(limit), "1" if kind == "perf" else "0", "0" if kind == "run" or "--no-build" in opts else "1", line])
         p = subprocess.Popen([*SSH, f"/opt/homebrew/bin/python3 -u {J}/run.py {go}"], stdin=subprocess.PIPE)
         rc = p.wait()
         new = subprocess.run([*SSH, f"cd {J}/gb && [ -e ../start ] && find . -type f -newer ../start -not -path '*/node_modules/*' -not -path '*/dist/*'"],

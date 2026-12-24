@@ -34,6 +34,8 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       canvas.getContext = () => new Proxy({
         canvas,
         createLinearGradient: () => ({ addColorStop() {} }),
+        createRadialGradient: () => ({ addColorStop() {} }),
+        measureText: text => ({ width: text.length * 8 }),
         getImageData: () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) })
       }, { get: (target, key) => target[key] ?? (() => {}) })
       return canvas

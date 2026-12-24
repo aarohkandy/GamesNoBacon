@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mapId } from '../shared/arena.js'
-import { eyeHeight, visible } from '../shared/physics.js'
+import { eyeHeight } from '../shared/physics.js'
 import { GEAR, shotSpread, recoil } from '../shared/gear.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createAvatar, createViewModel } from './models.js'
@@ -8,7 +8,7 @@ import { loadHumans } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin, createDeathProps } from './hitfx.js'
-import { stillShadows } from './still-shadows.js'
+import { createLightRig } from './light-rig.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
 const { damp, lerp } = THREE.MathUtils
@@ -23,25 +23,6 @@ const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 // Keep mouse travel consistent in screen space throughout the focus
 // transition. The dot stays fixed while the four arms show the spread.
-function backlight(level) {
-  const done = new WeakSet()
-  return body => body.traverse(object => {
-    for (const material of [object.material].flat()) {
-      if (!material?.isMeshStandardMaterial || done.has(material)) continue
-      done.add(material)
-      const before = material.onBeforeCompile, key = material.customProgramCacheKey()
-      material.onBeforeCompile = (shader, renderer) => {
-        before.call(material, shader, renderer)
-        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-          float edgeAway = 1. - saturate(dot(normal, normalize(vViewPosition)));
-          outgoingLight += vec3(.55, .66, .82) * ${level.toFixed(3)} * edgeAway * edgeAway * edgeAway * smoothstep(6., 18., length(vViewPosition));
-          #include <opaque_fragment>`)
-      }
-      material.customProgramCacheKey = () => key + 'edge' + level
-    }
-  })
-}
-
 export function createAimFeedback(baseFov) {
   const base = Math.tan(baseFov * Math.PI / 360)
   const info = { gap: 5, sensitivity: 1, turn: 0 }
@@ -69,37 +50,20 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !storm || quality !== 'low', powerPreference: 'high-performance' })
   renderer.autoClear = false
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.shadowMap.autoUpdate = false
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(70, 1, .05, 400)
   camera.rotation.order = 'YXZ'
   camera.layers.enable(1)
   scene.background = new THREE.Color(alpine ? 0xc5d2e4 : 0xc0d9e3)
   scene.fog = new THREE.Fog(scene.background, 50, alpine ? 255 : 210)
-  const key = new THREE.DirectionalLight(alpine ? 0xffddb4 : 0xfff1d6, alpine ? 2.48 : 2.15)
-  if (alpine) key.position.set(-37, 39, 24)
-  else key.position.set(40, 64, 26)
-  key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -51, right: 51, top: 51, bottom: -51, near: 1, far: 165 })
-  key.shadow.camera.updateProjectionMatrix()
-  key.shadow.bias = -.00016
-  key.shadow.normalBias = .028
-  key.shadow.radius = 1.55
-  const hemi = new THREE.HemisphereLight(alpine ? 0xc4d9ff : 0xe2f2ff, alpine ? 0x9ea9bb : 0xdec1a6, 1.75)
-  scene.add(key, key.target, hemi)
-
   const overlay = new THREE.Scene()
   const hands = new THREE.PerspectiveCamera(68, 1, .01, 5)
-  const fill = new THREE.DirectionalLight(0xfff5de, 2)
-  fill.position.set(-3, 6, 3)
-  const ambient = new THREE.HemisphereLight(storm ? 0xa8c3ec : 0xe5f4ff, storm ? 0x655751 : 0xe5c5aa, storm ? 1.16 : 1.75)
-  overlay.add(hands, fill, ambient)
+  overlay.add(hands)
+  const lights = createLightRig({ renderer, scene, overlay, storm, alpine })
   let weather, district
   if (storm) {
     const { stageStorm } = await import('./storm-scene.js')
-    district = await stageStorm(renderer, scene, camera, overlay, key, hemi, fill, quality, progress)
+    district = await stageStorm(renderer, scene, camera, overlay, lights.key, lights.hemi, lights.fill, quality, progress)
   } else if (alpine) {
     const [{ buildRidge, configureRidgeLighting }, { buildAlpine }] = await Promise.all([
       import('./ridge.js'), import('./alpine.js')
@@ -107,45 +71,26 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     setScanQuality(quality)
     buildRidge(scene, quality)
     weather = buildAlpine(scene, quality)
-    configureRidgeLighting(scene, overlay, key, hemi, renderer)
+    lights.configure(configureRidgeLighting)
     await materialsReady()
-    // Catch the actual warm window bands and blue snow in the visor and
-    // anodized equipment. One small probe at load, never a per-frame pass.
-    const probe = new THREE.PMREMGenerator(renderer)
-    try {
-      const radiance = probe.fromScene(scene, 0, .18, 310, {
-        size: quality === 'low' ? 64 : 128, position: new THREE.Vector3(-3, 1.65, 25)
-      })
-      scene.environment = overlay.environment = radiance.texture
-      scene.environmentIntensity = .18
-      overlay.environmentIntensity = .72
-    } finally {
-      probe.dispose()
-    }
+    lights.probe(quality)
   } else {
     const [{ buildArena, configureCapeLighting }, { buildScenery }] = await Promise.all([
       import('./arena.js'), import('./scenery.js')
     ])
     buildArena(scene, quality)
     weather = buildScenery(scene, quality)
-    configureCapeLighting(scene, overlay, key, hemi, renderer)
+    lights.configure(configureCapeLighting)
     await materialsReady()
   }
   progress(.3, 'calling the squads')
   await humans
-  const rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
-  if (storm) rim.position.set(2, 5, 3)
-  else rim.position.set(-4, 2.8, -3.6)
-  overlay.add(rim)
-  const daylight = { key: alpine ? fill.intensity : 2.74, ambient: alpine ? 1.43 : 1.38 }
+  lights.complete(district)
   const rig = createViewModel(hands)
   const squad = new THREE.Group()
   scene.add(squad)
   const shoves = new Map(), blow = { t: 1, from: 0, size: 0 }
-  // Blackwater brings its own back light. In open daylight a thin line of sky on the
-  // shoulders keeps a man from melting into the street behind him.
-  const edged = district ? null : backlight(alpine ? .3 : .2)
-  if (storm) stillShadows(renderer, key, [squad, scene.getObjectByName('Blackwater tram')])
+  lights.still([squad, scene.getObjectByName('Blackwater tram')])
   // Layer 2 holds what only the puddle mirror draws: the players' stand-ins.
   scene.onBeforeRender = (_, __, view) => { if (view.name === 'Blackwater reflected view') view.layers.enable(2) }
   // Layer 3 holds the players' shadow meshes: the camera takes it up for the shadow
@@ -163,8 +108,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const lamps = storm ? await import('./lamps.js') : null
   const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
   const caps = createCapSpin(squad), dropped = createDeathProps(squad)
-  district?.rim?.(dropped.group)
-  district?.rim?.(effects.wire)
+  lights.street(dropped.group)
+  lights.street(effects.wire)
   let capRound, tap = null
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
@@ -172,7 +117,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const baseFov = storm ? 65 : 72
   const aim = createAimFeedback(baseFov)
   const state = { time: 0, viewId: -1, height: 1.55, kick: 0, roll: 0, stride: 0, bob: 0 }
-  let preset, currentQuality, shadowAt = -1, openSky = 1, viewportHeight = 1
+  let preset, currentQuality, viewportHeight = 1
   function resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight)
     const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt(preset.budget / (w * h)))
@@ -189,12 +134,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     preset = next
     currentQuality = newQuality
     if (alpine) setScanQuality(newQuality)
-    key.shadow.mapSize.set(preset.shadow, preset.shadow)
-    if (key.shadow.map) {
-      key.shadow.map.dispose()
-      key.shadow.map = null
-    }
-    renderer.shadowMap.needsUpdate = true
+    lights.shadowSize(preset.shadow)
     resize()
   }
   settings(quality)
@@ -223,8 +163,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       squad.add(avatar.group)
       for (const gun in GEAR) avatar.update({ id: i + 1, gun, alive: true }, .016)
       // After the update: the body and its guns only exist from the first one.
-      district?.rim?.(avatar.group)
-      edged?.(avatar.group)
+      lights.person(avatar.group)
       // Ten bodies in one go would hold the page for a second.
       await breathe()
     }
@@ -357,8 +296,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       const group = avatar.group
       if (!group.parent) {
         squad.add(group)
-        district?.rim?.(group)
-        edged?.(group)
+        lights.person(group)
       }
       const shove = shoves.get(p.id)
       body.center.set(p.x, p.y + .9, p.z)
@@ -413,27 +351,15 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     const dark = changes(game, state.time, camera)
     lamps?.setAvenueLamps(!dark)
     const flash = district?.update(state.time, camera, game?.tram) ?? 0
-    // The mirror and the shadow map never share a frame unless the shadow is long overdue.
     const mirrored = district?.reflect()
-    if (game && state.time >= shadowAt && (!mirrored || state.time >= shadowAt + .05)) {
-      renderer.shadowMap.needsUpdate = true
-      shadowAt = state.time + (currentQuality === 'low' ? .095 : currentQuality === 'medium' ? .045 : .018)
-    }
+    if (game) lights.shadows(state.time, currentQuality, mirrored)
     if (district) district.draw(state.time)
     else {
       renderer.clear()
       renderer.render(scene, camera)
     }
     if (game && (view.alive || view.fall < 1)) {
-      // Move the world-space key into the camera-local first-person rig.
-      fill.position.copy(key.position).transformDirection(camera.matrixWorldInverse)
-      const pos = camera.position
-      const lit = visible(pos.x, pos.z, pos.x + key.position.x, pos.z + key.position.z, pos.y, pos.y + key.position.y)
-      openSky = damp(openSky, lit ? 1 : .22, 9, dt)
-      fill.intensity = (storm ? 1.7 + flash * 2.8 : daylight.key) * openSky
-      ambient.intensity = storm ? 1.45 + flash * .9 : daylight.ambient * (.78 + openSky * .22)
-      if (!storm) rim.intensity = .36 + .55 * openSky
-      overlay.environmentRotation.setFromRotationMatrix(camera.matrixWorldInverse)
+      lights.update(camera, dt, flash)
       renderer.clearDepth()
       renderer.render(overlay, hands)
     }

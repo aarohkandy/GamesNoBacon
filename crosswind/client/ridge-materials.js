@@ -65,9 +65,9 @@ export function snowLayers(low) {
   return {map,normalMap:layer(slope,'relief'),roughnessMap:layer(packed,'compaction')}
 }
 
-// Warm light on the snow, baked into a UV1 irradiance field: each lit window
-// throws the shape of its own panes, each lamp a pool. Positions come from the
-// modeled windows and fittings; the lamps indoors are in ridge-light.js.
+// The small bulbs on the strings are too many to light one by one: their pools
+// are painted into a UV1 irradiance field at the places the bulbs hang. Lamps
+// and windows are lit live in ridge-light.js.
 export function bakeStationLight(group, lights, low) {
   const size=low ? 512 : 1024
   const canvas=document.createElement('canvas')
@@ -77,34 +77,7 @@ export function bakeStationLight(group, lights, low) {
   g.fillRect(0,0,size,size)
   g.globalCompositeOperation='lighter'
   const px=size/76
-  // A casement's light: widening away from the wall, split by its glazing bar, fading out.
-  function spill({x,z,nx,nz,width}) {
-    const reach=3.3
-    /** @returns {[number, number]} */
-    const at=(side,out) => [(x+38+nz*side+nx*out)*px, (z+38-nx*side+nz*out)*px]
-    const [x0,y0]=at(0,0), [x1,y1]=at(0,reach)
-    const fade=g.createLinearGradient(x0,y0,x1,y1)
-    fade.addColorStop(0,'#3a2410')
-    fade.addColorStop(.22,'#e9a45c')
-    fade.addColorStop(.55,'#8a5a2c')
-    fade.addColorStop(1,'#000000')
-    g.fillStyle=fade
-    g.filter='blur('+(px*.11).toFixed(1)+'px)'
-    for (const side of [-1,1]) {
-      g.beginPath()
-      g.moveTo(...at(side*.05,.25))
-      g.lineTo(...at(side*width*.5,.25))
-      g.lineTo(...at(side*width*.95,reach))
-      g.lineTo(...at(side*.14,reach))
-      g.fill()
-    }
-    g.filter='none'
-  }
   for (const light of lights) {
-    if (light.window) {
-      spill(light)
-      continue
-    }
     const {x,z,radius,ceiling}=light
     const u=(x+38)*px, v=(z+38)*px, r=radius*1.4*px
     const pool=g.createRadialGradient(u,v,0,u,v,r)

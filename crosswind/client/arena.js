@@ -8,6 +8,7 @@ import { facadeDetails } from './arena-facades.js'
 import { stackFreight } from './dress-cover.js'
 import { placeProps } from './dress-kit.js'
 import { contact, wallWear } from './arena-wear.js'
+import { buildCapeLife } from './arena-life.js'
 
 export { configureCapeLighting } from './arena-light.js'
 
@@ -377,6 +378,7 @@ export function buildArena(scene, quality = 'high') {
   finishCapeMaterials(group, low)
   scene.add(group)
   stackFreight(scene, cargo, low)
+  buildCapeLife(scene, low)
   if (live) placeProps(scene, 'quay', quayside(), { shadow: !low })
   return group
 }

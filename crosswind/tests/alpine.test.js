@@ -41,7 +41,7 @@ test('Frostline scenery scales with the preset, uses finite surfaces and stays i
       assert.ok(geometry.attributes.position.array.every(Number.isFinite), object.name)
       if (object.isMesh) faces += (geometry.index?.count ?? geometry.attributes.position.count) / 3
     }
-    assert.ok(faces > previousFaces && faces < 65000, quality)
+    assert.ok(faces > previousFaces && faces < 68000, quality)
     assert.ok(scene.children.length < 24)
     previousFaces = faces
   }

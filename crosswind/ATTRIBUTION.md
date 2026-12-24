@@ -57,8 +57,11 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 | Coach gun | [Double Barrel Shotgun](https://sketchfab.com/3d-models/04741a40f2224cffafc343b0236d5bbe) | Pepego |
 | Tram (`public/dress/street/street.glb`) | [Falkenried A - old tram](https://sketchfab.com/3d-models/543c7d2661b5408ea0c371ec713a21df) | RafalTlalka |
 | Lorries | [Opel Blitz Truck](https://sketchfab.com/3d-models/9fedd4afac6d400884b90a95451a4835) | lokeig |
+| Saloon cars (`public/dress/car/car.glb`, licence text beside it) | [1936 Cord 812 Look-alike 3D model](https://sketchfab.com/3d-models/9820520a86a9429db1b7c18efa3e2430) | robinmikart |
 
 Changed from the original (CC BY): the destination boards in the tram texture were repainted to read SOUTH PIER.
+
+Changed from the original (CC BY): the saloon was refitted to the game's car box, its side pipes and lettering removed, the body decimated with a second distant version, and its materials baked to one new colour and one occlusion/roughness/metal texture. Burnt and rain-wet finishes are made in the game.
 
 Poly Haven CC0 models (rescaled, decimated, textures resized; the cement sack is re-skinned in hessian and the radio's green paint repainted as walnut):
 

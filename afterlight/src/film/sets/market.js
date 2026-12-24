@@ -3,14 +3,10 @@
 // Mara and Sil stand at the origin. The camera side is +Z, the stairs -Z, the water +X.
 // flood(metres) lays a sheet of sea over the setts; 0 takes it away again.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
 import { createActor } from '../cast.js';
-import { dress } from '../acting/cloth.js';
 import { bakePools, catchLamps, lampGlass, lantern, puffs } from './market-light.js';
-import { loadMotion, retarget } from '../kit/motion.js';
 import { sack, sign } from './quay.js';
 import { createCity } from './city.js';
 
@@ -232,20 +228,6 @@ export default async function market(kit) {
     watchman.update(.001, { still: true });
     watchman.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
     watchman.root.updateMatrixWorld(true);
-    let head = null;
-    watchman.root.traverse(o => { if (!head && o.isBone && HEAD.test(o.name)) head = o; });
-    if (head) {
-      const at = head.getWorldPosition(V()), cap = new T.Group();
-      const serge = kit.own(new T.MeshStandardMaterial({ color: 0x1b2230, roughness: .85 }));
-      const crown = new T.Mesh(kit.own(new T.SphereGeometry(.118, 18, 8, 0, PI * 2, 0, PI / 2).scale(1, .66, 1.1)), serge);
-      const peak = new T.Mesh(kit.own(cyl(.082, .082, .014, 16).scale(1, 1, .8)), serge);
-      peak.position.set(0, .006, .1);
-      cap.add(crown, peak);
-      cap.position.set(at.x + Math.sin(.32) * .012, at.y + .135, at.z + Math.cos(.32) * .012);
-      cap.rotation.y = .32;
-      group.add(cap);
-      head.attach(cap);
-    }
     watchman.root.traverse(o => { o.raycast = () => {}; });
     group.add(watchman.root);
   }
@@ -448,224 +430,50 @@ function wall(batch, r, [x, y, z], turn, width, height, material, tint, share = 
 }
 
 // ---------- the crowd ----------
-// Our own people, each posed once from captured movement (kit/motion), thinned to a few thousand
-// triangles. One draw each, their own coat, height, hat and load, shifting their weight at their own pace.
+// Townsfolk from the shared cast at distance detail; each keeps its own idle (cast.js).
 
-const HUMANS = new URL('../../../assets/models/humans/', import.meta.url).href;
-const MOTION = new URL('../../../assets/motion/', import.meta.url);
-const POSES = ['idle', 'idle_heavy', 'idle_look', 'look_wary', 'walk_sad', 'hold', 'rail'];
-const HIDDEN = /teeth|tongue|eye|lash|brow|button|pencil/;
-const COATS = [0x1e2936, 0x35261c, 0x252a1f, 0x232326, 0x3b2220, 0x33312d, 0x172a28, 0x44361f];
-const SCARVES = [0x6e2f25, 0x56603f, 0x5a5042, 0x2f4058, 0x8a6a30];
-const HEAD = /^head$/i;
-
-// One posed body, or one that keeps moving: every part merged into one skinned mesh, so one draw each.
-function figure(kit, material, gltf, lib, { pose, at, coat, legs, hat, scarf, basket, live }) {
-  const model = cloneSkinned(gltf.scene);
-  model.updateMatrixWorld(true);
-  // nobody is ever left in the model's bind pose: the captured clip, or the body's own idle
-  const clip = lib?.[pose] ? retarget(model, lib[pose]) : gltf.animations.find(a => a.name.toLowerCase().endsWith('idle'));
-  const mixer = new T.AnimationMixer(model);
-  mixer.clipAction(clip).play();
-  mixer.setTime(at % clip.duration);
-  model.updateMatrixWorld(true);
-  const bones = [], inverses = [], slot = new Map();
-  const position = [], color = [], cloth = [], joints = [], weights = [], index = [];
-  const v = V(), c = new T.Color();
-  model.traverse((/** @type {any} */ o) => {
-    if (!o.isSkinnedMesh || HIDDEN.test(o.name)) return;
-    const remap = o.skeleton.bones.map((bone, i) => {
-      if (!slot.has(bone.name)) { slot.set(bone.name, bones.length); bones.push(bone); inverses.push(o.skeleton.boneInverses[i]); }
-      return slot.get(bone.name);
-    });
-    const material = o.material.name;
-    const cell = /head/.test(o.name) ? .013 : .028;
-    const skin = /skin/.test(material), hair = /hair/.test(material), coatPart = !skin && !hair && !/boots|trousers/.test(material);
-    c.set(skin ? 0x7d5b4a : hair ? 0x1f1812 : /boots/.test(material) ? 0x16110d : /trousers/.test(material) ? legs : coat);
-    // vertices that fall in one small cube become one
-    const seen = new Map(), sums = [], map = [];
-    const { position: from, skinIndex, skinWeight } = o.geometry.attributes;
-    for (let i = 0; i < from.count; i++) {
-      v.fromBufferAttribute(from, i).applyMatrix4(o.bindMatrix);
-      const key = Math.round(v.x / cell) + ',' + Math.round(v.y / cell) + ',' + Math.round(v.z / cell);
-      let j = seen.get(key);
-      if (j === undefined) {
-        seen.set(key, j = sums.length);
-        sums.push([0, 0, 0, 0, i]);
-      }
-      const s = sums[j];
-      s[0] += v.x; s[1] += v.y; s[2] += v.z; s[3]++;
-      map.push(j);
-    }
-    const first = position.length / 3;
-    for (const [sx, sy, sz, n, i] of sums) {
-      const x = sx / n, y = sy / n, z = sz / n;
-      position.push(x, y, z);
-      // wool hangs in long folds, darker in the valleys
-      const fold = coatPart && y < 1.45 ? Math.max(0, Math.sin(Math.atan2(x, z) * 13 + Math.sin(y * 7) * 1.6)) ** 2 : 0;
-      const k = 1 - .26 * fold;
-      color.push(c.r * k, c.g * k, c.b * k);
-      cloth.push(skin || hair ? 0 : 1);
-      joints.push(remap[skinIndex.getX(i)], remap[skinIndex.getY(i)], remap[skinIndex.getZ(i)], remap[skinIndex.getW(i)]);
-      weights.push(skinWeight.getX(i), skinWeight.getY(i), skinWeight.getZ(i), skinWeight.getW(i));
-    }
-    const list = o.geometry.index;
-    for (let i = 0; i < list.count; i += 3) {
-      const a = map[list.getX(i)], b = map[list.getX(i + 1)], d = map[list.getX(i + 2)];
-      if (a !== b && b !== d && a !== d) index.push(first + a, first + b, first + d);
-    }
-  });
-  const body = new T.BufferGeometry();
-  body.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-  body.setAttribute('color', new T.Float32BufferAttribute(color, 3));
-  body.setAttribute('cloth', new T.Float32BufferAttribute(cloth, 1));
-  body.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4));
-  body.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
-  body.setIndex(index);
-  body.computeVertexNormals();
-  crevices(body);
-
-  // hats and loads are placed on the posed person, then carried back to the bind pose on one bone
-  const where = name => bones.find(b => name.test(b.name));
-  const headBone = where(HEAD), neckBone = where(/^neck/i), handBone = where(/^hand_?r$/i);
-  const head = headBone.getWorldPosition(V()), neck = neckBone.getWorldPosition(V()), hand = handBone.getWorldPosition(V());
-  const parts = [body];
-  const on = (part, hex, x, y, z, bone) => {
-    const i = bones.indexOf(bone), count = part.attributes.position.count, tone = new T.Color(hex);
-    part.deleteAttribute('uv');
-    if (!part.index) part.setIndex([...Array(count).keys()]);
-    part.translate(x, y, z).applyMatrix4(bone.matrixWorld.clone().multiply(inverses[i]).invert());
-    part.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: count }, () => [tone.r, tone.g, tone.b]).flat(), 3));
-    part.setAttribute('cloth', new T.Float32BufferAttribute(new Array(count).fill(1), 1));
-    part.setAttribute('skinIndex', new T.Uint16BufferAttribute(Array.from({ length: count }, () => [i, 0, 0, 0]).flat(), 4));
-    part.setAttribute('skinWeight', new T.Float32BufferAttribute(Array.from({ length: count }, () => [1, 0, 0, 0]).flat(), 4));
-    parts.push(part);
-  };
-  if (hat === 'cap') {
-    on(new T.SphereGeometry(.108, 14, 7, 0, PI * 2, 0, PI / 2).scale(1, .62, 1.1), 0x2a2925, head.x, head.y + .13, head.z + .012, headBone);
-    on(cyl(.075, .075, .014, 12).scale(1, 1, .8), 0x1d1c19, head.x, head.y + .135, head.z + .11, headBone);
-  } else if (hat === 'felt') {
-    on(cyl(.078, .097, .1, 14), 0x2b2420, head.x, head.y + .175, head.z + .012, headBone);
-    on(cyl(.15, .15, .012, 18), 0x2b2420, head.x, head.y + .132, head.z + .012, headBone);
-  } else if (hat === 'kerchief') {
-    on(new T.SphereGeometry(.122, 14, 9, 0, PI * 2, 0, PI * .62).rotateX(-.45), scarf ?? 0x6e2f25, head.x, head.y + .08, head.z - .004, headBone);
-  }
-  if (scarf && hat !== 'kerchief') {
-    // round the neck, not the face
-    on(new T.TorusGeometry(.062, .024, 8, 16).rotateX(PI / 2).scale(1, 1.2, 1.15), scarf, neck.x, neck.y + .005, neck.z + .012, neckBone);
-    on(box(.066, .2, .022), scarf, neck.x + .032, neck.y - .13, neck.z + .092, neckBone);
-  }
-  if (basket) {
-    on(cyl(.16, .12, .17, 14), 0x6a5030, hand.x - .04, hand.y - .2, hand.z + .02, handBone);
-    on(new T.TorusGeometry(.14, .012, 6, 16, PI), 0x5a4228, hand.x - .04, hand.y - .13, hand.z + .02, handBone);
-    for (let i = 0; i < 5; i++) on(new T.IcosahedronGeometry(.05, 1), i % 2 ? 0x54643c : 0x8a7a50, hand.x - .11 + i * .035, hand.y - .11, hand.z + .02 + (i % 2) * .05, handBone);
-  }
-  const geometry = mergeGeometries(parts);
-  const mesh = new T.SkinnedMesh(geometry, material);
-  mesh.bind(new T.Skeleton(bones, inverses), new T.Matrix4());
-  const person = new T.Group();
-  if (live) {
-    kit.own(geometry);
-    kit.own(mesh.skeleton);
-    mesh.frustumCulled = false;
-    person.add(model, mesh);
-    model.traverse(o => { if (o.isMesh) o.visible = false; });
-    return { person, mesh, mixer, head: headBone };
-  }
-  // frozen: the pose is written into plain geometry once
-  mesh.updateMatrixWorld(true);
-  mesh.skeleton.update();
-  const posed = geometry.clone();
-  const to = posed.attributes.position;
-  for (let i = 0; i < to.count; i++) { mesh.getVertexPosition(i, v); to.setXYZ(i, v.x, v.y, v.z); }
-  posed.deleteAttribute('skinIndex');
-  posed.deleteAttribute('skinWeight');
-  posed.computeVertexNormals();
-  geometry.dispose();
-  mesh.skeleton.dispose();
-  const still = new T.Mesh(kit.own(posed), material);
-  person.add(still);
-  return { person, mesh: still };
-}
-
-// darken where the surface folds inward: under the arms, at the collar, in the gathers
-function crevices(geometry) {
-  const p = geometry.attributes.position, n = geometry.attributes.normal, colour = geometry.attributes.color, index = geometry.index;
-  const sum = Array.from({ length: p.count }, () => [0, 0, 0, 0]);
-  for (let i = 0; i < index.count; i += 3) for (let e = 0; e < 3; e++) {
-    const a = index.getX(i + e), b = index.getX(i + (e + 1) % 3);
-    for (const [x, y] of [[a, b], [b, a]]) { sum[x][0] += p.getX(y); sum[x][1] += p.getY(y); sum[x][2] += p.getZ(y); sum[x][3]++; }
-  }
-  sum.forEach(([x, y, z, count], i) => {
-    if (!count) return;
-    const hollow = (x / count - p.getX(i)) * n.getX(i) + (y / count - p.getY(i)) * n.getY(i) + (z / count - p.getZ(i)) * n.getZ(i);
-    const k = 1 - T.MathUtils.clamp(hollow * 110, -.1, .42);
-    colour.setXYZ(i, colour.getX(i) * k, colour.getY(i) * k, colour.getZ(i) * k);
-  });
-}
+const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_4', 'townsfolk_5', 'townsfolk_6'];
 
 async function crowd(kit, group, r, { foot, run, rise }) {
-  const names = ['sil', 'ines', 'sil', 'spare'];
-  const [bodies, lib] = await Promise.all([
-    Promise.all(names.map(n => new GLTFLoader().loadAsync(HUMANS + n + '.glb'))),
-    loadMotion(MOTION, POSES).catch(error => (console.warn('Afterlight crowd motion missing', error), null)),
-  ]);
-  // the same woven normal as the leads' coats, and nowhere on skin or hair
-  const wool = { material: new T.MeshStandardMaterial({ name: 'wool', vertexColors: true }) };
-  const material = kit.own(dress(wool));
-  wool.material = null;
-  material.envMapIntensity = .35;
-  const woven = material.onBeforeCompile;
-  material.onBeforeCompile = (shader, renderer) => {
-    woven.call(material, shader, renderer);
-    shader.vertexShader = 'attribute float cloth; varying float vCloth;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = cloth;');
-    shader.fragmentShader = 'varying float vCloth;\n' + shader.fragmentShader.replace('float hx=dot(grad', 'grad *= vCloth; float hx=dot(grad');
-  };
-  material.customProgramCacheKey = () => 'crowd-wool';
-  const people = [], moving = [];
+  const made = [], mouths = [];
+  let n = 0;
   const put = (x, y, z, yaw, body, pose, extra = {}) => {
-    const i = people.length + moving.length;
-    const made = figure(kit, material, bodies[body], lib, {
-      pose, at: 1.3 + i * 1.77, coat: COATS[(i * 3) % COATS.length], legs: [0x17171a, 0x241d17, 0x1c2024][i % 3],
-      hat: ['cap', 'felt', 'cap', null, 'kerchief'][(i * 2 + body) % 5], ...extra,
-    });
-    const { person, mesh } = made;
-    mesh.name = 'crowd';
-    person.position.set(x, y, z);
-    person.rotation.y = yaw;
-    person.scale.setScalar(extra.size ?? .9 + r() * .17);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.raycast = () => {};
-    group.add(person);
-    if (extra.live) moving.push({ ...made, rate: .8 + r() * .35 });
-    else people.push({ person, mesh, x, yaw, pace: .45 + r() * .7, phase: r() * 9 });
+    const size = extra.size ?? .95 + r() * .08;
+    made.push(createActor(FOLK[n++ % FOLK.length], { far: true }).then(actor => {
+      actor.place(V(x, y, z), yaw);
+      actor.root.scale.setScalar(size);
+      actor.root.traverse(o => { o.raycast = () => {}; });
+      actor.root.name = 'crowd';
+      group.add(actor.root);
+      if (extra.live) mouths.push({ head: actor.person.bones['Bip01 Head'], person: actor.root });
+    }).catch(error => console.warn('Afterlight crowd figure', error)));
   };
   const step = n => [rise * (n + 1), foot - run * n - run / 2];
 
   // at the gates: two talking, a mother and child, a porter with his load, the rest craning at the stairs
-  put(-.55, 0, -2.75, 1.25, 0, 'idle_heavy', { hat: 'cap', scarf: SCARVES[0], live: true });
-  put(.18, 0, -2.7, -1.2, 1, 'idle_look', { hat: 'felt', live: true });
-  put(1.35, 0, -3.25, PI - .15, 3, 'rail', { hat: 'cap' });
-  put(1.15, 0, -2.3, PI + .5, 1, 'idle_look', { hat: 'kerchief', scarf: SCARVES[1], basket: true, live: true });
-  put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { hat: null, size: .66, scarf: SCARVES[4], live: true });
-  put(-.4, 0, -3.3, PI - .5, 0, 'idle', { hat: 'felt', scarf: SCARVES[3] });
-  put(2.3, 0, -2.6, PI + .8, 0, 'hold', { hat: 'cap' });
+  put(-.55, 0, -2.75, 1.25, 0, 'idle_heavy', { live: true });
+  put(.18, 0, -2.7, -1.2, 1, 'idle_look', { live: true });
+  put(1.35, 0, -3.25, PI - .15, 3, 'rail', {  });
+  put(1.15, 0, -2.3, PI + .5, 1, 'idle_look', { live: true });
+  put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { size: .66, live: true });
+  put(-.4, 0, -3.3, PI - .5, 0, 'idle', {  });
+  put(2.3, 0, -2.6, PI + .8, 0, 'hold', {  });
   // families already climbing, spread out so each one reads
   for (const [x, n, body, pose, extra] of [
-    [-.95, 2, 1, 'walk_sad', { basket: true }], [-.4, 3, 3, 'walk_sad', { size: .68 }], [1.4, 4, 0, 'idle_look', { scarf: SCARVES[2] }],
-    [.4, 7, 1, 'walk_sad', {}], [-1.15, 9, 3, 'idle', { scarf: SCARVES[0] }], [1.55, 10, 1, 'walk_sad', {}], [.1, 13, 0, 'idle_heavy', {}],
+    [-.95, 2, 1, 'walk_sad', {}], [-.4, 3, 3, 'walk_sad', { size: .68 }], [1.4, 4, 0, 'idle_look', {  }],
+    [.4, 7, 1, 'walk_sad', {}], [-1.15, 9, 3, 'idle', {  }], [1.55, 10, 1, 'walk_sad', {}], [.1, 13, 0, 'idle_heavy', {}],
   ]) {
     const [y, z] = step(n);
     put(x, y, z, PI + (r() - .5) * .9, body, pose, extra);
   }
   // a pair over the fish, shoppers and a porter down the sides
-  put(-2.75, 0, -.35, -1.5, 1, 'idle', { hat: 'kerchief', scarf: SCARVES[3], basket: true, live: true });
+  put(-2.75, 0, -.35, -1.5, 1, 'idle', { live: true });
   put(-2.8, 0, -1.6, -2.2, 0, 'idle_heavy', {});
-  put(2.7, 0, -1.3, 1.5, 3, 'idle_look', { scarf: SCARVES[2], live: true });
+  put(2.7, 0, -1.3, 1.5, 3, 'idle_look', { live: true });
   put(2.75, 0, -4.5, 2.2, 3, 'hold', {});
   put(-3.0, 0, -5.2, .4, 3, 'idle', {});
   // the boy on the slip who takes the line, in a pale apron
-  put(EDGE - .5, 0, .35, PI / 2 + .3, 3, 'idle_look', { hat: 'cap', size: .79 });
+  put(EDGE - .5, 0, .35, PI / 2 + .3, 3, 'idle_look', { size: .79 });
   const apron = new T.Mesh(kit.own(new T.PlaneGeometry(.26, .52)), kit.materials.cloth);
   apron.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(apron.geometry.attributes.position.count * 3).fill(.6), 3));
   apron.position.set(EDGE - .5 + Math.sin(PI / 2 + .3) * .16, .66, .35 + Math.cos(PI / 2 + .3) * .16);
@@ -673,37 +481,6 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   apron.raycast = () => {};
   group.add(apron);
 
-  // beyond 8 m: one draw for all of them, no shadow, a plain cloth without the weave, swaying in the vertex shader
-  const clock = { value: 0 }, plain = kit.own(new T.MeshStandardMaterial({ vertexColors: true, roughness: material.roughness, envMapIntensity: .35 }));
-  plain.onBeforeCompile = shader => {
-    shader.uniforms.uClock = clock;
-    shader.vertexShader = 'attribute vec2 stance; uniform float uClock;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\ntransformed.x += sin(uClock * .8 + stance.x) * .018 * smoothstep(.1, 1.4, position.y - stance.y);');
-  };
-  plain.customProgramCacheKey = () => 'crowd-far';
-  const far = people.filter(p => p.person.position.z < -4);
-  const block = new T.Mesh(kit.own(mergeGeometries(far.map(entry => {
-    entry.person.updateMatrix();
-    group.remove(entry.person);
-    people.splice(people.indexOf(entry), 1);
-    const geometry = kit.own(entry.mesh.geometry.clone().applyMatrix4(entry.person.matrix)), { count } = geometry.attributes.position;
-    geometry.setAttribute('stance', new T.Float32BufferAttribute(Array.from({ length: count * 2 }, (_, i) => i % 2 ? entry.person.position.y : entry.phase), 2));
-    return geometry;
-  }))), plain);
-  block.name = 'crowd';
-  block.receiveShadow = true;
-  block.raycast = () => {};
-  group.add(block);
-
-  return {
-    mouths: moving.map(({ head, person }) => ({ head, person })),
-    sway(t, dt) {
-      clock.value = t;
-      for (const { person, x, yaw, pace, phase } of people) {
-        person.rotation.y = yaw + Math.sin(t * pace * .6 + phase) * .08;
-        person.position.x = x + Math.sin(t * pace + phase) * .018;
-      }
-      for (const { mixer, rate } of moving) mixer.update(dt * rate);
-    },
-  };
+  await Promise.all(made);
+  return { mouths, sway() {} };
 }
