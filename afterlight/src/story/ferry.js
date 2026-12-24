@@ -343,7 +343,7 @@ const bridge = [
     ],
   }),
   end('following', 'The turn', 'South channel · mudflats', '05:06', 'storm', 'grief', [
-    ['Mara', 'Street’s under, hill’s dry. The hearing’s up there.'],
+    ['Mara', 'Our street’s under, and the hill’s dry. The hearing’s up there.'],
     ['Sil', 'No. You throw, I’ll hold. ... You missed, love.'],
     ['Mara', s => keepGoing(s) ? 'You made me promise. Then you turned round.' : 'I said I’d turn for you. You did it first.'],
     ['Sil', 'I know.', 'sil'],

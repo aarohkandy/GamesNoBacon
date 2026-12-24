@@ -1,14 +1,335 @@
-// Saturday, "Troop Train" (ridge).
-// Owner: frostline. PLACES.md has the plan.
+// Saturday, "Troop Train" (ridge). Owner: frostline. PLACES.md section 9.
+// The soldiers' train stands on a stone viaduct above the station, every window lit,
+// breathing steam. It is south of the map because the defenders start north and face it.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { SCAN_METRES, scannedMaterial } from '../materials.js'
 
-// A field left out keeps today's value. fog: [colour, near, far]. sky: [zenith, horizon]. key: [colour,
-// intensity, position]. exposure (times today's). rain: 0..1.6. lampTint (avenue lamps). lampLevel.
-// fires: [brazier, north car, west car] lit or not.
-export const row = {}
+// Cobalt snow night. `probe` scales the baked sky light, `land` the scenery that paints
+// its own. The moon stands behind the defenders, so the arches catch it.
+export const row = {
+  fog: [0x1c2c4c, 30, 260], sky: [0x0a1230, 0x3a5080], key: [0x8fb1d6, .6, [-30, 34, -26]],
+  probe: [.45, 0x6080c0], land: [.34, 0x90a0d0]
+}
 
-/** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-export function build(_ctx) {
+const Z = 66, DECK = 36          // the viaduct's middle line and the track on it
+const PITCH = 12.4, ARCHES = 12, WEST = -ARCHES * PITCH / 2
+const CARS = [-24, -13.8, -3.6, 6.6, 16.8]
+const FUNNEL = [32.6, DECK + 4.9]
+
+let seed = 9
+const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+
+// Parts that share a material become one draw: geometry plus one flat colour each.
+function bag() {
+  const parts = [], colour = new THREE.Color()
+  return {
+    add(geometry, hex, x = 0, y = 0, z = 0, shade = 1) {
+      const g = geometry.index ? geometry.toNonIndexed() : geometry
+      g.translate(x, y, z)
+      colour.setHex(hex).multiplyScalar(shade)
+      const n = g.attributes.position.count, rgb = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) colour.toArray(rgb, i * 3)
+      g.setAttribute('color', new THREE.BufferAttribute(rgb, 3))
+      parts.push(g)
+    },
+    box(w, h, d, hex, x, y, z, shade) { this.add(new THREE.BoxGeometry(w, h, d), hex, x, y, z, shade) },
+    mesh(name, material, metres = 0) {
+      const g = mergeGeometries(parts)
+      if (metres) {
+        // True-size stone: project each face along the axis it looks down.
+        const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
+        for (let i = 0; i < p.count; i++) {
+          const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i))
+          uv.setXY(i, (nx > .7 ? p.getZ(i) : p.getX(i)) / metres, (ny > .7 ? p.getZ(i) : p.getY(i)) / metres)
+        }
+      }
+      const mesh = new THREE.Mesh(g, material)
+      mesh.name = 'Saturday / ' + name
+      return mesh
+    }
+  }
+}
+
+function dataTexture(width, height, paint) {
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) data.set(paint((x + .5) / width, (y + .5) / height), (y * width + x) * 4)
+  }
+  const texture = new THREE.DataTexture(data, width, height)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return texture
+}
+
+// Four compartments side by side: a blind half down, one man, two men, kit on the rack.
+function compartments() {
+  return dataTexture(160, 56, (u, v) => {
+    const kind = Math.floor(u * 4), x = u * 4 - kind
+    const lamp = 1 - .45 * Math.hypot(x - .5, v - .95)
+    let c = [255 * lamp, 190 * lamp, 108 * lamp]
+    const head = (cx, cy, r) => Math.hypot((x - cx) * 1.05, v - cy) < r || v < cy - r * .7 && Math.abs(x - cx) < r * 1.8 - (cy - r - v) * .2
+    const man = kind === 1 && head(.42, .42, .15) || kind === 2 && (head(.27, .38, .13) || head(.72, .46, .14))
+    // A side cap sits on each head.
+    const cap = kind === 1 && Math.abs(x - .44) < .17 && v > .52 && v < .62 || kind === 2 && Math.abs(x - .28) < .14 && v > .46 && v < .55
+    const kit = kind === 3 && (v > .7 && v < .86 && x > .12 && x < .8 || Math.abs(x - .7 - (v - .4) * .12) < .025 && v < .7)
+    if (man || cap || kit) c = [58, 34, 24]
+    if (kind === 0 && v > .55) c = [168 - 30 * v, 96, 52]
+    // The sash and its one glazing bar.
+    if (x < .07 || x > .93 || v < .06 || v > .94 || Math.abs(v - .68) < .025) c = [34, 24, 18]
+    return [c[0], c[1], c[2], 255]
+  })
+}
+
+function softDot() {
+  return dataTexture(32, 32, (u, v) => {
+    const a = Math.max(0, 1 - Math.hypot(u - .5, v - .5) * 2)
+    return [255, 255, 255, Math.round(255 * a * a)]
+  })
+}
+
+function puff() {
+  const lumps = Array.from({ length: 26 }, () => [.5 + (rand() - .5) * .55, .5 + (rand() - .5) * .55, .09 + rand() * .15])
+  return dataTexture(64, 64, (u, v) => {
+    let a = 0, lit = 0
+    for (const [x, y, r] of lumps) {
+      const d = Math.max(0, 1 - Math.hypot(u - x, v - y) / r)
+      a += d * .55
+      lit += d * Math.max(0, v - y + r) * 2
+    }
+    const edge = Math.max(0, 1 - Math.hypot(u - .5, v - .5) * 2.1)
+    const tone = Math.round(150 + 105 * Math.min(1, lit))
+    return [tone, tone, tone, Math.round(255 * Math.min(1, a) * Math.min(1, edge * 2.4))]
+  })
+}
+
+function viaduct(stone, snow) {
+  const spring = DECK - .8 - .6 - 5          // where each arch starts to curve
+  for (let i = 0; i <= ARCHES; i++) {
+    const x = WEST + i * PITCH, height = spring + 24
+    // Piers batter outwards towards their feet, down into the slope and the valley.
+    const pier = new THREE.BoxGeometry(2.4, height, 3.4, 1, 6, 1)
+    const p = pier.attributes.position
+    for (let k = 0; k < p.count; k++) {
+      const down = .5 - p.getY(k) / height
+      p.setX(k, p.getX(k) * (1 + .5 * down))
+      p.setZ(k, p.getZ(k) * (1 + .34 * down))
+    }
+    pier.computeVertexNormals()
+    stone.add(pier, 0x8b909c, x, spring - height / 2, Z, .9 + rand() * .15)
+    stone.box(3, .42, 3.95, 0xa6abb4, x, spring, Z)
+    snow.box(3.02, .1, 3.97, 0xffffff, x, spring + .26, Z)
+  }
+  for (let i = 0; i < ARCHES; i++) {
+    const x = WEST + (i + .5) * PITCH, top = DECK - .8, half = PITCH / 2
+    const shape = new THREE.Shape()
+    shape.moveTo(-half, spring)
+    shape.lineTo(-5, spring)
+    shape.absarc(0, spring, 5, Math.PI, 0, true)
+    shape.lineTo(half, spring)
+    shape.lineTo(half, top)
+    shape.lineTo(-half, top)
+    stone.add(new THREE.ExtrudeGeometry(shape, { depth: 3.2, bevelEnabled: false, curveSegments: 16 }), 0x848a97, x, 0, Z - 1.6, .92 + rand() * .12)
+    // The ring of cut stones round the arch, each its own shade.
+    for (let k = 0; k < 17; k++) {
+      const a = (k + .5) / 17 * Math.PI
+      const block = new THREE.BoxGeometry(.66, .92, 3.46).rotateZ(a - Math.PI / 2)
+      stone.add(block, 0xa3a7b0, x + Math.cos(a) * 5.3, spring + Math.sin(a) * 5.3, Z, .8 + rand() * .34)
+    }
+  }
+  const length = ARCHES * PITCH + 3
+  stone.box(length, .34, 3.9, 0xa6abb4, 0, DECK - .92, Z)
+  stone.box(length, .78, 4.2, 0x7e8491, 0, DECK - .39, Z)
+  for (const side of [-1.95, 1.95]) {
+    stone.box(length, .86, .34, 0x8b909c, 0, DECK + .43, Z + side)
+    stone.box(length, .16, .5, 0xa6abb4, 0, DECK + .93, Z + side)
+    for (let x = -length / 2 + 1; x < length / 2 - 1; x += 2.2) {
+      snow.box(2.25, .09 + rand() * .11, .46, 0xffffff, x, DECK + 1.06, Z + side)
+    }
+  }
+}
+
+function train(iron, snow, glass, spill) {
+  const olive = 0x35432f, dark = 0x17191c, roof = 0x34383e, red = 0x7e2015, brass = 0x9a7838
+  // One window on both sides: tile `kind` of the four compartments, with its own brightness.
+  const pane = (x, y, w, h, kind, shade) => {
+    for (const side of [-1, 1]) {
+      const quad = new THREE.PlaneGeometry(w, h)
+      const uv = quad.attributes.uv
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (kind + uv.getX(i)) / 4)
+      if (side < 0) quad.rotateY(Math.PI)
+      glass.add(quad, 0xffffff, x, y, Z + side * 1.43, shade)
+    }
+    const fall = new THREE.PlaneGeometry(1.8, 1.5).rotateX(-Math.PI / 2)
+    spill.add(fall, 0xffffff, x, DECK + 1.19, Z - 1.95, shade * .5)
+  }
+  const wheel = (x, r, hex) => {
+    for (const side of [-1, 1]) {
+      iron.add(new THREE.CylinderGeometry(r, r, .16, 14).rotateX(Math.PI / 2), dark, x, DECK + .16 + r, Z + side * .82)
+      iron.add(new THREE.CylinderGeometry(r * .42, r * .42, .2, 10).rotateX(Math.PI / 2), hex, x, DECK + .16 + r, Z + side * .84)
+    }
+  }
+  // A shallow arched roof with its own weight of snow.
+  const arched = (into, hex, x, length, y, radius, rise) => {
+    const half = new THREE.CylinderGeometry(radius, radius, length, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2)
+    half.scale(1, rise / radius, 1)
+    into.add(half, hex, x, y, Z)
+  }
+  for (const z of [-.72, .72]) iron.box(ARCHES * PITCH, .14, .09, 0x22242a, 0, DECK + .09, Z + z)
+  for (const x of CARS) {
+    iron.box(9.4, 2.35, 2.8, olive, x, DECK + 2.3, Z, .9 + rand() * .2)
+    iron.box(9.44, .09, 2.84, 0x8d7c4d, x, DECK + 1.83, Z)
+    iron.box(9.44, .09, 2.84, 0x8d7c4d, x, DECK + 3.06, Z)
+    iron.box(9.2, .28, 2.5, dark, x, DECK + .98, Z)
+    arched(iron, roof, x, 9.5, DECK + 3.46, 1.45, .55)
+    arched(snow, 0xffffff, x + (rand() - .5) * .3, 8.6 + rand() * .7, DECK + 3.6, 1.2, .5)
+    for (const bogie of [-3.3, 3.3]) {
+      iron.box(2.3, .34, 2.1, dark, x + bogie, DECK + .74, Z)
+      wheel(x + bogie - .72, .42, 0x2b2d33)
+      wheel(x + bogie + .72, .42, 0x2b2d33)
+    }
+    iron.box(.8, 2, 1.3, dark, x + 5.1, DECK + 2.1, Z)
+    for (const end of [-4.35, 4.35]) iron.box(.62, 2.0, 2.86, 0x26301f, x + end, DECK + 2.2, Z)
+    for (let i = 0; i < 6; i++) pane(x - 3.4 + i * 1.36, DECK + 2.45, .85, 1, Math.floor(rand() * 4), .85 + rand() * .3)
+  }
+  // The engine faces east: cab, boiler, smokebox, funnel, dome.
+  iron.box(3.0, 2.9, 2.9, dark, 24, DECK + 2.6, Z, 1.2)
+  arched(iron, roof, 24, 3.4, DECK + 4.05, 1.55, .5)
+  arched(snow, 0xffffff, 24, 2.9, DECK + 4.2, 1.25, .42)
+  iron.box(12.2, .42, 2.5, dark, 28.6, DECK + 1.55, Z)
+  iron.add(new THREE.CylinderGeometry(1.2, 1.2, 7.6, 20).rotateZ(Math.PI / 2), 0x202327, 29.3, DECK + 2.95, Z)
+  for (const x of [27.2, 29.4, 31.6]) iron.add(new THREE.CylinderGeometry(1.23, 1.23, .09, 20).rotateZ(Math.PI / 2), brass, x, DECK + 2.95, Z)
+  iron.add(new THREE.CylinderGeometry(1.3, 1.3, 1.1, 20).rotateZ(Math.PI / 2), dark, 33.5, DECK + 2.95, Z)
+  iron.add(new THREE.CylinderGeometry(.42, .3, 1.15, 14), dark, FUNNEL[0], DECK + 4.55, Z)
+  iron.add(new THREE.SphereGeometry(.56, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), brass, 29, DECK + 4.05, Z)
+  arched(snow, 0xffffff, 28.6, 6, DECK + 3.95, .62, .28)
+  iron.box(.34, .5, 3, red, 34.55, DECK + 1.6, Z)
+  for (const x of [26.4, 28.6, 30.8]) wheel(x, .98, red)
+  wheel(23.6, .5, 0x2b2d33)
+  wheel(33, .5, 0x2b2d33)
+  for (const side of [-1, 1]) {
+    iron.box(5.2, .1, .08, 0x777d86, 28.6, DECK + 1.1, Z + side * .98)
+    iron.add(new THREE.CylinderGeometry(.42, .42, 1.3, 12).rotateZ(Math.PI / 2), dark, 33.2, DECK + 1.25, Z + side * 1.05)
+  }
+  pane(23.3, DECK + 3.2, .6, .7, 0, .6)
+  pane(24.6, DECK + 3.2, .6, .7, 3, .5)
+  // Headlamp housing, and the signal post the train is waiting at.
+  iron.box(.45, .55, .55, dark, 34.25, DECK + 3.55, Z)
+  iron.box(.16, 4.6, .16, dark, 38.5, DECK + 2.3, Z - 1.6)
+  iron.box(1.5, .3, .08, red, 37.9, DECK + 4.4, Z - 1.6)
+}
+
+// The station clock burns from inside on this night: its own two dials, lifted off the sign
+// mesh and drawn as lamps, so the hands stay black.
+function litDials(signs) {
+  const { position, uv } = signs.geometry.attributes, index = signs.geometry.index
+  const at = [], sheet = []
+  for (let t = 0; t < index.count; t += 3) {
+    const corners = [0, 1, 2].map(k => index.getX(t + k))
+    if (!corners.every(i => Math.abs(position.getX(i)) < 1.4 && position.getY(i) > 6.9 && position.getY(i) < 9.75 &&
+      (Math.abs(position.getZ(i) - 4.06) < .02 || Math.abs(position.getZ(i) - 8.1) < .02))) continue
+    for (const i of corners) {
+      at.push(position.getX(i), position.getY(i), position.getZ(i) + (position.getZ(i) < 6 ? -.008 : .008))
+      sheet.push(uv.getX(i), uv.getY(i))
+    }
+  }
+  if (!at.length) return null
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(sheet, 2))
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: signs.material.map, color: new THREE.Color(1.3, .98, .62) }))
+  mesh.name = 'Saturday / lit dials'
+  return mesh
+}
+
+/** ctx: { scene, map, quality, b, lights: { spot1, spot2, point }, row, night, card(), cone() } */
+export function build(ctx) {
   const group = new THREE.Group()
-  return { group, update(_time, _game) {} }
+  const stone = bag(), snow = bag(), iron = bag(), glass = bag(), spill = bag()
+  viaduct(stone, snow)
+  train(iron, snow, glass, spill)
+
+  const masonry = scannedMaterial('stone', { vertexColors: true, roughness: .93 })
+  masonry.color.setRGB(3.4, 4, 5)
+  const dot = softDot()
+  const windows = glass.mesh('windows', new THREE.MeshBasicMaterial({ map: compartments(), vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }))
+  const fall = spill.mesh('window light on the snow', new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(1.1, .62, .26), vertexColors: true,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }))
+  fall.renderOrder = 2
+  group.add(stone.mesh('viaduct', masonry, SCAN_METRES.stone),
+    snow.mesh('snow', new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc4cfe4, roughness: .9 })),
+    iron.mesh('train', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25 })), windows, fall)
+
+  const signs = ctx.b.find('Frostline / graphics')
+  const dials = signs && litDials(signs)
+  if (dials) group.add(dials)
+
+  // Headlamp: the lens, its glare and a beam thrown east through the falling snow.
+  const lens = ctx.card(1.9, 1.9, { color: 0xfff0c8, opacity: 1, texture: dot })
+  lens.material.color.multiplyScalar(2.6)
+  lens.position.set(34.6, DECK + 3.55, Z - .4)
+  const beam = ctx.cone(17, .22, 2.3, { color: 0xfff0c8, opacity: .045 })
+  beam.position.set(34.5, DECK + 3.55, Z)
+  beam.rotation.y = Math.PI / 2
+  const signal = ctx.card(1.1, 1.1, { color: 0xff2a12, opacity: 1, texture: dot })
+  signal.material.color.multiplyScalar(3)
+  group.add(lens, beam, signal)
+
+  // Steam: sixteen cards that leave the funnel, swell from 1.5 to 6 m and lie over westwards.
+  const puffs = 16
+  const cloud = new THREE.BufferGeometry()
+  const at = new Float32Array(puffs * 12), tint = new Float32Array(puffs * 16), uv = new Float32Array(puffs * 8), index = []
+  for (let i = 0; i < puffs; i++) {
+    uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8)
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
+  }
+  cloud.setAttribute('position', new THREE.BufferAttribute(at, 3))
+  cloud.setAttribute('color', new THREE.BufferAttribute(tint, 4))
+  cloud.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  cloud.setIndex(index)
+  const steam = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ map: puff(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
+  steam.name = 'Saturday / steam'
+  steam.frustumCulled = false
+  steam.renderOrder = 4
+  group.add(steam)
+
+  const panes = windows.geometry.attributes.color, lit = Float32Array.from(panes.array)
+  const perPane = 6 * 2 * 3   // two quads of six corners, three channels
+  let dark = -1, until = 0
+
+  const update = time => {
+    for (let i = 0; i < puffs; i++) {
+      const age = (time * .085 + i / puffs) % 1, size = 1.5 + 4.5 * age
+      const x = FUNNEL[0] - age ** 1.25 * 24 + Math.sin(i * 7) * age
+      const y = FUNNEL[1] + .4 + Math.sqrt(age) * 5.4 + Math.sin(i * 3 + age * 5) * .5 * age
+      const z = Z - .3 + Math.sin(i * 5) * 1.6 * age
+      const roll = i * 2.4 + age * 1.3, c = Math.cos(roll) * size / 2, s = Math.sin(roll) * size / 2
+      at.set([x - c + s, y - s - c, z, x + c + s, y + s - c, z, x + c - s, y + s + c, z, x - c - s, y - s + c, z], i * 12)
+      // Warm from the firebox and lamps where it leaves the funnel, moonlit blue above.
+      const warm = Math.max(0, 1 - age * 5), alpha = .7 * (1 - age) ** 1.3 * Math.min(1, age * 14)
+      for (let k = 0; k < 4; k++) tint.set([.17 + .4 * warm, .21 + .2 * warm, .31 + .06 * warm, alpha], i * 16 + k * 4)
+    }
+    cloud.attributes.position.needsUpdate = true
+    cloud.attributes.color.needsUpdate = true
+    // Now and then a man stands up in front of his lamp.
+    if (time > until) {
+      if (dark >= 0) panes.array.set(lit.subarray(dark * perPane, (dark + 1) * perPane), dark * perPane)
+      dark = Math.floor(Math.random() * 30)
+      for (let i = dark * perPane; i < (dark + 1) * perPane; i++) panes.array[i] = lit[i] * .16
+      panes.needsUpdate = true
+      until = time + 2.5 + Math.random() * 4
+    }
+    signal.position.set(37.3 + Math.sin(time * 1.6) * .22, DECK + 3.95 - Math.abs(Math.cos(time * 1.6)) * .06, Z - 1.75)
+    const fire = ctx.lights.point
+    fire.position.set(23.8, DECK + 2.4, Z - 2.3)
+    fire.color.setHex(0xff5a1a)
+    fire.distance = 11
+    fire.intensity = 42 * (.82 + .1 * Math.sin(time * 9.3) + .08 * Math.sin(time * 23))
+  }
+  update(0)
+
+  return { group, update }
 }

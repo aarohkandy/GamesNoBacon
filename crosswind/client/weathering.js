@@ -122,7 +122,7 @@ const waterHead = /* glsl */ `
   uniform vec4 wxPool;   // water level, sett tile, rain, stone relief
   uniform vec4 wxSheet;  // water roughness from, to, muddiness, how much the stone darkens under it
   uniform vec4 wxRim;    // damp: roughness cut, darkening; mud in the joints; dirt patches
-  uniform float wxSag;
+  uniform float wxSag, wxSoaked;
   uniform vec3 wxMud, wxJointColor, wxFilthColor;
   uniform vec4 wxRuts[4]; // along x or z, offset, width, depth
   uniform float wxMiddle;
@@ -187,9 +187,11 @@ const wallLay = /* glsl */ `
       // Rain runs down upright faces: long narrow streaks, read across whichever way the wall faces.
       vec2 facing = wxN.xz * wxN.xz;
       float onX = facing.x / max(facing.x + facing.y, .0001);
-      vec4 run = mix(texture2D(wxNoise, vec2(wxAt.x * 1.25, wxAt.y * .069) + .5),
-                     texture2D(wxNoise, vec2(wxAt.z * 1.25, wxAt.y * .069)), onX);
-      float streak = smoothstep(.52, .7, run.r * .8 + mid.g * .2) * wall * wxAmount.y;
+      float along = mix(wxAt.x, wxAt.z, onX);
+      // Two widths of run at unrelated spacings, so that neither is seen to repeat.
+      vec4 run = texture2D(wxNoise, vec2(along * .37, wxAt.y * .047) + vec2(.5, onX * .5));
+      vec4 drip = texture2D(wxNoise, vec2(along * .91, wxAt.y * .11) + .21);
+      float streak = smoothstep(.53, .73, drip.r * .55 + run.r * .35 + mid.g * .1) * wall * wxAmount.y;
       // Grime packed into the joints the scan's occlusion marks.
       float joint = 0.;
       #ifdef USE_AOMAP
@@ -228,6 +230,7 @@ const waterLay = /* glsl */ `
       float filth = smoothstep(.55, .72, texture2D(wxNoise, wxAt.xz * .4 + .19).g) * flat_;
       diffuseColor.rgb = mix(diffuseColor.rgb, wxJointColor, min(joint * wxRim.z, 1.));
       diffuseColor.rgb = mix(diffuseColor.rgb, wxFilthColor, min(filth * wxRim.w, 1.));
+      diffuseColor.rgb *= 1. - wxSoaked * flat_;
       diffuseColor.rgb *= mix(1., 1. - wxRim.y, wxDamp) * mix(1., 1. - wxSheet.w, wxWater);
       roughnessFactor = clamp(roughnessFactor + joint * .25, .045, 1.) * (1. - wxRim.x * wxDamp);
     #endif
@@ -328,8 +331,8 @@ function patch(material) {
       wxSplashColor: { value: v3(.022, .017, .012) }, wxStreakColor: { value: v3(.30, .28, .25) },
       wxGrimeColor: { value: v3(.010, .008, .006) }, wxSootColor: { value: v3(.012, .011, .010) },
       wxPool: { value: v4(0, 2, 1, .0065) }, wxSheet: { value: v4(.015, .10, .5, .65) },
-      wxRim: { value: v4(.55, .32, .75, .6) }, wxSag: { value: 1 },
-      wxMud: { value: v3(.010, .008, .006) }, wxJointColor: { value: v3(.018, .013, .008) },
+      wxRim: { value: v4(.55, .32, .6, .5) }, wxSag: { value: 1 }, wxSoaked: { value: .25 },
+      wxMud: { value: v3(.010, .008, .006) }, wxJointColor: { value: v3(.034, .026, .017) },
       wxFilthColor: { value: v3(.030, .022, .014) },
       wxRuts: { value: rutList([]) }, wxMiddle: { value: 0 }, wxHeight: { value: 0 }
     }
@@ -369,7 +372,7 @@ const wallPlaces = {
 const waterPlaces = {
   tile: ['wxPool', 'y'], rain: ['wxPool', 'z'], relief: ['wxPool', 'w'],
   glassy: ['wxSheet', 'x'], choppy: ['wxSheet', 'y'], murk: ['wxSheet', 'z'], darken: ['wxSheet', 'w'],
-  damp: ['wxRim', 'x'], dampDarken: ['wxRim', 'y'], joints: ['wxRim', 'z'], filth: ['wxRim', 'w'],
+  soaked: ['wxSoaked'], damp: ['wxRim', 'x'], dampDarken: ['wxRim', 'y'], joints: ['wxRim', 'z'], filth: ['wxRim', 'w'],
   sag: ['wxSag'], mud: ['wxMud'], jointColor: ['wxJointColor'], filthColor: ['wxFilthColor'], middle: ['wxMiddle']
 }
 
@@ -413,6 +416,7 @@ export function weather(material, options = {}) {
  * relief: height of the stones in metres (.0065). sag: size of the shallow dips (1).
  * tile: metres of one repeat of the stones, only used by a ground with neither height nor occlusion map.
  * Water: glassy and choppy (its roughness from and to), mud (colour), murk (how much of it), darken.
+ * soaked: how much the rain darkens every stone, wet or not (.25).
  * Around it: damp (how much smoother the rim is), dampDarken, joints and jointColor, filth and filthColor.
  * range: [from, to] roughness of the dry stone.
  * @param {any} material @param {Record<string, any>} [options]

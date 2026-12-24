@@ -160,6 +160,23 @@ function woolMaps() {
 }
 
 let cache
+// The two pairs of side colours; the settings screen says which pair is worn. Every armband
+// cloth is kept here and dyed again in place when that changes, so nothing is rebuilt.
+const DYES = { usual: { strikers: 0xc4561f, company: 0x3f9c94 }, other: { strikers: 0xd9b12c, company: 0x7a5cc0 } };
+const dyed = new Map();
+let pair = globalThis.document?.documentElement.dataset.colours;
+const paint = ([side, shade], material) => material.color.set((DYES[pair] ?? DYES.usual)[side]).multiplyScalar(shade);
+export function dye(material, side, shade = 1) {
+  dyed.set(material, [side, shade]);
+  material.addEventListener('dispose', () => dyed.delete(material));
+  paint([side, shade], material);
+  return material;
+}
+globalThis.addEventListener?.('crosswind:settings', (/** @type {CustomEvent} */ e) => {
+  pair = e.detail.colours;
+  dyed.forEach(paint);
+});
+
 export function weaponMaterials() {
   if (cache) return cache
   const steel = steelMaps(), walnut = walnutMaps(), leather = leatherMaps(), wool = woolMaps()

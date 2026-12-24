@@ -8,8 +8,8 @@ import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram 
 
 export const RULES = Object.freeze({
   buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 9.5,
-  signal: 35, fuse: Object.freeze({ storm: 25, ridge: 45 }), wins: 5, startMoney: 800, maxMoney: 12000, teamSize: 5,
-  winPay: 2600, lossPay: 2600, lossStep: 300, lossCap: 3200, killPay: 300, linkPay: 400
+  signal: 35, fuse: Object.freeze({ storm: 25, ridge: 45 }), wins: 5, startMoney: 800, maxMoney: 4500, teamSize: 5,
+  winPay: 2600, lossPay: 2200, lossStep: 300, lossCap: 2800, killPay: 200, linkPay: 300
 })
 // What a night of the campaign can change, all of it off in a quick match. `lean` pay makes a
 // lost round cost something and keeps a purse from outgrowing what there is to buy.

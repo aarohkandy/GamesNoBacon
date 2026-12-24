@@ -184,7 +184,7 @@ export function build(ctx) {
   group.add(fork, head, glare)
 
   // Two watchers, one shading his eyes down the beam, one with both hands on the rail.
-  const men = [[-2.35, 'beam', 0], [2.35, 'parapet', 1]].map(([x, pose, variant]) => {
+  const men = [{ x: -2.35, pose: 'beam' }, { x: 2.35, pose: 'parapet' }].map(({ x, pose }, variant) => {
     const man = standing('company', pose, { variant, rail: 1.05 })
     man.group.position.set(x, DECK, LIP - .42)
     man.group.rotation.y = Math.PI

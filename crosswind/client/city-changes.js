@@ -1,7 +1,7 @@
 // What a change to each city looks like. The server owns whether it happened
 // (game.city mask and hit points); this file only watches and draws.
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CHANGES, inZone } from '../shared/changes.js'
 import { scanMaps } from './materials.js'
 import { buildBlaze, fireOut } from './fires.js'
@@ -1262,7 +1262,7 @@ function lantern(into, x, y, z, intensity, reach) {
   return [bulb, light]
 }
 
-const snowPaint = () => new THREE.MeshStandardMaterial({ color: 0xe4ecf6, roughness: .92,
+const snowPaint = () => new THREE.MeshStandardMaterial({ color: 0xcdd8e8, roughness: .92,
   normalMap: scanMaps('plaster').normalMap, normalScale: new THREE.Vector2(.7, .7) })
 
 // The winch drops a steel curtain across the Gallery's south door.
@@ -1344,7 +1344,8 @@ function buildShutter(scene, puffs) {
 function buildColumn(scene, puffs) {
   const iron = enamel('#6d8a7c', .45)
   const red = enamel('#a83e2a')
-  const canvas = paint('timber', 0xb8a47c, 2, { roughness: .95 })
+  const canvas = paint('hessian_230', 0x6f6b5c, 1, { roughness: .72 })
+  const brass = enamel('#8a6b32')
   const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8fb, roughness: .08, metalness: .15, transparent: true, opacity: .82 })
   const body = kit()
   body.cyl(iron, .3, .34, .14, -4, .07, -8)
@@ -1355,8 +1356,13 @@ function buildColumn(scene, puffs) {
   body.cyl(iron, .1, .1, 1.15, -3.45, 2.96, -8, 0, 0, Math.PI / 2)
   body.cyl(iron, .13, .13, .12, -2.9, 2.93, -8)
   cord(body, iron, [-3.9, 2.45, -8], [-3.25, 2.92, -8], .035)
-  cord(body, canvas, [-2.9, 2.9, -8], [-2.93, 2.3, -8], .11)
-  cord(body, canvas, [-2.93, 2.3, -8], [-3.12, 1.8, -8], .1)
+  const run = new THREE.CatmullRomCurve3([[-2.9, 2.88, -8], [-2.84, 2.5, -8], [-2.9, 2.08, -8.02], [-3.04, 1.86, -8.03], [-3.14, 1.8, -8]].map(p => new THREE.Vector3(...p)))
+  const hose = new THREE.TubeGeometry(run, 24, .055, 9)
+  const weave = hose.getAttribute('uv')
+  for (let i = 0; i < weave.count; i++) weave.setXY(i, weave.getX(i) * run.getLength() / .27, weave.getY(i) * .35 / .27)
+  body.add(hose, canvas)
+  body.cyl(brass, .085, .085, .14, -2.9, 2.83, -8)
+  body.cyl(brass, .045, .068, .16, -3.17, 1.8, -8, 0, 0, Math.PI / 2 - .12)
   body.add(new THREE.TorusGeometry(.2, .028, 8, 22), red, -3.72, 1.15, -8, 0, Math.PI / 2, 0)
   for (let i = 0; i < 3; i++) body.box(red, .03, .39, .03, -3.72, 1.15, -8, i * Math.PI / 3, 0, 0)
   body.cyl(iron, .04, .04, .24, -3.83, 1.15, -8, 0, 0, Math.PI / 2)
@@ -1414,7 +1420,7 @@ function buildColumn(scene, puffs) {
   const rime = snowPaint()
   for (let i = 0; i < 170; i++) {
     const a = i / 170 * Math.PI * 2 + hash(i) * .03, r = zone.r * (.985 + (hash(i + 1) - .5) * .045)
-    ridge.add(new THREE.IcosahedronGeometry(.06 + hash(i + 2) * .09, 0).scale(1.2, .5, 1.2), rime, Math.cos(a) * r, .01, Math.sin(a) * r, 0, hash(i + 3) * 6, 0)
+    ridge.add(lump(.06 + hash(i + 2) * .09).scale(1.2, .5, 1.2), rime, Math.cos(a) * r, .01, Math.sin(a) * r, 0, hash(i + 3) * 6, 0)
   }
   ice.mesh.add(ridge.group('ice ridge'))
   // One picture of the lit windows around the yard, taken when the ice first shows, is what it reflects.
@@ -1449,13 +1455,21 @@ function buildColumn(scene, puffs) {
 }
 
 // A loaded snow shed over Cliff Walk. Shoot the chain and it all comes down.
+// A rounded lump: the normals of a ball, so even twenty faces shade soft.
+function lump(radius, detail = 0) {
+  const geo = new THREE.IcosahedronGeometry(radius, detail)
+  geo.setAttribute('normal', geo.getAttribute('position').clone())
+  geo.normalizeNormals()
+  return geo
+}
+
 function buildDrift(scene, puffs) {
   const timber = paint('timber', 0x8a6a4c, 2.2)
   const iron = paint('rust', 0x33383b, 1.4, { metalness: .65 })
   const snow = snowPaint()
   // A heap: a subdivided box, rounded toward its edges and lumpy on top.
   const heap = (into, w, h, d, x, y, z, seed) => {
-    const geo = new THREE.BoxGeometry(w, h, d, 22, 5, 10)
+    let geo = new THREE.BoxGeometry(w, h, d, 22, 5, 10)
     const at = geo.getAttribute('position')
     for (let i = 0; i < at.count; i++) {
       const px = at.getX(i), py = at.getY(i), pz = at.getZ(i)
@@ -1464,7 +1478,13 @@ function buildDrift(scene, puffs) {
       const lump = 1 + .16 * Math.sin(px * 4.1 + seed) * Math.sin(pz * 5.3 + seed * 2) + .09 * Math.sin(px * 11.3 + pz * 7.1)
       at.setXYZ(i, px, -h / 2 + up * h * edge * lump, pz * (1 + .12 * (1 - up) * Math.sin(px * 6 + seed)))
     }
+    // Joined up, so the box's six faces shade as one mound.
+    geo.deleteAttribute('normal')
+    geo.deleteAttribute('uv')
+    geo = /** @type {THREE.BoxGeometry} */ (mergeVertices(geo, 1e-3))
     geo.computeVertexNormals()
+    const joined = geo.getAttribute('position')
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: joined.count }, (_, i) => [joined.getX(i) / 1.7, joined.getZ(i) / 1.7]).flat(), 2))
     into.add(geo, snow, x, y, z)
   }
   const fixed = kit()
@@ -1476,7 +1496,7 @@ function buildDrift(scene, puffs) {
   scene.add(fixed.group('snow shed brackets'))
   const box = CHANGES.ridge.find(c => c.id === 'drift').boxes[0]
   const west = box.x - box.w / 2
-  const pale = paint('timber', 0xd8b98a, 2.4)
+  const pale = paint('timber', 0xb89a74, 2)
   const roof = kit()
   for (let i = 0; i < 9; i++) roof.box(timber, .43, .08, 2.25, -1.9 + i * .475, 0, 1.12, 0, (hash(i) - .5) * .03, 0)
   roof.box(timber, 4.2, .16, .12, 0, -.06, 2.2)
@@ -1493,9 +1513,9 @@ function buildDrift(scene, puffs) {
   shed.add(burden)
   // Splinters: pale new wood where a board has parted.
   const splinter = (k, x, y, z, way, seed) => {
-    for (let n = 0; n < 3; n++) {
-      const len = .14 + hash(seed + n) * .26
-      k.add(new THREE.ConeGeometry(.06, len, 4), pale, x - .13 + n * .13, y, z + way * len / 2, way * Math.PI / 2, 0, 0)
+    for (let n = 0; n < 5; n++) {
+      const len = .05 + hash(seed + n) ** 2 * .17
+      k.add(new THREE.ConeGeometry(.026, len, 4).scale(1.7, 1, .7), pale, x - .15 + n * .075, y, z + way * len / 2, way * Math.PI / 2, 0, 0)
     }
   }
   // What stays on the wall: the stubs of the boards.
@@ -1529,14 +1549,20 @@ function buildDrift(scene, puffs) {
   // The slide: a heap from the cliff wall to the bins, lumps over it, and thin powder round its foot.
   const down = kit()
   heap(down, box.w, .92, 1.5, box.x, .46, box.z, 4)
-  for (let i = 0; i < 190; i++) {
-    const size = .06 + hash(i + 2) ** 2 * .22, x = west + .2 + hash(i) * (box.w - .4), z = box.z + (hash(i + 1) - .5) * 1.7
+  for (let i = 0; i < 110; i++) {
+    const size = .09 + hash(i + 2) ** 2 * .24, x = west + .2 + hash(i) * (box.w - .4), z = box.z + (hash(i + 1) - .5) * 1.7
     const crown = Math.max(0, 1 - ((z - box.z) / .85) ** 2)
-    down.add(new THREE.IcosahedronGeometry(size, 0).scale(1.15, .75, 1), snow, x, .1 + crown * (.55 + hash(i + 3) * .3), z, hash(i) * 3, hash(i + 4) * 3, 0)
+    down.add(lump(size, 1).scale(1.3, .62, 1.15), snow, x, .08 + crown * (.52 + hash(i + 3) * .26), z, 0, hash(i + 4) * 3, 0)
   }
+  // The shed's posts, snapped, standing out of the slide, and snow lying over the ends of its boards.
+  for (const [x, lean, turn] of [[-33.4, .5, .2], [-31.1, -.34, -.3]]) {
+    down.box(timber, .14, 1.05, .14, x, .62, box.z + .35, turn, 0, lean)
+    splinter(down, x - Math.sin(lean) * .52, .62 + Math.cos(lean) * .52, box.z + .35 + Math.sin(turn) * .52, 1, 70)
+  }
+  for (const [i, b] of boards.entries()) if (i % 2) down.add(lump(.2 + hash(i) * .1, 1).scale(1.5, .42, 1.2), snow, b.to.x + (hash(i + 8) - .5) * .5, b.to.y - .02, b.to.z + (hash(i + 9) - .5) * .5, 0, hash(i) * 6, 0)
   for (let i = 0; i < 260; i++) {
     const side = i % 2 ? 1 : -1, far = hash(i + 62) * hash(i + 63)
-    down.add(new THREE.IcosahedronGeometry(.02 + hash(i + 60) * .06, 0).scale(1.2, .5, 1), snow,
+    down.add(lump(.02 + hash(i + 60) * .06).scale(1.2, .5, 1), snow,
       west + hash(i + 61) * (box.w + .6), .03, box.z + side * (.75 + far * 2.1), 0, hash(i) * 6, 0)
   }
   const pile = down.group('snow drift')
@@ -1544,7 +1570,7 @@ function buildDrift(scene, puffs) {
   sheet.rotateX(-Math.PI / 2)
   const powder = groundSheet(sheet, { color: 0xeef4ff, opacity: .88, rough: .95, metal: 0, bump: .5 })
   powder.mesh.position.set(box.x, .035, box.z)
-  const clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.19, 0), snow, 160)
+  const clumps = new THREE.InstancedMesh(lump(.19, 1), snow, 160)
   clumps.frustumCulled = false
   scene.add(shed, stubs, stay, pile, powder.mesh, clumps)
   const dummy = new THREE.Object3D(), level = new THREE.Quaternion()
@@ -1626,6 +1652,7 @@ export function buildCityChanges(scene, map = 'storm') {
   const { tags: spots, parts } = MAPS[map](scene, sparks, puffs)
   const tags = makeTags(scene, spots)
   const since = list.map(() => Infinity)
+  const shower = list.map(() => 0)
   let seen = null, hp = [], last = 0
 
   // Returns true once the avenue is dark, for the lamps.
@@ -1673,6 +1700,12 @@ export function buildCityChanges(scene, map = 'storm') {
           Math.sin(t * 2.1 + i * 2) * .07 + damage * .42)
       }
       parts[c.id]?.(age(i), t, dt, !!(game?.city?.pending & 1 << i), game)
+      // Seen as it happens: what was shot off keeps throwing sparks long enough to turn a head towards it.
+      shower[i] = age(i) > 0 && age(i) < 1.6 && target && c.id !== 'drift' ? shower[i] - dt : 0
+      if (shower[i] < 0) {
+        shower[i] = .16
+        sparks.burst(target.x, target.y, target.z, age(i) < .2 ? 70 : 16, age(i) < .2 ? 4.5 : 3)
+      }
     })
     sparks.step(dt)
     puffs.step(dt)

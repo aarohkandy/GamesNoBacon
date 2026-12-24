@@ -91,7 +91,9 @@ r1 f7/w7 r2 n3/a5 r3 w5/w4 r4 t4/w4 r5 g4/a4 t1 a5/w4 t2 t5/w5 t3 a5/w4 t4 w4/a5
 h1 h5/h4 h2 h5/h4 h3 t5/w4 f1 g5/w4 f2 g4/g4 f3 h4/g4 f4 g4/g4 f5 w5/w5 f6 w4/w4 f7 w7/f5 f8 w5/f4 f9 f6/w6 f10 t6/w5 f11 w6/f5 f12 g5/g5 g1 w6/w6 g2 w5/w5
 m1 h6/h4 m2 h5/h5 m3 w4/g5 m4 g5/h5
 `;
-const pair = text => text.split('/').map(code => [NAME[code[0]], +code.slice(1) / 10]);
+// the kit's smile is strong (its mouthSmile gain is 1.9): at .4 it is already a grin, so warmth is worn at half
+const worn = (name, weight) => [name, name === 'warm' ? Math.round(weight * 55) / 100 : weight];
+const pair = text => text.split('/').map(code => worn(NAME[code[0]], +code.slice(1) / 10));
 const table = new Map(Object.entries(TABLE).map(([id, text]) => [id, text.split(' ').map(pair)]));
 const night = new Map();
 const words = NIGHT.trim().split(/\s+/);

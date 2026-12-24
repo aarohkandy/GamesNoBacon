@@ -86,9 +86,9 @@ function card(width, height, { color = 0xffffff, opacity = .2, texture = null, f
 // An open cone for haze that is not a pool light's beam. Its tip is at the origin and it runs along
 // +z, so lookAt() aims it.
 function cone(length, near, far, options = {}) {
-  const mesh = card(1, 1, options)
-  mesh.geometry.dispose()
-  mesh.geometry = new THREE.CylinderGeometry(far, near, length, 32, 1, true).translate(0, length / 2, 0).rotateX(Math.PI / 2)
+  const geometry = new THREE.CylinderGeometry(far, near, length, 32, 1, true).translate(0, length / 2, 0).rotateX(Math.PI / 2)
+  const mesh = new THREE.Mesh(geometry, card(1, 1, options).material)
+  mesh.renderOrder = 3
   return mesh
 }
 

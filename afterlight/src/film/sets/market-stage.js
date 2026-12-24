@@ -28,15 +28,17 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   stage.at('train', [.95, 2.5, -3.72]);
 
   // ---------- the turnstiles: the sign, a chain and padlock ----------
-  card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 2.08, -3.32] }); // above the heads of the queue
-  stage.prop(b => {
+  const shut = node => node.id !== 'rush' && node.id !== 'line';
+  const pull = card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 2.08, -3.32] }); // above the heads of the queue
+  stage.show(pull, shut);
+  stage.show(stage.prop(b => {
     b.add('iron', slab(.66, .28, .022), { p: [.3, 2.08, -3.335] });
     for (const x of [.04, .56]) chain(b, [[x, 2.22, -3.34], [x, 2.5, -3.7]], .018);
     chain(b, [[-.82, .93, -3.42], [-.4, .74, -3.3], [.05, .84, -3.34], [.5, .7, -3.28], [.95, .82, -3.33], [1.34, .93, -3.44]], .036);
     b.add('brass', slab(.12, .11, .045, .02), { p: [.52, .63, -3.27] });
     b.add('iron', new T.TorusGeometry(.036, .011, 8, 20, PI), { p: [.52, .685, -3.27] });
     b.add('tar', new T.CircleGeometry(.012, 10), { p: [.52, .63, -3.245] });
-  });
+  }), shut);
 
   // ---------- the roof post the queue shakes ----------
   stage.prop(b => {
@@ -230,7 +232,7 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     const p = sail.attributes.position;
     for (let i = 0; i < p.count; i++) p.setZ(i, .12 * Math.sin(p.getX(i) * 7) * (p.getY(i) + .5) + .07 * Math.sin(p.getY(i) * 11));
     sail.computeVertexNormals();
-    b.add('awningRust', sail, { p: [.2, .92, .12], r: [-.7, .2, .42] });
+    b.add('awningWreck', sail, { p: [.2, .92, .12], r: [-.7, .2, .42] });
   }, { p: [-.25, 0, -3.15] }), ['line', 'undertow']);
 
   // ---------- the inspection screen: a fitter's glass in a brass case on its own stand ----------

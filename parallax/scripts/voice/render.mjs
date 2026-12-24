@@ -2,6 +2,7 @@
 // removes takes for lines that are gone. Nothing heavy runs here.
 //   node scripts/voice/render.mjs            render what is missing
 //   node scripts/voice/render.mjs --check    only say what is missing
+//   node scripts/voice/render.mjs --again <key>...   new takes for lines somebody did not like (keys in takes.json)
 // VOICE_BOX (render-2) and VOICE_SSH (ssh config) choose the server. It needs ~/gamesnobacon-voices there
 // (Afterlight's Python environment, see afterlight/scripts/voice/); models download again when /dev/shm was cleared.
 import { execFileSync } from 'node:child_process'
@@ -9,7 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CAST, DIRECTION } from './cast.mjs'
+import { CAST, DIRECTION, SPOKEN } from './cast.mjs'
 import { collect } from './lines.mjs'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -34,6 +35,8 @@ const copy = (from, to) => execFileSync('rsync', ['-a', '-e', `ssh -F ${conf}`, 
 const lines = collect()
 const notes = new Map(DIRECTION.map(([text, level, note]) => [text, { level, note }]))
 const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : {}
+const again = process.argv.includes('--again') ? process.argv.slice(process.argv.indexOf('--again') + 1) : []
+for (const id of again) delete record[id]
 const missing = lines.filter(l => !record[l.id] || !existsSync(join(takes, l.id + '.m4a')))
 console.log(`${lines.length} lines, ${missing.length} without a take`)
 for (const l of missing) console.log(`  ${l.who}: ${l.text}`)
@@ -46,7 +49,11 @@ if (process.argv.includes('--check')) process.exit(missing.length ? 1 : 0)
 if (missing.length) {
   const jobs = {
     cast: CAST,
-    lines: missing.map(l => ({ ...l, ...(notes.get(l.text) || { level: 'n', note: 'Speaking to someone close by.' }) })),
+    retake: again,
+    lines: missing.map(l => ({
+      ...l, say: l.text.replace(new RegExp(`\\b(${Object.keys(SPOKEN).join('|')})\\b`, 'g'), word => SPOKEN[word]),
+      ...(notes.get(l.text) || { level: 'n', note: 'Speaking to someone close by.' }),
+    })),
   }
   const work = mkdtempSync(join(tmpdir(), 'voices-'))
   writeFileSync(join(work, 'jobs.json'), JSON.stringify(jobs))

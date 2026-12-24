@@ -37,9 +37,9 @@ def plan():
         desc = CAST[l['who']][0]
         instruct = f"{desc} {l['note']} {MANNER[l['level']]} Sounds like a real person in a film, never announcing or reading aloud."
         round_ = jobs.get('round', {}).get(l['id'], 0)
-        out.append((f"takes/{l['id']}", f'd{round_}', 'design', l['who'], l['text'], instruct, 3 if held(l['who']) else 5))
+        out.append((f"takes/{l['id']}", f'd{round_}', 'design', l['who'], l['say'], instruct, 3 if held(l['who']) else 5))
         if held(l['who']):
-            out.append((f"takes/{l['id']}", f'c{round_}', 'clone', l['who'], l['text'], '', 3))
+            out.append((f"takes/{l['id']}", f'c{round_}', 'clone', l['who'], l['say'], '', 3))
     return out
 
 
@@ -107,7 +107,8 @@ def listener():
     def hear(y16, text):
         segs, _ = asr.transcribe(y16, language='en', beam_size=5, condition_on_previous_text=False)
         heard = ''.join(s.text for s in segs).strip()
-        want, got = (norm(t.replace('’', "'").replace('-', ' ')).split() for t in (text, heard))
+        # the recogniser spells American: the same sounds
+        want, got = (norm(re.sub(r'\bmom\b', 'mum', t.replace('’', "'").replace('-', ' '), flags=re.I)).split() for t in (text, heard))
         same = sum(b.size for b in SequenceMatcher(None, want, got, autojunk=False).get_matching_blocks())
         a, b = (re.sub(r'[^a-z0-9]', '', t.lower()) for t in (heard, text))
         return heard, (max(len(want), len(got)) - same) / max(1, len(want)), SequenceMatcher(None, a, b, autojunk=False).ratio()
@@ -199,7 +200,7 @@ def best(line, embed_ref):
             continue
         why = rejects(t, line['text'])
         sim = float(np.load(wav.with_suffix('.npy')) @ embed_ref) if embed_ref is not None else None
-        score = .9 * t['mos'] - 5 * t['wer'] - 3 * len(why) + .06 * min(t['pitch_sd'], 4)
+        score = .9 * t['mos'] - 10 * t['wer'] - 3 * len(why) + .06 * min(t['pitch_sd'], 4)
         if sim is not None:
             score += 6 * sim
         out.append((score, str(wav), wav, t, why, sim))
@@ -268,7 +269,6 @@ def pick():
 
 
 def finish():
-    import librosa
     Path('final').mkdir(exist_ok=True)
     hear = listener()
     index = {}
@@ -281,7 +281,8 @@ def finish():
         dest = Path(f'final/{i}.m4a')
         seconds = encode(line, wav, dest)
         # read the finished file back: it must still say the line
-        y16 = librosa.load(dest, sr=16000)[0]
+        y16 = np.frombuffer(subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(dest), '-f', 'f32le', '-ac', '1', '-ar', '16000', '-']),
+                            np.float32).copy()
         heard, wer, letters = hear(y16, line['text'])
         index[i] = dict(who=line['who'], text=line['text'], seconds=seconds, take=wav.stem, takes=len(takes_of(f'takes/{i}')),
                         heard=heard, wer=round(wer, 3), letters=round(letters, 3), mos=t['mos'], pitch_hz=t['pitch_hz'],
@@ -310,6 +311,9 @@ def everything():
         spread('refs', min(WORKERS, len(reference_plan())))
         spread('judge')
     references()
+    for i in jobs.get('retake', []):
+        jobs.setdefault('round', {})[i] = len(list(Path(f'takes/{i}').glob('d*-0.wav')))
+    Path('jobs.json').write_text(json.dumps(jobs))
     spread('design')
     spread('clone', min(WORKERS, 4))
     spread('judge')
@@ -319,7 +323,7 @@ def everything():
         if not missing:
             break
         print('round', extra, 'for', len(missing), 'lines', flush=True)
-        jobs['round'] = {**jobs.get('round', {}), **{i: extra for i in missing}}
+        jobs['round'] = {**jobs.get('round', {}), **{i: jobs.get('round', {}).get(i, 0) + 1 for i in missing}}
         Path('jobs.json').write_text(json.dumps(jobs))
         spread('design')
         spread('clone', min(WORKERS, 4))

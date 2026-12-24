@@ -196,7 +196,7 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     const stub = weather(probe, {}).onBeforeCompile === stock
     probe.dispose()
     weathered(paint, wood ? .22 : .31, stub)
-    weather(paint, { splash: 1, streak: .7, crevice: .7, patches: 1, rough: .35 })
+    weather(paint, { splash: .6, streak: .4, crevice: .7, patches: 1, rough: .35 })
     const uv=mesh.geometry.getAttribute('uv')
     const scale=(wood?2:4)/SCAN_METRES[name]
     for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*scale,uv.getY(i)*scale)

@@ -6,6 +6,7 @@ import { bounds, boxes, sites, spawns, nav } from '../shared/ridge.js'
 import { clearPath, visible, traceShot } from '../shared/physics.js'
 import { buildRidge, configureRidgeLighting } from '../client/ridge.js'
 import { buildSky } from '../client/alpine-weather.js'
+import { night } from '../client/nights.js'
 import { scanMaps } from '../client/materials.js'
 
 test('Frostline spawns, flanks and both relay centres share a connected walkable plan', () => {
@@ -176,20 +177,31 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
 })
 
 
-test('Frostline shares a winter sun direction across the sky, mountain shader, shadows and hands', () => {
+test('Frostline shares a winter sun direction across the sky, mountain shader and shadows, and takes its night', () => {
   const scene = new THREE.Scene(), overlay = new THREE.Scene()
   scene.fog = new THREE.Fog(0xffffff, 50, 255)
   const { uniforms, stone } = buildSky(scene, 'low')
   const key = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight()
   const hemi = new THREE.HemisphereLight()
-  overlay.add(new THREE.Camera(), fill, new THREE.HemisphereLight())
+  overlay.add(new THREE.Camera(), fill)
   const renderer = {}
   configureRidgeLighting(scene, overlay, key, hemi, renderer)
   assert.ok(key.position.equals(uniforms.sunPosition.value))
-  assert.ok(fill.position.equals(key.position))
   assert.equal(stone.uniforms.sunPosition, uniforms.sunPosition)
   assert.equal(scene.fog.color, uniforms.mist.value)
   assert.equal(renderer.toneMapping, THREE.ACESFilmicToneMapping)
   assert.ok(key.intensity > hemi.intensity && key.color.r > key.color.b)
   assert.ok(hemi.color.b > hemi.color.r)
+
+  // A night's row is the base of the next frame, and leaving it gives the dusk back.
+  const dusk = { fog: scene.fog.color.getHex(), far: scene.fog.far, key: key.intensity, exposure: renderer.toneMappingExposure }
+  const was = night.row
+  night.row = { fog: [0x1c2c4c, 30, 260], key: [0x8fb1d6, .6], sky: [0x0a1230, 0x3a5080], exposure: .5, probe: [.45, 0x6080c0] }
+  scene.onBeforeRender()
+  assert.deepEqual([scene.fog.color.getHex(), scene.fog.far, key.intensity], [0x1c2c4c, 260, .6])
+  assert.equal(scene.environmentIntensity, .18 * .45)
+  night.row = {}
+  scene.onBeforeRender()
+  assert.deepEqual([scene.fog.color.getHex(), scene.fog.far, key.intensity, renderer.toneMappingExposure], [dusk.fog, dusk.far, dusk.key, dusk.exposure])
+  night.row = was
 })

@@ -11,8 +11,8 @@
 // gi.stats = { probes, ms }. Bake is sliced (sliceMs) so the loading screen keeps painting.
 // SAVED BAKES (needed without a GPU): pass file:'/light/<map>.json' (served from public/light/). The file is
 // loaded in milliseconds; live bake only if missing. An out-of-date file is used anyway and logged.
-// Make it once on a GPU: after a live bake window.__giSave() returns the file text (see crosswind/scripts/bake-gi.js,
-// which also blocks the old file so it rebakes).
+// Make it once: after a live bake window.__giSave() returns the file text (open the map with the old file
+// out of the way). Only Frostline still uses these probes; Blackwater and Cape use sky-volume.js.
 import * as THREE from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -115,29 +115,6 @@ export async function bakeGI(renderer, scene, {
   const gi = handle(scene, grids, textures, extra, { probes, ms: Math.round(performance.now() - began) })
   if (file) /** @type {any} */ (globalThis).__giSave = () => save(renderer, key, grids, targets)
   return gi
-}
-
-// Saved probes for a map that cannot wait to be told: the grids stand at once (their number is compiled
-// into every material) and give nothing until the file has arrived.
-export function probeBounce(scene, overlay, volumes, file) {
-  const stand = (other) => volumes.map((v, i) => {
-    const size = [0, 1, 2].map(k => v.max[k] - v.min[k])
-    const grid = new LightProbeGridWebGL(size[0], size[1], size[2], ...resolution(v))
-    grid.position.fromArray(v.min).add(new THREE.Vector3().fromArray(v.max)).multiplyScalar(.5)
-    grid.priority = i
-    grid.updateBoundingBox()
-    ;/** @type {any} */ (grid)._ensureTextures()
-    other.add(grid)
-    return grid
-  })
-  const here = [stand(scene), stand(overlay)]
-  return fetch(file).then(r => r.ok ? r.json() : null).then(saved => {
-    if (saved?.v !== 1) return console.warn(`gi: no saved bake at ${file}`)
-    saved.states.lit.forEach((b64, i) => {
-      const texture = decode(b64, saved.volumes[i].res)
-      for (const grids of here) grids[i].texture = texture
-    })
-  }).catch(e => console.warn('gi:', e.message))
 }
 
 function resolution(v) {

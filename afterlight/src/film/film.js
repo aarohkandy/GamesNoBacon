@@ -36,6 +36,7 @@ const spots = {
   kitchen:{old_man:'old_man', oda:'oda', mara:'mara'},
   stairs:{mara:'mara', sil:'sil'},
 };
+const LEADS = new Set(['mara', 'sil', 'teo', 'voss', 'ines', 'oda', 'mum', 'old_man']);
 // The opening's own places, by scene (and by line where it moves on).
 const openingPlace = (node, line) => node.id === 'returns' && line === 2 ? 'kitchen' : ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
 
@@ -392,11 +393,24 @@ export function createFilm(host, {quality = 'high'} = {}) {
     for (const [who, actor] of Object.entries(set.actors)) actor.root.visible = cast.includes(who);
     const marks = new Map(), taken = [];
     const {anchors, walk} = set.data;
+    // the set's own silent walk-ons come back unless one of the cast takes their place below
+    set.data.group?.traverse(o => { if (o.name === 'walk-on') for (const part of o.children) part.visible = true; });
     for (const who of cast) {
       let id = spots[set.name]?.[who] ?? (anchors[who] ? who : null);
       if (set.name === 'wheelhouse' && who === 'mara' && /^radio|teo|^spire/.test(art)) id = 'mara_radio';
       if (set.name === 'wheelhouse' && who === 'ines' && marks.get('mara') === 'mara_radio') id = 'mara_door';
       let spot = id && anchors[id] ? set.anchor(id) : null;
+      // a walk-on's name on a set marks where their head is looked for (sets/city-stage.js), not where they stand:
+      // stood on it they hang in the air over their own double, so they take the double's ground and its place
+      if (spot && !spots[set.name]?.[who] && !LEADS.has(who)) {
+        const double = [];
+        set.data.group?.traverse(o => { if (o.name === 'walk-on' && Math.hypot(o.position.x - spot.p.x, o.position.z - spot.p.z) < .6) double.push(o); });
+        const ground = double[0]?.position.y ?? set.floor;
+        if (spot.p.y - ground > .8) {
+          spot = {p:spot.p.clone().setY(ground), yaw:spot.yaw};
+          for (const o of double) for (const part of o.children) part.visible = false;
+        }
+      }
       if (!spot) {
         const base = taken[0] ?? set.anchor(anchors.mara ? 'mara' : Object.keys(anchors)[0]);
         const f = tmp.set(Math.sin(base.yaw), 0, Math.cos(base.yaw));

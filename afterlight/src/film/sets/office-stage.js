@@ -105,19 +105,11 @@ export async function stageOffice(kit, group, stage, models, name) {
     for (const [x, year] of [[-.36, 'TONIGHT'], [.31, 'NINE YEARS AGO']]) paper(/^ORDER on her desk:/, x, .2, .22, .3, { draw: (g, w, h) => {
       g.fillStyle = year === 'TONIGHT' ? '#e0d8c0' : '#c3af82'; g.fillRect(0, 0, w, h);
       words(g, year, w * .06, h * .02, w * .88, h * .09, { color: '#a81a10' });
-      words(g, 'OFFICE OF WORKS\nFlood Low Bell\nstreet if the\npumps fail.', w * .08, h * .14, w * .84, h * .5);
+      words(g, 'OFFICE OF WORKS\nFlood the south\nstreet if the\npumps fail.', w * .08, h * .14, w * .84, h * .5);
       words(g, 'E. Voss', w * .2, h * .7, w * .7, h * .16, { font: '"Snell Roundhand", cursive', align: 'right' });
     } });
     at('order', -.03, DESK, .22);
-    // the lanterns she looks down on from the window
-    card({ ids: ['rent'], always: '', clear: true, w: 1.7, h: .7, px: 500, p: [1.2, 1.42, -3.36], glow: 1.4, draw: (g, w, h) => {
-      for (let row = 0; row < 7; row++) for (let i = 0; i < 46; i++) {
-        const x = (i + r() * .5) / 46 * w, y = h * (.2 + row * .11 + r() * .02), s = 2 + row * .7;
-        const glow = g.createRadialGradient(x, y, 0, x, y, s * 2.2);
-        glow.addColorStop(0, 'rgba(255,226,150,1)'); glow.addColorStop(.5, 'rgba(255,150,50,.9)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
-        g.fillStyle = glow; g.fillRect(x - s * 2.2, y - s * 2.2, s * 4.4, s * 4.4);
-      }
-    } });
+    // the lanterns she looks down on are the real windows and lamps below the glass
     at('vault-from-window', 1.1, 1.6, -2.8); at('lanterns', 1.1, 1.3, -2.8);
 
     // ---------- the photograph of a plaque ----------
@@ -414,7 +406,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     // ---------- what she finds under our street's name ----------
     stand(-1.05, 1.34, -.55, .56, .34, has('SHELF TAGS'), { match: /^SHELF TAGS:/, draw: (g, w, h) => {
       g.fillStyle = '#2a1c10'; g.fillRect(0, 0, w, h);
-      words(g, 'LOW BELL STREET', w * .04, h * .02, w * .92, h * .2, { color: '#e8dcc0' });
+      words(g, 'OUR STREET', w * .04, h * .02, w * .92, h * .2, { color: '#e8dcc0' });
       ['HOBB', 'FERROW', 'NESS', 'CALDER', 'ORLEY', 'BARLOW'].forEach((n, i) => {
         const x = w * (.04 + (i % 3) * .32), y = h * (.3 + Math.floor(i / 3) * .34);
         g.fillStyle = '#e4d8b4'; g.fillRect(x, y, w * .28, h * .28);
@@ -468,7 +460,7 @@ export async function stageOffice(kit, group, stage, models, name) {
       g.fillStyle = '#0d1410'; g.fillRect(0, 0, w, h);
       words(g, 'THE STAIRS, BY STREET', w * .04, h * .01, w * .92, h * .13, { color: '#d8d0b4' });
       for (let row = 0; row < 6; row++) {
-        words(g, ['HILL', 'GARDEN', 'MARKET', 'NET LOFTS', 'LOW BELL', 'DOCKS'][row], w * .03, h * (.18 + row * .13), w * .24, h * .09, { color: '#d8d0b4', align: 'left' });
+        words(g, ['HILL', 'GARDEN', 'MARKET', 'NET LOFTS', 'COOPER’S', 'DOCKS'][row], w * .03, h * (.18 + row * .13), w * .24, h * .09, { color: '#d8d0b4', align: 'left' });
         for (let i = 0; i < 9; i++) {
           const on = row > 2 && !(row === 4 && i === 6), x = w * (.33 + i * .072), y = h * (.225 + row * .13);
           g.shadowColor = '#48ff90'; g.shadowBlur = on ? 14 : 0;

@@ -286,6 +286,7 @@ const villageMaterial = uniforms => new THREE.ShaderMaterial({
     varying vec3 facing;
     uniform vec3 mist;
     uniform vec3 sunPosition;
+    uniform vec3 nightDim;
     ${aerial}
     void main() {
       vec3 n = normalize(gl_FrontFacing ? facing : -facing);
@@ -298,6 +299,7 @@ const villageMaterial = uniforms => new THREE.ShaderMaterial({
         // Walls are darkest under the eaves and pale where the snow throws light up.
         colour *= 1. + .16 * sin(world.x * 1.7 + world.z * 2.3) * sin(world.y * 3.1);
       }
+      if (tone.r <= 1.) colour *= nightDim;
       vec3 hazed = aerial(colour, world, mist, sun);
       // Lit glass carries further through the air than a painted wall.
       gl_FragColor = vec4(tone.r > 1. ? mix(hazed, colour, .45) : hazed, 1.);
@@ -358,12 +360,13 @@ function smoke(scene, chimneys, uniforms, low) {
       uniform vec3 mist;
       uniform vec3 sunPosition;
       ${aerial}
+      uniform vec3 nightDim;
       void main() {
         float curl = texture2D(weather, at * .19 + vec2(age * .7, world.x * .03)).r;
         float body = smoothstep(1., .15, length(at) + (curl - .5) * 1.3);
         float alpha = body * smoothstep(0., .08, age) * (1. - age) * .55;
         vec3 colour = aerial(vec3(.2, .23, .3) + vec3(.09, .04, .02) * (1. - age), world, mist, normalize(sunPosition));
-        gl_FragColor = vec4(colour, alpha);
+        gl_FragColor = vec4(colour * nightDim, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

@@ -143,7 +143,9 @@ async function showSheet(photos) {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }, 'image/jpeg', .92))
-  const close = button('Back to the title', () => panel.remove())
+  let left = () => {}
+  const closed = new Promise(resolve => { left = () => { panel.remove(); resolve(undefined) } })
+  const close = button('Back to the title', left)
   const credits = document.createElement('p')
   credits.textContent = CREDITS
   credits.style.cssText = 'margin:0;white-space:pre-line;text-align:center;max-width:1100px;font:400 .8rem/1.45 Barlow,sans-serif;color:#9a9487'
@@ -153,4 +155,5 @@ async function showSheet(photos) {
   panel.append(row, credits)
   document.body.append(panel)
   close.focus({ preventScroll: true })
+  return closed
 }

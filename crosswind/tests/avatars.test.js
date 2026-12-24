@@ -159,6 +159,23 @@ test('a standing figure takes each pose, hands where asked, and holds it whereve
   }
 })
 
+test('a man going home walks with the gun hanging from his hand', () => {
+  const actor = createAthlete('b', createTagger)
+  const state = { id: 'p2', gun: 'vector', yaw: 0, alive: true }
+  for (let i = 0; i < 60; i++) actor.update(state, 1 / 60)
+  const mount = actor.group.getObjectByName('Tagger mount'), head = () => where(actor, 'head').y
+  const barrel = () => new THREE.Vector3(0, 0, -1).applyQuaternion(mount.quaternion).y
+  const up = head()
+  assert.ok(Math.abs(barrel()) < 0.5, 'aiming, the gun is level')
+  for (let i = 0; i < 90; i++) actor.update({ ...state, action: 'Going home', speed: 1.4, vz: -1.4 }, 1 / 60)
+  assert.ok(barrel() < -0.85, 'muzzle down, ' + barrel())
+  assert.ok(mount.position.y > 0.45 && mount.position.y < 1.1, 'at his side, ' + mount.position.y)
+  assert.ok(head() < up + 0.02, 'head not raised')
+  for (let i = 0; i < 60; i++) actor.update(state, 1 / 60)
+  assert.ok(Math.abs(barrel()) < 0.5, 'and level again')
+  actor.dispose()
+})
+
 test('a new round stands the same body up again and builds nothing', () => {
   const actor = createAthlete('a', createTagger)
   pose(actor, { id: 1 })

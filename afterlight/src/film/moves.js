@@ -19,11 +19,18 @@ const WHEEL_GLASS = () => move(still([1.1, 1.72, -4.1], [.3, 1.45, .4]), still([
 const DEBT_HULL = () => move(still([-.6, .6, 2.8], [.2, 1.6, -9]), still([-.4, .6, 2.2], [.2, 1.6, -9]), 34, 9);
 
 export const moves = {
+  // over her shoulder: the microphone, the red lamp, the whole port beyond
+  'spire-entry':{open:move(still([-1.35, 1.62, .75], [.15, 1.08, -.95]), still([-1.15, 1.56, .55], [.2, 1.08, -1]), 30, 8)},
+  // down the aisle, dead centre
+  archive:{open:move(still([-.2, 1.55, 1.7], [-.2, 1.5, -12]), still([-.2, 1.55, .9], [-.2, 1.5, -12]), 34, 9)},
   wick:{0:QUAY_BOAT(), 1:QUAY_SIL()},
   'pump-winter':{open:QUAY_BACK()}, 'ferry-current':{open:QUAY_BACK()}, 'ferry-breach':{open:QUAY_BACK()},
   'ferry-entry':{open:DECK_ORCHARD()},
   sealed:{1:WHEEL_GLASS()}, home:{1:WHEEL_GLASS()},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HULL()},
+  // the night market: bulbs converging on the gate and the white stairs behind it; then the column of backs
+  stairs:{open:move(still([.3, 1.1, 5.4], [.2, 1.75, -3.75]), still([.25, 1.1, 4.5], [.2, 1.8, -3.75]), 24, 9, {bare:true, hide:['mara', 'sil', 'watchman']})},
+  rush:{0:move(still([.75, 1.75, 1.9], [.2, 2.7, -7.6]), still([.7, 1.75, 1.3], [.2, 2.75, -7.6]), 10, 9, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']})},
   // up from her desk to every lantern she ever charged rent on, out of the window
   rent:{open:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
 };

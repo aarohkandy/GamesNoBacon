@@ -67,8 +67,6 @@ export function dressStation(frame, loc, low, lights = [], caps) {
     }
   }
 
-  duckboard(-2.48,24.1,2.7,1.3)
-  duckboard(4.5,-26.95,2.9,1.3,Math.PI)
   duckboard(-3.23,8.38,3.1,1.2)
   duckboard(4.46,8.38,3.1,1.2)
   duckboard(20.7,1.15,2.9,1.2)

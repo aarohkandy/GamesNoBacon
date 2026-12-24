@@ -364,9 +364,13 @@ test('selected inside runners and scouts can walk to their own tram panel and ho
   try {
     activateMap('storm')
     for (const [team, seed, index] of [['a', 4, 0], ['b', 2, 1]]) {
-      const p = actor(1, team, spawns[team][0])
+      // By the time bots may touch the city, he is out in the avenue and within reach of his panel.
+      const panel = PANELS[index]
+      const p = actor(1, team, { x: panel.x, z: panel.z + panel.side * 3 })
       const g = { ...match([p], 10), tram: tramState(), seed }
       let held = 0
+      botInput(g, p, dt)
+      g.time += 20
       for (let i = 0; i < 15 / dt && held < TRAM_HOLD; i++) {
         const u = botInput(g, p, dt)
         movePlayer(p, u, dt)
@@ -397,7 +401,7 @@ test('tram controls are optional, and a human, threat or active link takes prior
       const p = actor(1, 'a', { x: panel.x, z: panel.z + 1 })
       const g = { ...match([p], 10), tram: tramState(), seed }
       botInput(g, p, dt)
-      g.time += 5
+      g.time += 21
       if (mode === 'human') g.players.push({ ...actor(2, 'a', panel), bot: false, interact: .25 })
       if (mode === 'track') g.players.push(actor(2, 'a', { x: 12, z: .5 }))
       if (mode === 'threat') p.lastHurt = g.time - .4
@@ -419,10 +423,19 @@ test('an autonomous Blackwater player operates the actual match tram once and re
     const runner = game.players[0]
     // No combat interference while checking the full hold and moving transition.
     for (const p of game.players) p.alive = p === runner || p.id === 6
+    // A teammate left standing at the start sees the tram go: bots do not move it unwatched.
+    const watcher = game.players[1]
+    Object.assign(watcher, { alive: true, bot: false })
     game.players[5].bot = false
     Object.assign(game.players[5], { x: -31, z: -23.7 })
     game.remaining = .01
-    for (let tick = 0; tick < 28 / dt && !game.device; tick++) step(game, new Map(), dt)
+    step(game, new Map(), dt)
+    Object.assign(watcher, { alive: true, hp: 100, x: -2.4, z: 30.5 })
+    // The round's opening is over; the runner is still on his way up the avenue.
+    step(game, new Map(), dt)
+    game.time += 20
+    Object.assign(runner, { x: PANELS[0].x, z: PANELS[0].z + 7 })
+    for (let tick = 0; tick < 70 / dt && !game.device; tick++) step(game, new Map(), dt)
     assert.equal(game.tram.activatedBy, runner.id)
     assert.equal(game.tram.shift, TRAM_DISTANCE)
     assert.equal(game.events.filter(event => event.type === 'tram').length, 1)
@@ -641,7 +654,8 @@ test('one attacker a round may shoot a brass tag, a chance at every tier', () =>
     const p = actor(1, 'a', { x: -13, z: 10.2 })
     const g = { ...storm([p], level, mask), seed }
     botInput(g, p, dt)
-    g.time += 3
+    g.time += 21
+    // An opening is made for the push behind it, so the squad is out in the street with time to use it.
     for (let i = 0; i < 45; i++) {
       const u = botInput(g, p, dt)
       p.yaw = u.yaw

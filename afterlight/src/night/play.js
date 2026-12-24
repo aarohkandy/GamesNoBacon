@@ -68,7 +68,7 @@ export async function runPiece(piece, env, signal) {
 
   const tick = now => {
     raf = requestAnimationFrame(tick);
-    const dt = last ? Math.min(.1, (now - last) / 1000) : 0;
+    const dt = last ? Math.min(.25, (now - last) / 1000) : 0; // a slow machine still waits in real seconds
     last = now;
     if (paused || document.hidden) return;
     time += dt;

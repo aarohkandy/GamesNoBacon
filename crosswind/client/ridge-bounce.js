@@ -19,7 +19,7 @@ export const volumes = [
   }))
 ]
 
-export function bounceLight(renderer, scene, hemi) {
+export function bounceLight(renderer, scene, hemi, overlay) {
   // Geometry tests run without a graphics context.
   if (typeof window === 'undefined' || !renderer.capabilities) return
   const bake = async () => {
@@ -33,6 +33,8 @@ export function bounceLight(renderer, scene, hemi) {
     if (sky) sky.value = skyGain
     try {
       const gi = await bakeGI(renderer, scene, { file, volumes, bounces: 2, hide, far: 420 })
+      // The hands stand in the street (light-rig.js), so they take the same sky.
+      gi.mirror(overlay)
       console.info('Frostline bounce light', gi.stats)
     } finally {
       if (sky) sky.value = 1

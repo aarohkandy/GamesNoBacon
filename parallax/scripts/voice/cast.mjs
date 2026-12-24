@@ -52,6 +52,9 @@ export const CAST = {
   Boatman: [`British man of about 50, a boatman. ${B} Strong, carrying, rough voice.`],
 }
 
+// Spelled for the voice where the script's spelling is said wrongly. Takes are still checked against the script.
+export const SPOKEN = { Osei: 'Osay', buoy: 'boy' }
+
 // level: q close and quiet, n talking, u urgent, s calling out. [text, level, to whom / wanting what / how close]
 // Iri is always on a hand radio, speaking to the one player, close to her microphone.
 export const DIRECTION = [

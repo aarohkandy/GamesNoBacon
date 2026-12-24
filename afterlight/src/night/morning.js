@@ -55,6 +55,7 @@ export default {
       const el = element('button', 'night-btn');
       el.type = 'button';
       el.textContent = label;
+      el.focus({preventScroll:true});
       await ctx.hold(el, options);
       el.remove();
     };
@@ -326,7 +327,7 @@ export default {
       await ctx.wait(1);
       close(1.52, 2.5);
       writer.rate = 2.2;
-      writer.goal.copy(last.tip).add(V(.015, -.004, .004));
+      writer.goal.set(CASING.x + .02, last.y + .012, CASING.front + .004);
       await ctx.wait(4.5);
     }
 

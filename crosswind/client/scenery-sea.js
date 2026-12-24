@@ -57,6 +57,12 @@ const seaFragment = `
   uniform vec4 moorings[${moorings.length}];
   uniform float time;
   uniform vec3 mist;
+  uniform vec3 horizon;
+  uniform vec3 seaHigh;
+  uniform float seaLight;
+  uniform float glow;
+  uniform vec3 lampAt[4];
+  uniform vec3 lampTint[4];
   uniform vec3 sun;
   varying vec3 world;
   varying vec2 slope;
@@ -151,11 +157,11 @@ const seaFragment = `
     #ifndef SIMPLE_SEA
       coast = max(coast, .71 * (1. - smoothstep(-6., 3., shoreAt(displaced + ray * 46.) + lift * 34.)));
     #endif
-    vec3 sky = mix(mist, vec3(.12, .16, .22), smoothstep(.03, .63, reflected.y));
-    sky = mix(sky, vec3(.063, .13, .132), coast * .91);
+    vec3 sky = mix(horizon, seaHigh, smoothstep(.03, .63, reflected.y));
+    sky = mix(sky, vec3(.063, .13, .132) * seaLight, coast * .91);
     vec3 deep = mix(vec3(.012, .022, .028), vec3(.035, .056, .064), smoothstep(.29, .71, a.r));
     vec3 sea = mix(deep, vec3(.05, .085, .078), shelf * .89);
-    sea *= .71 + .45 * ripple + .28 * (chop - .45);
+    sea *= (.71 + .45 * ripple + .28 * (chop - .45)) * seaLight;
     sea = mix(sea, sky, fresnel * .72);
     vec2 toTower = beacon - p;
     float h = dot(toTower, ray) * lift + n.y * 2.9;
@@ -170,8 +176,16 @@ const seaFragment = `
     float sparkle = smoothstep(.76, .94, .55 * a.g + .45 * b.b + .43 * (chop - .47));
     float glint = .76 * pow(sunDot, 36.) + 2.3 * pow(sunDot, 415.);
     float lace = smoothstep(.61, .748, chop) * smoothstep(.72, .99, ripple);
-    sea += vec3(.75, .5, .34) * (glint + 1.26 * sparkle + .33 * lace);
-    sea = mix(sea, vec3(.42, .46, .48), clamp(foam, 0., .93));
+    sea += vec3(.75, .5, .34) * (glint + 1.26 * sparkle + .33 * lace) * glow;
+    sea = mix(sea, vec3(.42, .46, .48) * seaLight, clamp(foam, 0., .93));
+    // A lamp or a flare over the water lays a broken path towards the eye: tight across, long in depth.
+    for (int i = 0; i < 4; i++) {
+      vec3 to = normalize(lampAt[i] - world);
+      vec2 aside = vec2(reflected.x, reflected.z) - to.xz * length(reflected.xz) / max(.001, length(to.xz));
+      float across = dot(aside, vec2(-to.z, to.x)) / max(.001, length(to.xz));
+      float deep = reflected.y - to.y;
+      sea += lampTint[i] * exp(-across * across * 900. - deep * deep * 14.) * (.35 + ripple);
+    }
     sea = mix(sea, mist, smoothstep(43., 218., range));
     gl_FragColor = vec4(sea, 1.);
     #include <colorspace_fragment>

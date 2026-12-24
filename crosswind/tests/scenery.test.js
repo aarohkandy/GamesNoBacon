@@ -15,9 +15,10 @@ test('scenery anchors fit the real arena and animate without a browser or remote
   const sea = scene.getObjectByName('The strait')
   assert.equal(sky.material.uniforms.time.value, 19.5)
   assert.equal(sky.material.uniforms.weather.value, sea.material.uniforms.weather.value)
-  for (const mesh of scene.children) {
+  scene.traverse(mesh => {
+    if (!mesh.geometry) return
     mesh.geometry.computeBoundingSphere()
     assert.ok(Number.isFinite(mesh.geometry.boundingSphere.radius), mesh.name)
     assert.ok(mesh.geometry.boundingSphere.radius > 0, mesh.name)
-  }
+  })
 })

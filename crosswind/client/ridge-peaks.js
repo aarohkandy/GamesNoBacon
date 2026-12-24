@@ -256,6 +256,7 @@ export function massifMaterial(uniforms) {
       uniform vec3 sunPosition;
       uniform sampler2D weather;
       uniform sampler2D massifMap;
+      uniform vec3 nightDim;
       // Noise laid on from the side that faces each axis, so cliffs do not smear.
       float grain(vec3 p, vec3 n, float scale) {
         vec3 w = n * n;
@@ -296,7 +297,7 @@ export function massifMaterial(uniforms) {
         vec3 sky = mix(vec3(.11, .14, .2), vec3(.23, .36, .6), .5 + .5 * normalLit.y) * clamp(1. - gully * .6, .55, 1.15);
         vec3 colour = albedo * (direct + sky);
         // Miles of cold air stand between the station and the far side of the valley.
-        colour = aerial(colour, world, mist, sun);
+        colour = aerial(colour * nightDim, world, mist, sun);
         colour = mix(colour, mist * 1.35, .34 * smoothstep(110., 340., length(world - cameraPosition)));
         gl_FragColor = vec4(colour, 1.);
         #include <tonemapping_fragment>

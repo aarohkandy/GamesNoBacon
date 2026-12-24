@@ -1,3 +1,4 @@
+import { dye } from './weapon-surfaces.js';
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
 import { dressWorker } from './worker-kit.js';
@@ -124,8 +125,8 @@ const holds = {
 
 const bandGeometry = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
 const bands = {
-  strikers: new THREE.MeshStandardMaterial({ color: 0xc4561f, roughness: 0.92, side: THREE.DoubleSide }),
-  company: new THREE.MeshStandardMaterial({ color: 0x3f9c94, roughness: 0.92, side: THREE.DoubleSide }),
+  strikers: dye(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide }), 'strikers'),
+  company: dye(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide }), 'company'),
 };
 const up = new THREE.Vector3(0, 1, 0);
 // The team armband, on the left sleeve. Bones are in centimetres.
@@ -381,7 +382,9 @@ export function createAthlete(team, createTagger, side) {
   const rack = new Map();
   const flashes = new Map();
   // Aimed at, never drawn: where the server says this player is looking.
-  const sight = new THREE.Object3D(), hand = new THREE.Object3D(), other = new THREE.Object3D();
+  const sight = new THREE.Object3D(), hand = new THREE.Object3D(), other = new THREE.Object3D(), gaze = new THREE.Object3D();
+  const muzzle = new THREE.Vector3(0, 0, -1);
+  let bowed = false;
   const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
   let body, gun, current, held, range = 0, elapsed = 0, crouch = 0, deploy = 0, fall = 0;
@@ -411,6 +414,8 @@ export function createAthlete(team, createTagger, side) {
     key = gait = '';
     phase = rhythm;
     planting = reloading = false;
+    body.near.look(null);
+    bowed = false;
     body.near.act('idle');
   }
   function spawn() {
@@ -460,6 +465,14 @@ export function createAthlete(team, createTagger, side) {
     }
   }
 
+  function hang() {
+    group.updateWorldMatrix(false, true);
+    group.worldToLocal(body.near.bones['Bip01 R Hand'].getWorldPosition(socket.position));
+    socket.quaternion.setFromUnitVectors(muzzle, _a.set(-Math.sin(facing) * 0.25, -1, -Math.cos(facing) * 0.25).normalize());
+    socket.position.sub(_b.fromArray(holds[gun].grip).applyQuaternion(socket.quaternion));
+    socket.position.y -= 0.07;
+  }
+
   function update(state, dt) {
     const step = clamp(dt, 0, 0.05);
     elapsed += step;
@@ -482,6 +495,8 @@ export function createAthlete(team, createTagger, side) {
       health = null;
       reloading = false;
       lastFire = 10;
+      bowed = false;
+      body?.near.look(null);
     }
     const died = !alive && prevAlive;
     prevAlive = alive;
@@ -554,7 +569,9 @@ export function createAthlete(team, createTagger, side) {
       }
       health = state.hp;
     }
-    const wanted = current && alive && !(deploy > 0.5) ? gun : null;
+    // Going home: the gun hangs from one hand, muzzle down, and he looks at the road.
+    const leaving = alive && state.action === 'Going home';
+    const wanted = current && alive && !leaving && !(deploy > 0.5) ? gun : null;
     if (wanted !== held) {
       if (wanted) near.hold(socket, 'right', holds[gun]);
       else near.hold(null, 'right');
@@ -577,6 +594,11 @@ export function createAthlete(team, createTagger, side) {
         .multiplyScalar(30).add(group.getWorldPosition(_b));
       sight.position.y += state.crouch ? 1.02 : 1.55;
       if (held) near.aim(sight);
+      if (leaving !== bowed) {
+        near.look(leaving ? gaze : null, 0.9);
+        bowed = leaving;
+      }
+      if (leaving) group.localToWorld(gaze.position.set(-Math.sin(yaw) * 2.5, 0, -Math.cos(yaw) * 2.5));
       const reload = state.reload > 0;
       if (reload && !reloading && held) near.reload();
       reloading = reload;
@@ -598,6 +620,7 @@ export function createAthlete(team, createTagger, side) {
       }
     }
     near.update(step);
+    if (leaving && current) hang();
     // The kit keeps the trunk on the floor but not the toes.
     if (!alive) near.root.position.y = 0.05 * fall;
     if (alive) {

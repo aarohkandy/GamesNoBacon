@@ -11,22 +11,33 @@ import { sack, sign } from './quay.js';
 import { createCity } from './city.js';
 import { createStage } from './city-stage.js';
 import { stageMarket } from './market-stage.js';
+import { createBulbs } from './parts/bulbs.js';
+import { createClimbers, createFlight } from './parts/flight.js';
+import { moves } from '../moves.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
 const WATER = -1.3;
 const EDGE = 4.7;
+// bulbs on wire, zigzag from stall to stall toward the gate: [from, to, bulbs, sag]
+const STRINGS = [
+  [[-2.95, 2.82, 2.4], [2.9, 2.75, .45], 14, .2], [[2.9, 2.75, .45], [-2.95, 2.75, -1.4], 14, .24],
+  [[-2.95, 2.75, -1.4], [2.85, 2.75, -2.65], 14, .24], [[2.85, 2.75, -2.65], [-2.9, 2.75, -3.6], 13, .22],
+  [[-2.9, 2.75, -3.6], [1.66, 2.8, -3.45], 9, .16],
+];
+// scenes where the watchman has folded the gates back
+const GATES_OPEN = ['rush', 'line'];
 
 export default async function market(kit) {
   L.commonMaterials(kit);
-  const models = await kit.models(['wooden_crate_02', 'Barrel_01', 'wooden_bucket_01', 'vintage_radio_transceiver', 'brass_pan_01']);
+  const models = await kit.models(['wooden_crate_02', 'Barrel_01', 'wooden_bucket_01', 'vintage_radio_transceiver', 'brass_pan_01', 'vintage_suitcase']);
   const group = new T.Group();
   group.name = 'Night market';
   const batch = L.createBatch(kit);
   const r = rng(31);
   const time = { value: 0 };
   const mirror = L.createMirror(kit, 0, kit.quality === 'high' ? 640 : 448, kit.quality === 'high' ? 360 : 252);
-  const fog = new T.FogExp2(0x1a2835, .022);
+  const fog = new T.FogExp2(0x110f10, .022);
   const lamp = new T.Color().setRGB(1, .62, .32);
   // the core of a lamp is warm and stays below clipping, inside glass and under a shade
   kit.materials.bulb.color.set(L.WARM).multiplyScalar(1.25);
@@ -42,7 +53,9 @@ export default async function market(kit) {
   kit.std('leaf', { color: 0x66804a, roughness: .75 });
   kit.std('cloth', { color: 0xcfccbe, roughness: .9, side: T.DoubleSide });
   kit.basic('boothGlow', { color: new T.Color(.028, .02, .013) });
-  const awnings = [['awningGreen', '#4e6b62'], ['awningBlue', '#4b5d76'], ['awningRust', '#8a5642']].map(([name, stripe]) => canvas(kit, name, stripe));
+  // tomato canvas, lit through from the bulb that hangs under each roof (the emissive map is that falloff)
+  const awnings = [['awningGreen', '#7d2a1e'], ['awningBlue', '#8e3b2a'], ['awningRust', '#6e2419']].map(([name, stripe]) => canvas(kit, name, stripe, true));
+  canvas(kit, 'awningWreck', '#6e2419');
 
   // Setts, the slip's stone edge and the piles under it.
   batch.add('cobble', new T.PlaneGeometry(EDGE + 6.5, 20).rotateX(-PI / 2), { p: [(EDGE - 6.5) / 2, 0, -2] });
@@ -109,13 +122,14 @@ export default async function market(kit) {
   batch.add('brass', new T.TorusGeometry(.05, .012, 6, 14), { p: [-1.05, 1.3, -3.05] });
 
   // Locked turnstiles in an iron fence.
-  for (const x of [-.75, .25, 1.25]) turnstile(batch, x, -3.75, r() * 2);
+  const gate = L.createBatch(kit);
+  for (const x of [-.75, .25, 1.25]) turnstile(gate, x, -3.75, r() * 2);
   for (const [from, to] of [[-1.65, -1.25], [1.75, 2.75]]) {
     for (let x = from; x <= to + .01; x += .16) rod(batch, 'iron', [x, 0, -3.75], [x, 1.12, -3.75], .013);
     rod(batch, 'iron', [from, 1.08, -3.75], [to, 1.08, -3.75], .028);
     rod(batch, 'iron', [from, .2, -3.75], [to, .2, -3.75], .022);
   }
-  for (let i = 0; i < 9; i++) batch.add('iron', new T.TorusGeometry(.035, .009, 5, 10), { p: [-.02 + i * .05, .9 - Math.sin(i / 8 * PI) * .12, -3.55], r: [i % 2 * PI / 2, 0, .3] });
+  for (let i = 0; i < 9; i++) gate.add('iron', new T.TorusGeometry(.035, .009, 5, 10), { p: [-.02 + i * .05, .9 - Math.sin(i / 8 * PI) * .12, -3.55], r: [i % 2 * PI / 2, 0, .3] });
 
   // The hill stairs, climbing away under an iron arcade roof.
   const STEPS = 17, RISE = .17, RUN = .3, FOOT = -4.5;
@@ -161,9 +175,12 @@ export default async function market(kit) {
   for (const [y, q] of [[1.12, .34], [.85, .28]]) batch.add('rope', new T.TorusGeometry(q, .008, 4, 18), { p: [hx + 1.5, y, hz + .2], r: [PI / 2, 0, 0] });
   for (let i = 0; i < 6; i++) fish(batch, r, [hx + 1.5 + (r() - .5) * .25, .8 + r() * .12, hz + .2 + (r() - .5) * .25], r() * 6);
 
-  // Lamps. Four of the hanging ones carry the real lights; the others are pools baked into the surfaces.
-  const lamps = [[-1.7, 3.1, 1.35], stallLamps[2], [1.25, 2.85, -2.75], [.25, 3.6, -5.6], stallLamps[0], stallLamps[1], stallLamps[3], [EDGE - .5, 3.05, -2.75], [.25, 4.0, -9.2], [-4.9, 3.2, -5]];
-  lamps.forEach((at, i) => { if (i !== 1 && (i < 4 || i > 6)) lantern(batch, at, i < 4 ? .45 : .3, i === 3 ? 1.3 : i === 0 ? .2 : .46); });
+  // Lamps. Three of the hanging ones carry real lights, the fourth is the flood at the stair head (the only
+  // light on the flight); the others are pools baked into the surfaces.
+  const HEAD = [.25, 4.75, -10.1];
+  const lamps = [[-1.7, 3.1, 1.35], stallLamps[2], [1.25, 2.85, -2.75], HEAD, stallLamps[0], stallLamps[1], stallLamps[3], [EDGE - .5, 3.05, -2.75]];
+  lamps.forEach((at, i) => { if (i === 0 || i === 2 || i === 7) lantern(batch, at, i < 4 ? .45 : .3, i === 0 ? .2 : .46); });
+  for (const [from, to] of STRINGS) for (const [x, y, z] of [from, to]) batch.add('timber', cyl(.022, .03, y, 6), { p: [x, y / 2, z] });
   const booth3 = V(.38, 1.86, .3).applyMatrix4(booth).toArray();
   rod(batch, 'iron', [1.25, 0, -2.75 - 1], [1.25, 3.2, -3.75], .03);
   rod(batch, 'iron', [1.25, 3.2, -3.75], [1.25, 3.2, -2.75], .022);
@@ -175,6 +192,10 @@ export default async function market(kit) {
 
   for (const name of ['lampGlass', 'shadeIn', 'rope', 'rubber', 'burlap', 'fish', 'ice', 'awningGreen', 'awningBlue', 'awningRust', 'slate', 'brick', 'plaster']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
+  const gates = new T.Group();
+  gate.build(gates);
+  group.add(gates);
+  const bulbs = createBulbs(kit, group, { time, strings: STRINGS, singles: stallLamps.map(([x, y, z]) => [x, y, z, 1.5]) });
   L.blockers(kit, group, [[.3, 6, 16, -6.6, 3, -2], [12, 8, .3, -.5, 4, -10.8]]);
   createCity(kit, group, { waterY: WATER, fog, time, arcs: [[30, -8, 80, -PI / 2], [-4, -48, 90, 0], [30, -42, 50, -PI / 4], [28, 30, 60, -3 * PI / 4]], ferries: [[0, -.1]] });
 
@@ -183,7 +204,7 @@ export default async function market(kit) {
     light.position.set(at[0], at[1] - .03, at[2]);
     return light;
   };
-  const key = new T.SpotLight(lamp, 34, 11, 1.32, .8, 2);
+  const key = new T.SpotLight(new T.Color(1, .46, .16), 18, 11, 1.32, .8, 2);
   key.position.set(lamps[0][0], lamps[0][1] - .03, lamps[0][2]);
   key.target.position.set(-.5, .4, -.6);
   key.castShadow = true;
@@ -192,13 +213,16 @@ export default async function market(kit) {
   key.shadow.bias = -.0006;
   key.shadow.normalBias = .03;
   key.shadow.radius = 5;
-  const real = [key, warm(lamps[1], 14, 7), warm(lamps[2], 13, 8), warm(lamps[3], 16, 9)];
+  const real = [key, warm(lamps[1], 11, 7), warm(lamps[2], 10, 8)];
   group.add(...real, key.target);
-  const practicals = lamps.map((p, i) => ({ p, color: lamp, power: i < 4 ? 1.6 : .8, light: real[i] ?? null }));
+  const flight = createFlight(kit, group, { head: HEAD, aim: [.25, .9, -5.6], time });
+  const cold = new T.Color(0xcfe0ff);
+  const practicals = lamps.map((p, i) => ({ p, color: i === 3 ? cold : lamp, power: i === 3 ? 3 : i < 4 ? 1.4 : .8, light: real[i] ?? null }));
   const pools = [
     ...[4, 5, 6].map(i => ({ p: lamps[i], power: 5.5, reach: 3.4 })),
     { p: booth3, power: 1.6, reach: 2 },
-    ...[7, 8, 9].map(i => ({ p: lamps[i], power: 7, reach: 5 })),
+    { p: lamps[7], power: 5, reach: 4 },
+    ...bulbs.slice(0, 64).filter((_, i) => i % 3 === 1).map(([x, y, z]) => ({ p: [x, y, z], power: .55, reach: 2.6 })),
   ];
   const lampSet = L.lampUniforms(practicals);
   const shore = [[27, -24], [28, -13], [27, -3], [29, 7], [24, -34]].map(([x, z], i) => ({ p: [x, 1.2 + (i % 3) * .7, z], color: lamp, power: .6 + (i % 2) * .4 }));
@@ -206,17 +230,17 @@ export default async function market(kit) {
   const water = L.createWater(kit, { y: WATER, time, lamps: L.lampUniforms(onWater), fog, sky: [0x1d3040, 0x08131a] });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 2400 : 1500, floor: -.1, dry: [-2.3, 0, -10.6, 2.8, 4.7, -3.9] });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 4.4, -3.4, 4.5, .006], count: 200 });
-  const skyDome = L.createSky(kit, { low: 0x435a70, high: 0x0b131d });
+  const skyDome = L.createSky(kit, { low: 0x17202b, high: 0x03060a });
   group.add(water, rain, splashes, skyDome);
   const fill = { uSky: { value: new T.Color() }, uLamps: { value: 1 } };
-  const night = new T.Color(0x7f98bc).multiplyScalar(.75); // the sky is dim: faces are lit by the lamps they stand near
+  const night = new T.Color(0x3a5a78).multiplyScalar(.4); // next to nothing: every lit thing has a lamp that lights it
   fill.uSky.value.copy(night);
   for (const m of group.children) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
 
-  const people = await crowd(kit, group, r, { foot: FOOT, run: RUN, rise: RISE }).catch(error => {
-    console.warn('Afterlight market crowd missing', error);
-    return null;
-  });
+  const [people, climbers] = await Promise.all([
+    crowd(kit, group, r).catch(error => (console.warn('Afterlight market crowd missing', error), null)),
+    createClimbers(kit, group, models, { foot: FOOT, run: RUN, rise: RISE, steps: STEPS }),
+  ]);
 
   // the story's signs, papers, props and walk-ons; before the pools so the lamps reach them too
   const stage = createStage(kit, group);
@@ -237,17 +261,30 @@ export default async function market(kit) {
     group.add(watchman.root);
   }
 
-  const background = new T.Color(0x1a2835);
+  const background = new T.Color(0x110f10);
   const lit = real.map(l => l.intensity);
   const skies = { night: [night, 1], first: [new T.Color(0x93a6c4).multiplyScalar(2), .8], day: [new T.Color(0xc6cdd4).multiplyScalar(3.4), 0] };
   const light = mode => {
     const [sky, on] = skies[mode] ?? skies.night;
-    const airColour = mode === 'day' ? 0x7d868c : mode === 'first' ? 0x3d4a59 : 0x1a2835;
+    const airColour = mode === 'day' ? 0x7d868c : mode === 'first' ? 0x3d4a59 : 0x110f10;
     fill.uSky.value.copy(sky);
     fill.uLamps.value = on;
     background.set(airColour);
     fog.color.set(airColour);
     real.forEach((l, i) => { l.visible = on > 0; l.intensity = lit[i] * on; });
+    flight.lamp.intensity = 60 * on;
+  };
+
+  stage.on(node => { gates.visible = !GATES_OPEN.includes(node.id); });
+  // hand-set wide shots marked `bare` are lit by the set's own lamps alone: the camera's portrait key and rim go out
+  const bare = Object.values(moves).flatMap(Object.values).filter(m => m.bare).map(m => new T.Line3(V(...m.from.p), V(...m.to.p)));
+  const near = V();
+  let portrait = null;
+  const unlight = camera => {
+    let scene = group;
+    while (scene.parent) scene = scene.parent;
+    portrait ??= scene === group ? null : scene.children.filter(o => o.isSpotLight);
+    if (portrait && bare.some(line => line.closestPointToPoint(camera.position, true, near).distanceTo(camera.position) < .08)) for (const l of portrait) l.intensity = 0;
   };
 
   let tide = 0, flood = 0;
@@ -258,7 +295,7 @@ export default async function market(kit) {
     background,
     light,
     exposure: 1.2,
-    envIntensity: .55,
+    envIntensity: .2,
     envAt: [0, 1.7, -1],
     mirrors: [mirror],
     mirrorEvery: 2,
@@ -267,6 +304,8 @@ export default async function market(kit) {
     water(m) { tide = m; level(); },
     flood(m = 0) { flood = m; level(); },
     tick(t, dt, camera) {
+      unlight(camera);
+      climbers.update(t);
       people?.sway(t, dt);
       stage.tick(dt, camera);
       air.tick(t, camera);
@@ -297,8 +336,9 @@ export default async function market(kit) {
 }
 
 // Striped canvas, faded and stained: the awnings are the market's colour.
-function canvas(kit, name, stripe) {
+function canvas(kit, name, stripe, lit = false) {
   const r = rng(name.length * 7);
+  let cloth;
   kit.std(name, {
     side: T.DoubleSide, roughness: .9, color: new T.Color().setScalar(.66),
     roughnessMap: kit.own(L.canvasTexture(4, 64, (g, W, H) => {
@@ -308,7 +348,7 @@ function canvas(kit, name, stripe) {
       g.fillStyle = wet;
       g.fillRect(0, 0, W, H);
     }, { color: false })),
-    map: kit.own(L.canvasTexture(512, 256, (g, W, H) => {
+    map: cloth = kit.own(L.canvasTexture(512, 256, (g, W, H) => {
       for (let i = 0; i < 12; i++) {
         g.fillStyle = i % 2 ? stripe : '#b9ae93';
         g.fillRect(i * W / 12, 0, W / 12 + 1, H);
@@ -325,6 +365,24 @@ function canvas(kit, name, stripe) {
       g.fillRect(0, H * .5, W, H * .5);
     })),
   });
+  if (lit) {
+    const material = kit.materials[name];
+    material.emissive.set(0xb0301a);
+    material.emissiveIntensity = 1.1;
+    // bright over the bulb (front, a third of the way along), dying toward the far corners
+    material.emissiveMap = kit.own(L.canvasTexture(512, 256, (g, W, H) => {
+      g.drawImage(cloth.image, 0, 0);
+      g.globalCompositeOperation = 'multiply';
+      g.setTransform(1, 0, 0, 1.6, 0, 0);
+      const fall = g.createRadialGradient(W * .37, H * .87 / 1.6, 0, W * .37, H * .87 / 1.6, W * .66);
+      fall.addColorStop(0, '#fff');
+      fall.addColorStop(.3, '#b4b4b4');
+      fall.addColorStop(.65, '#545454');
+      fall.addColorStop(1, '#1c1c1c');
+      g.fillStyle = fall;
+      g.fillRect(0, 0, W, H);
+    }));
+  }
   return name;
 }
 
@@ -391,9 +449,9 @@ function buildStall(kit, batch, r, models, awning, goods) {
   for (let i = 0; i < 3; i++) batch.add('iron', cyl(.028 - i * .005, .032 - i * .005, .05, 10), { p: [.35 + i * .075, 1.3, -.45] });
   batch.model(models.wooden_crate_02, { p: [-.55, 0, -.25], r: [0, .1, 0], s: .8 });
   batch.model(models.wooden_crate_02, { p: [.45, 0, -.22], r: [0, -.2, 0], s: .7 });
-  // the stall's own bulb under the front pole
+  // the pole the stall's bare bulb hangs from (bulbs.js)
   rod(batch, 'iron', [-.95, 2.08, .52], [.95, 2.08, .52], .015);
-  lantern(batch, [-.3, 1.86, .55], .2);
+  rod(batch, 'iron', [-.3, 2.08, .53], [-.3, 1.9, .55], .004);
 }
 
 function barrow(batch, models, r, [x, z], turn) {
@@ -441,7 +499,7 @@ function wall(batch, r, [x, y, z], turn, width, height, material, tint, share = 
 
 const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_4', 'townsfolk_5', 'townsfolk_6'];
 
-async function crowd(kit, group, r, { foot, run, rise }) {
+async function crowd(kit, group, r) {
   const made = [], mouths = [];
   let n = 0;
   const put = (x, y, z, yaw, body, pose, extra = {}) => {
@@ -455,8 +513,6 @@ async function crowd(kit, group, r, { foot, run, rise }) {
       if (extra.live) mouths.push({ head: actor.person.bones['Bip01 Head'], person: actor.root });
     }).catch(error => console.warn('Afterlight crowd figure', error)));
   };
-  const step = n => [rise * (n + 1), foot - run * n - run / 2];
-
   // at the gates: two talking, a mother and child, a porter with his load, the rest craning at the stairs
   put(-1.0, 0, -2.7, 1.25, 0, 'idle_heavy', { live: true });
   put(-.45, 0, -2.45, -1.2, 1, 'idle_look', { live: true });
@@ -465,14 +521,6 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { size: .66, live: true });
   put(-.4, 0, -3.3, PI - .5, 0, 'idle', {  });
   put(2.3, 0, -2.6, PI + .8, 0, 'hold', {  });
-  // families already climbing, spread out so each one reads
-  for (const [x, n, body, pose, extra] of [
-    [-.95, 2, 1, 'walk_sad', {}], [-.4, 3, 3, 'walk_sad', { size: .68 }], [1.4, 4, 0, 'idle_look', {  }],
-    [.4, 7, 1, 'walk_sad', {}], [-1.15, 9, 3, 'idle', {  }], [1.55, 10, 1, 'walk_sad', {}], [.1, 13, 0, 'idle_heavy', {}],
-  ]) {
-    const [y, z] = step(n);
-    put(x, y, z, PI + (r() - .5) * .9, body, pose, extra);
-  }
   // a pair over the fish, shoppers and a porter down the sides
   put(-2.75, 0, -.35, -1.5, 1, 'idle', { live: true });
   put(-2.8, 0, -1.6, -2.2, 0, 'idle_heavy', {});

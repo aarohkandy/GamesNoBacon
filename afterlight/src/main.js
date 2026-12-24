@@ -1,6 +1,7 @@
 import { mergeProgress } from './story/merge.js';
 import { upgradeProgress, completedSummary } from './story/progress.js';
 import { enterWorld, isWorld } from './worlds.js';
+import { mountLanternWater } from './lantern-water.js';
 import { nodes, chapters, summaries } from './story/index.js';
 import { Game } from './engine.js';
 import { loadGame, saveGame, clearGame } from './storage.js';
@@ -486,6 +487,12 @@ function decision(art) {
         else if (p) sound.cue('rotate');
       },
     }));
+  }
+  // her mother's lantern is chosen over black water, not over whatever room it lay in
+  if (node.interaction === 'lantern' && film.ok) {
+    const water = mountLanternWater(screen, {quality:prefs.quality === 'low' ? 'low' : 'high', motion:prefs.motion,
+      held:() => Math.max(0, ...[...screen.querySelectorAll('.answer')].map(el => +el.style.getPropertyValue('--held') || 0))});
+    holds.push({dispose:water.destroy});
   }
   // clear of the people: odd numbers to their left, even to their right
   layoutChoices(screen.querySelector('.dilemma'), film);

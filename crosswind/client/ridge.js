@@ -1,4 +1,6 @@
 import { ACESFilmicToneMapping, Mesh } from 'three'
+import { tintProbes } from './gi.js'
+import { night } from './nights.js'
 import { ridgeSun } from './alpine-weather.js'
 import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
@@ -23,6 +25,53 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 
 // Keep the sun disk, mountain lighting and the directional shadow in agreement.
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
+// The dusk that the map was baked under: what a night's row starts from.
+const dusk = { fog: [0x41597a, 30, 520], key: [0xffb07e, 2.4], exposure: 1.3 }
+
+// The station takes its base light from the row of the night that is on (nights.js):
+// fog, sky, key, exposure, the probe switch for the baked sky light, and `land` for
+// scenery that paints its own light. A field left out is dusk.
+function followNight(scene, overlay, key, renderer) {
+  let held = null
+  const flat = (name, color) => {
+    const material = /** @type {any} */ (scene.getObjectByName(name))?.material
+    material?.color.copy(color)
+  }
+  const before = scene.onBeforeRender
+  scene.onBeforeRender = (...args) => {
+    before.apply(scene, args)
+    const row = night.row
+    tintProbes(...(row.probe ?? []))
+    // Every frame: the reflection probe is taken after the first and sets its own.
+    const [scale = 1] = row.probe ?? []
+    scene.environmentIntensity = .18 * scale
+    overlay.environmentIntensity = .72 * Math.sqrt(scale)
+    if (row === held) return
+    held = row
+    const [fog, near, far] = row.fog ?? dusk.fog
+    scene.fog.color.set(fog)
+    scene.fog.near = near
+    scene.fog.far = far
+    if (scene.background?.isColor) scene.background.copy(scene.fog.color)
+    const [colour, intensity, at] = row.key ?? dusk.key
+    key.color.set(colour)
+    key.intensity = intensity
+    if (at) key.position.set(...at)
+    else key.position.copy(ridgeSun)
+    renderer.toneMappingExposure = dusk.exposure * (row.exposure ?? 1)
+    const sky = /** @type {any} */ (scene.getObjectByName('Alpine afternoon'))?.material.uniforms
+    if (!sky) return
+    sky.nightMix.value = row.sky ? 1 : 0
+    if (row.sky) {
+      sky.nightZenith.value.set(row.sky[0])
+      sky.nightHorizon.value.set(row.sky[1])
+    }
+    const [left, cast = 0xffffff] = row.land ?? [1]
+    sky.nightDim.value.set(cast).multiplyScalar(left)
+    for (const name of ['Frostline spruce planters', 'Spruces at the edge of the pass', 'Far tree line']) flat(name, sky.nightDim.value)
+  }
+}
+
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.3
@@ -37,23 +86,13 @@ export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   hemi.color.set(0x8fb1d6)
   hemi.groundColor.set(0x6c727c)
   hemi.intensity = 0
-  bounceLight(renderer, scene, hemi)
+  bounceLight(renderer, scene, hemi, overlay)
   scene.fog.color.set(0x41597a)
   // Thin mountain air: the station stays crisp, the village and peaks fade to blue.
   scene.fog.near = 30
   scene.fog.far = 520
   if (scene.background?.isColor) scene.background.copy(scene.fog.color)
-  for (const light of overlay.children) {
-    if (light.isDirectionalLight) {
-      light.position.copy(ridgeSun)
-      light.color.set(0xffc9a4)
-      light.intensity = 1.2
-    } else if (light.isHemisphereLight) {
-      light.color.set(0x9ab8da)
-      light.groundColor.set(0x5e6674)
-      light.intensity = .7
-    }
-  }
+  if (renderer) followNight(scene, overlay, key, renderer)
 }
 
 export function buildRidge(scene, quality = 'high') {

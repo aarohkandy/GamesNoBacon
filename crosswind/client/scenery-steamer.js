@@ -63,7 +63,8 @@ function cowl(m, x, y, z) {
   m.stone(x + .24, y + 1.44, z, .26, .28, .28, red, 0, 1)
 }
 
-function build(m, lit, random) {
+// `glass` is every pane that is dark most nights and lit on hers.
+function build(m, lit, glass, random) {
   hull(m)
   // Plating: seams, rust weeping from the scuppers and the hawse, ports with brass rims.
   for (const s of [-1, 1]) {
@@ -74,7 +75,7 @@ function build(m, lit, random) {
     for (let z = -9; z <= 6; z += 2.5) {
       m.box(s * 3.55, 1.95, z, .09, .42, .42, brass)
       if ((z + 9) % 7.5 === 0) lit.box(s * 3.61, 1.95, z, .02, .27, .27, 0xffbd73)
-      else m.box(s * 3.6, 1.95, z, .02, .3, .3, 0x0b1216)
+      else glass.box(s * 3.6, 1.95, z, .02, .3, .3, 0xffffff)
     }
     m.stone(s * 1.55, 3.5, 12.9, .28, .7, .5, iron, 0, 0)
     m.box(s * 1.75, 2.6, 12.95, .04, 1.7, .22, rust)
@@ -86,7 +87,7 @@ function build(m, lit, random) {
     for (let z = -7.2; z <= .4; z += 1.5) {
       const home = random() < .3
       m.box(s * 2.66, 4.45, z, .03, .66, .56, brass)
-      ;(home ? lit : m).box(s * 2.685, 4.45, z, .02, .54, .44, home ? 0xffb765 : 0x10181c)
+      ;(home ? lit : glass).box(s * 2.685, 4.45, z, .02, .54, .44, home ? 0xffb765 : 0xffffff)
     }
     for (let z = -7.9; z <= 1.2; z += 1.3) m.post(s * 3.2, 5.66, z, .035, .95, white)
     for (const h of [6.12, 6.6]) m.span(v(s * 3.2, h, -7.9), v(s * 3.2, h, 1.2), .03, teak, 4)
@@ -94,11 +95,11 @@ function build(m, lit, random) {
   m.box(0, 6.85, .1, 4.2, 2.35, 2.5, teak)
   m.box(0, 8.12, .1, 4.8, .2, 3.1, white)
   for (let x = -1.6; x <= 1.7; x += .8) {
-    lit.box(x, 7.25, 1.36, .6, .68, .02, x > .5 ? 0xd9a25c : 0x1c2427)
+    ;(x > .5 ? lit : glass).box(x, 7.25, 1.36, .6, .68, .02, x > .5 ? 0xd9a25c : 0xffffff)
     m.box(x + .4, 7.25, 1.37, .09, .8, .05, 0x3f2d1f)
   }
   for (const s of [-1, 1]) {
-    for (const z of [-.6, .6]) m.box(s * 2.11, 7.25, z, .03, .68, .8, 0x141c20)
+    for (const z of [-.6, .6]) glass.box(s * 2.11, 7.25, z, .03, .68, .8, 0xffffff)
     m.box(s * 2.9, 6.6, 1.5, 1.4, .9, .12, white)
     // Sidelights in their screens: red to port, green to starboard.
     lit.box(s * 3.6, 6.75, 1.45, .2, .24, .12, s > 0 ? 0xb02a1c : 0x1f8a52)
@@ -155,7 +156,7 @@ function build(m, lit, random) {
 }
 
 // Coal smoke leaning inland off the funnel, soft puffs that swell and thin as they go.
-function smoke(scene) {
+export function softPuff() {
   const size = 64, data = new Uint8Array(size * size * 4)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const dx = (x + .5) / size * 2 - 1, dy = (y + .5) / size * 2 - 1
@@ -165,18 +166,23 @@ function smoke(scene) {
   const map = new THREE.DataTexture(data, size, size)
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
+  return map
+}
+
+function smoke(boat) {
+  const map = softPuff()
   const puffs = Array.from({ length: 14 }, (_, i) => {
     const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0x5d5e60, transparent: true, depthWrite: false }))
     puff.name = 'Solis / funnel smoke ' + i
     puff.renderOrder = 23
-    scene.add(puff)
+    boat.add(puff)
     return puff
   })
-  const { x, z } = steamer
   return time => {
     for (const [i, puff] of puffs.entries()) {
+      // From the funnel's lip, in the boat's own frame.
       const age = (time * .09 + i / puffs.length) % 1
-      puff.position.set(x + age * 5 + Math.sin(i * 2.1 + time * .4) * age, 11.9 + age * 6, z + 4.5 + age * 9)
+      puff.position.set(age * 5 + Math.sin(i * 2.1 + time * .4) * age, 11.9 + age * 6, 4.5 + age * 9)
       puff.scale.setScalar(1.5 + age * 7)
       puff.material.opacity = .62 * (1 - age) * Math.min(1, age * 9)
       puff.material.rotation = i + age * 1.3
@@ -184,19 +190,9 @@ function smoke(scene) {
   }
 }
 
-export function buildSteamer(scene, seaLevel, random) {
-  const ship = new District(), lit = new District()
-  build(ship, lit, random)
-  // Bow to the north, towards the light on the breakwater.
-  const mesh = ship.finish(scene, 'Solis / night boat', false, 0xc4c4c8)
-  const ports = lit.finish(scene, 'Solis / night boat lamps')
-  ports.material.dispose()
-  ;/** @type {import('three').Mesh} */ (ports).material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  for (const part of [mesh, ports]) {
-    part.position.set(steamer.x, seaLevel, steamer.z)
-    part.rotation.y = Math.PI
-  }
-  // Head and stern ropes up to the wall, and the plank gangway the passengers came down.
+// Head and stern ropes up to the wall, and the plank gangway the passengers came down. `sea`, `scale`
+// and `z` are where the boat lies.
+export function shoreLines(parent, name, sea, scale = 1, z0 = steamer.z) {
   const shore = new District()
   const line = (a, b, sag, radius, hue) => {
     for (let i = 0; i < 8; i++) {
@@ -205,10 +201,10 @@ export function buildSteamer(scene, seaLevel, random) {
     }
   }
   for (const [from, to] of [[-13.5, -9], [-15.5, -20], [10.5, 3.5], [13.5, 11]]) {
-    line(v(steamer.x + 2.6, seaLevel + 4.4, steamer.z - from), v(-36.62, 1.08, steamer.z - to), .55, .045, rope)
-    shore.post(-36.7, 1.04, steamer.z - to, .11, .12, iron, .13, 8)
+    line(v(steamer.x + 2.6 * scale, sea + 4.4 * scale, z0 - from * scale), v(-36.62, 1.08, z0 - to * scale), .55, .045, rope)
+    shore.post(-36.7, 1.04, z0 - to * scale, .11, .12, iron, .13, 8)
   }
-  const up = v(-36.7, 1.12, -1.6), down = v(steamer.x + 3.3, seaLevel + 3.95, -2.4)
+  const down = v(steamer.x + 3.3 * scale, sea + 3.95 * scale, z0 + .6), up = v(-36.7, 1.12, down.z + .8)
   const run = up.clone().sub(down)
   for (const side of [-.55, .55]) {
     const off = v(0, 0, side)
@@ -220,6 +216,28 @@ export function buildSteamer(scene, seaLevel, random) {
     const p = down.clone().addScaledVector(run, t)
     shore.box(p.x, p.y + .03, p.z, .24, .07, 1.14, t % .11 < .055 ? teak : 0x5a432e)
   }
-  shore.finish(scene, 'Solis / mooring ropes and gangway', false, 0xc4c4c8)
-  return smoke(scene)
+  return shore.finish(parent, name, false, 0xc4c8ca)
+}
+
+/** 'Solis / steamer' holds 'Solis / night boat' (moves with her) and her shore lines and gangway. */
+export function buildSteamer(scene, seaLevel, random) {
+  const ship = new District(), lit = new District(), glass = new District()
+  build(ship, lit, glass, random)
+  const whole = new THREE.Group(), boat = new THREE.Group()
+  whole.name = 'Solis / steamer'
+  boat.name = 'Solis / night boat'
+  boat.position.set(steamer.x, seaLevel, steamer.z)
+  whole.add(boat)
+  scene.add(whole)
+  // Bow to the north, towards the light on the breakwater.
+  const hullMesh = ship.finish(boat, 'Solis / night boat hull', false, 0xc4c4c8)
+  const lamps = /** @type {THREE.Mesh} */ (lit.finish(boat, 'Solis / night boat lamps'))
+  const windows = /** @type {THREE.Mesh} */ (glass.finish(boat, 'Solis / night boat windows'))
+  for (const [part, look] of /** @type {[THREE.Mesh, THREE.MeshBasicMaterialParameters][]} */ ([[lamps, { vertexColors: true }], [windows, { color: 0x10181c }]])) {
+    /** @type {THREE.Material} */ (part.material).dispose()
+    part.material = new THREE.MeshBasicMaterial({ ...look, side: THREE.DoubleSide })
+  }
+  for (const part of [hullMesh, lamps, windows]) part.rotation.y = Math.PI
+  shoreLines(whole, 'Solis / steamer shore lines', seaLevel)
+  return smoke(boat)
 }

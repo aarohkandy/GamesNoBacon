@@ -110,7 +110,7 @@ export function lampGrid(lights, rooms, seen) {
   const base4 = base * 4
   // Each of these costs nothing when the value is the one already there.
   function write(at, values) {
-    if (values.every((v, k) => data[at + k] === Math.fround(v))) return
+    if (at < base4 || values.every((v, k) => data[at + k] === Math.fround(v))) return
     data.set(values, at)
     texture.needsUpdate = true
   }

@@ -9,7 +9,7 @@ export const sites = [
 export const spawns = {
   a: [[-3, 29, 0], [-.5, 30, 0], [-5.5, 30, 20], [2, 31, 6], [-8, 31, 73]]
     .map(([x, z, turn]) => ({ x, z, yaw: turn * Math.PI / 180 })),
-  b: [[4, -29, 61], [1.5, -30, -55], [6.5, -30, 28], [-1, -31, -78], [9, -31, 23]]
+  b: [[4, -29, 40], [1.5, -30, -55], [6.5, -30, 28], [-1, -31, -78], [9, -31, 23]]
     .map(([x, z, turn]) => ({ x, z, yaw: Math.PI + turn * Math.PI / 180 }))
 }
 export const callouts = [
@@ -71,6 +71,10 @@ bin(2,16.5,6.45,19.1,2.1,1)
 bin(4.4,19.1,6.45,21,1.1,2)
 panel(-1.5,10.1,3.6,11.3,2.35,2)
 curb(-3.4,10.1,-1.5,11.3,.83,1)
+
+// The two barrel stoves stand in the way like anything else.
+extent('stove', -7.7,-3.7,-6.75,-2.75, 1.1)
+extent('stove', 28.25,-17.45,29.2,-16.5, 1.1)
 
 // 03. West. A cliff walk, a small covered checkpoint and a dogleg bypass.
 lodge(-29.5,12,-25,21.5,4.2,2)

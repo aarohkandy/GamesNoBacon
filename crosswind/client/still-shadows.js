@@ -1,7 +1,7 @@
 // The city stands still and the moon does not move, so its shadow is drawn once and kept.
 // A shadow update copies that picture back and draws only what has moved: people, the tram,
-// whatever the match has broken. Movers are noticed by themselves, and the kept picture is
-// redrawn the first time something joins or leaves the still set.
+// whatever the match has broken. Movers are noticed by themselves; the kept picture is redrawn
+// only when something in it first moves or leaves.
 import * as THREE from 'three'
 
 // `always` are groups whose contents move by nature, never worth keeping.
@@ -9,7 +9,7 @@ export function stillShadows(renderer, light, always = []) {
   const shadows = renderer.shadowMap, draw = shadows.render, clear = renderer.clear
   const still = new Map(), movers = new WeakSet()
   const standing = [], moving = []
-  let kept = null, stale = true, scan = 0, found = 0
+  let kept = null, stale = true, scan = 0, found = 0, from = ''
 
   // Everything about a mesh that could change its shadow without it being skinned.
   function stamp(mesh) {
@@ -24,6 +24,9 @@ export function stillShadows(renderer, light, always = []) {
     if (!node.visible) return
     live ||= always.includes(node)
     if (node.castShadow && node.isMesh) {
+      // Whatever first shows once the city has settled (boards going up, a night's piece) is a mover
+      // at once: it costs its own draw, not a redraw of the whole city in the middle of a match.
+      if (scan > 8 && !still.has(node)) movers.add(node)
       if (live || node.isSkinnedMesh || movers.has(node)) moving.push(node)
       else {
         const now = stamp(node)
@@ -52,7 +55,20 @@ export function stillShadows(renderer, light, always = []) {
   const casting = (list, on) => { for (let i = 0; i < list.length; i++) list[i].castShadow = on }
 
   shadows.render = function (lights, scene, camera) {
-    if (!shadows.needsUpdate || !lights.length || !scene.isScene) return draw.call(this, lights, scene, camera)
+    if (!shadows.needsUpdate || !scene.isScene || !lights.includes(light)) return draw.call(this, lights, scene, camera)
+    // Only the key's shadow is kept. Any other lamp that casts one (a night's spot) draws as usual.
+    const others = lights.filter(other => other !== light)
+    if (others.length) {
+      draw.call(this, others, scene, camera)
+      shadows.needsUpdate = true
+    }
+    lights = [light]
+    // A night may stand its moon or low sun somewhere else.
+    const at = light.position.x + ',' + light.position.y + ',' + light.position.z
+    if (at !== from) {
+      from = at
+      stale = true
+    }
     scan++
     found = standing.length = moving.length = 0
     visit(scene, false)

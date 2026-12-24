@@ -32,7 +32,7 @@ const WORDS = {
   fists: ['Make two fists.', 'Fold all four fingers in, then hold.'],
   throw: ['Make a fist.', 'Then fling it open at the camera.'],
   armed: ['Now fling it open.', 'All your fingers wide at once, toward the camera.'],
-  denied: ['Allow the camera.', 'Click the camera icon in the address bar.'],
+  denied: ['Allow the camera.', 'Click the camera icon in the address bar, then reload.'],
   mac: ['Let your browser see.', 'System Settings, Privacy & Security, Camera: switch your browser on.'],
   windows: ['Let your browser see.', 'Windows Settings, Privacy, Camera: switch your browser on.'],
   system: ['Let your browser see.', 'In your system settings, give your browser the camera.'],
@@ -73,7 +73,7 @@ export function createFresh() {
 export function createCheck({ profile = null } = {}) {
   let step, learned, skipped, O, fists, palms, hold, holdStart, holdSeen, oneSince, oneSeen, alone,
     stepStart, stuck, frames, seenIn, shown, words, shownAt, since, last, goodSince, hereSince, fist, opened, slowThrow,
-    flags, dimmed, slowed, slowSince, wasActive, wakeSince, found
+    flags, dimmed, slowed, slowSince, wasActive, wakeSince, found, goodLast, hereLast
 
   function retry() {
     learned = profile
@@ -128,9 +128,9 @@ export function createCheck({ profile = null } = {}) {
       if (since[fault] === undefined || t - last[fault] > BLINK) since[fault] = t
       last[fault] = t
     }
-    const good = goodSince >= 0 && t - goodSince >= CLEAR
+    const good = goodSince >= 0 && goodLast === t && t - goodSince >= CLEAR
     // "looking for your hands" is untrue as soon as one is there to be seen
-    const here = hereSince >= 0 && t - hereSince >= CLEAR
+    const here = hereSince >= 0 && hereLast === t && t - hereSince >= CLEAR
     if (shown && shown !== fault && (good || shown === 'nohands' && here)) clear()
     else if (shown && !fault && t - shownAt >= STAYS && t - last[shown] > BLINK) clear()
     else if (good && !fault) since = {}
@@ -270,8 +270,11 @@ export function createCheck({ profile = null } = {}) {
     }
     const there = SIDES.filter(s => hands[s])
     const good = SIDES.filter(s => hands[s]?.good)
-    hereSince = there.length ? hereSince < 0 ? t : hereSince : -1
-    goodSince = good.length ? goodSince < 0 ? t : goodSince : -1
+    // a slow camera misses a frame or two: that is not the hand going away
+    const lull = Math.max(GAP, 2500 / (fps || 30))
+    const gone = last => !slowed || t - last > lull
+    if (there.length) { if (hereSince < 0) hereSince = t; hereLast = t } else if (gone(hereLast)) hereSince = -1
+    if (good.length) { if (goodSince < 0) goodSince = t; goodLast = t } else if (gone(goodLast)) goodSince = -1
 
     let progress = 0, armed = false
     const stepBefore = step

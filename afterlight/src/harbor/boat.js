@@ -789,7 +789,7 @@ export function createBoat({ quality = 'high' } = {}) {
   const dash = new T.Group()
   dash.position.y = -.17
   group.add(dash)
-  batch(dash, 'Quince dash', b => { controls = helm(dash, b, m, needles, lite) })
+  batch(dash, 'Quince', b => { controls = helm(dash, b, m, needles, lite) })
 
   const materials = new Set(Object.values(m))
   const geometries = new Set()

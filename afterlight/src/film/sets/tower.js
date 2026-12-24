@@ -27,6 +27,7 @@ export default async function tower(kit) {
   kit.std('enamel', { color: 0x9aa296, roughness: .3, metalness: .1 });
   kit.std('cordGreen', { color: 0x2e5a3c, roughness: .7 });
   kit.std('cordRed', { color: 0x80271f, roughness: .7 });
+  kit.std('onAir', { color: 0x4a0a06, roughness: .15, emissive: 0xff1008, emissiveIntensity: 3 });
   kit.std('pilot', { color: 0x300806, roughness: .2, emissive: 0xff2a10, emissiveIntensity: 2.2 });
 
   const group = new T.Group();
@@ -168,7 +169,7 @@ export default async function tower(kit) {
   add('cordGreen', cyl(.035, .115, .1, 24, true), [lx - .16, y + .35, lz - .02]);
   add('brass', new T.TorusGeometry(.115, .004, 5, 28), [lx - .16, y + .3, lz - .02], [PI / 2, 0, 0]);
   add('bulb', new T.SphereGeometry(.028, 10, 8), [lx - .16, y + .31, lz - .02]);
-  const desk = new T.PointLight(L.WARM, 5.5, 6, 2);
+  const desk = new T.PointLight(L.WARM, 1, 1.6, 2); // shaded: it lies on the script and no further
   desk.position.set(x + lx - .16, y + .26, z + lz);
   group.add(desk);
 
@@ -208,20 +209,20 @@ export default async function tower(kit) {
   hurricane('redPaint', box(.24, .3, .14), .45, .15, .28);
   batch.base.identity();
 
-  // Lamps: caged one swung out over the board, a hurricane lamp by the far window.
-  const hang = onBoard(-.2, 2.3, .62);
-  rod(batch, 'iron', onBoard(-.2, 2.62, .05), onBoard(-.2, 2.5, .62), .012);
-  rod(batch, 'iron', onBoard(-.2, 2.5, .62), hang, .006);
+  // ON AIR: the only red thing in the port, a caged lamp by the microphone. It is Mara's key.
+  const air = [x + .3, y, z + .06];
+  batch.add('iron', cyl(.05, .065, .03, 20), { p: [air[0], y + .015, air[2]] });
+  batch.add('brass', cyl(.012, .012, .09, 10), { p: [air[0], y + .07, air[2]] });
+  batch.add('onAir', new T.SphereGeometry(.045, 20, 14), { p: [air[0], y + .155, air[2]], s: [1, 1.25, 1] });
+  for (let i = 0; i < 4; i++) batch.add('iron', new T.TorusGeometry(.058, .003, 5, 28), { p: [air[0], y + .155, air[2]], r: [0, i * PI / 4, 0], s: [1, 1.2, 1] });
+  batch.add('iron', cyl(.02, .02, .016, 10), { p: [air[0], y + .228, air[2]] });
+  const red = new T.PointLight(0xff1008, 2.6, 3, 2);
+  red.position.set(air[0] - .08, y + .2, air[2] + .12);
+  group.add(red);
   const lamps = [
-    L.lantern(kit, batch, group, hang, { power: 3.5, distance: 7, size: .8 }),
-    L.lantern(kit, batch, group, new T.Vector3(0, .57, -R + .42).applyAxisAngle(V(0, 1, 0), 7 * STEP).toArray(), { power: 2, distance: 5, size: .7 }),
+    { p: red.position.toArray(), light: red, glow: null, power: 3, color: 0xff1008 },
     { p: desk.position.toArray(), light: desk, glow: null, power: .5 },
   ];
-  // The desk lamp's spill on the panelling, low and on its own side.
-  const spill = new T.PointLight(L.WARM, 5, 4, 2);
-  spill.position.set(x + 1.55, .62, z - .25);
-  group.add(spill);
-  lamps.push({ p: spill.position.toArray(), light: spill, glow: null, power: .1 });
   batch.build(group);
   // The story's papers, boards, line keys and visitors (tower-stage.js).
   const stage = createStage(kit, group);
@@ -278,6 +279,24 @@ export default async function tower(kit) {
       [-52, -52, 50, PI / 4, 2], [52, -52, 50, -PI / 4, 2], [52, 52, 50, -3 * PI / 4, 2], [-52, 52, 50, 3 * PI / 4, 2]],
   });
 
+  const many = rng(53), spots = [], tints = [];
+  while (spots.length < 1400 * 3) {
+    const a = many() * PI * 2, d = 14 + many() ** .8 * 90;
+    if (a > 2.1 && a < 2.9 && d > 18) continue; // our street: burned out of the grid
+    const clump = many() < .7 ? 3 : 1;
+    for (let k = 0; k < clump && spots.length < 1400 * 3; k++) {
+      spots.push(Math.sin(a) * d + (many() - .5) * 2.4, WATER + .5 + many() ** 2 * 5, Math.cos(a) * d + (many() - .5) * 2.4);
+      const c = many() < .86 ? [2.6, 1.3, .42] : [1.3, 1.8, 2.2], g = .3 + many() * .9;
+      tints.push(c[0] * g, c[1] * g, c[2] * g);
+    }
+  }
+  const dots = new T.BufferGeometry();
+  dots.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
+  dots.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
+  const port = new T.Points(kit.own(dots), kit.own(new T.PointsMaterial({ size: .3, vertexColors: true, fog: false })));
+  port.raycast = () => {};
+  group.add(port);
+
   const hemi = new T.HemisphereLight();
   const sun = new T.DirectionalLight(); // through the windows; the walls stop nothing without shadows
   group.add(hemi, sun);
@@ -305,6 +324,7 @@ export default async function tower(kit) {
     background: new T.Color(0x0d141c),
     exposure: 1.15,
     envIntensity: .5,
+    rig: { key: .12, rim: .45, look: .35 },
     envAt: [0, 1.6, .3],
     mirrors: [],
     hide: [water, rain, glazing],
@@ -327,22 +347,35 @@ export default async function tower(kit) {
   };
   skies(kit, set, { sky, water, hemi, sun, lamps, lampSet });
   const day = set.light;
+  let dark = true, sunAt = 0, hemiAt = 0;
+  const tone = new T.Color();
   set.light = name => {
     day(name);
-    // by night the lamps do the work: the skylight and the moon through the panes only hint
-    if (name !== 'day') { hemi.intensity *= name === 'first' ? .6 : .35; sun.intensity *= name === 'first' ? .5 : .25; }
+    dark = name !== 'day' && name !== 'first';
+    // by night the windows carry the room: the sky and the moon through the panes only hint
+    if (name !== 'day') { hemi.intensity *= name === 'first' ? .6 : .045; sun.intensity *= name === 'first' ? .5 : .2; }
+    sunAt = sun.intensity; hemiAt = hemi.intensity;
+    key.intensity = dark ? 0 : 10;
     key.color.set(name === 'day' ? 0xc8d4da : L.WARM);
     // Glass takes the sky's tone by day, the lamps' by night.
-    glassLight.value.set({ first: 0x9a8a88, day: 0xaab2b6 }[name] ?? 0x8a7260);
+    tone.set({ first: 0x9a8a88, day: 0xaab2b6 }[name] ?? 0x4a5a70);
+    glassLight.value.copy(tone);
     kit.materials.pilot.emissiveIntensity = name === 'day' ? .15 : 2.2;
+    kit.materials.onAir.emissiveIntensity = name === 'day' ? .2 : 3;
+    port.visible = name !== 'day';
     city.lights(name === 'day' ? 1 : 1.5); // the only lights left, so they must carry
   };
-  // skies() ticks the sky's share of the light; in this lamp-lit room less of it, and the story's boards turn
+  // skies() ticks the sky's share of the light; in this dark room much less of it, and the story's boards turn
   const sky_ = set.tick;
   set.tick = (t, dt = .016, camera = undefined) => {
     sky_();
     const scene = /** @type {any} */ (set.group.parent);
-    if (scene?.isScene) scene.environmentIntensity *= .65;
+    if (scene?.isScene) scene.environmentIntensity *= dark ? .2 : .65;
+    // lightning: a double stroke every half minute or so
+    const beat = (t + 21) % 31, flash = dark ? Math.max(0, 1 - Math.abs(beat - .08) / .08) + .7 * Math.max(0, 1 - Math.abs(beat - .34) / .14) : 0;
+    sun.intensity = sunAt + flash * 5;
+    hemi.intensity = hemiAt + flash * .7;
+    glassLight.value.copy(tone).multiplyScalar(1 + flash * 6);
     stage.tick(dt, camera);
   };
   set.light('night');

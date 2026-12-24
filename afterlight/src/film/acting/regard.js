@@ -83,14 +83,16 @@ export function turnToward(actors, node, line, busy = () => false) {
   const to = new T.Vector3();
   const turns = [];
   for (const [who, actor] of Object.entries(actors)) {
-    if (!seen(actor) || !near(actor) || busy(castId(who))) continue;
+    if (!seen(actor) || !near(actor)) continue;
     const partner = partnerOf(actors, who, node, line);
     if (!partner) continue;
     to.subVectors(partner.root.position, actor.root.position);
     if (Math.hypot(to.x, to.z) > 3.5) continue;
     const want = Math.atan2(to.x, to.z), yaw = actor.root.rotation.y;
     const off = Math.atan2(Math.sin(yaw - want), Math.cos(yaw - want));
-    if (Math.abs(off) > .62) turns.push([actor, want + Math.sign(off) * .52]);
+    // somebody at work is only turned when their back is to the other; work that must face its thing turns them again
+    const working = busy(castId(who));
+    if (Math.abs(off) > (working ? 1.75 : .62)) turns.push([actor, want + Math.sign(off) * (working ? .9 : .52)]);
   }
   for (const [actor, yaw] of turns) actor.root.rotation.y = yaw;
 }

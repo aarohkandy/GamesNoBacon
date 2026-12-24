@@ -6,8 +6,10 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
+import { createCity } from './city.js';
 import { createStage } from './city-stage.js';
 import { stageOffice } from './office-stage.js';
+import { roof } from './heights.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -27,12 +29,14 @@ export default async function office(kit, name = 'office') {
   const batch = L.createBatch(kit);
   const r = rng(ward ? 71 : 17);
   const time = { value: 0 };
-  const fog = new T.FogExp2(vault ? 0x120c08 : 0x0b1014, vault ? .034 : .012);
+  const fog = new T.FogExp2(vault ? 0x120c08 : 0x0b1014, vault ? .05 : .012);
   materials(kit);
+  if (ward) tiles(kit);
 
   shell(kit, batch, group, r, { vault, ward });
-  const view = vault ? null : rainWindow(kit, batch, group, time);
-  if (vault) lanterns(kit, batch, group, r);
+  const office_ = !vault && !ward;
+  const view = vault || ward ? null : windowWall(kit, batch, group, time, fog);
+  if (vault) lanterns(kit, batch, group, r, time);
 
   const practicals = [], lamps = [], glows = [];
   const lamp = (entry) => {
@@ -51,37 +55,37 @@ export default async function office(kit, name = 'office') {
   let anchors;
   if (ward) {
     anchors = beds(kit, batch, group, models, r);
-    // The hanging lamp over the aisle throws the beds' contact shadows.
-    batch.model(models.hanging_industrial_lamp, { p: [-1.1, H, -.9] });
-    const spot = L.createSpotKey({ intensity: 17, distance: 7, angle: 1.25 });
-    spot.position.set(-1.1, 2.05, -.9);
-    spot.target.position.set(-1, 0, -.8);
+    bath(kit, batch);
+    // One cold skylight over the drained bath throws the beds' contact shadows.
+    const spot = L.createSpotKey({ color: 0x9ab8c8, intensity: 26, distance: 9, angle: 1.1 });
+    spot.position.set(-1.1, H - .08, -.9);
+    spot.target.position.set(-.9, 0, -.6);
     spot.shadow.bias = -.0015;
     spot.shadow.normalBias = .05;
     spot.shadow.radius = 3;
     group.add(spot, spot.target);
-    batch.add('bulb', new T.SphereGeometry(.05, 8, 6), { p: [-1.1, 2.1, -.9] });
-    lamp({ p: [-1.1, 2.1, -.9], light: spot, power: 1 });
-    hung([-.2, .875, -2.35], 4.5, 5, .85);
-    hung([2.3, 1.9, .95], 3.5, 6);
-    batch.add('iron', box(.3, .03, .1), { p: [2.45, 2.08, .95] });
-    // one by the door and the cage, where the porter and the queue stand
-    hung([-1.9, 2.05, 1.7], 5, 6);
-    rod(batch, 'iron', [-1.9, 2.25, 1.7], [-1.9, H, 1.7], .008);
+    lamp({ p: [-1.1, H - .08, -.9], light: spot, power: 1, day: 1 });
+    // two candles, and nothing else warm: the bed table and the stool at the far bed
+    for (const [x, y, z, power] of [[.22, .74, .16, 2.4], [-.2, .74, -2.35, 3]]) {
+      batch.add('enamel', cyl(.05, .055, .012, 16), { p: [x, y + .006, z] });
+      batch.add('enamel', cyl(.016, .018, .11, 10), { p: [x, y + .065, z], tint: 0xe8d8b0 });
+      batch.add('shadeLit', new T.SphereGeometry(.011, 8, 6), { p: [x, y + .14, z], s: [1, 2.2, 1] });
+      const light = new T.PointLight(0xffa040, power, 3, 2);
+      light.position.set(x, y + .2, z);
+      group.add(light);
+      lamp({ p: [x, y + .2, z], light, power: 1, day: 0 });
+    }
   } else {
-    anchors = desk(kit, batch, group, r, lamp);
+    anchors = desk(kit, batch, group, r, lamp, office_);
     furniture(kit, batch, group, models, r, vault);
     if (vault) {
-      // Only two lamps in the aisle are real; every other flame is paint and glass.
-      for (const [z, power] of [[-7.5, 34]]) {
-        const light = new T.PointLight(0xffa14a, power, 13, 2);
-        light.position.set(-.2, 3.1, z);
+      // Only two lamps in the aisle are real; they stand in for the glow of all the others.
+      for (const z of [-5.5, -12]) {
+        const light = new T.PointLight(0xffa14a, 9, 9, 2);
+        light.position.set(-.2, 2.1, z);
         group.add(light);
-        practicals.push({ p: [-.2, 3.1, z], light, power: 1 });
+        practicals.push({ p: [-.2, 2.1, z], light, power: 1 });
       }
-    } else {
-      hung([2.34, 1.53, -.95], 3.5, 6);
-      hung([-2.5, 2.35, 2.75], 5, 7);
     }
   }
   batch.build(group);
@@ -96,7 +100,7 @@ export default async function office(kit, name = 'office') {
   ]);
 
   const fill = new T.HemisphereLight(vault ? 0x8a8690 : 0x7890a8, vault ? 0x3c2e24 : 0x343438, .3);
-  const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2);
+  const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2); // the city behind her, on her edges
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
   if (vault) {
@@ -107,7 +111,7 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: 22, fill: .3, lamps: 1, exposure: 1.25 },
+    night: { pane: [.6, .8, 1.15], spill: office_ ? 9 : ward ? 3 : 22, fill: office_ ? .05 : .09, lamps: 1, exposure: office_ ? 1.15 : 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 1, lamps: 1, exposure: 1.2 },
     // by day a soft window key, little fill so one side of a face stays in shade, and the desk lamp low
     day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 2.8, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
@@ -120,8 +124,10 @@ export default async function office(kit, name = 'office') {
   const set = {
     group, fog, time, practicals,
     background: fog.color.clone(),
-    exposure: 1.25,
-    envIntensity: .5,
+    exposure: office_ ? 1.15 : 1.25,
+    envIntensity: ward ? .5 : .2,
+    // the camera's own lamps would fill her face; here the green lamp and the window do the work
+    ...(ward ? {} : { rig: { key: .12, rim: .55, look: vault ? .45 : .3 } }),
     envAt: [-.9, 1.7, 1.2],
     mirrors: [],
     hide: view ? [view.glass] : [],
@@ -137,15 +143,17 @@ export default async function office(kit, name = 'office') {
       for (const [m, color] of bulbs) m.color.copy(color).multiplyScalar(s.lamps || .02);
       for (const glow of glows) glow.visible = !!s.lamps;
       shade.emissiveIntensity = (when === 'day' ? .45 : s.lamps) * .55;
-      view?.outside.color.setRGB(...s.pane);
-      daylight.intensity = vault ? 42 : s.spill;
+      view?.outside?.color.setRGB(...s.pane);
+      view?.sky?.(when);
+      daylight.intensity = vault ? 16 : s.spill;
       if (!vault) {
         daylight.color.set(s.key ?? 0x8fb4d0);
         fill.color.set(s.air ?? 0x7890a8);
         fill.groundColor.set(s.floor ?? 0x343438);
       }
-      fill.intensity = vault ? .4 : s.fill;
+      fill.intensity = vault ? .03 : s.fill;
       set.exposure = s.exposure;
+      set.background.copy(fog.color);
     },
     ledger(on) { if (book) book.visible = !!on; },
   };
@@ -222,14 +230,13 @@ function shell(kit, batch, group, r, { vault, ward }) {
   for (const x of [X0 - .08, X1 + .08]) batch.add('wall', box(.16, H, deep), { p: [x, H / 2, mid] });
   batch.add('wall', box(WIDE, H, .16), { p: [CX, H / 2, Z1 + .08] });
   // The back wall, pierced for the rain window or thrown open to the vault.
-  const hole = vault ? [1.3, .95, 5.6, 1.95] : [.25 - X0, 1.0, 1.7, 1.55];
-  batch.add('wall', L.pierced(WIDE, H, .18, [hole]), { p: [CX, 0, Z0] });
-  if (vault) {
-    for (const x of [-3.27, -1.45, .5, 2.27]) batch.add('walnut', box(.09, 1.95, .12), { p: [x, 1.925, Z0 - .06] });
-    batch.add('walnut', box(5.64, .08, .12), { p: [-.5, 2.5, Z0 - .06] });
-    batch.add('walnut', round(5.8, .07, .34), { p: [-.5, .95, Z0 - .02], tint: 0xd0c0b0 });
-    batch.add('walnut', box(5.76, .1, .08), { p: [-.5, 2.93, Z0 + .02] });
-  }
+    if (vault) {
+    // thrown open to the aisle
+    for (const [a, b] of [[X0, -2.15], [1.75, X1]]) batch.add('wall', box(b - a, H, .18), { p: [(a + b) / 2, H / 2, Z0 - .09] });
+    for (const x of [-2.15, 1.75]) batch.add('walnut', box(.12, H, .24), { p: [x, H / 2, Z0 - .09] });
+    batch.add('walnut', box(3.9, .14, .24), { p: [-.2, 3.02, Z0 - .09] });
+  } else if (ward) batch.add('wall', box(WIDE, H, .18), { p: [CX, H / 2, Z0 - .09] });
+  else for (const [a, b] of [[X0, GLASS0], [GLASS1, X1]]) batch.add('wall', box(b - a, H, .18), { p: [(a + b) / 2, H / 2, Z0 - .09] });
   // Tongue-and-groove wainscot, every board its own shade, one replaced in new wood.
   const wains = (x, z, turn, length, skip) => {
     for (let s = -length / 2 + .075; s < length / 2; s += .15) {
@@ -243,9 +250,12 @@ function shell(kit, batch, group, r, { vault, ward }) {
   };
   wains(CX, Z0 + .014, 0, WIDE);
   wains(CX, Z1 - .014, PI, WIDE);
-  wains(X0 + .014, mid, PI / 2, deep);
-  wains(X1 - .014, mid, -PI / 2, deep);
+  if (!ward) {
+    wains(X0 + .014, mid, PI / 2, deep);
+    wains(X1 - .014, mid, -PI / 2, deep);
+  }
 
+  if (ward) return;
   // Repairs and damp on the plaster.
   batch.add('wall', box(.62, .48, .012), { p: [X1 - .004, 2.35, 1.35], r: [0, PI / 2, 0], tint: 0xd8d0bc });
   for (const [y, z] of [[2.55, 1.62], [2.55, 1.08], [2.15, 1.62], [2.15, 1.08]]) batch.add('iron', new T.SphereGeometry(.012, 6, 4), { p: [X1 - .012, y, z] });
@@ -260,7 +270,7 @@ function shell(kit, batch, group, r, { vault, ward }) {
   const damp = kit.std('damp', { map: stain, transparent: true, depthWrite: false, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 });
   damp.userData.noShadow = true;
   for (const [x, y, z, turn, w, h] of [[2.25, 2.3, Z0 + .002, 0, .7, 1.8], [X1 - .002, 2.4, -1.7, -PI / 2, 1.1, 1.6], [-2.6, 2.2, Z0 + .002, 0, 1.2, 2]]) {
-    if (!vault || x > 2) batch.add('damp', new T.PlaneGeometry(w, h), { p: [x, y, z], r: [0, turn, 0] });
+    if (ward || x > 2) batch.add('damp', new T.PlaneGeometry(w, h), { p: [x, y, z], r: [0, turn, 0] });
   }
 
   // Heating pipes along the ceiling, with a clamped and rag-wrapped repair.
@@ -272,8 +282,7 @@ function shell(kit, batch, group, r, { vault, ward }) {
   for (const z of [-.63, -.47]) batch.add('rope', new T.TorusGeometry(.066, .009, 5, 12), { p: [X1 - .1, 2.93, z] });
   batch.add('iron', cyl(.035, .035, 2.9, 10), { p: [X1 - .1, 1.45, Z0 + .12], tint: 0xb8a090 });
   // Radiator under the window side.
-  if (!vault && !ward) for (let i = 0; i < 9; i++) batch.add('enamel', round(.055, .58, .14, .025), { p: [.6 + i * .08, .44, Z0 + .13], tint: 0x8a8a78 });
-
+  
   // The door out, behind whoever stands before the desk.
   batch.add('walnut', round(1.02, 2.2, .07), { p: [-.9, 1.1, Z1 - .04], tint: 0xb0a090 });
   for (const y of [.55, 1.45]) batch.add('walnut', round(.76, .62, .03), { p: [-.9, y, Z1 - .085], tint: 0x8a7a70 });
@@ -357,10 +366,126 @@ function rainWindow(kit, batch, group, time) {
   return { outside, glass };
 }
 
+// Her office's back wall: floor to ceiling glass, and nine metres down the city she drowned.
+const GLASS0 = -3.4, GLASS1 = 1.8, TOWN = -12;
+function windowWall(kit, batch, group, time, fog) {
+  const w = GLASS1 - GLASS0, x = (GLASS0 + GLASS1) / 2;
+  for (let i = 0; i <= 4; i++) batch.add('iron', box(.07, H, .11), { p: [GLASS0 + i * w / 4, H / 2, Z0 - .05] });
+  for (const [y, h] of [[.05, .1], [2.55, .05], [H - .08, .16]]) batch.add('iron', box(w, h, .12), { p: [x, y, Z0 - .05] });
+  batch.add('brass', box(w, .035, .05), { p: [x, 1.0, Z0 + .06] });
+
+  const glass = new T.Mesh(kit.own(new T.PlaneGeometry(w, H)), kit.own(new T.ShaderMaterial({
+    name: 'rain glass', transparent: true, depthWrite: false, uniforms: { wetTime: time, tone: { value: new T.Color(.5, .62, .72) } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform float wetTime; uniform vec3 tone; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      void main(){
+        vec2 m = vUv * vec2(${w.toFixed(2)}, ${H.toFixed(2)});
+        float glint = 0., shade = 0.;
+        for (int k = 0; k < 2; k++) {
+          vec2 q = m * (k == 0 ? 36. : 80.), c = floor(q);
+          vec2 d = fract(q) - .5 - (vec2(h(c), h(c + 7.)) - .5) * .55;
+          float r = .1 + .2 * h(c + 3.), body = step(.74, h(c + 11.)) * smoothstep(r, r * .7, length(d * vec2(1.3, 1.)));
+          glint += body * smoothstep(.02, -.22, d.y + abs(d.x) * .5) * (.4 + h(c));
+          shade += body;
+        }
+        float lane = floor(m.x * 17.), x = fract(m.x * 17.) - .5 + sin(m.y * 17. + lane) * .12;
+        float head = fract(m.y * .55 + wetTime * (.05 + .18 * h(vec2(lane, 2.))) + h(vec2(lane, 9.)));
+        float run = step(.7, h(vec2(lane, 5.))) * smoothstep(.1, .02, abs(x)) * pow(head, 7.);
+        gl_FragColor = vec4(tone * (glint + run * .7) * .4, clamp(.025 + shade * .16 + glint * .25 + run * .28, 0., .7));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })));
+  glass.position.set(x, H / 2, Z0 - .06);
+  glass.renderOrder = 4;
+  glass.raycast = () => {};
+  group.add(glass);
+
+  const far = L.createBatch(kit);
+  const roofs = rng(12);
+  // the nearest roofs, straight down
+  for (let i = 0; i < 16; i++) roof(far, roofs, { x: -30 + i * 4 + (roofs() - .5) * 3, z: -16 - roofs() * 16, y: TOWN + .8 + roofs() * 2.5, w: 4 + roofs() * 2.5, len: 4 + roofs() * 4, rise: 1.4 + roofs() * 1.4, turn: roofs() * PI, lit: roofs() < .55 ? (roofs() < .5 ? 1 : -1) : 0 });
+  far.build(group, { shadows: false });
+  const city = createCity(kit, group, {
+    waterY: TOWN, seed: 12, fog, time, ferries: [], hill: 3,
+    arcs: [[0, -44, 80, 0, 3], [-40, -30, 46, PI / 3, 2], [40, -30, 46, -PI / 3, 2], [0, -100, 180, 0, 3]],
+  });
+  // and while you talk, the low streets go out: another block every twenty seconds
+  const houses = /** @type {T.Mesh<T.BufferGeometry, T.ShaderMaterial>} */ (group.getObjectByName('city'));
+  houses.material.uniforms.dying = time;
+  const gone = houses.material.fragmentShader.replace('if (pick < vWho.z && night > .5) {',
+    'if (pick < vWho.z && night > .5 && fract(sin(floor(wPos.x / 9.) * 12.9898) * 43758.5453) > mod(floor(dying / 20.), 8.) * .11) {');
+  houses.material.fragmentShader = 'uniform float dying;\n' + gone;
+  // lamps still burning in the streets below
+  const spots = [];
+  for (let i = 0; i < 260; i++) spots.push((roofs() - .5) * 90, TOWN + .6 + roofs() * .8, -9 - roofs() ** 1.6 * 60);
+  const points = new T.BufferGeometry();
+  points.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
+  const embers = new T.Points(kit.own(points), kit.own(new T.PointsMaterial({ color: new T.Color(3.2, 1.5, .45), size: .22, fog: false })));
+  embers.raycast = () => {};
+  group.add(embers);
+  const water = L.createWater(kit, { y: TOWN, time, fog, lamps: L.lampUniforms([{ p: [-9, TOWN + 2, -20], power: 14 }, { p: [8, TOWN + 2, -28], power: 14 }, { p: [-24, TOWN + 2, -44], power: 14 }, { p: [22, TOWN + 2, -40], power: 14 }]) });
+  city.reflect(water);
+  const dome = L.createSky(kit);
+  water.raycast = () => {};
+  group.add(water, dome);
+  const SKY = { night: [0x0b1014, 0x2b3947, 0x060a11, 1], first: [0x3d4a59, 0x8d7775, 0x222c40, .7], day: [0x7d868c, 0x9aa2a6, 0x58636d, .06] };
+  return {
+    glass,
+    sky(when) {
+      const [air, low, high, lit] = SKY[when] ?? SKY.night;
+      fog.color.set(air);
+      dome.material.uniforms.low.value.set(low);
+      dome.material.uniforms.high.value.set(high);
+      water.material.uniforms.skyLow.value.set(low).multiplyScalar(.7);
+      water.material.uniforms.skyHigh.value.set(high);
+      city.lights(lit);
+      embers.visible = when === 'night' || !SKY[when];
+    },
+  };
+}
+
+// Pale mint bath tile, 15 cm, with the dirt of years in its joints.
+function tiles(kit) {
+  const map = kit.own(L.canvasTexture(512, 512, (g, w) => {
+    const r = rng(41), step = w / 4;
+    g.fillStyle = '#4c4a3c'; g.fillRect(0, 0, w, w);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const v = r() * 16 - 8;
+      g.fillStyle = `rgb(${158 + v},${186 + v},${172 + v})`;
+      g.fillRect(x * step + 3, y * step + 3, step - 6, step - 6);
+      for (let i = 0; i < 26; i++) {
+        g.fillStyle = `rgba(70,62,40,${r() * .09})`;
+        g.beginPath(); g.arc(x * step + r() * step, y * step + r() ** .4 * step, r() * 9, 0, PI * 2); g.fill();
+      }
+      if (r() < .09) { g.strokeStyle = 'rgba(50,48,38,.7)'; g.beginPath(); g.moveTo(x * step + r() * step, y * step); g.lineTo(x * step + r() * step, y * step + step); g.stroke(); }
+    }
+  }, { repeat: true }));
+  for (const [name, color] of [['boards', 0x8a9a92], ['wall', 0xb4c4bc]]) kit.std(name, { map, color, roughness: .18 }).userData.tile = .6;
+}
+
+// The room was a swimming bath: the tide line round the walls, the depth painted at the end, the ladder.
+function bath(kit, batch) {
+  const deep = Z1 - Z0, mid = (Z0 + Z1) / 2;
+  for (const x of [X0 + .004, X1 - .004]) batch.add('tar', box(.006, .07, deep), { p: [x, 1.6, mid] });
+  for (const z of [Z0 + .004, Z1 - .004]) batch.add('tar', box(WIDE, .07, .006), { p: [CX, 1.6, z] });
+  const depth = kit.std('depthMark', { transparent: true, depthWrite: false, roughness: .3, map: kit.own(L.canvasTexture(384, 128, (g, w, h) => {
+    g.fillStyle = '#17202a'; g.font = '700 96px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('3.0 m', w / 2, h / 2);
+  })) });
+  depth.userData.noShadow = true;
+  for (const x of [-2.6, .9]) batch.add('depthMark', new T.PlaneGeometry(.75, .25), { p: [x, 2.05, Z0 + .006] });
+  batch.add('tar', box(WIDE, .14, .008), { p: [CX, 2.55, Z0 + .005], tint: 0x9ab0c0 });
+  for (const z of [.55, 1.05]) batch.add('brass', tube([[X1 - .1, 0, z], [X1 - .1, 2.1, z], [X1 - .08, 2.4, z], [X1 - .005, 2.45, z]], .022, 32, 8), { tint: 0xe8f0ff });
+  for (let y = .3; y < 2; y += .32) batch.add('brass', cyl(.018, .018, .5, 8), { p: [X1 - .1, y, .8], r: [PI / 2, 0, 0], tint: 0xe8f0ff });
+}
+
 // The engineer's desk and everything on it. Returns the anchors.
-function desk(kit, batch, group, r, lamp) {
-  batch.add('walnut', round(1.72, .055, .84), { p: [0, DESK - .03, 0], tint: 0xe8d8c4 });
-  batch.add('leather', box(1.36, .004, .6), { p: [0, DESK - .001, .02] });
+function desk(kit, batch, group, r, lamp, black) {
+  if (black) kit.std('blackDesk', { color: 0x0b0b0e, roughness: .13, metalness: .25 });
+  batch.add(black ? 'blackDesk' : 'walnut', round(1.72, .055, .84), { p: [0, DESK - .03, 0], tint: black ? 0xffffff : 0xe8d8c4 });
+  if (!black) batch.add('leather', box(1.36, .004, .6), { p: [0, DESK - .001, .02] });
   for (const x of [-.6, .6]) {
     batch.add('walnut', box(.42, .66, .72), { p: [x, .39, -.01], tint: 0xb8a898 });
     for (const y of [.57, .38, .17]) {
@@ -398,9 +523,9 @@ function desk(kit, batch, group, r, lamp) {
   spot.shadow.radius = 2;
   group.add(spot, spot.target);
   lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6, day: .7 });
-  // The same lamp off the blotter: warm light on whoever leans over the ledger.
-  const bounce = new T.PointLight(0xffc084, 2, 4.5, 2);
-  bounce.position.set(lx + .25, DESK + .6, lz + .35);
+  // The same lamp off the papers: warm from below, on the visitor and on whoever leans in.
+  const bounce = new T.PointLight(0xffd090, black ? .9 : 2, black ? 3 : 4.5, 2);
+  bounce.position.set(lx + .25, DESK + (black ? .34 : .6), lz + .45);
   group.add(bounce);
   lamp({ p: [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
 
@@ -439,7 +564,7 @@ function desk(kit, batch, group, r, lamp) {
     for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(40, 90 + k * 80); g.bezierCurveTo(180, 60 + k * 90, 300, 160 + k * 40, 470, 80 + k * 90); g.stroke(); }
     for (const [x, y] of [[130, 100], [300, 180], [380, 270]]) { g.beginPath(); g.arc(x, y, 18, 0, PI * 2); g.stroke(); }
     g.fillStyle = '#2f3c4a'; g.font = 'italic 22px Georgia';
-    g.fillText('Low Bell', 150, 80); g.fillText('Pump station', 270, 232); g.fillText('South Channel', 60, 300);
+    g.fillText('South Quay', 150, 80); g.fillText('Pump station', 270, 232); g.fillText('South Channel', 60, 300);
     g.strokeStyle = '#8c3a2a'; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(130, 118); g.lineTo(380, 252); g.stroke();
   });
   batch.add('plan', flat(.66, .46), { p: [.42, DESK + .002, -.08], r: [0, -.12, 0] });
@@ -569,7 +694,7 @@ function furniture(kit, batch, group, models, r, vault) {
     batch.add(name, new T.PlaneGeometry(w, h), { p: [x, y, Z0 + .008], r: [0, 0, a] });
     batch.add('brass', new T.SphereGeometry(.012, 6, 4), { p: [x, y + h / 2 - .03, Z0 + .014] });
   };
-  if (!vault) {
+  if (ward) {
     pin('plan', 1.2, .84, -1.35, 1.95, .015);
     pin('order', .25, .35, -2.3, 1.85, -.07);
     pin('order', .22, .31, -.45, 1.55, .11);
@@ -688,12 +813,15 @@ function beds(kit, batch, group, models, r) {
 }
 
 // Ten thousand lanterns from Low Bell, racked to the dark.
-function lanterns(kit, batch, group, r) {
-  const COUNT = 10000, LEVELS = 12, STEP = .34, PITCH = .28, START = -3.7;
-  const AT = -.2, rows = [-1.5, 1.5, -2.75, 2.75, -4, 4].map(x => x + AT);
+function lanterns(kit, batch, group, r, time) {
+  const COUNT = 4700, LEVELS = 11, STEP = .34, PITCH = .28, START = -3.2;
+  // an aisle 3.6 m wide between two walls of them
+  const AT = -.2, rows = [-1.8, 1.8, -3.0, 3.0, -4.2, 4.2].map(x => x + AT);
+  // the burned street: a black gap in the left wall
+  const gap = (x, col, level) => x < AT && col > 8 && col < 16 && level > 2 && level < 6;
   const columns = Math.ceil(COUNT / (rows.length * LEVELS)) + 4;
   const end = START - columns * PITCH;
-  batch.add('stone', box(11, .1, Z0 - end + 1), { p: [AT, -.05, (Z0 + end - 1) / 2], tint: 0x8a8078 });
+  
   batch.add('stone', box(11, 6, .2), { p: [AT, 3, end - .6], tint: 0x504840 });
   for (const x of rows) {
     for (let k = 0; k < LEVELS; k++) batch.add('timber', box(.3, .028, Z0 - end - .4), { p: [x, .1 + k * STEP, (Z0 + end) / 2 - .2], tint: 0x9a8a78 });
@@ -726,7 +854,17 @@ function lanterns(kit, batch, group, r) {
     g.fillStyle = 'rgba(15,6,2,.7)'; g.fillRect(0, 0, w, 7);
   }, { repeat: true }));
   flame.repeat.set(4, 1);
-  const glass = kit.own(new T.MeshBasicMaterial({ map: flame }));
+  const glass = kit.own(new T.MeshBasicMaterial({ map: flame, side: T.DoubleSide }));
+  // every flame breathes on its own; one, near the desk, goes out while you watch and comes back
+  glass.onBeforeCompile = shader => {
+    shader.uniforms.flameTime = time;
+    shader.vertexShader = 'uniform float flameTime;\nvarying float breath;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 where = instanceMatrix[3].xyz;
+      float phase = where.x * 41. + where.y * 17. + where.z * 29.;
+      breath = .84 + .12 * sin(flameTime * 6.3 + phase) + .07 * sin(flameTime * 17. + phase * 1.7);
+      if (abs(where.x - 1.6) < .05 && abs(where.z + 4.32) < .12 && where.y > 1.4 && where.y < 1.7) breath *= 1. - .96 * smoothstep(.55, .6, fract(flameTime / 26. + .4));`);
+    shader.fragmentShader = 'varying float breath;\n' + shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= breath;');
+  };
   const brass = kit.std('lanternBrass', { color: 0xa87c3a, roughness: .42, metalness: .85, vertexColors: false, emissive: 0x2a1404 });
   const NEAR = 40 * rows.length * LEVELS;
   const cages = new T.InstancedMesh(kit.own(cage), brass, NEAR);
@@ -739,7 +877,7 @@ function lanterns(kit, batch, group, r) {
     for (let level = 0; level < LEVELS && n < COUNT; level++) {
       for (const x of rows) {
         if (n >= COUNT) break;
-        if (r() < .025) continue; // claimed, and not put back
+        if (r() < .025 || gap(x, col, level)) continue; // claimed, and not put back
         at.set(x + (r() - .5) * .05, .1 + level * STEP + .132, START - col * PITCH + (r() - .5) * .05);
         const s = .9 + r() * .18;
         m.compose(at, q.setFromAxisAngle(up, r() * PI * 2), one.setScalar(s));
@@ -758,6 +896,30 @@ function lanterns(kit, batch, group, r) {
       }
     }
   }
+  // the polished floor gives them back: the flames again, upside down under a dark glaze
+  const under = new T.InstancedMesh(glows.geometry, glass, n);
+  const flip = new T.Matrix4().makeScale(1, -1, 1);
+  for (let i = 0; i < n; i++) {
+    glows.getMatrixAt(i, m);
+    under.setMatrixAt(i, m.premultiply(flip));
+    glows.getColorAt(i, c);
+    under.setColorAt(i, c.multiplyScalar(.6));
+  }
+  under.name = 'lantern flames in the floor';
+  under.raycast = () => {};
+  under.computeBoundingSphere();
+  const floor = new T.Mesh(kit.own(new T.PlaneGeometry(11, Z0 - end + 1).rotateX(-PI / 2)),
+    kit.own(new T.MeshStandardMaterial({ color: 0x0a0705, roughness: .14, metalness: .2, transparent: true, opacity: .8 })));
+  floor.position.set(AT, .002, (Z0 + end - 1) / 2);
+  floor.receiveShadow = true;
+  group.add(under, floor);
+  const chalk = kit.std('chalkName', { transparent: true, depthWrite: false, roughness: 1, emissive: 0x3a342a, map: kit.own(L.canvasTexture(512, 80, (g, w, h) => {
+    g.fillStyle = '#ddd6c4'; g.font = '600 52px "Bradley Hand", "Segoe Print", cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('OUR STREET', w / 2, h / 2);
+  })) });
+  chalk.userData.noShadow = true;
+  batch.add('chalkName', new T.PlaneGeometry(1.6, .25), { p: [AT - 1.63, .1 + 3 * STEP - .08, START - 12 * PITCH], r: [0, PI / 2, 0] });
+  batch.add('tar', box(.02, 3 * STEP, 7 * PITCH), { p: [AT - 1.99, .1 + 4.5 * STEP, START - 12 * PITCH] });
   glows.name = 'lantern flames';
   cages.name = far.name = 'lantern cages';
   for (const mesh of [cages, far, glows]) {

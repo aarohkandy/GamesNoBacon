@@ -71,32 +71,81 @@ async function warm(ctx, set) {
   target.dispose();
 }
 
-/** Windows across the water, lit or not: the city that can hear her. Instanced, fog and all. */
-function windows(ctx, shop, set, count, seed) {
-  const r = rng(seed), geometry = shop.own(new T.PlaneGeometry(1, 1));
-  const material = shop.own(new T.MeshBasicMaterial({color:new T.Color(3.4, 1.9, .7), fog:true}));
-  const houses = new T.InstancedMesh(geometry, material, count), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
-  const list = [];
-  for (let i = 0; i < count; i++) {
-    // streets: windows in short rows, a few floors, spread over the near city toward -Z
-    const street = Math.floor(i / 5), sr = rng(seed + street * 97);
-    const a = (sr() - .5) * 1.5, d = 26 + sr() * 44, base = -11.2 + sr() * 4.5;
-    const x = Math.sin(a) * d + (i % 5 - 2) * .9 + (r() - .5) * .2, z = -Math.cos(a) * d;
-    const y = base + (r() < .35 ? .9 : 0) + (r() - .5) * .1;
-    list.push({p:V(x, y, z), w:.22 + r() * .12, h:.3 + r() * .16, turn:-a, late:r()});
-  }
-  list.sort((a, b) => a.late - b.late);
-  list.forEach((w, i) => houses.setMatrixAt(i, m.compose(w.p, q.setFromEuler(e.set(0, w.turn, 0)), V(w.w, w.h, 1))));
-  houses.count = 0;
-  houses.frustumCulled = false;
-  ctx.add(houses, set.scene);
-  let target = 0, shown = 0;
-  ctx.frame(dt => {
-    if (shown >= target) return;
-    shown = Math.min(target, shown + dt * (ctx.reducedMotion ? 1e4 : Math.max(8, target - shown)));
-    houses.count = Math.floor(shown);
+/**
+ * The port's lamps (the set's own points, street by street) as a wave from the tower: `level` is how much of the
+ * city is awake before she speaks, to(metres) lets the answer run outward, and each new lamp flickers up and
+ * then swells with her voice.
+ */
+function cityWave(ctx, shop, set, level) {
+  const port = set.data.group.children.find(o => o.isPoints && o.material.isPointsMaterial);
+  if (!port) return {to() {}, level() {}, voice() {}};
+  shop.change(port, 'visible', false);
+  const size = ctx.renderer?.getDrawingBufferSize(new T.Vector2()).y ?? 720;
+  const uniforms = {wave:{value:0}, level:{value:level}, swell:{value:0}, time:{value:0}, scale:{value:size / 2}};
+  const material = shop.own(new T.ShaderMaterial({
+    uniforms, vertexColors:true, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`uniform float wave, level, swell, time, scale; varying vec3 tone;
+      void main(){
+        float d = length(position.xz), n = fract(sin(dot(position.xz, vec2(12.9898,78.233)))*43758.5453);
+        float since = wave - d - n*9.;
+        float on = step(0., since) * (since < 5. ? step(.5, fract(since*1.7 + n)) * .6 + .4 : 1.);
+        float awake = max(on * (1. + swell*.7), level * step(.35, n));
+        tone = color * awake * (1. + .12*sin(time*3. + n*40.));
+        vec4 mv = modelViewMatrix * vec4(position, 1.);
+        gl_PointSize = max(1.5, (.5 + .35*on*swell) * scale / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader:`varying vec3 tone;
+      void main(){
+        float r = length(gl_PointCoord - .5) * 2.;
+        float a = smoothstep(1., .25, r);
+        if (a * (tone.r + tone.g + tone.b) < .004) discard;
+        gl_FragColor = vec4(tone, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const lamps = new T.Points(port.geometry, material);
+  lamps.raycast = () => {};
+  lamps.frustumCulled = false;
+  ctx.add(lamps, set.scene);
+  let target = 0, voice = 0, want = 0;
+  ctx.frame((dt, t) => {
+    uniforms.time.value = t;
+    uniforms.wave.value = ctx.reducedMotion ? target : Math.min(target, uniforms.wave.value + dt * 17);
+    want = Math.max(0, want - dt * 2.4);
+    voice += (want - voice) * Math.min(1, dt * 7);
+    uniforms.swell.value = voice * (.75 + .25 * Math.sin(t * 11));
   });
-  return {mesh:houses, to:n => { target = Math.max(target, Math.min(count, n)); }, now:n => { target = shown = houses.count = n; }};
+  return {
+    to(metres) { target = Math.max(target, metres); },
+    level(value) { uniforms.level.value = value; },
+    /** Call while she talks: the lamps she has woken breathe with it. */
+    voice() { want = 1; },
+  };
+}
+
+/**
+ * The set's own red caged lamp by the microphone is her key: dark until the microphone is open.
+ * on(0..1); it is put back as the set had it at the end.
+ */
+function airLamp(ctx, shop, set) {
+  let glass = null, light = null;
+  set.data.group.traverse(o => {
+    if (o.isMesh && o.material?.name === 'onAir') glass = o.material;
+    if (o.isPointLight && o.color.r > .5 && o.color.g < .1) light = o;
+  });
+  const red = light?.color.clone(), was = glass?.emissiveIntensity;
+  const lamp = {on(k) {
+    if (glass) glass.emissiveIntensity = .06 + k * 3.2;
+    light?.color.copy(red).multiplyScalar(.015 + k);
+  }};
+  shop.onEnd(() => {
+    if (glass) glass.emissiveIntensity = was;
+    light?.color.copy(red);
+  });
+  lamp.on(0);
+  return lamp;
 }
 
 /** Lightning behind the rain: the cold lamp at the windows flares twice. Never with reduced motion. */
@@ -238,7 +287,7 @@ function crumpled(shop, texture, seed) {
 /** The little exchange on the desk: three lamps dark, three sockets, three cords lying loose. */
 function exchange(shop) {
   const walnut = shop.mat({color:0x2b1a10, roughness:.45}), brass = shop.mat({color:0xa88445, roughness:.3, metalness:.85});
-  const x = .22, z = -.6;
+  const x = .24, z = -.63;
   shop.mesh(new T.BoxGeometry(.5, .05, .15), walnut, V(x, DESK + .025, z));
   shop.mesh(new T.BoxGeometry(.5, .085, .025), walnut, V(x, DESK + .07, z - .075));
   const lines = [['KITCHENS', 0x7c1f17], ['CALLS', 0x23583a], ['GATES', 0x17151a]].map(([name, color], i) => {
@@ -256,7 +305,7 @@ function exchange(shop) {
       g.fillText(name, w / 2, h / 2 + 2);
     });
     shop.mesh(new T.PlaneGeometry(.11, .028), shop.mat({map:label, roughness:.4, metalness:.4}), V(px, DESK + .026, z + .0765));
-    const start = V(px + .02, DESK + .013, z + .145 - (i === 1 ? .012 : 0));
+    const start = V(px + .02, DESK + .013, z + .12 - (i === 1 ? .012 : 0));
     const plug = new T.Group();
     shop.mesh(new T.CylinderGeometry(.013, .014, .05, 14), rubber, V(0, .025, 0), plug);
     shop.mesh(new T.CylinderGeometry(.009, .009, .02, 10), brass, V(0, -.008, 0), plug);
@@ -333,8 +382,8 @@ function blankDisc(shop) {
 
 const VIEWS = {
   basket:{pos:V(-.02, 1.22, .62), look:V(.62, .3, -.16), fov:34, label:'The basket'},
-  desk:{pos:V(.04, 1.6, .5), look:V(.14, 1.05, -.9), fov:36, label:'The desk'},
-  window:{pos:V(-.3, 1.66, -1.45), look:V(.05, .2, -9), fov:38, label:'The window'},
+  desk:{pos:V(.1, 1.7, .5), look:V(.05, 1.14, -.9), fov:44, label:'The desk'},
+  window:{pos:V(-.55, 2.15, -.75), look:V(9, -7.5, -15), fov:42, label:'The window'},
 };
 const ORDER = ['window', 'desk', 'basket']; // left to right in the room
 const HELD = V(.2, 1.14, -.1);
@@ -351,10 +400,11 @@ async function herRoom(ctx) {
     const jacks = set.data.group.children.find(o => o.name === 'prop' && o.position.distanceTo(V(.22, DESK, -.56)) < .05);
     if (jacks) shop.change(jacks, 'visible', false);
     // she stands at her window with her back to you
-    if (voss) { voss.place(V(.78, 0, -2.25), PI - .25); voss.play('idle_1'); }
-    set.looks.ines = V(.2, 1.3, -30);
-    const headAt = () => voss ? voss.head(new T.Vector3()) : V(.78, 1.6, -2.25);
-    skyRim(shop, set, V(.78, 1.5, -2.25), 9);
+    const spot = V(-1.15, 0, -2.4);
+    if (voss) { voss.place(spot, PI + .25); voss.play('idle_1'); }
+    set.looks.ines = V(-6, 1.3, -30);
+    const headAt = () => voss ? voss.head(new T.Vector3()) : V(spot.x, 1.6, spot.z);
+    skyRim(shop, set, V(spot.x, 1.5, spot.z), 9);
     const lamp = {p:V(.36, 1.04, -.64), power:0, distance:3}; // at the desk lamp's bulb: it burns up as the room wakes
     set.lamp = lamp;
     const awake = set.data.exposure ?? 1;
@@ -377,19 +427,10 @@ async function herRoom(ctx) {
       return {ball, p, open:false};
     });
     const disc = blankDisc(shop);
-    const city = windows(ctx, shop, set, 70, 5);
-    city.now(26);
-    // your street: five windows in a row, one of them dark
-    const street = V(-4.6, -9.4, -34);
-    const lit = shop.own(new T.MeshBasicMaterial({color:new T.Color(3.4, 1.9, .7)})), dark = shop.mat({color:0x07090c, roughness:.3});
-    const sill = shop.mat({color:0x2a2620, emissive:0x141820, emissiveIntensity:1});
-    for (let i = -2; i <= 2; i++) {
-      const p = V(street.x + i * 1.05, street.y, street.z);
-      shop.mesh(new T.PlaneGeometry(.52, .7), sill, V(p.x, p.y, p.z - .02));
-      shop.mesh(new T.PlaneGeometry(.38, .56), i === 0 ? dark : lit, p);
-      shop.mesh(new T.PlaneGeometry(.03, .56), sill, V(p.x, p.y, p.z + .01));
-      shop.mesh(new T.PlaneGeometry(.38, .03), sill, V(p.x, p.y + .06, p.z + .01));
-    }
+    const city = cityWave(ctx, shop, set, .4);
+    airLamp(ctx, shop, set); // nobody is on the air yet
+    // our street: the hole in the grid of lamps, ahead and to the right
+    const street = V(24, -11, -32);
     await warm(ctx, set);
 
     let view = 'desk';
@@ -491,12 +532,12 @@ async function herRoom(ctx) {
         set.data.exposure = from + (goal - from) * Math.min(1, age / 1.2);
         if (age > 1.2) off();
       });
-      if (line.name === 'KITCHENS') city.to(46);
+      if (line.name === 'KITCHENS') city.level(.75);
       if (line.name === 'GATES') ctx.cue('rotate');
       if (line.name === 'CALLS') { ctx.cue('phone'); ctx.say('r1').catch(() => {}); }
       if (plugged === 3) {
         woken = true;
-        city.to(70);
+        city.level(1);
         lightning(ctx, set);
         ctx.tip('What was she going to say tonight? Look around.');
         offer();
@@ -567,7 +608,7 @@ async function herRoom(ctx) {
       hidden.textContent = written.join(' ');
       await ctx.wait(pagesRead < 3 ? 1.9 : 3.2);
       if (pagesRead === 1) {
-        if (voss) turnTo(ctx, voss, PI + .55);
+        if (voss) turnTo(ctx, voss, PI - .7);
         set.looks.ines = V(.2, 1.3, .4);
         await ctx.say('r2');
       }
@@ -588,9 +629,9 @@ async function herRoom(ctx) {
       sheet.visible = false;
       await ctx.say('t2');
       await ctx.wait(1.2);
-      ctx.cam(V(-.35, 1.62, -.55), V(.66, 1.5, -2.3), 24, 1.6);
-      if (voss) turnTo(ctx, voss, PI + 1.25, 2.2);
-      set.looks.ines = V(-.6, 1.5, -.6);
+      ctx.cam(V(.1, 1.62, -.75), V(spot.x, 1.52, spot.z), 22, 1.6);
+      if (voss) turnTo(ctx, voss, PI / 2 + .35, 2.2); // her profile against the glass
+      set.looks.ines = V(2, 1.5, -2);
       await ctx.say('t3');
       await ctx.wait(.7);
       await ctx.say('t4');
@@ -622,7 +663,7 @@ async function herRoom(ctx) {
         await fly(sheet, V(-.36, DESK + .02, -.5), new T.Euler(-PI / 2, 0, -.1, 'XYZ'), .9);
       }
       look('desk', 1.6);
-      if (voss) turnTo(ctx, voss, PI + .7, 2);
+      if (voss) turnTo(ctx, voss, PI - .5, 2);
       set.looks.ines = V(.1, 1.3, .3);
       ctx.tip('');
     };
@@ -641,14 +682,14 @@ async function herRoom(ctx) {
     const findWindow = () => act(async () => {
       const b = el('button', 'night-btn', ctx.root, 'Find your window');
       b.type = 'button';
-      const far = VIEWS.window, at = V(street.x, street.y, street.z);
+      const far = VIEWS.window, at = street.clone();
       await ctx.hold(b, {seconds:2, onProgress:p => {
         const k = ease(p);
-        ctx.cam(far.pos, far.look.clone().lerp(at, k), far.fov - k * 31, 0);
+        ctx.cam(far.pos, far.look.clone().lerp(at, k), far.fov - k * 24, 0);
       }});
       b.remove();
       found = true;
-      ctx.cam(far.pos, at, 7, 0);
+      ctx.cam(far.pos, at, 18, 0);
       await ctx.wait(.9);
       await ctx.say('r3');
       await ctx.wait(.8);
@@ -668,7 +709,7 @@ async function herRoom(ctx) {
         {view:'basket', gone:() => item.open})),
       Object.assign(ring('Look at the recording disc', () => disc, () => { heard = true; return readDisc(); }),
         {view:'desk', gone:() => heard || !woken}),
-      Object.assign(ring('Look for your window', () => V(street.x, street.y, street.z), findWindow),
+      Object.assign(ring('Look for your window', () => street, findWindow),
         {view:'window', gone:() => found}),
     ];
     for (const thing of things) thing.b.addEventListener('click', () => {
@@ -689,10 +730,10 @@ async function herRoom(ctx) {
       for (const [label, key] of asks) {
         card(label, b => act(async () => {
           b.remove();
-          if (voss) turnTo(ctx, voss, PI + .75, 1.2);
+          if (voss) turnTo(ctx, voss, .65, 1.2);
           set.looks.ines = V(.1, 1.45, .4);
           const was = view;
-          ctx.cam(V(.05, 1.6, .15), headAt().add(V(-.1, -.12, 0)), 24, 1);
+          ctx.cam(V(.05, 1.66, -.2), headAt().add(V(.1, -.1, 0)), 22, 1);
           await ctx.say(key);
           await ctx.wait(.5);
           look(was, 1);
@@ -709,7 +750,13 @@ async function herRoom(ctx) {
         const p = ctx.screen(thing.at());
         const show = !busy && !thing.gone() && view === thing.view && p?.seen;
         thing.b.hidden = !show;
-        if (show) thing.b.style.translate = `${Math.min(size.width - 30, Math.max(30, p.x))}px ${p.y}px`;
+        if (!show) continue;
+        // the picture breathes; the ring only moves when the thing really has
+        const x = Math.min(size.width - 30, Math.max(30, p.x));
+        if (!thing.put || Math.hypot(x - thing.put.x, p.y - thing.put.y) > 3) {
+          thing.put = {x, y:p.y};
+          thing.b.style.translate = `${Math.round(x)}px ${Math.round(p.y)}px`;
+        }
       }
       const i = ORDER.indexOf(view);
       sides.forEach((b, side) => {
@@ -802,18 +849,6 @@ async function onAir(ctx) {
     set.looks.ines = V(-.2, 1.4, -.3);
     skyRim(shop, set, V(-.24, 1.45, -.3), 7);
 
-    // the tally lamp: red only while she is on air, and it lights what is near it
-    const face = shop.paint(512, 160, (g, w, h) => {
-      g.fillStyle = '#2a0604'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ffd9c8'; g.font = '700 104px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('ON AIR', w / 2, h / 2 + 6);
-    });
-    const tally = shop.mat({map:face, emissive:0xff3018, emissiveMap:face, emissiveIntensity:.04, roughness:.35});
-    const iron = shop.mat({color:0x151312, roughness:.4, metalness:.6});
-    const sign = V(.12, DESK + .085, -.9);
-    shop.mesh(new T.BoxGeometry(.21, .08, .05), iron, sign);
-    shop.mesh(new T.PlaneGeometry(.19, .062), tally, V(sign.x, sign.y, sign.z + .026));
-    shop.mesh(new T.CylinderGeometry(.008, .011, .045, 10), iron, V(sign.x, DESK + .022, sign.z));
     // the key on the desk under her hand
     const paddle = new T.Group();
     paddle.position.set(-.3, DESK + .022, -.52);
@@ -822,17 +857,13 @@ async function onAir(ctx) {
     shop.mesh(new T.BoxGeometry(.075, .022, .1), shop.mat({color:0x2b1a10, roughness:.45}), V(0, -.011, 0), paddle);
     const lever = shop.mesh(new T.BoxGeometry(.022, .012, .085), brass, V(0, .012, .005), paddle);
     shop.mesh(new T.SphereGeometry(.017, 14, 10), shop.mat({color:0x0d0b0a, roughness:.25}), V(0, .008, .045), lever);
-    set.flame.color.set(0xff2a14);
-    shop.onEnd(() => set.flame.color.set(0xffbc7c));
-    const red = {p:V(sign.x, sign.y + .03, sign.z + .16), power:0, distance:2.6};
-    set.lamp = red;
-    const city = windows(ctx, shop, set, 150, 17);
-    city.now(14);
+    const tally = airLamp(ctx, shop, set);
+    const city = cityWave(ctx, shop, set, .08);
     let onAirLamp = 0, live = false;
     await warm(ctx, set);
 
-    const LAMP = {pos:V(.44, 1.12, -.22), look:V(.02, .99, -.86), fov:27};
-    const SHOULDER = {pos:V(.34, 1.68, .62), look:V(-.34, 1.02, -2.2), fov:34};
+    const LAMP = {pos:V(.52, 1.18, -.2), look:V(.08, 1.0, -.8), fov:27};
+    const SHOULDER = {pos:V(.55, 2.4, 2.1), look:V(-.2, -.35, -5), fov:46};
     const HANDS = {pos:V(-.72, 1.22, -.1), look:V(-.2, .93, -.66), fov:30};
     const EYES = {pos:V(.3, 1.6, -1.55), look:V(-.24, 1.56, -.25), fov:17};
     const cam = (shot, seconds) => ctx.cam(shot.pos, shot.look, shot.fov, seconds);
@@ -842,8 +873,7 @@ async function onAir(ctx) {
     const key = talkKey(ctx);
     ctx.frame((dt, t) => {
       onAirLamp += ((key.down || live ? 1 : 0) - onAirLamp) * Math.min(1, dt * 18);
-      tally.emissiveIntensity = .04 + onAirLamp * 1.5;
-      red.power = onAirLamp * (1.1 + .04 * Math.sin(t * 31));
+      tally.on(onAirLamp * (1 + .04 * Math.sin(t * 31)));
       lever.rotation.x += ((key.down ? .16 : 0) - lever.rotation.x) * Math.min(1, dt * 22);
       lever.position.y = .012 - lever.rotation.x * .03;
       if (mara) mara.person.reach('right', paddle.position.clone().add(V(.02, key.down ? .045 : .075, .06)), key.down ? 1 : .75);
@@ -862,7 +892,7 @@ async function onAir(ctx) {
     ctx.tip('');
 
     // ---- the cards, one at a time, while the key is down ----
-    const cards = [['t6', 40], ['t7', 92], [played ? 't8' : 't9', 140]];
+    const cards = [['t6', 30], ['t7', 62], [played ? 't8' : 't9', 90]]; // metres of city that have heard her
     const LABEL = {t6:'This is Mara Venn. I carry the lanterns home.', t7:'The sea wall breaks at two. Get to high ground.',
       t8:'Oda Venn held that wheel as long as she could.', t9:'Nobody here can tell you what Oda Venn did.'};
     let sent = 0;
@@ -889,9 +919,11 @@ async function onAir(ctx) {
       ctx.cue('select');
       const speaking = ctx.say(line);
       city.to(lights);
+      const breathing = ctx.frame(() => city.voice());
       if (sent === 1) lightning(ctx, set);
       cam(sent === 2 ? EYES : SHOULDER, sent === 2 ? 2.4 : 1.4);
       await speaking;
+      breathing();
       sent++;
       await ctx.wait(.5);
     }
@@ -927,7 +959,7 @@ async function onAir(ctx) {
     if (key.down) { await key.until(false, 2); }
     key.show(false);
     cam(SHOULDER, 2);
-    city.to(150);
+    city.to(125);
     await ctx.wait(2.4);
     return {marks};
   } finally {

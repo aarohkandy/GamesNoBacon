@@ -4,7 +4,7 @@
   m3.py run  <game> [same options] -- <any command>    heavy work without a build first: node, python3, ffmpeg, blender
   m3.py perf <game> [--out DIR] [--timeout S] [--no-build] -- node script.mjs ...   true speed, frame rate uncapped, at most 600 s: no other page
                                                             runs, renders are paused meanwhile. At most one in 10 minutes. M3_VSYNC=1 keeps 60 a second.
-Three queues, oldest first in each: renders (anything that names blender, 3 places), pages over 400 s (3, at most 900 s), short pages (5, so
+Three queues, oldest first in each: renders (anything that names blender, 1 place), pages over 400 s (2, at most 900 s), short pages (3, so
 an honest short --timeout starts sooner). All only while memory is free. --with sends a file or folder under gamebacon/ along (never downloads/).
 Blender: "blender -b file.blend -P script.py" renders on the M3 Pro's graphics cores with Cycles and Metal; use it for
 one or two frames at a time and farm.py bake for many. Set the device to METAL in your script.
@@ -21,7 +21,8 @@ GB = "/Users/aaroh/gamebacon"
 CONF = f"{GB}/downloads/m3-ssh.conf"
 SSH = ["ssh", "-F", CONF, "m3"]
 STATE = f"{GB}/kit/.m3"
-RENDER, LONG, SHORT = (0, 1, 2), (3, 4, 5), (7, 6, 5, 4, 3)
+# 18 GB hold one render (9 GB) and three pages (3 GB each); five pages and a render once swapped 11 GB
+RENDER, LONG, SHORT = (0,), (3, 4), (5, 4, 3)
 NEVER = ["--exclude=.git", "--exclude=/*/dist", "--exclude=/kit/out", "--exclude=*.tmp", "--exclude=.env*", "--exclude=*.pem", "--exclude=*_ed25519*",
          "--exclude=__pycache__", "--exclude=.vite", "--exclude=/*/test-results", "--exclude=/*/artifacts"]
 
@@ -142,15 +143,15 @@ def take(lane):
             rested = age("speed-last") > 600; due = rested and any(l == "speed" for _, _, l in q)
             if ahead or (lane == "speed" and not rested): pass
             elif lane == "speed":
-                for i in LONG + (6, 7):  # the long pages first; short ones go on in 6 and 7 until those are done
-                    if i > 5 and not all(k in held for k in LONG): break
+                for i in LONG + (5,):  # the long pages first; short ones go on in 5 until those are done
+                    if i == 5 and not all(k in held for k in LONG): break
                     if i not in held and (f := lock(i)): held[i] = f
-                if len(held) == 5 and roomy(16.6e9): return list(held.values())
+                if len(held) == 3 and roomy(16.6e9): return list(held.values())
             elif not (lane == "long" and due):
-                for i in {"render": RENDER, "long": LONG, "short": SHORT[:2] if due else SHORT}[lane]:
+                for i in {"render": RENDER, "long": LONG, "short": SHORT[:1] if due else SHORT}[lane]:
                     if f := lock(i):
                         # a page needs under 2 GB; a render brings its own turn (bin/blender) and up to 9 GB
-                        if roomy({"render": 15.5e9, "long": 16e9, "short": 16.8e9}[lane]): return [f]
+                        if roomy({"render": 14.5e9, "long": 15.5e9, "short": 16.2e9}[lane]): return [f]
                         f.close(); break
             if told != ahead:
                 print(f"waiting for a place on the M3: {ahead} ahead in the {lane} queue", flush=True); told = ahead
@@ -193,13 +194,13 @@ def main():
             if not p.startswith(f"{GB}/") or "/downloads" in p or "/.git" in p or not os.path.exists(p):
                 sys.exit(f"NOT STARTED: cannot send {p}")
             extra.append(p)
-    render = kind != "perf" and (bool(os.environ.get("M3_FIRST")) or names_blender(cmd))
+    render = kind == "run" and (bool(os.environ.get("M3_FIRST")) or names_blender(cmd))
     if not render: limit = min(limit, 900)  # split longer page work: one long page would hold up every speed test
     slots = take("speed" if kind == "perf" else "render" if render else "long" if limit > 400 else "short")
     t0 = time.time()
     rsh = ["-e", f"ssh -F {CONF}"]
     try:
-        with open(f"{STATE}/sync", "w") as s:
+        with open(f"{STATE}/sync-{game}", "w") as s:
             fcntl.flock(s, fcntl.LOCK_EX)
             subprocess.run([*SSH, f"mkdir -p gamesnobacon/live/GamesNoBacon gamesnobacon/live/kit {J}"], check=True)
             for src, dst in ((f"{GB}/GamesNoBacon/{game}", "GamesNoBacon"), (f"{GB}/GamesNoBacon/kit", "GamesNoBacon")):

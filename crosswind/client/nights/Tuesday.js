@@ -1,14 +1,191 @@
 // Tuesday, "Standpipe": tram No. 9 through the station wall.
 // Owner: blackwater. PLACES.md has the plan.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { alsoWait, scannedMaterial } from '../materials.js'
+import { streetModel } from '../wrecks-models.js'
 
 // A field left out keeps today's value. fog: [colour, near, far]. sky: [zenith, horizon]. key: [colour,
 // intensity, position]. exposure (times today's). rain: 0..1.6. lampTint (avenue lamps). lampLevel.
 // fires: [brazier, north car, west car] lit or not.
 export const row = { fog: [0x9a9ca4, 30, 150], sky: [0x50627e, 0xd9bd98], key: [0xffc08a, 1.3, [30, 10, -12]], lampLevel: .3, rain: 0, fires: [false, false, false] }
 
+// The wreck came out of the west belfry, whose stone stands at z -39.77 with its string courses at
+// -39.44. The hole lies just proud of those. The tram hangs nose down out of it, clear of 5.6 m.
+export const WALL = { x: -9.8, y: 11.8, z: -39.38, r: 2.6 }
+export const TRAM = { x: -8.2, y: 11.9, z: -36.7, yaw: .56, pitch: .96, roll: .21, w: 2.66, h: 3.35, length: 10.6 }
+const MODEL = { width: .447, height: .636, length: 2 }
+const WATER = .092
+
+const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
+let seed = 9
+const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+
+// A soft blot, bright in the middle and gone at the edges, for mist and ripples.
+function soft(size = 32) {
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const d = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1)
+    const v = 255 * Math.max(0, 1 - d) ** 1.6
+    data.set([v, v, v, 255], (y * size + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+// The torn mouth of the hole: a ragged black plate with the brickwork standing round it in loose courses,
+// two rails and their sleepers hanging out, and what has already fallen lying on the string course below.
+function breach(group) {
+  const edge = Array.from({ length: 22 }, (_, i) => {
+    const a = i / 22 * Math.PI * 2, r = WALL.r * (.72 + rand() * .42)
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r)
+  })
+  const mouth = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(edge)), new THREE.MeshBasicMaterial({ color: 0x080605 }))
+  mouth.position.set(WALL.x, WALL.y, WALL.z)
+  mouth.name = 'No. 9 / hole'
+  group.add(mouth)
+
+  const brick = live ? scannedMaterial('brick', { roughness: .9 }) : new THREE.MeshStandardMaterial({ roughness: .9 })
+  const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(.23, .11, .12), brick, 176)
+  bricks.name = 'No. 9 / torn brick'
+  bricks.castShadow = true
+  const at = new THREE.Object3D(), tone = new THREE.Color()
+  let n = 0
+  const lay = (x, y, z, sx, sy, sz, turn, colour) => {
+    at.position.set(x, y, z)
+    at.rotation.set((rand() - .5) * .7, (rand() - .5) * .9, turn)
+    at.scale.set(sx, sy, sz)
+    at.updateMatrix()
+    bricks.setMatrixAt(n, at.matrix)
+    bricks.setColorAt(n++, tone.set(colour).multiplyScalar(.75 + rand() * .5))
+  }
+  const fired = () => [0x8d5444, 0x7a4a3c, 0xa2907a, 0x6e6258][Math.floor(rand() * 4)]
+  // Ragged courses round the mouth: single bricks and clumps still bonded together.
+  for (let i = 0; i < edge.length; i++) for (let k = 0; k < 5; k++) {
+    const a = edge[i], b = edge[(i + 1) % edge.length], t = (k + rand() * .6) / 5, out = 1 + rand() * .16
+    const clump = rand() < .2
+    lay(WALL.x + (a.x + (b.x - a.x) * t) * out, WALL.y + (a.y + (b.y - a.y) * t) * out, WALL.z + rand() * .22,
+      clump ? 2.2 + rand() : 1, clump ? 2.4 + rand() : 1, clump ? 2 : 1, (rand() - .5) * (clump ? .5 : 1.4), fired())
+  }
+  // The heap on the string course below.
+  for (let i = 0; i < 52; i++) lay(WALL.x + (rand() - .5) * 4.4, 9.3 + rand() * rand() * .7, -39.5 + rand() * .3,
+    .8 + rand() * 1.6, .8 + rand(), 1 + rand(), rand() * 6, fired())
+  // Sleepers still spiked to the rails.
+  for (let i = 0; i < 6; i++) {
+    const t = .15 + i * .15
+    lay(WALL.x + .9 * t + (rand() - .5) * .2, 9.9 - 2.1 * t * t - .09, WALL.z + 3 * t, 9.5, 1.5, 2.1, (rand() - .5) * .3, 0x4a3728)
+  }
+  bricks.count = n
+  group.add(bricks)
+
+  const rails = [-.72, .72].map((u, i) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(WALL.x + u, 10, WALL.z - .3), new THREE.Vector3(WALL.x + u + .5, 9.7, WALL.z + 1.9),
+    new THREE.Vector3(WALL.x + u + (i ? 1.5 : .7), i ? 7.1 : 8, WALL.z + 3.1)), 18, .065, 5))
+  const steel = new THREE.Mesh(mergeGeometries(rails), new THREE.MeshStandardMaterial({ color: 0x3b332e, roughness: .42, metalness: .75 }))
+  steel.name = 'No. 9 / bent rails'
+  steel.castShadow = true
+  group.add(steel)
+}
+
+// No. 9 itself: the same model as the tram in the street, turned about its own middle.
+function tram(group) {
+  const body = new THREE.Group()
+  body.name = 'No. 9'
+  body.position.set(TRAM.x, TRAM.y, TRAM.z)
+  body.rotation.set(TRAM.pitch, TRAM.yaw, TRAM.roll, 'YXZ')
+  group.add(body)
+  if (!live) {
+    const block = new THREE.Mesh(new THREE.BoxGeometry(TRAM.w, TRAM.h, TRAM.length), new THREE.MeshStandardMaterial({ color: 0x8a2a20 }))
+    body.add(block)
+  } else alsoWait(streetModel().then(gltf => {
+    const copy = gltf.scene.getObjectByName('tram').clone()
+    copy.position.set(0, -TRAM.h / 2, 0)
+    copy.scale.set(TRAM.w / MODEL.width, TRAM.h / MODEL.height, TRAM.length / MODEL.length)
+    copy.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true })
+    body.add(copy)
+  }))
+  // Its one lamp still has current.
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd596 }))
+  lamp.position.set(0, -.55, TRAM.length / 2 + .02)
+  lamp.name = 'No. 9 / headlamp'
+  body.add(lamp)
+  return lamp
+}
+
+// Children's paper boats on the flood, folded from the strikers' leaflets.
+function boats(group) {
+  const hull = new THREE.BufferGeometry()
+  const bow = [0, .085, .17], stern = [0, .085, -.17], keel = [0, 0, 0], port = [-.06, .075, 0], star = [.06, .075, 0], peak = [0, .19, 0]
+  hull.setAttribute('position', new THREE.Float32BufferAttribute([bow, port, keel, keel, port, stern, keel, star, bow, stern, star, keel,
+    port, peak, star, star, peak, port].flat(), 3))
+  hull.computeVertexNormals()
+  const fleet = new THREE.InstancedMesh(hull, new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: .92, side: THREE.DoubleSide, flatShading: true }), 20)
+  fleet.name = 'No. 9 / paper boats'
+  const home = Array.from({ length: fleet.count }, () => ({ x: (rand() - .5) * 13, z: 8 + rand() * 10, phase: rand() * 6.3, size: .85 + rand() * .5 }))
+  group.add(fleet)
+  const at = new THREE.Object3D()
+  return time => {
+    for (let i = 0; i < home.length; i++) {
+      const b = home[i]
+      at.position.set(b.x + Math.sin(time * .07 + b.phase) * .7, WATER - .012 + Math.sin(time * 1.3 + b.phase) * .006, b.z + Math.cos(time * .05 + b.phase) * .5)
+      at.rotation.set(0, b.phase + time * .04, Math.sin(time * 1.1 + b.phase) * .06)
+      at.scale.setScalar(b.size)
+      at.updateMatrix()
+      fleet.setMatrixAt(i, at.matrix)
+    }
+    fleet.instanceMatrix.needsUpdate = true
+  }
+}
+
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-export function build(_ctx) {
+export function build(ctx) {
   const group = new THREE.Group()
-  return { group, update(_time, _game) {} }
+  breach(group)
+  const headlamp = tram(group)
+  const drift = boats(group)
+
+  // Mist lying on the water, twelve low cards in one mesh.
+  const mist = ctx.card(1, 1, { color: 0xc9c4bc, opacity: .11, texture: soft() })
+  mist.geometry.dispose()
+  mist.geometry = mergeGeometries(Array.from({ length: 12 }, (_, i) => new THREE.PlaneGeometry(6 + rand() * 3, .75)
+    .translate((i % 3 - 1) * 4.6 + (rand() - .5) * 2, .36 + rand() * .12, 7 + i * 1.1)))
+  mist.name = 'No. 9 / mist'
+  group.add(mist)
+
+  // Every nine seconds one more brick lets go and rings the water.
+  const brick = new THREE.Mesh(new THREE.BoxGeometry(.23, .11, .12), new THREE.MeshStandardMaterial({ color: 0x8d5444, roughness: .9 }))
+  brick.name = 'No. 9 / falling brick'
+  const ring = ctx.card(1, 1, { color: 0xbfc4cc, opacity: 0 })
+  ring.geometry.dispose()
+  ring.geometry = new THREE.RingGeometry(.42, .5, 32).rotateX(-Math.PI / 2)
+  ring.name = 'No. 9 / splash ring'
+  const fall = { x: WALL.x + 2.2, z: -35.3, from: 9.2 }
+  group.add(brick, ring)
+
+  const ember = ctx.lights.point
+  return {
+    group,
+    update(time, _game) {
+      drift(time)
+      mist.position.x = Math.sin(time * .05) * .9
+      const t = time % 9, ground = ctx.b.ground(fall.x, fall.z)
+      const down = Math.sqrt(2 * (fall.from - ground) / 9.8)
+      brick.visible = t < down
+      brick.position.set(fall.x, fall.from - 4.9 * t * t, fall.z)
+      brick.rotation.set(t * 5, t * 3, 0)
+      const spread = t - down
+      ring.visible = spread > 0 && spread < 1.8
+      ring.position.set(fall.x, ground + .05, fall.z)
+      ring.scale.setScalar(.3 + Math.max(0, spread) * 1.3)
+      ring.material.opacity = .4 * Math.max(0, 1 - spread / 1.8)
+      // The lamp stutters; something inside the wall still smoulders.
+      headlamp.material.color.set(0xffd596).multiplyScalar(Math.sin(time * 23) + Math.sin(time * 7.3) > 1.2 ? .25 : 2.4)
+      ember.color.set(0xff6a20)
+      ember.position.set(WALL.x, WALL.y - 1.6, WALL.z + .7)
+      ember.distance = 8
+      ember.intensity = 40 * (1 + .18 * Math.sin(time * 6.1) + .12 * Math.sin(time * 14.7))
+    }
+  }
 }

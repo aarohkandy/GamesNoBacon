@@ -33,12 +33,12 @@ export function skyVolume(renderer, map, rooms = []) {
   }))
   let stale = true
 
-  // weights: { zenith: [r, g, b], avenue: [r, g, b], ... }; a name left out gives nothing.
+  // weights: { zenith: Color, avenue: Color, ... }; a name left out gives nothing.
   function set(next) {
     names.forEach((name, i) => {
-      const w = next[name] ?? [0, 0, 0]
-      if (weights[i].x === w[0] && weights[i].y === w[1] && weights[i].z === w[2]) return
-      weights[i].fromArray(w)
+      const { r = 0, g = 0, b = 0 } = next[name] ?? {}
+      if (weights[i].x === r && weights[i].y === g && weights[i].z === b) return
+      weights[i].set(r, g, b)
       stale = true
     })
     if (!stale) return
@@ -113,7 +113,8 @@ export function skyVolume(renderer, map, rooms = []) {
   function light(root) {
     root.traverse(node => {
       for (const material of [/** @type {any} */ (node).material].flat()) {
-        if (!material?.isMeshStandardMaterial || done.has(material)) continue
+        // Lambert and Phong too: much of Cape's scenery is painted with them.
+        if (!(material?.isMeshStandardMaterial || material?.isMeshLambertMaterial || material?.isMeshPhongMaterial) || done.has(material)) continue
         done.add(material)
         const before = material.onBeforeCompile, key = material.customProgramCacheKey()
         material.onBeforeCompile = (shader, gl) => {

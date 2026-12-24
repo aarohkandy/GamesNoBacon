@@ -402,7 +402,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 
     /** A ring and a word on a hand the game sees, so "seen" is never a guess. */
     function ring(w, h, at, state, good) {
-      const x = at.x * w, y = at.y * h, r = Math.max(at.size, .06) * h * 1.25, colour = good ? `rgb(${AMBER})` : '#dbe6fa'
+      const x = at.x * w, y = at.y * h, r = Math.max(at.size, .06) * h * 1.1, colour = good ? `rgb(${AMBER})` : '#dbe6fa'
       pen.save()
       pen.strokeStyle = colour
       pen.lineWidth = good ? 3 : 2
@@ -581,12 +581,12 @@ export function createMirror(source, root = document.body) {
       }
       // a reason already put right is not why the hands go next time
       if (line || present) reason = line
-      const words = lost ? reason || 'Hold your hands up to the camera.' : line
+      const words = lost ? back > 0 ? 'Hold still. Finding you again.' : reason || 'Hold your hands up to the camera.' : line
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''
       why.classList.toggle('on', !!words)
-      fill.parentElement.style.display = lost ? '' : 'none'
+      fill.parentElement.style.display = lost && back > 0 ? '' : 'none'
       fill.style.transform = `scaleX(${clamp(back / 700)})`
       box.classList.toggle('lost', lost)
       if (box.classList.contains('off') || !video.videoWidth) return

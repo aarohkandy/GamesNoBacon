@@ -2,6 +2,7 @@ import { mapId, activateMap } from '../shared/arena.js'
 import { GEAR } from '../shared/gear.js'
 import { eyeHeight, visible, clearPath } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
+import { CHANGES } from '../shared/changes.js'
 import { predictMotion } from './prediction.js'
 import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.js'
 import { gearName } from './ui-gear.js'
@@ -299,6 +300,18 @@ function remember(e) {
   ui.recap([story.set, story.me ?? (story.set ? null : story.last), story.end].filter(Boolean))
 }
 
+// Where the city is heard to change: at the thing that moves, which is not always its switch.
+const MOVES = { shutter: { x: 20.7, y: 1.5, z: 0 }, drift: { x: -31.65, y: 1, z: -8.3 } }
+function changeAt(id) {
+  if (MOVES[id]) return MOVES[id]
+  const change = CHANGES[mapId]?.find(c => c.id === id)
+  if (!change) return null
+  const { zone, trigger } = change
+  // What falls or floods is heard where it lands.
+  if (id === 'crane' || id === 'sluice') return { x: (zone.minX + zone.maxX) / 2, y: 0, z: (zone.minZ + zone.maxZ) / 2 }
+  const spot = trigger.shoot ?? trigger.hold
+  return { x: spot.x, y: spot.y ?? 1, z: spot.z }
+}
 function cue(e, view) {
   const local = e.id === view.id
   if (['link', 'unlink', 'death', 'result'].includes(e.type)) remember(e)
@@ -359,6 +372,11 @@ function cue(e, view) {
   } else if (e.type === 'link' || e.type === 'unlink' || e.type === 'start') audio.play(e.type)
   else if (e.type === 'change' || e.type === 'tram') {
     if (e.scripted) audio.play('tramBell')
+    const at = e.type === 'change' && changeAt(e.id)
+    if (at) {
+      const change = { id: e.id, at: [at.x, at.y, at.z], wall: visible(view.x, view.z, at.x, at.z) ? 0 : 1, ...spatial(view, at) }
+      audio.play('change', change)
+    }
     const call = radioLine(game, e, player.team)
     if (call) ui.notify(call)
   } else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))

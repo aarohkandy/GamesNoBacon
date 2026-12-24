@@ -51,6 +51,9 @@ const skyFragment = `
   uniform vec3 sunPosition;
   uniform sampler2D weather;
   uniform float skyLight;
+  uniform float nightMix;
+  uniform vec3 nightZenith;
+  uniform vec3 nightHorizon;
   void main() {
     vec3 d = normalize(ray);
     vec3 sun = normalize(sunPosition);
@@ -79,7 +82,9 @@ const skyFragment = `
     sky = mix(sky, vec3(.15, .2, .3), smoothstep(.522, .742, cirrus) * .32 * h);
     sky = mix(sky, cloud, mask * .95);
     sky += amber * (.37 * pow(face, 80.) + .83 * pow(face, 860.) );
-    gl_FragColor = vec4(sky * skyLight, 1.);
+    // A night row's own sky: the same clouds, thin against the night's two colours.
+    vec3 dark = mix(nightHorizon, nightZenith, smoothstep(0., .42, h)) * (1. + .5 * mask * (broad - .5));
+    gl_FragColor = vec4(mix(sky * skyLight, dark, nightMix), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -94,6 +99,7 @@ const rockFragment = `
   uniform vec3 sunPosition;
   uniform sampler2D weather;
   uniform sampler2D shadeMap;
+  uniform vec3 nightDim;
   ${aerial}
   void main() {
     vec3 flatN = normalize(cross(dFdx(world), dFdy(world)));
@@ -117,7 +123,7 @@ const rockFragment = `
     }
     vec3 sky = mix(vec3(.12, .14, .19), vec3(.26, .4, .65), .5 + .5 * n.y);
     vec3 colour = albedo * (sky + vec3(1.7, .78, .42) * max(0., dot(n, sun)) * (1. - shade * .85));
-    gl_FragColor = vec4(aerial(colour, world, mist, sun), 1.);
+    gl_FragColor = vec4(aerial(colour * nightDim, world, mist, sun), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -129,7 +135,12 @@ export function buildSky(scene, quality) {
     weather: { value: alpineNoise(quality === 'low' ? 256 : 512) },
     mist: { value: scene.fog?.color ?? new THREE.Color(0xb9cfdf) },
     time: { value: 0 },
-    skyLight: { value: 1 }
+    skyLight: { value: 1 },
+    nightMix: { value: 0 },
+    nightZenith: { value: new THREE.Color(0x0a1230) },
+    nightHorizon: { value: new THREE.Color(0x3a5080) },
+    // What a night leaves of the light that the far scenery paints on itself.
+    nightDim: { value: new THREE.Color(1, 1, 1) }
   }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({
     uniforms,

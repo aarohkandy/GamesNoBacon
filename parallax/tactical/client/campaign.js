@@ -96,7 +96,7 @@ export function routeLegs(place) {
   })
 }
 
-export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = () => {},
+export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = _closed => {},
   scene = /** @type {any} */ (null), still = () => false, photos = createPhotos(typeof document === 'undefined' ? storage : localStorage) }) {
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
@@ -908,8 +908,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       save.place = places.length + 1
       writeSave(storage, save)
       ending.dispose()
-      photos.show()
-      onDone()
+      onDone(photos.show())
     }
     return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: null }
   }

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { SCAN_METRES, scanMaps } from './materials.js'
-import { bakeGI, probeBounce } from './gi.js'
+import { skyVolume } from './sky-volume.js'
+import { MAPS } from './light-table.js'
+import { night } from './nights.js'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
 export const capeSun = new THREE.Vector3(-46, 17, 22)
@@ -53,45 +55,78 @@ function harbourLight() {
   return texture
 }
 
-// Sky and bounce light come from probes, baked in the quay itself (scripts/bake-gi.js cape), so arches
-// and alleys are shaded by their own stone and the open quay takes the whole sky.
-const probes = [{ min: [-38, -.1, -38], max: [38, 9.9, 38], spacing: [2.6, 2.5, 2.6] }]
-
 // A low sun over the harbour as the one main light, cool blue shade, and
 // the far end of each street softened into warm haze. No pasted light pools.
 export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
-  if (renderer) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.12
-  }
   const pasted = scene.getObjectByName('Solis / lightPool')
   if (pasted) pasted.visible = false
-  key.position.copy(capeSun)
-  key.color.set(0xffc492)
-  key.intensity = 3.1
-  if (scene.fog?.isFog) {
-    // Harbour fog at first light: a street away is soft, the ships are shapes.
-    scene.fog.near = 1
-    scene.fog.far = 96
-    scene.fog.color.set(0xa2a6a6)
-    if (scene.background?.isColor) scene.background.copy(scene.fog.color)
-  }
   for (const light of overlay.children) {
     if (light.isDirectionalLight) light.color.set(0xffdcbc)
   }
-  // Tests stand this map up without a renderer.
-  if (renderer) {
-    if (globalThis.__bakeCape) {
-      globalThis.__bakeCape = () => bakeGI(renderer, scene, { file: '/light/cape.json', bounces: 2, volumes: probes })
-    } else probeBounce(scene, overlay, probes, '/light/cape.json')
-  }
   scene.environment = overlay.environment = harbourLight()
-  scene.environmentIntensity = .34
-  overlay.environmentIntensity = .59
   const paving = scene.getObjectByName('Solis / paving')
   if (paving) {
     paving.material.envMap = scene.environment
     paving.material.envMapIntensity = .55
+  }
+  // Sky and bounce light, traced in the quay itself (scripts/bake-gi.js cape), so arches and alleys
+  // are shaded by their own stone and the open quay takes the whole sky. Tests stand this map up
+  // without a renderer.
+  const table = MAPS.cape
+  const sky = renderer ? skyVolume(renderer, 'cape') : null
+  sky?.load()
+  if (renderer) renderer.toneMapping = THREE.ACESFilmicToneMapping
+  const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])
+  const tint = new THREE.Color(), sun = new THREE.Color(...table.moon.color)
+  const bright = new THREE.Color(...table.sky.zenith), low = new THREE.Color(...table.sky.horizon)
+
+  // The night's row (nights.js) is the base of every frame: nothing is made or compiled.
+  function apply() {
+    const row = night.row ?? {}
+    // The bake is by daylight: a night scales and tints it, and the reflections with it.
+    const [scale, hex] = row.probe ?? [1, 0xffffff]
+    tint.setHex(hex).multiplyScalar(scale)
+    key.color.setHex(row.key?.[0] ?? 0xffc492)
+    key.intensity = row.key?.[1] ?? table.moon.intensity
+    if (row.key?.[2]) key.position.fromArray(row.key[2])
+    else key.position.copy(capeSun)
+    if (scene.fog?.isFog) {
+      // Harbour fog at first light: a street away is soft, the ships are shapes.
+      scene.fog.color.setHex(row.fog?.[0] ?? 0xa2a6a6)
+      scene.fog.near = row.fog?.[1] ?? 1
+      scene.fog.far = row.fog?.[2] ?? 96
+      if (scene.background?.isColor) scene.background.copy(scene.fog.color)
+    }
+    if (renderer) renderer.toneMappingExposure = table.exposure.out * (row.exposure ?? 1)
+    scene.environmentIntensity = .34 * scale
+    overlay.environmentIntensity = .59 * scale
+    if (!sky) return
+    weights.zenith.copy(bright).multiplyScalar(table.sky.gain).multiply(tint)
+    weights.horizon.copy(low).multiplyScalar(table.sky.gain).multiply(tint)
+    weights.key0.copy(sun).multiplyScalar(table.moon.intensity).multiply(tint)
+    for (const name of ['steady', 'avenue']) weights[name].setScalar(1)
+    sky.set(weights)
+  }
+  apply()
+
+  let swept = 0
+  const patch = () => {
+    sky?.light(scene)
+    sky?.light(overlay)
+    // The baker (scripts/bake-gi.js) reads the quay from here.
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('lights')) {
+      Object.assign(globalThis, { __lights: { map: 'cape', scene, rooms: [], lamps: [] } })
+    }
+  }
+  return {
+    // Bodies and things made later take the same sky.
+    light: group => sky?.light(group),
+    // Once everything the match will draw has been built.
+    patch,
+    frame() {
+      apply()
+      if ((++swept & 63) === 0) patch()
+    }
   }
 }
 

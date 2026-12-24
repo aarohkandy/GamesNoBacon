@@ -58,7 +58,7 @@ const POSES = {
   thrower: { carry: { armR: [[-.3, -1, .15], [-.15, -.35, .95]], tool: [0, 1, 0] },
     windup: { armR: [[-.45, .85, -.3], [.05, 1, .05]], armL: [[.2, .05, 1], [.05, .2, 1]], tool: [.25, .95, .2], spine: [-.1, 1, -.2], legs: null },
     strike: { armR: [[-.2, .1, 1], [0, -.3, 1]], armL: [[.6, -.8, 0], [.3, -.9, .2]], tool: [0, .6, .8], spine: [0, .85, .5] } },
-  stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.35, .1, .95], spine: [0, .72, .7], head: [0, .85, .5], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
+  stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.55, .35, .75], spine: [0, .55, .84], head: [0, .9, .44], drop: .28, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
     windup: { armR: [[-.9, .15, -.45], [-.45, .85, .25]], armL: [[.9, -.1, .4], [.2, .2, 1]], tool: [-.3, .9, -.3], spine: [0, .78, .62], head: [0, .9, .4], drop: .34, legs: [[.16, -.68, .72], [.02, -.86, -.5]] },
     strike: { armR: [[-.1, -.1, 1], [.3, -.2, .95]], tool: [.4, 0, .9], spine: [0, .6, .8], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] } },
   // Stopping, in order: thrown back off their heels with the arms flung, the face turned away behind one forearm, knees going, down on the ground, and then

@@ -639,7 +639,7 @@ export const spire = [
 
   end('trickle', 'The lower crew', 'Pump house', '06:30', 'pump', 'grief', [
     ['Teo', 'Upper crew... can you... I can’t hear the...'],
-    ['Clerk', 'Street’s under, hill’s dry, miss. His things. A red pencil.', 'gate'],
+    ['Clerk', 'Street’s under, miss, hill’s dry. Here’s his red pencil.', 'gate'],
     ['Clerk', 'Shall we put him in for a new light?', 'light'],
     ['Mara', 'No. Give him to me as he is.'],
   ], {

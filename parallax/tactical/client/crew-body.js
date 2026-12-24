@@ -67,8 +67,8 @@ const tools = {
     mesh(new THREE.CylinderGeometry(.064, .064, .026, 8).rotateX(Math.PI / 2), rust, 0, .38, .09),
     mesh(new THREE.CylinderGeometry(.064, .064, .026, 8).rotateX(Math.PI / 2), rust, 0, .38, -.09)),
   pipe: () => group(
-    mesh(new THREE.CylinderGeometry(.022, .022, .5, 10), rust, 0, .16, 0),
-    mesh(new THREE.CylinderGeometry(.033, .033, .07, 8), rust, 0, .43, 0)),
+    mesh(new THREE.CylinderGeometry(.024, .024, .72, 10), rust, 0, .26, 0),
+    mesh(new THREE.CylinderGeometry(.04, .04, .09, 8), rust, 0, .63, 0)),
   lantern: makeLantern,
   // A long pole with a brass cup at the end, for putting lamps out.
   snuffer: () => group(

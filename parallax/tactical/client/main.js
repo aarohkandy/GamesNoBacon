@@ -175,7 +175,8 @@ async function startStory(opts) {
         ui.veil(place.card || place.name)
         location.assign(url)
       },
-      onDone: () => endStory()
+      // The credits lie over the last picture; the way home starts when they are closed.
+      onDone: closed => { endStory(false); Promise.resolve(closed).then(goHome) }
     })
     sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
     keepLampCount()
@@ -268,7 +269,16 @@ function pauseStory(paused, note = '') {
   ui.storyPause(paused, { camera: story.camera, note })
 }
 
-function endStory() {
+// The title is the town, with every window this night has lit. A story that ends on the other map goes back there.
+function goHome() {
+  if (mapId === 'ridge' || story) return
+  const url = new URL(location.href)
+  url.searchParams.set('arena', 'ridge')
+  ui.veil('South Quay')
+  location.assign(url)
+}
+
+function endStory(home = true) {
   if (!story) return
   story.run?.dispose()
   keepLampCount()
@@ -283,6 +293,7 @@ function endStory() {
   sound.scene('off')
   audio.setVolume(ui.settings.volume)
   ui.showMenu()
+  if (home) goHome()
 }
 
 // The mouse needs to be told its buttons once; a hand is told by Iri.

@@ -85,8 +85,8 @@ test('every line of the story has a face for the one who says it and the one who
     assert.equal(feelingLines(node.id), node.lines.length, node.id);
     for (let line = 0; line <= node.lines.length; line++) for (const speaking of [true, false]) {
       const [name, weight] = feelingFor(node, line, speaking);
-      assert.ok(name && weight >= .3 && weight <= .9, `${node.id} ${line} ${name} ${weight}`);
-      if (node.mood === 'grief' && name === 'warm') assert.ok(weight <= .5, `${node.id} ${line} smiles too much in grief`);
+      assert.ok(name && weight >= (name === 'warm' ? .15 : .3) && weight <= .9, `${node.id} ${line} ${name} ${weight}`);
+      if (node.mood === 'grief' && name === 'warm') assert.ok(weight <= .3, `${node.id} ${line} smiles too much in grief`);
     }
   }
 });

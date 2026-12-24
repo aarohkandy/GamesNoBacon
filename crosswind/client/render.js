@@ -349,7 +349,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       const drift = Math.sin(state.time * .068)
       if (storm) {
         // Up the avenue to the station clock, where each night's landmark stands (PLACES.md, Title).
-        camera.position.set(1.6 + drift * .25, 1.7 + .05 * Math.sin(state.time * .14), 24 + drift * .3)
+        // High and back enough to see over the barricade, which is 2.1 to 2.6 m and ends at z 23.9.
+        camera.position.set(1.6 + drift * .25, 3.1 + .05 * Math.sin(state.time * .14), 26.8 + drift * .3)
         camera.lookAt(drift * .2, 11, -38)
       } else if (alpine) {
         camera.position.set(4 + drift * 2.4, 11.5 + Math.sin(state.time * .17) * .42, 24 - drift * 1.8)

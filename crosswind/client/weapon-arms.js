@@ -3,7 +3,7 @@
 // screen, and the fingers close until they meet the gun. Poses are worked out once per gun.
 import * as THREE from 'three'
 import { assets } from './weapon-assets.js'
-import { weaponMaterials } from './weapon-surfaces.js'
+import { weaponMaterials, dye } from './weapon-surfaces.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const deg = Math.PI / 180
@@ -138,18 +138,21 @@ export function createPose(arm, { knuckle, forward, palm, thumb, touch = null, c
         if (d < best) best = d, angles = [a, b, b * 0.6], spread = s
       }
     } else if (!curl && touch) {
-      // Close one joint at a time until what lies beyond it touches.
-      const most = [80, 100, 75]
-      for (let k = 0; k < 3; k++) {
-        const start = angles[k]
-        for (let extra = 5; extra <= most[k]; extra += 5) {
-          const trial = [...angles]
-          trial[k] = start + extra
-          if (k < 2) trial[k + 1] = angles[k + 1] + extra * 0.3
-          const points = solve(trial, 0)
-          if (points.slice(k).some(pair => pair.some(p => touch(p, 0.0085)))) break
-          angles = trial
-        }
+      // The curl that lays the finger on the gun without passing through it. Closing until the
+      // first touch left a finger straight whenever the palm already rested on the stock.
+      // A finger a little sunk in the wood is hidden by it; one standing in the air is not.
+      const gap = p => touch(p, 0.004) ? 2 : touch(p, 0.012) ? 0 : touch(p, 0.018) ? 1 : touch(p, 0.028) ? 2 : 4
+      let best = Infinity
+      // The outer fingers may also lean in toward the others, or they pass under the stock and
+      // stand out beyond it.
+      for (let lean = f ? -27 : 0; lean <= (f ? 27 : 0); lean += 9) for (let a = 4; a <= 84; a += 8) for (let b = 6; b <= 102; b += 8) {
+        const trial = [a, b, b * 0.7]
+        const points = solve(trial, lean)
+        // the tip is what shows: it counts twice, and the middle of the last joint with it
+        let cost = gap(points[2][0]) + gap(points[2][1]) * 2
+        for (const [mid, end] of points) cost += gap(mid) + gap(end)
+        cost += 3 * (1 - (a + b) / 186) + Math.abs(lean) * 0.02
+        if (cost <= best) best = cost, angles = trial, spread = lean
       }
     }
     const s = new THREE.Quaternion().setFromAxisAngle(spreadAxis, spread * deg)
@@ -400,8 +403,7 @@ function armband(arm, kind) {
   geometry.setIndex(index)
   geometry.computeVertexNormals()
   // Worn and rain-dark: in the hand it must read as cloth, not as a marker.
-  const material = weaponMaterials()[TEAM[kind]].clone()
-  material.color.multiplyScalar(0.5)
+  const material = dye(weaponMaterials()[TEAM[kind]].clone(), kind === 'company' ? 'company' : 'strikers', 0.5)
   const band = new THREE.Mesh(geometry, material)
   band.name = 'armband'
   band.frustumCulled = false

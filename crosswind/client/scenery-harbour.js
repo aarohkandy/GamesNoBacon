@@ -127,7 +127,7 @@ function warehouse(stone, paint, random, x, z, length, depth, eaves, face, id) {
 }
 
 // A lattice jib crane on a travelling portal.
-function crane(mesh, x, z, height, swing, reach) {
+export function crane(mesh, x, z, height, swing, reach, bare = false) {
   const base = -4.2
   const legs = [[-2.6, -2.6], [2.6, -2.6], [2.6, 2.6], [-2.6, 2.6]]
   const top = base + height * .45
@@ -158,8 +158,10 @@ function crane(mesh, x, z, height, swing, reach) {
     mesh.span(apex, tip, .035, tar, 3)
   }
   const hook = tip.clone().setY(base + height * .3)
-  mesh.span(tip, hook, .025, tar, 3)
-  mesh.box(hook.x, hook.y, hook.z, .34, .5, .34, rust)
+  if (!bare) {
+    mesh.span(tip, hook, .025, tar, 3)
+    mesh.box(hook.x, hook.y, hook.z, .34, .5, .34, rust)
+  }
   // Counterweight.
   const back = foot.clone().addScaledVector(dir, -3.1)
   mesh.box(back.x, back.y - .4, back.z, 2.2, 1.5, 2.6, 0x2b3033, swing)
@@ -183,6 +185,7 @@ function furled(mesh, random, half, y, z, size) {
 // A square-rigged trader alongside: hull, three masts, furled sails and standing rigging.
 function tallShip(scene, random, x, z, size, yaw, name) {
   const ship = new District()
+  const sails = new District()
   const inner = new District()
   hull(inner, [0x1f2a30, 0x35251f, 0x23302a][Math.floor(random() * 3)])
   const offset = ship.positions.length / 3
@@ -204,7 +207,7 @@ function tallShip(scene, random, x, z, size, yaw, name) {
     for (const [at, half] of [[.42, 3.1], [.64, 2.4], [.83, 1.6]]) {
       const y = size * mh * at
       ship.span(v(-half * size, y, mz * size + .15), v(half * size, y, mz * size + .15), size * .065, oak)
-      furled(ship, random, half * size * .92, y - size * .08, mz * size + .2, size)
+      furled(sails, random, half * size * .92, y - size * .08, mz * size + .2, size)
       for (const s of [-1, 1]) ship.span(v(s * half * size, y, mz * size + .15), head, size * .012, tar, 3)
     }
     for (const s of [-1, 1]) for (const k of [-.8, -.3, .2]) {
@@ -216,6 +219,9 @@ function tallShip(scene, random, x, z, size, yaw, name) {
   }
   ship.span(previous, bow, size * .016, tar, 3)
   const mesh = ship.finish(scene, name, false)
+  sails.finish(mesh, name + ' furled sails', false)
+  // For whoever sets her canvas: masts as [along the deck, height], yards as [share of height, half span].
+  Object.assign(mesh.userData, { size, masts: masts.map(([mz, mh]) => [mz * size, mh * size]), yards: [[.42, 3.1 * size], [.64, 2.4 * size], [.83, 1.6 * size]] })
   mesh.position.set(x, -6.4, z)
   mesh.rotation.y = yaw
   return mesh

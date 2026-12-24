@@ -214,6 +214,8 @@ async function journey(page) {
   await choose(page, 'sign');
   await page.locator('.authority-ui[data-mode="writing"]').waitFor({state:'attached'});
   await capture(page, '11-tag', 800);
+  // Space signs only when no button holds the keys
+  await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.down('Space');
   try {
     await page.locator('.authority-ui[data-mode="signed"]').waitFor({state:'attached'});

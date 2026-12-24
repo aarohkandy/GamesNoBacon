@@ -19,27 +19,6 @@ function reflectionsOnly() {
     ` + chunk
 }
 
-// In open daylight a thin line of sky on the shoulders keeps a man from melting into the
-// street behind him.
-function backlight(level) {
-  const done = new WeakSet()
-  return body => body.traverse(object => {
-    for (const material of [object.material].flat()) {
-      if (!material?.isMeshStandardMaterial || done.has(material)) continue
-      done.add(material)
-      const before = material.onBeforeCompile, key = material.customProgramCacheKey()
-      material.onBeforeCompile = (shader, renderer) => {
-        before.call(material, shader, renderer)
-        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-          float edgeAway = 1. - saturate(dot(normal, normalize(vViewPosition)));
-          outgoingLight += vec3(.55, .66, .82) * ${level.toFixed(3)} * edgeAway * edgeAway * edgeAway * smoothstep(6., 18., length(vViewPosition));
-          #include <opaque_fragment>`)
-      }
-      material.customProgramCacheKey = () => key + 'edge' + level
-    }
-  })
-}
-
 // scene is the street, overlay the first-person rig drawn over it.
 export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
   renderer.shadowMap.enabled = true
@@ -59,18 +38,16 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
   const fill = new THREE.DirectionalLight(0xfff5de, 2)
   fill.position.set(-3, 6, 3)
   overlay.add(fill)
-  // Only the Frostline map still has flat sky fill and back light: its light is another hand's.
-  const ambient = new THREE.HemisphereLight(0xe5f4ff, 0xe5c5aa, 1.75)
-  if (alpine) {
-    scene.add(hemi)
-    overlay.add(ambient)
-  } else reflectionsOnly()
-  let rim, daylight, district, edged = null, shadowAt = -1, openSky = 1
+  // Frostline keeps the sky fill for its own light to set (ridge-light.js). No map has a fill on the
+  // hands: every map's light comes from where it comes from on the wall beside them.
+  if (alpine) scene.add(hemi)
+  reflectionsOnly()
+  let district, perMap = null, shadowAt = -1, openSky = 1
 
   return {
     key, hemi, fill,
     // A map's own colours and strengths (configureCapeLighting, configureRidgeLighting).
-    configure(map) { map(scene, overlay, key, hemi, renderer) },
+    configure(map) { perMap = map(scene, overlay, key, hemi, renderer) ?? null },
     // Catch the actual warm window bands and blue snow in the visor and
     // anodized equipment. One small probe at load, never a per-frame pass.
     probe(quality) {
@@ -86,25 +63,24 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
         probe.dispose()
       }
     },
-    // Once the map stands: the hand rig's back light, and what people are lit by.
-    complete(staged) {
-      district = staged
-      if (!alpine) return
-      rim = new THREE.DirectionalLight(0xc4e1ff, .68)
-      rim.position.set(-4, 2.8, -3.6)
-      overlay.add(rim)
-      daylight = { key: fill.intensity, ambient: 1.43 }
-      edged = backlight(.3)
+    // Once the map stands: what people are lit by.
+    complete(staged) { district = staged },
+    // Called once everything a match draws has been built. Blackwater redraws only what moves into
+    // the shadow map; Cape's materials take the sky here, before they are compiled.
+    still(movers) {
+      if (storm) stillShadows(renderer, key, movers)
+      perMap?.patch()
     },
-    // Blackwater redraws only what moves into the shadow map.
-    still(movers) { if (storm) stillShadows(renderer, key, movers) },
-    // A body: the district's lamps and back light, or the daylight edge.
+    // A body: the district's lamps, or the map's sky light.
     person(group) {
       district?.rim?.(group)
-      edged?.(group)
+      perMap?.light(group)
     },
-    // A thing lying in the street takes the district's lamps.
-    street(group) { district?.rim?.(group) },
+    // A thing lying in the street takes the same.
+    street(group) {
+      district?.rim?.(group)
+      perMap?.light(group)
+    },
     shadowSize(size) {
       key.shadow.mapSize.set(size, size)
       if (key.shadow.map) {
@@ -115,26 +91,17 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
     },
     // The mirror and the shadow map never share a frame unless the shadow is long overdue.
     shadows(time, quality, mirrored) {
+      perMap?.frame()
       if (time < shadowAt || (mirrored && time < shadowAt + .05)) return
       renderer.shadowMap.needsUpdate = true
       shadowAt = time + (quality === 'low' ? .095 : quality === 'medium' ? .045 : .018)
     },
-    // The first-person rig, as the camera stands now.
+    // The first-person rig, as the camera stands now. The hands stand in the street itself: the same
+    // sky, lamps and key as the wall beside them, dark in the dark and warm under a lamp.
     update(camera, dt, _flash) {
       const pos = camera.position
       const lit = visible(pos.x, pos.z, pos.x + key.position.x, pos.z + key.position.z, pos.y, pos.y + key.position.y)
-      openSky = damp(openSky, lit ? 1 : alpine ? .22 : 0, 9, dt)
-      if (alpine) {
-        // Move the world-space key into the camera-local first-person rig.
-        fill.position.copy(key.position).transformDirection(camera.matrixWorldInverse)
-        fill.intensity = daylight.key * openSky
-        ambient.intensity = daylight.ambient * (.78 + openSky * .22)
-        rim.intensity = .36 + .55 * openSky
-        overlay.environmentRotation.setFromRotationMatrix(camera.matrixWorldInverse)
-        return
-      }
-      // Elsewhere the hands stand in the street itself: the same probes, lamps and key as the wall
-      // beside them, dark in the dark and warm under a lamp.
+      openSky = damp(openSky, lit ? 1 : 0, 9, dt)
       const hands = overlay.children.find(o => /** @type {any} */ (o).isCamera)
       hands.position.copy(camera.position)
       hands.quaternion.copy(camera.quaternion)
@@ -147,7 +114,8 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
 
 // The flash of a shot: it lights the shooter's own patch of street and no further.
 export function createGunlight(host) {
-  const light = new THREE.PointLight(0xffc486, 0, 6, 1.6)
+  // Orange and short: it must not whiten the sandbags it stands beside.
+  const light = new THREE.PointLight(new THREE.Color(1, .34, .06), 0, 3, 1.6)
   light.name = 'Gunfire light'
   host.add(light)
   let age = 1, peak = 0
@@ -157,7 +125,7 @@ export function createGunlight(host) {
       if (!gate(performance.now() / 1000)) return
       light.position.copy(position)
       age = 0
-      peak = strength
+      peak = strength * .3
     },
     update(dt) {
       age += dt

@@ -55,7 +55,12 @@ const skyVertex = `
 const skyFragment = `
   uniform sampler2D weather;
   uniform float time;
-  uniform vec3 mist;
+  uniform vec3 horizon;
+  uniform vec3 zenith;
+  uniform vec3 cloudShade;
+  uniform vec3 cloudLit;
+  uniform float glow;
+  uniform float wind;
   uniform vec3 sun;
   varying vec3 ray;
   void main() {
@@ -63,30 +68,67 @@ const skyFragment = `
     float height = max(0., d.y);
     float facing = max(0., dot(d, sun));
     // A harbour dawn: the horizon is all mist, pale blue only overhead.
-    vec3 overhead = vec3(.17, .24, .34);
-    vec3 sky = mix(mist, overhead, smoothstep(.04, .62, height));
+    vec3 sky = mix(horizon, zenith, smoothstep(.04, .62, height));
     // The sun behind the mist lights a wide warm patch and barely shows its disc.
-    sky += vec3(.34, .17, .055) * pow(facing, 7.);
-    sky += vec3(.55, .34, .16) * pow(facing, 55.);
-    vec2 uv = d.xz * .2 / (height + .1) + vec2(.00072, -.00019) * time;
+    sky += glow * vec3(.34, .17, .055) * pow(facing, 7.);
+    sky += glow * vec3(.55, .34, .16) * pow(facing, 55.);
+    vec2 uv = d.xz * .2 / (height + .1) + vec2(.00072, -.00019) * time * wind;
     float broad = texture2D(weather, uv * vec2(.6, 1.5)).r;
-    float detail = texture2D(weather, uv * 2.9 - vec2(.00027 * time, 0.)).r;
+    float detail = texture2D(weather, uv * 2.9 - vec2(.00027 * time * wind, 0.)).r;
     float cloud = .7 * broad + .3 * detail;
     float mask = smoothstep(.47, .66, cloud) * smoothstep(.06, .2, height);
-    vec3 cloudTone = mix(vec3(.25, .28, .34), vec3(.78, .58, .44), pow(facing, 3.));
+    vec3 cloudTone = mix(cloudShade, cloudLit, pow(facing, 3.));
     sky = mix(sky, cloudTone, mask * .7);
-    sky += vec3(1., .78, .5) * .5 * smoothstep(.99982, .99995, facing) * (1. - mask * .8);
+    sky += glow * vec3(1., .78, .5) * .5 * smoothstep(.99982, .99995, facing) * (1. - mask * .8);
     gl_FragColor = vec4(sky, 1.);
     #include <colorspace_fragment>
   }
 `
 
+const raw = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace)
+
+// The harbour dawn. A night hands `setSky` its own; the horizon otherwise is the fog itself.
+const dawn = () => ({ zenith: raw(.17, .24, .34), cloudShade: raw(.25, .28, .34), cloudLit: raw(.78, .58, .44), seaHigh: raw(.12, .16, .22), glow: 1, wind: 1, seaLight: 1 })
+
+/** look: { zenith, horizon, cloud: [shade, lit] as sRGB hex; glow (the sun), wind (cloud speed),
+ *  seaLight; lamps: [{ at: Vector3, color: Color }] up to 4 that streak the water }. No look: dawn again. */
+export function setSky(scene, look) {
+  const sky = /** @type {THREE.Mesh | undefined} */ (scene.getObjectByName('High pressure'))
+  if (!sky) return
+  const u = /** @type {THREE.ShaderMaterial} */ (sky.material).uniforms, base = dawn()
+  u.zenith.value.copy(base.zenith); u.cloudShade.value.copy(base.cloudShade); u.cloudLit.value.copy(base.cloudLit); u.seaHigh.value.copy(base.seaHigh)
+  u.glow.value = look?.glow ?? 1
+  u.wind.value = look?.wind ?? 1
+  u.seaLight.value = look?.seaLight ?? 1
+  if (look?.zenith !== undefined) {
+    u.zenith.value.setHex(look.zenith)
+    u.seaHigh.value.setHex(look.zenith)
+  }
+  u.horizon.value = look?.horizon !== undefined ? new THREE.Color(look.horizon) : u.mist.value
+  if (look?.cloud) { u.cloudShade.value.setHex(look.cloud[0]); u.cloudLit.value.setHex(look.cloud[1]) }
+  for (let i = 0; i < 4; i++) {
+    const lamp = look?.lamps?.[i]
+    if (lamp) { u.lampAt.value[i].copy(lamp.at); u.lampTint.value[i].copy(lamp.color) } else u.lampTint.value[i].setScalar(0)
+  }
+}
+
 export function buildWeather(scene, quality, seaLevel) {
+  const mist = scene.fog?.color ?? new THREE.Color(0xc0d9e3), base = dawn()
   const uniforms = {
+    horizon: { value: mist },
+    zenith: { value: base.zenith },
+    cloudShade: { value: base.cloudShade },
+    cloudLit: { value: base.cloudLit },
+    seaHigh: { value: base.seaHigh },
+    glow: { value: 1 },
+    wind: { value: 1 },
+    seaLight: { value: 1 },
+    lampAt: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+    lampTint: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
     weather: { value: weatherMap(quality === 'low' ? 256 : 512) },
     time: { value: 0 },
     sun: { value: capeSun.clone().normalize() },
-    mist: { value: scene.fog?.color ?? new THREE.Color(0xc0d9e3) }
+    mist: { value: mist }
   }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false,

@@ -23,6 +23,12 @@ const STANDS = {
 }
 const named = ids => ids.map(id => STANDS[id.split(':')[0]]).filter(Boolean).join(', and ')
 
+const REOPEN = 'crosswind.campaign.open'
+// Safe to use with site data blocked, where the plain names throw.
+const week = storage()
+const visit = storage('sessionStorage')
+let api
+
 /** Entry point for the menu's "Strike Night" button. */
 export function openCampaign() { api?.open() }
 

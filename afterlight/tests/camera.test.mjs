@@ -11,7 +11,6 @@ const sub = (a, b) => a.map((v, i) => v - b[i]);
 const len = a => Math.hypot(...a);
 
 test('every hand-set camera stands in for a note the script still has', () => {
-  assert.deepEqual(Object.keys(moves), ['rent']);
   for (const [id, byWhen] of Object.entries(moves)) for (const [when, m] of Object.entries(byWhen)) {
     assert.ok(node(id).stage.some(text => text.split(' | ')[0] === when), id + ' ' + when);
     for (const end of [m.from, m.to]) assert.ok([...end.p, ...end.at].every(Number.isFinite) && len(sub(end.at, end.p)) > .3, id);

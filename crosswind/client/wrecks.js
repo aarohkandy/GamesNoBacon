@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { alsoWait } from './materials.js'
+import { streetModel } from './wrecks-models.js'
 import { streetHeight } from './rainstreet-height.js'
 import { vehicles } from '../shared/storm.js'
 import { attachContacts } from './wrecks-weather.js'
@@ -155,7 +156,7 @@ export function buildWrecks(scene, quality = 'medium') {
   const frame=b.build(carriage)
   frame.name='Rigid track frame'
   attachContacts(carriage,[tram])
-  if (live) alsoWait(new GLTFLoader().loadAsync('/dress/street/street.glb').then(gltf => {
+  if (live) alsoWait(streetModel().then(gltf => {
     for (const v of road) if (v.kind === 'van') stand(group, gltf.scene.getObjectByName('lorry'), v)
     for (const part of [body, frame]) {
       for (const mesh of [...part.children]) {

@@ -30,26 +30,49 @@ def bank(folder, pattern='*.wav', **kw):
 
 
 band.INST.update({
-    'marimba': band.struck(bank(V / IDIO / 'Marimba', '*_[BCFG][1-4]_*.wav', vel_re=r'_(soft|med|loud)(?:_|$)'), .3, lp=2600),
-    'harp': band.struck(bank(V / 'Chordophones/Composite Chordophones/Folk Harp'), 2.2, lp=3000),
-    'bassoon': band.held(bank(S / 'Woodwinds/Bassoon/vib'), .05, .28, .2, lp=2400),
-    'clar': band.held(bank(S / 'Woodwinds/Clarinet/susLong'), .09, .4, .28, lp=2800),
+    'marimba': band.struck(bank(V / IDIO / 'Marimba', '*_[BCFG][1-4]_*.wav', vel_re=r'_(soft|med|loud)(?:_|$)'), .3, lp=5000),
+    'harp': band.struck(bank(V / 'Chordophones/Composite Chordophones/Folk Harp'), 2.2, lp=6000),
+    'bassoon': band.held(bank(S / 'Woodwinds/Bassoon/vib'), .05, .28, .2, lp=4200),
+    'clar': band.held(bank(S / 'Woodwinds/Clarinet/susLong'), .09, .4, .28, lp=5000),
     'clar-s': band.struck(bank(S / 'Woodwinds/Clarinet/stac'), .3, lp=3000),
-    'hmute': band.held(bank(S / 'Brass/F Horn/mute'), .16, .7, .3, lp=1500),
+    'hmute': band.held(bank(S / 'Brass/F Horn/mute'), .16, .7, .3, lp=2200),
     'tuba': band.held(bank(S / 'Brass/Tuba/sus'), .25, .8, .35, lp=900),
-    'solo': band.held(e.iowa_cello, .16, .55, .3, vib=16, lp=2800, hp=60),
+    'solo': band.held(e.iowa_cello, .16, .55, .3, vib=16, lp=4500, hp=60),
     'flute': band.held(bank(S / 'Woodwinds/Flute/susNV'), .18, .6, .3, lp=3200),
     'vibes': band.struck(bank(V / IDIO / 'Vibraphone/Soft Mallets'), 2.4, lp=2200),
 })
 
 
+def i_hum(midi, dur, vel, rng):
+    """A woman humming: the closed vowels of two singers, whichever sang nearest the note."""
+    notes = [x for who in ('f5', 'f2') for x in band.sung(who, 'u')]
+    y = e.play(notes, midi, dur, vel, rng=rng, attack=.22, release=.6, loop=True, detune=float(rng.normal(0, 4)))
+    c = band.contour(y.mean(axis=1)[:int(1.2 * e.SR)])
+    c = c[np.isfinite(c) & (np.abs(c - midi) < .8)]
+    if len(c) > 4:
+        off = float(np.median(c)) - midi
+        y = e.resample(y, np.full(int(len(y) * 2 ** (off / 12)) + 8, 2 ** (-off / 12)))
+    return e.filt(e.filt(y, 'highpass', 190), 'lowpass', 2400)
+
+
+band.INST['hum'] = i_hum
+band.SUNG.add('hum')
+
+
 def room(x, k):
     """Take some of 1-4 kHz out (k .6 is about -8 dB): that is where the throw and the voices live."""
     sos = butter(2, [1100, 3800], 'bandpass', fs=e.SR, output='sos')
+    air = butter(1, 5000, 'highpass', fs=e.SR, output='sos')
+    return (x - k * sosfiltfilt(sos, x, axis=0) + .8 * sosfiltfilt(air, x, axis=0)).astype(np.float32)
+
+
+def thin(x, k):
+    """A gentle dip at 150-400 Hz, where a slow piece of low voices turns thick."""
+    sos = butter(1, [150, 400], 'bandpass', fs=e.SR, output='sos')
     return (x - k * sosfiltfilt(sos, x, axis=0)).astype(np.float32)
 
 
-def finish(name, song, lufs, *, rt, dark, seed, cut=(.6, .6, .3)):
+def finish(name, song, lufs, *, rt, dark, seed, cut=(.12, .35, .15), mud=0.):
     """Render the three layers through one room and set each to the loudness the older pieces' layer has."""
     out = e.OUT / ('px-' + name)
     out.mkdir(parents=True, exist_ok=True)
@@ -61,12 +84,19 @@ def finish(name, song, lufs, *, rt, dark, seed, cut=(.6, .6, .3)):
 
     stems = {}
     for layer, k, target in zip(LAYERS, cut, lufs):
-        x = room(song.mix[layer].render(rt=rt, loop=True, dark=dark, seed=seed), k)
+        x = thin(room(song.mix[layer].render(rt=rt, loop=True, dark=dark, seed=seed), k), mud)
         x = x / np.abs(x).max() * .5
         loud = np.sqrt(np.percentile((x[:len(x) // e.SR * e.SR].reshape(-1, e.SR, 2) ** 2).mean(axis=(1, 2)), 90))
         x = band.limit(x, loud * 4.5)        # only the tallest hits
         i, tp = measure(x)
         stems[layer] = x * 10 ** (min(target - i, -3 - tp) / 20)
+    # hits of the three layers can land on top of each other: hold only those, by the same gain in every layer,
+    # so the layers keep their loudness
+    total = sum(stems.values())
+    top = np.abs(total).max(axis=1)
+    g = np.abs(band.limit(total, 10 ** (-2.4 / 20))).max(axis=1) / np.maximum(top, 1e-9)
+    g[top < 1e-4] = 1.
+    stems = {layer: (x * g[:, None]).astype(np.float32) for layer, x in stems.items()}
     i, tp = measure(sum(stems.values()))
     trim = min(0., -1.8 - tp)
     print('%s: all three together %.1f LUFS, peak %.1f, trimmed %.1f dB' % (name, i + trim, tp + trim, -trim))
@@ -104,8 +134,8 @@ W_ANSWER = ['A#3:2 F4:3', 'E4:1 D4:2 r:2', 'D4:2 G4:2 F4:1', 'D4:4 r:1',
 
 def loom(s, bar, tones, bass, vel, jam=False):
     """One bar of the loom: the shuttle (marimba) in three and two, the wooden clack, the beat-up."""
-    notes = [(0, m(bass) + 12), (1, tones[0]), (1.5, tones[1]), (2.5, tones[2]),
-             (3, m(bass) + 19), (3.5, tones[1]), (4.5, tones[0])]
+    notes = [(0, m(bass) + 12), (1, m(tones[0]) + 12), (1.5, m(tones[1]) + 12), (2.5, m(tones[2]) + 12),
+             (3, m(bass) + 19), (3.5, m(tones[1]) + 12), (4.5, m(tones[0]) + 12)]
     if jam:
         notes = notes[:3]
     for k, (beat, note) in enumerate(notes):
@@ -190,6 +220,9 @@ def works():
         if bar % 4 == 3:
             s.n(D, 'trem', m(bass) + 12, bar, 0, 9, .46, .8, .3, rev=.35, legato=1.0)
             s.n(D, 'trem', tones[0], bar, 1, 8, .34, .55, -.3, rev=.35, legato=1.0)
+        if 9 <= bar <= 16 or bar >= 33:
+            for beat, note in ((1, tones[0]), (2, tones[1]), (4.5, tones[0])):
+                s.n(D, 'cpizz', note, bar, beat, .5, .42, .7, .4, rev=.3)
         if bar % 8 in (2, 5):
             s.d(D, 'brake', bar, 3, .45, .3, .55, rev=.5, tune=-7)
         if bar % 8 == 7:
@@ -217,7 +250,7 @@ def works():
                 s.d(F, 'tom' if i < 3 else 'tomlo', bar, 3.5 + i * .25, .45 + .09 * i, .85, -.5 + .2 * i)
         if bar % 8 == 1:
             s.n(F, 'tuba', root, bar, 0, 9, .7, .7, rev=.4)
-    finish('works', s, (-21.5, -25.5, -23.), rt=3.2, dark=3600, seed=61)
+    finish('works', s, (-21.5, -25.5, -23.), rt=3.2, dark=5200, seed=61, mud=.2)
 
 
 # ================================================================ THE WARD, "Names Under the Clock"
@@ -230,7 +263,7 @@ H_CH = {'Cm': ('C2', 'G3 C4 D#4'), 'G/B': ('B1', 'G3 B3 D4'), 'Eb': ('A#1', 'G3 
         'Gs': ('G1', 'F3 C4 D4')}
 GROUND = 'Cm G/B Eb F/A Ab Cm/G Fm G '       # the bass goes down a step at a time and cannot stop
 H_FORM = GROUND + GROUND + 'Ab Ab Db Db Fm Fm Gs G ' + GROUND
-H_NAMES = ['r:1 C4:1 G4:1.5 F4:.5', 'D#4:2 r:2', 'r:1 C4:1 G#4:1.5 G4:.5', 'F4:2.5 r:1.5',
+H_NAMES = ['r:1 C4:1 G4:1.5 F4:.5', 'D4:2 r:2', 'r:1 C4:1 G#4:1.5 G4:.5', 'F4:2.5 r:1.5',
            'r:1 D#4:1 G4:1 C5:1', 'A#4:1.5 G#4:.5 G4:1 r:1', 'r:1 C4:1 G#4:1 F4:1', 'D4:2.5 r:1.5']
 H_OSEI = ['C3:3 G3:1', 'F3:2 D3:2', 'D#3:3 A#2:1', 'C3:3 r:1', 'C3:2 D#3:2', 'G3:3 D#3:1', 'F3:2 G#2:2',
           'G2:3 r:1']
@@ -238,11 +271,11 @@ H_AGAIN = ['r:1 C4:1 G4:1 C5:1', 'B4:2 G4:1 r:1', 'r:1 D#4:1 A#4:1.5 G#4:.5', 'A
            'r:1 G4:1 G#4:1 C5:1', 'D#5:1.5 C5:.5 G4:2', 'r:1 C4:1 G#4:1 G4:.5 F4:.5', 'D4:2 B3:1 r:1']
 
 
-def clock(s, L, bar, vel, beats=(0, 1, 2, 3), gain=.3):
+def clock(s, L, bar, vel, beats=(0, 1, 2, 3), gain=.46):
     for b in beats:
         odd = int(b * (2 if len(beats) > 4 else 1)) % 2
         s.d(L, 'wood', bar, b, vel * (.72 if odd else 1.), gain, -.25 if odd else -.15,
-            rev=.3, tune=-12 if odd else -8, loose=0)
+            rev=.3, tune=-7 if odd else -3, loose=0)
 
 
 def ward():
@@ -259,6 +292,10 @@ def ward():
     names = dict(gain=1.2, pan=.08, rev=.36, legato=1.02)
     osei = dict(gain=1.3, pan=-.25, rev=.34, legato=1.03)
     bars(s, W, 'clar', 1, H_NAMES, .58, **names)
+    for start, texts in ((1, H_NAMES), (25, H_AGAIN)):
+        for i in range(0, 8, 2):
+            beat, note = 1, texts[i].split()[1].split(':')[0]
+            s.n(W, 'vibes', m(note) + 12, start + i, beat, 2, .3, .5, .45, rev=.6)
     # ---- Osei: one cello, and the violas hardly there
     bars(s, W, 'solo', 9, H_OSEI, .66, **osei)
     for bar in (11, 13, 14, 15):
@@ -266,18 +303,22 @@ def ward():
         s.n(W, 'viola', tones[1], bar, 0, 4, .3, .5, .45, rev=.45, legato=1.0)
         s.n(W, 'viola', tones[2], bar, 1, 3, .26, .4, .6, rev=.45, legato=1.0)
     # ---- the fourth floor: the clock is gone. Soft mallets, a nurse humming, one glass that will not settle
-    for bar, beat, notes, v in ((17, 0, 'G#3+C4+G4', .44), (18, 2.5, 'D#4', .3), (19, 0, 'F3+C4+G#4', .42),
+    for bar, beat, notes, v in ((17, 0, 'G#3+C4+G4', .44), (18, 2.5, 'D#4', .3), (19, 0, 'F4+C5+G#4', .42),
                                 (20, 1.5, 'C5', .3), (21, 0, 'G#3+C4+F4', .4), (22, 3, 'G4', .28),
-                                (23, 0, 'F3+C4+D4', .38), (23, 2.5, 'G4', .28)):
+                                (23, 0, 'F4+C5+D4', .38), (23, 2.5, 'G4', .28)):
         for k, note in enumerate(notes.split('+')):
-            s.n(W, 'vibes', note, bar, beat + k * .18, 2, v, .8, -.5 + .5 * k, rev=.55)
-    bars(s, W, 'alto-u', 18, ['r:1 C4:1.5 D#4:1.5', 'C#4:3 r:1'], .4, gain=.6, pan=.35, rev=.75, legato=1.04)
-    bars(s, W, 'alto-u', 21, ['r:1 C4:1.5 F4:1.5', 'D#4:2 C4:1 r:1'], .4, gain=.6, pan=.35, rev=.75,
+            s.n(W, 'vibes', note, bar, beat + k * .18, 2, v * 1.3, 1.2, -.5 + .5 * k, rev=.55)
+    bars(s, W, 'hum', 18, ['r:1 C4:1.5 D#4:1.5', 'C#4:3 r:1'], .55, gain=1.0, pan=.35, rev=.75, legato=1.04)
+    bars(s, W, 'hum', 21, ['r:1 C4:1.5 F4:1.5', 'D#4:2 C4:1 r:1'], .55, gain=1.0, pan=.35, rev=.75,
          legato=1.04)
-    s.n(W, 'glass', 'G4', 19, 1, 5, .4, .34, -.6, rev=.7)
+    s.n(W, 'glass', 'G4', 19, 1, 5, .44, .5, -.6, rev=.7)
     s.n(W, 'glass', 'G#4', 20, 0, 4, .34, .3, -.6, rev=.7)
     s.line(W, 'clar', 20, 'r:2 C4:2', .34, **names)
     s.line(W, 'clar', 24, 'r:1 D4:1 G4:2', .46, **names)
+    # ---- very far up, small ones
+    for bar, beat, note in ((2, 2, 'G5'), (6, 3, 'D#5'), (12, 2.5, 'C6'), (18, 3, 'D6'), (20, 3.5, 'C6'),
+                            (22, 1.5, 'G5'), (27, 3, 'A#5'), (31, 2, 'G5')):
+        s.n(W, 'vibes', note, bar, beat, 2, .26, .55, .6 if bar % 4 else -.6, rev=.75)
     # ---- the names again, higher, with him under them
     bars(s, W, 'clar', 25, H_AGAIN, .66, **names)
     bars(s, W, 'solo', 25, ['D#3:4', 'D3:3 r:1', 'A#2:4', 'C3:3 r:1', 'D#3:2 C3:2', 'C3:2 D#3:2',
@@ -286,36 +327,61 @@ def ward():
         tones = H_CH[H_FORM.split()[bar - 1]][1].split()
         s.n(W, 'viola', tones[1], bar, 0, 4, .32, .55, .45, rev=.45, legato=1.0)
     s.n(W, 'cpizz', 'G2', 32, 0, 2, .46, .9, rev=.45)
-    # ---- danger: the clock runs twice as fast, a heart under it, the strings unsteady
+    # ---- danger, in four eights: the clock doubles; then only beats and a fever in the low strings; then the
+    # clock is gone and the heart races; then it is back with the bass walking the ground
     eighths = tuple(i * .5 for i in range(8))
     for bar, bass, tones in chords(H_CH, H_FORM):
-        clock(s, D, bar, .5, eighths, .34)
-        for b in (0, 2):
-            s.d(D, 'heart', bar, b, .74 if b == 0 else .6, 1.1)
-            s.d(D, 'heart', bar, b + .42, .46, .9, tune=2)
-        if bar % 4 in (3, 0):
-            top = m(bass) + 24 + (1 if bar % 4 == 0 else 0)
-            s.n(D, 'trem', top, bar, 0, 4, .4, .6, -.35, rev=.4, legato=1.04)
-        if bar % 2 == 1:
-            s.n(D, 'bass', bass, bar, 0, 3.4, .5, .9, .15, rev=.25)
+        part = (bar - 1) // 8
+        if part in (0, 3):
+            clock(s, D, bar, .5, eighths, .36)
+        elif part == 1:
+            clock(s, D, bar, .56, (0, 1, 2, 3), .4)
+        for b in ((0, 1, 2, 3) if part == 2 else (0, 2)):
+            s.d(D, 'heart', bar, b, .74 if b == 0 else .56, 1.1)
+            s.d(D, 'heart', bar, b + (.3 if part == 2 else .42), .42, .9, tune=2)
+        root = m(bass) + 12
+        if part == 1 and bar % 2 == 1:
+            s.n(D, 'trem', root, bar, 0, 7, .5, .75, -.35, rev=.4, legato=1.0)
+            s.n(D, 'trem', root + (1 if bar % 4 == 3 else 7), bar, 1.5, 5.5, .38, .55, .35, rev=.4, legato=1.0)
+        if part == 2:
+            s.n(D, 'trem', root + 12 + (bar % 2), bar, 0, 4, .32 + .05 * (bar - 17), .6, .3, rev=.4, legato=1.02)
+        if part == 3:
+            for beat, off in ((0, 0), (1.5, 12), (2.5, 7), (3, 0)):
+                s.n(D, 'bpizz', m(bass) + off, bar, beat, 1, .6 if beat == 0 else .44, 1.0, .1, rev=.25)
+        if part in (0, 3) and bar % 4 == 0:
+            s.n(D, 'viola', tones[2], bar, 1, 3, .42, .6, -.4, rev=.45, legato=1.0)
         if bar % 8 == 0:
             s.d(D, 'gongs', bar, 2, .45, .45, -.4, rev=.5, tune=-4)
     # ---- fight: they are frightened too. Skin drums and the same falling bass, bowed short
     for bar, bass, tones in chords(H_CH, H_FORM):
+        part = (bar - 1) // 8
         s.d(F, 'boom', bar, 0, .85, .95)
-        s.d(F, 'frame', bar, 1.5, .7, .9, -.3)
+        if part != 2:
+            s.d(F, 'frame', bar, 1.5, .7, .9, -.3)
         s.d(F, 'frame', bar, 3, .82, 1.0, -.3)
-        s.pattern(F, 'framem', bar, '..o...o.x.....o.', .62, gain=.85, pan=.35)
+        s.pattern(F, 'framem', bar, ('..o...o.x.....o.', 'x..o..x...o..o..', 'x.oox.o.x.oox.xo',
+                                     '..o.x.o...o.x.oo')[part], .62, gain=.85, pan=.35)
         root = m(bass) + 12 if m(bass) < m('E2') else m(bass)
-        for i, off in enumerate((0, 12, 7, 12, 0, 12, 7, 8)):
-            s.n(F, 'cello-s', root + off, bar, i * .5, .42, .78 if i % 4 == 0 else .48, .85, .2, rev=.2)
-        if bar % 2 == 1:
+        figure = (((0, 0), (.5, 12), (1, 7), (1.5, 12), (2, 0), (2.5, 12), (3, 7), (3.5, 8)),
+                  ((0, 0), (1.5, 0), (2, 7), (3, 8), (3.5, 7)),
+                  (),
+                  ((0, 0), (.5, 0), (1, 12), (1.5, 0), (2, 7), (2.25, 7), (2.5, 12), (3, 8), (3.5, 7)))[part]
+        for beat, off in figure:
+            s.n(F, 'cello-s', root + off, bar, beat, .42, .78 if beat % 2 == 0 else .48, .85, .2, rev=.2)
+        if part == 1:
+            s.n(F, 'bone', tones[1], bar, 0, 1, .66, .45, -.3, rev=.4)
+            s.n(F, 'bone', tones[0], bar, 2.5, 1, .6, .42, .3, rev=.4)
+        if part == 2:       # only skins, and a low brass holding the fall
+            s.n(F, 'tuba', root, bar, 0, 3.5, .66, .85, -.1, rev=.45, legato=1.0)
+            for beat in (1, 2.5):
+                s.d(F, 'tomlo', bar, beat, .6, .8, .3)
+        if part == 3 and bar % 2 == 1:
             for note, pan in ((tones[0], -.4), (tones[1], .4)):
                 s.n(F, 'bone', note, bar, 0, 2.5, .6, .4, pan, rev=.45)
         if bar % 4 == 0:
             for i in range(8):
                 s.d(F, 'tom' if i < 4 else 'tomlo', bar, 2 + i * .25, .38 + .07 * i, .85, -.5 + .14 * i)
-    finish('ward', s, (-22., -25.5, -23.5), rt=2.4, dark=3400, seed=67)
+    finish('ward', s, (-22., -25.5, -23.5), rt=2.4, dark=5200, seed=67, mud=.3)
 
 
 # ================================================================ THE SLEEPERS, "Leave Each One a Little"
@@ -348,11 +414,11 @@ def sleep():
     tune = dict(gain=1.15, pan=.1, rev=.45, legato=1.0)
     hum = dict(gain=1.0, pan=-.08, rev=.55, legato=1.04)
     # the harp has the tune, and stops before the end of it; the last two notes come late
-    bars(s, W, 'harp', 1, L_HEAD + L_STOP, .6, **tune)
+    bars(s, W, 'harp', 1, L_HEAD + L_STOP, .52, **tune)
     for bar, how in ((1, 'b'), (3, 't'), (4, 'b'), (5, 't'), (6, 't'), (10, 'b')):
         rock(s, bar, .42, bass_only=how == 'b')
     # a woman hums it
-    bars(s, W, 'alto-u', 11, L_HEAD + L_SECOND, .46, **hum)
+    bars(s, W, 'hum', 11, L_HEAD + L_SECOND, .55, **hum)
     for bar in range(11, 19):
         rock(s, bar, .4, full=bar in (13, 16), bass_only=bar in (14, 18))
     s.n(W, 'glass', 'B4', 16, 0, 5, .34, .34, .55, rev=.8)
@@ -367,8 +433,8 @@ def sleep():
         rock(s, bar, .4, full=bar in (25, 27), bass_only=bar in (23, 28))
     s.line(W, 'harp', 29, 'r:1 C4:1 A4:1', .36, **tune)
     # she starts it once more and falls asleep over it; the harp puts down the notes she left
-    s.line(W, 'alto-u', 30, 'F4:2 C5:1', .42, **hum)
-    s.line(W, 'alto-u', 31, 'A#4:1.5 r:1.5', .34, **hum)
+    s.line(W, 'hum', 30, 'F4:2 C5:1', .42, **hum)
+    s.line(W, 'hum', 31, 'A#4:1.5 r:1.5', .34, **hum)
     rock(s, 30, .36, bass_only=True)
     s.line(W, 'harp', 32, 'r:2 A4:1', .42, **tune)
     s.line(W, 'harp', 34, 'F4:3', .4, **tune)
@@ -376,34 +442,43 @@ def sleep():
     s.n(W, 'glass', 'F5', 34, .2, 4, .24, .22, .5, rev=.85)
     # ---- danger: someone on the deck is not asleep. Held low, so it does not wake the rest
     for bar, bass, tones in chords(L_CH, L_FORM):
+        part = (bar - 1) // 12
         s.d(D, 'heart', bar, 0, .6, 1.0)
         s.d(D, 'heart', bar, .5, .38, .8, tune=2)
-        if bar % 2 == 0:
+        if part and bar % 2 == 0:
             s.d(D, 'heart', bar, 1.5, .46, .9)
             s.d(D, 'heart', bar, 2, .3, .7, tune=2)
-        s.n(D, 'bpizz', m(bass) + (1 if bar % 4 == 0 else 0), bar, 0, 2, .46, .9, -.2, rev=.3)
-        if bar % 4 == 3:
-            s.n(D, 'trem', 'E3', bar, 0, 3, .36, .55, -.4, rev=.45, legato=1.04)
-            s.n(D, 'trem', 'F3', bar, 1, 5, .3, .45, .4, rev=.45, legato=1.0)
+        if part != 1:
+            s.n(D, 'bpizz', m(bass) + (1 if bar % 4 == 0 else 0), bar, 0, 2, .46, .9, -.2, rev=.3)
+        elif bar % 2:           # the middle: one bowed string leaning on its neighbour
+            s.n(D, 'cello', m(bass) + 12, bar, 0, 4, .4, .6, -.3, rev=.45, legato=1.0)
+            s.n(D, 'cello', m(bass) + 13, bar, 2, 3, .28, .45, .3, rev=.45, legato=1.0)
+        if bar % 4 == 3 and part != 1:
+            s.n(D, 'trem', 'E3' if part == 0 else 'A3', bar, 0, 3, .36, .55, -.4, rev=.45, legato=1.04)
+            s.n(D, 'trem', 'F3' if part == 0 else 'A#3', bar, 1, 5, .3, .45, .4, rev=.45, legato=1.0)
         if bar % 8 == 6:
             s.n(D, 'vibes', 'B3', bar, 2, 3, .42, .7, .5, rev=.6)
             s.n(D, 'vibes', 'C4', bar, 2.2, 3, .36, .6, -.5, rev=.6)
     # ---- fight: two of them, not an army. Fingers and one skin, a short bow
     for bar, bass, tones in chords(L_CH, L_FORM):
+        part = (bar - 1) // 12
         s.d(F, 'frame', bar, 0, .72, .9, -.2)
-        s.pattern(F, 'finger', bar, '..o.o.x.o.o.', .6, gain=.8, pan=.35)
-        s.d(F, 'framem', bar, 2, .56, .9, .2)
+        s.pattern(F, 'finger', bar, ('..o.o.x.o.o.', 'x..o..x..oo.', '..x.oox.o.xo')[part], .6, gain=.8, pan=.35)
+        if part != 1:
+            s.d(F, 'framem', bar, 2, .56, .9, .2)
         if bar % 2 == 0:
             s.d(F, 'tomlo', bar, 1, .6, .8, .3)
         root = m(bass) + 12 if m(bass) < m('E2') else m(bass)
-        for i, off in enumerate((0, 0, 7, 0, 12, 7)):
-            s.n(F, 'cello-s', root + off, bar, i * .5, .4, .66 if i == 0 else .42, .8, .15, rev=.25)
+        figure = (((0, 0), (.5, 0), (1, 7), (1.5, 0), (2, 12), (2.5, 7)), ((0, 0), (1.5, 7), (2, 0)),
+                  ((0, 0), (.5, 12), (1, 7), (2, 0), (2.25, 0), (2.5, 8)))[part]
+        for beat, off in figure:
+            s.n(F, 'cello-s', root + off, bar, beat, .4, .66 if beat == 0 else .42, .8, .15, rev=.25)
         if bar % 4 == 1:
             s.n(F, 'viola', tones[1], bar, 0, 6, .5, .6, -.35, rev=.4, legato=1.0)
         if bar % 8 == 0:
             for i in range(6):
                 s.d(F, 'tom' if i % 2 else 'tomlo', bar, 1.5 + i * .25, .36 + .07 * i, .8, -.5 + .2 * i)
-    finish('sleep', s, (-23.5, -27., -25.), rt=4.6, dark=4200, seed=73)
+    finish('sleep', s, (-22.5, -25.5, -23.), rt=4.6, dark=6500, seed=73, mud=.15)
 
 
 if __name__ == '__main__':

@@ -5,7 +5,8 @@ import { lampField, indoors, rooms } from '../client/ridge-light.js'
 import { bootSheet, lanes, rutSheet, tracks } from '../client/ridge-snow.js'
 
 const inside = (b, x, z, margin) => Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin
-const solid = boxes.filter(b => b.y === 0 && b.kind !== 'curb')
+// The stoves have boxes of their own, so that nobody walks through them.
+const solid = boxes.filter(b => b.y === 0 && b.kind !== 'curb' && b.kind !== 'stove')
 
 test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
   assert.equal(rooms.length, boxes.filter(b => b.kind === 'canopy').length)
