@@ -138,7 +138,7 @@ export function createActs({camera, canvas, lens, motion}) {
       root.visible = away < 1;
       inView(held.at[0], held.at[1] + .08 - (1 - come) * 1.1 - away * 1.5, NEAR, root.position);
       root.quaternion.copy(camera.quaternion);
-      if (held.tilt) root.quaternion.multiply(tilt.setFromEuler(lean.set(...held.tilt)));
+      if (held.tilt) root.quaternion.multiply(tilt.setFromEuler(lean.set(held.tilt[0], held.tilt[1], held.tilt[2])));
       root.scale.setScalar(size);
       // let go: it falls out of the hand
       if (let_ && !held.loose) root.position.addScaledVector(up, -since * since * .7);
@@ -170,6 +170,7 @@ export function createActs({camera, canvas, lens, motion}) {
   }
 
   function thing(set, target, out) {
+    if (target?.isVector3) return out.copy(target); // a piece of the night points at its own thing
     if (target === 'engine') return out.copy(set.anchor('sil_helm').p).add(tmp.set(.5, .9, -.3));
     if (target === 'lantern' && set.data.lantern) return set.data.lantern.getWorldPosition(out).add(tmp.set(0, .17, 0));
     if (target === 'lantern' && set.props) return set.props.mark('lamp', out);
@@ -184,7 +185,7 @@ export function createActs({camera, canvas, lens, motion}) {
     const {target, world, paper, kind} = act;
     const view = act.view ?? VIEWS[target];
     // your own hand on your own thing: nobody stands between
-    if (!act.held && !act.offer && view && world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
+    if (!act.held && !act.offer && !act.keep && view && world !== 'together') for (const a of Object.values(set.actors)) a.root.visible = false;
     act.age += dt;
     act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
     const k = act.shown, come = motion() ? smooth(act.age / (act.held ? .45 : .9)) : 1;

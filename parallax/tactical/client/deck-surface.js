@@ -123,23 +123,63 @@ const materialMask = /* glsl */`
     diffuseColor.rgb *= 1.+nearFade*(.46*bevel-.67*seam+.64*rim-.71*core);
     puddle *= 1.-nearFade*.72*max(seam,rim);
   }
+  float sheen=0.;
+  vec2 settBump=vec2(0.);
   roughnessFactor = mix(.82,.32,soaked) + .12*(fine.b-.5) -.115*puddle + paint*.12;
   vec2 ripple = (fine.rg-.5)*.39 + (worn.rg-.5)*.6;
   float wave = .011*sin(deckTime*2.9+deckUV.x*980.+deckUV.y*1670.)*puddle;
   vec2 bumps = ripple*mix(.44,.08,soaked) + wave + seamTilt + (aggregate.rg-.5)*mix(.16,.045,puddle);
 `
-// Blackout: wet granite setts everywhere, the painted markings worn onto them.
+// Blackout: granite setts with real height. The scan's height (red of its roughness map) shifts the stones
+// against the eye, holds dirt in the joints and lets rainwater stand only in the low places.
+// The Needle Lane view (deckSoft 0) keeps the surface the look team traced it with.
 const setts = /* glsl */`
-  vec2 settUV = floorXZ/1.9;
-  vec3 sett = texture2D(settColor,settUV).rgb;
   float paintMask = smoothstep(.16,.36,max(diffuseColor.r,diffuseColor.g)) * smoothstep(.2,.75,worn.a+.3*fine.a);
   float wide = texture2D(deckMicro,deckUV*3.1+.4).a;
-  puddle = smoothstep(.585,.71,rainfall);
-  diffuseColor.rgb = sett*mix(.13,.34,wide)*mix(1.,.5,soaked)*(1.-.7*puddle)*patina.r;
-  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.17,.15,.10)*(.4+2.2*sett.g),paintMask*.45*(1.-puddle));
-  roughnessFactor = mix(texture2D(settRough,settUV).g*.72,.06,clamp(soaked*.45+puddle,0.,1.));
-  vec2 settBump = texture2D(settNormal,settUV).rg*2.-1.;
-  bumps = vec2(settBump.x,-settBump.y)*mix(.75,.04,puddle) + wave + (aggregate.rg-.5)*.05*(1.-puddle);
+  if(deckSoft<.5){
+    vec2 settUV = floorXZ/1.9;
+    vec3 sett = texture2D(settColor,settUV).rgb;
+    puddle = smoothstep(.585,.71,rainfall);
+    diffuseColor.rgb = sett*mix(.13,.34,wide)*mix(1.,.5,soaked)*(1.-.7*puddle)*patina.r;
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.17,.15,.10)*(.4+2.2*sett.g),paintMask*.45*(1.-puddle));
+    roughnessFactor = mix(texture2D(settRough,settUV).g*.72,.06,clamp(soaked*.45+puddle,0.,1.));
+    settBump = texture2D(settNormal,settUV).rg*2.-1.;
+    bumps = vec2(settBump.x,-settBump.y)*mix(.75,.04,puddle) + wave + (aggregate.rg-.5)*.05*(1.-puddle);
+    sheen = .06+soaked*.49+puddle*.43;
+  } else {
+    vec3 toEye = cameraPosition - vec3(floorXZ.x,0.,floorXZ.y);
+    vec2 lean = toEye.xz/max(toEye.y,.45);
+    float high = texture2D(settRough,floorXZ/1.9).r;
+    // Parallax: the joints lie 5 cm under the crowns.
+    vec2 at = floorXZ - lean*(1.-high)*.048;
+    vec2 settUV = at/1.9;
+    vec3 sett = texture2D(settColor,settUV).rgb;
+    vec3 heightRough = texture2D(settRough,settUV).rgb;
+    high = heightRough.r;
+    // Where water gathers: the low ground of the street, in the ruts and against the kerbs.
+    float level = smoothstep(.5,.78,rainfall+.12*(wide-.5))*.78;
+    puddle = smoothstep(-.015,.05,level-high);
+    float joint = 1.-smoothstep(.18,.46,high);
+    float filled = joint*soaked;
+    float edge = smoothstep(-.2,-.01,level-high)*(1.-puddle);      // the dark damp rim round a puddle
+    vec3 stone = sett*sett*.9 + sett*.12;                          // the stones differ: keep their own colour
+    stone *= mix(.5,1.1,wide)*mix(.82,1.12,worn.a);
+    vec3 mud = vec3(.030,.022,.014)*(.6+1.4*aggregate.a);
+    stone = mix(stone,mud,joint*.85);
+    // Grit and leaf litter caught in the joints and against the high stones.
+    float litter = smoothstep(.66,.8,aggregate.a*.6+fine.a*.45)*(1.-smoothstep(.45,.8,high))*(1.-puddle);
+    stone = mix(stone,vec3(.075,.043,.016)*(.5+fine.a),litter*.75);
+    stone = mix(stone,vec3(.17,.15,.10)*(.4+2.2*sett.g),paintMask*.4*smoothstep(.45,.75,high));
+    stone *= mix(1.,.6,max(soaked*.7,edge));
+    diffuseColor.rgb = stone*(1.-.6*puddle)*patina.r;
+    roughnessFactor = clamp(heightRough.g*mix(1.05,.7,soaked)-.1*edge,.34,1.);
+    roughnessFactor = mix(roughnessFactor,.2,filled);
+    roughnessFactor = mix(roughnessFactor,.1,puddle);
+    settBump = texture2D(settNormal,settUV).rg*2.-1.;
+    bumps = settBump*(1.25*(1.-puddle)) + (ripple*.02+wave)*puddle + (aggregate.rg-.5)*.12*(1.-puddle);
+    // Crowns polished by feet and wet catch a little of the street; standing water catches all of it.
+    sheen = .015 + .16*soaked*smoothstep(.55,.95,high) + .3*filled + .2*edge + .9*puddle;
+  }
 `
 const wetLight = /* glsl */`
   if(deckBlend>0. && deckClip.w>.05){
@@ -159,7 +199,7 @@ const wetLight = /* glsl */`
       for(int i=0;i<5;i++) reflection+=textureLod(deckMirror,clamp(st+smear+vec2(0.,float(i-2)*(.011+.02*(1.-puddle))),vec2(.002),vec2(.998)),soft).rgb;
       reflection*=.2;
     }
-    float wet=(.06+soaked*.49+puddle*.43)*(1.-paint*.42);
+    float wet=(deckCarrier>.5 ? .06+soaked*.49+puddle*.43 : sheen)*(1.-paint*.42);
     float factor=wet*border*fresnel*patina.r;
     factor=max(factor,puddle*(1.-deckCarrier)*border*(.14+.62*grazing*grazing)*patina.r); // standing water mirrors
     factor*=1.-.3*deckSoft;

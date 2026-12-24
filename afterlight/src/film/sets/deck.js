@@ -7,7 +7,7 @@ import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { sack, mug, mist } from './quay.js';
 import { aboard } from './aboard.js';
 import { orchardAfloat, TREE_BLOCKS } from './parts/orchard.js';
-import { debtShip } from './parts/debtship.js';
+import { dockNine } from './debtship.js';
 
 const { box, cyl, tube, rod, rng } = L;
 const PI = Math.PI;
@@ -76,7 +76,9 @@ export default async function deck(kit) {
   group.add(weather(kit, r));
   L.blockers(kit, group, [[3.7, 2.4, 9.6, 0, 1.2, 7.3], [2.7, 1.9, 2.5, 0, 3.4, 4.2]]);
   shoreBatch.build(shore);
+  const quayside = new Set(shore.children);
   const things = await aboard(kit, group, shore, { water: WATER, batched: (name, fn) => group.children.filter(o => o.name === name).forEach(fn) });
+  const ashore = shore.children.filter(o => !quayside.has(o)); // what the story writes on the quay
   createCity(kit, shore, {
     waterY: WATER, seed: 9, fog, time, smoke: [3, -.27], ferries: [[3, -.3], [2, .1]],
     arcs: [[-58, -20, 120, PI / 2, 3], [-8, -82, 110, 0, 3], [44, -24, 80, -PI / 2, 2], [-6, 70, 110, PI, 2],
@@ -103,16 +105,8 @@ export default async function deck(kit) {
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-2.1, 2.1, -2.6, 2.4, .006], count: 130 });
   group.add(water, rain, splashes, haze, L.createSky(kit));
 
-  // at Dock Nine the same deck lies under the debt ship: one sodium hatch, and every other lamp low
-  const debt = debtShip(kit, group, WATER, rng(29));
-  const dimmed = [[moon, .12], [fill, 0], [key, 1.5], [orchard.lamps[0], .8], [orchard.lamps[1], .8]].map(([light, low]) => [light, light.intensity, low]);
-  const atDock = yes => {
-    debt.show(yes);
-    shore.visible = !yes;
-    for (const [light, was, low] of dimmed) light.intensity = yes ? low : was;
-  };
-
-  return {
+  let underWay = false;
+  const set = {
     group, fog, time, practicals,
     background: new T.Color(0x111c28),
     exposure: 1.15,
@@ -122,14 +116,20 @@ export default async function deck(kit) {
     mirrors: [deckMirror, seaMirror],
     water(m) { shore.position.y = -m; },
     clock: things.clock,
+    screen: orchard.screen,
     write(list, node) {
       things.write(list, node);
       const gain = /** @type {any} */ (this).bake?.gain; // the baked deck lamps sink with the rest at Dock Nine
       if (gain) gain.lamp = /^(Debt ship|Dock Nine)/.test(node?.place ?? '') ? .18 : 1.4;
-      atDock(/^(Debt ship|Dock Nine)/.test(node?.place ?? ''));
-      orchard.fruit.visible = !debt.ship.visible && !list.some(line => /^EIGHT TREES/.test(line));
+      underWay = !/Quay|moorings|pier|Dock|Debt/i.test(node?.place ?? '');
+      orchard.fruit.visible = !list.some(line => /^EIGHT TREES/.test(line));
     },
-    tick(t) { things.update(group.parent); orchard.tick(t); debt.tick(t); },
+    tick(t) {
+      things.update(group.parent);
+      orchard.tick(t);
+      // under way, the sunk roofs slide past; no jump, no more than 0.6 m/s
+      if (underWay) shore.position.z = 13 * Math.sin(t * .045);
+    },
     hide: [water, rain, splashes, haze, ...group.children.filter(o => o.name === 'deck')],
     anchors: {
       mara: { p: [-.62, 0, -.35], yaw: PI / 2 },
@@ -146,6 +146,7 @@ export default async function deck(kit) {
       blocks: [{ x: .95, z: -1.85, r: .45 }, { x: 1.22, z: -1.05, r: .2 }, { x: -1.9, z: .6, r: .35 }, { x: -1.9, z: 1.2, r: .35 }, { x: -1.9, z: 1.8, r: .35 }, { x: -1.8, z: 2.4, r: .4 }, { x: 1.75, z: 2.4, r: .4 }, { x: 2.0, z: 1.75, r: .35 }, ...TREE_BLOCKS],
     },
   };
+  return dockNine(kit, set, shore, ashore); // scenes at Dock Nine play in debtship.js
 }
 
 // One decal over the whole 3.7 x 2.35 m wall. Canvas x runs from the port end to the starboard end.

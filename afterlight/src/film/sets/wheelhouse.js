@@ -10,6 +10,7 @@ import { FONT, text, at, paper, enamel, marks, createWriting } from './signs.js'
 
 const { box, cyl, tube, rod, V } = L;
 const PI = Math.PI;
+const WHEEL = 0x6a5446, PERIOD = 9, PASS = 1.5, BEAM = 90;
 const HW = 1.6, HD = 1.7, HEIGHT = 2.36, SILL = .98, HEAD = 1.98;
 
 export default async function wheelhouse(kit) {
@@ -79,14 +80,14 @@ export default async function wheelhouse(kit) {
   batch.add('walnut', box(.34, .9, .3), { p: [0, .45, -1.14] });
   batch.add('brass', box(.36, .03, .32), { p: [0, .9, -1.14] });
   batch.add('brass', cyl(.03, .03, .24, 10), { p: [0, wheel.y, -1.02], r: [PI / 2, 0, 0] });
-  batch.add('walnut', new T.TorusGeometry(.36, .032, 10, 48), { p: wheel.toArray(), tint: 0xe8d0b8 });
+  batch.add('walnut', new T.TorusGeometry(.36, .032, 10, 48), { p: wheel.toArray(), tint: WHEEL });
   batch.add('brass', new T.TorusGeometry(.27, .009, 6, 40), { p: wheel.toArray() });
   batch.add('brass', cyl(.075, .075, .07, 18), { p: wheel.toArray(), r: [PI / 2, 0, 0] });
   const handle = new T.LatheGeometry([[0, 0], [.02, 0], [.014, .025], [.027, .075], [.018, .12], [0, .13]].map(([x, y]) => new T.Vector2(x, y)), 10);
   for (let i = 0; i < 8; i++) {
     const a = i * PI / 4, c = Math.cos(a), s = Math.sin(a);
-    rod(batch, 'walnut', [wheel.x, wheel.y, wheel.z], [wheel.x + c * .36, wheel.y + s * .36, wheel.z], .018, { seg: 8, tint: 0xe8d0b8 });
-    batch.add('walnut', handle, { p: [wheel.x + c * .385, wheel.y + s * .385, wheel.z], r: [0, 0, a - PI / 2], tint: 0xe8d0b8 });
+    rod(batch, 'walnut', [wheel.x, wheel.y, wheel.z], [wheel.x + c * .36, wheel.y + s * .36, wheel.z], .018, { seg: 8, tint: WHEEL });
+    batch.add('walnut', handle, { p: [wheel.x + c * .385, wheel.y + s * .385, wheel.z], r: [0, 0, a - PI / 2], tint: WHEEL });
   }
   // Console shelf under the front windows, compass in its binnacle, gauges.
   batch.add('walnut', box(HW * 2, .06, .42), { p: [0, .9, -HD + .2] });
@@ -139,7 +140,8 @@ export default async function wheelhouse(kit) {
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
   const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: .001, distance: 6, size: .9 }); // dark: this is the room of an instrument
   // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
-  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 1.5, distance: 4, size: .45 });
+  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 4, distance: 4, size: .45 });
+  chartLamp.light.color.set(0xffa04a);
   batch.add('brass', cyl(.035, .15, .09, 18, true), { p: [-1.22, 1.6, .5] });
   rod(batch, 'brass', [-HW + .05, 1.78, .5], [-1.22, 1.66, .5], .011);
   // The telegraph dial and the shortwave dial are lit from inside.
@@ -153,63 +155,40 @@ export default async function wheelhouse(kit) {
   // The shortwave dial is the light in here: green from below on whoever leans into it, amber from the chart behind.
   kit.basic('dialGreen', { color: new T.Color(0x6dffb0).multiplyScalar(1.6) });
   batch.add('dialGreen', new T.PlaneGeometry(.2, .065), { p: [HW - .347, 1.07, .1], r: [0, -PI / 2, 0] });
-  const dial = new T.PointLight(0x6dffb0, 2.2, 2.4, 2);
-  dial.position.set(HW - .52, 1.12, .1);
+  // (2 cm off the baked spot, so its green reaches the walls live)
+  const dial = new T.PointLight(0x6dffb0, 5, 3, 2);
+  dial.position.set(HW - .54, 1.12, .12);
   group.add(dial);
   batch.build(group);
 
-  // Rain on the glass: standing beads and runs that catch the lamps.
+  // Rain sheeting the glass: long thin streaks, lit white while the searchlight passes.
+  const beamLit = { value: 0 };
   const glass = kit.own(new T.ShaderMaterial({
     name: 'wet glass', transparent: true, depthWrite: false, side: T.DoubleSide,
-    uniforms: { wetTime: time },
-    vertexShader: `varying vec2 vUv; varying vec3 wPos; void main(){ vUv = uv; wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
-    fragmentShader: `uniform float wetTime; varying vec2 vUv; varying vec3 wPos;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+    uniforms: { wetTime: time, beamLit },
+    vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
+    fragmentShader: `uniform float wetTime, beamLit; varying vec3 wPos;
+      float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
       void main(){
         vec2 m = vec2(wPos.x + wPos.z, wPos.y);
-        float glint = 0., shade = 0.;
-        for (int k = 0; k < 2; k++) { // fine standing beads: dim, rows offset so no lattice shows
-          vec2 q = m * (k == 0 ? 55. : 120.) + float(k) * 17.3;
-          q.x += h(vec2(floor(q.y), 3.));
-          vec2 c = floor(q);
-          vec2 d = fract(q) - .5 - (vec2(h(c), h(c + 7.)) - .5) * .6;
-          float r = .08 + .2 * h(c + 3.) * h(c + 5.);
-          float body = step(.78, h(c + 11.)) * smoothstep(r, r * .5, length(d * vec2(1.2, 1.)));
-          shade += body * .6;
-          glint += body * smoothstep(0., -.6 * r, d.y) * .12;
+        float shade = 0., glint = 0.;
+        for (int k = 0; k < 3; k++) {
+          float n = k == 0 ? 19. : k == 1 ? 37. : 71.;
+          float u = m.x * n + float(k) * .37, c = floor(u);
+          float x = fract(u) - .5 + .12 * sin(m.y * (9. + 5. * h(c + 1.)) + c);
+          float y = fract(m.y * (.55 + .8 * h(c + 3.)) + wetTime * (.35 + 1.1 * h(c + float(k))) + h(c + 5.) * 9.);
+          float on = step(.42, h(c + 9. + float(k) * 3.));
+          float line = smoothstep(.17, .03, abs(x)) * on;
+          float tail = smoothstep(0., .03, y) * smoothstep(.8, .05, y);
+          shade += line * tail * .5;
+          glint += line * smoothstep(0., .02, y) * smoothstep(.16, .03, y) + line * tail * .12;
         }
-        float run = 0., lit = 0.; // running drops: two streams per lane that join into one heavier drop
-        for (int k = 0; k < 2; k++) {
-          float n = k == 0 ? 7. : 11., u = m.x * n + float(k) * .37, lane = floor(u);
-          float seed = h(vec2(lane, float(k) * 13. + 2.));
-          float path = (fract(u) - .5) / n + (sin(m.y * 9. + lane * 4.1) + .5 * sin(m.y * 23. + lane) + .2 * sin(m.y * 61. + seed * 40.)) * .009;
-          float period = .7 + seed * 1.1;
-          float t = wetTime * (.05 + .2 * h(vec2(lane, 4.))) + seed * 9.;
-          t += .025 * sin(t * 23. + seed * 6.); // stick and slip
-          float split = smoothstep(0., .22, m.y - 1.2 - .7 * h(vec2(lane, 11.))); // 1 above the join
-          float r = (.007 + .004 * h(vec2(lane, 8.))) * (1.45 - .45 * split), on = step(.22, h(vec2(lane, 5. + float(k))));
-          for (int b = -1; b < 2; b += 2) {
-            float x = path + float(b) * .017 * split;
-            float above = mod(m.y + t + float(b) * .06 * split, period), dy = above > period * .5 ? above - period : above;
-            float head = smoothstep(r, r * .6, length(vec2(x, dy * .7)));
-            float broken = .55 + .45 * sin(m.y * 140. + lane * 3.) * sin(m.y * 53.);
-            float trail = smoothstep(r * .5, r * .15, abs(x)) * exp(-above * 2.2) * broken;
-            float left = smoothstep(r * .55, r * .3, length(vec2(x, (fract(m.y * 41.) - .5) / 41.)))
-              * step(.55, h(vec2(floor(m.y * 41.), lane + float(b)))) * exp(-above * 2.5);
-            run = max(run, on * max(head * 1.4, max(trail * .7, left)));
-            lit = max(lit, on * max(head * (.25 + 1.5 * smoothstep(-r * .1, -r, dy)), max(trail * .5, left * .7)));
-          }
-        }
-        shade += run; glint += lit;
-        // water sheeting down the pane in slow wavering curtains, and what it gathers at the foot
-        float sheet = sin(m.x * 31. + 2.6 * sin(m.y * 4.3 + wetTime * 1.7) + 1.4 * sin(m.y * 11. - wetTime * .9))
-          * sin(m.x * 13. - m.y * 2. + wetTime * .4);
-        float curtain = smoothstep(.45, .95, sheet) * (.6 + .4 * sin(m.y * 7. + wetTime * 5.));
-        shade += curtain * .55; glint += curtain * .12;
-        float side = .5 + .5 * sin(wPos.x * 2.3 + wPos.z * 1.7);
-        vec3 light = mix(vec3(.3, .48, .6), vec3(.85, .62, .4), side * side);
-        float alpha = clamp(.05 + shade * .2 + glint * .45, 0., .85);
-        gl_FragColor = vec4(light * glint * .75 + vec3(.01, .025, .032), alpha);
+        // the beam is on the port side: that glass blazes, the rest catches a little
+        float near = .2 + .8 * smoothstep(.2, -1.4, wPos.x);
+        float lit = beamLit * near;
+        vec3 light = mix(vec3(.3, .46, .56), vec3(.9, .94, 1.), lit);
+        float alpha = clamp(.03 + shade * .22 + glint * (.3 + .4 * lit), 0., .8);
+        gl_FragColor = vec4(light * glint * (.45 + 2.4 * lit) + vec3(.008, .016, .022), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -222,20 +201,63 @@ export default async function wheelhouse(kit) {
     return mesh;
   });
 
+  // Aft: lights beside the door and in it, with the same storm sky and drowned roofs in them, so a camera that
+  // looks back still has heads, coat and door against something pale.
+  const aft = kit.own(new T.ShaderMaterial({
+    name: 'aft sky', uniforms: { wetTime: time, beamLit },
+    vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
+    fragmentShader: `uniform float wetTime, beamLit; varying vec3 wPos;
+      float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+      void main(){
+        float u = wPos.x * 9., roof = 1.14 + .13 * h(floor(u)) + .05 * step(.8, h(floor(u * 3.)));
+        vec3 sky = mix(vec3(.19, .29, .33), vec3(.045, .075, .1), smoothstep(1.25, 2., wPos.y));
+        sky *= .85 + .3 * sin(wPos.x * 4.3 + wPos.y * 7. + wetTime * .05) * sin(wPos.x * 2.1 - wPos.y * 3.);
+        float c = floor(wPos.x * 43.), y = fract(wPos.y * (.6 + .8 * h(c + 3.)) + wetTime * (.35 + h(c)) + h(c + 5.) * 9.);
+        float streak = step(.5, h(c + 9.)) * smoothstep(.2, .03, abs(fract(wPos.x * 43.) - .5)) * smoothstep(0., .02, y) * smoothstep(.5, .02, y);
+        vec3 col = mix(vec3(.008, .013, .018), sky, smoothstep(roof - .004, roof + .004, wPos.y)) + streak * (.06 + .3 * beamLit);
+        gl_FragColor = vec4(col, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const frames = L.createBatch(kit);
+  kit.std('aftFrame', { color: 0x140e0a, roughness: .5 });
+  for (const [x, w] of [[-1.08, .84], [1.32, .42]]) {
+    const pane = new T.Mesh(kit.own(new T.PlaneGeometry(w, HEAD - SILL)), aft);
+    pane.name = 'aft sky';
+    pane.position.set(x, (SILL + HEAD) / 2, HD - .004);
+    pane.rotation.y = PI;
+    group.add(pane);
+    for (const dx of [-w / 2, 0, w / 2]) frames.add('aftFrame', box(dx ? .06 : .035, HEAD - SILL + .06, .04), { p: [x + dx, (SILL + HEAD) / 2, HD - .02] });
+    for (const y of [SILL, HEAD]) frames.add('aftFrame', box(w + .06, .055, .06), { p: [x, y, HD - .03] });
+  }
+  const port = new T.Mesh(kit.own(new T.CircleGeometry(.155, 24)), aft);
+  port.name = 'aft sky';
+  port.position.set(.24, 1.5, HD + .044);
+  port.rotation.y = PI;
+  group.add(port);
+  frames.build(group);
+
   const shore = new T.Group();
   group.add(shore);
+  // its own air, a third of the cabin's: the roofs stay black on the sky
+  const townAir = { color: new T.Color() };
   const city = createCity(kit, shore, {
-    waterY: -3.92, seed: 21, fog, time, haze: .4,
+    waterY: -3.92, seed: 21, fog: townAir, time, haze: 0,
     arcs: [[0, -75, 130, 0], [-60, -10, 110, PI / 2], [58, -16, 90, -PI / 2], [0, 70, 110, PI],
       [-55, -65, 45, PI / 4], [55, -62, 45, -PI / 4], [55, 55, 45, -3 * PI / 4], [-55, 55, 45, 3 * PI / 4]],
   });
+
+  townAir.color.copy(fog.color).multiplyScalar(.22);
+  city.lights(.55);
 
   group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, .06));
   // Cold harbor light through the front glass.
   const moon = new T.DirectionalLight(0x8aa4c4, .35);
   moon.position.set(-3, 3, -6);
   group.add(moon);
-  const key = L.createSpotKey({ intensity: 1.2, distance: 7, angle: 1.2 });
+  const key = L.createSpotKey({ intensity: .35, distance: 7, angle: 1.2 });
+  key.castShadow = false; // the one shadow lamp is the searchlight
   key.position.set(.95, 2.2, .35);
   key.target.position.set(-.2, .7, -.55);
   group.add(key, key.target);
@@ -251,7 +273,7 @@ export default async function wheelhouse(kit) {
   const water = L.createWater(kit, { y: -3.92, time, lamps: lampSet, fog, swell: 1.3 });
   city.reflect(water);
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 2600, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
-  group.add(water, rain, L.createSky(kit, { low: 0x6d86a6, high: 0x1b2a40 }));
+  group.add(water, rain, L.createSky(kit, { low: 0x9dbcc6, high: 0x1e2e3a, glow: 0x223038 }));
 
   // The chart lamp hangs at head height, and in the close shots its shade fills a quarter of the frame.
   // It is merged into meshes the baked light is keyed to, so it cannot be moved: its triangles are
@@ -282,14 +304,90 @@ export default async function wheelhouse(kit) {
     }
   };
 
+  // The searchlight: outside the port windows, sweeping the drowned city. The real frames throw the bars.
+  // Only its target and its intensity ever move.
+  const search = new T.SpotLight(0xeaf4ff, 0, 14, .23, .25, 2);
+  search.position.set(-5, 2.25, -1.3);
+  search.castShadow = true;
+  search.shadow.mapSize.set(1024, 1024);
+  search.shadow.camera.near = 1;
+  search.shadow.bias = -.0005;
+  search.shadow.normalBias = .02;
+  search.shadow.radius = 2;
+  const home = [0, 1.45, -.6], aimAt = V(...home);
+  search.target.position.copy(aimAt);
+  group.add(search, search.target);
+
+  // the shaft outside, and the rain falling through it
+  const shaft = new T.Mesh(kit.own(new T.CylinderGeometry(1, .04, 1, 32, 1, true).translate(0, .5, 0)), kit.own(new T.ShaderMaterial({
+    name: 'beam', transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+    uniforms: { wetTime: time, beamLit },
+    vertexShader: `varying vec3 wPos, wN; varying float along;
+      void main(){ along = position.y; wPos = (modelMatrix*vec4(position,1.)).xyz; wN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
+    fragmentShader: `uniform float wetTime, beamLit; varying vec3 wPos, wN; varying float along;
+      float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+      void main(){
+        float soft = pow(abs(dot(normalize(wN), normalize(cameraPosition - wPos))), 1.6);
+        float u = (wPos.z + wPos.x * .73) * 34., c = floor(u);
+        float y = fract(wPos.y * (1.3 + h(c + 2.)) + wetTime * (7. + 4. * h(c)) + h(c + 4.) * 9.);
+        float drop = step(.55, h(c + 7.)) * smoothstep(.22, .04, abs(fract(u) - .5)) * smoothstep(0., .08, y) * smoothstep(.55, .1, y);
+        gl_FragColor = vec4(vec3(.72, .82, .95) * beamLit * soft * (.05 + .9 * drop) * smoothstep(0., .25, along), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })));
+  shaft.name = 'beam';
+  shaft.frustumCulled = false;
+  shaft.renderOrder = 3;
+  shaft.raycast = () => {};
+  group.add(shaft);
+
+  // beam(s, at): the light stands on `at` s seconds from now, and comes round every 9 s after that.
+  let due = 3;
+  const beam = (seconds = 0, at = home) => { due = time.value + seconds; aimAt.fromArray(at); };
+  const toward = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+  const sweep = t => {
+    const since = t - due, k = since < -PASS / 2 ? -PASS : ((since + PERIOD / 2) % PERIOD) - PERIOD / 2;
+    const rise = Math.min(1, Math.max(0, (PASS / 2 - Math.abs(k)) / (PASS * .25)));
+    beamLit.value = rise * rise * (3 - 2 * rise);
+    search.intensity = BEAM * beamLit.value;
+    search.target.position.copy(aimAt);
+    search.target.position.z += Math.max(-1, Math.min(1, k / (PASS / 2))) * .7;
+    search.target.updateMatrixWorld();
+    toward.subVectors(search.target.position, search.position).normalize();
+    const reach = (-1.75 - search.position.x) / toward.x;
+    shaft.position.copy(search.position);
+    shaft.quaternion.setFromUnitVectors(UP, toward);
+    shaft.scale.set(reach * .23, reach, reach * .23);
+  };
+  sweep(0);
+  group.userData.beam = beam;
+
+  const loaded = sleepers(kit);
+  group.add(loaded);
+  sway(kit.materials.oilskin, time);
+
   const writing = written(kit, group);
 
-  return {
+  const made = {
     group, fog, time, practicals,
-    rig: { key: .2, rim: .25, look: .35 },
-    write: list => writing.write(list),
+    rig: { key: .12, rim: .3, look: .15 },
+    oneShadow: true,
+    beam,
+    /** the ferry route: people asleep on the floor under blankets */
+    load(on) { loaded.visible = Boolean(on); },
+    write: (list, node) => {
+      writing.write(list);
+      if (node) loaded.visible = /^Sil.s boat/.test(node.place ?? '');
+    },
     tick: (t, _dt, camera) => {
       fold(camera);
+      sweep(t);
+      townAir.color.copy(fog.color).multiplyScalar(.22); // follows first light
+      // the bake's fill would grey the dark: this is a night cabin with two small lamps
+      const gain = made.bake?.gain;
+      if (gain) { gain.lamp = .9; gain.sky = .55; }
       // the harbour rolls outside: she is what moves
       shore.rotation.z = water.rotation.z = .025 * Math.sin(t * .5);
     },
@@ -301,7 +399,7 @@ export default async function wheelhouse(kit) {
     envAt: [0, 1.45, 0],
     mirrors: [],
     water(m) { shore.position.y = -m; },
-    hide: [water, rain, ...glazing],
+    hide: [water, rain, shaft, ...glazing],
     anchors: {
       sil_helm: { p: [0, 0, -.55], yaw: PI },
       mara_door: { p: [.55, 0, 1.2], yaw: PI + .35 },
@@ -327,6 +425,61 @@ export default async function wheelhouse(kit) {
       blocks: [],
     },
   };
+  return made;
+}
+
+// Six asleep under grey blankets, and one child's shoe. Shapes only: no face to get wrong.
+function sleepers(kit) {
+  const out = new T.Group(), batch = L.createBatch(kit);
+  kit.std('blanket', { color: 0x77797a, roughness: .96 });
+  kit.std('shoe', { color: 0x6a1c14, roughness: .5 });
+  const lump = (sx, sy, sz, seed) => {
+    const g = new T.SphereGeometry(1, 28, 18), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // folds run down the cloth, and it spreads where it meets the floor
+      const fold = 1 + .09 * Math.sin(Math.atan2(z, x) * 7 + seed + y * 3) * (1 - y * y) + .05 * Math.sin(x * 9 + z * 7 + seed * 3);
+      const skirt = y < 0 ? 1 + .25 * -y : 1;
+      p.setXYZ(i, x * sx * fold * skirt, Math.max(y, -.35) * sy * fold, z * sz * fold * skirt);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const lying = (x, z, yaw, seed) => {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    batch.add('blanket', lump(.23, .2, .5, seed), { p: [x, .07, z], r: [0, yaw, 0] });
+    batch.add('blanket', lump(.13, .13, .13, seed + 2), { p: [x + dx * .5, .09, z + dz * .5] });
+    batch.add('blanket', lump(.15, .15, .2, seed + 4), { p: [x - dx * .22, .11, z - dz * .22], r: [0, yaw + .3, 0] });
+  };
+  const sitting = (x, z, yaw, seed, s = 1) => {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    batch.add('blanket', lump(.25 * s, .42 * s, .22 * s, seed), { p: [x, .3 * s, z], r: [0, yaw, 0] });
+    batch.add('blanket', lump(.115 * s, .13 * s, .12 * s, seed + 1), { p: [x + dx * .08, .76 * s, z + dz * .08] });
+    batch.add('blanket', lump(.16 * s, .2 * s, .2 * s, seed + 3), { p: [x + dx * .24 * s, .16 * s, z + dz * .24 * s], r: [0, yaw, 0] });
+  };
+  lying(1.33, .2, 0, 1);
+  lying(-1.32, -.45, 0, 5);
+  sitting(1.3, 1.28, -PI * .75, 2);
+  sitting(1.28, -.95, -PI * .4, 3, .95);
+  sitting(1.2, .9, -PI / 2, 4, .72);
+  sitting(-1.28, 1.38, PI * .75, 6);
+  batch.add('shoe', new RoundedBoxGeometry(.065, .035, .15, 2, .015), { p: [1.02, .02, .56], r: [0, .7, 0] });
+  batch.add('shoe', new RoundedBoxGeometry(.06, .045, .07, 2, .02), { p: [.996, .05, .53], r: [0, .7, 0] });
+  batch.build(out);
+  out.visible = false;
+  return out;
+}
+
+// The oilskin on its hook goes with the roll of the boat (its shape, which the bake keys on, stays).
+function sway(material, time) {
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.uniforms.swayTime = time;
+    shader.vertexShader = 'uniform float swayTime;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed.x += sin(swayTime * .5 + .6) * .06 * max(0., 1.79 - position.y);');
+  };
+  material.customProgramCacheKey = () => key + '|sway';
 }
 
 // The starter the lantern goes into, and everything the story writes in this room.

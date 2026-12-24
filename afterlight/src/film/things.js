@@ -30,7 +30,7 @@ function materials() {
     normalMap:tex(id + '_nor'), roughnessMap:tex(id + '_rough'), roughness, metalness, emissive:new T.Color(tint).multiplyScalar(glow)});
   const plain = (tint, roughness, metalness = 0, glow = .04) =>
     new T.MeshStandardMaterial({color:tint, roughness, metalness, emissive:new T.Color(tint).multiplyScalar(glow)});
-  shared = {
+  shared = /** @type {any} */ ({
     pbr, plain,
     wood:pbr('dark_wood', 0xc9a27c, .75, 0),
     iron:pbr('rusty_metal_02', 0x9a8f86, .8, .55),
@@ -57,7 +57,7 @@ function materials() {
     ember:new T.MeshStandardMaterial({color:0x221100, emissive:0xffa14a, emissiveIntensity:2.2, roughness:.4}),
     jade:new T.MeshStandardMaterial({color:0x2f8a58, emissive:0x17442a, roughness:.12, metalness:.2}),
     clear:new T.MeshStandardMaterial({color:0xaac4c8, emissive:0x10181a, roughness:.08, metalness:0, transparent:true, opacity:.22, depthWrite:false}),
-  };
+  });
   // cloth is seen from both sides, which is its own program
   shared.fabric = (tint, roughness) => Object.assign(plain(tint, roughness), {side:T.DoubleSide});
   shared.linen = shared.fabric(0xe9e3d2, .7);
@@ -240,15 +240,15 @@ function lantern(quality) {
     lamp = createLantern({quality});
     // a light of its own would change every material in the place; the set's flame does that work
     const lights = [];
-    lamp.group.traverse(o => { if (o.isLight) lights.push(o); });
+    lamp.group.traverse(o => { if (o instanceof T.Light) lights.push(o); });
     for (const light of lights) { light.visible = false; light.layers.set(31); }
     // meshes only: its halo sprites are far wider than the lantern
     lamp.bounds = new T.Box3();
     lamp.group.updateMatrixWorld(true);
-    lamp.group.traverse(o => { if (o.isMesh && o.name !== 'Living flame') lamp.bounds.expandByObject(o); });
+    lamp.group.traverse(o => { if (o instanceof T.Mesh && o.name !== 'Living flame') lamp.bounds.expandByObject(o); });
   }
   const copy = lamp.group.clone(true), lights = [];
-  copy.traverse(o => { if (o.isLight) lights.push(o); });
+  copy.traverse(o => { if (o instanceof T.Light) lights.push(o); });
   lights.forEach(o => o.removeFromParent());
   const size = lamp.bounds.getSize(V()), scale = .24 / size.y;
   copy.scale.setScalar(scale);
@@ -349,10 +349,10 @@ const make = {
     const scan = lib.models.binder_notebook, open = scan.getObjectByName('binder_notebook'), shut = scan.getObjectByName('binder_notebook_closed');
     const cover = m.plain(0x8c2a20, .62);
     const flat = (from, tint) => { // the scan lies flat; stand it up to face the reader
-      const copy = from.clone();
+      const copy = /** @type {any} */ (from.clone());
       copy.position.set(0, 0, 0);
       copy.rotation.set(Math.PI / 2, 0, 0);
-      if (tint) { copy.material = from.material.clone(); copy.material.color.set(0xd2685a); }
+      if (tint) { copy.material = copy.material.clone(); copy.material.color.set(0xd2685a); }
       return copy;
     };
     const closed = flat(shut, true), spread = flat(open, false);
@@ -600,7 +600,7 @@ const make = {
       at(turn(mesh(new T.CircleGeometry(.112, 40), m.clear), -Math.PI / 2), 0, -.012, 0)) : null;
     const root = group(cloth), handle = point(root);
     if (rail) root.add(at(rail, 0, .11, 0));
-    if (basin) { basin.material = m.enamel; root.add(at(basin, 0, -.14, -.02)); }
+    if (basin) root.add(at(basin, 0, -.14, -.02));
     const h = (o.height ?? .2) / 2;
     return {root, handle, grip:'pinch', at:[.32, -.12], set(k, time) {
       const s = smooth(k), move = o.move;

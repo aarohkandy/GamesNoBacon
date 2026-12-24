@@ -47,12 +47,17 @@ def i_hum(midi, dur, vel, rng):
     """A woman humming: the closed vowels of two singers, whichever sang nearest the note."""
     notes = [x for who in ('f5', 'f2') for x in band.sung(who, 'u')]
     y = e.play(notes, midi, dur, vel, rng=rng, attack=.22, release=.6, loop=True, detune=float(rng.normal(0, 4)))
+    return e.filt(e.filt(pinned(y, midi), 'highpass', 190), 'lowpass', 2400)
+
+
+def pinned(y, midi):
+    """A stretched sung note can sit 20 cents off: measure what is heard and move it onto the note."""
     c = band.contour(y.mean(axis=1)[:int(1.2 * e.SR)])
     c = c[np.isfinite(c) & (np.abs(c - midi) < .8)]
-    if len(c) > 4:
-        off = float(np.median(c)) - midi
-        y = e.resample(y, np.full(int(len(y) * 2 ** (off / 12)) + 8, 2 ** (-off / 12)))
-    return e.filt(e.filt(y, 'highpass', 190), 'lowpass', 2400)
+    if len(c) <= 4:
+        return y
+    off = float(np.median(c)) - midi
+    return e.resample(y, np.full(int(len(y) * 2 ** (off / 12)) + 8, 2 ** (-off / 12)))
 
 
 band.INST['hum'] = i_hum

@@ -47,7 +47,8 @@ export function lampGrid(lights, rooms, seen) {
   const data = new Float32Array(WIDTH * (cellRows + lightRows) * 4)
   const base = WIDTH * cellRows
   const texture = new THREE.DataTexture(data, WIDTH, cellRows + lightRows, THREE.RGBAFormat, THREE.FloatType)
-  const uniforms = { lampData: { value: texture } }
+  // lampDetail 0 (the puddle mirror): no lamp glints, only the light they cast.
+  const uniforms = { lampData: { value: texture }, lampDetail: { value: 1 } }
   let count = 0, dropped = 0
   // Which lamps stand where. Levels start at 1: set them again after adding.
   function fill(all) {
@@ -71,6 +72,7 @@ export function lampGrid(lights, rooms, seen) {
   const boxes = rooms.map((r, i) => `if (abs(p.x - ${r.x.toFixed(3)}) < ${(r.w / 2 - .08).toFixed(3)} && abs(p.z - ${r.z.toFixed(3)}) < ${(r.d / 2 - .08).toFixed(3)}) return ${i + 1}.;`).join('\n')
   const header = `
     uniform highp sampler2D lampData;
+    uniform float lampDetail;
     float lampRoom(vec3 p) {
       ${boxes}
       return 0.;
@@ -102,6 +104,13 @@ export function lampGrid(lights, rooms, seen) {
           lamp.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
           lamp.color = b.rgb * e.z * cone * window * window / (d2 + c.w);
           lamp.visible = true;
+          #ifdef STANDARD
+            // A glint costs more than the light itself, and a rough surface or the mirror shows none.
+            if (lampDetail < .5 || (material.roughness > .62 && metalnessFactor < .3)) {
+              reflectedLight.directDiffuse += saturate(dot(geometryNormal, lamp.direction)) * lamp.color * BRDF_Lambert(material.diffuseContribution);
+              continue;
+            }
+          #endif
           RE_Direct(lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
         }
       }

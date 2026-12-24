@@ -359,7 +359,7 @@ export function createCity(scene, { quality = 'high' } = {}) {
       const paneWidth = retail ? .86 * pitch : w
       for (let b = 0; b < bays; b++) {
         const u = (b + .5) * pitch - width / 2
-        const lit = random() < (retail ? .72 : industrial ? .29 : .235)
+        const lit = random() < (retail ? .36 : industrial ? .2 : .17)
         const c = lit ? choose(amber) : choose(unlit)
         const index = industrial || retail ? 12 + Math.floor(random() * 4) : Math.floor(random() * 12)
         // The lower floors uphill are hidden by the quayside terraces. Keep
@@ -472,7 +472,7 @@ export function createCity(scene, { quality = 'high' } = {}) {
     box(finish, x, base + height / 2, z, depth, height, length, wall, .55)
     box('stone', x, cap, z, depth + .55, .51, length + .62, ledge, .51)
     box('steel', x, cap + .46, z, depth + .06, .53, length + .08, zinc)
-    facade(s * edge, base, z, -s, 0, length, floors, storey, near, civic, near && !civic)
+    facade(s * edge, base, z, -s, 0, length, floors, storey, near, civic, near && !civic && (Math.floor(Math.abs(z) / 17) + (s > 0)) % 2 === 0)
     facade(x, base, z + length / 2, 0, 1, depth, floors, storey, false, civic, false)
     if (near && high) facade(x, base, z - length / 2, 0, -1, depth, floors, storey, false, civic, false)
     if (!civic && random() > .33) {
@@ -558,7 +558,7 @@ export function createCity(scene, { quality = 'high' } = {}) {
       rod([p[0], 6.6, z], p, .075)
       rod([p[0], 6.18, z], [p[0], 6.52, z], .475, iron, 'hood')
       bulb(p, .193)
-      haze([p[0], 6.01, z + .21], 7.2, [2.35, .37, .056])
+      haze([p[0], 6.01, z + .21], 4.8, [1.5, .24, .036])
       panel('spill', [x(20.97), 1.727, z], [5.9, 0, 0], [0, 0, 10.1], [.32, .123, .029])
       if (high) {
         // Pier landing jutting from the continuous masonry embankment.

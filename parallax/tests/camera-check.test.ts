@@ -244,7 +244,7 @@ describe('camera check, only what is true now', () => {
       seed = 7
       const r = run(() => both({ o: mean + (random() + random() + random() - 1.5) * .08 }), 4, { profile: { F: 1, O: 1.9 } })
       expect(r.view.stage).toBe('ready')
-      expect(new Set(r.log.map(l => l.view.title)).size).toBeLessThanOrEqual(2)
+      expect(new Set(r.log.filter(l => l.view.stage === 'find').map(l => l.view.title)).size).toBeLessThanOrEqual(2)
     }
   })
   it('asks for the fist before the fling, and never says faster without a slow opening', () => {

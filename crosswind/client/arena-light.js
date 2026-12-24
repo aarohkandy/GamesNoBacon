@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { SCAN_METRES, scanMaps } from './materials.js'
 import { skyVolume } from './sky-volume.js'
-import { MAPS } from './light-table.js'
+import { MAPS, lampsFor } from './light-table.js'
+import { lampGrid } from './lamp-grid.js'
+import { visible } from '../shared/physics.js'
 import { night } from './nights.js'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
@@ -76,6 +78,14 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
   const sky = renderer ? skyVolume(renderer, 'cape') : null
   sky?.load()
   if (renderer) renderer.toneMapping = THREE.ACESFilmicToneMapping
+  // The quay's own lanterns: out by day, lit when a night's row scales the daylight down.
+  const hung = scene.getObjectByName('Cape Solis / built environment')?.userData.lamps ?? []
+  const lanterns = lampsFor('cape', hung.map((p, i) => ({
+    id: 'lantern-' + (i + 1), kind: 'lantern', at: Array.isArray(p) ? p : [p.x, p.y, p.z]
+  })))
+  const grid = sky ? lampGrid(lanterns, [], visible) : null
+  const lantern = () => (night.row?.lampLevel ?? (night.row?.probe ? 1 : 0))
+  let extra = 0
   const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])
   const tint = new THREE.Color(), sun = new THREE.Color(...table.moon.color)
   const bright = new THREE.Color(...table.sky.zenith), low = new THREE.Color(...table.sky.horizon)
@@ -104,23 +114,32 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     weights.zenith.copy(bright).multiplyScalar(table.sky.gain).multiply(tint)
     weights.horizon.copy(low).multiplyScalar(table.sky.gain).multiply(tint)
     weights.key0.copy(sun).multiplyScalar(table.moon.intensity).multiply(tint)
-    for (const name of ['steady', 'avenue']) weights[name].setScalar(1)
+    const level = lantern()
+    weights.steady.setScalar(level)
+    weights.avenue.setScalar(level)
     sky.set(weights)
+    if (night.lamps.length !== extra) {
+      extra = night.lamps.length
+      grid.fill([...lanterns, ...night.lamps])
+    }
+    for (let i = 0; i < lanterns.length; i++) grid.level(i, level)
+    night.lamps.forEach((l, i) => grid.level(lanterns.length + i,
+      l.night && l.night !== night.key ? 0 : night.levels[l.mark] ?? 1))
   }
   apply()
 
   let swept = 0
   const patch = () => {
-    sky?.light(scene)
-    sky?.light(overlay)
+    sky?.light(scene, grid)
+    sky?.light(overlay, grid)
     // The baker (scripts/bake-gi.js) reads the quay from here.
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('lights')) {
-      Object.assign(globalThis, { __lights: { map: 'cape', scene, rooms: [], lamps: [] } })
+      Object.assign(globalThis, { __lights: { map: 'cape', scene, rooms: [], lamps: lanterns.map(l => ({ ...l, group: 'steady' })) } })
     }
   }
   return {
     // Bodies and things made later take the same sky.
-    light: group => sky?.light(group),
+    light: group => sky?.light(group, grid),
     // Once everything the match will draw has been built.
     patch,
     frame() {

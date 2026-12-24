@@ -17,8 +17,8 @@ const STAYS = 700, BLINK = 250    // a cue stays this long; a fault gone for les
 const CLEAR = 200                 // a hand good for this long takes the cue away at once
 const GAP = 220                   // a hold survives this long without a good frame
 const ALONE = 1400, LONE_FIST = 500, ALONE_TWO = 4000, HOLD = 550, SLOW_HOLD = 1400
-const STUCK = 8000, LATE_THROW = 450, SLOW_NOTE = 500
-const OPEN = 1.5, LOOSE = .08     // an open hand; how far a reading may drift back before it stops counting
+const STUCK = 8000, LATE_THROW = 450, STALE_THROW = 3500, SLOW_NOTE = 500
+const OPEN = 1.5, LOOSE = .12     // an open hand; how far a reading may drift back before it stops counting
 const SIDES = /** @type {const} */ (['left', 'right'])
 const median = values => [...values].sort((a, b) => a - b)[values.length >> 1]
 
@@ -30,6 +30,7 @@ const WORDS = {
   skipped: ['Carry on.', 'Lift your hands whenever you are ready.'],
   find: ['Show me your hands.', 'Open, facing the camera, about chest height.'],
   fists: ['Make two fists.', 'Fold all four fingers in, then hold.'],
+  holding: ['Hold them there.', 'Keep still for a moment.'],
   throw: ['Make a fist.', 'Then fling it open at the camera.'],
   armed: ['Now fling it open.', 'All your fingers wide at once, toward the camera.'],
   denied: ['Allow the camera.', 'Click the camera icon in the address bar, then reload.'],
@@ -294,7 +295,8 @@ export function createCheck({ profile = null } = {}) {
         if (fist[side] >= 0 && t - fist[side] < STAYS || opened[side] >= 0 && t - opened[side] < LATE_THROW) armed = true
       }
       if (input.burst) advance(t)
-      else if (SIDES.some(s => opened[s] >= 0 && t - opened[s] >= LATE_THROW)) slowThrow = true
+      // a slow throw is worth a word for a few seconds, not for ever
+      else slowThrow = SIDES.some(s => opened[s] >= 0 && t - opened[s] >= LATE_THROW && t - opened[s] < STALE_THROW)
     } else progress = holding(hands, t, slowed, fps)
     if (step === 'ready') return done()
     // the next step starts clean, on the next frame
@@ -314,11 +316,14 @@ export function createCheck({ profile = null } = {}) {
       else if (step === 'throw' && stuck) raw = armed ? 'unthrown' : 'nofist'
       cue(raw, t)
     }
-    if (shown && !good.length) progress = 0
+    // no bar fills under hands that are not doing it
+    if (!good.length) progress = 0
+    // once both are doing it, stop asking for it
+    const key = step === 'throw' ? armed ? 'armed' : 'throw' : good.length === 2 && progress > .3 && goodSince >= 0 && t - goodSince >= CLEAR && !shown ? 'holding' : step
 
     const slow = slowSince >= 0 && t - slowSince >= SLOW_NOTE
     const state = h => !h ? 'unseen' : h.where || (h.o <= closed ? 'closed' : h.o >= OPEN - LOOSE ? 'open' : 'half')
-    return view(step, step === 'throw' && armed ? 'armed' : step, {
+    return view(step, key, {
       ...(shown ? { title: words[0], line: words[1] } : {}),
       // a slow camera is a side note: it never takes the place of what to do
       fault: shown ?? (slow ? 'slow' : null),

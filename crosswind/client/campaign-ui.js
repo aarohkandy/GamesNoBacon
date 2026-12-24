@@ -16,10 +16,10 @@ import { createTutorial } from './tutorial.js'
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 // What a night leaves standing in the city, as the papers name it.
 const STANDS = {
-  searchlight: 'the Company\'s searchlight', 'tram-9': 'Tram 9 through the wall', balloon: 'the barrage balloon',
-  flare: 'the flare over the jetty', 'tram-hung': 'the tram hanging from the crane', 'troop-train': 'the troop train',
-  'fallen-face': 'the clock face in the road', 'wall-boarded': 'boards over the hole Tram 9 made', banners: 'our cloth across the avenue',
-  sails: 'the sails in the harbour', 'mail-plane': 'the mail plane'
+  searchlight: 'the Company\'s searchlight', 'tram-9': 'Tram 9 through the wall', balloon: 'the balloon on the avenue roofs',
+  flares: 'the red flares', 'boat-hung': 'the boat over the town', 'troop-train': 'the troop train',
+  'fallen-face': 'the clock face in the road', 'wall-boarded': 'boards over the hole Tram 9 made', 'big-banner': 'our banner',
+  'red-eight': 'the red sails', 'mail-plane': 'the mail plane'
 }
 const named = ids => ids.map(id => STANDS[id.split(':')[0]]).filter(Boolean).join(', and ')
 

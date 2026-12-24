@@ -9,14 +9,14 @@ export const NIGHTS = Object.freeze([
   ['searchlight'],
   ['tram-9'],
   ['balloon'],
-  ['flare'],
-  ['tram-hung'],
+  ['flares'],
+  ['boat-hung'],
   ['troop-train'],
   ['fallen-face', 'wall-boarded']
-].map(Object.freeze))
+].map(ids => Object.freeze(ids)))
 
 // A quick match has no week behind it.
-export const QUICK_LANDMARKS = Object.freeze({ storm: Object.freeze(['banners']), cape: Object.freeze(['sails']), ridge: Object.freeze(['mail-plane']) })
+export const QUICK_LANDMARKS = Object.freeze({ storm: Object.freeze(['big-banner']), cape: Object.freeze(['red-eight']), ridge: Object.freeze(['mail-plane']) })
 
 // One row each. A thing belongs to its own night (`from` -1), except the hole tram No. 9 left
 // in the station on Tuesday, boarded on Sunday.

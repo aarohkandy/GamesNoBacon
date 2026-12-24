@@ -173,6 +173,7 @@ export function interiorMaterial() {
       uniform sampler3D bakeColor;
       uniform vec3 bakeOrigin, bakeSize, retroPos, retroDir;
       uniform float retroPower, candleTime, roomReal;
+      uniform vec3 placeFill;
     ` + FRAGMENT + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 N = normalize(vRoomN), R = vec3(N.z, 0., -N.x), V = normalize(vRoomPos - cameraPosition);
@@ -215,7 +216,8 @@ export function interiorMaterial() {
           float keep = mix(1., .3 + .9*rh(vec2(vRoom.w, 37.)), roomReal);
           totalEmissiveRadiance += hit.albedo*hit.ao*vec3(1.,.6,.28)*(.3 + .7*max(dot(hit.n, F/fd), 0.))*burn*keep*mix(3.2, 4.4, roomReal)/(1. + fd*fd*mix(1.1, 4.5, roomReal));
           // Cloth lets some of the lamp through.
-          totalEmissiveRadiance += hit.cloth*hit.albedo*vec3(1.,.55,.24)*burn*keep*.45;
+          vec2 near = (hit.p.xy - wick.xy)*vec2(2.4, 1.5);
+          totalEmissiveRadiance += hit.cloth*hit.albedo*vec3(1.,.55,.24)*burn*keep*(.03 + .75*exp(-dot(near, near)));
           vec3 to = wick - o; float along = max(dot(to, dir)/dot(dir, dir), 0.);
           float miss = length((to - dir*along)*vec3(1.8, 1., 1.));
           totalEmissiveRadiance += (vec3(4., 2.4, 1.)*smoothstep(.07, .03, miss) + vec3(.09, .045, .015)*exp(-miss*miss*14.))*burn;
@@ -229,6 +231,13 @@ export function interiorMaterial() {
           float miss = length((to - dir*along)*vec3(2.2, 1., 1.));
           totalEmissiveRadiance += vec3(3., 1.7, .6)*smoothstep(.045, .012, miss)*flicker;
         }
+        // Dark glass still shows the sky over the street, bent by the old pane: a window is never a hole.
+        if (roomReal > .5) {
+          float graze = pow(1. - clamp(dot(-V, N), 0., 1.), 3.);
+          vec3 r = reflect(V, normalize(N + R*(rn(vPane*vRoom.xy*2.7 + vRoom.w) - .5)*.11 + vec3(0., (rn(vPane*vRoom.xy*1.9 - vRoom.w) - .5)*.11, 0.)));
+          float skyline = smoothstep(.02, .2, r.y + .09*(rn(vec2((r.x + r.z)*14., 3.)) - .5));
+          totalEmissiveRadiance += placeFill*(.022 + .2*graze)*mix(.18, 1., skyline)*(1. - dirt*.5);
+        }
         // Old tape across some panes, stuck there against the storms.
         if (rh(vec2(vRoom.w, 9.)) > .62 && vRoom.y > 1.3 && vRoom.w > 0.) {
           vec2 m = (vPane - .5)*vRoom.xy;
@@ -238,6 +247,6 @@ export function interiorMaterial() {
         }
       }`)
   }
-  material.customProgramCacheKey = () => 'blackout-interior-2'
+  material.customProgramCacheKey = () => 'blackout-interior-3'
   return material
 }

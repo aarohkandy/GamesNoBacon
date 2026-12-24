@@ -3,7 +3,7 @@
 import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
 import { CHANGES, changed, inZone, holdAt } from './changes.js'
-import { RULES, leader, say } from './game.js'
+import { RULES, QUIET, leader, say } from './game.js'
 import { GEAR, recoil } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
@@ -442,7 +442,6 @@ const spent = (game, team) => game.ledger?.some(e => e.round === game.round && e
 
 // The city is the player's game. Bots leave it alone while a round opens, spend it only where it
 // helps them, and nearly always where a person will see or hear it.
-const QUIET = 20
 // A man at the controls, or the seat a measurement stands him in.
 const person = q => !q.bot || q.level != null
 function witnessed(game, radio, at) {
@@ -850,7 +849,18 @@ export function nextStep(b, p, now, goal) {
   if (!goal || dist(goal, p) < .6) return null
   if (now >= b.check) {
     const stuck = b.last && b.moving && dist(p, b.last) < .33
-    if (stuck) b.route = []
+    b.jams = stuck ? (b.jams || 0) + 1 : 0
+    if (stuck) {
+      const failed = b.route[0]
+      b.route = []
+      // Stuck twice running: the step he keeps choosing catches a corner. Go by another point first.
+      const ways = b.jams > 1 && failed ? navigation().nodes.filter(n =>
+        dist(n, p) > .6 && dist(n, failed) > .6 && open(p, n, .35)) : []
+      if (ways.length) {
+        const aside = nearestTo(ways, p)
+        b.route = [point(aside), ...botRoute(aside, goal)]
+      }
+    }
     b.last = point(p)
     b.check = now + .72 + b.random() * .14
   }

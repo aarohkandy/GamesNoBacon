@@ -3,14 +3,13 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
-import { createCity } from './city.js';
 import { roof, skies } from './heights.js';
 import { createStage } from './city-stage.js';
 import { stageTower } from './tower-stage.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
-const R = 3.25, H = 3, BAYS = 10, STEP = PI * 2 / BAYS, WIDE = 2 * R * Math.tan(STEP / 2), SILL = .86, HEAD = 2.55;
+const R = 3.25, H = 3, BAYS = 10, STEP = PI * 2 / BAYS, WIDE = 2 * R * Math.tan(STEP / 2), SILL = .52, HEAD = 2.55;
 const BOARD = 2, DOOR = 6; // the two solid bays
 const WATER = -12; // low enough to look down on, high enough that its roofs still show over the sills
 const DESK = { x: -.1, y: .78, z: -.85 };
@@ -63,7 +62,7 @@ export default async function tower(kit) {
       continue;
     }
     for (const x of [-WIDE / 2 + .1, 0, WIDE / 2 - .1]) put('iron', box(.05, HEAD - SILL, .08), x, (HEAD + SILL) / 2, -.06, 0xb0b8b8);
-    put('iron', box(WIDE, .045, .07), 0, 2.02, -.06, 0xb0b8b8);
+    put('iron', box(WIDE, .045, .07), 0, 2.27, -.06, 0xb0b8b8);
     for (const x of [-WIDE / 4, WIDE / 4]) put('brass', box(.025, .09, .03), x * .12, 1.45, -.01);
     for (let k = 0; k < 6; k++) put('walnut', box(.02, SILL - .2, .012), -WIDE / 2 + (k + .5) * WIDE / 6, SILL / 2, .006, 0x908478);
     panes.push(new T.PlaneGeometry(WIDE - .14, HEAD - SILL).translate(0, (HEAD + SILL) / 2, -R - .09).rotateY(i * STEP));
@@ -169,7 +168,7 @@ export default async function tower(kit) {
   add('cordGreen', cyl(.035, .115, .1, 24, true), [lx - .16, y + .35, lz - .02]);
   add('brass', new T.TorusGeometry(.115, .004, 5, 28), [lx - .16, y + .3, lz - .02], [PI / 2, 0, 0]);
   add('bulb', new T.SphereGeometry(.028, 10, 8), [lx - .16, y + .31, lz - .02]);
-  const desk = new T.PointLight(L.WARM, 1, 1.6, 2); // shaded: it lies on the script and no further
+  const desk = new T.PointLight(L.WARM, 1, 1.4, 2); // shaded: it lies on the script and no further
   desk.position.set(x + lx - .16, y + .26, z + lz);
   group.add(desk);
 
@@ -189,6 +188,18 @@ export default async function tower(kit) {
       return [cx + Math.cos(a) * rr * 1.15, low + Math.max(0, 30 - k) * .0022, cz + Math.sin(a) * rr];
     }), .01);
   }
+
+  // Two cords let down from the rafters, plugs on their ends: they swing with the wind in the tower.
+  const hung = /** @type {[number, number, number, string][]} */ ([[1.02, -.12, 1.86, 'cordRed'], [1.27, -.55, 1.62, 'rubber']]).map(([hx, hz, end, name]) => {
+    const pivot = new T.Group(), top = 3.2, len = top - end;
+    pivot.position.set(hx, top, hz);
+    const line = new T.Mesh(kit.own(tube([[0, 0, 0], [.03, -len * .35, .01], [-.02, -len * .7, -.01], [0, -len, 0]], .009, 40, 6)), kit.materials[name]);
+    const plug = new T.Mesh(kit.own(cyl(.016, .02, .09, 10)), kit.materials.brass);
+    plug.position.y = -len - .04;
+    pivot.add(line, plug);
+    group.add(pivot);
+    return pivot;
+  });
 
   // A stool pushed back, a chart chest under the windows, fuel tin, spare valves, a plate.
   batch.add('walnut', cyl(.19, .19, .05, 24), { p: [.95, .5, -.45] });
@@ -216,7 +227,7 @@ export default async function tower(kit) {
   batch.add('onAir', new T.SphereGeometry(.045, 20, 14), { p: [air[0], y + .155, air[2]], s: [1, 1.25, 1] });
   for (let i = 0; i < 4; i++) batch.add('iron', new T.TorusGeometry(.058, .003, 5, 28), { p: [air[0], y + .155, air[2]], r: [0, i * PI / 4, 0], s: [1, 1.2, 1] });
   batch.add('iron', cyl(.02, .02, .016, 10), { p: [air[0], y + .228, air[2]] });
-  const red = new T.PointLight(0xff1008, 2.6, 3, 2);
+  const red = new T.PointLight(0xff1008, 3, 2.5, 2);
   red.position.set(air[0] - .08, y + .2, air[2] + .12);
   group.add(red);
   const lamps = [
@@ -252,7 +263,7 @@ export default async function tower(kit) {
         float head = fract(m.y * .55 + wetTime * (.05 + .18 * h(vec2(lane, 2.))) + h(vec2(lane, 9.)));
         float run = step(.72, h(vec2(lane, 5.))) * smoothstep(.11, .02, abs(x)) * pow(head, 7.);
         glint += run * .6; shade += run * .6;
-        float fogged = smoothstep(1.35, .86, wPos.y) * .12;
+        float fogged = smoothstep(1.0, .52, wPos.y) * .12;
         gl_FragColor = vec4(tone * (glint + fogged * .25), clamp(.03 + fogged + shade * .18 + glint * .4, 0., .8));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -272,30 +283,8 @@ export default async function tower(kit) {
     roof(under, r, { x: Math.sin(a) * d, z: Math.cos(a) * d, y: WATER + .6 + r() * 3.5, w: 4 + r() * 3, len: 5 + r() * 5, rise: 1.6 + r() * 1.6, turn: r() * PI, lit: r() < .4 ? (r() < .5 ? 1 : -1) : 0 });
   }
   under.build(group, { shadows: false });
-  const city = createCity(kit, group, {
-    waterY: WATER, seed: 41, fog, time,
-    arcs: [[0, -46, 70, 0, 2], [-44, 0, 70, PI / 2, 2], [44, 0, 70, -PI / 2, 2], [0, 46, 70, PI, 2],
-      [0, -80, 150, 0, 3], [-76, 0, 130, PI / 2, 3], [76, 0, 130, -PI / 2, 3], [0, 80, 150, PI, 3],
-      [-52, -52, 50, PI / 4, 2], [52, -52, 50, -PI / 4, 2], [52, 52, 50, -3 * PI / 4, 2], [-52, 52, 50, 3 * PI / 4, 2]],
-  });
-
-  const many = rng(53), spots = [], tints = [];
-  while (spots.length < 1400 * 3) {
-    const a = many() * PI * 2, d = 14 + many() ** .8 * 90;
-    if (a > 2.1 && a < 2.9 && d > 18) continue; // our street: burned out of the grid
-    const clump = many() < .7 ? 3 : 1;
-    for (let k = 0; k < clump && spots.length < 1400 * 3; k++) {
-      spots.push(Math.sin(a) * d + (many() - .5) * 2.4, WATER + .5 + many() ** 2 * 5, Math.cos(a) * d + (many() - .5) * 2.4);
-      const c = many() < .86 ? [2.6, 1.3, .42] : [1.3, 1.8, 2.2], g = .3 + many() * .9;
-      tints.push(c[0] * g, c[1] * g, c[2] * g);
-    }
-  }
-  const dots = new T.BufferGeometry();
-  dots.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
-  dots.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
-  const port = new T.Points(kit.own(dots), kit.own(new T.PointsMaterial({ size: .3, vertexColors: true, fog: false })));
-  port.raycast = () => {};
-  group.add(port);
+  const city = createStreets(kit, WATER, time);
+  group.add(city.group);
 
   const hemi = new T.HemisphereLight();
   const sun = new T.DirectionalLight(); // through the windows; the walls stop nothing without shadows
@@ -312,7 +301,7 @@ export default async function tower(kit) {
   stop.name = 'blocker';
   group.add(stop);
 
-  const lampSet = L.lampUniforms([lamps[0], { p: [-20, -14, -40], power: 14 }, { p: [30, -14, -25], power: 14 }, { p: [-35, -13, 20], power: 14 }, { p: [15, -15, 40], power: 14 }, { p: [8, -15, -14], power: 8 }]);
+  const lampSet = L.lampUniforms([lamps[0]]); // the city's lamps draw their own reflections
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, fog, swell: 1.2 });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 1600, area: 22, height: 16, floor: -7, dry: [-R - .2, -8, -R - .2, R + .2, H + 1, R + .2] });
   const sky = L.createSky(kit);
@@ -323,7 +312,7 @@ export default async function tower(kit) {
     practicals: lamps,
     background: new T.Color(0x0d141c),
     exposure: 1.15,
-    envIntensity: .5,
+    envIntensity: .18,
     rig: { key: .12, rim: .45, look: .35 },
     envAt: [0, 1.6, .3],
     mirrors: [],
@@ -343,7 +332,7 @@ export default async function tower(kit) {
       polygon: Array.from({ length: 10 }, (_, i) => [Math.sin(i * STEP) * 2.6, Math.cos(i * STEP) * 2.6]),
       blocks: [{ x: -.55, z: -.85, r: .45 }, { x: .35, z: -.85, r: .45 }, { x: .95, z: -.45, r: .22 }],
     },
-    water(metres = 0) { water.position.y = WATER + metres; },
+    water(metres = 0) { water.position.y = WATER + metres; city.tide(metres); },
   };
   skies(kit, set, { sky, water, hemi, sun, lamps, lampSet });
   const day = set.light;
@@ -352,18 +341,26 @@ export default async function tower(kit) {
   set.light = name => {
     day(name);
     dark = name !== 'day' && name !== 'first';
-    // by night the windows carry the room: the sky and the moon through the panes only hint
-    if (name !== 'day') { hemi.intensity *= name === 'first' ? .6 : .045; sun.intensity *= name === 'first' ? .5 : .2; }
+    // by night the room is black but for her red lamp: the sky and the moon through the panes only hint
+    if (name !== 'day') { hemi.intensity = name === 'first' ? hemi.intensity * .6 : .08; sun.intensity *= name === 'first' ? .5 : .2; }
     sunAt = sun.intensity; hemiAt = hemi.intensity;
-    key.intensity = dark ? 0 : 10;
-    key.color.set(name === 'day' ? 0xc8d4da : L.WARM);
+    // one shadow lamp: from the cap by day; by night it lies on the floor under the windows, the city's answer from below
+    if (dark) { key.position.set(0, .12, -2.3); key.target.position.set(-.2, 1.9, .2); key.color.set(0xffa860); }
+    else { key.position.set(-.9, 2.8, .5); key.target.position.set(0, 0, -.7); key.color.set(name === 'day' ? 0xc8d4da : L.WARM); key.intensity = 10; }
     // Glass takes the sky's tone by day, the lamps' by night.
     tone.set({ first: 0x9a8a88, day: 0xaab2b6 }[name] ?? 0x4a5a70);
     glassLight.value.copy(tone);
     kit.materials.pilot.emissiveIntensity = name === 'day' ? .15 : 2.2;
     kit.materials.onAir.emissiveIntensity = name === 'day' ? .2 : 3;
-    port.visible = name !== 'day';
-    city.lights(name === 'day' ? 1 : 1.5); // the only lights left, so they must carry
+    city.power(name === 'day' ? 0 : name === 'first' ? .4 : 1);
+  };
+  // The answer. Reach 0..100 is the whole port (metres of the plan; 125 takes the last of the horizon).
+  set.answer = (from, to, seconds = 8) => city.answer(from, to, seconds);
+  set.voice = level => { city.hear(level); };
+  const write = set.write;
+  set.write = (entries, node) => {
+    if (node?.id === 'spire-entry') city.answer(0, 0, 0); // a new night in the tower: nobody has spoken yet
+    write(entries, node);
   };
   // skies() ticks the sky's share of the light; in this dark room much less of it, and the story's boards turn
   const sky_ = set.tick;
@@ -376,8 +373,199 @@ export default async function tower(kit) {
     sun.intensity = sunAt + flash * 5;
     hemi.intensity = hemiAt + flash * .7;
     glassLight.value.copy(tone).multiplyScalar(1 + flash * 6);
+    const lit = city.tick(dt);
+    if (dark) key.intensity = 16 * lit.wave * (1 + .5 * lit.voice);
+    time.value = t;
+    hung.forEach((pivot, i) => { pivot.rotation.z = Math.sin(t * (1.1 + i * .23) + i * 2) * .035; pivot.rotation.x = Math.sin(t * .8 + i) * .02; });
     stage.tick(dt, camera);
   };
   set.light('night');
   return set;
+}
+
+// ---------- the port at night, street by street ----------
+// Lamps on a crooked grid of streets, the drowned upper storeys between them, their reflections in the water.
+// Every lamp knows how far it is from the tower (`reach`), so the answer can run outward through them; all of
+// it is built once and only uniforms change.
+function createStreets(kit, waterY, time) {
+  const r = rng(53), c = Math.cos(.42), s = Math.sin(.42), FAR = 300;
+  const families = [0, 1].map(() => {
+    const list = [];
+    for (let v = -FAR - 10; v < FAR; v += 9 + r() * 4) list.push({ v, phase: r() * 6, amp: 2 + r() * 4 });
+    return list;
+  });
+  const wob = (line, u) => line.v + Math.sin(u * .035 + line.phase) * line.amp;
+  // our street: Low Bell, ahead and to the right, is a black hole in it
+  const hole = (x, z) => ((x * .43 - z * .9 - 68) / 36) ** 2 + ((x * .9 + z * .43) / 15) ** 2 < 1;
+  const avenue = (x, z) => ({ along: -x * .25 - z * .97, side: x * .97 - z * .25 });
+
+  const spots = [], tints = [], seeds = [];
+  const lamp = (x, z, gain = 1) => {
+    const d = Math.hypot(x, z);
+    if (d < 14 || d > FAR || hole(x, z)) return;
+    spots.push(x, waterY + 2.2 + r() * 1.3, z);
+    const k = r(), tone = k < .62 ? [1, .5, .15] : k < .9 ? [1, .66, .3] : [1, .84, .6];
+    const g = gain * (.55 + r() * .9);
+    tints.push(tone[0] * g, tone[1] * g, tone[2] * g);
+    seeds.push(r());
+  };
+  families.forEach((list, f) => {
+    for (const line of list) {
+      for (let u = -FAR; u < FAR;) {
+        const w = wob(line, u), a = f ? w : u, b = f ? u : w;
+        const x = a * c - b * s, z = a * s + b * c, d = Math.hypot(x, z);
+        u += d < 110 ? 1.9 : d < 200 ? 3.2 : 5;
+        const main = avenue(x, z);
+        if (r() < .2 || (main.along > 0 && Math.abs(main.side) < 7)) continue;
+        lamp(x + (r() - .5) * .7, z + (r() - .5) * .7);
+      }
+    }
+  });
+  for (let d = 20; d < FAR; d += d < 140 ? 2.6 : 4.5) { // one wide way out to the far shore
+    for (const side of [-4.5, 4.5]) lamp(-d * .25 + side * .97, -d * .97 - side * .25, 1.35);
+  }
+  for (let i = 0; i < 1500; i++) { const a = r() * PI * 2, d = 16 + r() ** .7 * 250; lamp(Math.sin(a) * d, Math.cos(a) * d, .6); }
+
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
+  geometry.setAttribute('seed', new T.Float32BufferAttribute(seeds, 1));
+  kit.own(geometry);
+
+  const uniforms = { uWave: { value: 0 }, uVoice: { value: 0 }, uPower: { value: 1 }, uTime: time, uHeight: { value: 1080 }, uWater: { value: waterY } };
+  // how lit a lamp at `reach` is: dim, then a flicker as the answer gets to it, a crest on the front, then her voice
+  const WAKE = `uniform float uWave, uVoice, uPower, uTime;
+    float wake(float reach, float n) {
+      float since = uWave - reach - n * 5.;
+      float on = step(0., since) * (since < 4. ? mix(.15, 1., step(.45, fract(since * 1.4 + n * 7.))) : 1.);
+      float crest = step(0., since) * exp(-since * .22);
+      float asleep = fract(n * 13.7) < .2 ? .34 : .07;
+      return uPower * max(asleep, on * (.8 + .9 * crest + .65 * uVoice));
+    }`;
+  const lampMaterial = reflect => kit.own(new T.ShaderMaterial({
+    name: reflect ? 'street reflections' : 'street lamps', uniforms, vertexColors: true, transparent: true,
+    depthWrite: false, blending: T.AdditiveBlending, defines: reflect ? { REFLECT: 1 } : {},
+    vertexShader: `${WAKE}
+      uniform float uHeight, uWater; attribute float seed; varying vec3 tone; varying float vSeed;
+      void main(){
+        vec3 p = (modelMatrix * vec4(position, 1.)).xyz;
+        float d = length(p.xz);
+        float lit = wake(d / 2.6, seed);
+        #ifdef REFLECT
+          float h = p.y - uWater, k = h / max(cameraPosition.y - uWater + h, .1);
+          p = vec3(mix(p.x, cameraPosition.x, k), uWater + .05, mix(p.z, cameraPosition.z, k));
+        #endif
+        vec4 mv = viewMatrix * vec4(p, 1.);
+        gl_Position = projectionMatrix * mv;
+        float px = (1.35 + .25 * uVoice * step(.5, lit)) * projectionMatrix[1][1] * uHeight * .5 / max(-mv.z, 1.);
+        #ifdef REFLECT
+          px *= 2.6;
+        #endif
+        gl_PointSize = max(px, 2.2);
+        tone = color * lit * 2.3 * exp(-d * .0032) * min(1., px / 2.2 + .25);
+        vSeed = seed;
+      }`,
+    fragmentShader: `uniform float uTime; varying vec3 tone; varying float vSeed;
+      void main(){
+        vec2 q = gl_PointCoord - .5;
+        #ifdef REFLECT
+          float broken = .5 + .5 * sin(q.y * 38. - uTime * 3.1 + vSeed * 40. + sin(q.y * 17. + uTime * 1.7) * 2.);
+          float a = exp(-q.x * q.x * 130.) * max(0., 1. - abs(q.y) * 2.) * smoothstep(.15, .75, broken) * .42;
+        #else
+          float rr = length(q) * 2.;
+          float a = smoothstep(.46, .16, rr) + .3 * exp(-rr * rr * 5.) * smoothstep(1., .7, rr);
+        #endif
+        if (a * max(tone.r, tone.g) < .003) discard;
+        gl_FragColor = vec4(tone, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const group = new T.Group();
+  const size = new T.Vector4();
+  for (const reflect of [false, true]) {
+    const points = new T.Points(geometry, lampMaterial(reflect));
+    points.raycast = () => {};
+    points.frustumCulled = false;
+    points.renderOrder = 2;
+    points.onBeforeRender = renderer => { uniforms.uHeight.value = renderer.getCurrentViewport(size).w; };
+    group.add(points);
+  }
+  // night/tower.js still draws its own wave over the lamps it finds here; hidden, and gone once it calls answer()
+  const old = new T.Points(geometry, kit.own(new T.PointsMaterial({ size: .3, vertexColors: true, fog: false })));
+  old.visible = false;
+  old.raycast = () => {};
+
+  // The houses: what is left above the water, gabled, warmed from the street below when the street wakes.
+  const shape = new T.Shape([[-.5, 0], [.5, 0], [.5, .62], [0, 1], [-.5, .62]].map(([x, y]) => new T.Vector2(x, y)));
+  const house = kit.own(new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5));
+  const places = [], n = [];
+  const clearOfStreets = (x, z, gap) => {
+    const a = x * c + z * s, b = -x * s + z * c;
+    return families.every((list, f) => list.every(line => Math.abs((f ? a : b) - wob(line, f ? b : a)) > gap));
+  };
+  for (let i = 0; i < 40000 && places.length < 2600; i++) {
+    const angle = r() * PI * 2, d = 24 + r() ** .8 * 200, x = Math.sin(angle) * d, z = Math.cos(angle) * d;
+    const main = avenue(x, z);
+    if ((main.along > 0 && Math.abs(main.side) < 8) || !clearOfStreets(x, z, 2.6)) continue;
+    places.push(new T.Matrix4().compose(V(x, waterY - .2, z), new T.Quaternion().setFromAxisAngle(V(0, 1, 0), -.42 + (r() < .5 ? 0 : PI / 2) + (r() - .5) * .2),
+      V(3 + r() * 2, 1.8 + r() ** 2 * 3.2, 3 + r() * 3.5)));
+    n.push(r());
+  }
+  house.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(n), 1));
+  const walls = new T.InstancedMesh(house, kit.own(new T.ShaderMaterial({
+    name: 'drowned houses', uniforms,
+    vertexShader: `uniform float uWater; attribute float seed; varying vec3 wPos, wNormal; varying float vSeed, vReach;
+      void main(){
+        mat4 m = modelMatrix * instanceMatrix;
+        vec4 w = m * vec4(position, 1.);
+        wPos = w.xyz; vSeed = seed; vReach = length(m[3].xz) / 2.6;
+        wNormal = normalize(mat3(m) * (normal / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz))));
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `${WAKE}
+      uniform float uWater; varying vec3 wPos, wNormal; varying float vSeed, vReach;
+      void main(){
+        vec3 nn = normalize(wNormal);
+        float lit = wake(vReach, vSeed), high = max(wPos.y - uWater, 0.);
+        vec3 col = vec3(.0022, .0038, .0068);
+        float roof = smoothstep(.25, .5, nn.y);
+        col = mix(col, vec3(.007, .012, .020) * (.6 + .8 * vSeed) * (1. + .5 * nn.x), roof);
+        col += vec3(.20, .075, .016) * lit * exp(-high / 1.5) * (1. - roof);
+        col += vec3(.012, .0055, .0015) * lit * roof;
+        float along = dot(wPos.xz, vec2(-nn.z, nn.x));
+        vec2 cell = floor(vec2(along / .9, high / 1.2)), f = fract(vec2(along / .9, high / 1.2));
+        float pane = step(.3, f.x) * step(f.x, .7) * step(.3, f.y) * step(f.y, .75) * (1. - roof);
+        float pick = fract(sin(dot(cell + vSeed * 91., vec2(12.99, 78.23))) * 43758.5);
+        col += vec3(1.4, .7, .22) * pane * step(.9, pick) * smoothstep(.2, .9, lit);
+        col *= exp(-length(wPos.xz) * .0045);
+        gl_FragColor = vec4(col, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })), places.length);
+  places.forEach((m, i) => walls.setMatrixAt(i, m));
+  walls.computeBoundingSphere();
+  walls.raycast = () => {};
+  group.add(walls, old);
+
+  let target = 0, rate = 0, voice = 0, heard = 0;
+  return {
+    group,
+    power(k) { uniforms.uPower.value = k; },
+    tide(metres) { group.position.y = metres; uniforms.uWater.value = waterY + metres; },
+    hear(level) { heard = level; },
+    answer(from, to, seconds) {
+      target = to;
+      uniforms.uWave.value = seconds > 0 ? from : to;
+      rate = seconds > 0 ? Math.abs(to - from) / seconds : 0;
+    },
+    tick(dt) {
+      const at = uniforms.uWave.value;
+      uniforms.uWave.value = at + Math.sign(target - at) * Math.min(Math.abs(target - at), rate * dt);
+      voice += (heard - voice) * Math.min(1, dt * (heard > voice ? 18 : 5));
+      uniforms.uVoice.value = voice;
+      return { wave: Math.min(1, uniforms.uWave.value / 100), voice };
+    },
+  };
 }

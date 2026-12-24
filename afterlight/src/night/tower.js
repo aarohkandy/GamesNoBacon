@@ -486,10 +486,10 @@ async function herRoom(ctx) {
       b.style.pointerEvents = 'auto';
       return {b, at, run};
     };
-    const act = async fn => {
+    const act = async (fn, {quiet = true} = {}) => {
       busy = true;
       writing?.remove();
-      ctx.quiet();
+      if (quiet) ctx.quiet(); // a cord going home does not cut off the voice the last one woke
       try { await fn(); } finally { busy = false; idle.poke(); }
     };
 
@@ -699,7 +699,7 @@ async function herRoom(ctx) {
     // ---- the things, and where they are on the screen ----
     const things = [
       ...lines.map(line => {
-        const thing = ring('Push the ' + line.name.toLowerCase() + ' cord home', () => line.plug.position, () => act(() => seat(line)));
+        const thing = ring('Push the ' + line.name.toLowerCase() + ' cord home', () => line.plug.position, () => act(() => seat(line), {quiet:false}));
         thing.view = 'desk';
         thing.gone = () => line.home;
         thing.b.addEventListener('pointerdown', grab(line));
@@ -786,7 +786,8 @@ async function herRoom(ctx) {
 
 /** A stand-in for the talk key (owner B): hold it, or Space; a quick click keeps it down until the next. */
 function talkKey(ctx) {
-  const key = el('button', 'night-key', ctx.root, '<span><i class="night-lamp"></i> <b>Hold to talk</b></span><small>Hold: you are on air. Let go: you hear them.</small>');
+  const verb = ctx.reducedMotion ? 'Press' : 'Hold', off = ctx.reducedMotion ? 'Press again' : 'Let go';
+  const key = el('button', 'night-key', ctx.root, `<span><i class="night-lamp"></i> <b>${verb} to talk</b></span><small>${verb}: you are on air. ${off}: you hear them.</small>`);
   key.type = 'button';
   key.hidden = true;
   const lamp = key.querySelector('.night-lamp'), words = key.querySelector('b');
@@ -799,7 +800,7 @@ function talkKey(ctx) {
     key.toggleAttribute('data-down', down);
     key.setAttribute('aria-pressed', String(down));
     lamp.classList.toggle('on', down);
-    words.textContent = down ? 'On air' : 'Hold to talk';
+    words.textContent = down ? 'On air' : verb + ' to talk';
     ctx.cue(down ? 'radio' : 'select');
     for (const fn of [...changed]) fn(down);
   };
@@ -807,6 +808,7 @@ function talkKey(ctx) {
   const press = () => { if (!ctx.paused && !key.hidden) set(!down); };
   const release = () => { if (!ctx.reducedMotion && down && now - since > .3) set(false); };
   key.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+  key.addEventListener('click', e => { if (e.detail === 0) press(); }); // a screen reader's press: it toggles
   ctx.listen(window, 'pointerup', release);
   ctx.listen(window, 'pointercancel', release);
   const space = e => e.code === 'Space' || (e.key === 'Enter' && e.target === key);
@@ -949,7 +951,8 @@ async function onAir(ctx) {
     ctx.cue('radio');
     const speaking = ctx.say('t12');
     const stopCounting = ctx.frame(dt => { age += dt; });
-    const off = key.on(down => { if (!down && age <= 2) inTime = true; });
+    const grace = ctx.timers ? 2 * ctx.timers : Infinity; // no clock with timers off, twice as long with long ones
+    const off = key.on(down => { if (!down && age <= grace) inTime = true; });
     if (!key.down) inTime = true; // she let go before he got a word out
     await speaking;
     await ctx.wait(.3);

@@ -3,16 +3,17 @@
 // thins out along its z1 (near) edge.
 import * as T from 'three';
 
-export function createFlood(kit, { rect: [x0, x1, z0, z1], y = .04, time, lamps, mirror, fog }) {
+export function createFlood(kit, { rect: [x0, x1, z0, z1], pierced = [], y = .04, time, lamps, mirror, fog }) {
   const material = kit.own(new T.ShaderMaterial({
     name: 'flood', transparent: true, depthWrite: false,
     uniforms: {
       ...lamps, ...mirror.uniforms, wetTime: time, shore: { value: z1 },
+      legs: { value: Array.from({ length: 12 }, (_, i) => new T.Vector2(...(pierced[i] ?? [999, 999]))) },
       fogColor: { value: fog.color }, fogDensity: { value: fog.density },
     },
     vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(wPos,1.); }`,
     fragmentShader: `
-      uniform float wetTime, shore, fogDensity; uniform vec3 fogColor, lampPos[8], lampCol[8];
+      uniform float wetTime, shore, fogDensity; uniform vec2 legs[12]; uniform vec3 fogColor, lampPos[8], lampCol[8];
       uniform sampler2D mirrorMap; uniform mat4 mirrorVP;
       varying vec3 wPos;
       float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -38,6 +39,11 @@ export function createFlood(kit, { rect: [x0, x1, z0, z1], y = .04, time, lamps,
         float e = .08, w = wave(p), range = distance(cameraPosition, wPos);
         vec2 slope = vec2(wave(p + vec2(e, 0.)) - w, wave(p + vec2(0., e)) - w) / e * .09;
         slope += rings(p) * .1 * smoothstep(24., 5., range);
+        // rings walking out from everything that stands in it
+        for (int i = 0; i < 12; i++) {
+          vec2 d = p - legs[i]; float r = length(d);
+          if (r < .9 && r > .001) slope += d / r * cos(r * 34. - wetTime * 4. + float(i)) * .085 * exp(-r * 4.);
+        }
         vec3 N = normalize(vec3(-slope.x, 1., -slope.y));
         vec3 view = normalize(cameraPosition - wPos);
         float fres = .09 + .91 * pow(1. - clamp(dot(N, view), 0., 1.), 3.);
@@ -53,8 +59,11 @@ export function createFlood(kit, { rect: [x0, x1, z0, z1], y = .04, time, lamps,
           float s = pow(max(dot(N, normalize(view + L * inversesqrt(d2))), 0.), 420.);
           color += lampCol[i] * s * 55. / (10. + d2);
         }
+        // the thin pale wet line where the setts go under
+        float line = smoothstep(.0, .035, depth) * smoothstep(.13, .05, depth);
+        color += line * vec3(.05, .07, .08);
         float f = 1. - exp(-pow(range * fogDensity, 2.));
-        gl_FragColor = vec4(mix(color, fogColor, f), mix(.0, .96, depth));
+        gl_FragColor = vec4(mix(color, fogColor, f), max(mix(.0, .96, depth), line * .5));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

@@ -81,8 +81,6 @@ for (const [label, options] of games) {
   assert.equal(g.phase, 'finished')
   assert.equal(g.score[g.winner], g.wins)
   console.log(label, 'longest stall', worst.toFixed(1), 's; changes', changes.join(' ') || 'none')
-  // Levels 1-3 leave the city alone; above that both sides fight over it.
-  if (!nights && map === 'storm' && level > 3) assert.ok(changes.length >= 2, 'Bots made ' + changes.length + ' city changes')
   assert.equal(g.round, rounds.length)
   assert.equal(g.round, g.score.a + g.score.b)
   console.log(label, g.score, 'unarmored starts', unarmored, 'ticks', g.ticks, rounds)

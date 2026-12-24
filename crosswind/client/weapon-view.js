@@ -5,7 +5,8 @@ import { GEAR } from '../shared/gear.js'
 import { createFlashGate } from './flash.js'
 import { Build } from './weapon-guns.js'
 import { createRealGun, whenLoaded, COACH_HINGE } from './weapon-assets.js'
-import { createArms, createPose, surface } from './weapon-arms.js'
+import { createArms, createPose, surface, packPose, unpackPose } from './weapon-arms.js'
+import grips from './weapon-grips.js'
 import { sideOf } from './avatars.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
@@ -35,7 +36,20 @@ const THUMB = [[-0.82, 0.45, -0.34], [-0.1, -0.02, -1], [0.14, -0.2, -0.97]]
 const mirror = list => list.map(([x, y, z]) => [-x, y, z])
 
 // The hands of one person on one gun: trigger hand, support hand, and the hand on the magazine.
-function hold(arms, id, gun) {
+// Finding them takes seconds of searching, so the game reads the answers from weapon-grips.js.
+const hold = (arms, kind, id) => Object.fromEntries(Object.entries(grips[kind][id])
+  .map(([name, numbers]) => [name, unpackPose(arms.sides[name === 'right' ? 'R' : 'L'], numbers)]))
+
+/** Searches out every grip, for scripts/bake-grips.js and the test that keeps its table honest. */
+export function solveGrips() {
+  return Object.fromEntries(['striker', 'company'].map(kind => {
+    const arms = createArms(kind, new THREE.Group())
+    return [kind, Object.fromEntries(Object.keys(poses).map(id => [id, Object.fromEntries(
+      Object.entries(solveHold(arms, id, createRealGun(id, guns[id]))).map(([name, pose]) => [name, packPose(pose)]))]))]
+  }))
+}
+
+function solveHold(arms, id, gun) {
   const spec = poses[id]
   const meshes = []
   gun.model.updateMatrixWorld(true)
@@ -270,7 +284,7 @@ export function createPeriodView(camera) {
     for (const [side, kind] of [['strikers', 'striker'], ['company', 'company']]) {
       const arms = createArms(kind, group)
       const holds = {}
-      for (const id in poses) holds[id] = hold(arms, id, take(id).gun)
+      for (const id in poses) holds[id] = hold(arms, kind, id)
       arms.group.visible = side === 'strikers'
       people[side] = { arms, holds, work: wireWork(arms) }
     }

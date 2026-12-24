@@ -34,6 +34,8 @@ export const KINDS = {
   // Enamel over a bare warm bulb: a pool on the flags, the ceiling lit only by what comes back.
   metro: { color: [1, .72, .44], power: 22, cone: [.75, .1], radius: 7, soft: .35 },
   hurricane: { color: kelvin(2000), power: 34, radius: 7, soft: .4 },
+  // Cape's wall lanterns: out by day, lit in a night or dusk row.
+  lantern: { color: kelvin(2200), power: 26, radius: 6, soft: .4 },
   tramWindow: { color: kelvin(2600), power: 16, cone: [1, -.1], radius: 6, soft: 1 },
   // The wreck fires: orange red, low, gone within three metres of their own size, never still.
   fire: { color: [1, .34, .06], power: 78, radius: 3.2, soft: .2 }

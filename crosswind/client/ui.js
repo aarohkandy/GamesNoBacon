@@ -278,7 +278,7 @@ function owns(me, id) {
 }
 
 function paintShop(game, me, shop, pending) {
-  setText('credits', pounds(me.money))
+  setText('purse', pounds(me.money))
   setText('buy-phase', game.awaitPartner ? 'Waiting for player 2' : 'Buy phase  /  ' + clock(game.remaining))
   for (const { row, item, price, stats, warning } of shop) {
     const owned = owns(me, item.id)

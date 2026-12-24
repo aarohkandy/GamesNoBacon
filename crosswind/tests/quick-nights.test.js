@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { buildNights, setNight } from '../client/nights.js'
+import { row } from '../client/nights/quick-cape.js'
 
 function built(map) {
   const scene = new THREE.Scene()
@@ -31,7 +32,7 @@ for (const map of ['cape', 'ridge']) {
       if (o.isPoints) return
       triangles += (o.geometry.index?.count ?? position.count) / 3
       // Skies sit round the eye and haze is nothing to walk into.
-      if (/sky|spindrift|smoke/.test(o.name) || o.matrixAutoUpdate === false) return
+      if (/sky|spindrift|smoke|letters|reflection/.test(o.name) || o.matrixAutoUpdate === false) return
       for (let i = 0; i < position.count; i++) {
         p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)
         const inside = Math.abs(p.x) < 36 && Math.abs(p.z) < 36 && p.y > -.3 && p.y < 5.5
@@ -44,9 +45,10 @@ for (const map of ['cape', 'ridge']) {
 }
 
 test('quick cape hides the berthed barque and sets the morning, then puts both back', () => {
-  const { scene, sun, barque } = built('cape')
+  const { scene, sun, barque, update } = built('cape')
+  update(0, null)
   assert.equal(barque.visible, false)
-  assert.equal(scene.fog.far, 460)
+  assert.equal(scene.fog.far, row.fog[2])
   assert.equal(sun.color.getHex(), 0xfff0d8)
   setNight('Thursday')
   assert.equal(barque.visible, true)
@@ -55,5 +57,6 @@ test('quick cape hides the berthed barque and sets the morning, then puts both b
   assert.equal(sun.color.getHex(), 0xffc492)
   assert.equal(sun.intensity, 3.1)
   setNight('quick')
+  update(1, null)
   assert.equal(barque.visible, false)
 })

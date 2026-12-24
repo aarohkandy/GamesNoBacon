@@ -1,7 +1,7 @@
 // The lines (PLAN.md 4.10), before the three ferry landings: three people in black water and one rope.
 // Hold to haul; when the boat heels Sil shouts slack and you let go. The third one's hands give out.
 import * as T from 'three';
-import { createProps, createCameraRig, createRope, createHandLamp, createPole, createRing, createBlanket, bodyOf, sag } from './ferry-props.js';
+import { createProps, createCameraRig, createRope, createHandLamp, createPole, createRing, createBlanket, bodyOf, sag, warm } from './ferry-props.js';
 import { holdOn, until } from './ferry-ui.js';
 import { createHand } from '../film/hand.js';
 
@@ -191,7 +191,8 @@ export async function theLines(ctx) {
     ctx.root.append(button);
     button.hidden = true;
     let down = false, auto = false, idle = 0;
-    const press = () => { if (!ctx.paused && !button.hidden) { down = true; idle = 0; if (ctx.reducedMotion) auto = true; } };
+    // once you have left it to do itself it goes on by itself, until you take it again (reduced motion: a press each stretch)
+    const press = () => { if (!ctx.paused && !button.hidden) { down = true; idle = 0; auto = ctx.reducedMotion; } };
     const release = () => { down = false; idle = 0; };
     ctx.listen(button, 'pointerdown', e => { if (e.button === 0) press(); });
     ctx.listen(window, 'pointerup', release);
@@ -206,40 +207,40 @@ export async function theLines(ctx) {
       button.textContent = label;
       if (button.hidden) { button.hidden = false; button.focus({preventScroll:true}); }
     };
-    const put = () => { button.hidden = true; down = false; auto = false; idle = 0; };
+    const put = () => { button.hidden = true; down = false; if (ctx.reducedMotion) auto = false; idle = 0; };
     const slackSoon = () => ctx.prefs.timers === 'off' ? Infinity : ctx.prefs.timers === 'long' ? 2.4 : 1.2;
 
     /** One stretch of the haul, up to `stop` (0..1). The hold does itself after 14 idle seconds. */
     function haul(s, stop, label) {
       let throwing = s.rope ? 0 : .55, was = false;
-        offer(label);
-        return until(ctx, dt => {
-          if (!down && !auto) {
-            idle += dt;
-            if (idle >= 14) auto = true;
-          }
-          const on = down || auto;
-          if (on && !was) { ctx.say('f7'); if (!s.rope) ctx.cue('lantern'); }
-          was = on;
-          button.toggleAttribute('data-down', on);
-          if (!on) {
-            strain = Math.max(.25, strain - dt * 1.6);
-            return;
-          }
-          if (throwing > 0) { // the throw first
-            throwing -= dt;
-            thrown = smooth(1 - throwing / .55);
-            if (throwing <= 0) { s.rope = 1; thrown = 0; ctx.cue('splash'); }
-            return;
-          }
-          strain = Math.min(1, strain + dt * 3);
-          pull += dt * 6.5;
-          s.progress = Math.min(stop, (s.progress ?? 0) + dt / 5.2);
-          s.x = T.MathUtils.lerp(s.from[0], NEAR_X, s.progress);
-          s.z = T.MathUtils.lerp(s.from[1], HAUL_Z, smooth(s.progress * 1.6));
-          button.style.setProperty('--held', String(s.progress));
-          if (s.progress >= stop) return true;
-        });
+      offer(label);
+      return until(ctx, dt => {
+        if (!down && !auto) {
+          idle += dt;
+          if (idle >= 14) auto = true;
+        }
+        const on = down || auto;
+        if (on && !was) { ctx.say('f7'); if (!s.rope) ctx.cue('lantern'); }
+        was = on;
+        button.toggleAttribute('data-down', on);
+        if (throwing > 0 && (on || thrown > 0)) { // the throw first; once it has left your hand it lands
+          throwing -= dt;
+          thrown = smooth(1 - throwing / .55);
+          if (throwing <= 0) { s.rope = 1; thrown = 0; ctx.cue('splash'); }
+          return false;
+        }
+        if (!on) {
+          strain = Math.max(.25, strain - dt * 1.6);
+          return false;
+        }
+        strain = Math.min(1, strain + dt * 3);
+        pull += dt * 6.5;
+        s.progress = Math.min(stop, (s.progress ?? 0) + dt / 5.2);
+        s.x = T.MathUtils.lerp(s.from[0], NEAR_X, s.progress);
+        s.z = T.MathUtils.lerp(s.from[1], HAUL_Z, smooth(s.progress * 1.6));
+        button.style.setProperty('--held', String(s.progress));
+        if (s.progress >= stop) return true;
+      });
     }
 
     /** The boat heels and the line must run. Resolves true if it was let go in time. */
@@ -258,13 +259,13 @@ export async function theLines(ctx) {
         if (after < 0) {
           strain = Math.min(1.15, strain + dt);
           const free = byItself ? age > .5 : !down;
-          if (free) { good = true; after = 0; auto = false; }
+          if (free) { good = true; after = 0; if (ctx.reducedMotion) auto = false; }
           else if (age > limit) { after = 0; jerk = 1; ctx.cue('splash'); }
           return false;
         }
         after += dt;
         if (good) strain = Math.max(0, strain - dt * 4);
-        return after > (good ? 1.0 : 1.1) && !down;
+        return after > 1 && (good || !down);
       }).then(() => { button.style.color = ''; return good; });
     }
 
@@ -277,7 +278,7 @@ export async function theLines(ctx) {
       if (s.i === 1) rig.cam(...WIDE, 1.3);
       const stops = [...s.stops, s.gives ?? 1];
       for (let n = 0; n < stops.length; n++) {
-        await haul(s, stops[n], n ? 'Hold: haul' : 'Hold: throw and haul');
+        await haul(s, stops[n], s.rope ? 'Hold: haul' : 'Hold: throw and haul');
         if (s.i === 0 && n === 0) ctx.tip('');
         if (n === stops.length - 1) break;
         if (!await slack(s.i === 0 && n === 0)) {
@@ -347,7 +348,7 @@ export async function theLines(ctx) {
       s.actor.play('sit_2');
       s.actor.person.feel('tired', .9, .1);
       set.looks[s.who] = V(x + 1.4, .3, z - .4);
-      s.actor.update(.001, {still:true});
+      for (let i = 0; i < 16; i++) s.actor.update(.05);
       s.actor.root.updateMatrixWorld(true);
       const hips = s.actor.person.bones['Bip01 Pelvis'].getWorldPosition(V());
       const blanket = createBlanket(props, saved, {x:hips.x + .3, z:hips.z, w:.66, d:.92, yaw:Math.PI / 2, floor:0, slope:3},
@@ -359,6 +360,7 @@ export async function theLines(ctx) {
 
     // ---- play ----
     rig.cam(...WIDE);
+    await warm(ctx, set, rig.camera);
     await ctx.wait(.9);
     await ctx.say(swimmers[0]?.hail ?? 'f9');
     rig.cam(...CLOSE, 1.6);

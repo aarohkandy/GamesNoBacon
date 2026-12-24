@@ -32,7 +32,7 @@ function run(name) {
   const events = []
   data.frames.forEach((f, k) => {
     const time = 1000 + k * 1000 / 30
-    for (const e of detector.push({ time, hands: f.h.map(points), world: f.w.map(points), seen: f.n?.map(([x, y, size, ...p]) => ({ x, y, size, p })), sourceWidth: width, sourceHeight: height }))
+    for (const e of detector.push({ time, hands: f.h.map(points), world: f.w.map(points), seen: f.n?.map(q => Array.isArray(q) ? { x: q[0], y: q[1], size: q[2], p: q.slice(3) } : q), looks: f.k, sourceWidth: width, sourceHeight: height }))
       if (e.type !== 'give') events.push({ ...e, s: (e.t - 1000) / 1000 })
     const light = detector.state(time + latency)
     frames.push({ s: k / 30, left: snapshot(light.left), right: snapshot(light.right) })

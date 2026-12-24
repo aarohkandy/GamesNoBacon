@@ -312,7 +312,7 @@ export default {
       await ctx.wait(.7);
       seeWriter(false);
       close(1.77, 3.5, 1.9);
-      await ctx.wait(1.1);
+      await ctx.wait(2.4); // she does not come down, and says nothing
       await ctx.say('m3', {mood:'warm', gap:.9});
       heels();
       await ctx.wait(.7);

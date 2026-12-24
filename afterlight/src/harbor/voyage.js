@@ -46,6 +46,7 @@ function lanternGates(scene) {
     for (const sign of [-1,1]) {
       const group = new T.Group();
       group.position.set(x+sign*width/2,0,z);
+      group.scale.setScalar(1.55);
       const emitter = new T.Sprite(aura);
       emitter.position.set(0,1.2,.2);
       const light = new T.Mesh(lens,glass);
@@ -75,7 +76,7 @@ function lanternGates(scene) {
         group.position.y = Math.sin(t*1.88+i)*.04;
         group.rotation.z = Math.sin(t*1.42+i*.87)*.03;
         const target = Math.floor(i/2)===met.length;
-        emitter.scale.setScalar((target ? 3.4 : 1.5) * (.9+.1*Math.sin(t*4.3)));
+        emitter.scale.setScalar((target ? 4.2 : 1.8) * (.9+.1*Math.sin(t*4.3)));
       });
       bits.forEach((mesh,i)=>{
         mesh.position.y = Math.sin(t*1.5+i*2.1)*.09;

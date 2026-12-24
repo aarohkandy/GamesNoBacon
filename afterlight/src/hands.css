@@ -1,0 +1,54 @@
+/* The hand screens are places too: one lamp from one side, deep falloff, no flat fill. */
+
+/* The lantern on black water (lantern-water.js) covers the room until she has decided. */
+.lantern-water {position:absolute;left:0;top:var(--bar);width:100%;height:calc(100% - var(--bar) * 2);display:block;pointer-events:none;animation:fade-in .5s both}
+.lantern-water:has(+ .dilemma.decided) {animation:none;opacity:0;transition:opacity .3s}
+
+/* Her hands on the rope fill the frame (bell-rope.js); the market falls back, soft and dark. */
+.bell-hands {position:absolute;left:0;top:var(--bar);width:100%;height:calc(100% - var(--bar) * 2);z-index:-1;pointer-events:none}
+#game[data-view=bell] canvas.film {filter:blur(7px) brightness(.42) saturate(.85)}
+
+/* The night bag: the boat round it goes soft and falls off into the dark. */
+.satchel::after {content:"";position:absolute;inset:var(--bar) 0;z-index:-1;pointer-events:none;
+  -webkit-backdrop-filter:blur(7px) brightness(.55) saturate(.85);backdrop-filter:blur(7px) brightness(.55) saturate(.85);
+  -webkit-mask-image:radial-gradient(ellipse 34% 46% at 50% 52%,transparent 55%,#000);mask-image:radial-gradient(ellipse 34% 46% at 50% 52%,transparent 55%,#000)}
+.satchel.examining::after {-webkit-mask-image:radial-gradient(ellipse 28% 44% at 60% 50%,transparent 55%,#000);mask-image:radial-gradient(ellipse 28% 44% at 60% 50%,transparent 55%,#000)}
+
+/* The radio: the wheelhouse green as its one key, low on the left; the panel narrower, nothing flat behind it. */
+.at-root {
+  background:
+    radial-gradient(ellipse 34% 52% at 70% 68%,#3fbf851f,transparent 70%),
+    radial-gradient(ellipse 96% 82% at 36% 56%,transparent 34%,#010405e6),
+    linear-gradient(90deg,transparent 46%,#020708b0 74%,#010304f0);
+}
+@media(min-width:1000px) and (min-height:621px) {
+  .at-root {--at-size:clamp(166px,min(16vw,31vh),262px);padding-right:clamp(36px,4.6vw,100px)}
+  .at-instrument {width:clamp(340px,24.5vw,400px)}
+  .at-instrument h2 {font-size:clamp(34px,2.5vw,44px)}
+}
+/* lit from below left, falling to black up and right; the shadow goes the same way */
+.at-dial::after {content:"";position:absolute;inset:19.8%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 12% 88%,#6dffb066,#6dffb000 52%),linear-gradient(38deg,transparent 30%,#020705b8 72%,#010302eb)}
+.at-knob {box-shadow:12px -9px 24px #000d,-2px 3px 10px #3fbf8538,inset 0 0 2px #ffe7b8}
+.at-label,.at-band {text-shadow:0 0 18px #3fbf8540}
+
+/* The switchboard: one lamp up to the left, everything else dropping away from it. */
+#game[data-view=stations] canvas.film {filter:blur(6px) brightness(.4) saturate(.8)}
+.as-root {
+  background:
+    radial-gradient(ellipse 42% 52% at 10% 8%,#ffa95a24,transparent 70%),
+    radial-gradient(ellipse 96% 100% at 22% 26%,#02060700 22%,#010304f2 82%);
+}
+.as-panel {
+  background:
+    radial-gradient(ellipse 80% 120% at 4% -10%,#ffb06659,#ff96501a 40%,transparent 62%),
+    repeating-linear-gradient(162deg,#13242540 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,#31423f,#152224 46%,#070d0f 88%);
+  box-shadow:
+    inset 2px 2px 2px #ffd9a866,inset -3px -4px 4px #000d,
+    0 2px 0 2px #101a1c,0 5px 0 2px #05090b,30px 38px 56px -8px #000e;
+}
+.as-panel::after {content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(ellipse 118% 150% at 6% -6%,#ffa95a14,transparent 30%,#010304a8 72%,#010203de)}
+.as-socket {box-shadow:7px 10px 12px #000d,0 0 0 2px #091414,0 0 0 4px #80918240,inset 0 0 2px 1px #ffe7ad}
+.as-plate {box-shadow:inset 0 1px 0 #fff1c58c,inset 0 -2px 1px #4c301a7a,5px 7px 8px #000c,0 0 0 2px #172020}

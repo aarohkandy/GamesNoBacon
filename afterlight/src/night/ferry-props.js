@@ -94,6 +94,24 @@ export function createCameraRig(ctx) {
   };
 }
 
+/**
+ * Build what a set can now show before it is first drawn (the film draws into an HDR target, so compile
+ * for one), hidden things included: no freeze when the blanket, the tin or a hand first appears.
+ */
+export async function warm(ctx, set, camera) {
+  const renderer = ctx.renderer;
+  if (!renderer?.compileAsync) return;
+  const target = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType}), was = renderer.getRenderTarget();
+  const hidden = [];
+  set.scene.traverse(o => { if (!o.visible && !o.isLight && !o.name.startsWith('townsfolk')) { hidden.push(o); o.visible = true; } });
+  renderer.setRenderTarget(target);
+  const built = renderer.compileAsync(set.scene, camera);
+  renderer.setRenderTarget(was);
+  for (const o of hidden) o.visible = false;
+  await built.catch(error => console.warn('Afterlight ferry warm', error));
+  target.dispose();
+}
+
 // ---- rope ----
 export function createRope(props, {radius = .02, segments = 72, sides = 7} = {}) {
   const map = props.own(canvasMap(64, 64, (g, w, h) => {

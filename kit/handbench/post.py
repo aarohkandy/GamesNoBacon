@@ -40,7 +40,9 @@ def one(clip):
         Image.fromarray(a).save(f'{out}/{k:04d}.jpg', quality=92)
     run = lambda rate, args, name: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(rate), '-i', f'{out}/%04d.jpg',
                                                    *args, f'{HERE}/videos/{name}'], check=True)
-    run(SLOW, ['-pix_fmt', 'yuv420p'], f'{clip}.y4m')
+    bare = os.environ.get('BARE')   # training sequences: the mp4 and truth only, the big files go
+    if not bare:
+        run(SLOW, ['-pix_fmt', 'yuv420p'], f'{clip}.y4m')
     run(30, ['-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p'], f'{clip}.mp4')
     for a in meta['actions']:
         for key in ('t_close', 't_start', 't_open', 't_end'):
@@ -50,6 +52,9 @@ def one(clip):
     json.dump(meta, open(f'{HERE}/videos/{clip}.json', 'w'), separators=(',', ':'))
     for i in range(n):
         os.remove(f'{HERE}/frames/{clip}/{i:04d}.png')     # the renders are large and now unused
+    if bare:
+        for k in range(LEAD + n):
+            os.remove(f'{out}/{k:04d}.jpg')
     print('posted', clip, n, 'gain %.2f' % gain)
 
 

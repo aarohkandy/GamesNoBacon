@@ -8,7 +8,8 @@ import { clearPath } from '../shared/physics.js'
 import { createIntro, PIA, QUAY } from './intro.js'
 import { TIERS } from './light-events.js'
 import { OSEI } from './places.js'
-import { setLampMask } from './blackout-light.js'
+import * as blackoutLight from './blackout-light.js'
+import { choiceLines, keepsDeed, playFor } from './plays/index.js'
 import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
 
@@ -20,6 +21,16 @@ const HITSTOP = .07, BREATH = .3, DEED_WAIT = 45
 // the walk up to the last one: how close, how long you stay with them, and the most it can ever take
 const NEAR = 1.9, HOLD = 3.2, PAYOFF_MOST = 9
 const FAR_HIGH = 1.9
+// The backstop on any situation; each has its own, shorter one.
+const PLAY_MOST = 80
+// Another owner's: setLampStop and setLampDark may not be there yet.
+const lights = /** @type {any} */ (blackoutLight)
+const { setLampMask } = blackoutLight
+// Who will be waiting on the pier, and whose lamp deed is whose.
+export const KEPT = ['pia', 'aurel', 'sena', 'toma', 'neri', 'marek', 'lio', 'osei']
+const FOR = { 'south-quay': 'pia', 'orchid-row': 'aurel', 'needle-lane': 'toma', 'north-quay': 'sena', concourse: 'neri', 'relay-club': 'pia', turbine: 'marek', 'flight-deck': 'lio' }
+const ORDER = Object.keys(FOR).concat('port-meridian')
+const nobody = () => Object.fromEntries(KEPT.map(name => [name, false]))
 const TAKES = { wind: 6, thrice: 3 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // Distance from point p to the walk or sight line a..b.
@@ -54,7 +65,7 @@ const count = list => Array.isArray(list) ? list.length : Number(list) || 0
 
 export function freshSave() {
   // place 9 = the great lamp is next, 10 = she is home.
-  return { v: 1, place: 0, windows: Array(9).fill(0), seenIntro: false, F: null, O: null, osei: null, ending: null }
+  return { v: 1, place: 0, windows: Array(9).fill(0), seenIntro: false, F: null, O: null, osei: null, ending: null, kept: nobody() }
 }
 
 export function loadSave(storage) {
@@ -67,6 +78,12 @@ export function loadSave(storage) {
     save.seenIntro = !!data.seenIntro
     if (data.osei === 'give' || data.osei === 'pass') save.osei = data.osei
     if (data.ending === 'wide' || data.ending === 'narrow') save.ending = data.ending
+    if (data.kept) for (const name of KEPT) save.kept[name] = !!data.kept[name]
+    else {
+      // A night saved before anyone was counted: whoever's place is behind you.
+      ORDER.slice(0, save.place).forEach(id => { if (FOR[id]) save.kept[FOR[id]] = true })
+      save.kept.osei = save.osei === 'give'
+    }
     if (Number.isFinite(data.F) && Number.isFinite(data.O)) { save.F = data.F; save.O = data.O }
   } catch (err) {
     console.warn('Could not read the saved night.', err)
@@ -101,7 +118,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
   const again = save.place > places.length
-  if (again) Object.assign(save, { place: 0, osei: null })
+  if (again) Object.assign(save, { place: 0, osei: null, kept: nobody() })
   const map = mapId
   let index, place, legs, stop, path, phase, clock, wave, hits, restarts, fade, stride, lean, shielded, flags, shake
   const pose = { x: 0, y: EYE, z: 0, yaw: 0, pitch: 0, roll: 0 }
@@ -111,6 +128,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   let spent = 0
   let person = null, guide = null, choosing = null, ending = null, windowAt = null, bursts = 0
   let stage = scene, candle = null
+  // The situation at this stop (plays/), and what it has put in the street until you leave the place.
+  let playing = null, played = [], cast = [], lanterns = [], heard = [], closing, low = 0, lowered = 0
   // The beat of a throw: the freeze on arrival, the breath before the big one, the camera's flinch.
   let freeze = 0, breath = 0, held = null, reel = 0, flinch = 0
   const kick = { pitch: 0, yaw: 0, roll: 0 }, seen = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }, aside = { x: 0, z: 0 }
@@ -124,6 +143,30 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     say({ who: '', text })
   }
   const earn = text => { flags.caught = true; tell('caught', text) }
+  const keep = name => { if (name in save.kept) save.kept[name] = true }
+  // A storm lantern of your own to stand somewhere. Its glass is a copy, so it can glow by itself.
+  function lantern(x, y, z, scale = 1.6, glow = .2) {
+    const lamp = makeLantern()
+    let glass = /** @type {any} */ (null)
+    lamp.traverse(node => {
+      const mesh = /** @type {any} */ (node)
+      if (mesh.isMesh && mesh.material.emissive?.getHex()) glass = mesh.material = mesh.material.clone()
+    })
+    lamp.position.set(x, y, z)
+    lamp.scale.setScalar(scale)
+    theatre()?.add(lamp)
+    if (glass) glass.emissiveIntensity = glow
+    return { x, y, z, lamp, glass }
+  }
+  function unlantern({ lamp, glass }) {
+    lamp.removeFromParent()
+    glass?.dispose()
+    const post = /** @type {any} */ (lamp.getObjectByName('post'))
+    post?.geometry.dispose()
+    post?.material.dispose()
+  }
+  // The stop has changed: the lights are told.
+  const atStop = i => { stop = i; lights.setLampStop?.(i) }
 
   // main.js hands over no scene, but the crew's bodies hang on it.
   function theatre() {
@@ -141,6 +184,14 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (deed) dropDeed()
     if (choosing?.falling) stage.remove(choosing.falling)
     person = guide = choosing = null
+    for (const p of played) p.dispose?.()
+    for (const p of cast) p.dispose()
+    lanterns.forEach(unlantern)
+    if (playing) source.join?.(true)
+    playing = null
+    played = []; cast = []; lanterns = []; heard = []
+    closing = undefined
+    low = lowered = 0
   }
   // A point `far` metres from the stop towards what it looks at, pulled in if a wall is in the way.
   function facing(here, far) {
@@ -223,7 +274,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (!i && !save.seenIntro) {
       card = ''
       fade = 0
-      stop = wave = hits = restarts = clock = 0
+      wave = hits = restarts = clock = 0
+      atStop(0)
       path = []
       goal = null
       phase = 'intro'
@@ -263,8 +315,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     gave = s.gave
     if (s.done) {
       // The first night ends with South Quay's own lamp, like every night after it.
-      stop = place.stops.length - 1
-      if (place.deed) beginDeed({ look: QUAY })
+      atStop(place.stops.length - 1)
+      if (place.deed && keepsDeed(place.id)) beginDeed({ look: QUAY })
       else finish()
     }
     return s
@@ -293,7 +345,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   }
 
   function walk(i) {
-    stop = i
+    atStop(i)
+    fallen = 0
+    if (!deed && beacon) beacon.intensity = 0
     const off = place.stops[i - 1] && Math.hypot(body.x - place.stops[i - 1].at.x, body.z - place.stops[i - 1].at.z) > .3
     path = off ? botRoute(body, place.stops[i].at) : [...legs[i]]
     // No route: cut to the stop rather than stand still for ever.
@@ -326,22 +380,14 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       // The far one hangs on a post, over everyone's heads.
       : [want.verb === 'far' ? openSpot(here, [10, 8.5, 7, 5.5, 4.5], 0, FAR_HIGH) : openSpot(here, want.verb === 'relay' ? [5, 4, 3, 2.4] : undefined)]
     const lamps = places.map(at => {
-      const lamp = makeLantern()
-      let glass = /** @type {any} */ (null)
-      lamp.traverse(node => {
-        const mesh = /** @type {any} */ (node)
-        if (mesh.isMesh && mesh.material.emissive?.getHex()) glass = mesh.material = mesh.material.clone()
-      })
-      lamp.position.set(at.x, want.verb === 'far' ? FAR_HIGH + .3 : .34, at.z)
-      lamp.scale.setScalar(want.verb === 'far' ? 2.2 : 1.6)
-      if (want.verb === 'far') {
+      const far = want.verb === 'far'
+      const { lamp, glass } = lantern(at.x, far ? FAR_HIGH + .3 : .34, at.z, far ? 2.2 : 1.6, far ? .9 : .2)
+      if (far) {
         const post = new Mesh(new CylinderGeometry(.02, .03, FAR_HIGH + .3, 6).translate(0, -(FAR_HIGH + .3) / 2, 0), new MeshStandardMaterial({ color: 0x23221f, roughness: .6, metalness: .7 }))
         post.name = 'post'
         post.scale.setScalar(1 / 2.2)
         lamp.add(post)
       }
-      theatre()?.add(lamp)
-      if (glass) glass.emissiveIntensity = want.verb === 'far' ? .9 : .2
       return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
     })
     const centre = places.at(-1)
@@ -354,13 +400,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (want.line) say(want.line)
   }
   function dropDeed() {
-    for (const l of deed.lamps) {
-      l.lamp.removeFromParent()
-      l.glass?.dispose()
-      const post = /** @type {any} */ (l.lamp.getObjectByName('post'))
-      post?.geometry.dispose()
-      post?.material.dispose()
-    }
+    deed.lamps.forEach(unlantern)
     deed.who?.dispose()
     if (beacon) beacon.intensity = 0
     deed = null
@@ -368,6 +408,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function lit() {
     deed.done = 1
     deed.after = clock
+    keep(FOR[place.id])
     earn('Window earned. You lit it.')
     for (const l of deed.lamps) if (l.glass) l.glass.emissiveIntensity = 2.2
     if (beacon) beacon.intensity = 6
@@ -439,7 +480,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   // Where the night goes once this stop, and anything it asked of you, is over.
   function onward() {
-    if (place.deed && !deed && stop === (place.deed.after ?? place.stops.length - 1)) return beginDeed()
+    if (place.deed && keepsDeed(place.id) && !deed && stop === (place.deed.after ?? place.stops.length - 1)) return beginDeed()
     if (deed && deed.done < 1) dropDeed()
     else if (deed?.who) deed.who.dispose(), deed.who = null
     if (stop + 1 < place.stops.length && !intro) walk(stop + 1)
@@ -462,9 +503,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (deed && deed.done < 1) dropDeed()
     const last = place.stops.at(-1)
     // The one who was given to in the first lesson is still standing there.
-    if (place.end && !person && !intro) person = meet(place.end.who, facing(last, 3.2))
+    const end = closing === undefined ? place.end : closing
+    if (end && !person && !intro && !cast.some(p => p.name === end.who)) person = meet(end.who, facing(last, 3.2))
     // Pia only promises to mind what you did give her.
-    if (place.end && !place.choice) say(intro && !gave ? { who: 'Pia', text: "I'll wait here with my tin. You can try again." } : place.end)
+    if (end && !place.choice) say(intro && !gave ? { who: 'Pia', text: "I'll wait here with my tin. You can try again." } : end)
   }
 
   // Osei takes his helmet off. Give him light, or walk past.
@@ -508,7 +550,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       if (!c.chosen) return
       c.asked = clock
       save.osei = c.chosen
+      if (c.chosen === 'give') keep('osei')
       say(OSEI[c.chosen])
+      const more = choiceLines(place.id)?.[c.chosen]
+      if (more) say(more)
       if (c.chosen === 'give' && person) {
         photos.take(place.name, 3)
         const at = { x: c.at.x, z: c.at.z }
@@ -550,19 +595,24 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     throwLight(hand, tier, aim)
   }
 
+  // Where a throw leaves from: in front of that hand.
+  function origin(hand) {
+    const side = hand === 'left' ? -.22 : hand === 'right' ? .22 : 0
+    return {
+      x: pose.x + Math.cos(pose.yaw) * side - Math.sin(pose.yaw) * .35, y: pose.y - .18,
+      z: pose.z - Math.sin(pose.yaw) * side - Math.cos(pose.yaw) * .35
+    }
+  }
+
   function throwLight(hand, tier, aim) {
     if (deed && tier === 'big') deed.big = true
     if (!still()) kick.pitch += tier === 'big' ? .03 : tier === 'spark' ? .006 : .014
     const rule = TIERS[tier]
     const dir = aimDir(pose, aim)
-    const side = hand === 'left' ? -.22 : hand === 'right' ? .22 : 0
-    const origin = {
-      x: pose.x + Math.cos(pose.yaw) * side - Math.sin(pose.yaw) * .35, y: pose.y - .18,
-      z: pose.z - Math.sin(pose.yaw) * side - Math.cos(pose.yaw) * .35
-    }
-    const full = flash.burst?.({ origin, dir, cone: rule.cone, range: rule.range, big: tier === 'big' })
+    const from = origin(hand)
+    const full = flash.burst?.({ origin: from, dir, cone: rule.cone, range: rule.range, big: tier === 'big' })
     const helped = assisted()
-    const count = crew.burst({ origin, dir, cone: rule.cone, range: helped ? Math.max(rule.range, 16) : rule.range, tier: helped ? 'big' : tier, full: full !== false }) || 0
+    const count = crew.burst({ origin: from, dir, cone: rule.cone, range: helped ? Math.max(rule.range, 16) : rule.range, tier: helped ? 'big' : tier, full: full !== false }) || 0
     // A quick throw dies at ten metres, and the lamp throwers stand further off: say so when it happens.
     if (!count && tier === 'spark' && (crew.members?.() || []).some(m => m.kind !== 'frightened' && m.state !== 'stopped' &&
       dist(m, pose) > rule.range && Math.abs(angle(pose.yaw - heading(pose, m) - aim.yaw)) < rule.cone * Math.PI / 180)) short = 3
@@ -609,7 +659,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // Struck: the view goes the way the blow pushed it, your hands come up, your light gutters.
   function hurt(event) {
     // A lamp Pia threw you, dropped: she has more.
-    if (phase === 'deed') return
+    if (phase === 'deed' || phase === 'play' && playing.hurt?.(event)) return
     if (event.type === 'lamp-hit') {
       flags.safe = false
       tell('safe', 'A lamp hit. Window lost.')
@@ -663,7 +713,71 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       } else if (event.type === 'sound' && (event.name === 'ring' || event.name === 'glance')) glanced = 2.5
       else if (event.type === 'lit') photos.take(place.name, 3.5)
     }
+    return events
   }
+
+  // What a situation may touch (plays/README.md).
+  function context() {
+    return {
+      crew, say, flash, sound, camera, pose, body, place, save, source, beacon, still,
+      here: place.stops[stop], stage: theatre(),
+      spawn: (type, x, z) => crew.spawn(type, x, z),
+      meet(name, at, options) {
+        const p = meet(name, at, options)
+        if (p) cast.push(Object.assign(p, { name }))
+        return p
+      },
+      lamp(x, y, z, scale) {
+        const l = lantern(x, y, z, scale)
+        lanterns.push(l)
+        return l
+      },
+      openSpot: (here, fars, swing, high) => theatre() ? openSpot(here, fars, swing, high) : facing(here, 2.8),
+      towards,
+      aimDir: aim => aimDir(pose, aim),
+      // The light of a swallowed throw: you see it and hear it, and nobody is touched.
+      flare(event) {
+        const rule = TIERS[event.tier]
+        sound.event?.(event)
+        flash.burst?.({ origin: origin(event.hand), dir: aimDir(pose, event.aim), cone: rule.cone, range: rule.range, big: event.tier === 'big' })
+        if (!still()) kick.pitch += event.tier === 'big' ? .03 : event.tier === 'spark' ? .006 : .014
+      },
+      setLampMask,
+      setLampDark: point => lights.setLampDark?.(point),
+      windows: (n = 1) => { if (theatre()) lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, n, 1.1) },
+      earn, keep,
+      crouch: (metres = 0) => { low = metres },
+      join: on => source.join?.(on),
+      end: line => { closing = line },
+      photo: (worth = 3) => photos.take(place.name, worth)
+    }
+  }
+  function startPlay({ kind, at, create }) {
+    phase = 'play'
+    clock = 0
+    wave = place.stops[stop].waves.length
+    heard = []
+    playing = Object.assign(create(context(), at), { kind })
+    played.push(playing)
+  }
+  function playFrame(dt, light) {
+    clock += dt
+    turn(dt, playing.look || place.stops[stop].look)
+    const up = playing.look?.y === undefined ? 0 : Math.atan2(playing.look.y - pose.y, dist(playing.look, body))
+    pose.pitch += (up - pose.pitch) * Math.min(1, dt * 2)
+    const crewEvents = step(dt, (camera ? 1.25 : 1) * (place.pace || 1))
+    const events = heard
+    heard = []
+    if (!playing.update(dt, { events, light, crewEvents }) && clock < PLAY_MOST) return
+    // Over: whoever is still up is fought as ever, then the walk-up and onwards.
+    source.join?.(true)
+    low = 0
+    playing = null
+    phase = 'fight'
+    wave = place.stops[stop].waves.length
+    clock = PATIENCE
+  }
+
 
   // Later places come out of the dark nearer to you. Lamp throwers and the sheet keep their ground.
   function closer(from, type, x, z) {
@@ -676,7 +790,11 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     spent += dt
     const here = place.stops[stop]
-    const waves = here.waves || []
+    let waves = here.waves || []
+    // You stayed with Lio: two more have had time to get to the road.
+    if (place.id === 'port-meridian' && !stop && save.kept.lio && playFor('flight-deck', 2)) {
+      waves = [...waves, ['prybar', 22.4, -1.9, 4], ['prybar', 26.1, -1.4, 6]].sort((a, b) => a[3] - b[3])
+    }
     // Nobody left to wait for: the next one comes now, not on the clock.
     if (wave && wave < waves.length && !count(crew.alive())) clock = Math.max(clock, waves[wave][3] - .6)
     while (wave < waves.length && clock >= waves[wave][3]) {
@@ -763,10 +881,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const { events, light } = source.update(dt, now)
     if (done) return { pose, light, dim: 1, card, waiting: false, speed: 0 }
     if (phase === 'lamp') return lampFrame(dt, events, light)
-    const waiting = camera && (phase === 'fight' || phase === 'intro') && light.lostMs > LOST_MS && count(crew.alive()) > 0
+    const waiting = camera && light.lostMs > LOST_MS && (phase === 'play' ? !playing.restful : (phase === 'fight' || phase === 'intro') && count(crew.alive()) > 0)
     let speed = 0, taught = null
     if (!waiting) {
-      for (const event of events) act(event)
+      for (const event of events) {
+        if (phase === 'play') {
+          heard.push(event)
+          if (playing.filter?.(event)) continue
+        }
+        act(event)
+      }
       shields(light)
       fade = Math.max(0, fade - dt / 1.2)
       shake = Math.max(0, shake - dt)
@@ -789,9 +913,15 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         // Hidden people and dark windows still answer a burst on the way.
         step(dt, 1)
         if (!path.length) {
-          phase = 'fight'
-          clock = 0
+          const next = playFor(place.id, stop)
+          if (next) startPlay(next)
+          else {
+            phase = 'fight'
+            clock = 0
+          }
         }
+      } else if (phase === 'play') {
+        playFrame(dt, light)
       } else if (phase === 'fight') {
         turn(dt, place.stops[stop].look)
         pose.pitch -= pose.pitch * Math.min(1, dt * 2)
@@ -817,6 +947,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       }
     }
     if (person) person.update(dt)
+    for (const p of cast) p.update(dt, p.speed || 0)
     if (guide) {
       const to = phase === 'walk' ? ahead(2.6) : null
       if (to) {
@@ -837,7 +968,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     pose.x = open ? x : body.x
     pose.z = open ? z : body.z
     stepRound(dt)
-    pose.y = EYE + (speed ? Math.sin(stride * 4.4) * .022 : 0) - (shake ? Math.sin(shake * 40) * shake * .08 : 0)
+    lowered += (low - lowered) * Math.min(1, dt * 3)
+    pose.y = EYE - lowered + (speed ? Math.sin(stride * 4.4) * .022 : 0) - (shake ? Math.sin(shake * 40) * shake * .08 : 0)
     pose.roll = -lean / LEAN * ROLL
     const dim = Math.max(fade, taught?.dim || 0, Math.min(.4, reel * .5), shake * .5)
     // The flinch is in the picture only: your aim stays where you put it.
@@ -850,7 +982,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     seen.yaw += kick.yaw
     seen.roll += kick.roll
     light.flinch = Math.min(1, flinch / .45)
-    return { pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 ? count3 : fade > .2 ? card : '', waiting, speed, ghost: tarp() ? 'join' : taught?.ghost || null, ask: taught?.ask || null, teach: tarp(), still: !!held, goal: objective() }
+    return { pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 ? count3 : fade > .2 ? card : '', waiting, speed, ghost: tarp() ? 'join' : taught?.ghost || playing?.ghost || null, ask: taught?.ask || null, teach: tarp(), still: !!held, goal: objective() }
   }
 
   // Walking, the view goes round whoever sits in the road.
@@ -878,6 +1010,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function objective() {
     if (!place) return ''
     if (phase === 'walk') return place.goal || ''
+    if (phase === 'play') return playing.goal() || ''
     if (phase === 'deed') {
       if (deed.done >= 1) return ''
       return deed.short ? 'Too short. Hold longer.' : camera ? deed.goal : deed.mouse || deed.goal
@@ -916,6 +1049,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // The camera source asks: is someone there to give to, and which chests can a shot snap to?
   function receiver(aim) {
     if (phase === 'lamp') return true
+    const theirs = phase === 'play' ? playing.receiver?.(aim) : undefined
+    if (theirs !== undefined) return theirs
     if (phase === 'choice') return !choosing.chosen && towards(choosing.at, aim, 16)
     if (phase === 'deed') return deed.verb === 'give' && deed.done < 1 && towards(deed, aim, 18)
     return !!(intro?.receiver(aim, pose) || crew.receiver?.(eye(), aimDir(pose, aim)))
@@ -933,7 +1068,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   enter(save.place)
   const api = {
     update, receiver, targets,
-    get state() { return { place: index, id: place?.id || 'great-lamp', stop, phase: phase === 'lamp' ? 'lamp-' + ending.phase : phase, wave, hits, restarts, done, pose, choosing: choosing?.at, deed } },
+    get state() { return { place: index, id: place?.id || 'great-lamp', stop, phase: phase === 'lamp' ? 'lamp-' + ending.phase : phase, wave, hits, restarts, done, pose, choosing: choosing?.at, deed, play: playing?.kind || null, playing } },
     get save() { return save },
     dispose() {
       dismiss()

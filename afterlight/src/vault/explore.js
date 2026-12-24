@@ -6,7 +6,7 @@ import { icon } from '../ui.js';
 const evidence = [
   {
     id: 'living', shelf: 'Intake', short: 'Lantern', object: 'Teo’s tag',
-    x: -2.78, z: 1, y: 1.245, size: [.54, .97], close: [1.159, .52],
+    x: -1.98, z: 1, y: 1.245, size: [.54, .97], close: [1.159, .52],
     title: 'A place for Teo',
     imprint: 'TEO VENN  /  PUMP FITTER  /  01:17',
     text: 'The casing is warm. The glass is empty. There’s a fresh thumbprint in the wax.',
@@ -15,7 +15,7 @@ const evidence = [
   },
   {
     id: 'rent', shelf: 'Accounts', short: 'Ledger', object: 'Nell’s account',
-    x: 2.78, z: -6, y: 1.112, size: [.94, .68], close: [1.113, .73],
+    x: 1.98, z: -6, y: 1.112, size: [.94, .68], close: [1.113, .73],
     title: 'Fish on Fridays',
     imprint: 'IVO WARD  /  STORAGE  /  6d A WEEK',
     text: 'Every Friday Nell Ward carries a tray of fish up the hill. You used to think the director liked her soles.',
@@ -24,7 +24,7 @@ const evidence = [
   },
   {
     id: 'receipt', shelf: 'Returns', short: 'Receipt', object: 'Oda’s receipt',
-    x: -2.78, z: -13, y: 1.105, size: [.75, .59], close: [1.036, .58],
+    x: -1.98, z: -13, y: 1.105, size: [.75, .59], close: [1.036, .58],
     title: 'A hand like mine',
     imprint: 'ODA VENN  /  RETURNED  /  YEAR ONE',
     text: 'The pink copy. Two sharp folds. According to this, you signed for your mother’s light eight years ago.',
@@ -668,7 +668,7 @@ export function createExploration(scene, { camera, renderer, quality, container,
     const step = dt*2.87 / Math.hypot(forward,side);
     const dx = -Math.sin(view.yaw)*forward+Math.cos(view.yaw)*side;
     const dz = -Math.cos(view.yaw)*forward-Math.sin(view.yaw)*side;
-    const x = clamp(view.x+dx*step,-2.1,2.1);
+    const x = clamp(view.x+dx*step,-1.35,1.35);
     const z = clamp(view.z+dz*step,-19,6);
     stride += Math.hypot(x-view.x,z-view.z);
     view.x = x;
@@ -755,7 +755,7 @@ export function createExploration(scene, { camera, renderer, quality, container,
     }
     // Tap an uncovered piece of floor to walk there without a virtual stick.
     if (ray.ray.intersectPlane(floor,worldPoint)) {
-      const x = clamp(worldPoint.x,-2.1,2.1), z = clamp(worldPoint.z,-19,6);
+      const x = clamp(worldPoint.x,-1.35,1.35), z = clamp(worldPoint.z,-19,6);
       const to = {...view,x,z};
       ease(to,.22+Math.min(1.46,distance(view,to)*.136),()=>setMode('walk'));
     }

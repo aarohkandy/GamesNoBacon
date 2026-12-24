@@ -164,6 +164,50 @@ export const OSEI = Object.freeze({
   },
 })
 
+// What the situations say (plays/<kind>.js), each by its person: `say(LINES.c1)`. Keys are the depth plan's.
+export const LINES = Object.freeze({
+  b1: iri("He's asking if anyone's here. Say it back."),
+  b2: say('Boatman', 'Is that somebody? Do that again.'),
+  b3: say('Boatman', "I've got you. One more, so I'm sure."),
+  b4: say('Sena', "He'll bring them in. I'll come down for that."),
+  t2: iri('Little ones. One hand, then the other.'),
+  t3: say('Marek', "Keep her moving. I'll hold the brake."),
+  t4: say('Marek', "She doesn't need you now. I'll stay with her."),
+  c1: say('Neri', "Abel. Ada. These are the ones we couldn't find."),
+  c2: say('Neri', "Anton Neri. That's my dad."),
+  c3: iri("Keep reading. We're here."),
+  c4: iri("Don't throw. Just hold it where they can see."),
+  c5: say('Neri', "I was reading their names. I couldn't see them."),
+  c6: say('Neri', 'Three I can cross off. Thank you.'),
+  f1: iri("You've got three to give. You choose."),
+  f2: iri('One left. Think about it.'),
+  f3: iri("That's all of it. Walk soft."),
+  f4: say('Lio', 'I was on the ladder when it all went out.'),
+  f5: iri("Her horn's going. It's your choice, not mine."),
+  f6: say('Lio', "I didn't dare move. Six hours."),
+  f7: say('Lio', "Don't say anything. Just be here a bit."),
+  f8: say('Lio', "Off you go, then. I've got a lamp now."),
+  f9: say('Lio', 'All right. I think I can stand now.'),
+  f10: say('Lio', "I'll follow you down. Go and get her in."),
+  p1: iri("This one's going to her. Don't let go."),
+  p2: say('Osei', "Left side's ours. Go on."),
+  p3: iri("It's all right. Close it again. I'll wait."),
+  r1: iri("You've got nothing left. Use what they throw you."),
+  r2: say('Pia', 'Here! My last one!'),
+  r3: say('Pia', 'You can have mine too. For the sixty.'),
+  r4: say('Pia', "Aren't we giving him any?"),
+  n1: iri("The lamps are out. Shut your hand. It'll show you."),
+  n2: iri('There. You saw him before you threw. Good.'),
+  n3: iri("Wait. She's small. Don't throw. Open your hand slowly."),
+  n4: say('Toma', "That's my youngest. That's Bee."),
+  n5: iri("She's gone home, I think. I hope so."),
+  o1: say('Mrs Han', "Not the glass. Please. That's thirty years in there."),
+  o2: iri("Palm to the lamp. Don't waste your light on them."),
+  o3: iri('Their tins are empty. Now.'),
+  o4: say('Mrs Han', 'Take my lamp for your mum. Aurel will carry it.'),
+  o5: say('Mrs Han', 'Well. Glass is glass. Are you hurt?'),
+})
+
 // The great lamp (lamp-set.js). `before` as the player arrives, one of wide/narrow
 // while the Morrow comes in, `after` on her deck.
 export const ENDING = Object.freeze({

@@ -69,10 +69,6 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 .dilemma.decided .answer.chosen {opacity:0;transition:opacity .45s .3s}
 @keyframes half-in {from {opacity:0} to {opacity:.5}}
 
-/* The lantern on black water (lantern-water.js) covers the room until she has decided. */
-.lantern-water {position:absolute;left:0;top:var(--bar);width:100%;height:calc(100% - var(--bar) * 2);display:block;pointer-events:none;animation:fade-in .5s both}
-.lantern-water:has(+ .dilemma.decided) {animation:none;opacity:0;transition:opacity .3s}
-
 /* A time limit is one thin line that runs down. */
 .decision-timer {position:absolute;pointer-events:none;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 1.1vh);width:33.34vw;height:2px;background:#ffca8640}
 .decision-timer i {display:block;height:100%;background:var(--gold);transform-origin:center}

@@ -1,27 +1,31 @@
-// Wednesday, "Lamplighters": a silver barrage balloon hangs over the clock and watches the dark
-// avenue. Sixteen metres of doped fabric, three fat fins, its cables to the station roof, a basket
-// with a lamp that drifts over Clock Court, one red riding light, and the stars of a clear night.
+// Wednesday, "Lamplighters": the company's barrage balloon is moored far too low and has snagged
+// between the roofs, a giant silver belly on top of the avenue. Twenty-two metres of doped fabric,
+// three fat fins against the east roofs, four mooring cables, a basket with a lamp that drifts over
+// Clock Court, one red lamp under the flank, and the stars of a clear night. Lowest point 13 m.
 // Owner: landmarks. PLACES.md has the plan.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
+import { avenueLit } from '../lamps.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
 export const row = { fog: [0x131c38, 18, 130], sky: [0x070b1c, 0x283866], key: [0x9db6e8, .9, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0 }
 
-// Broadside over the station front, clear of the tower's roof and high above the clock.
-const HOME = new THREE.Vector3(-7, 33.5, -33)
+// Over the avenue, nose south-west, fins north-east against the east roofs.
+const HOME = new THREE.Vector3(0, 19, -6), SCALE = 1.375, HEADING = .58
 const LENGTH = 16, GIRTH = 6
+const BASKET = new THREE.Vector3(0, 13.4, -6)
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 
 // Gores, hoop seams, patches, and the dirt that runs down to the belly. u goes round, w nose to tail.
 function fabric() {
-  const w = 512, h = 256, data = new Uint8Array(w * h * 4)
+  const w = 1024, h = 512, data = new Uint8Array(w * h * 4)
   let seed = 77
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
-  const patches = Array.from({ length: 34 }, () => [rand() * w, rand() * h, 5 + rand() * 18, 4 + rand() * 12, .82 + rand() * .34])
+  const patches = Array.from({ length: 46 }, () => [rand() * w, rand() * h, 8 + rand() * 30, 6 + rand() * 20, .8 + rand() * .36])
   const streak = Array.from({ length: w }, () => rand())
   const coarse = Array.from({ length: 33 * 17 }, () => rand())
+  const stitch = x => Math.floor(x / 4) % 2
   const noise = (x, y) => {
     const gx = x / w * 32, gy = y / h * 16, i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j
     const at = (a, b) => coarse[b * 33 + (a % 32)]
@@ -29,8 +33,12 @@ function fabric() {
   }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const gore = (x / w * 20) % 1, hoop = (y / h * 9) % 1
-    let tone = .86 + .1 * Math.sin(gore * Math.PI) - (gore < .06 ? .22 : 0) - (hoop < .035 ? .16 : 0)
-    for (const [px, py, pw, ph, shade] of patches) if (Math.abs(x - px) < pw && Math.abs(y - py) < ph) tone *= shade
+    let tone = .86 + .1 * Math.sin(gore * Math.PI) - (gore < .03 ? .24 : gore < .07 && stitch(y) ? .1 : 0) - (hoop < .016 ? .18 : hoop < .034 && stitch(x) ? .09 : 0)
+    // Patches glued over the tears, each with its darker hem.
+    for (const [px, py, pw, ph, shade] of patches) {
+      const dx = Math.abs(x - px), dy = Math.abs(y - py)
+      if (dx < pw && dy < ph) tone *= dx > pw - 2.5 || dy > ph - 2.5 ? .78 : shade
+    }
     tone *= .8 + .34 * noise(x, y)
     tone *= 1 - .18 * streak[x] * noise(x * 3 % w, y)
     tone += (rand() - .5) * .05
@@ -50,7 +58,7 @@ function fabric() {
 
 // An ellipsoid along x, blunt at the nose (-x) and drawn out to the tail.
 function envelope() {
-  const g = new THREE.SphereGeometry(1, 48, 32).rotateZ(-Math.PI / 2)
+  const g = new THREE.SphereGeometry(1, 64, 44).rotateZ(-Math.PI / 2)
   const p = g.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), taper = x > 0 ? 1 - .34 * x * x : 1 + .05 * -x
@@ -71,12 +79,8 @@ function fin(angle) {
   return g
 }
 
-// A rope from a to b as a unit cylinder along +z, so a moving end costs no new geometry.
+// One metre of rope along +z from the origin: every rope is this, stretched.
 const unit = () => new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2)
-function rope(a, b, radius) {
-  const to = b.clone().sub(a)
-  return unit().applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(v(0, 0, 1), to.clone().normalize()), v(radius, radius, to.length())))
-}
 
 function glow(color) {
   const size = 64, data = new Uint8Array(size * size * 4)
@@ -112,49 +116,119 @@ function stars() {
   return points
 }
 
+// A rigging band of rope along each flank, scalloped between its toggles.
+function band() {
+  const parts = []
+  for (const side of [-1, 1]) {
+    const points = Array.from({ length: 49 }, (_, i) => {
+      const x = -.86 + i / 48 * 1.6, taper = x > 0 ? 1 - .34 * x * x : 1 + .05 * -x
+      const angle = 1.95 + .09 * Math.abs(Math.sin(i / 48 * Math.PI * 8))
+      return v(x * LENGTH / 2, Math.cos(angle) * GIRTH / 2 * taper * 1.025, side * Math.sin(angle) * GIRTH / 2 * taper * 1.025)
+    })
+    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 96, .035, 4))
+    for (let i = 6; i < 48; i += 6) parts.push(new THREE.TorusGeometry(.1, .025, 4, 10).translate(points[i].x, points[i].y, points[i].z))
+  }
+  return mergeGeometries(parts.map(g => g.toNonIndexed()))
+}
+
+// Silver that the gas mantles below can warm: only what faces down takes it.
+function silverSkin(map, belly) {
+  const material = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.6, color: 0xc6cedb, roughness: .45, metalness: .6, fog: false })
+  material.onBeforeCompile = shader => {
+    shader.uniforms.bellyGlow = belly
+    shader.fragmentShader = 'uniform float bellyGlow;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(.672, .761, .323) * diffuseColor.rgb * bellyGlow * smoothstep(0., .9, -inverseTransformDirection(normal, viewMatrix).y);')
+  }
+  material.customProgramCacheKey = () => 'balloon-belly'
+  return material
+}
+
 export function build(ctx) {
   const group = new THREE.Group()
-  const map = fabric()
-  // Above the mist, so it takes no fog: the moon lights its back and the belly goes near black.
-  const silver = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.4, color: 0xc6cedb, roughness: .45, metalness: .6, fog: false })
-  const cord = new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: .8, metalness: .2, fog: false })
+  const belly = { value: .16 }
+  // It takes no fog: the mist lies below it and the moon must pick out its back.
+  const silver = silverSkin(fabric(), belly)
+  const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: .75, metalness: .35, fog: false })
+  const wood = scannedMaterial('timber', { roughness: .8 })
 
   const balloon = new THREE.Group()
+  balloon.position.copy(HOME)
+  balloon.scale.setScalar(SCALE)
+  balloon.rotation.y = HEADING
   balloon.add(new THREE.Mesh(mergeGeometries([envelope(), fin(0), fin(Math.PI * 2 / 3), fin(-Math.PI * 2 / 3)]), silver))
-  // Rigging down to the basket, and the basket itself.
-  const basket = v(-1.2, -5.6, 0)
-  const lines = []
-  for (const x of [-5, -2.6, .2, 2.6]) for (const z of [-1, 1]) {
-    const taper = x > 0 ? 1 - .34 * (x / 8) ** 2 : 1
-    lines.push(rope(v(x, -2.55 * taper, z * 1.45 * taper), basket.clone().add(v((x + 1.2) * .12, .55, z * .4)), .025))
-  }
-  lines.push(new THREE.BoxGeometry(1.5, .85, 1.05).translate(basket.x, basket.y, basket.z))
-  lines.push(new THREE.TorusGeometry(.82, .045, 5, 20).rotateX(Math.PI / 2).translate(basket.x, basket.y + .45, basket.z))
-  lines.push(new THREE.CylinderGeometry(.36, .42, .42, 20, 1, true).translate(basket.x, basket.y - .62, basket.z))
-  balloon.add(new THREE.Mesh(mergeGeometries(lines.map(g => g.toNonIndexed())), cord))
-  const lamp = new THREE.Mesh(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xdfe8ff).multiplyScalar(5), fog: false }))
-  lamp.position.set(basket.x, basket.y - .82, basket.z)
-  const flare = glow(0xdfe8ff)
-  flare.position.copy(lamp.position)
-  flare.scale.setScalar(3.4)
-  const red = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .35, .2), fog: false }))
-  red.position.set(LENGTH / 2 - .4, -1.2, 0)
+  balloon.add(new THREE.Mesh(band(), cord))
+  // The red lamp, a third of a metre under the belly's east flank.
+  const red = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, .3, .16), fog: false }))
+  red.position.set(2.2, -2.72, 1.45)
   const redGlow = glow(0xff2a18)
   redGlow.position.copy(red.position)
-  balloon.add(lamp, flare, red, redGlow)
+  balloon.add(red, redGlow)
   group.add(balloon)
 
-  // Two steel cables, nose and tail, down to the station roof.
-  const moorings = [[v(-5.4, -2.2, 0), v(-14, 12.1, -42.4)], [v(5.4, -1.7, 0), v(14, 12.1, -42.4)]].map(([top, foot]) => {
-    const cable = new THREE.Mesh(unit(), cord)
-    cable.position.copy(foot)
-    group.add(cable)
-    return { top, cable, at: v(0, 0, 0) }
-  })
+  // The basket hangs still: wicker, its rim and posts, and the lamp under it.
+  const car = [
+    new THREE.BoxGeometry(1.9, .95, 1.3).translate(0, 0, 0),
+    new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, .5, 0),
+    new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, -.5, 0)
+  ]
+  const basket = new THREE.Mesh(mergeGeometries(car), wood)
+  basket.position.copy(BASKET)
+  basket.rotation.y = HEADING
+  const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
+  for (const x of [-.95, .95]) for (const z of [-.65, .65]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
+  basket.add(new THREE.Mesh(mergeGeometries(iron), cord))
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xdfe8ff).multiplyScalar(5), fog: false }))
+  lamp.position.y = -.93
+  const flare = glow(0xdfe8ff)
+  flare.position.copy(lamp.position)
+  flare.scale.setScalar(1.8)
+  basket.add(lamp, flare)
+  group.add(basket)
+
+  // Every rope in one batch: four mooring cables that sag and pull taut, and the basket's rigging.
+  const moorings = [
+    { skin: v(-5.2, -1.3, -2.3), roof: v(-8.55, 17.4, -4.5), sag: .55 }, { skin: v(-4.4, -1.2, 2.45), roof: v(8.55, 14.2, -3.8), sag: .7 },
+    { skin: v(4.6, -1.3, -2.1), roof: v(-8.55, 17.5, -14.2), sag: .65 }, { skin: v(4.2, -1.1, 2.2), roof: v(8.55, 17.5, -14.2), sag: .5 }
+  ]
+  const rigging = []
+  for (const x of [-4.2, -1.6, 1.2, 3.6]) for (const z of [-1, 1]) {
+    const taper = x > 0 ? 1 - .34 * (x / 8) ** 2 : 1
+    rigging.push({ skin: v(x, -2.62 * taper, z * 1.45 * taper), foot: v(Math.sign(x) * .95, .55, z * .65) })
+  }
+  const PIECES = 10
+  const ropes = new THREE.InstancedMesh(unit(), cord, moorings.length * PIECES + rigging.length)
+  ropes.frustumCulled = false
+  group.add(ropes)
+  const a = v(0, 0, 0), b = v(0, 0, 0), top = v(0, 0, 0), along = v(0, 0, 1), turn = new THREE.Quaternion(), size = v(1, 1, 1), matrix = new THREE.Matrix4()
+  const span = (i, from, to, radius) => {
+    const length = along.copy(to).sub(from).length()
+    turn.setFromUnitVectors(b.set(0, 0, 1), along.divideScalar(length))
+    ropes.setMatrixAt(i, matrix.compose(from, turn, size.set(radius, radius, length)))
+  }
+  const from = v(0, 0, 0), to = v(0, 0, 0)
+  // A point a share u of the way up a cable from the roof to the envelope, hanging slack by `sag`.
+  const hang = (out, roof, u, sag) => { out.copy(roof).lerp(top, u).y -= 4 * u * (1 - u) * sag }
+  function rig(time) {
+    let n = 0
+    for (const [k, m] of moorings.entries()) {
+      top.copy(m.skin).applyMatrix4(balloon.matrixWorld)
+      const sag = m.sag * (.65 + .35 * Math.sin(time * Math.PI / 10 + k * 2))
+      for (let i = 0; i < PIECES; i++, n++) {
+        hang(from, m.roof, i / PIECES, sag)
+        hang(to, m.roof, (i + 1) / PIECES, sag)
+        span(n, from, to, .045)
+      }
+    }
+    for (const r of rigging) {
+      top.copy(r.skin).applyMatrix4(balloon.matrixWorld)
+      span(n++, a.copy(r.foot).applyAxisAngle(size.set(0, 1, 0), HEADING).add(BASKET), top, .022)
+    }
+    ropes.instanceMatrix.needsUpdate = true
+  }
+
   group.add(stars())
 
   // The lamplighter's ladder, flat against the post at (6.65, 4.9): two rails and eleven rungs.
-  const wood = scannedMaterial('timber', { roughness: .8 })
   const rungs = []
   for (const z of [-.19, .19]) rungs.push(new THREE.BoxGeometry(.045, 3.6, .035).translate(6.43, 1.8, 4.9 + z))
   for (let i = 0; i < 11; i++) rungs.push(new THREE.CylinderGeometry(.018, .018, .38, 6).rotateX(Math.PI / 2).translate(6.43, .28 + i * .31, 4.9))
@@ -163,7 +237,7 @@ export function build(ctx) {
   group.add(ladder)
 
   // Hurricane lamps hung at the doors, flush to the walls.
-  const doors = [[-8.42, 13.85, 1], [-8.42, 18.05, 1], [8.42, 12.95, -1]]
+  const doors = [[-8.45, 13.85, 1], [-8.45, 18.05, 1], [8.45, 12.95, -1]]
   const flames = new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .055, .12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2, .8) }), doors.length)
   const frames = []
   for (const [i, [x, z]] of doors.entries()) {
@@ -174,27 +248,49 @@ export function build(ctx) {
   group.add(flames, new THREE.Mesh(mergeGeometries(frames), cord))
   ctx.night.addLamps(doors.map(([x, z, out]) => ({ x: x + out * .1, y: 2.02, z, color: [26, 14, 5], radius: 6, soft: .3, mark: 'wednesday-doors' })))
 
-  const aim = v(0, 0, -28), at = v(0, 0, 0)
+  // Every ten seconds or so the upper fin drags on a chimney and grit comes down the east wall.
+  const GRIT = 90, grit = new Float32Array(GRIT * 3)
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(grit, 3)),
+    new THREE.PointsMaterial({ color: 0x8c7a6a, size: .07, transparent: true, opacity: .8, depthWrite: false }))
+  dust.frustumCulled = false
+  group.add(dust)
+
+  const aim = v(0, 0, -32), at = v(0, 0, 0)
+  let last = null, litAt = -10, was = true
   function update(time) {
-    balloon.position.set(HOME.x, HOME.y + .5 * Math.sin(time * .41), HOME.z)
-    balloon.rotation.y = .1 + .105 * Math.sin(time * Math.PI / 10)
-    balloon.rotation.z = .02 * Math.sin(time * .23)
+    const step = last === null ? 0 : Math.min(.1, Math.max(0, time - last))
+    last = time
+    // It breathes and yaws three degrees over twenty seconds.
+    const yaw = Math.sin(time * Math.PI / 10)
+    balloon.position.y = HOME.y + .12 * Math.sin(time * .5)
+    balloon.rotation.y = HEADING + .05 * yaw
+    balloon.rotation.z = .012 * Math.sin(time * .31)
+    balloon.scale.setScalar(SCALE * (1 + .005 * Math.sin(time * 1.3)))
     balloon.updateMatrixWorld()
-    for (const m of moorings) {
-      m.at.copy(m.top).applyMatrix4(balloon.matrixWorld)
-      m.cable.lookAt(m.at)
-      m.cable.scale.set(.04, .04, m.cable.position.distanceTo(m.at))
-    }
+    rig(time)
+    // Dark stays dark: the belly is warmed only by lamps that are alight, with a swell as they return.
+    const lit = avenueLit()
+    if (lit && !was) litAt = time
+    was = lit
+    const swell = Math.max(0, 1 - Math.abs(time - litAt - .8) / .8)
+    const goal = lit ? .16 + .09 * swell : 0
+    belly.value += (goal - belly.value) * Math.min(1, step * 8)
     const on = (time % 2.4) < 1.3
     red.visible = on
-    redGlow.scale.setScalar(on ? 2.4 : .01)
-    aim.x = 7 * Math.sin(time * .2)
-    at.copy(lamp.position).applyMatrix4(balloon.matrixWorld)
+    redGlow.scale.setScalar(on ? 1.9 : .01)
+    for (let i = 0; i < GRIT; i++) {
+      const fall = (time + .013 * i) % 9.7 - .02 * (i % 17)
+      const shown = fall > 0 && fall < 1.8
+      grit.set(shown ? [8.3 - .5 * Math.sin(i * 7.1) ** 2, 16 - 4.9 * fall * fall * (.6 + .4 * Math.sin(i * 3.3) ** 2), -10.5 + Math.sin(i * 5.7) * .7] : [0, -5, 0], i * 3)
+    }
+    dust.geometry.attributes.position.needsUpdate = true
+    aim.x = 6 * Math.sin(time * .2)
+    at.set(BASKET.x, BASKET.y - 1.05, BASKET.z)
     const spot = ctx.lights.spot1
     spot.position.copy(at)
     spot.target.position.copy(aim)
     spot.color.set(0xdfe8ff)
-    Object.assign(spot, { intensity: 1500, distance: 70, decay: 2, angle: .14, penumbra: .6 })
+    Object.assign(spot, { intensity: 1500, distance: 55, decay: 2, angle: .12, penumbra: .6 })
     spot.userData.beam = .8
   }
   const shown = on => ctx.night.level('wednesday-doors', on ? 1 : 0)

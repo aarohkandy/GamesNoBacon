@@ -269,6 +269,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   const standards = switched.filter(i => /^(post|sconce|hanging)/.test(list[i].id)).map(i => [i, list[i].color])
   const lamps_ = lampGrid(list, rooms, visible)
   street_.lampData = lamps_.uniforms.lampData
+  street_.lampDetail = lamps_.uniforms.lampDetail
   grid = lamps_
   for (const i of hung) lamps_.level(i, 0)
   progress(.05, 'laying the streets')
@@ -329,7 +330,11 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     // `fresh` draws the mirror whatever its clock says, for the draws behind the loading screen.
     reflect(fresh = false) {
       if (fresh) street.again()
-      return street.reflect(renderer, scene, camera) === true
+      // The mirror shows the light the lamps cast, not their glints on every surface.
+      grid.uniforms.lampDetail.value = 0
+      const drawn = street.reflect(renderer, scene, camera) === true
+      grid.uniforms.lampDetail.value = 1
+      return drawn
     },
     draw(time) { optics.draw(scene, camera, time, audio.flash) }
   }
@@ -357,11 +362,11 @@ const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatr
 
 // Every lamp, window and lantern as real light, from the grid (lamp-grid.js), through the same BRDF as
 // the engine's own lights; and the sky and bounce light (sky-volume.js).
-const street_ = { lampData: { value: /** @type {any} */ (null) }, sky: /** @type {any} */ (null) }
+const street_ = { lampData: { value: /** @type {any} */ (null) }, lampDetail: { value: 1 }, sky: /** @type {any} */ (null) }
 let grid
 const pooled = new WeakSet()
 function pools(root) {
-  const uniforms = { lampData: street_.lampData, ...street_.sky.uniforms }
+  const uniforms = { lampData: street_.lampData, lampDetail: street_.lampDetail, ...street_.sky.uniforms }
   standard(root, pooled, material => {
     patch(material, 'pool', uniforms, street_.sky.header + grid.header, '#include <lights_fragment_maps>', `{
       ${spot}

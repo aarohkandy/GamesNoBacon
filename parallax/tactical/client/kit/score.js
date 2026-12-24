@@ -78,6 +78,9 @@ export function createScore(ctx, base, out = ctx.destination) {
     return phase < slack ? now + .005 : now + step - phase;
   };
 
+  const handsOf = (p) => Object.keys(info.stems).filter((n) => !info.pieces.main.stems.includes(n)
+    && (/^(hit|big)/.test(n) || n.startsWith((p.hands ?? 'main') + '-') && /-(n\d+|miss|give|lift|swell)$/.test(n)));
+
   const layerGains = () => {
     const p = playing.piece;
     return p.stems.map((_, i) => p.players ? +(i <= lit) : p.stems.length === 1 ? 1
@@ -93,10 +96,10 @@ export function createScore(ctx, base, out = ctx.destination) {
     /** Master level of score and hands together, 0..1. */
     set volume(v) { ramp(master.gain, v, ctx.currentTime, .1); },
 
-    async load() {
+    /** The hits and one piece's hand sounds. The other pieces' come with them. */
+    async load(name = playing?.name ?? place) {
       info = await meta();
-      await Promise.all(Object.keys(info.stems).filter((n) => /^(hit|big|.*-(n\d+|miss|give|lift|swell))/.test(n)
-        && !info.pieces.main.stems.includes(n)).map(buffer));
+      await Promise.all(handsOf(info.pieces[name] ?? info.pieces.main).map(buffer));
     },
 
     async preload(name) {
@@ -111,7 +114,7 @@ export function createScore(ctx, base, out = ctx.destination) {
       if (name === wanted) return;
       wanted = name;
       info = await meta();
-      api.load().catch(() => {});  // the hand sounds come along, for a game that never calls load()
+      if (name) api.load(name).catch(() => {});  // the hand sounds come along, for a game that never calls load()
       const p = name && info.pieces[name];
       let audio;
       try { audio = p && await Promise.all(p.stems.map(buffer)); } catch (error) { wanted = null; throw error; }
@@ -120,7 +123,10 @@ export function createScore(ctx, base, out = ctx.destination) {
       for (const node of playing?.nodes ?? []) node.stop(at, fade);
       playing = null;
       if (!p) return;
-      if (['rain', 'aphelion', 'port', 'main'].includes(name)) place = name;
+      if (['rain', 'aphelion', 'port', 'main', 'works', 'ward', 'sleep'].includes(name)) place = name;
+      // A piece is about 130 MB once decoded: only the one that plays stays. (What still fades out is held by its nodes.)
+      const keep = new Set([...p.stems, ...handsOf(p)]);
+      for (const n of [...ready.keys()]) if (!keep.has(n)) { ready.delete(n); files.delete(n); }
       playing = {name, piece: p, t0: at, nodes: []};
       const gains = layerGains();
       p.stems.forEach((stem, i) => {

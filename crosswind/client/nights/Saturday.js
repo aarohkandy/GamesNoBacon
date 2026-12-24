@@ -91,9 +91,16 @@ function softDot() {
   })
 }
 
-function puff() {
+// Steam on the left half of one sheet, a sole and heel on the right.
+function steamAndPrints() {
   const lumps = Array.from({ length: 26 }, () => [.5 + (rand() - .5) * .55, .5 + (rand() - .5) * .55, .09 + rand() * .15])
-  return dataTexture(64, 64, (u, v) => {
+  return dataTexture(128, 64, (s, v) => {
+    const u = s * 2
+    if (u >= 1) {
+      const x = u - 1.5, y = v - .5
+      const d = Math.min(Math.hypot((x - .14) / .3, y / .34), Math.hypot((x + .28) / .17, y / .28))
+      return [255, 255, 255, Math.round(255 * Math.min(1, Math.max(0, (1.15 - d) * 3)))]
+    }
     let a = 0, lit = 0
     for (const [x, y, r] of lumps) {
       const d = Math.max(0, 1 - Math.hypot(u - x, v - y) / r)
@@ -164,7 +171,7 @@ function train(iron, snow, glass, spill) {
       glass.add(quad, 0xffffff, x, y, Z + side * 1.43, shade)
     }
     const fall = new THREE.PlaneGeometry(1.8, 1.5).rotateX(-Math.PI / 2)
-    spill.add(fall, 0xffffff, x, DECK + 1.19, Z - 1.95, shade * .5)
+    spill.add(fall, 0xffc585, x, DECK + 1.19, Z - 1.95, shade * .55)
   }
   const wheel = (x, r, hex) => {
     for (const side of [-1, 1]) {
@@ -245,57 +252,107 @@ function litDials(signs) {
   return mesh
 }
 
+// Where the soldiers came down into the streets: one spot to each sixteen metres of the
+// map, on ground a man can walk, clear of the starts.
+function kitSpots(lanes) {
+  const spots = []
+  for (let cx = -24.75; cx < 30; cx += 16.5) {
+    for (let cz = -24.75; cz < 30; cz += 16.5) {
+      let best = null, near = 8
+      for (const [a, b] of lanes) {
+        for (const t of [.3, .5, .7]) {
+          const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
+          const d = Math.hypot(x - cx, z - cz) + rand() * 2
+          if (d < near && Math.abs(z) < 27.5) near = d, best = { x, z, a, b, t }
+        }
+      }
+      if (best) spots.push(best)
+    }
+  }
+  return spots
+}
+
+// Caps, a kitbag, a mess tin: small and flat, nothing a man could mistake for cover.
+function kit(spot, i, iron, snow) {
+  const length = Math.hypot(spot.b.x - spot.a.x, spot.b.z - spot.a.z)
+  const dx = (spot.b.x - spot.a.x) / length, dz = (spot.b.z - spot.a.z) / length
+  const turn = rand() * 6.28
+  const put = (into, geometry, hex, side, up, along, yaw = turn) =>
+    into.add(geometry.rotateY(yaw), hex, spot.x - dz * side + dx * along, up, spot.z + dx * side + dz * along)
+  const cap = (side, along) => {
+    const shape = new THREE.Shape()
+    shape.moveTo(-.075, 0)
+    shape.lineTo(.075, 0)
+    shape.lineTo(.014, .095)
+    shape.lineTo(-.03, .08)
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: .27, bevelEnabled: false }).translate(0, 0, -.135)
+    const yaw = rand() * 6.28
+    put(iron, geometry, 0x46553a, side, .012, along, yaw)
+    put(iron, new THREE.BoxGeometry(.165, .022, .275), 0x2c3626, side, .024, along, yaw)
+    put(iron, new THREE.SphereGeometry(.016, 6, 4), 0xc9a44c, side, .075, along, yaw)
+  }
+  if (i % 3 !== 1) {
+    put(iron, new THREE.CylinderGeometry(.15, .165, .7, 12).rotateZ(Math.PI / 2), 0x6a6448, .55, .15, 0)
+    put(iron, new THREE.CylinderGeometry(.165, .165, .05, 12).rotateZ(Math.PI / 2).translate(-.14, 0, 0), 0x3a2b1c, .55, .15, 0)
+    put(iron, new THREE.CylinderGeometry(.05, .09, .09, 8).rotateZ(Math.PI / 2).translate(.39, 0, 0), 0x3f3b2a, .55, .15, 0)
+    put(snow, new THREE.SphereGeometry(1, 10, 4, 0, 6.29, 0, 1.3).scale(.27, .05, .12), 0xffffff, .55, .275, 0)
+  }
+  if (i % 3 !== 0) cap(.3, .55)
+  if (i % 3 === 0) cap(.5, -.4)
+  put(iron, new THREE.BoxGeometry(.19, .085, .13), 0x767a7e, .25, .045, -.35, rand() * 6.28)
+}
+
 /** ctx: { scene, map, quality, b, lights: { spot1, spot2, point }, row, night, card(), cone() } */
 export function build(ctx) {
   const group = new THREE.Group()
   const stone = bag(), snow = bag(), iron = bag(), glass = bag(), spill = bag()
   viaduct(stone, snow)
   train(iron, snow, glass, spill)
+  const station = ctx.b.find('Frostline / alpine weather station')?.userData
+  const spots = station?.lanes ? kitSpots(station.lanes) : []
+  spots.forEach((spot, i) => kit(spot, i, iron, snow))
 
   const masonry = scannedMaterial('stone', { vertexColors: true, roughness: .93 })
   masonry.color.setRGB(3.4, 4, 5)
   const dot = softDot()
   const windows = glass.mesh('windows', new THREE.MeshBasicMaterial({ map: compartments(), vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }))
-  const fall = spill.mesh('window light on the snow', new THREE.MeshBasicMaterial({ map: dot, color: new THREE.Color(1.1, .62, .26), vertexColors: true,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }))
-  fall.renderOrder = 2
   group.add(stone.mesh('viaduct', masonry, SCAN_METRES.stone),
     snow.mesh('snow', new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc4cfe4, roughness: .9 })),
-    iron.mesh('train', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25 })), windows, fall)
+    iron.mesh('train', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25 })), windows)
 
   const signs = ctx.b.find('Frostline / graphics')
   const dials = signs && litDials(signs)
   if (dials) group.add(dials)
 
-  // Headlamp: the lens, its glare and a beam thrown east through the falling snow.
-  const lens = ctx.card(1.9, 1.9, { color: 0xfff0c8, opacity: 1, texture: dot })
-  lens.material.color.multiplyScalar(2.6)
-  lens.position.set(34.6, DECK + 3.55, Z - .4)
+  // Headlamp beam, thrown east through the falling snow.
   const beam = ctx.cone(17, .22, 2.3, { color: 0xfff0c8, opacity: .045 })
   beam.position.set(34.5, DECK + 3.55, Z)
   beam.rotation.y = Math.PI / 2
-  const signal = ctx.card(1.1, 1.1, { color: 0xff2a12, opacity: 1, texture: dot })
-  signal.material.color.multiplyScalar(3)
-  group.add(lens, beam, signal)
+  group.add(beam)
 
-  // Steam: sixteen cards that leave the funnel, swell from 1.5 to 6 m and lie over westwards.
-  const puffs = 16
-  const cloud = new THREE.BufferGeometry()
-  const at = new Float32Array(puffs * 12), tint = new Float32Array(puffs * 16), uv = new Float32Array(puffs * 8), index = []
-  for (let i = 0; i < puffs; i++) {
-    uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8)
-    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
-  }
-  cloud.setAttribute('position', new THREE.BufferAttribute(at, 3))
-  cloud.setAttribute('color', new THREE.BufferAttribute(tint, 4))
-  cloud.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-  cloud.setIndex(index)
-  const steam = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ map: puff(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))
-  steam.name = 'Saturday / steam'
-  steam.frustumCulled = false
-  steam.renderOrder = 4
-  group.add(steam)
+  // Every additive glow in one draw: window light on the parapet, the lens, the signal lamp.
+  const card = (x, y, z, size, hex, gain) => spill.add(new THREE.PlaneGeometry(size, size), hex, x, y, z, gain)
+  card(34.6, DECK + 3.55, Z - .4, 1.9, 0xfff0c8, 2.6)
+  card(37.3, DECK + 3.95, Z - 1.75, 1.1, 0xff2a12, 3)
+  const glow = spill.mesh('glows', new THREE.MeshBasicMaterial({ map: dot, vertexColors: true, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }))
+  glow.renderOrder = 3
+  group.add(glow)
+  const lamp = glow.geometry.attributes.position, hung = Float32Array.from(lamp.array.subarray(lamp.array.length - 18))
 
+  // What reaches the streets: the soldiers' kit and tracks, the engine's steam rolling
+  // over the roofs, and snow turning slowly under every lamp.
+  const prints = []
+  spots.forEach((spot, i) => {
+    const length = Math.hypot(spot.b.x - spot.a.x, spot.b.z - spot.a.z)
+    const way = i % 2 ? 1 : -1
+    const dx = (spot.b.x - spot.a.x) / length * way, dz = (spot.b.z - spot.a.z) / length * way
+    const run = length * (way > 0 ? 1 - spot.t : spot.t)
+    for (let k = 0, at = .5; k < 11 && at < run - .4; k++, at += .66) {
+      const side = (k % 2 ? .12 : -.12) + Math.sin(at * 1.7) * .09
+      prints.push([spot.x + dx * at - dz * side, spot.z + dz * at + dx * side, dx, dz])
+    }
+  })
   const panes = windows.geometry.attributes.color, lit = Float32Array.from(panes.array)
   const perPane = 6 * 2 * 3   // two quads of six corners, three channels
   let dark = -1, until = 0

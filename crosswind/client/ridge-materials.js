@@ -70,12 +70,13 @@ export function snowLayers(low) {
 export function shadeGround(group) {
   const deck=group.getObjectByName('Frostline / deck')
   const paving=group.getObjectByName('Frostline / paving')
-  const banks=group.getObjectByName('Frostline / plaster')
-  for (const mesh of [deck,banks]) {
+  const plaster=group.getObjectByName('Frostline / plaster')
+  const cushions=group.getObjectByName('Frostline / snow cushions')
+  for (const mesh of [deck,plaster,cushions]) {
     const position=mesh.geometry.getAttribute('position')
     const uv=new Float32Array(position.count*2)
     for (let i=0;i<position.count;i++) {
-      // Snow caps share the bank batch. Sample an unshaded corner of the
+      // Drifts and roof snow share one batch. Sample an unshaded corner of the
       // ground map above drift height so roofs never inherit their own AO.
       const ground=position.getY(i)<=.35
       uv[i*2]=ground ? (position.getX(i)+38)/76 : 0

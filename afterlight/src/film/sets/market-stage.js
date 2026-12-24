@@ -29,15 +29,15 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
 
   // ---------- the turnstiles: the sign, a chain and padlock ----------
   const shut = node => node.id !== 'rush' && node.id !== 'line';
-  const pull = card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 2.08, -3.32] }); // above the heads of the queue
+  const pull = card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 2.08, -3.68] }); // above the heads of the queue
   stage.show(pull, shut);
   stage.show(stage.prop(b => {
-    b.add('iron', slab(.66, .28, .022), { p: [.3, 2.08, -3.335] });
-    for (const x of [.04, .56]) chain(b, [[x, 2.22, -3.34], [x, 2.5, -3.7]], .018);
-    chain(b, [[-.82, .93, -3.42], [-.4, .74, -3.3], [.05, .84, -3.34], [.5, .7, -3.28], [.95, .82, -3.33], [1.34, .93, -3.44]], .036);
-    b.add('brass', slab(.12, .11, .045, .02), { p: [.52, .63, -3.27] });
-    b.add('iron', new T.TorusGeometry(.036, .011, 8, 20, PI), { p: [.52, .685, -3.27] });
-    b.add('tar', new T.CircleGeometry(.012, 10), { p: [.52, .63, -3.245] });
+    b.add('iron', slab(.66, .28, .022), { p: [.3, 2.08, -3.695] });
+    for (const x of [.04, .56]) chain(b, [[x, 2.22, -3.7], [x, 2.5, -3.74]], .018);
+    chain(b, [[.02, 1.06, -3.71], [.14, .9, -3.66], [.3, .98, -3.69], [.52, .86, -3.65], [.62, 1.04, -3.71]], .036);
+    b.add('brass', slab(.12, .11, .045, .02), { p: [.52, .79, -3.63] });
+    b.add('iron', new T.TorusGeometry(.036, .011, 8, 20, PI), { p: [.52, .845, -3.63] });
+    b.add('tar', new T.CircleGeometry(.012, 10), { p: [.52, .79, -3.605] });
   }), shut);
 
   // ---------- the roof post the queue shakes ----------

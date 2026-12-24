@@ -45,7 +45,7 @@ export function skyVolume(renderer, map, rooms = []) {
     stale = false
     const before = renderer.getRenderTarget()
     for (let z = 0; z < depth; z++) {
-      compose.material.uniforms.slice.value = z
+      /** @type {THREE.ShaderMaterial} */ (compose.material).uniforms.slice.value = z
       renderer.setRenderTarget(target, z)
       compose.render(renderer)
     }
@@ -109,8 +109,9 @@ export function skyVolume(renderer, map, rooms = []) {
     #endif
   `
   const done = new WeakSet()
-  // For maps with no lamp grid: every standard material under root takes the sky.
-  function light(root) {
+  // For maps that do not patch their own materials (Cape): every lit material under root takes the
+  // sky, and the lamp grid too if one is given.
+  function light(root, grid = null) {
     root.traverse(node => {
       for (const material of [/** @type {any} */ (node).material].flat()) {
         // Lambert and Phong too: much of Cape's scenery is painted with them.
@@ -119,10 +120,11 @@ export function skyVolume(renderer, map, rooms = []) {
         const before = material.onBeforeCompile, key = material.customProgramCacheKey()
         material.onBeforeCompile = (shader, gl) => {
           before.call(material, shader, gl)
-          Object.assign(shader.uniforms, uniforms)
-          shader.fragmentShader = header + shader.fragmentShader.replace('#include <lights_fragment_maps>', `{
+          Object.assign(shader.uniforms, uniforms, grid?.uniforms)
+          shader.fragmentShader = header + (grid?.header ?? '') + shader.fragmentShader.replace('#include <lights_fragment_maps>', `{
             vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
             ${code}
+            ${grid?.code ?? ''}
           }
           #include <lights_fragment_maps>`)
         }

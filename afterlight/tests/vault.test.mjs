@@ -71,7 +71,7 @@ test('vault approach frames each piece of evidence and keeps it inside the case'
   for (const [i, exhibit] of exhibits.entries()) {
     const box = new T.Box3().setFromObject(exhibit);
     assert.ok(box.min.y>=.82 && box.max.y<1.95);
-    for (const x of [box.min.x,box.max.x]) assert.ok(Math.abs(x)>=2.44 && Math.abs(x)<=3.17);
+    for (const x of [box.min.x,box.max.x]) assert.ok(Math.abs(x)>=1.64 && Math.abs(x)<=2.37);
     for (const z of [box.min.z,box.max.z]) assert.ok(Math.abs(z-(1-i*7))<.72);
     key(String(i+1));
     tick();
@@ -95,7 +95,7 @@ test('vault walk respects walls, pause, empty exit and disposal', t => {
   key('w',false);
   key('d');
   tick();
-  assert.deepEqual([camera.position.x,camera.position.z],[2.1,-19]);
+  assert.deepEqual([camera.position.x,camera.position.z],[1.35,-19]);
   game.setPaused(true);
   assert.equal(key('e'),false);
   tick();

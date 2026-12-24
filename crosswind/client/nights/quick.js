@@ -1,5 +1,5 @@
-// Quick match on storm, "Red cloth": three great strike banners across the avenue, sewn from
-// bedsheets, painted by hand, soaked. The lamps already there light them, from behind as well.
+// Quick match on storm, "The big banner": four storeys of red bedsheets beside the clock, painted by
+// hand and soaked, let fall as the round starts. The lamps already there light it, from behind too.
 // Owner: surfaces. PLACES.md has the plan.
 import * as THREE from 'three'
 import { scanMaps } from '../materials.js'
@@ -11,74 +11,71 @@ export const row = {}
 // Loaded with the street's own scans, so the weave is there on the first frame.
 const weave = scanMaps('hessian_230')
 
-const TALL = 2.4, SAG = .8, TIE = 16 / 6, WEAVE = .34
-// Canvas: one row of 2048 x 320 px per banner, 128 px a metre along.
-const WIDE = 2048, HIGH = 1024, BAND = 320, STEP = 336
-// The plan's heights would put the near banner over the clock as the south spawn sees it (the clock
-// stands at 7.2 to 9.9 m on that line), so it hangs higher and the clock shows between the two.
-export const BANNERS = [
-  { z: 7, bottom: 10.35, text: 'EIGHT HOURS', right: 8 },
-  { z: -5, bottom: 6.9, text: 'BLACKWATER STAYS OUT', right: 7.2 }, // its right end is torn away
-  { z: -18, bottom: 6, text: 'NOT ONE MAN BACK', right: 8 }
-]
+const WEAVE = .34
+// The block-in's 7.4 m stands at x -4.3. From the first spawn slot that would hide a third of the
+// clock, so the cloth ends at -2.15 and the clock stands clear beside it.
+export const BANNER = { left: -8.4, right: -2.15, top: 19, bottom: 5.7, z: -6 }
+const WIDE = BANNER.right - BANNER.left, DROP = BANNER.top - BANNER.bottom, MIDDLE = (BANNER.left + BANNER.right) / 2
+// Canvas: about 120 px a metre both ways.
+const W = 768, H = 1536
+// Sewn from sheets: the seams, in metres from the left edge and down from the top.
+const SEAMS = [1.55, 3.2, 4.7], JOINS = [2.9, 6.1, 9.4]
+const TIES = 7, ROLL = .2
 
 function random(seed) {
   return () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
 }
 
-// Where the sheets were sewn together, in metres along.
-function seams(index) {
-  const rng = random(71 + index), list = [-8]
-  while (list.at(-1) < 6) list.push(list.at(-1) + 1.7 + rng() * 1.1)
-  return [...list.filter(u => u < 6.6), 8]
+const near = (value, lines, width) => lines.reduce((n, line) => n + (Math.abs(value - line) < width * 4 ? Math.exp(-(((value - line) / width) ** 2)) : 0), 0)
+
+// The cloth at rest: u metres from the left edge, d metres down from the pole it hangs by.
+function rest(u, d, out) {
+  const tie = WIDE / (TIES - 1), from = Math.abs(((u + tie / 2) % tie) - tie / 2)
+  const scallop = .13 * Math.sin(Math.PI * from / tie) ** 2 * Math.max(0, 1 - d / .7) ** 2
+  const fall = Math.min(1, d / 2.2), heavy = 1 - .55 * (d / DROP) ** 6
+  // Deep folds down the middle, gathers under every tie, creases from lying folded in a cellar.
+  let z = .17 * Math.sin(u * 2.3 + 1.3 * Math.sin(u * .9 + d * .17)) * fall * heavy
+  z += .08 * Math.sin(from * 11 + d * 2) * Math.exp(-from * 1.8 - d * .8)
+  z += .05 * Math.sin((u + d * .55) * 3.7) * Math.sin(d * .8 + u) * fall
+  z += .022 * (near(u, [2.1, 4.2], .09) - near(d, [2.2, 4.4, 6.6, 8.8, 11], .09))
+  z += -.03 * (near(u, SEAMS, .06) + near(d, JOINS, .06)) + .012 * Math.sin(d * 31) * near(u, SEAMS, .15)
+  return out.set(BANNER.left + u, BANNER.top - d - scallop, BANNER.z + z)
 }
 
-const tieDistance = u => Math.abs(((u + 8 + TIE / 2) % TIE) - TIE / 2)
-const topOf = (banner, u) => banner.bottom + TALL + SAG * (u / 8) ** 2
-
-// The cloth at rest: u metres along (-8..8), v 0 at the hem and 1 at the rope.
-function rest(banner, index, joins, u, v, out) {
-  const d = tieDistance(u), hang = 1 - v
-  const dip = -.16 * Math.sin(Math.PI * d / TIE) ** 2 * v ** 3
-  const hem = .06 * Math.sin(u * 2.1 + index * 2) * Math.sin(u * .77 + 1) * hang ** 3
-  const y = banner.bottom + v * TALL + SAG * (u / 8) ** 2 + dip + hem
-  // Heavy folds lower down, gathers that fan out from every tie, a rolled hem.
-  let z = .17 * Math.sin(u * 2.35 + 1.4 * Math.sin(u * .6 + index * 2.1)) * (.25 + .75 * hang)
-  z += .09 * Math.sin(d * 13 + hang * 3) * Math.exp(-d * 1.7) * v * v
-  z += .07 * Math.sin((u * Math.sign(u || 1) + v * TALL * 1.9) * 4.1 + index) * Math.max(0, Math.abs(u) / 8 - .45) * 1.6
-  z += .06 * hang ** 6
-  for (const s of joins) {
-    const off = u - s
-    if (Math.abs(off) < .4) z += -.035 * Math.exp(-((off / .07) ** 2)) + .014 * Math.sin(y * 34 + s) * Math.exp(-((off / .16) ** 2))
-  }
-  return out.set(u, y, banner.z + z)
-}
-
-// A grid of the cloth. place(a, b) gives [u, v, x, y, z, phase, kind, down] for a, b in 0..1.
-function sheet(columns, rows, index, place) {
+// The banner. Attribute cloth: u from the middle, depth down, kind (0 cloth, 1 pole), unused.
+function banner() {
+  const columns = 60, rows = 128, point = new THREE.Vector3(), rng = random(400)
+  const wobble = Array.from({ length: rows + columns + 2 }, () => rng() - .5)
   const position = [], uv = [], cloth = [], order = []
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
-    const [u, v, x, y, z, phase, kind, down] = place(i / columns, j / rows, i, j)
-    position.push(x, y, z)
-    // In weave tiles, so the hessian normal map lies true; the painted map scales it back.
-    const s = (u + 8) / 16, t = 1 - (index * STEP + (1 - v) * BAND) / HIGH
-    uv.push(s * 16 / WEAVE, t * (HIGH * TALL / BAND) / WEAVE)
-    cloth.push(u, kind ? down : v, phase, kind)
+    const u = i / columns * WIDE, d = (1 - j / rows) * DROP
+    rest(u, d, point)
+    // Hand-hemmed: no side is ruled.
+    if (i === 0 || i === columns) point.x += wobble[j] * .07 + .03 * Math.sin(d * 1.7 + i)
+    if (j === 0) point.y += wobble[rows + i] * .05
+    position.push(point.x, point.y, point.z)
+    uv.push(u / WEAVE, (DROP - d) / WEAVE)
+    cloth.push(u - WIDE / 2, d, 0, 0)
   }
   for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
     const a = j * (columns + 1) + i, b = a + columns + 1
     order.push(a, a + 1, b, a + 1, b + 1, b)
   }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  geometry.setAttribute('cloth', new THREE.Float32BufferAttribute(cloth, 4))
-  geometry.setIndex(order)
-  geometry.computeVertexNormals()
-  return geometry
+  const sheet = new THREE.BufferGeometry()
+  sheet.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  sheet.setAttribute('cloth', new THREE.Float32BufferAttribute(cloth, 4))
+  sheet.setIndex(order)
+  sheet.computeVertexNormals()
+  // A scaffold pole through the hem, to weigh it down.
+  const pole = new THREE.CylinderGeometry(.08, .08, WIDE + .08, 8, 24).rotateZ(Math.PI / 2).translate(MIDDLE, BANNER.bottom, BANNER.z)
+  const at = pole.attributes.position, tag = []
+  for (let i = 0; i < at.count; i++) tag.push(at.getX(i) - MIDDLE, DROP, 1, 0)
+  pole.setAttribute('cloth', new THREE.Float32BufferAttribute(tag, 4))
+  return join([sheet, pole])
 }
 
-// Geometries with the same attributes, joined so the three banners are one draw.
+// Geometries with the same attributes, joined into one draw.
 function join(list) {
   const out = new THREE.BufferGeometry(), order = []
   let base = 0
@@ -95,35 +92,6 @@ function join(list) {
   out.setIndex(order)
   for (const g of list) g.dispose()
   return out
-}
-
-function banners() {
-  const point = new THREE.Vector3(), list = []
-  BANNERS.forEach((banner, index) => {
-    const joins = seams(index), rng = random(400 + index)
-    const fray = Array.from({ length: 29 }, () => rng()), hem = Array.from({ length: 225 }, () => rng())
-    list.push(sheet(224, 28, index, (a, b, i, j) => {
-      let u = -8 + a * (banner.right + 8)
-      if (i === 224 && banner.right < 8) u += (fray[j] - .5) * .45 // torn, not cut
-      const v = b
-      rest(banner, index, joins, u, v, point)
-      if (j === 0) point.y += (hem[i] - .5) * .035
-      return [u, v, point.x, point.y, point.z, index * 2.1, 0, 0]
-    }))
-    if (banner.right >= 8) return
-    // The torn end: still tied at its top corner, hanging and snapping.
-    // Rows run upward here too, so that its face looks the same way as the rest.
-    list.push(sheet(10, 30, index, (a, b, i, j) => {
-      const down = 1 - b
-      const narrow = 1 - .35 * down * down
-      const u = 7.25 + a * .75
-      const x = 8 - (1 - a) * .75 * narrow - .12 * down + (i === 0 ? (fray[j % 29] - .5) * .2 : 0)
-      const y = topOf(banner, 8) - down * 2 - (j === 0 ? (hem[i] - .3) * .3 : 0)
-      const z = banner.z + .03 + .1 * Math.sin(down * 7 + a * 2) * down
-      return [u, 1 - down * 2 / TALL, x, y, z, 1.3, 1, down]
-    }))
-  })
-  return join(list)
 }
 
 // Letters as brush strokes on a 4 x 6 grid.
@@ -152,44 +120,45 @@ function canvas(width, height) {
   return Object.assign(document.createElement('canvas'), { width, height })
 }
 
-function lettering(ctx, text, width, rng) {
-  const tall = 1.3 * 133, unit = tall / 6
-  const span = letter => letter === ' ' ? 2.6 : letter === 'I' ? 2 : 5.3
-  const units = [...text].reduce((n, letter) => n + span(letter), 0)
-  const step = Math.min(unit, width * .9 / units), brush = Math.min(21, step * 1.05)
-  let x = (width - units * step) / 2
-  const top = (BAND - tall) / 2 + 4
+function lettering(ctx, text, middle, tall, brush, rng) {
+  const unit = tall / 6
+  const span = letter => letter === 'I' ? 2 : 5.3
+  const units = [...text].reduce((n, letter) => n + span(letter), 0) - 1.3
+  const step = Math.min(unit * 1.15, W * .86 / units)
+  let x = (W - units * step) / 2
+  const top = middle - tall / 2
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   for (const letter of text) {
-    const lean = (rng() - .5) * .05, drop = (rng() - .5) * 9, grow = .96 + rng() * .08
+    const lean = (rng() - .5) * .05, drop = (rng() - .5) * brush * .3, grow = .96 + rng() * .07
     for (const stroke of LETTERS[letter] ?? []) {
       const points = stroke.split(' ').map(pair => {
         const [a, b] = pair.split(',').map(Number)
-        const across = (letter === 'I' ? a - 1.7 : a) + .4
-        return [x + across * step + (3 - b) * unit * lean + (rng() - .5) * 4, top + b * unit * grow + drop + (rng() - .5) * 4]
+        const across = (letter === 'I' ? a - 1.7 : a)
+        return [x + across * step + (3 - b) * unit * lean + (rng() - .5) * 5, top + b * unit * grow + drop + (rng() - .5) * 5]
       })
-      const bristles = 9
+      // A house-painter's brush: a solid middle and ragged bristles either side of it.
+      const bristles = 12
       for (let n = 0; n <= bristles; n++) {
         const off = n === bristles ? 0 : (n / (bristles - 1) - .5) * brush
-        ctx.lineWidth = n === bristles ? brush * .72 : 2 + rng() * 3.2
-        ctx.strokeStyle = 'rgba(' + [216 - rng() * 22 | 0, 207 - rng() * 22 | 0, 184 - rng() * 22 | 0] + ',' + (n === bristles ? .88 : .45 + rng() * .5) + ')'
+        ctx.lineWidth = n === bristles ? brush * .76 : 2 + rng() * brush * .16
+        ctx.strokeStyle = 'rgba(' + [232 - rng() * 22 | 0, 223 - rng() * 22 | 0, 200 - rng() * 22 | 0] + ',' + (n === bristles ? .93 : .45 + rng() * .5) + ')'
         ctx.beginPath()
         points.forEach(([px, py], i) => {
-          const jx = off * .9 + (rng() - .5) * 2.4, jy = off * .5 + (rng() - .5) * 2.4
+          const jx = off * .9 + (rng() - .5) * 3, jy = off * .5 + (rng() - .5) * 3
           if (!i) ctx.moveTo(px + jx, py + jy)
           else ctx.lineTo(px + jx, py + jy)
         })
         ctx.stroke()
       }
       // Too much paint on the brush: it ran before it dried.
-      if (rng() < .3) {
+      if (rng() < .34) {
         const [px, py] = points.at(-1)
-        ctx.strokeStyle = 'rgba(208,198,174,.75)'
-        ctx.lineWidth = 2 + rng() * 2.5
+        ctx.strokeStyle = 'rgba(224,214,190,.75)'
+        ctx.lineWidth = 2 + rng() * 3.5
         ctx.beginPath()
         ctx.moveTo(px, py)
-        ctx.lineTo(px + (rng() - .5) * 3, py + 14 + rng() * 55)
+        ctx.lineTo(px + (rng() - .5) * 4, py + 20 + rng() * 90)
         ctx.stroke()
       }
     }
@@ -197,21 +166,15 @@ function lettering(ctx, text, width, rng) {
   }
 }
 
-function paintBanner(ctx, banner, index) {
-  const rng = random(1900 + index * 13), m = WIDE / 16
-  const top = index * STEP
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(0, top - 8, WIDE, BAND + 16)
-  ctx.clip()
-  ctx.translate(0, top)
-  const joins = seams(index)
+function paintBanner(ctx) {
+  const rng = random(1947), mx = W / WIDE, my = H / DROP
   // Sheets from different beds, dyed in different baths.
-  for (let i = 0; i + 1 < joins.length; i++) {
-    const shade = .8 + rng() * .36, brown = rng() < .2 ? 1 : 0
-    const colour = [140 * shade - brown * 26, 28 * shade + brown * 10, 20 * shade + brown * 6]
+  const across = [0, ...SEAMS, WIDE], down = [0, ...JOINS, DROP]
+  for (let i = 0; i + 1 < across.length; i++) for (let j = 0; j + 1 < down.length; j++) {
+    const shade = .84 + rng() * .3, brown = rng() < .16 ? 1 : 0
+    const colour = [160 * shade - brown * 34, 28 * shade + brown * 8, 16 * shade + brown * 6]
     ctx.fillStyle = 'rgb(' + colour.map(c => Math.round(c)) + ')'
-    ctx.fillRect((joins[i] + 8) * m - 1, -8, (joins[i + 1] - joins[i]) * m + 2, BAND + 16)
+    ctx.fillRect(across[i] * mx - 1, down[j] * my - 1, (across[i + 1] - across[i]) * mx + 2, (down[j + 1] - down[j]) * my + 2)
   }
   const blot = (x, y, r, colour) => {
     const fill = ctx.createRadialGradient(x, y, 0, x, y, r)
@@ -220,12 +183,11 @@ function paintBanner(ctx, banner, index) {
     ctx.fillStyle = fill
     ctx.fillRect(x - r, y - r, r * 2, r * 2)
   }
-  // Uneven dye.
-  for (let i = 0; i < 240; i++) blot(rng() * WIDE, rng() * BAND, 16 + rng() ** 2 * 120, rng() < .62 ? 'rgba(30,2,2,.16)' : 'rgba(196,74,52,.09)')
+  for (let i = 0; i < 320; i++) blot(rng() * W, rng() * H, 14 + rng() ** 2 * 110, rng() < .62 ? 'rgba(34,2,2,.17)' : 'rgba(210,80,52,.09)')
   // Patches sewn over holes.
-  for (let i = 0; i < 3; i++) {
-    const x = rng() * (WIDE - 200), y = 30 + rng() * 180, w = 60 + rng() * 110, h = 46 + rng() * 80
-    ctx.fillStyle = rng() < .5 ? 'rgb(112,30,22)' : 'rgb(96,24,26)'
+  for (let i = 0; i < 5; i++) {
+    const x = rng() * (W - 130), y = 60 + rng() * (H - 200), w = 40 + rng() * 80, h = 36 + rng() * 70
+    ctx.fillStyle = rng() < .5 ? 'rgb(120,28,18)' : 'rgb(104,22,24)'
     ctx.fillRect(x, y, w, h)
     ctx.setLineDash([7, 6])
     ctx.strokeStyle = 'rgba(214,190,160,.45)'
@@ -233,141 +195,149 @@ function paintBanner(ctx, banner, index) {
     ctx.strokeRect(x + 4, y + 4, w - 8, h - 8)
     ctx.setLineDash([])
   }
-  // The words, on their own layer so they can be worn without wearing the cloth.
-  const layer = canvas(WIDE, BAND), paint = layer.getContext('2d')
-  lettering(paint, banner.text, (banner.right + 8) * m, rng)
-  paint.globalCompositeOperation = 'destination-out'
-  for (let i = 0; i < 2600; i++) {
-    paint.fillStyle = 'rgba(0,0,0,' + (.3 + rng() * .6) + ')'
-    paint.fillRect(rng() * WIDE, rng() * BAND, 1 + rng() * 4, 1 + rng() * 7)
+  // The words, on their own layer so that they wear without wearing the cloth.
+  const layer = canvas(W, H), paint = layer.getContext('2d')
+  for (const [text, depth, tall, brush] of /** @type {const} */ ([['BLACK', 1.95, 1.7, 30], ['WATER', 4.3, 1.7, 30], ['STAYS', 7.15, 1.7, 30], ['OUT', 10.6, 3.1, 56]])) {
+    lettering(paint, text, depth * my, tall * my, brush, rng)
   }
-  for (let i = 0; i < 90; i++) {
-    const x = rng() * WIDE, y = rng() * BAND, r = 12 + rng() * 46
+  paint.globalCompositeOperation = 'destination-out'
+  for (let i = 0; i < 4200; i++) {
+    paint.fillStyle = 'rgba(0,0,0,' + (.3 + rng() * .6) + ')'
+    paint.fillRect(rng() * W, rng() * H, 1 + rng() * 4, 1 + rng() * 8)
+  }
+  for (let i = 0; i < 130; i++) {
+    const x = rng() * W, y = rng() * H, r = 10 + rng() * 44
     const fill = paint.createRadialGradient(x, y, 0, x, y, r)
-    fill.addColorStop(0, 'rgba(0,0,0,' + (.2 + rng() * .45) + ')')
+    fill.addColorStop(0, 'rgba(0,0,0,' + (.2 + rng() * .42) + ')')
     fill.addColorStop(1, 'rgba(0,0,0,0)')
     paint.fillStyle = fill
     paint.fillRect(x - r, y - r, r * 2, r * 2)
   }
-  ctx.globalAlpha = .94
+  // Where it lay folded the paint cracked off.
+  for (const y of [2.2, 4.4, 6.6, 8.8, 11]) {
+    paint.fillStyle = 'rgba(0,0,0,.55)'
+    for (let x = 0; x < W; x += 3) if (rng() < .7) paint.fillRect(x, y * my + (rng() - .5) * 5, 3, 1 + rng() * 2)
+  }
   ctx.drawImage(layer, 0, 0)
-  ctx.globalAlpha = 1
-  // Seams: the overlap casts a line, the edge above it catches light, the stitches show.
-  for (const s of joins.slice(1, -1)) {
-    const x = (s + 8) * m
-    for (const [dx, width, colour] of [[-5, 7, 'rgba(24,0,0,.5)'], [2, 3, 'rgba(225,120,90,.3)'], [9, 4, 'rgba(24,0,0,.25)']]) {
+  // Seams: the overlap casts a line, its edge catches light, the stitches show.
+  const seam = (x0, y0, x1, y1) => {
+    const nx = y0 === y1 ? 0 : 1, ny = 1 - nx
+    for (const [off, width, colour] of /** @type {const} */ ([[-4, 6, 'rgba(24,0,0,.5)'], [2, 3, 'rgba(235,130,96,.3)'], [7, 3, 'rgba(24,0,0,.25)']])) {
       ctx.strokeStyle = colour
       ctx.lineWidth = width
       ctx.beginPath()
-      ctx.moveTo(x + dx, -8)
-      ctx.bezierCurveTo(x + dx + 6, BAND * .33, x + dx - 6, BAND * .66, x + dx + 2, BAND + 8)
+      ctx.moveTo(x0 + nx * off, y0 + ny * off)
+      ctx.quadraticCurveTo((x0 + x1) / 2 + nx * (off + 5), (y0 + y1) / 2 + ny * (off + 5), x1 + nx * off, y1 + ny * off)
       ctx.stroke()
     }
     ctx.setLineDash([9, 7])
-    ctx.strokeStyle = 'rgba(218,196,168,.32)'
-    ctx.lineWidth = 2
+    ctx.strokeStyle = 'rgba(218,196,168,.3)'
+    ctx.lineWidth = 1.5
     ctx.beginPath()
-    ctx.moveTo(x - 1, 0)
-    ctx.lineTo(x + 1, BAND)
+    ctx.moveTo(x0 - nx, y0 - ny)
+    ctx.lineTo(x1 - nx, y1 - ny)
     ctx.stroke()
     ctx.setLineDash([])
   }
-  // Water: runs from the rope, tide marks where it stood, the soaked heavy foot.
-  for (let i = 0; i < 170; i++) {
-    const x = rng() * WIDE, y = rng() * BAND * .5, length = 30 + rng() * 260
+  for (const x of SEAMS) seam(x * mx, 0, x * mx, H)
+  for (const y of JOINS) seam(0, y * my, W, y * my)
+  // Water: runs from the top, tide marks where it stood, the soaked heavy foot.
+  for (let i = 0; i < 190; i++) {
+    const x = rng() * W, y = rng() * H * .75, length = 60 + rng() * 520
     const run = ctx.createLinearGradient(0, y, 0, y + length)
-    run.addColorStop(0, 'rgba(20,0,0,0)')
-    run.addColorStop(.7, 'rgba(20,0,0,' + (.12 + rng() * .22) + ')')
-    run.addColorStop(1, 'rgba(20,0,0,0)')
+    run.addColorStop(0, 'rgba(24,0,0,0)')
+    run.addColorStop(.7, 'rgba(24,0,0,' + (.12 + rng() * .24) + ')')
+    run.addColorStop(1, 'rgba(24,0,0,0)')
     ctx.fillStyle = run
-    ctx.fillRect(x, y, 2 + rng() ** 3 * 16, length)
+    ctx.fillRect(x, y, 2 + rng() ** 3 * 18, length)
   }
-  for (let i = 0; i < 14; i++) {
-    const x = rng() * WIDE, y = 60 + rng() * 260, r = 22 + rng() * 90
-    ctx.strokeStyle = rng() < .5 ? 'rgba(20,4,0,.28)' : 'rgba(196,150,120,.17)'
+  for (let i = 0; i < 18; i++) {
+    const x = rng() * W, y = H * .35 + rng() * H * .65, r = 24 + rng() * 90
+    ctx.strokeStyle = rng() < .5 ? 'rgba(20,4,0,.28)' : 'rgba(200,150,116,.16)'
     ctx.lineWidth = 1.5 + rng() * 2
     ctx.beginPath()
     for (let k = 0; k <= 24; k++) {
       const a = k / 24 * Math.PI * 2, wob = .7 + rng() * .5
-      const px = x + Math.cos(a) * r * wob, py = y + Math.sin(a) * r * .6 * wob
+      const px = x + Math.cos(a) * r * wob, py = y + Math.sin(a) * r * .55 * wob
       if (k) ctx.lineTo(px, py)
       else ctx.moveTo(px, py)
     }
     ctx.stroke()
   }
-  const foot = ctx.createLinearGradient(0, BAND * .55, 0, BAND)
-  foot.addColorStop(0, 'rgba(14,0,2,0)')
-  foot.addColorStop(1, 'rgba(14,0,2,.55)')
+  const foot = ctx.createLinearGradient(0, H * .78, 0, H)
+  foot.addColorStop(0, 'rgba(16,0,2,0)')
+  foot.addColorStop(1, 'rgba(16,0,2,.55)')
   ctx.fillStyle = foot
-  ctx.fillRect(0, BAND * .55, WIDE, BAND * .45 + 8)
-  // Coal smoke and hands: under the rope and at the ends.
-  for (let i = 0; i < 60; i++) blot(rng() * WIDE, rng() * 40, 20 + rng() * 60, 'rgba(8,4,2,.3)')
-  for (const x of [0, WIDE]) for (let i = 0; i < 16; i++) blot(x + (rng() - .5) * 180, rng() * BAND, 30 + rng() * 80, 'rgba(10,4,2,.28)')
-  // Doubled hems, and the eyelets the ties go through.
-  for (const [y, height] of [[0, 20], [BAND - 24, 24]]) {
-    ctx.fillStyle = 'rgba(20,0,0,.42)'
-    ctx.fillRect(0, y, WIDE, height)
-    ctx.setLineDash([10, 8])
-    ctx.strokeStyle = 'rgba(214,188,160,.34)'
-    ctx.lineWidth = 2
+  ctx.fillRect(0, H * .78, W, H * .22)
+  // Coal smoke and hands at the top and the sides, where it was hauled about.
+  for (let i = 0; i < 40; i++) blot(rng() * W, rng() * 70, 20 + rng() * 60, 'rgba(8,4,2,.3)')
+  for (const x of [0, W]) for (let i = 0; i < 34; i++) blot(x + (rng() - .5) * 60, rng() * H, 20 + rng() * 60, 'rgba(10,4,2,.26)')
+  // Doubled hems all round, and the eyelets the ties go through.
+  ctx.fillStyle = 'rgba(22,0,0,.4)'
+  for (const [x, y, w, h] of [[0, 0, W, 22], [0, H - 30, W, 30], [0, 0, 16, H], [W - 16, 0, 16, H]]) ctx.fillRect(x, y, w, h)
+  ctx.setLineDash([10, 8])
+  ctx.strokeStyle = 'rgba(214,188,160,.34)'
+  ctx.lineWidth = 2
+  ctx.strokeRect(11, 17, W - 22, H - 40)
+  ctx.setLineDash([])
+  for (let i = 0; i < TIES; i++) {
+    const x = Math.max(13, Math.min(W - 13, i / (TIES - 1) * W))
+    blot(x, 16, 28, 'rgba(34,14,4,.6)')
+    ctx.strokeStyle = 'rgb(70,54,40)'
+    ctx.lineWidth = 4
     ctx.beginPath()
-    ctx.moveTo(0, y + height - 5)
-    ctx.lineTo(WIDE, y + height - 5)
-    ctx.stroke()
-    ctx.setLineDash([])
-  }
-  for (let u = -8; u <= 8.01; u += TIE) {
-    const x = Math.max(14, Math.min(WIDE - 14, (u + 8) * m))
-    blot(x, 18, 30, 'rgba(34,14,4,.6)')
-    ctx.strokeStyle = 'rgb(62,48,36)'
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.arc(x, 13, 8, 0, Math.PI * 2)
+    ctx.arc(x, 12, 7, 0, Math.PI * 2)
     ctx.stroke()
   }
-  ctx.restore()
 }
 
 function painted() {
   if (typeof document === 'undefined') return null
-  const picture = canvas(WIDE, HIGH), ctx = picture.getContext('2d')
-  BANNERS.forEach((banner, index) => paintBanner(ctx, banner, index))
+  const picture = canvas(W, H)
+  paintBanner(picture.getContext('2d'))
   const map = new THREE.CanvasTexture(picture)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
-  map.repeat.set(WEAVE / 16, WEAVE / (HIGH * TALL / BAND))
+  map.repeat.set(WEAVE / WIDE, WEAVE / DROP)
   return map
 }
 
-// The wind, shared by the cloth and the water falling off it. cloth: u, height (or how far down a
-// torn end), phase, kind.
+// The unrolling and the wind, shared by the cloth and the water falling off it.
+// cloth: u from the middle, depth below the top, kind, unused. unroll: 0 rolled, 1 hung, past 1 the jerk.
 const wind = /* glsl */ `
   uniform float clothTime;
-  vec3 clothMove(vec4 c, out vec2 slope) {
-    float t = clothTime;
-    float gust = .7 + .3 * sin(t * .37 + c.z) * sin(t * .53 + 1.7);
-    slope = vec2(0.);
-    if (c.w > .5) {
-      float d = c.y, a = t * 6.5 - d * 5.;
-      float snap = gust * gust;
-      return vec3(-.22 * d * d * (.6 + .4 * sin(t * 2.7)) * snap, .1 * d * d * sin(a * .7),
-                  (.42 * pow(d, 1.6) * sin(a) + .11 * d * sin(t * 11. - d * 9.)) * snap);
+  uniform float unroll;
+  // Moves p, the cloth at rest, and gives the slope of the wave (across, up) for the normal.
+  vec3 clothMove(vec3 p, vec4 c, out vec2 slope) {
+    float t = clothTime, d = c.y, low = d / ${DROP.toFixed(2)};
+    float gust = .72 + .28 * sin(t * .37) * sin(t * .53 + 1.7);
+    float kick = max(0., unroll - 1.);
+    // Waves travel down it, deeper the lower; the flutter across it dies out above the pole.
+    float a = d * .95 - t * 2.1, b = c.x * 1.9 + d * 1.3 - t * 3.2;
+    float A = .4 * pow(low, 1.25) * gust, F = .12 * min(1., d / 3.) * max(0., 1. - low * low * low * low) * gust;
+    // The pole is stiff: it swings, but its own shape and shading stay.
+    slope = vec2(F * 1.9 * cos(b), -(A * .95 * cos(a) + F * 1.3 * cos(b))) * step(c.z, .5);
+    float still = p.z;
+    p.z += A * sin(a) + F * sin(b) + kick * 9. * low * low;
+    // What has not dropped yet is wound up and falls with the hem.
+    float out_ = ${DROP.toFixed(2)} * min(unroll, 1.);
+    float left = d - out_;
+    if (left > 0.) {
+      float turn = left / ${ROLL.toFixed(2)};
+      float r = ${ROLL.toFixed(2)} * (1. - .25 * min(1., turn / 40.));
+      p.y += left - sin(turn) * r * step(c.z, .5);
+      p.z = c.z > .5 ? still : ${BANNER.z.toFixed(2)} + (1. - cos(turn)) * r;
+      slope = vec2(0.);
     }
-    float pin = max(0., 1. - c.x * c.x / 64.), hang = 1. - c.y;
-    float w = .1 + .9 * hang * sqrt(hang);
-    float a = .9 * c.x - 1.9 * t + c.z, b = 2.3 * c.x - 3.3 * t + c.y * 1.5;
-    float s = .65 * sin(a) + .35 * sin(b);
-    float A = .24 * gust;
-    slope.x = A * w * (-c.x / 32. * s + pin * (.585 * cos(a) + .805 * cos(b)));
-    slope.y = A * pin * (-1.35 * sqrt(max(hang, 0.)) * s + w * .525 * cos(b)) / ${TALL.toFixed(2)};
-    return vec3(0., 0., A * pin * w * s);
+    p.y -= kick * d * .5;
+    return p;
   }
 `
 
 function clothMaterial(uniforms) {
   const map = painted()
   const material = new THREE.MeshStandardMaterial({
-    name: 'Red cloth', map, color: map ? 0xffffff : 0x8c1c14, normalMap: weave.normalMap,
+    name: 'Red cloth', map, color: map ? 0xffffff : 0xa01c10, normalMap: weave.normalMap,
     normalScale: new THREE.Vector2(.8, .8), roughness: .92, metalness: 0, side: THREE.DoubleSide
   })
   // The shared dirt: rain runs, blotches, a wet film.
@@ -379,14 +349,15 @@ function clothMaterial(uniforms) {
     shader.vertexShader = 'attribute vec4 cloth;\nvarying vec4 vCloth;\n' + wind + shader.vertexShader
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vec2 clothSlope;
-        vec3 clothShift = clothMove(cloth, clothSlope);
+        vec3 clothAt = clothMove(position, cloth, clothSlope);
         objectNormal = normalize(objectNormal - vec3(clothSlope, 0.) * objectNormal.z);`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += clothShift;\n vCloth = cloth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = clothAt;\n vCloth = cloth;')
     // Light from behind comes through the dye: every lamp, the moon and the sky, never the paint.
     shader.fragmentShader = 'varying vec4 vCloth;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         // From behind, the words only ghost through.
-        if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .012, .007), .7);`)
+        if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .012, .006), .7);
+        if (vCloth.z > .5) diffuseColor.rgb = vec3(.045, .028, .016);`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         vec3 clothThrough(vec3 colour) {
           return colour * (1. - smoothstep(.06, .3, colour.g)) * 1.25;
@@ -398,7 +369,7 @@ function clothMaterial(uniforms) {
         #undef RE_Direct
         #define RE_Direct RE_Direct_Cloth`)
       .replace('#include <lights_physical_fragment>', `// The foot holds the water: it shines.
-        roughnessFactor = clamp(roughnessFactor * mix(.5, 1., smoothstep(.0, .4, vCloth.w > .5 ? 1. - vCloth.y : vCloth.y)), .12, 1.);
+        roughnessFactor = clamp(roughnessFactor * mix(1., .5, smoothstep(${(DROP * .7).toFixed(2)}, ${DROP.toFixed(2)}, vCloth.y)), .12, 1.);
         #include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
@@ -410,50 +381,45 @@ function clothMaterial(uniforms) {
 }
 
 function tube(points, radius) {
-  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', .15)
+  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', .08)
   return new THREE.TubeGeometry(curve, points.length * 8, radius, 5, false)
 }
 
-// The cable each banner hangs from, its foot lashings, and the iron on the house fronts.
+// The wire between the two house fronts, the ties down to the banner, the iron it is made fast to.
 function ropes() {
-  const list = [], v = (x, y, z) => new THREE.Vector3(x, y, z)
-  for (const banner of BANNERS) {
-    const z = banner.z, high = banner.bottom + 4.2
-    const cable = [v(-8.5, high, z)]
-    for (let u = -8; u <= 8.01; u += TIE) cable.push(v(u, topOf(banner, u) + .02, z))
-    cable.push(v(8.5, high, z))
-    list.push(tube(cable, .024))
-    for (const side of [-1, 1]) {
-      list.push(tube([v(side * 8, banner.bottom + SAG, z), v(side * 8.5, banner.bottom + SAG - .55, z)], .018))
-      for (const y of [high, banner.bottom + SAG - .55]) list.push(new THREE.BoxGeometry(.08, .22, .22).translate(side * 8.46, y, z))
-    }
+  const list = [], v = (x, y) => new THREE.Vector3(x, y, BANNER.z), high = BANNER.top + .6
+  const sag = x => high - .3 * (x < MIDDLE ? 1 - (MIDDLE - x) / (MIDDLE + 8.5) : 1 - (x - MIDDLE) / (8.5 - MIDDLE))
+  list.push(tube([v(-8.5, high), v(BANNER.left + .05, sag(BANNER.left + .05)), v(MIDDLE, sag(MIDDLE)), v(BANNER.right, sag(BANNER.right)), v(8.5, high)], .035))
+  for (let i = 0; i < TIES; i++) {
+    const x = BANNER.left + .05 + i * (WIDE - .1) / (TIES - 1)
+    list.push(tube([v(x, sag(x)), v(x, BANNER.top - .02)], .018))
   }
+  list.push(tube([v(BANNER.left, BANNER.top + .03), v(MIDDLE, BANNER.top), v(BANNER.right, BANNER.top + .03)], .06))
+  for (const x of [-8.46, 8.46]) list.push(new THREE.BoxGeometry(.08, .3, .3).translate(x, high, BANNER.z))
   return join(list)
 }
 
-// Water running off the hems: short falling threads, most where the cloth sags lowest.
+// Water running off the hem and the lower sides: short threads, thickest where the folds gather it.
 function water(uniforms) {
   const position = [], cloth = [], drop = [], point = new THREE.Vector3(), rng = random(88)
-  BANNERS.forEach((banner, index) => {
-    const joins = seams(index)
-    for (let n = 0; n < 150; n++) {
-      // Half fall anywhere, half from where the folds and seams gather it.
-      let u = -7.9 + rng() * (banner.right + 7.8)
-      if (n % 2) u = n % 6 === 1 ? joins[1 + Math.floor(rng() * (joins.length - 2))] : (rng() + rng() - 1) * 3.2
-      rest(banner, index, joins, u, 0, point)
-      const seed = rng(), rate = .9 + rng() * 1.1
-      for (const end of [0, 1]) {
-        position.push(point.x, point.y - .02, point.z)
-        cloth.push(u, 0, index * 2.1, 0)
-        drop.push(seed, rate, end)
-      }
+  for (let n = 0; n < 520; n++) {
+    let u = rng() * WIDE, d = DROP
+    if (n % 3 === 1) u = SEAMS[Math.floor(rng() * SEAMS.length)] + (rng() - .5) * .2
+    // A few fall from the sides and from where the sheets overlap.
+    if (n % 9 === 2) u = rng() < .5 ? 0 : WIDE, d = DROP * (.45 + rng() * .55)
+    rest(u, d, point)
+    const seed = rng(), rate = .55 + rng() * .5
+    for (const end of [0, 1]) {
+      position.push(point.x, point.y - (d === DROP ? .1 : 0), point.z)
+      cloth.push(u - WIDE / 2, d, 0, 0)
+      drop.push(seed, rate, end)
     }
-  })
+  }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   geometry.setAttribute('cloth', new THREE.Float32BufferAttribute(cloth, 4))
   geometry.setAttribute('drop', new THREE.Float32BufferAttribute(drop, 3))
-  const material = new THREE.LineBasicMaterial({ color: 0x7d8796, transparent: true, opacity: .42, depthWrite: false })
+  const material = new THREE.LineBasicMaterial({ color: 0x8b95a6, transparent: true, opacity: .45, depthWrite: false })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = 'attribute vec4 cloth;\nattribute vec3 drop;\n' + wind + shader.vertexShader
@@ -461,9 +427,9 @@ function water(uniforms) {
         vec2 unused;
         float life = fract(clothTime * drop.y + drop.x);
         // A bead swells on the hem, then lets go and falls.
-        float fall = max(0., life - .25) / drop.y;
-        transformed += clothMove(cloth, unused);
-        transformed.y -= 4.9 * fall * fall + drop.z * (.035 + .9 * fall * step(.25, life));`)
+        float fall = max(0., life - .2) / drop.y;
+        transformed = clothMove(position, cloth, unused);
+        transformed.y -= 4.9 * fall * fall + drop.z * (.05 + 1.1 * fall * step(.2, life));`)
   }
   material.customProgramCacheKey = () => 'cloth-water'
   const lines = new THREE.LineSegments(geometry, material)
@@ -471,14 +437,30 @@ function water(uniforms) {
   return lines
 }
 
+// The drop: 0.8 s, past its length and back.
+const unrolled = t => t <= 0 ? .01 : t < .55 ? .01 + .99 * (t / .55) ** 2
+  : 1 + .055 * Math.sin((t - .55) * 12) * Math.exp(-(t - .55) * 5)
+
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
 export function build(_ctx) {
   const group = new THREE.Group()
-  const uniforms = { clothTime: { value: 0 } }
-  const cloth = new THREE.Mesh(banners(), clothMaterial(uniforms))
+  const uniforms = { clothTime: { value: 0 }, unroll: { value: 1 } }
+  const cloth = new THREE.Mesh(banner(), clothMaterial(uniforms))
   cloth.name = 'Red cloth'
+  cloth.frustumCulled = false
   const hemp = new THREE.Mesh(ropes(), new THREE.MeshStandardMaterial({ name: 'Banner rope', color: 0x2b2117, roughness: .95 }))
   hemp.name = 'Banner ropes'
   group.add(cloth, hemp, water(uniforms))
-  return { group, update(time, _game) { uniforms.clothTime.value = time % 600 } }
+  // The strikers let it go as a round begins. Between matches it hangs.
+  let round = null, since = 0
+  return {
+    group,
+    update(time, game) {
+      uniforms.clothTime.value = time % 600
+      if (!game) round = null
+      else if (game.round !== round) { round = game.round; since = time }
+      // Held for a moment, so that the eye is on the street when it falls.
+      uniforms.unroll.value = round === null ? 1 : unrolled(time - since - .7)
+    }
+  }
 }

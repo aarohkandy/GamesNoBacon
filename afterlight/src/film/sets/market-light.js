@@ -152,7 +152,7 @@ export function puffs(kit, group, { steam, mouths }) {
       g.fillRect(0, 0, w, h);
     }
   }));
-  const EACH = 9, BREATH = 3, count = steam.length * EACH + 8 * BREATH;
+  const EACH = 5, BREATH = 3, count = steam.length * EACH + 8 * BREATH;
   const geometry = kit.own(new T.BufferGeometry());
   const position = new T.BufferAttribute(new Float32Array(count * 12), 3), color = new T.BufferAttribute(new Float32Array(count * 16), 4);
   position.setUsage(T.DynamicDrawUsage);
@@ -182,8 +182,10 @@ export function puffs(kit, group, { steam, mouths }) {
       steam.forEach(([x, y, z], s) => {
         for (let k = 0; k < EACH; k++) {
           const life = (t * .26 + k / EACH + s * .37) % 1;
-          at.set(x + Math.sin(t * .7 + k * 2.1) * .09 * life - .1 * life * life, y + life * .72, z + Math.cos(t * .6 + k) * .08 * life);
-          card(i++, .05 + life * .14, [.46, .35, .26], .3 * Math.sin(life * PI) * (1 - life * .5));
+          at.set(x + Math.sin(t * .7 + k * 2.1) * .14 * life - .16 * life * life, y + .04 + life * .95, z + Math.cos(t * .6 + k) * .1 * life);
+          // orange where the flame under the pan has it, going to wet grey as it climbs
+          const warm = 1 - life;
+          card(i++, .11 + life * .26, [.34 + .7 * warm * warm, .27 + .24 * warm * warm, .24 + .02 * warm], .5 * Math.sin(Math.min(1, life * 1.15) * PI) * (1 - life * .45));
         }
       });
       for (let m = 0; m < 8; m++) {

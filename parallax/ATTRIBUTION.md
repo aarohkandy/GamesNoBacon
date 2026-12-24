@@ -2,7 +2,9 @@
 ## Textures (Rain District)
 CC0 scans from Poly Haven (https://polyhaven.com), 1k JPG diffuse, normal and roughness, in `public/textures/`:
 `cobble` = cobblestone_floor_08, `brick` = brick_wall_006, `concrete` = concrete_wall_008,
-`iron` = corrugated_iron_02, `planks` = brown_planks_03, `plaster` = painted_plaster_wall,
+`planks` = brown_planks_03, `plaster` = peeling_painted_wall (recoloured, run marks added),
+`iron` (painted, welded steel plate) is composed from metal_plate_02 and rusty_metal_04; `cobble_r`
+carries the cobblestone_floor_08 height in red and its roughness in green; `brick` is recoloured with soot.
 `hessian` = hessian_230 (colormass, Rico Cilliers), `shutter` = rusty_painted_metal (Amal Kumar),
 both 512 px.
 
@@ -54,3 +56,10 @@ MIT, Copyright (c) Microsoft Corporation. Some motion is from mocap.cs.cmu.edu (
 from NSF EIA-0196217; BVH conversion by B. Hahne, via github.com/una-dinosauria/cmu-mocap). Textures are read
 with the Basis Universal transcoder, Binomial LLC, Apache 2.0, changed for this project as noted in
 `../kit/people/assets/basis/LICENSE.txt`. Licence texts are beside the files.
+
+## Voices
+`public/audio/voices/` and `scripts/voice/refs/`: every voice is synthetic and invented, described in words.
+No real person was recorded, named, cloned or imitated. Made with Qwen3-TTS 1.7B VoiceDesign and Base
+(https://huggingface.co/Qwen, Apache 2.0); recurring characters are held by copying their own designed take.
+Takes were chosen with faster-whisper small.en (MIT), DistillMOS (MIT) and the Chatterbox voice encoder (MIT).
+Render again with `node scripts/voice/render.mjs`.

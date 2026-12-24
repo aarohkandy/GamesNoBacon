@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { buildScenery } from '../client/scenery.js'
 import { buildNights, night, setNight } from '../client/nights.js'
 
-const moved = ['The strait', 'Solis / night boat', 'Solis / barque alongside', 'Solis / north basin trader', 'Solis / steamer shore lines', 'Solis / sea mist 0']
+const moved = ['The strait', 'Solis / night boat', 'Solis / barque alongside', 'Solis / steamer shore lines', 'Solis / sea mist 0']
 
 test('Thursday and Friday put the harbour back and add nothing', () => {
   const scene = new THREE.Scene()
@@ -30,7 +30,11 @@ test('Thursday and Friday put the harbour back and add nothing', () => {
   assert.ok(scene.getObjectByName('The strait').position.y > -4, 'spring tide')
   assert.equal(scene.getObjectByName('Solis / night boat').position.x, -45.8, 'the boat is in')
   run('Friday')
-  assert.equal(scene.getObjectByName('Solis / north basin trader').visible, false)
+  // Friday's hung boat and anchor stay clear of anyone's head.
+  scene.updateMatrixWorld(true)
+  const lowest = name => new THREE.Box3().setFromObject(scene.getObjectByName(name)).min.y
+  assert.ok(lowest('Night / launch plating') > 18, 'hull ' + lowest('Night / launch plating'))
+  assert.ok(Math.abs(lowest('Night / anchor and chain') - 5.6) < .3, 'anchor ' + lowest('Night / anchor and chain'))
   run('Thursday')
   run('quick')
   assert.deepEqual(state(), before)

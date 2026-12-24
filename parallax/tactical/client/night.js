@@ -7,6 +7,8 @@ import { lampState } from './blackout-light.js'
 import { MOODS } from './blackout-moods.js'
 import { buildDeckPlaces } from './blackout-places.js'
 import { NOISE } from './meridian-stone.js'
+import { createPlaceSky } from './place-sky.js'
+import { createPlaceLamp } from './place-lamp.js'
 
 // The only reflections left in a blacked out city: a cool overcast dome, a
 // brighter patch of cloud and a few distant sodium lamps.
@@ -36,35 +38,7 @@ function nightImage(renderer) {
   return target.texture
 }
 
-// The night over the ship: cloud with the moon behind it, thicker and paler towards the horizon.
 const MOON = new THREE.Vector3(-.35, .5, -.8).normalize()
-function skyDome(scene) {
-  const uniforms = { base: { value: new THREE.Color() }, moon: { value: MOON } }
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.ShaderMaterial({
-    uniforms, side: THREE.BackSide, depthWrite: false, depthTest: false,
-    vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position, 1.); }`,
-    fragmentShader: `uniform vec3 base, moon; varying vec3 d;
-    ${NOISE}
-    void main(){
-      vec3 r = normalize(d);
-      float up = max(r.y, 0.), near = max(dot(r, moon), 0.);
-      // The air near the sea holds what light there is; overhead is nearly empty.
-      vec3 c = mix(base*2.6, base*.35, smoothstep(0., .5, up));
-      vec2 q = r.xz/(up + .17);
-      float body = smoothstep(.36, .74, mFbm(q*1.15)*.72 + mFbm(q*3.9 + 7.)*.28) * smoothstep(.02, .16, up);
-      c = mix(c, base*(1.1 + 9.*pow(near, 6.)), body*.85);
-      c += vec3(.16, .19, .25)*pow(near, 40.)*(1. - body*.75) + base*3.*pow(near, 5.)*(1. - body);
-      c = mix(base*2.6, c, smoothstep(-.02, .13, r.y));
-      gl_FragColor = vec4(c, 1.);
-    }`
-  }))
-  dome.name = 'Night sky'
-  dome.frustumCulled = false
-  dome.renderOrder = -10
-  dome.visible = false
-  scene.add(dome)
-  return { dome, base: uniforms.base.value }
-}
 
 // Aphelion on its emergency circuit: caged work lamps where the campaign stops to fight, each
 // behind or beside where the crew step out, so floor, walls and a standing body read unlit.
@@ -124,7 +98,7 @@ function drips(scene, eachFrame) {
   scene.add(lines)
 }
 
-function sodiumLamps(scene, moon, hemi) {
+function sodiumLamps(scene, hemi) {
   const colours = [new THREE.Color(0xffc084), new THREE.Color(0xffd3a0)]
   const glass = [new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 2, .9) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.3, 1.5) })]
   const iron = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: .45, metalness: .7 })
@@ -157,33 +131,27 @@ function sodiumLamps(scene, moon, hemi) {
     return light
   })
   const ahead = new THREE.Vector3()
-  // The air of the campaign place that is up (blackout-moods.js): sky, fog, fill and the key lamp.
-  const calm = { sky: /** @type {any} */ (scene.background).getHex(), fog: scene.fog.color.getHex(), density: /** @type {any} */ (scene.fog).density, hemi: hemi.intensity, moon: moon.intensity }
+  // The air of the campaign place that is up: sky, fog and moon (place-sky.js), fill and the key lamp.
+  const calm = { hemi: hemi.intensity }
   let mood = null, seen = -1, built = null
-  const sky = skyDome(scene)
-  // frame.js draws rain and halos with no background, and this can run inside that pass.
-  const backdrop = /** @type {any} */ (scene.background)
+  const sky = createPlaceSky(scene)
   function air(deck) {
     seen = lampState.version
     built = deck
     const next = MOODS[lampState.place]?.map === 'cape' ? MOODS[lampState.place] : null
     deck?.show(next ? lampState.place : null, lampState.woken)
-    if (!next && !mood) return
     mood = next
     const lit = lampState.woken
-    const tint = mood ? lit ? mood.litSky : mood.sky : calm.sky
-    sky.dome.visible = !!mood
-    sky.base.set(tint)
-    backdrop.set(tint)
-    scene.fog.color.set(mood ? tint : calm.fog).multiplyScalar(mood ? 1.7 : 1)
-    ;/** @type {any} */ (scene.fog).density = mood?.density ?? calm.density
+    sky.show(mood, { woken: lit, id: mood ? lampState.place : '', map: 'cape', stop: lampState.stop || 0 })
     hemi.intensity = mood ? lit ? mood.litHemi : mood.hemi : calm.hemi
-    moon.intensity = mood ? lit ? mood.litMoon : mood.moon : calm.moon
+    scene.userData.placeLamp?.show(mood, { woken: lit })
   }
   function follow(camera) {
     const deck = scene.userData.deck
     if (lampState.version !== seen || deck !== built) air(deck)
     deck?.time(performance.now() / 1000)
+    sky.frame(0, camera.position)
+    scene.userData.placeLamp?.frame(0)
     camera.getWorldDirection(ahead)
     const x = camera.position.x + ahead.x * 7, z = camera.position.z + ahead.z * 7
     const order = emergency.map(e => ({ e, d: Math.hypot(e[0] - x, e[2] - z) })).sort((a, b) => a.d - b.d)
@@ -354,6 +322,10 @@ export function setNight(scene, renderer, city) {
   key.shadow.radius = 1.55
   const hemi = new THREE.HemisphereLight(city ? 0x7a92c6 : 0x93a0b8, city ? 0x3a2e26 : 0x3d3026, city ? .02 : .05)
   scene.add(key, key.target, hemi)
-  if (!city) sodiumLamps(scene, key, hemi)
+  // Built here, with the scene, so its shaders are ready before the first frame; both maps and the title.
+  createPlaceSky(scene).show(undefined, { map: city ? 'ridge' : 'cape' })
+  // The one place lamp that casts (place-lamp.js): there from load, so the number of lights never changes.
+  scene.userData.placeLamp = createPlaceLamp(scene)
+  if (!city) sodiumLamps(scene, hemi)
   return { key }
 }

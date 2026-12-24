@@ -18,11 +18,17 @@ import rooms from './rooms.js';
 /** @type {import('./play.js').Piece[]} */
 export const PIECES = [seven, lesson, wake, little, market, desk, vossSide, deck, pumps, tower, ferries, ninety, morning, rooms].flat();
 
+/**
+ * The pieces the real game plays: the lead adds an id when somebody who did not build it has played it.
+ * On localhost ?piece=, ?node= and ?night=all play every piece that is not a stub.
+ */
+export const OPEN = [];
+
 export const key = (piece, node, line) => `${piece.id}@${node}:${line}`;
 
 /** The first piece due here. line: a line number (lines.length: before the choices), 'commit' or 'ending'. */
-export function due({node, line, state, done = [], forced = '', pieces = PIECES}) {
-  return pieces.find(p => (!p.stub || p.id === forced) && !done.includes(key(p, node.id, line))
+export function due({node, line, state, done = [], forced = '', pieces = PIECES, open = pieces === PIECES ? OPEN : null}) {
+  return pieces.find(p => (p.id === forced || (!p.stub && (!open || open.includes(p.id)))) && !done.includes(key(p, node.id, line))
     && (p.at === 'ending' ? line === 'ending' : p.at.some(a => a.node === node.id && a.line === line))
     && (p.id === forced || !p.if || p.if(state, node))) ?? null;
 }

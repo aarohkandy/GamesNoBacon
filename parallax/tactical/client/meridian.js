@@ -23,6 +23,7 @@ import { createGreatLamp, LENS_Y, BEAM } from './meridian-lamp.js'
 import { createMorrow } from './meridian-ferry.js'
 import { textured } from './blackout-textures.js'
 import { DAWN, SUN, RIM, rims, catchSun, createDawnLife } from './meridian-dawn.js'
+import { createRing, ARCH, RING } from './meridian-ring.js'
 
 const SEA = -1.5
 // The far quay's lamps: metres from the harbour's middle, their height, and the angle between two of them.
@@ -41,28 +42,29 @@ function sky(shared) {
         return smoothstep(.56,.8, mFbm(vec2(az*2.6+clock*.004, h*19.)) + .28*mFbm(vec2(az*8.-clock*.006, h*52.)) - .1);
       }
       vec3 night(vec3 r, float h, float farRidge, float nearRidge){
-        vec2 p=r.xz/(h+.22)*1.6 + vec2(clock*.006,0.);
-        float cloud=smoothstep(.3,.8,mFbm(p)+.25*mFbm(p*3.1));
-        // Night lifts the sky well above the fog colour.
-        vec3 c=mix(haze*6.5, haze*2.2, smoothstep(.0,.45,h));
-        // The moon behind broken overcast: the source of the cold light on the stones.
-        float moon=max(0., dot(r, normalize(vec3(-.3,.27,-.9))));
-        float disc=smoothstep(.99955,.99968,moon);
-        c = mix(c, haze*3.2, cloud*smoothstep(.0,.2,h));
-        c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.9 + pow(moon,700.)*.1 + pow(moon,60.)*.035);
-        // Cloud edges near the moon catch it.
-        c += vec3(.4,.5,.75) * cloud*(1.-cloud)*4. * (pow(moon,14.)*.09+.004);
-        c = mix(c, haze*3.3, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
-        c = mix(c, haze*1.7, 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
-        return mix(c, haze*3., smoothstep(.006,-.012,r.y));
+        vec2 p=r.xz/(h+.22)*1.6 + vec2(clock*.002,0.);
+        float cloud=smoothstep(.5,.95,mFbm(p)+.25*mFbm(p*3.1));
+        // Ink overhead, the storm gone: only torn rags of it left, and stars.
+        vec3 c=mix(haze*4.2, haze*.9, smoothstep(.0,.5,h));
+        float moon=max(0., dot(r, normalize(vec3(-.78,.4,-.48))));
+        float disc=smoothstep(.99985,.99989,moon);
+        c = mix(c, haze*3., cloud*smoothstep(.02,.25,h)*.7);
+        vec2 sky=vec2(atan(r.x,-r.z)*260., r.y*300.);
+        vec2 cell=floor(sky); float pick=mHash(cell);
+        float star=step(.965,pick)*smoothstep(.42,.08,length(fract(sky)-.5-(vec2(mHash(cell+3.),mHash(cell+7.))-.5)*.5));
+        c += vec3(.55,.62,.8)*star*(.08+.9*pow(mHash(cell+11.),6.))*smoothstep(.05,.2,h)*(1.-cloud);
+        c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.7 + pow(moon,900.)*.07 + pow(moon,60.)*.02);
+        c = mix(c, haze*2.6, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
+        c = mix(c, haze*1.3, 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
+        return mix(c, haze*2.6, smoothstep(.006,-.012,r.y));
       }
       // Deep blue overhead, through violet and rose, to gold where the sun comes up.
       vec3 morning(vec3 r, float h, float az, float farRidge, float nearRidge){
         float near=sunNear(r);
         vec3 air=dawnAir(r);
-        vec3 c=mix(air, mix(vec3(.15,.085,.133), vec3(.389,.104,.096), near), smoothstep(.035,.13,h));
-        c=mix(c, vec3(.077,.067,.129), smoothstep(.1,.25,h));
-        c=mix(c, vec3(.024,.037,.081), smoothstep(.19,.43,h));
+        vec3 c=mix(air, mix(vec3(.3,.095,.11), vec3(.62,.17,.12), near), smoothstep(.035,.13,h));
+        c=mix(c, vec3(.09,.035,.066), smoothstep(.12,.3,h));
+        c=mix(c, vec3(.008,.008,.018), smoothstep(.24,.55,h));
         // Low bars of cloud, lit from below: bright where the cloud ends downward.
         float band=smoothstep(.07,.12,h)*(1.-smoothstep(.27,.4,h));
         float body=streaks(az,h);
@@ -104,17 +106,18 @@ function sea(shared) {
     shader: {
       name: 'MeridianSea',
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 },
-        lampAt: { value: null }, home: { value: null }, dawn: { value: 0 }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
+        lampAt: { value: null }, home: { value: null }, dawn: { value: 0 }, ringLit: { value: 0 }, ringSeat: { value: null }, ringSize: { value: 1 }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
         void main(){
           vUv=textureMatrix*vec4(position,1.);
           vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz;
           gl_Position=projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn; uniform vec3 haze, lampAt, home; varying vec4 vUv; varying vec3 vWorld;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn, ringLit, ringSize; uniform vec3 haze, lampAt, home, ringSeat; varying vec4 vUv; varying vec3 vWorld;
         ${NOISE}
         ${BEAM}
         ${DAWN}
+        ${ARCH}
         float height(vec2 p){
           return sin(p.x*.23+p.y*.51+clock*.9)*.055 + sin(-p.x*.71+p.y*.37+clock*1.4)*.026
             + mNoise(p*1.3+vec2(clock*.5,clock*.21))*.05 + mNoise(p*3.7-vec2(clock*.6,-clock*.34))*.018;
@@ -125,7 +128,8 @@ function sea(shared) {
           vec2 p=vWorld.xz;
           float e=.09;
           vec2 slope=vec2(height(p+vec2(e,0.))-height(p-vec2(e,0.)), height(p+vec2(0.,e))-height(p-vec2(0.,e)))/(2.*e);
-          slope *= 1./(1.+far*.012);
+          // The wind drops as the lamp takes: the sea goes to glass.
+          slope *= (1.-.6*ringLit)/(1.+far*.012);
           vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
           vec2 uv=vUv.xy/vUv.w;
           float reach=clamp(9./(far+6.),.025,.3);
@@ -146,6 +150,15 @@ function sea(shared) {
           vec3 to=vWorld-lampAt;
           float chop=pow(clamp(.5+dot(slope, normalize(eye.xz))*7.+(mNoise(p*vec2(2.1,2.6)+clock*.8)-.5)*1.6, 0., 1.), 3.);
           c+=vec3(1.,.64,.32)*min(lampOn(to),1.2)*(.012+chop*.5)*smoothstep(3.,14.,length(to));
+          // The ring's other half, standing in the water: traced, so it is whole and trembles with the sea.
+          vec3 ray=reflect(-normalize(eye), n);
+          if(ray.z<-.05 && ringLit>0.){
+            vec3 from_=vWorld-home;
+            vec3 hit=from_+ray*((ringSeat.z-from_.z)/ray.z);
+            vec2 q=hit.xy-ringSeat.xy;
+            float off_=length(q)-${RING - 6}.*ringSize;
+            c+=vec3(1.,.52,.2)*(exp(-off_*off_/60.)*.55+exp(-off_*off_/900.)*.07)*step(archStep(q), ringLit)*(1.-dawn*.6);
+          }
           if(dawn>0.){
             // One gold road from under the sun to your feet; blue lies in the troughs beside it.
             vec2 view=normalize(-eye.xz), sunward=vec2(.605,-.796);
@@ -472,7 +485,7 @@ function town(beam) {
   const seeds = spots.map(() => [random(), random()])
   const colour = new THREE.Color()
   const glow = new Float32Array(spots.length)
-  let wanted = 0, settled = false, dayGlass = 0 // unlit panes mirror the dawn sky
+  let wanted = 0, reached = 0, settled = false, dayGlass = 0 // unlit panes mirror the dawn sky
   const paint = i => {
     const [a, b] = seeds[i]
     // An unlit window is wet glass: barely there.
@@ -489,9 +502,10 @@ function town(beam) {
   // Each window comes up over half a second: a town waking, never a flash.
   function update(dt) {
     if (settled) return
-    settled = true
+    reached = wanted > reached && !dayGlass ? Math.min(wanted, reached + dt * spots.length / 4) : wanted
+    settled = reached === wanted
     spots.forEach((_, i) => {
-      const target = rank[i] < wanted ? 1 : 0
+      const target = rank[i] < reached ? 1 : 0
       if (glow[i] === target) return
       glow[i] = target > glow[i] ? Math.min(target, glow[i] + dt * 2) : Math.max(target, glow[i] - dt * 2)
       paint(i)
@@ -539,11 +553,13 @@ export function createHarbour(set) {
   const beam = { ...great.uniforms, lampAt: { value: new THREE.Vector3() }, haze: shared.haze, dawn: shared.dawn, clock: shared.clock, home }
   const across = town(beam)
   const life = createDawnLife(across.smoking, shared)
+  const aphelion = createRing(shared)
+  let answered = 0
   let driven = false
   const morrow = createMorrow()
   morrow.group.position.set(-9, SEA, -88)
   morrow.group.rotation.y = .5
-  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group)
+  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group, aphelion.group)
   set.add(group)
   // The great lamp's beam on her hull: it finds the Morrow only while it is pointing at her.
   const found = new THREE.SpotLight(0xffd9a0, 0, 70, .2, .7, 1.4)
@@ -551,7 +567,7 @@ export function createHarbour(set) {
   group.add(found, found.target)
   group.traverse(o => { if (/^(Great lamp \/ (rain|mist|shaft)|Meridian \/ (smoke|gulls|rope|boxes))$/.test(o.name)) water.userData.mirror.skip.push(o) })
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
-  Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
+  Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf, ringLit: aphelion.lit, ringSeat: { value: aphelion.group.position } })
   let clock = 0
 
   return {
@@ -581,6 +597,9 @@ export function createHarbour(set) {
       shared.clock.value = sea_.clock.value = clock
       great.update(dt)
       across.update(dt)
+      // The beam finds her, and after a breath the ring answers.
+      if (great.power > .98) answered += dt
+      if (answered > 2) aphelion.lit.value = Math.min(1, aphelion.lit.value + dt / 11)
       great.group.getWorldPosition(beam.lampAt.value).y += LENS_Y
       let root = set
       while (root.parent) root = root.parent
@@ -598,6 +617,11 @@ export function createHarbour(set) {
     board() {
       great.set(0)
       across.scatter()
+      // Seen from her deck: smaller and further round, so the whole arch is in the frame and the sun comes up inside it.
+      aphelion.group.scale.setScalar(.64)
+      aphelion.group.position.set(150, 2, -400)
+      sea_.ringSize.value = .64
+      aphelion.lit.value = 1
       for (const part of [dock, great.group, morrow.group]) part.visible = false // the town stays, across the water
     },
     dispose() {

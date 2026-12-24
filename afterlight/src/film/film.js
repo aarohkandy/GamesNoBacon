@@ -11,6 +11,7 @@ import { feelingFor } from './acting/feelings.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { setFor, castFor, daylight, tide, peopleIn, planShots, speakerId } from './shots.js';
 import { solidFrom } from './framing.js';
+import { ready, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { offerTarget, clearOfFaces } from './prompt.js';
@@ -72,7 +73,7 @@ const LOOK_LIGHT = true;
 const fleets = {
   deck:{y:-1.05, at:[[-7,-5],[-10,-12],[-14,-2],[-9,-19],[-17,-9],[-12,3]]},
   quay:{y:-.95, at:[[7,-9],[10,-17],[8,-26],[15,-12],[13,-31],[19,-22]]},
-  heights:{y:-1.7, at:[[-6,-9],[-2,-14],[4,-12],[8,-17],[-10,-15],[2,-22]]},
+  heights:{y:-1.7, at:[[-7,-10],[7,-12],[-7,-17],[9,-21],[-9,-24],[9,-30]]},
   market:{y:-1.05, at:[[7,-2],[9,-7],[11,1],[8,-11],[13,-5],[10,4]]},
 };
 // Where people still waiting to be taken off stand.
@@ -166,7 +167,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
-      walk:() => null, pins() {}, consider() {}, preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => []};
+      walk:() => null, pins() {}, consider() {}, cam() {}, release() {}, keep() {}, screen:() => null, pick:() => null, renderer:null,
+      direct:() => Promise.reject(new Error('Afterlight film unavailable')), preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => []};
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
@@ -180,6 +182,22 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let reel = null, acting = false;
   let carried = inFrame(), squeeze = null, flare = null;
   let unseen = []; // taken out of this picture by the camera (camera.js unbehead); they are still there
+  // a piece of the night (src/night) holds the camera: {set, p, look, fov, from, t, secs}. stays: its things, until the next scene
+  let directed = null, stays = [];
+  const ray = new T.Raycaster(), eased = new T.Vector3();
+  /** The piece's camera (api.cam): eased from where it was, breathing a little. */
+  function aim(dt) {
+    const d = directed;
+    d.t += dt;
+    const k = d.secs && api.motion ? T.MathUtils.smoothstep(d.t / d.secs, 0, 1) : 1;
+    camera.position.lerpVectors(d.from.p, d.p, k);
+    eased.lerpVectors(d.from.look, d.look, k);
+    camera.fov = T.MathUtils.lerp(d.from.fov, d.fov, k);
+    lens.set({dof:{focus:camera.position.distanceTo(eased), aperture:.2}});
+    if (api.motion) camera.position.y += Math.sin(time * 1.55) * .0032;
+    camera.lookAt(eased);
+    camera.updateProjectionMatrix();
+  }
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
@@ -231,7 +249,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
-      if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
+      if (data.lean || data.oneShadow) key.castShadow = false; // the set's own lamp is the one caster
       await equip(set, {renderer, quality});
       await compile(set);
       return set;
@@ -266,6 +284,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     })();
   }
 
+  const promised = new Set(); // 'set who' asked for by preload() and not yet on screen
   // the set and people a scene opens on
   let upcoming = [], swept = null;
   function opening(node) {
@@ -276,7 +295,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   /** At a new scene, free everyone neither it nor a scene that can follow it needs (65 MB each). */
   function sweep(now) {
-    const keep = new Set(now.flatMap(([name, cast]) => cast.map(who => name + ' ' + who)));
+    const keep = new Set([...now.flatMap(([name, cast]) => cast.map(who => name + ' ' + who)), ...promised]);
     for (const [name, people] of upcoming.map(opening)) for (const who of people) keep.add(name + ' ' + who);
     for (const made of sets.values()) made.then(set => {
       for (const [who, actor] of Object.entries(set.actors)) {
@@ -290,45 +309,39 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   // A light at zero still costs every pixel its whole shading, so the dark ones are dropped.
   // Both shader variants are built here (into a render target, as the lens draws), so a cut never compiles.
-  const offscreen = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType});
   // The two go on and off together: two variants to build, not four.
   function lamps(set, on = set.look?.key.intensity > 0 || set.flame.intensity > 0) {
     if (set.look) set.look.group.visible = on;
     set.flame.visible = on;
   }
-  function compile(set) {
-    // always into an HDR target, as the lens draws: compiled for the screen, every program was built for nothing
-    // and then built again, one at a time, at its first draw
-    const target = renderer.getRenderTarget();
-    renderer.setRenderTarget(offscreen);
-    const done = set.data.lean ? [false, true].map(on => { lamps(set, on); return renderer.compileAsync(set.scene, camera); })
-      : [renderer.compileAsync(set.scene, camera)];
-    renderer.setRenderTarget(target);
-    if (set.data.lean) lamps(set);
-    return Promise.all(done);
+  async function compile(set) {
+    if (!set.data.lean) return ready(renderer, set.scene, camera);
+    for (const on of [false, true]) await ready(renderer, set.scene, camera, () => { lamps(set, on); return () => lamps(set); });
   }
 
   /** One draw of everything a set can show, so the graphics card builds it now and not mid-scene:
       compiled programs still wait for their first draw, and that froze the page for up to 10 s. It runs
       only inside stage(), which is only awaited behind the title or a loading picture. */
-  // AbortSignal's timer also runs under a test clock, which freezes frames and setTimeout alike
-  const nextFrame = () => new Promise(done => { requestAnimationFrame(done); AbortSignal.timeout(100).addEventListener('abort', done); });
   // a software renderer (test servers) has no pipelines to build ahead, and takes minutes to draw them
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
   const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
+  let live = false; // a picture of the story has been up: from here on, building must not cost a frame
   async function warmDraw(set) {
     if (software) return;
     const drawn = [];
     set.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !warmed.has(o)) { warmed.add(o); drawn.push(o); } });
-    const size = Math.max(1, Math.ceil(drawn.length / 24));
-    for (let g = 0; g < drawn.length && !dead; g += size) {
+    const unseen = () => !live || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
+    let size = 1;
+    for (let g = 0; g < drawn.length && !dead;) {
+      if (unseen()) size = Math.max(size, Math.ceil(drawn.length / 24));
+      const began = performance.now();
       // everything below happens in one task, so no frame ever sees the set half hidden
       const first = set.anchor(Object.keys(set.data.anchors)[0]).p;
       warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
       warmer.lookAt(first);
       set.data.update?.(time, 0, warmer);
-      const group = new Set(drawn.slice(g, g + size)), was = new Map();
+      const group = new Set(drawn.slice(g, g += size)), was = new Map();
       const show = (o, on) => { if (!was.has(o)) was.set(o, [o.visible, o.frustumCulled]); o.visible = on; };
       for (const o of drawn) show(o, false);
       for (const o of group) {
@@ -345,6 +358,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // drawn over in the same task, so only the current set is ever seen (behind a cover nobody looks)
       if (current && !host.querySelector(':scope > .world-loading.cover:not(.held)')) lens.render(current.scene, camera, null, null, 0);
       await nextFrame();
+      const took = performance.now() - began;
+      size = took < 24 ? size * 2 : took > 40 ? Math.max(1, size >> 1) : size;
       await stepAside(set.name);
     }
   }
@@ -361,7 +376,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     while (urgent && !urgent.names.has(name) && !dead) await Promise.race([urgent.done, new Promise(done => setTimeout(done, 200))]);
   }
   /** `staged` is what the player is looking at a loading picture for. */
-  function first(names, staged) {
+  function jumpQueue(names, staged) {
     const mine = urgent = {names:new Set(names), done:null};
     mine.done = staged.then(() => {}, () => {}).then(() => { if (urgent === mine) urgent = null; });
     return staged;
@@ -612,15 +627,19 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const own = actor.head(chin);
         look.y = Math.max(look.y, own.y - .27 * Math.hypot(look.x - own.x, look.z - own.z));
       }
+      if (directed && set.looks?.[who]) look = set.looks[who].clone();
       actor.reaction = weighed ? reaction(face) : null;
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
     }
-    const move = !walking && rig.follow(time, api.motion ? 1 : 0, squeeze);
+    const move = !walking && !directed && rig.follow(time, api.motion ? 1 : 0, squeeze);
+    if (directed) aim(dt);
     const shot = rig.shot;
     let power = 0;
     if (shot?.lamp && !walking) { set.flame.position.copy(shot.lamp.p); power = shot.lamp.power; }
     else if (set.props) { set.props.mark('lamp', set.flame.position).y += .02; power = .55; }
     set.flame.distance = 4;
+    // a light the piece carries (set.lamp = {p, power, distance}), so no new light has to compile
+    if (directed && set.lamp) { set.flame.position.copy(set.lamp.p); power = set.lamp.power; set.flame.distance = set.lamp.distance ?? 4; }
     if (move && move.lantern) { power = 1.65; set.flame.distance = 5; }
     // a lantern already played gutters; a knock makes it stand up
     power *= carried.lantern * (squeeze?.flame ?? 1);
@@ -633,6 +652,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
+    // the tower's city swells with the voice that is speaking: the take's own loudness, 60 values a second
+    set.data.voice?.(voice?.env && !voice.audio.paused && !voice.audio.ended ? voice.env[Math.floor(voice.audio.currentTime * 60)] || 0 : 0);
     if (!walking) acts.update(current, dt, time);
     // update() sets every practical from its base each frame, so this does not compound
     if (dim < 1) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
@@ -676,6 +697,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     show(spec) {
       if (dead) return false;
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
+      directed = null;
+      stays = stays.filter(k => k.node === node.id || (k.object.removeFromParent(), false));
       // an ending is staged by its own row, not by the scene's place
       // some endings open where the scene heading says, before the ending's own set (first N lines)
       const early = spec.line < {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
@@ -732,7 +755,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
       }
       const staged = Promise.all([...needed].map(([name, who]) => stage(name, who)));
-      this.loading = (spec.title ? staged : first([...needed.keys()], staged)).finally(() => {
+      this.loading = (spec.title ? staged : jumpQueue([...needed.keys()], staged)).finally(() => {
         if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
       }).then(stages => {
         if (request !== token || dead) return;
@@ -743,6 +766,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const water = spec.title ? 0 : row ? row.water : tide(node.time);
         const surged = new Set();
         /** One shot: the place dressed, the people put and directed, and the camera on what the note says. */
+        if (!spec.title) { live = true; for (const [name, people] of needed) for (const who of people) promised.delete(name + ' ' + who); }
         const shoot = k => {
           const note = plan[k];
           const name = note?.set ?? set;
@@ -854,9 +878,114 @@ export function createFilm(host, {quality = 'high'} = {}) {
     pressure(value) { squeeze = value; },
     /** The flame stands up once for each knock. */
     flare(add, count) { flare = {add, count, at:time}; },
+    // ---- the night's pieces (src/night/play.js) ----
+    get renderer() { return renderer; },
+    /** A set of the piece's own, dressed for this scene, with `cast` standing on their marks. The shot rig is off
+        until release(); cam() moves the camera. Resolves with the set (anchor(), actors, scene, data, looks, lamp). */
+    async direct(name, cast = [], {node = /** @type {any} */ ({})} = {}) {
+      if (dead) throw new Error('Afterlight film unavailable');
+      const request = ++token;
+      reel = null;
+      acting = false;
+      lastSpec = '';
+      face = null;
+      squeeze = flare = null;
+      acts.clear();
+      rig.dropEnding();
+      host.querySelector(':scope > .world-loading.cover')?.remove();
+      if (!builtPlaces.has(name)) {
+        const held = current && canvas.style.visibility !== 'hidden';
+        const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover' + (held ? ' held' : '')}));
+        if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
+      }
+      const set = await jumpQueue([name], stage(name, cast)).finally(() => { if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove(); });
+      for (const who of cast) promised.delete(name + ' ' + who);
+      if (request !== token || dead) throw new Error('Another picture took over');
+      rig.reset();
+      const here = cast.filter(who => set.actors[who]);
+      for (const actor of Object.values(set.actors)) {
+        actor.staged?.clear();
+        actor.staged = null;
+        actor.reaction = null;
+        actor.play('idle');
+      }
+      place(set, here, '');
+      set.looks = {};
+      set.lamp = null;
+      set.key.intensity = set.rim.intensity = 0;
+      if (set.look) set.look.key.intensity = 0;
+      set.data.light?.(daylight(node.time));
+      set.data.water?.(tide(node.time));
+      set.data.flood?.(0);
+      set.data.hold?.(null);
+      set.data.write?.(node.writing ?? [], node);
+      const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
+      if (hours && name !== 'memory') set.data.clock?.(Number(hours[1]) + Number(hours[2]) / 60);
+      set.data.group.traverse(o => { if (o.name === 'crowd') o.visible = true; });
+      if (set.props) set.props.group.visible = true;
+      for (const actor of Object.values(set.actors)) actor.update(.001, {still:true});
+      set.scene.updateMatrixWorld(true);
+      const first = set.actors[here[0]];
+      const look = first ? first.head(new T.Vector3()) : set.anchor(Object.keys(set.data.anchors)[0]).p.clone().add(tmp.set(0, 1.2, 0));
+      const yaw = first?.root.rotation.y ?? 0;
+      const p = look.clone().add(tmp.set(Math.sin(yaw) * 2.6, .15, Math.cos(yaw) * 2.6));
+      directed = {set, p, look, fov:35, from:{p:p.clone(), look:look.clone(), fov:35}, t:0, secs:0};
+      shown = here;
+      this.place = name;
+      canvas.dataset.ready = name;
+      canvas.dataset.cast = here.join(' ');
+      enter(set);
+      resize();
+      run();
+      return set;
+    },
+    /** While directed: the camera goes to `pos` looking at `look` (Vector3 or [x, y, z]). */
+    cam(pos, look, fov = 35, seconds = 0) {
+      if (!directed) return;
+      const from = {p:camera.position.clone(), look:new T.Vector3().lerpVectors(directed.from.look, directed.look,
+        directed.secs ? T.MathUtils.smoothstep(directed.t / directed.secs, 0, 1) : 1), fov:camera.fov};
+      const point = v => Array.isArray(v) ? vec(v) : v.clone();
+      Object.assign(directed, {from, p:point(pos), look:point(look), fov, t:0, secs:seconds});
+    },
+    /** The piece is over: hands down, and the next line is staged again. */
+    release() {
+      if (!directed) return;
+      for (const actor of Object.values(directed.set.actors)) {
+        for (const limb of ['left', 'right']) actor.person?.reach(limb, null);
+        actor.person?.play('idle', {root:false, fade:.3});
+      }
+      directed = null;
+      lastSpec = '';
+      acts.clear();
+    },
+    /** A night line is about to be said: set before its audio starts, so the mouth moves and the lip track loads. */
+    speak(speaker, text, mood = 'rain') {
+      const who = speaker ? speakerId(speaker) : '';
+      line = {key:speaker + '|' + text, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
+    },
+    screen:point => onScreen(point),
+    /** What of `objects` is under a pointer event, or null. */
+    pick(event, objects) {
+      const box = canvas.getBoundingClientRect();
+      ray.setFromCamera(new T.Vector2((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2), camera);
+      return ray.intersectObjects(objects, true)[0] ?? null;
+    },
+    /** A piece's object that stays while the story is in this scene. */
+    keep(object, node) { stays.push({object, node}); },
     /** Warm up sets one after another, so a cut never waits on a load. A story node means the set and people it opens on. */
-    preload(names, built, wanted = () => true) {
-      return names.reduce((before, name, i) => before.then(() => dead || !wanted() || stage(...(typeof name === 'string' ? [name, ['mara', 'sil']] : opening(name)))).then(() => built?.(i + 1)), Promise.resolve()).catch(() => {});
+    preload(names, built, wanted = () => true, next = false) {
+      const cast = Array.isArray(built) ? built : null, list = [names].flat();
+      const where = name => typeof name === 'string' ? [name, cast ?? []] : opening(name);
+      const make = name => {
+        const [place, people] = where(name);
+        for (const who of people) promised.add(place + ' ' + who);
+        return stage(place, people);
+      };
+      // next: the first is what the player will press for. Said now, before any other build has started,
+      // and only for that one: the rest of this list waits for it like everything else
+      const head = next && !dead ? jumpQueue([where(list[0])[0]], make(list[0])) : null;
+      return list.reduce((before, name, i) => before.then(() => head && !i ? head : dead || !wanted() ? undefined : make(name))
+        .then(() => { if (!cast) built?.(i + 1); }), Promise.resolve()).catch(error => console.warn('Afterlight preload', names, error));
     },
     /** The scenes that can come next, so their people are kept. Nothing loads while a picture is live:
         building a set stalls the page for seconds, so it happens under that scene's own loading picture. */
@@ -915,6 +1044,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     },
     walk(container, {onDone, onStep}) {
       if (dead) return null;
+      directed = null;
       const request = ++token;
       reel = null;
       acting = false;
@@ -1027,7 +1157,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      first(['lane'], stage('lane', ['mara'])).then(set => {
+      jumpQueue(['lane'], stage('lane', ['mara'])).then(set => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara'], '');

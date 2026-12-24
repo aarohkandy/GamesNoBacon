@@ -137,17 +137,17 @@ const fragmentShader = common + /* glsl */ `
     float run = (seaPoint.y + 1.15) / max(.2, -ray.y);
     vec2 q = seaPoint.xz + ray.xz * run;
     float side = step(0., q.x), across = abs(q.x);
-    if (across < 3.2 || across > 19. || q.y < -212. || q.y > 14.) return vec3(0.);
+    if (across < 2.6 || across > 19. || q.y < -212. || q.y > 14.) return vec3(0.);
     float k = floor((q.y + side * 4.3) / 9.);
     vec2 id = vec2(k, side * 17. + 3.);
-    float near = 3.6 + hash21(id) * 3.4;
+    float near = 3.0 + hash21(id) * 3.;
     float wide = 4.2 + hash21(id + 1.3) * 3.;
     // local: x across the street from the house front, y along it
     vec2 h = vec2(across - near - wide * .5, mod(q.y + side * 4.3, 9.) - 4.2);
     vec2 half_ = vec2(wide * .5, 3.4);
     vec2 outside = abs(h) - half_;
     float roof = max(outside.x, outside.y);
-    vec3 eave = vec3(.008, .03, .032) * (1. - smoothstep(0., .22, abs(roof)));
+    vec3 eave = vec3(.016, .06, .062) * (1. - smoothstep(0., .22, abs(roof)));
     if (roof > 0.) return eave * exp(-run * .12);
     vec2 cell = floor((h + half_) / vec2(1.7, 2.25));
     vec2 w = mod(h + half_, vec2(1.7, 2.25)) - vec2(.85, 1.125);
@@ -159,7 +159,7 @@ const fragmentShader = common + /* glsl */ `
     float halo = exp(-3.2 * length(max(d, 0.)));
     float flicker = .85 + .15 * sin(tideTime * (1.1 + hash21(cell + id)) + k);
     float warm = .55 + .75 * hash21(cell * 3.3 + id);
-    vec3 glow = vec3(1., .43, .075) * lit * warm * flicker * (pane * mix(.45, 1., bars) * .62 + halo * .075);
+    vec3 glow = vec3(1., .43, .075) * lit * warm * flicker * (pane * mix(.25, 1., bars) * 1.35 + halo * .13);
     return (glow + eave) * exp(-run * .14);
   }
 
@@ -212,7 +212,7 @@ const fragmentShader = common + /* glsl */ `
       vec2 edge = min(sampleUV, 1. - sampleUV);
       float mask = smoothstep(.0, .06, min(edge.x, edge.y));
       vec3 lit = texture2D(mirrorMap, clamp(sampleUV, .001, .999)).rgb;
-      reflected = mix(reflected, lit * .88 + sky * .095, mask);
+      reflected = mix(reflected, lit * .62 + sky * .095, mask);
     #endif
 
     vec3 deep = vec3(.0028, .012, .0165);
@@ -351,7 +351,7 @@ export function createWater(scene, { quality, renderer, camera, motion = true })
     mirrorVP: { value: new Matrix4() },
     hazeColor: { value: scene.fog?.color ?? new Color(0x314d56) },
     hazeDensity: { value: scene.fog?.density ?? .0098 },
-    gatePost: { value: channel.flatMap(g => [-1, 1].map(side => new Vector3(g.x + side * g.width / 2, 1.2, g.z))) },
+    gatePost: { value: channel.flatMap(g => [-1, 1].map(side => new Vector3(g.x + side * g.width / 2, 1.85, g.z))) },
   }
   const material = new ShaderMaterial({
     name: 'Breakwater',

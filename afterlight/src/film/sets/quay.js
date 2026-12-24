@@ -9,7 +9,7 @@ import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { skiff } from './heights.js';
 import { quayWriting } from './ashore.js';
 import { createFlood } from './parts/flood.js';
-import { evacuation } from './parts/leftbehind.js';
+import { evacuation, PIERCED } from './parts/leftbehind.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -23,7 +23,8 @@ export default async function quay(kit) {
   kit.pbr('hull', 'weathered_brown_planks', .9, { mean: [.14, .11, .085], roughness: .6, side: T.DoubleSide });
   kit.pbr('wool', 'hessian_230', .4, { color: 0x8290a8, roughness: 1, side: T.DoubleSide });
   kit.std('tin', { color: 0x9aa4a0, roughness: .35, metalness: .6 });
-  const models = await kit.models([...FERRY_MODELS, 'industrial_wall_lamp', 'vintage_suitcase', 'painted_wooden_chair_01']);
+  const models = await kit.models([...FERRY_MODELS, 'industrial_wall_lamp', 'vintage_suitcase', 'painted_wooden_chair_01',
+    'painted_wooden_table', 'vintage_oil_lamp']);
   const group = new T.Group();
   group.name = 'South Quay';
   const batch = L.createBatch(kit);
@@ -145,7 +146,9 @@ export default async function quay(kit) {
     batch.add('iron', cyl(.055, .09, 3.6, 10), { p: [x, 1.95, z] });
     batch.add('iron', new T.TorusGeometry(.075, .02, 6, 14), { p: [x, 3.1, z], r: [PI / 2, 0, 0] });
     batch.add('iron', tube([[x, 3.7, z], [x - .15, 4.02, z], [x - .55, 3.98, z], [x - .66, 3.72, z]], .028, 20));
-    lamps.push(L.lantern(kit, batch, group, [x - .66, 3.5, z], { power: 26, size: 1.25 }));
+    // the middle post is out: its light came down to the table left in the road (parts/leftbehind.js)
+    if (z !== -14.2) lamps.push(L.lantern(kit, batch, group, [x - .66, 3.5, z], { power: 26, size: 1.25 }));
+    else batch.add('glassDark', new T.SphereGeometry(.07, 8, 6), { p: [x - .66, 3.5, z], s: [1, 1.4, 1] });
     batch.add('iron', cyl(.008, .008, .14, 4), { p: [x - .66, 3.72, z] });
   }
   for (const z of [-7, -19]) {
@@ -157,7 +160,7 @@ export default async function quay(kit) {
   // (A post on the quay stood across the middle of the title picture.)
   rod(batch, 'iron', [-1.55, 3.0, -28.05], [-1.55, 3.0, -27.15], .018);
   rod(batch, 'iron', [-1.55, 2.6, -28.05], [-1.55, 2.98, -27.5], .012);
-  lamps.push(L.lantern(kit, batch, group, [-1.55, 2.76, -27.15], { power: 17, distance: 11, size: .9 }));
+  lamps.push(L.lantern(kit, batch, group, [-1.55, 2.76, -27.15], { power: 24, distance: 11, size: .9 }));
   // Over the saloon door, turned up.
   if (ferryLamps[0]?.light) { ferryLamps[0].light.intensity *= 2.4; ferryLamps[0].power *= 2.4; }
   // Light that is only baked (hidden, so it costs nothing per frame): the far wall lamp, the skiff's lamp,
@@ -169,6 +172,8 @@ export default async function quay(kit) {
     spill.visible = false;
     group.add(spill);
   }
+  const left = evacuation(kit, group, models, rng(31));
+  lamps.splice(1, 0, left.lamp);
   const practicals = [...lamps, floodLamp, ...ferryLamps];
 
   // What people left: a loaded handcart under the first lamp, a cup.
@@ -188,7 +193,6 @@ export default async function quay(kit) {
   const clock = addClockTower(kit, group, { at: [6.5, WATER - .6, -34], turn: -.42, height: 14 });
   // the second thing seen: its face burns red-white over the boat
   group.traverse(o => { if (o.name === 'clock-face') { o.material.emissive.set(0xffa090); o.material.emissiveIntensity = 1.7; o.material.fog = false; } });
-  const adrift = evacuation(kit, group, models, r);
   L.blockers(kit, group, [
     [1, 8, 38, -5.75, 4, -6], // warehouse fronts
     [9.6, 2.4, 3.7, -5.2, 2, -29.9], // saloon of the Quince
@@ -235,7 +239,7 @@ export default async function quay(kit) {
   const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 3600 : 2000, floor: -.1 });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 3.4, -25, 4, .005], count: 220 });
   // the far third of the street is already under
-  const flood = createFlood(kit, { rect: [-5.2, 3.3, -25.7, -11.5], time, lamps: lampSet, mirror: groundMirror, fog });
+  const flood = createFlood(kit, { rect: [-5.2, 3.3, -25.7, -9], pierced: PIERCED, time, lamps: lampSet, mirror: groundMirror, fog });
   group.add(water, rain, splashes, haze, flood, L.createSky(kit));
 
   return {
@@ -255,7 +259,7 @@ export default async function quay(kit) {
     water(m) {
       water.position.y = seaMirror.height = WATER + m;
     },
-    tick(t, dt, camera) { followKey(camera, dt); adrift(t); },
+    tick(t, dt, camera) { followKey(camera, dt); left.tick(t); },
     anchors: {
       start: { p: [0, 0, 1], yaw: PI },
       gangway: { p: [.8, 0, -25], yaw: PI },
@@ -272,7 +276,7 @@ export default async function quay(kit) {
       blocks: [
         ...posts.map(([x, z]) => ({ x, z, r: .32 })),
         { x: 2.95, z: -3.2, r: .28 }, { x: 2.95, z: -14.2, r: .28 }, { x: 2.55, z: -24.3, r: .28 },
-        { x: -4, z: -7, r: .75 }, { x: 1.75, z: -6.1, r: .75 }, { x: -3.7, z: -1.4, r: .4 }, { x: 2.35, z: 1, r: .4 }, { x: 2.3, z: -9.4, r: .4 }, { x: 2.3, z: -23, r: .34 }, { x: -2.1, z: -15.6, r: .8 },
+        { x: -4, z: -7, r: .75 }, { x: 1.75, z: -6.1, r: .75 }, { x: -3.7, z: -1.4, r: .4 }, { x: 2.35, z: 1, r: .4 }, { x: 2.3, z: -9.4, r: .4 }, { x: 2.3, z: -23, r: .34 }, { x: -2.1, z: -15.6, r: .8 }, { x: -.55, z: -12.6, r: 1.25 },
       ],
     },
   };

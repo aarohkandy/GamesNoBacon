@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { activateMap } from '../shared/arena.js'
 import { botRoute } from '../shared/bots.js'
 import { clearPath } from '../shared/physics.js'
-import { PLACES, OSEI, ENDING } from '../client/places.js'
+import { PLACES, OSEI, ENDING, LINES } from '../client/places.js'
 import { createIntro, BEATS, PIA } from '../client/intro.js'
 import { idleHand } from '../client/light-events.js'
 
@@ -52,7 +52,7 @@ test('every line is short', () => {
   const lines = [
     ...PLACES.flatMap(p => [...p.stops.map(s => s.line), p.end]), ...BEATS.map(b => b.line),
     OSEI.ask, OSEI.give, OSEI.pass, ...Object.values(OSEI.epilogue),
-    ...Object.values(ENDING),
+    ...Object.values(ENDING), ...Object.values(LINES),
   ].map(l => typeof l === 'string' ? l : l.text)
   assert.ok(lines.length >= 45)
   for (const text of lines) assert.ok(text.split(/\s+/).length <= 14, text)

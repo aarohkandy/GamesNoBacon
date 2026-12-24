@@ -15,6 +15,8 @@ import { lampRain, driftingSteam } from './blackout-rain.js'
 import { PLACES } from './places.js'
 import { shoulder } from './flash.js'
 import { buildProps, tarpedCart, washing } from './blackout-props.js'
+import { createPlaceSky } from './place-sky.js'
+import { createPlaces } from './places-art/index.js'
 
 const SKIN = .24
 const insideAny = (x, y, z) => boxes.some(b => Math.abs(x-b.x) < b.w/2 && Math.abs(z-b.z) < b.d/2 && y >= (b.y||0) && y < (b.y||0)+b.h)
@@ -833,19 +835,18 @@ export function buildBlackout(group, quality = 'medium') {
     }
     steam.show(moodIds.indexOf(lampState.place), lampState.place !== 'needle-lane')
   }
-  let backdrop
-  // The place's own air: the sky's glow and the fog it lights.
+  let sky = null, lamp = null, before = 0
+  // The places' own moving things (places-art/index.js).
+  const places = createPlaces(group)
+  // The place's own air: its sky and ring, the fog, and the moon behind the night crew (place-sky.js).
   function air() {
+    if (!sky) return
     const mood = MOODS[lampState.place]
-    if (mood?.map !== 'ridge' || !dark) return
-    const tint = lampState.woken ? mood.litFog : mood.fog
-    backdrop?.set(tint)
-    if (dark.fog) {
-      dark.fog.color.set(tint)
-      dark.fog.density = mood.density * (lampState.woken ? .8 : 1)
-    }
+    if (mood && mood.map !== 'ridge') return
+    lamp?.show(mood || null, { woken: lampState.woken })
+    sky.show(mood, { woken: lampState.woken, id: lampState.place || '', stop: lampState.stop || 0 })
   }
-  // Grid down: almost no sky. night.js set the scene for a moonlit city; take it to black.
+  // Grid down: almost no sky. night.js set the scene for a moonlit city; the moon alone stays.
   function darken() {
     let scene = group
     while (scene.parent) scene = scene.parent
@@ -856,11 +857,8 @@ export function buildBlackout(group, quality = 'medium') {
       else if (light.isDirectionalLight) light.intensity = light.castShadow ? .5 : 0
     }
     scene.environmentIntensity = .07
-    // Kept: frame.js takes the background away while it draws rain and halos.
-    backdrop ??= scene.background
-    backdrop?.set(0x04060a)
-    scene.fog?.color.set(0x05080d)
-    if (scene.fog) scene.fog.density = .019
+    sky = createPlaceSky(scene)
+    lamp = scene.userData.placeLamp
     return scene
   }
   let dark = null
@@ -868,6 +866,12 @@ export function buildBlackout(group, quality = 'medium') {
     if (!dark) dark = darken() || null
     if (version !== lampState.version) { relight(); air() }
     const eye = camera?.position
+    sky?.frame(0, camera && camera.position.y > 0 ? eye : undefined)
+    const dt = Math.min(.1, Math.max(0, time - before))
+    before = time
+    lamp?.frame(dt)
+    // The floor's mirror camera looks from below; only the eye above steers the places.
+    if (eye && eye.y > 0) places.frame(dt, eye)
     if (eye) {
       // The place's key lamp always keeps one real light; the rest go to the lamps nearest the eye.
       const key = lamps.find(l => l.key && l.lit)

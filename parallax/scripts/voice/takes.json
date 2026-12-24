@@ -62,7 +62,7 @@
   "take": "c0-2",
   "takes": 6,
   "heard": "That's ours. Mom will see it when she wakes.",
-  "wer": 0.1,
+  "wer": 0,
   "letters": 0.97,
   "mos": 4.612,
   "pitch_hz": 334,
@@ -89,12 +89,12 @@
   "seconds": 2.63,
   "take": "d0-1",
   "takes": 5,
-  "heard": "Go up. We will not stop you again.\"",
+  "heard": "Go up. We will not stop you again.",
   "wer": 0,
   "letters": 1,
   "mos": 4.397,
   "pitch_hz": 81,
-  "peak": 0.805,
+  "peak": 0.811,
   "similarity": null
  },
  "19bbcfed": {
@@ -122,7 +122,7 @@
   "letters": 1,
   "mos": 4.143,
   "pitch_hz": 254,
-  "peak": 0.649,
+  "peak": 0.573,
   "similarity": null
  },
  "1d5357df": {
@@ -150,7 +150,7 @@
   "letters": 1,
   "mos": 4.395,
   "pitch_hz": 289,
-  "peak": 0.409,
+  "peak": 0.411,
   "similarity": null
  },
  "25f44e99": {
@@ -276,7 +276,7 @@
   "letters": 1,
   "mos": 4.412,
   "pitch_hz": 196,
-  "peak": 0.415,
+  "peak": 0.425,
   "similarity": null
  },
  "3dd504be": {
@@ -341,12 +341,12 @@
   "seconds": 4.28,
   "take": "d0-3",
   "takes": 5,
-  "heard": "The ward is so cold. We only wanted it for them.",
+  "heard": "The ward is so cold, we only wanted it for them.",
   "wer": 0,
   "letters": 1,
   "mos": 4.422,
   "pitch_hz": 100,
-  "peak": 0.512,
+  "peak": 0.544,
   "similarity": null
  },
  "45d6a5ee": {
@@ -354,13 +354,13 @@
   "text": "You left one. I can see the ladder.",
   "seconds": 2.86,
   "take": "c0-0",
-  "takes": 6,
+  "takes": 12,
   "heard": "You left one? I can see the latter.",
   "wer": 0.125,
   "letters": 0.923,
   "mos": 4.251,
   "pitch_hz": 124,
-  "peak": 0.459,
+  "peak": 0.447,
   "similarity": 0.908
  },
  "4656716b": {
@@ -388,7 +388,7 @@
   "letters": 1,
   "mos": 4.242,
   "pitch_hz": 197,
-  "peak": 0.359,
+  "peak": 0.358,
   "similarity": null
  },
  "47f2f2aa": {
@@ -422,30 +422,30 @@
  "4ac46fea": {
   "who": "Iri",
   "text": "My mum is on that boat.",
-  "seconds": 1.49,
-  "take": "c0-0",
+  "seconds": 2.51,
+  "take": "d0-1",
   "takes": 6,
-  "heard": "My mom is on that boat.",
-  "wer": 0.167,
-  "letters": 0.941,
-  "mos": 4.027,
-  "pitch_hz": 171,
-  "peak": 0.503,
-  "similarity": 0.851
+  "heard": "My mum is on that boat.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 3.812,
+  "pitch_hz": 177,
+  "peak": 0.463,
+  "similarity": 0.706
  },
  "4ac47f6a": {
   "who": "Iri",
   "text": "Needle Lane. You can still smell the wet wool.",
-  "seconds": 3.34,
-  "take": "c0-0",
-  "takes": 6,
+  "seconds": 3.19,
+  "take": "c1-2",
+  "takes": 12,
   "heard": "Need a lane. You can still smell the wet wool.",
   "wer": 0.222,
   "letters": 0.958,
-  "mos": 4.302,
-  "pitch_hz": 191,
-  "peak": 0.44,
-  "similarity": 0.944
+  "mos": 4.481,
+  "pitch_hz": 209,
+  "peak": 0.521,
+  "similarity": 0.923
  },
  "4bcd1469": {
   "who": "Lio",
@@ -494,7 +494,7 @@
   "text": "I ate chips here too.",
   "seconds": 1.67,
   "take": "d0-0",
-  "takes": 5,
+  "takes": 10,
   "heard": "I hate chips here too!",
   "wer": 0.2,
   "letters": 0.97,
@@ -696,7 +696,7 @@
   "letters": 1,
   "mos": 4.581,
   "pitch_hz": 195,
-  "peak": 0.609,
+  "peak": 0.55,
   "similarity": null
  },
  "7568f3da": {
@@ -752,7 +752,7 @@
   "letters": 0.973,
   "mos": 4.498,
   "pitch_hz": 112,
-  "peak": 0.813,
+  "peak": 0.805,
   "similarity": null
  },
  "7aa02ac9": {
@@ -789,12 +789,12 @@
   "seconds": 4.38,
   "take": "d0-4",
   "takes": 5,
-  "heard": "She stopped at 9. I have been listening. Ever since.",
+  "heard": "She stopped at 9. I have been listening, ever since.",
   "wer": 0,
   "letters": 0.94,
   "mos": 4.5,
   "pitch_hz": 144,
-  "peak": 0.816,
+  "peak": 0.81,
   "similarity": null
  },
  "81d3cde9": {
@@ -886,7 +886,7 @@
   "text": "The ferry horn used to wake me, right about here.",
   "seconds": 3.13,
   "take": "c0-2",
-  "takes": 6,
+  "takes": 12,
   "heard": "The fairy horn used to wake me right about here.",
   "wer": 0.1,
   "letters": 0.947,
@@ -901,12 +901,12 @@
   "seconds": 2.36,
   "take": "d0-1",
   "takes": 6,
-  "heard": "That's ours. Is Mom awake?",
+  "heard": "That's ours. Is mama awake?",
   "wer": 0.167,
-  "letters": 0.947,
+  "letters": 0.923,
   "mos": 4.268,
   "pitch_hz": 393,
-  "peak": 0.391,
+  "peak": 0.377,
   "similarity": 0.886
  },
  "92206bad": {
@@ -920,7 +920,7 @@
   "letters": 1,
   "mos": 4.334,
   "pitch_hz": 167,
-  "peak": 0.543,
+  "peak": 0.535,
   "similarity": null
  },
  "940a0d45": {
@@ -1032,7 +1032,7 @@
   "letters": 1,
   "mos": 4.406,
   "pitch_hz": 103,
-  "peak": 0.556,
+  "peak": 0.579,
   "similarity": null
  },
  "aaf2dd68": {
@@ -1074,7 +1074,7 @@
   "letters": 1,
   "mos": 4.374,
   "pitch_hz": 203,
-  "peak": 0.766,
+  "peak": 0.685,
   "similarity": null
  },
  "b12cfc64": {
@@ -1180,7 +1180,7 @@
   "text": "The ferry lamp, way down there. Hold on longer.",
   "seconds": 3.42,
   "take": "c0-0",
-  "takes": 6,
+  "takes": 12,
   "heard": "The fairy lamp way down there. Hold on longer.",
   "wer": 0.111,
   "letters": 0.944,
@@ -1200,7 +1200,7 @@
   "letters": 1,
   "mos": 4.537,
   "pitch_hz": 83,
-  "peak": 0.542,
+  "peak": 0.629,
   "similarity": null
  },
  "c4e9dcf5": {
@@ -1250,7 +1250,7 @@
   "text": "That bell buoy. Somebody out there's steering by ear.",
   "seconds": 3.37,
   "take": "c0-1",
-  "takes": 6,
+  "takes": 12,
   "heard": "That bell, Bowie. Somebody out there is steering by ear.",
   "wer": 0.1,
   "letters": 0.93,
@@ -1284,7 +1284,7 @@
   "letters": 1,
   "mos": 4.456,
   "pitch_hz": 98,
-  "peak": 0.354,
+  "peak": 0.399,
   "similarity": null
  },
  "dbc8f35a": {
@@ -1424,7 +1424,7 @@
   "letters": 1,
   "mos": 4.52,
   "pitch_hz": 224,
-  "peak": 0.585,
+  "peak": 0.638,
   "similarity": null
  },
  "f2c1a197": {
@@ -1438,7 +1438,7 @@
   "letters": 1,
   "mos": 4.526,
   "pitch_hz": 81,
-  "peak": 0.79,
+  "peak": 0.791,
   "similarity": null
  },
  "f40da175": {
@@ -1472,16 +1472,16 @@
  "f6696cb5": {
   "who": "Iri",
   "text": "That's Osei. He isn't swinging. He's only standing there.",
-  "seconds": 4.85,
-  "take": "c0-2",
-  "takes": 6,
-  "heard": "That's Osei I. He isn't swinging. He's only standing there.",
-  "wer": 0.083,
-  "letters": 0.989,
-  "mos": 4.423,
-  "pitch_hz": 173,
-  "peak": 0.533,
-  "similarity": 0.938
+  "seconds": 4.07,
+  "take": "c1-1",
+  "takes": 12,
+  "heard": "That's Osei. He isn't swinging. He's only standing there.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.377,
+  "pitch_hz": 193,
+  "peak": 0.481,
+  "similarity": 0.939
  },
  "f75123f5": {
   "who": "Pia",
@@ -1500,16 +1500,16 @@
  "f808b1fd": {
   "who": "Neri",
   "text": "Roster says Osei signed out nine lamps. For the fever ward.",
-  "seconds": 3.96,
-  "take": "c0-0",
-  "takes": 6,
-  "heard": "Roster says O say I signed out nine lamps for the fever ward",
-  "wer": 0.273,
-  "letters": 0.968,
-  "mos": 4.482,
-  "pitch_hz": 193,
-  "peak": 0.813,
-  "similarity": 0.885
+  "seconds": 3.65,
+  "take": "c1-1",
+  "takes": 12,
+  "heard": "Roster says Osei signed out nine lamps for the fever ward.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.461,
+  "pitch_hz": 211,
+  "peak": 0.781,
+  "similarity": 0.916
  },
  "fa38a06a": {
   "who": "Iri",

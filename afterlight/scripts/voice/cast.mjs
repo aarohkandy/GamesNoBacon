@@ -20,7 +20,7 @@ for (const r of rows) {
   r.engine = r.text === LAST_WORDS || MAYA.has(r.speaker) ? 'maya1' : 'qwen3';
   const at = (uses.get(r.id) ?? []).map(id => scenes.get(id));
   // Render order: the tape, the first chapter, the endings, the rest. Minor roles come last: they are the ones that may be missed.
-  r.priority = r.text === LAST_WORDS ? 0 : at.some(s => s.chapter === 1) ? 1 : !MAIN.has(r.speaker) ? 5
+  r.priority = r.text === LAST_WORDS ? 0 : r.night ? 1 : at.some(s => s.chapter === 1) ? 1 : !MAIN.has(r.speaker) ? 5
     : at.some(s => s.ending) ? 2 : at.some(s => s.chapter <= 4) ? 3 : 4;
   r.tag = tags.get(r.n) ?? null;
 }

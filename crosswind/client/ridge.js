@@ -6,9 +6,9 @@ import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
 import { dressStation } from './ridge-details.js'
 import { furnishRooms } from './ridge-interior.js'
-import { indoors, lightRooms } from './ridge-light.js'
+import { doorways, indoors, lightRooms } from './ridge-light.js'
 import { bounceLight } from './ridge-bounce.js'
-import { layTracks, snowCaps, treadSnow } from './ridge-snow.js'
+import { lanes, layTracks, snowCaps, treadSnow } from './ridge-snow.js'
 import { finishRidgeMaterial, shadeGround } from './ridge-materials.js'
 import { stackFreight } from './dress-cover.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
@@ -37,9 +37,13 @@ function followNight(scene, overlay, key, renderer) {
     const material = /** @type {any} */ (scene.getObjectByName(name))?.material
     material?.color.copy(color)
   }
-  const before = scene.onBeforeRender
-  scene.onBeforeRender = (...args) => {
-    before.apply(scene, args)
+  // The hook rides on the sky, which is drawn every frame. The scene's own hook belongs to
+  // render.js, which sets it after this and would drop anything chained there.
+  const dome = /** @type {any} */ (scene.getObjectByName('Alpine afternoon'))
+  if (!dome) return
+  const before = dome.onBeforeRender
+  dome.onBeforeRender = (...args) => {
+    before.apply(dome, args)
     const row = night.row
     tintProbes(...(row.probe ?? []))
     // Every frame: the reflection probe is taken after the first and sets its own.
@@ -59,8 +63,7 @@ function followNight(scene, overlay, key, renderer) {
     if (at) key.position.set(...at)
     else key.position.copy(ridgeSun)
     renderer.toneMappingExposure = dusk.exposure * (row.exposure ?? 1)
-    const sky = /** @type {any} */ (scene.getObjectByName('Alpine afternoon'))?.material.uniforms
-    if (!sky) return
+    const sky = dome.material.uniforms
     sky.nightMix.value = row.sky ? 1 : 0
     if (row.sky) {
       sky.nightZenith.value.set(row.sky[0])
@@ -68,7 +71,8 @@ function followNight(scene, overlay, key, renderer) {
     }
     const [left, cast = 0xffffff] = row.land ?? [1]
     sky.nightDim.value.set(cast).multiplyScalar(left)
-    for (const name of ['Frostline spruce planters', 'Spruces at the edge of the pass', 'Far tree line']) flat(name, sky.nightDim.value)
+    // The far trees are flat pictures with no lights of their own.
+    flat('Far tree line', sky.nightDim.value)
   }
 }
 
@@ -535,6 +539,9 @@ export function buildRidge(scene, quality = 'high') {
   group.add(caps.mesh(/** @type {Mesh} */ (group.getObjectByName('Frostline / plaster')).material))
   // Patched into the light chunk before anything compiles: see ridge-light.js.
   lightRooms(low, lights)
+  // What a night needs to dress the streets: where light falls and where men can walk.
+  group.userData.streetLamps = [...lights, ...doorways]
+  group.userData.lanes = lanes()
   shadeGround(group)
   treadSnow(group.getObjectByName('Frostline / paving'), low)
   layTracks(scene, group.getObjectByName('Frostline / paving'), low)

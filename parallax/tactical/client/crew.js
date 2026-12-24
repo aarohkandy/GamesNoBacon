@@ -7,6 +7,11 @@
 //   shield(on, dir)                          flat palm up, facing dir
 //   receiver(origin, dir) -> boolean         someone to GIVE to within 10 degrees
 //   give({origin, dir}, open /*0..1*/) -> boolean
+//   spawn(type, x, z, {look, now})   look: a crew-body look by name ('child'|'oldman'|'nurse'...) instead of the dealt one
+//   tune(id, {aim /*[x,y,z]*/, tag, untouchable})   aim: throws there and keeps their ground; untouchable: light passes them
+//   lure(id, x, z, speed)            call every frame they should walk; scared ones get up again after 4 s
+//   ember(id)                        lit, kneeling with a coal
+// A lamp tagged 'glass' is stopped only by a shield within 14 degrees of its thrower's bearing, else {type:'glass'}.
 //   alive()  hostiles still up or queued · reset() · ready (bodies loaded) · members() }
 // Events: {type:'hit'|'lamp-hit'|'stopped'|'struck'|'glint'|'scared'|'lit'|'catch'|'blocked'|'sound', id?, kind?, name?, x, z}
 // 'stopped' says a burst will stop them; 'struck' (big?) follows when its front reaches them, 60 to 250 ms later (FRONT_SPEED).
@@ -39,7 +44,7 @@ const FRIGHTENED = ['child', 'oldman', 'nurse']
 const POSES = {
   // Wind-ups put the weight on the back foot with the tool high behind: the shape says it before the glint does.
   prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], tool: [-.1, -.6, .8] },
-    windup: { armR: [[-.3, .85, -.3], [.2, .45, -.9]], armL: [[.3, .85, -.05], [-.55, .7, -.45]], tool: [0, -.15, -1], spine: [0, .91, -.42], head: [0, .97, .2], drop: .1,
+    windup: { armR: [[-.3, .85, -.3], [.2, .45, -.9]], armL: [[.3, .85, -.05], [-.55, .7, -.45]], tool: [.1, .8, -.6], spine: [0, .91, -.42], head: [0, .97, .2], drop: .1,
       legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
     strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6], drop: .14,
       legs: [[.14, -.6, .8], [.03, -.95, -.3], [.1, -.85, -.5], [.04, -.8, -.6]] } },
@@ -70,6 +75,7 @@ const POSES = {
   spent: { hands: [.62, .2, .76], armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .95, .3], head: [0, .97, .25], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
+  lured: { armR: [[-.2, -.9, .35], [.85, .25, .5]], spine: [0, .97, .22], head: [0, .96, .28] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
 }
 
@@ -118,7 +124,7 @@ export function createCrew(scene, _flash) {
 
   // Cue names match sound.crew(): windup, step, throw, break (plus ring, glance, drop, cry).
   const sound = (name, m, more) => events.push({ type: 'sound', name, kind: m.look, id: m.id, x: m.x, z: m.z, ...more })
-  const hostile = m => m.kind !== 'frightened' && m.state !== 'stopped'
+  const hostile = m => m.kind !== 'frightened' && m.state !== 'stopped' && m.state !== 'lit'
   const set = (m, state) => { m.state = state; m.t = 0 }
   const chestOf = m => chest.set(m.x, (m.look === 'child' ? .7 : m.state === 'hidden' ? .6 : 1.2), m.z)
 
@@ -134,16 +140,25 @@ export function createCrew(scene, _flash) {
     }
     return { x, z }
   }
-  function enter({ id, type, x, z }) {
+  function enter({ id, type, x, z, opts = /** @type {any} */ ({}) }) {
     if (type === 'line') ({ x, z } = stand(x, z))
-    const look = type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type
+    const look = opts.look || (type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type)
     const body = createBody(look === 'line' ? 'tarpline' : look, undefined, true)
     const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
+    Object.assign(m, tuned(opts))
     body.group.position.set(x, 0, z)
     body.group.rotation.y = m.yaw
     root.add(body.group)
     members.push(m)
     animate(m, 0)
+  }
+  // Only what a play may set; anything else in opts is left out.
+  function tuned(/** @type {any} */ { aim, tag, untouchable }) {
+    const set = /** @type {any} */ ({})
+    if (aim) set.aim = Array.isArray(aim) ? new THREE.Vector3(...aim) : new THREE.Vector3().copy(aim)
+    if (tag) set.tag = tag
+    if (untouchable !== undefined) set.untouchable = untouchable
+    return set
   }
   function remove(m) {
     root.remove(m.body.group)
@@ -208,7 +223,8 @@ export function createCrew(scene, _flash) {
       e.blink = t > 1.15 && t < 1.32 ? 1 : 0
       e.brow = t < 1.3 ? .7 : .2
       e.mouth = t < 1.3 ? .1 : 0
-    } else if (m.kind === 'frightened') { e.brow = .8; e.mouth = .08; if (m.state === 'hidden') e.blink = 1 }
+    } else if (m.state === 'lured') { e.brow = .4; e.look = gazeAt.set(eye.x, eye.y, eye.z) }
+    else if (m.kind === 'frightened') { e.brow = .8; e.mouth = .08; if (m.state === 'hidden') e.blink = 1 }
     else if (m.state === 'windup' || m.state === 'recover') { e.brow = -.7; e.mouth = m.state === 'recover' ? .35 : .08 }
   }
 
@@ -254,7 +270,8 @@ export function createCrew(scene, _flash) {
       } else { want = POSES.spent; rate = 3 }
     }
     else if (m.state === 'hidden') want = POSES.hide
-    else if (m.state === 'lit') { want = POSES.lit; rate = 3 }
+    else if (m.state === 'lit') { want = m.kneels ? POSES.spent : POSES.lit; rate = 3 }
+    else if (m.state === 'lured') want = POSES.lured
     else if (m.kind === 'frightened') want = POSES.huddle
     else if (m.state === 'windup') { want = poses.windup; rate = 9 }
     else if (m.state === 'recover' && m.t < .45) { want = poses.strike; rate = 18 }
@@ -276,7 +293,7 @@ export function createCrew(scene, _flash) {
     if (want.legs) {
       const legs = want.legs.length > 2 ? want.legs : [...want.legs, ...want.legs]
       pose.legs = pose.legs ? legs.map((v, i) => ease(pose.legs[i], v)) : legs.map(v => [...v])
-    } else if (want === poses.carry || want === POSES.recoil || want === POSES.cover) pose.legs = null
+    } else if (want === poses.carry || want === POSES.lured || want === POSES.huddle || want === POSES.recoil || want === POSES.cover) pose.legs = null
     pose.body = (pose.body || 0) + ((lower ? 1 : 0) - (pose.body || 0)) * k
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
@@ -290,8 +307,7 @@ export function createCrew(scene, _flash) {
   }
 
   // Straight for the player, sliding along walls.
-  function walk(m, dx, dz, far, dt, k) {
-    const speed = CREW[m.kind].speed / k
+  function walk(m, dx, dz, far, dt, k, speed = CREW[m.kind].speed / k) {
     const s = Math.min(speed * dt, far) / Math.hypot(dx, dz)
     let nx = m.x + dx * s, nz = m.z + dz * s
     for (const o of members) {
@@ -314,6 +330,19 @@ export function createCrew(scene, _flash) {
     m.cool -= dt
     m.jolt -= dt
     m.speed = 0
+    const lure = m.lure
+    m.lure = null
+    // Somebody a play is working with is not lost to one fright: they get up again.
+    if (m.state === 'hidden' && m.stays && m.t > 4) { set(m, 'walk'); m.turned = 0 }
+    if (lure && (m.state === 'walk' || m.state === 'lured')) {
+      const lx = lure.x - m.x, lz = lure.z - m.z, gap = Math.hypot(lx, lz)
+      if (gap > .05 && lure.speed > 0) {
+        if (m.state !== 'lured') set(m, 'lured')
+        m.yaw = turnTo(m.yaw, heading(lx, lz), dt * 3)
+        return walk(m, lx, lz, gap, dt, k, lure.speed)
+      }
+    }
+    if (m.state === 'lured') set(m, 'walk')
     if (m.state === 'stopped' && m.t < 0) return
     if (m.state === 'stopped' && !m.struck) strike(m)
     if (m.state === 'stopped' || m.state === 'hidden') {
@@ -341,8 +370,8 @@ export function createCrew(scene, _flash) {
       m.state = 'walk'
     }
     if (m.kind === 'line') return
-    if (m.state !== 'windup' || m.t < WINDUP * k * .8) m.yaw = turnTo(m.yaw, heading(dx, dz), dt * 3)
-    if (m.kind === 'frightened') return
+    if (m.state !== 'windup' || m.t < WINDUP * k * .8) m.yaw = turnTo(m.yaw, m.aim ? heading(m.aim.x - m.x, m.aim.z - m.z) : heading(dx, dz), dt * 3)
+    if (m.kind === 'frightened' || m.state === 'lit') return
     if (m.state === 'windup') {
       // The glint off the steel, a set time ahead of the blow or the throw.
       if (!m.glinted && m.t >= WINDUP * k - GLINT) {
@@ -355,8 +384,9 @@ export function createCrew(scene, _flash) {
       if (def.every) {
         m.cool = (def.every - WINDUP) * k
         m.body.hand(hand)
-        target.set(eye.x - dx / far * .6, eye.y - .1, eye.z - dz / far * .6) // .6 m in front of the face
-        if (lamps.launch(hand, target)) sound('throw', m)
+        if (m.aim) target.copy(m.aim)
+        else target.set(eye.x - dx / far * .6, eye.y - .1, eye.z - dz / far * .6) // .6 m in front of the face
+        if (lamps.launch(hand, target, undefined, m.tag)) sound('throw', m)
       } else {
         m.cool = .9 * k
         if (far <= def.reach + .5) events.push({ type: 'hit', id: m.id, kind: m.kind, x: m.x, z: m.z })
@@ -367,7 +397,7 @@ export function createCrew(scene, _flash) {
       if (m.cool > (def.every ? def.every - WINDUP - .6 : .3) * k) return
       m.state = 'walk'
     }
-    if (far > def.reach) return walk(m, dx, dz, far - def.reach + .01, dt, k)
+    if (!m.aim && far > def.reach) return walk(m, dx, dz, far - def.reach + .01, dt, k)
     if (m.cool > 0 || clock - lastWindup < GAP * k || members.filter(o => o.state === 'windup').length >= 2) return
     set(m, 'windup')
     m.glinted = false
@@ -388,8 +418,9 @@ export function createCrew(scene, _flash) {
   return {
     ready: loadBodies(),
     // `now` puts them in past the four-hostile cap: the warm-up has to draw every kind before the night.
-    spawn(type, x, z, now = false) {
-      const entry = { id: nextId++, type: CREW[type] ? type : 'prybar', x, z }
+    spawn(type, x, z, opts = {}) {
+      const now = opts === true || !!opts.now
+      const entry = { id: nextId++, type: CREW[type] ? type : 'prybar', x, z, opts: opts === true ? {} : opts }
       if (!now && entry.type !== 'frightened' && members.filter(hostile).length >= MAX) queue.push(entry)
       else enter(entry)
       return entry.id
@@ -420,7 +451,16 @@ export function createCrew(scene, _flash) {
       glow(dt)
       for (const lamp of lamps.update(dt * lampScale / k)) {
         const source = lamp.from.sub(eye)
-        if (guard && source.angleTo(guard) < 40 * Math.PI / 180) {
+        // Glass wants the palm toward that very lamp: bearings only, the height of the hand does not matter.
+        if (lamp.tag === 'glass') {
+          const off = guard ? Math.atan2(guard.x, guard.z) - Math.atan2(source.x, source.z) : Math.PI
+          if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 14 * Math.PI / 180) {
+            events.push({ type: 'glass', x: lamp.at.x, z: lamp.at.z }, { type: 'sound', name: 'break', x: lamp.at.x, z: lamp.at.z })
+            continue
+          }
+          events.push({ type: 'blocked', tag: 'glass', x: lamp.at.x, z: lamp.at.z })
+          deflect(lamp.at, source)
+        } else if (guard && source.angleTo(guard) < 40 * Math.PI / 180) {
           events.push({ type: 'blocked', x: eye.x, z: eye.z })
           deflect(lamp.at, source)
         } else events.push({ type: 'lamp-hit', x: eye.x, z: eye.z })
@@ -445,7 +485,7 @@ export function createCrew(scene, _flash) {
       // People stay, sitting with their coal. Only the oldest beyond six, and the hidden, leave. Nobody
       // fades: turning a material transparent builds a new shader and stalls the game.
       const sitting = members.filter(m => m.state === 'stopped' && m.t > SIT)
-      const gone = members.filter(m => m.state === 'hidden' && m.t > SIT + FADE)
+      const gone = members.filter(m => m.state === 'hidden' && !m.stays && m.t > SIT + FADE)
       for (const m of [...gone, ...sitting.sort((a, b) => b.t - a.t).slice(0, Math.max(0, sitting.length - STAY))]) {
         remove(m)
         for (const f of falling.filter(f => f.owner === m.id)) root.remove(f.tool)
@@ -459,7 +499,7 @@ export function createCrew(scene, _flash) {
     burst({ origin, dir, cone, range, tier = 'spark' }) {
       let count = 0
       for (const m of members) {
-        if (m.state === 'stopped' || m.state === 'hidden' || m.state === 'lit' || !lit(m, origin, dir, cone, range)) continue
+        if (m.untouchable || m.state === 'stopped' || m.state === 'hidden' || m.state === 'lit' || !lit(m, origin, dir, cone, range)) continue
         if (m.kind === 'frightened') {
           set(m, 'hidden'); dropTool(m); count++
           events.push({ type: 'scared', id: m.id, kind: m.look, x: m.x, z: m.z })
@@ -470,8 +510,9 @@ export function createCrew(scene, _flash) {
       return count
     },
     tryCatch(dir, window = .3) {
-      if (!lamps.catch(eye, dir, Number.isFinite(window) ? window : .3)) return false
-      events.push({ type: 'catch', x: eye.x, z: eye.z })
+      const lamp = lamps.catch(eye, dir, Number.isFinite(window) ? window : .3)
+      if (!lamp) return false
+      events.push({ type: 'catch', tag: lamp.tag, x: eye.x, z: eye.z })
       return true
     },
     shield(on, dir) { guard = on && dir ? new THREE.Vector3().copy(dir) : null },
@@ -488,6 +529,31 @@ export function createCrew(scene, _flash) {
       return true
     },
     alive: () => members.filter(hostile).length + queue.length,
+    tune(id, opts) {
+      const m = members.find(m => m.id === id)
+      if (m) return Object.assign(m, tuned(opts)), true
+      const waiting = queue.find(q => q.id === id)
+      if (waiting) waiting.opts = { ...waiting.opts, ...opts }
+      return !!waiting
+    },
+    lure(id, x, z, speed = .8) {
+      const m = members.find(m => m.id === id)
+      if (!m || m.state === 'stopped' || m.state === 'lit') return false
+      m.lure = { x, z, speed }
+      m.stays = true
+      return true
+    },
+    ember(id) {
+      const m = members.find(m => m.id === id)
+      if (!m || m.state === 'lit') return false
+      dropTool(m)
+      set(m, 'lit')
+      m.kneels = true
+      m.turned = 0
+      m.lure = null
+      events.push({ type: 'lit', id: m.id, kind: m.look, x: m.x, z: m.z })
+      return true
+    },
     // The one the camera has walked up to: the ember's light is theirs.
     focus(id) { favourite = id },
     // Your light guttered: whoever is still coming gives ground and starts again.

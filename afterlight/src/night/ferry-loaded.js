@@ -2,7 +2,7 @@
 // out of your arms, and on the chart table her wet biscuit tin of letters nobody opened.
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createProps, createCameraRig, createBlanket, createTin, bodyOf } from './ferry-props.js';
+import { createProps, createCameraRig, createBlanket, createTin, bodyOf, warm } from './ferry-props.js';
 import { holdOn, choose, until } from './ferry-ui.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -78,7 +78,8 @@ export async function loadedWheelhouse(ctx) {
       {a:woman, id:'woman', label:'Hold: a blanket for her knees', cam:[[-.3, 1.5, .05], [-1.1, .42, 1.12], 42]},
       {a:man, id:'man', label:'Hold: the last one for him', cam:[[-.12, 1.5, .28], [-1.18, .38, -.56], 42]},
     ].filter(s => s.a);
-    for (const actor of Object.values(actors)) actor.update(.001, {still:true});
+    // into their sitting and lying before the cloth is shaped over them
+    for (const actor of Object.values(actors)) for (let i = 0; i < 16; i++) actor.update(.05);
     set.scene.updateMatrixWorld(true);
     await ctx.wait(.05);
     const blankets = sleepers.map((s, i) => {
@@ -127,12 +128,13 @@ export async function loadedWheelhouse(ctx) {
     });
 
     rig.cam(...sleepers[0].cam);
+    await warm(ctx, set, rig.camera);
     ctx.tip('They are soaked through. Hand out the blankets.');
     for (let i = 0; i < sleepers.length; i++) {
       const s = sleepers[i];
       if (i) rig.cam(...s.cam, .9);
       if (i === 1) ctx.tip('');
-      const from = armsFrom(0);
+      const from = armsFrom(sleepers.length - 1 - i);
       const end = V().copy(s.a.person.bones['Bip01 ' + (s.id === 'child' ? 'Spine2' : 'Spine1')].getWorldPosition(V()));
       end.y += .12;
       // the hand carries the near edge across, and draws back when it has settled

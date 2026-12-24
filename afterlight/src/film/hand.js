@@ -107,7 +107,8 @@ export async function createHand(renderer, who = 'mara') {
 
   const hand = bone('Hand'), handRest = hand.quaternion.clone();
   const fingers = [];
-  for (const [digit, names] of [['0', ['0', '01', '02']], ['1', ['1', '11', '12']], ['2', ['2', '21', '22']], ['3', ['3', '31', '32']], ['4', ['4', '41', '42']]]) {
+  const digits = /** @type {[string, string[]][]} */ ([['0', ['0', '01', '02']], ['1', ['1', '11', '12']], ['2', ['2', '21', '22']], ['3', ['3', '31', '32']], ['4', ['4', '41', '42']]]);
+  for (const [digit, names] of digits) {
     names.forEach((name, joint) => {
       const b = bone('Finger' + name);
       if (!b) return;

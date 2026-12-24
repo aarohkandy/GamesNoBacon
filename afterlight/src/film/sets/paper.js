@@ -3,6 +3,7 @@
 // The faces on them are photographed here from the same people who walk the game.
 import * as T from 'three';
 import { createActor } from '../cast.js';
+import { ready } from '../ready.js';
 
 /** A head and shoulders of one of the cast as a canvas, lit like a sitting. */
 export async function portrait(renderer, who, size = 512) {
@@ -26,6 +27,7 @@ export async function portrait(renderer, who, size = 512) {
   const camera = new T.PerspectiveCamera(22, 1, .05, 10);
   camera.position.set(head.x, head.y + .02, head.z + 1.25);
   camera.lookAt(head.x, head.y - .06, head.z);
+  await ready(renderer, scene, camera);
   const target = new T.WebGLRenderTarget(size, size, { samples: 4, colorSpace: T.SRGBColorSpace });
   const was = renderer.getRenderTarget(), tone = renderer.toneMapping, clear = renderer.autoClear;
   renderer.toneMapping = T.NoToneMapping;

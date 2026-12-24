@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { buildLoft } from './citysky-loft.js'
 import { lampState } from './blackout-light.js'
+import { skyUniforms } from './place-sky.js'
 
 // Contiguous strips of curtain wall carry their real span in metres, so
 // lighting remains aligned across the rounded corners of each floor.
@@ -112,6 +113,7 @@ function cityMaterial(flash) {
   material.onBeforeCompile = shader=>{
     shader.uniforms.cityReal = real
     shader.uniforms.cityFlash = flash
+    for (const name of ['zenith','mid','horizon','glow','glowDir']) shader.uniforms[name] = skyUniforms[name]
     shader.vertexShader=`
       attribute vec2 cladding;
       varying vec4 vCity;
@@ -125,6 +127,7 @@ function cityMaterial(flash) {
       varying vec4 vCity;
       varying vec3 vCityPosition;
       uniform float cityFlash, cityReal;
+      uniform vec3 zenith, mid, horizon, glow, glowDir;
       float suite(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
         q += dot(q,q.yzx+19.19);
@@ -147,16 +150,15 @@ function cityMaterial(flash) {
         roughnessFactor=mix(.7,.16,pane);
         metalnessFactor=.4;
         totalEmissiveRadiance+=vec3(.9,.42,.13)*pane*step(.992,light)*(.25+.5*suite(cell*1.7+number))*(1.-cityReal);
-        // Floors you can count, and the few floors where somebody has a battery: uneven, mostly dark.
+        // Floors counted by their slabs, a shade off the glass; only a rare room still has a battery.
         float slab=1.-smoothstep(.06,.06+aa.y*1.5,min(f.y,1.-f.y));
-        float mullion=1.-smoothstep(.03,.03+aa.x*1.5,min(f.x,1.-f.x));
         float fine=1.-smoothstep(.25,.7,max(aa.x,aa.y));
-        totalEmissiveRadiance+=vec3(.010,.015,.025)*max(mix(.14,slab,fine),mullion*.35*fine)*cityReal;
+        diffuseColor.rgb*=1.+slab*fine*.7;
         float floorUp=step(.82,suite(vec2(cell.y,number*3.1)));
-        float on=step(mix(.985,.8,floorUp),suite(cell*.73+number*1.3));
+        float on=step(mix(.998,.965,floorUp),suite(cell*.73+number*1.3));
         float seen=suite(cell*1.7+number);
         vec3 bulb=mix(vec3(.85,.45,.16),vec3(.45,.55,.62),step(.78,suite(cell+number*2.7)));
-        totalEmissiveRadiance+=bulb*on*mix(.14,pane*(.55+.45*step(.5,f.y+seen*.4)),fine)*(.12+.75*seen*seen)*cityReal;
+        totalEmissiveRadiance+=bulb*on*pane*fine*step(.5,f.y+seen*.4)*(.05+.3*seen*seen)*cityReal;
       }
       if(zone>4.5){
         float beacon=step(5.5,zone)*(1.-step(6.5,zone));
@@ -168,23 +170,23 @@ function cityMaterial(flash) {
       vec3 cityRay=vCityPosition-cameraPosition;
       float cityDistance=length(cityRay);
       float heightBlur=smoothstep(32.,102.,vCityPosition.y);
-      float mist=1.-exp(-.0052*max(cityDistance-34.,0.));
-      mist=mix(mist,.91,heightBlur*.39);
-      vec3 vapor=mix(vec3(.022,.032,.052),vec3(.030,.044,.070),heightBlur)*.3;
-      float bright=pow(max(dot(normalize(cityRay),normalize(vec3(-.35,.36,-.84))),0.),8.);
-      vapor+=vec3(.016,.024,.038)*bright;
-      outgoingLight+=vec3(.032,.061,.092)*cityFlash*(.25+.75*bright);
-      // Real air takes distance towards the colour of the sky behind, never towards black.
-      vec3 air=vec3(.024,.033,.052)+vec3(.012,.017,.025)*bright*2.;
-      float deep=1.-exp(-.0105*max(cityDistance-40.,0.));
-      deep=mix(deep,1.,(1.-smoothstep(-2.,30.,vCityPosition.y))*.35);
-      vapor=mix(vapor,air,cityReal);
-      mist=mix(mist,deep*.92,cityReal);
-      outgoingLight=mix(outgoingLight,vapor*(1.+.34*cityFlash),min(mist,.96));
+      // Haze takes distance towards the sky that stands behind (the same sum as place-sky.js),
+      // so a tower is a shape against it: darker when near, nearly gone when far.
+      vec3 way=cityRay/cityDistance;
+      float up=max(way.y,0.);
+      vec3 air=up<.16?mix(horizon,mid,smoothstep(0.,.16,up)):mix(mid,zenith,smoothstep(.16,.75,up));
+      float near=max(dot(way,glowDir),0.);
+      float side=max(dot(normalize(way.xz+1e-5),normalize(glowDir.xz+1e-5)),0.);
+      air+=glow*(pow(near,6.)*.3+pow(side,4.)*exp(-up*9.)*.45);
+      float deep=1.-exp(-.0092*max(cityDistance-30.,0.));
+      // It lies thickest at street level, between the blocks.
+      deep=mix(deep,1.,(1.-smoothstep(-2.,26.,vCityPosition.y))*.4);
+      outgoingLight=outgoingLight*.4+vec3(.03,.045,.07)*cityFlash;
+      outgoingLight=mix(outgoingLight,air*(.9+.3*cityFlash),min(deep*.93,.93));
       #include <opaque_fragment>
     `)
   }
-  material.customProgramCacheKey=()=> 'rain-district-blackout-2'
+  material.customProgramCacheKey=()=> 'rain-district-blackout-3'
   return material
 }
 
@@ -300,6 +302,48 @@ function stratosphere(g) {
   }
 }
 
+// What breaks a roofline in a working city: tanks on legs, cranes, fire stairs and ledges.
+function works(g,px,pz,w,d,h,axis,sign,serial,close) {
+  const at=(along,y,out)=>axis?new T.Vector3(px+along,y,pz-sign*(d*.5+out)):new T.Vector3(px-sign*(d*.5+out),y,pz+along)
+  const bar=(a,b,t,color=graphite)=>g.link(a,b,t,color)
+  const slab=(y,out,thick)=>axis?g.shell(px,y,pz,w+out*2,thick,d+out*2,0,pewter,0,serial):g.shell(px,y,pz,d+out*2,thick,w+out*2,0,pewter,0,serial)
+  for(let y=6+serial%4;y<h*.5;y+=7+serial%3*2)slab(y,.55,.35)
+  if(serial%3===0) {
+    // A water tank on four braced legs, with a cone lid.
+    const x=px+(serial%2?w*.22:-w*.22), top=h+4.2
+    for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]])bar(new T.Vector3(x+i*1.3,h-.5,pz+j*1.3),new T.Vector3(x+i*1.3,top,pz+j*1.3),.13)
+    for(const j of [-1,1]){bar(new T.Vector3(x-1.3,h,pz+j*1.3),new T.Vector3(x+1.3,top,pz+j*1.3),.07);bar(new T.Vector3(x+1.3,h,pz+j*1.3),new T.Vector3(x-1.3,top,pz+j*1.3),.07)}
+    g.shell(x,top,pz,4.2,3.4,4.2,2,graphite,0,serial,3)
+    g.shell(x,top+3.4,pz,2.6,.5,2.6,1.2,graphite,0,serial,3)
+    g.shell(x,top+3.9,pz,.8,.45,.8,.35,graphite,0,serial,2)
+  }
+  if(serial%7===2) {
+    // A tower crane, stopped where it was at 21:14.
+    const x=px-w*.3, top=h+13+serial%5*2.4, turn=serial*1.9, ux=Math.cos(turn), uz=Math.sin(turn)
+    const post=(i,y)=>new T.Vector3(x+(i&1?.7:-.7),y,pz+(i&2?.7:-.7))
+    for(let i=0;i<4;i++)bar(post(i,h-1),post(i,top),.14)
+    for(let y=h,i=0;y<top-1.6;y+=1.6,i++){bar(post(i%2?1:0,y),post(i%2?0:1,y+1.6),.07);bar(post(i%2?3:2,y),post(i%2?2:3,y+1.6),.07)}
+    const jib=(r,y)=>new T.Vector3(x+ux*r,y,pz+uz*r)
+    const reach=19+serial%4*3
+    bar(jib(-7,top),jib(reach,top),.16);bar(jib(0,top+1.5),jib(reach*.8,top+.1),.08);bar(jib(0,top+1.5),jib(-6,top),.08)
+    bar(jib(0,top),jib(0,top+2.8),.16);bar(jib(0,top+2.8),jib(reach*.72,top),.05);bar(jib(0,top+2.8),jib(-6.5,top),.05)
+    for(let r=0;r<reach-1.5;r+=1.8)bar(jib(r,top),jib(r+.9,top+.8*(1-r/reach)),.05)
+    g.shell(x-ux*6,top-1.6,pz-uz*6,2.4,1.6,2.4,0,graphite,0,serial)
+    bar(jib(reach*.66,top),jib(reach*.66,top-7-serial%3*3),.04);g.shell(x+ux*reach*.66,top-8-serial%3*3,pz+uz*reach*.66,.9,.8,.9,0,graphite,0,serial)
+    g.shell(x,top+2.8,pz,.3,.35,.3,0,coral,6)
+  }
+  if(close&&serial%2===0) {
+    // Fire stairs zigzag down the face that looks at the streets.
+    const x0=-w*.34, x1=-w*.34+3.4
+    for(let y=2,i=0;y<h*.62;y+=3.2,i++){
+      bar(at(i%2?x1:x0,y,.9),at(i%2?x0:x1,y+3.2,.9),.12,pewter)
+      bar(at(i%2?x1:x0,y+1,.9),at(i%2?x0:x1,y+4.2,.9),.045,pewter)
+      bar(at(x0-.8,y+3.2,.9),at(x1+.8,y+3.2,.9),.09,pewter)
+      bar(at(x0-.8,y+3.2,0),at(x0-.8,y+3.2,.9),.07);bar(at(x1+.8,y+3.2,0),at(x1+.8,y+3.2,.9),.07)
+    }
+  }
+}
+
 export function buildHorizon(scene,quality,random,flash) {
   const material=cityMaterial(flash)
   let serial=1
@@ -335,6 +379,7 @@ export function buildHorizon(scene,quality,random,flash) {
           const rise=landmark?[69,52,91,48,76][j-4]:h*(.83+.051*(serial%8))
           buildLoft(g,px,pz,w*1.03,d,rise,family,serial,close||landmark)
         }else tower(g,px,pz,w,d,h,style,serial,close)
+        if(row<2)works(g,px,pz,w,d,h,axis,sign,serial,close)
         serial++
       }
     }

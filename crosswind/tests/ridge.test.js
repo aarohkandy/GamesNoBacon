@@ -109,7 +109,7 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       assert.equal(snow.material.normalMap.image.width,quality==='low'?256:512)
       assert.equal(snow.material.map.colorSpace,THREE.SRGBColorSpace)
       assert.equal(snow.material.roughnessMap.colorSpace,THREE.NoColorSpace)
-      const banks=group.getObjectByName('Frostline / plaster')
+      const banks=group.getObjectByName('Frostline / snow cushions')
       assert.equal(snow.material.normalMap,banks.material.normalMap)
       assert.equal(snow.material.aoMap,banks.material.aoMap)
       const uv1=banks.geometry.getAttribute('uv1')
@@ -196,12 +196,15 @@ test('Frostline shares a winter sun direction across the sky, mountain shader an
   // A night's row is the base of the next frame, and leaving it gives the dusk back.
   const dusk = { fog: scene.fog.color.getHex(), far: scene.fog.far, key: key.intensity, exposure: renderer.toneMappingExposure }
   const was = night.row
+  // render.js sets the scene's own hook afterwards; the night must not depend on it.
+  scene.onBeforeRender = () => {}
+  const frame = () => scene.getObjectByName('Alpine afternoon').onBeforeRender()
   night.row = { fog: [0x1c2c4c, 30, 260], key: [0x8fb1d6, .6], sky: [0x0a1230, 0x3a5080], exposure: .5, probe: [.45, 0x6080c0] }
-  scene.onBeforeRender()
+  frame()
   assert.deepEqual([scene.fog.color.getHex(), scene.fog.far, key.intensity], [0x1c2c4c, 260, .6])
   assert.equal(scene.environmentIntensity, .18 * .45)
   night.row = {}
-  scene.onBeforeRender()
+  frame()
   assert.deepEqual([scene.fog.color.getHex(), scene.fog.far, key.intensity, renderer.toneMappingExposure], [dusk.fog, dusk.far, dusk.key, dusk.exposure])
   night.row = was
 })

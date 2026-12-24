@@ -1,4 +1,5 @@
 import { icon } from './ui.js';
+import { mountBellRope } from './bell-rope.js';
 
 const objects = [
   {
@@ -92,6 +93,7 @@ export function mountBell(container, { onChoice }) {
     <h2>Pull down to ring the bell</h2><p>Drag the loop or hold Space to open the gates.</p>
     <button class="text-link" data-wait aria-keyshortcuts="W"><kbd aria-hidden="true">W</kbd> Give the watchman time ${icon('chevron')}</button></div>`;
   container.append(root);
+  const dropHands = mountBellRope(root, () => Number(root.style.getPropertyValue('--pull')) || 0);
   const rope = /** @type {HTMLButtonElement} */ (root.querySelector('button.rope'));
   let start = null;
   let held = 0;
@@ -152,6 +154,7 @@ export function mountBell(container, { onChoice }) {
       cancel();
       window.removeEventListener('keyup', release);
       window.removeEventListener('blur', cancel);
+      dropHands();
       root.remove();
     },
   };

@@ -6,6 +6,7 @@ import * as L from './lib.js';
 import { createCity } from './city.js';
 import { createStage } from './city-stage.js';
 import { stageHeights } from './heights-stage.js';
+import { createBridge, toward } from './heights-bridge.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -145,7 +146,7 @@ export default async function heights(kit) {
   const batch = L.createBatch(kit);
   const r = rng(83);
   const time = { value: 0 };
-  const fog = new T.FogExp2(0x0d141c, .019);
+  const fog = new T.FogExp2(0x111c2c, .016);
 
   // Walk: lead sheet with rolled seams, and duckboards that do not quite line up.
   batch.add('lead', box(6.5, .2, EDGE * 2 + .1), { p: [0, -.16, 0] });
@@ -247,8 +248,8 @@ export default async function heights(kit) {
 
   // The drowned town close by: roofs, poles with slack wire, a lamp standard up to its neck.
   const houses = [
-    [-9.5, -7, 4.6, 6, 2.1, .5, 1], [1.5, -13, 5, 7, 2.4, -.2, 1], [11, -8.5, 4, 5, 1.8, .9, 0], [-16, -18, 6, 8, 2.8, 1.2, 0],
-    [13, -20, 6, 7, 3, -.6, 1], [-3, -25, 7, 9, 3.2, .1, 0], [-13, 3, 4.5, 6, 2, 1.45, 0], [13.5, 4, 5, 6, 2.2, -1.3, 1],
+    [-10.5, -7, 4.6, 6, 2.1, .5, 1], [11.5, -14, 5, 7, 2.4, -.2, 1], [11, -8.5, 4, 5, 1.8, .9, 0], [-16, -18, 6, 8, 2.8, 1.2, 0],
+    [13, -20, 6, 7, 3, -.6, 1], [-12, -27, 7, 9, 3.2, .1, 0], [-13, 3, 4.5, 6, 2, 1.45, 0], [13.5, 4, 5, 6, 2.2, -1.3, 1],
     [-8, 13, 5, 7, 2.3, .3, -1], [6, 15, 6, 6, 2.6, -.4, -1], [-22, -4, 6, 9, 3, .2, 0], [23, -13, 7, 8, 3.4, .5, 0],
   ];
   for (const [x, z, w, len, rise, turn, lit] of houses) roof(batch, r, { x, z, w, len, rise, turn, lit, y: -1.9 - r() * .5 });
@@ -257,7 +258,7 @@ export default async function heights(kit) {
   for (const y of [-1.8, .6]) batch.add('stone', box(2.95, .25, 2.95), { p: [-10, y, -30] });
   for (const s of [-.55, .55]) batch.add('tar', box(.55, 1.3, 2.66), { p: [-10 + s, -.55, -30] });
   batch.add('slate', cyl(.02, 1.9, 4.2, 4), { p: [-10, 3.7, -30], r: [0, PI / 4, 0] });
-  const poles = [[-6, -3.5], [-4.5, -9], [-3, -16], [-1.2, -24]];
+  const poles = [[-7, -3.5], [-7.5, -11], [-8, -19], [-7.5, -27]];
   poles.forEach(([x, z], i) => {
     rod(batch, 'timber', [x, -3.5, z], [x + .15, 1.7 - i * .1, z], .09);
     rod(batch, 'timber', [x - .35, 1.45 - i * .1, z], [x + .65, 1.45 - i * .1, z], .035);
@@ -301,7 +302,7 @@ export default async function heights(kit) {
 
   const city = createCity(kit, group, {
     waterY: WATER - .4, seed: 33, fog, time,
-    arcs: [[0, -62, 120, 0, 3], [-55, -8, 90, PI / 2, 2], [56, -10, 90, -PI / 2, 2], [0, 60, 110, PI, 2],
+    arcs: [[-40, -62, 62, 0, 3], [52, -62, 62, 0, 3], [-55, -8, 90, PI / 2, 2], [56, -10, 90, -PI / 2, 2], [0, 60, 110, PI, 2],
       [-46, -48, 40, PI / 4, 2], [46, -46, 40, -PI / 4, 2], [44, 44, 40, -3 * PI / 4, 1], [-44, 44, 40, 3 * PI / 4, 1]],
   });
 
@@ -315,7 +316,10 @@ export default async function heights(kit) {
   group.add(hemi, sun);
 
   L.blockers(kit, group, [[1.05, 2.1, .7, -2.75, 1, -1.05], [.75, 1.5, .7, 2.85, .7, 1.15], [6.6, .3, 3.6, 0, -.25, 0]]);
-  const lampSet = L.lampUniforms([...lamps, { p: [-9.5, -.8, -4], power: 6 }, { p: [1.5, -.6, -9], power: 8 }, { p: [13, -.5, -16], power: 9 }, { p: [-30, 1, -40], power: 14 }]);
+  const bridge = createBridge(kit, group, WATER);
+  await bridge.ready;
+  lamps.push(...bridge.lights);
+  const lampSet = L.lampUniforms([...lamps, { p: [-9.5, -.8, -4], power: 6 }, { p: [13, -.5, -16], power: 9 }]);
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, fog, swell: .9 });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 1700, area: 20, floor: WATER });
   const sky = L.createSky(kit);
@@ -329,7 +333,7 @@ export default async function heights(kit) {
     envIntensity: .8,
     envAt: [0, 1.5, 0],
     mirrors: [],
-    hide: [water, rain],
+    hide: [water, rain, ...bridge.hide],
     anchors: stage.merge({
       mara: { p: [-.6, 0, .1], yaw: PI / 2 },
       sil: { p: [.62, 0, .05], yaw: -PI / 2 },
@@ -346,6 +350,7 @@ export default async function heights(kit) {
     },
     water(metres = 0) {
       water.position.y = WATER + metres;
+      bridge.level(metres);
       boats.position.y = metres;
       ties.forEach((mesh, i) => {
         const { tie } = moorings[i];
@@ -359,16 +364,39 @@ export default async function heights(kit) {
   };
   set.water(0);
   skies(kit, set, { sky, water, hemi, sun, lamps, lampSet });
-  // The roof is lit by its lanterns and one moon that throws shadows: the sky's flat share is turned well down.
+  // The roof is lit by its lanterns and one low moon, or one low sun at first light, coming from ahead so that
+  // everyone on the road is edged by it. Almost no flat fill.
   const sky_ = set.tick, light = set.light;
-  set.light = name => {
+  const shared = { night: SKIES.night.lamps, first: SKIES.first.lamps };
+  set.light = (name = 'night') => {
     light(name);
-    if (name !== 'day') { hemi.intensity *= name === 'first' ? .55 : .3; sun.intensity *= name === 'first' ? .8 : .55; }
+    const u = sky.material.uniforms;
+    if (name === 'day') { hemi.intensity = .8; }
+    else if (name === 'first') {
+      hemi.intensity = .3;
+      sun.color.set(0xffb27c); sun.intensity = 2.4; sun.position.copy(toward([.75, .16])).multiplyScalar(18);
+      u.low.value.set(0xc9907a); u.high.value.set(0x34456a); u.glow.value.set(0xd07038);
+      // the lamps are nearly spent
+      const k = .25 / shared.first;
+      for (const l of lamps) l.light?.color.multiplyScalar(k);
+      lampSet.lampCol.value.forEach(v => v.multiplyScalar(k));
+      kit.materials.bulb.color.multiplyScalar(k);
+    } else {
+      hemi.intensity = .12;
+      sun.color.set(0x90b0e0); sun.intensity = 1.25; sun.position.copy(toward([.2, .42])).multiplyScalar(18);
+      set.background.set(0x111c2c); set.fog.color.set(0x111c2c);
+      u.low.value.set(0x33486a); u.high.value.set(0x070d1a); u.glow.value.set(0x1c2a44);
+      water.material.uniforms.skyLow.value.set(0x26384f); water.material.uniforms.skyHigh.value.set(0x070d1a);
+    }
+    // dawn: the rain has stopped
+    rain.geometry.instanceCount = name === 'night' ? 1700 : 0;
+    bridge.look(name);
   };
   set.tick = (t, dt = .016, camera = undefined) => {
     sky_();
     const scene = /** @type {any} */ (set.group.parent);
-    if (scene?.isScene) scene.environmentIntensity *= .7;
+    if (scene?.isScene) scene.environmentIntensity = .2;
+    bridge.tick(t);
     stage.tick(dt, camera);
   };
   set.light('night');

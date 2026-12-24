@@ -1,12 +1,12 @@
 import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
 import { buildHorizon } from './citysky-horizon.js'
+import { skyUniforms } from './place-sky.js'
 import { lamps } from './blackout-light.js'
 import { deckGlints, deckTints } from './deck-surface.js'
 import { lampColor } from './blackout-light.js'
 
-// One stationary, tileable noise field feeds the independently advected cloud
-// layers and the rain curtains. Data textures keep the entire scene offline.
+// One stationary, tileable noise field. Data textures keep the entire scene offline.
 function cloudMap(random) {
   const data=new Uint8Array(256*256*2)
   for(let i=0;i<data.length;i++)data[i]=random()*256
@@ -17,81 +17,6 @@ function cloudMap(random) {
   tex.generateMipmaps=true
   tex.needsUpdate=true
   return tex
-}
-
-function buildClouds(scene,uniforms) {
-  const shader = new T.ShaderMaterial({
-    uniforms,side:T.BackSide,depthWrite:false,
-    vertexShader:`
-      varying vec3 ray;
-      void main(){
-        ray=position;
-        vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
-        gl_Position=p.xyww;
-      }
-    `,
-    fragmentShader:`
-      varying vec3 ray;
-      uniform sampler2D field;
-      uniform float time;
-      uniform float flash;
-      vec2 valueNoise(vec2 uv) {
-        vec2 f=fract(uv);
-        vec2 p=floor(uv)+f*f*(3.-2.*f)+.5;
-        return texture2D(field,p/256.).rg;
-      }
-      vec2 shape(vec2 x){
-        const mat2 turn=mat2(1.76,1.02,-1.02,1.76);
-        vec2 r=valueNoise(x)*.5;
-        x=turn*x;
-        r+=valueNoise(x)*.27;
-        x=turn*x;
-        r+=valueNoise(x)*.145;
-        x=turn*x;
-        r+=valueNoise(x)*.072;
-        x=turn*x;
-        r+=valueNoise(x)*.036;
-        return r;
-      }
-      void main(){
-        vec3 d=normalize(ray);
-        float v=max(0.,d.y);
-        vec3 focus=normalize(vec3(-.35,.36,-.84));
-        float scatter=max(0.,dot(d,focus));
-        float rim=pow(scatter,7.);
-        float high=smoothstep(.03,1.,v);
-        vec3 shade=mix(vec3(.030,.045,.072),vec3(.006,.010,.022),high);
-        vec2 wind=vec2(.050,.008)*time;
-        vec2 plane=vec2(2.,3.3)*d.xz/(.135+v);
-        vec2 vapor=shape(plane-wind);
-        vec2 body=shape(plane*2.08-wind*2.9+vapor*2.4);
-        float thickness=clamp(vapor.x*.8+body.y*.51+body.x*.12-.18,0.,1.);
-        float coverage=smoothstep(.24,.68,thickness);
-        float edges=1.-smoothstep(.04,.30,abs(thickness-.43));
-        float storm=pow(max(dot(d,normalize(vec3(.27,.43,-.97))),0.),7.);
-        float bloom=pow(scatter,70.);
-        vec3 sky=shade+vec3(.07,.095,.14)*rim+vec3(.09,.10,.13)*bloom;
-        vec3 cloud=mix(vec3(.066,.092,.135),vec3(.009,.014,.030),thickness);
-        cloud*=.49+.73*body.x;
-        cloud+=edges*vec3(.083,.109,.155)*rim;
-        cloud+=vec3(.42,.53,.70)*storm*flash*(body.y+.2);
-        vec3 color=mix(sky,cloud,coverage*.9);
-        vec3 glow=vec3(.010,.018,.030)*pow(max(dot(d,normalize(vec3(.5,.17,.75))),0.),12.);
-        color+=glow+vec3(.030,.014,.006)*pow(max(dot(d,normalize(vec3(-1.,.08,.1))),0.),9.);
-        float lowMist=1.-smoothstep(.025,.44,v);
-        color=mix(color,vec3(.036,.050,.078)+vec3(.02,.028,.04)*rim,.8*lowMist);
-        color+=vec3(.058,.075,.12)*flash;
-        gl_FragColor=vec4(color*.62,1.); // blackout: only the overcast is left to see by
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  })
-  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),shader)
-  sky.name='Rain District / cold front'
-  sky.frustumCulled=false
-  sky.renderOrder=8
-  scene.add(sky)
 }
 
 // Rasterize only the collision roofs. Below the monorail or the station
@@ -226,51 +151,19 @@ function buildRain(scene,uniforms,quality,random) {
   }
 }
 
-// Low industrial cloud beds behind the foreground. The field is advected in
-// world space so the steam does not slide across windows when the camera turns.
-function buildMist(scene,uniforms) {
-  const material=new T.ShaderMaterial({
-    uniforms,side:T.BackSide,transparent:true,depthWrite:false,
-    vertexShader:`
-      varying vec3 wp;
-      void main(){
-        wp=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 wp;
-      uniform sampler2D field;
-      uniform float time;
-      uniform float flash;
-      void main(){
-        vec2 q=vec2(wp.x*.44+wp.z*.35,wp.y*1.27)-vec2(time*.59,time*.045);
-        float a=texture2D(field,(q*.43+.5)/256.).r;
-        float b=texture2D(field,(q*1.3+.5)/256.).g;
-        float mist=smoothstep(.28,.78,.73*a+.27*b);
-        float edge=smoothstep(0.,7.,wp.y+2.)*(1.-smoothstep(11.,36.,wp.y));
-        gl_FragColor=vec4(.07,.095,.14,.16*edge*mist*(1.+.53*flash));
-      }`,
-  })
-  const bank=new T.Mesh(new T.CylinderGeometry(58,57,40,72,1,true),material)
-  bank.name='Rain District / low stratus'
-  bank.position.y=17.8
-  bank.renderOrder=9
-  scene.add(bank)
-}
-
 export function buildCitySky(scene,quality) {
   let seed=0x42af187
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const uniforms={time:{value:0},field:{value:cloudMap(random)},flash:{value:0}}
-  buildClouds(scene,uniforms)
   buildHorizon(scene,quality,random,uniforms.flash)
   const rain=buildRain(scene,uniforms,quality,random)
-  buildMist(scene,uniforms)
   return (time,camera,reduced=false)=>{
     rain(reduced,camera)
     uniforms.time.value=time
     const phase=time%38.4
     const burst=(start,width)=>Math.max(0,1-Math.abs(phase-start)/width)**2
     uniforms.flash.value=burst(9,.25)*.72+burst(9.43,.52)+burst(30.2,.33)*.61
+    // The same lightning in the sky (place-sky.js).
+    if(uniforms.flash.value>0)skyUniforms.flash.value=Math.max(skyUniforms.flash.value,uniforms.flash.value*.5)
   }
 }

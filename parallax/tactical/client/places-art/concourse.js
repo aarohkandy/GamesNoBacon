@@ -1,0 +1,417 @@
+// Monument to the Concourse: the stopped clock with the ring round it, the square full of candles,
+// and the names. Imports nothing from the game: everything comes through kit (ART-KIT.md).
+const PALE = 0xffd6a8, FIRE = 0xffa45c, WARM = 0xffc084
+
+export const mood = {
+  word: 'remembrance', map: 'ridge',
+  fill: [0.22, 0.24, 0.56], floor: [0.0018, 0.0022, 0.0049], litFill: [0.380, 0.347, 0.455], fog: 0x10122e, litFog: 0x1c1522, density: .016,
+  rim: 0xaab4ee, tint: 0xd4dcf2,
+  sky: { zenith: 0x070818, horizon: 0x222860, glow: 0x39418a, glowDir: [.96, .25, .12], stars: 1, cloud: .1, scroll: .12 },
+  // A halo round the dial as the first stop sees it.
+  ring: { at: [359, 135, 46], radius: 94, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0 },
+  moon: { colour: 0x9aa4ff, intensity: .55, dir: [.84, .52, .14] },
+  hands: { rim: 0x8c94ff, rimDir: [.4, .5, -.75], fill: 0xffa45c, fillLevel: .35 },
+  lamps: [
+    // The candle field, low and warm.
+    [17.9, .55, -24, .9, 6, FIRE], [12.3, .5, -29.6, .8, 5.5, FIRE], [17.6, .5, -30, .8, 5.5, FIRE], [12, .5, -23.6, .6, 4.5, FIRE],
+    // The candles on the crates, and the hood lamp over the dial.
+    [12.35, 1.85, -26.25, .5, 4.5, FIRE],
+    [18.3, 8.7, -25.3, .7, 4, PALE],
+    [17.9, 3.3, -28.6, 1.3, 9, WARM, { wake: true, post: true }],
+    [18.6, 3.4, -22.6, 1.1, 8, WARM, { wake: true, post: true }],
+  ],
+  steam: [],
+}
+
+const NAMES = ['Ada Venn', 'J. Okoro', 'Little Sam', 'Mrs Ilse Dahl', 'Teo & Mira', 'R. Haddad', 'Grandad Pol', 'Nia Castell', 'Bo Lindqvist', 'Yusuf A.', 'Hanne', 'The Marlow boys', 'K. Ferreira', 'Old Wen', 'Lucia M.', 'Danny Roe', 'Asha', 'P. Novak', 'Eli, 6', 'Sister Joan', 'Mo Tan', 'Freya K.', 'Ruben', 'Iris & Jo']
+
+// Forty slips of paper in one picture: names in different hands, some with a photograph.
+function slipAtlas(T, rand) {
+  if (typeof document === 'undefined' || !document.createElementNS) return new T.Texture()
+  const c = document.createElement('canvas'), W = 128, H = 180
+  c.width = W*8; c.height = H*5
+  const g = c.getContext('2d')
+  for (let n = 0; n < 40; n++) {
+    g.save()
+    g.translate((n % 8)*W, Math.floor(n/8)*H)
+    // Torn and damp at the edges.
+    g.beginPath()
+    for (let i = 0; i < 40; i++) {
+      const t = i/10, edge = Math.floor(t), f = t - edge, j = rand()*5
+      const [x, y] = [[6 + f*(W - 12), 4 + j], [W - 4 - j, 6 + f*(H - 12)], [W - 6 - f*(W - 12), H - 4 - j], [4 + j, H - 6 - f*(H - 12)]][edge]
+      i ? g.lineTo(x, y) : g.moveTo(x, y)
+    }
+    g.clip()
+    g.fillStyle = ['#e6ddc6', '#d9d2c2', '#efe8d6', '#d8c9a2', '#cfd4d2'][n % 5]
+    g.fillRect(0, 0, W, H)
+    for (let i = 0; i < 9; i++) {
+      const x = rand()*W, y = rand()*H, r = 8 + rand()*34, s = g.createRadialGradient(x, y, 0, x, y, r)
+      s.addColorStop(0, `rgba(120,96,60,${.06 + rand()*.14})`); s.addColorStop(1, 'rgba(120,96,60,0)')
+      g.fillStyle = s; g.fillRect(x - r, y - r, r*2, r*2)
+    }
+    const photo = n % 3 === 0
+    if (photo) {
+      const x = 18 + rand()*10, y = 16
+      g.fillStyle = '#f4f0e6'; g.fillRect(x - 5, y - 5, 92, 102)
+      const back = g.createLinearGradient(x, y, x, y + 88)
+      back.addColorStop(0, ['#7a6a52', '#4d5a66', '#8a7258'][n % 9 % 3]); back.addColorStop(1, '#2c2620')
+      g.fillStyle = back; g.fillRect(x, y, 82, 88)
+      const cx = x + 36 + rand()*12
+      g.fillStyle = ['#1a1412', '#2e2226', '#242c38'][n % 7 % 3]
+      g.beginPath(); g.ellipse(cx, y + 92, 32 + rand()*8, 34, 0, Math.PI, Math.PI*2); g.fill()
+      g.fillStyle = ['#b98a6a', '#8a5a40', '#d0a888', '#6a4430'][n % 4]
+      g.beginPath(); g.ellipse(cx, y + 42, 15, 19, 0, 0, Math.PI*2); g.fill()
+      g.fillStyle = ['#161010', '#3a2416', '#77706a', '#8a5a2a'][n % 11 % 4]
+      g.beginPath(); g.ellipse(cx, y + 30, 18, 13 + rand()*5, (rand() - .5)*.4, Math.PI*.9, Math.PI*2.1); g.fill()
+    }
+    g.fillStyle = ['#1c2036', '#2a1c18', '#141414', '#5a1a14'][Math.floor(rand()*4)]
+    g.textAlign = 'center'
+    let y = photo ? 128 : 30 + rand()*14
+    if (!photo && n % 4 === 1) { g.font = 'bold 21px sans-serif'; g.fillText(n % 8 === 1 ? 'MISSING' : 'HAVE YOU SEEN', W/2, y, W - 16); y += 30 }
+    g.font = `italic ${n % 2 ? 22 : 25}px serif`
+    g.save(); g.translate(W/2, y); g.rotate((rand() - .5)*.1); g.fillText(NAMES[n % NAMES.length], 0, 0, W - 14); g.restore()
+    // The rest is written too small to read: strokes.
+    g.strokeStyle = g.fillStyle; g.lineWidth = 1.4; g.globalAlpha = .75
+    for (let line = y + 18; line < H - 14; line += 11 + rand()*4) {
+      let x = 14 + rand()*8
+      const end = W - 14 - rand()*40
+      g.beginPath(); g.moveTo(x, line)
+      while (x < end) { x += 2 + rand()*4; g.lineTo(x, line + (rand() - .5)*6); if (rand() < .1) { x += 6; g.moveTo(x, line) } }
+      g.stroke()
+    }
+    g.restore()
+  }
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
+  return map
+}
+
+// The dial: old enamel, roman hours, a crack and the weather of sixty years.
+function dialMap(T, rand) {
+  if (typeof document === 'undefined' || !document.createElementNS) return new T.Texture()
+  const c = document.createElement('canvas'), n = 1024, m = n/2
+  c.width = c.height = n
+  const g = c.getContext('2d')
+  g.beginPath(); g.arc(m, m, m - 4, 0, Math.PI*2); g.clip()
+  const face = g.createRadialGradient(m, m*.8, 40, m, m, m)
+  face.addColorStop(0, '#f3e9cc'); face.addColorStop(.7, '#e2d3ac'); face.addColorStop(1, '#a8956e')
+  g.fillStyle = face; g.fillRect(0, 0, n, n)
+  for (let i = 0; i < 260; i++) {
+    const x = rand()*n, y = rand()*n, r = 6 + rand()*rand()*90, s = g.createRadialGradient(x, y, 0, x, y, r)
+    s.addColorStop(0, `rgba(96,76,44,${rand()*.16*(.4 + y/n)})`); s.addColorStop(1, 'rgba(96,76,44,0)')
+    g.fillStyle = s; g.fillRect(x - r, y - r, r*2, r*2)
+  }
+  // Rain has run down from the fixings.
+  for (let i = 0; i < 70; i++) {
+    const x = rand()*n, y = rand()*n*.7, len = 60 + rand()*320, s = g.createLinearGradient(x, y, x, y + len)
+    s.addColorStop(0, `rgba(70,56,36,${.08 + rand()*.14})`); s.addColorStop(1, 'rgba(70,56,36,0)')
+    g.fillStyle = s; g.fillRect(x, y, 2 + rand()*7, len)
+  }
+  g.strokeStyle = g.fillStyle = '#17130f'
+  for (const [r, w] of [[492, 16], [470, 3], [430, 3], [300, 2]]) { g.lineWidth = w; g.beginPath(); g.arc(m, m, r, 0, Math.PI*2); g.stroke() }
+  for (let i = 0; i < 60; i++) {
+    g.save(); g.translate(m, m); g.rotate(i*Math.PI/30)
+    g.fillRect(i % 5 ? -3 : -9, -470, i % 5 ? 6 : 18, 40)
+    g.restore()
+  }
+  g.font = '80px "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  ;['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((t, i) => {
+    g.save(); g.translate(m, m); g.rotate(i*Math.PI/6); g.scale(.82, 1.12); g.fillText(t, 0, -326); g.restore()
+  })
+  g.font = '30px serif'; g.fillText('APHELION', m, m - 140); g.font = 'italic 24px serif'; g.fillText('civic time', m, m + 150)
+  g.strokeStyle = 'rgba(40,30,20,.65)'
+  let x = 700, y = 30
+  g.lineWidth = 3; g.beginPath(); g.moveTo(x, y)
+  for (let i = 0; i < 26; i++) { x -= rand()*22 - 4; y += 8 + rand()*16; g.lineTo(x, y) }
+  g.stroke()
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
+  return map
+}
+
+export function build({ T, add, box, rod, glow, rand, group, uniforms, card, load }) {
+  const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
+  const pick = list => list[Math.floor(rand()*list.length)]
+  const face = 19.3, mid = -25.3, hub = 6.6
+
+  // ---- The clock tower: brick between stone corners, cornices, a slate cap. ----
+  box('brick', face + 1.25, 6.55, mid, 2.4, 4.5, 3.9, 0x9a8880)
+  for (const side of [-1, 1]) for (let y = 4.45, i = 0; y < 8.6; y += .34, i++) {
+    const long = i % 2 ? .62 : .42
+    box('concrete', face + .02, y + .17, mid + side*(1.98 - long/2 + .06), .24, .31, long, 0xa8a294, .025)
+  }
+  for (const [y, h, out, tint] of [[4.42, .34, .3, 0x9c968a], [8.72, .16, .22, 0xa8a294], [8.9, .2, .42, 0xb0aa9c], [9.08, .1, .3, 0x8c877c]]) box('concrete', face + 1.25 - out/2, y, mid, 2.4 + out, h, 3.9 + out*2, tint, .035)
+  for (let z = -1.9; z <= 1.9; z += .29) box('concrete', face - .03, 8.56, mid + z, .2, .15, .13, 0x9a958a)
+  add('trim', new T.ConeGeometry(2.55, .9, 4, 1).rotateY(Math.PI/4).scale(.72, 1, 1.02).translate(face + 1.25, 9.55, mid), 0x3c4658)
+  rod('trim', [face + 1.25, 9.9, mid], [face + 1.25, 10.75, mid], .03, 0x8a8a86)
+  add('trim', ball(.11, face + 1.25, 10.3, mid, 1), 0xa89058)
+  // The dial in its stone ring.
+  for (const [r, tube, out, tint] of [[1.9, .11, -.03, 0xa8a294], [1.775, .045, -.11, 0x9a7c40]]) add(tint === 0xa8a294 ? 'concrete' : 'trim', new T.TorusGeometry(r, tube, 10, 64).rotateY(Math.PI/2).translate(face + out, hub, mid), tint)
+  const dial = card({ at: [face - .09, hub, mid], size: [3.52, 3.52], colour: [.62, .58, .5], map: dialMap(T, rand), yaw: -Math.PI/2 })
+  // Stopped at fourteen minutes past nine.
+  const hand = (turns, long, wide, out) => {
+    const blade = new T.Shape([[-wide, -.28], [wide, -.28], [wide*.55, long*.72], [wide*1.5, long*.8], [0, long], [-wide*1.5, long*.8], [-wide*.55, long*.72]].map(([a, b]) => new T.Vector2(a, b)))
+    add('leaf', new T.ShapeGeometry(blade).rotateY(-Math.PI/2).rotateX(turns*Math.PI*2).translate(face - out, hub, mid), 0x0c0a0a)
+  }
+  hand((9 + 14/60)/12, 1.02, .07, .15)
+  hand(14/60, 1.48, .045, .17)
+  add('trim', new T.SphereGeometry(.11, 12, 8).scale(.6, 1, 1).translate(face - .18, hub, mid), 0x9a7c40)
+  // The little hood lamp over it, on its own battery.
+  rod('trim', [face, 8.6, mid], [face - .75, 8.5, mid], .025, 0x8a8a86, 4)
+  add('trim', new T.ConeGeometry(.26, .17, 10).translate(face - .8, 8.46, mid), 0x4a463e)
+  glow(ball(.07, face - .8, 8.36, mid, 1), 'concourse', [2.6, 2, 1.2], [3.6, 2.7, 1.6])
+
+  // ---- The names: paper on every wall of the square, unread until light passes. ----
+  const slips = []
+  const slip = (x, y, z, yaw, { tilt = (rand() - .5)*.34, pitch = 0, scale = .8 + rand()*.55 } = {}) => slips.push({ x, y, z, yaw, tilt, pitch, scale })
+  // wall(start, along, yaw, length, how many, lowest, highest): clusters, never rows.
+  const wall = (x, z, yaw, length, n, low = .7, high = 3.1) => {
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw)
+    let u = 0, y = 1.6
+    for (let i = 0; i < n; i++) {
+      if (i % 9 === 0) { u = rand()*length; y = low + .35 + rand()*(high - low - .7) }
+      const a = Math.max(0, Math.min(length, u + (rand() - .5)*1.1)), out = .12 + rand()*.014
+      slip(x + ax*a + nx*out, Math.max(low, Math.min(high + rand()*.5, y + (rand() - .5)*.75)), z + az*a + nz*out, yaw)
+    }
+  }
+  wall(19.3, -28.2, -Math.PI/2, 5.8, 190, .8, 3.7)
+  wall(13.2, -32, 0, 11.5, 130)
+  wall(23.4, -18.25, Math.PI, 8.4, 110)
+  wall(19.5, -22.25, 0, 7, 60)
+  wall(14.8, -12.8, Math.PI/2, 5, 40)
+  wall(10.45, -8, Math.PI/2, 9, 70)
+  wall(14, -8, -Math.PI/2, 7, 40)
+  // Strung on cords between nails, where there was no wall left.
+  for (const [a, b] of [[[13.4, 3.55, -31.75], [19.2, 3.2, -28.45]], [[19.15, 3.75, -28.2], [19.15, 3.75, -22.4]]]) {
+    let last = a
+    for (let i = 1; i <= 16; i++) {
+      const t = i/16, p = a.map((v, k) => v + (b[k] - v)*t)
+      p[1] -= .28*Math.sin(t*Math.PI)
+      rod('leaf', last, p, .006, 0x9a8a70, 3)
+      if (i < 16) slip(p[0] - .02, p[1] - .14, p[2] + .02, Math.atan2(-(b[2] - a[2]), b[0] - a[0]) + (a[0] > 19 ? Math.PI : 0))
+      last = p
+    }
+  }
+
+  // A board for the official list under the dial.
+  box('planks', face - .03, 2.35, mid, .09, 1.75, 4.6, 0x6a5444, .012)
+  for (const y of [1.45, 3.28]) box('planks', face - .08, y, mid, .1, .09, 4.75, 0x4a3a30, .012)
+  for (let i = 0; i < 46; i++) slip(face - .085 - rand()*.012, 1.66 + rand()*1.42, mid + (rand() - .5)*4.3, -Math.PI/2)
+
+  // ---- The candles, the shoes and the flowers on the wet stones. ----
+  const flames = []
+  // The walk from the spawn and where the night crew stand stay bare.
+  const open = (x, z) => !(x > 12.9 && x < 16.9 && z > -27.4 && z < -25.05) && !(x > 16.1 && z > -26.95 && z < -25.5)
+    && !(x < 13 && z > -27.7 && z < -24.6) && ![[14.7, -22], [16.8, -23.1], [12, -27], [18, -21], [6, -27]].some(([a, b]) => Math.hypot(x - a, z - b) < 1.05)
+    && x < 19.05 && z > -31.8 && x > 8.6
+  const WAX = [0xd8ceb6, 0xe8e0cc, 0xc8b894, 0xb8463a, 0xa8907a, 0xdcd4c4]
+  const flame = (x, y, z, size = 1) => flames.push({ x, y, z, size, seed: rand(), flat: 0, order: Math.hypot(x - face, z - mid) })
+  function candle(x, z, y = 0, scale = 1) {
+    const kind = rand()
+    if (kind < .16) {
+      // A glass jar with the flame down inside it.
+      const r = (.042 + rand()*.018)*scale, h = (.09 + rand()*.05)*scale, red = rand() < .6
+      add('glass', new T.CylinderGeometry(r*1.08, r, h, 10, 1, true).translate(x, y + h/2, z), red ? 0x8a2a1a : 0xa8701a)
+      add('trim', new T.TorusGeometry(r*1.08, .006, 4, 10).rotateX(Math.PI/2).translate(x, y + h, z), 0x8a8070)
+      add('leaf', new T.CylinderGeometry(r*.8, r*.8, h*.35, 8).translate(x, y + h*.18, z), 0xd8ceb6)
+      flame(x, y + h*.75, z, .75*scale)
+      return
+    }
+    const r = (kind > .93 ? .05 : .016 + rand()*.022)*scale, h = (.05 + rand()*rand()*.26)*scale
+    add('leaf', new T.CylinderGeometry(r*.92, r*1.05, h, 8).translate(x, y + h/2, z), pick(WAX))
+    // Run wax round its foot.
+    add('leaf', new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), pick(WAX))
+    rod('leaf', [x, y + h, z], [x, y + h + .018, z], .003, 0x14100c, 3)
+    flame(x, y + h + .045*scale, z, scale*(.8 + rand()*.45))
+  }
+  const drift = (x, z, n, sx, sz) => {
+    for (let i = 0, tries = 0; i < n && tries < n*5; tries++) {
+      const r = Math.sqrt(-2*Math.log(1 - rand()*.98))*.5, a = rand()*Math.PI*2, px = x + Math.cos(a)*r*sx, pz = z + Math.sin(a)*r*sz
+      if (!open(px, pz)) continue
+      candle(px, pz)
+      i++
+    }
+  }
+  drift(18.5, -24, 70, .7, 1.4)
+  drift(18.4, -28.4, 70, .8, 1.6)
+  drift(17.6, -30.9, 55, 1.8, .8)
+  drift(14.2, -30.6, 55, 1.6, 1)
+  drift(11.4, -29, 55, 1.4, .9)
+  drift(12.6, -23.8, 40, 1.3, .7)
+  drift(15.4, -24.4, 30, 1.2, .5)
+  drift(10, -30.4, 30, 1, 1)
+  drift(15.2, -28.3, 30, 1.6, .6)
+  for (let i = 0; i < 26; i++) candle(face - .2 - rand()*.35, mid + (rand() - .5)*4.6, .9, .9)
+  // Round the foot of the other walls, for the streets that lead off.
+  for (let i = 0; i < 90; i++) {
+    const [x, z, dx, dz] = pick([[14.95, -17.4, 0, 4.6], [10.65, -8, 0, 8.5], [15.5, -18.5, 6, 0], [20, -22, 6.5, 0]])
+    const t = rand()
+    candle(x + dx*t + rand()*.35*(dz ? 1 : .2), z + dz*t + rand()*.35*(dx ? 1 : .2))
+  }
+
+  // Shoes set down in pairs, mostly small ones among them.
+  const shoe = (x, z, yaw, s, tint) => {
+    for (const side of [-1, 1]) {
+      const at = g => g.scale(s, s, s).translate(side*.075*s, 0, side*(rand() - .5)*.03).rotateY(yaw).translate(x, 0, z)
+      add('leaf', at(new T.SphereGeometry(.055, 10, 6).scale(.92, .66, 2.1).translate(0, .036, .02)), tint)
+      add('leaf', at(new T.CylinderGeometry(.047, .056, .07, 10).translate(0, .062, -.055)), tint)
+      add('leaf', at(new T.BoxGeometry(.1, .014, .235).translate(0, .007, .012)), 0x141210)
+      add('leaf', at(new T.CircleGeometry(.036, 9).rotateX(-Math.PI/2).translate(0, .098, -.055)), 0x0a0807)
+    }
+  }
+  // Stems in brown paper, the heads all one way, some already going over.
+  const bunch = (x, z, yaw) => {
+    const bloom = pick([0xb83a48, 0xd8d0c0, 0xc8a030, 0x8a4a9a, 0xd87858])
+    const at = g => g.rotateY(yaw).translate(x, 0, z)
+    add('tarp', at(new T.CylinderGeometry(.085, .018, .28, 9, 1, true).rotateX(Math.PI/2).translate(0, .065, 0)), pick([0x9a7a56, 0xc8bca4, 0x6a5a48]))
+    for (let i = 0; i < 9; i++) {
+      const px = (rand() - .5)*.17, py = .045 + rand()*.11, pz = .15 + rand()*.13
+      add('leaf', at(new T.CylinderGeometry(.004, .004, .3, 3).rotateX(Math.PI/2).translate(px*.6, py*.8, .03)), 0x3a5a30)
+      add('leaf', at(new T.IcosahedronGeometry(.024 + rand()*.016, 1).scale(1, .75, 1).translate(px, py, pz)), bloom)
+      if (i % 2) add('leaf', at(new T.SphereGeometry(.035, 6, 4).scale(.5, .12, 1).rotateY(rand()*2 - 1).translate(px*1.2, py*.6, pz*.6)), 0x3f6034)
+    }
+  }
+  for (const [x, z, n] of [[17.9, -23.6, 3], [18.2, -28.1, 4], [12.4, -28.6, 3], [15.6, -30.3, 4], [13, -23.6, 3], [18.4, -30.6, 3], [15, -19, 2], [11, -9, 3]]) {
+    for (let i = 0; i < n; i++) {
+      const px = x + (rand() - .5)*1.4, pz = z + (rand() - .5)*1
+      if (!open(px, pz)) continue
+      if (rand() < .5) shoe(px, pz, rand()*6, .75 + rand()*.35, pick([0x2a2624, 0x6a3a28, 0x8a1a20, 0x3a4a6a, 0xc8c0b0, 0x4a3a2a]))
+      else bunch(px, pz, rand()*6)
+    }
+  }
+  // Photographs stood against the candles, and some blown flat.
+  for (let i = 0; i < 70; i++) {
+    const x = 9.5 + rand()*9.3, z = -31.5 + rand()*8.6
+    if (!open(x, z)) continue
+    const stands = rand() < .6, yaw = -Math.PI/2 + (rand() - .5)*1.1
+    slip(x, stands ? .13 : .012 + rand()*.004, z, yaw, stands ? { pitch: -.28, tilt: (rand() - .5)*.2 } : { pitch: -Math.PI/2, tilt: rand()*6 })
+  }
+
+  // Where people left things in front of the first list: a cloth on the crates, frames and candles.
+  {
+    const front = 12.97, top = 1.44
+    const cloth = new T.PlaneGeometry(1.86, 1.16, 30, 10), p = cloth.attributes.position
+    for (let i = 0; i < p.count; i++) p.setZ(i, .03*Math.sin(p.getX(i)*13) * (.6 - p.getY(i)) + .012*Math.sin(p.getX(i)*31 + p.getY(i)*7))
+    cloth.computeVertexNormals()
+    add('tarp', cloth.rotateY(-Math.PI/2).translate(front - .03, top - .58, -26.25), 0xb8ac98)
+    add('tarp', new T.PlaneGeometry(.9, 1.9).rotateX(-Math.PI/2).translate(front + .45, top + .012, -26.25), 0xb0a490)
+    for (let i = 0; i < 13; i++) slip(front - .08 - i*.0012, (i < 7 ? 1.14 : .72) + (rand() - .5)*.2, -27.02 + (i % 7)*.26 + (rand() - .5)*.12, -Math.PI/2, { scale: .7 + rand()*.35 })
+    for (let i = 0; i < 26; i++) candle(front + .06 + rand()*.6, -27.05 + rand()*1.6, top, .9)
+  }
+
+  // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----
+  const shared = { time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt, awake: { value: 0 } }
+  {
+    const g = new T.PlaneGeometry(.2, .28, 1, 3), cells = new Float32Array(slips.length*3)
+    const mesh = new T.InstancedMesh(g, new T.ShaderMaterial({
+      uniforms: { ...shared, map: { value: slipAtlas(T, rand) } }, side: T.DoubleSide,
+      vertexShader: `attribute vec3 cell; uniform float time; varying vec2 vUv; varying vec3 world, normalW; varying float seed;
+        void main(){
+          seed = cell.z;
+          vUv = (cell.xy + uv)*vec2(.125, .2);
+          vec3 p = position;
+          float loose = .5 - p.y/.28;
+          p.z += loose*loose*(.018 + .012*sin(time*(.7 + seed) + seed*40.)) + abs(p.x)*.05*seed;
+          vec4 w = modelMatrix*instanceMatrix*vec4(p, 1.);
+          world = w.xyz;
+          normalW = normalize(mat3(modelMatrix*instanceMatrix)*vec3(0., 0., 1.));
+          gl_Position = projectionMatrix*viewMatrix*w;
+        }`,
+      fragmentShader: `uniform sampler2D map; uniform float time, awake; uniform vec4 burst; uniform vec3 burstAt;
+        varying vec2 vUv; varying vec3 world, normalW; varying float seed;
+        void main(){
+          vec4 paper = texture2D(map, vUv);
+          if (paper.a < .5) discard;
+          // moon on it, then the candles from below, dying out up the wall
+          vec3 light = vec3(.028, .032, .085);
+          float flick = .9 + .1*sin(time*7. + world.x*4. + world.z*5.)*sin(time*3.3 + world.z*2.);
+          light += vec3(1., .5, .18)*exp(-max(world.y - .2, 0.)*1.5)*(.2 + .25*awake)*flick*(.6 + .8*seed);
+          light += vec3(.5, .36, .2)*awake*.22;
+          float hit = 1. - smoothstep(burst.w*.6, max(burst.w, .01), distance(burstAt, world));
+          light += burst.rgb*hit*.75/(1. + .012*dot(burstAt - world, burstAt - world));
+          gl_FragColor = vec4(paper.rgb*light*(.75 + .35*seed), 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }), slips.length)
+    const o = new T.Object3D()
+    slips.forEach((s, i) => {
+      o.position.set(s.x, s.y, s.z)
+      o.rotation.set(s.pitch, s.yaw, s.tilt, 'YXZ')
+      o.scale.setScalar(s.scale)
+      o.updateMatrix()
+      mesh.setMatrixAt(i, o.matrix)
+      cells.set([Math.floor(rand()*8), Math.floor(rand()*5), rand()], i*3)
+    })
+    g.setAttribute('cell', new T.InstancedBufferAttribute(cells, 3))
+    mesh.name = 'names'
+    mesh.frustumCulled = false
+    group.add(mesh)
+  }
+
+  // ---- The flames: one draw. Each is a tongue of fire with its halo, and its pool on the wet stone. ----
+  {
+    const pools = flames.filter((f, i) => i % 3 === 0).map(f => ({ ...f, flat: 1, y: f.y > .7 ? f.y - .2 : .016 }))
+    const all = [...flames, ...pools]
+    const g = new T.PlaneGeometry(1, 1), at = new Float32Array(all.length*4), more = new Float32Array(all.length*3)
+    all.forEach((f, i) => { at.set([f.x, f.y, f.z, f.size], i*4); more.set([f.seed, f.order, f.flat], i*3) })
+    const mesh = new T.InstancedMesh(g, new T.ShaderMaterial({
+      uniforms: { ...shared, wave: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: `attribute vec4 at; attribute vec3 more; uniform float time, wave; varying vec2 q; varying float power, pool, hue;
+        void main(){
+          pool = more.z; hue = fract(more.x*7.);
+          // Two in five burn all night; the rest are lit outward from the clock.
+          float on = more.x < .42 ? 1. : smoothstep(more.y, more.y + .6, wave);
+          power = on*(.86 + .09*sin(time*(9. + more.x*6.) + more.x*50.) + .05*sin(time*23. + more.x*90.));
+          q = position.xy*2.;
+          vec4 p;
+          if (more.z > .5) p = viewMatrix*vec4(at.xyz + vec3(position.x, 0., position.y)*.62*at.w, 1.);
+          else {
+            p = viewMatrix*vec4(at.xyz, 1.);
+            p.x += position.x*.2*at.w + q.y*q.y*.004*sin(time*5. + more.x*30.)*step(0., q.y);
+            p.y += position.y*.26*at.w;
+            p.z += .03;
+          }
+          gl_Position = power > 0. ? projectionMatrix*p : vec4(2., 2., 2., 1.);
+        }`,
+      fragmentShader: `varying vec2 q; varying float power, pool, hue;
+        void main(){
+          float d = length(q);
+          vec3 c;
+          if (pool > .5) c = vec3(1., .42, .1)*pow(max(1. - d, 0.), 2.2)*.16;
+          else {
+            vec2 f = vec2(q.x*5.4*(1. + max(q.y, 0.)*1.7), (q.y + .03)*(q.y > 0. ? 2.6 : 4.2));
+            float body = smoothstep(1., .35, length(f));
+            float core = smoothstep(.75, .1, length(f*vec2(1.6, 1.3) + vec2(0., .25)));
+            vec3 fire = mix(vec3(3.4, 1.15, .2), vec3(3.6, 1.7, .4), hue);
+            c = fire*body + vec3(3., 2.6, 1.7)*core + vec3(.5, .2, .045)*pow(max(1. - d, 0.), 2.6);
+            c *= 1. - .6*body*smoothstep(-.02, -.16, q.y);
+          }
+          gl_FragColor = vec4(c*power, 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }), all.length)
+    g.setAttribute('at', new T.InstancedBufferAttribute(at, 4))
+    g.setAttribute('more', new T.InstancedBufferAttribute(more, 3))
+    mesh.name = 'candle flames'
+    mesh.frustumCulled = false
+    group.add(mesh)
+    shared.wave = mesh.material.uniforms.wave
+  }
+
+  // A bench where someone has been sitting up, and a child's chair brought out and left.
+  for (const [path, x, z, yaw, s] of [['/props/painted_wooden_bench.glb', 12.4, -31.45, 0, 1], ['/props/painted_wooden_chair_01.glb', 17.2, -28.9, -1.9, .62]])
+    load(path).then(o => { o.position.set(x, 0, z); o.rotation.y = yaw; o.scale.multiplyScalar(s); group.add(o) })
+
+  return {
+    frame(dt, time, state) {
+      shared.awake.value += ((state.woken ? 1 : 0) - shared.awake.value)*Math.min(1, dt*.7)
+      shared.wave.value = state.woken ? shared.wave.value + dt*5 : 0
+      const k = shared.awake.value
+      dial.material.color.setRGB(.62 + .75*k, .58 + .55*k, .5 + .25*k)
+    },
+  }
+}

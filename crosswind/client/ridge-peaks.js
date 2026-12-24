@@ -278,8 +278,10 @@ export function massifMaterial(uniforms) {
         float gully = baked.a * 2. - 1.;
         float lie = n.y + gully * .42 + (middle - .5) * .62 + (fine - .5) * .34 + smoothstep(10., 110., world.y) * .1;
         // Snow lies on in the couloirs that run down the faces, and the wind strips the ribs.
-        float couloir = texture2D(weather, vec2(atan(world.x, world.z) * 16.2338, world.y * .0055)).r;
-        lie += (couloir - .5) * .75 + (grain(world, n, .61) - .5) * .28;
+        // The rock bends them, and they come and go: none runs straight from top to foot.
+        float couloir = texture2D(weather, vec2(atan(world.x, world.z) * 16.2338 + middle * .75 + broad * .9,
+          world.y * .0055 + middle * .12)).r;
+        lie += (couloir - .5) * .72 * smoothstep(.34, .62, broad) + (broad - .5) * .3 + (grain(world, n, .61) - .5) * .42;
         float snow = smoothstep(.6, .76, lie);
         float woods = (1. - smoothstep(-2., 30., world.y + (broad - .5) * 46.)) * smoothstep(.55, .72, n.y) *
           smoothstep(.4, .56, broad + (fine - .5) * .5);

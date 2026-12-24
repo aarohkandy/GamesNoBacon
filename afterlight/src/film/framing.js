@@ -315,8 +315,8 @@ function group(ctx, people, extra = [], {high:least = 1.15, lens = 17} = {}) {
     candidates.push(cam);
   }
   // a post or a door frame between the two of them is found and walked round
-  const between = [0, -.55, -1.1].map(dy => middle.clone().setY(middle.y + dy));
-  const clean = cam => -between.filter(p => ctx.solid.ray(cam.pos, p, .1) < cam.pos.distanceTo(p) - .35).length * 1.6;
+  const between = [.25, .5, .75].flatMap(k => [0, -.6].map(dy => far.p.clone().lerp(far.q, k).add(new T.Vector3(0, dy, 0))));
+  const clean = cam => -between.filter(p => ctx.solid.ray(cam.pos, p, .1) < cam.pos.distanceTo(p) - .35).length * 1.2;
   const cam = best(ctx, candidates, {points, own:people}, {all:true, bonus:clean});
   return {...cam, subject:middle, points, keep:people,
     track:() => people.reduce((sum, a) => sum.add(a.head(new T.Vector3())), new T.Vector3()).divideScalar(people.length || 1)};

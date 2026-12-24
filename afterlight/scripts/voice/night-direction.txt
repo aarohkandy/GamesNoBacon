@@ -1,0 +1,148 @@
+# key|level|direction   (the night's lines, src/night/lines.js; level as in direction.txt)
+s1|q|To herself at a dark door, noticing his light is out. Soft, careful.
+s2|b|An old man in the dark who thinks, for one second, that his dead wife is back. Hopeful, frail.
+s3|n|Gentle but firm, calling through a door ajar: there is no time.
+s4|b|Bewildered grief, slow. He had her and she is gone.
+s5|q|Very quiet and kind, telling him something he cannot undo.
+s6|b|Ashamed, pleading, crying a little. The last two words very small.
+s7|q|Remembering what she saw, simple and exact.
+s8|q|A small warm smile of recognition.
+s9|q|Soft, seeing it again.
+s10|q|Fond and sad, remembering his wife.
+s11|q|Unsure, offering it.
+s12|n|A gentle correction, certain.
+s13|q|Slowly, kindly, giving him the thing he missed.
+s14|b|A long quiet, then a wet little laugh as he understands.
+s15|q|Calm and decided, an old man sending her on.
+s16|q|Low and urgent, she is worried for him.
+s17|q|Kind, waving her away.
+s18|q|Flat and resigned, letting her go without what he wanted.
+c1|n|On the line to a frightened young man: measured, reasonable, pressing.
+c2|q|Almost gentle, and cruel underneath.
+c3|b|Shaken, asking his sister if their mother just did it.
+c4|q|Quiet, certain, holding back tears.
+c4s|n|Honest and tired, not pretending.
+c5|u|Suspicious and scared, testing her, quick.
+c6|q|Warm, private, a memory only the two of them have.
+c7|b|Relief breaking through, he knows it is her.
+c8|n|Steady and close, guiding him away from the order.
+c9|u|Frightened and quick, hanging on to her voice.
+c10|q|Calm, a clock ticking.
+c11|u|Urgent, pleading for his attention.
+c12|u|Urgent and sure, shouting over an engine a little.
+c13|q|Tender, remembering him small.
+c14|q|Low, stubborn, grown up, a little frightening.
+cT|q|Very quiet, too calm, admitting it.
+q1|q|Sly, quiet, planting doubt.
+q2|q|Soft instruction, like to a child.
+q3|n|Grudging, half a smile in it.
+q4|q|Proud of himself and tired.
+q5|b|Strained, his hand hurting, trying not to cry.
+q6|u|Quick and anxious.
+q7|u|Frightened, reporting the water fast.
+q8|b|Small and scared, asking her to stay.
+q9|q|Steady, counting with him to keep him calm.
+q10|q|Barely above a breath, holding on.
+k1|n|Wry, bossy, affectionate, steering her boat.
+k2|q|Noticing, careful.
+k3|n|Deadpan.
+k4|n|Dry, calling the bluff.
+k5|q|Quietly moved, she thought it was lost.
+k6|q|Self-mocking, a real wish underneath.
+k7|q|Fond memory, teasing gently.
+k8|q|Honest, a little reproach.
+n1|n|A hearty fishwife handing over a heavy tray.
+n2|n|A tired watchman counting who is still on the stairs.
+n3|n|Matter of fact, then warning off pity.
+n4|n|Puzzled, half amused.
+n5|n|Worn out, sharp, hauling something too big.
+w1|q|An old woman, breathless and ashamed, looking at a long stair.
+w2|q|Calm and steady, coaxing.
+w3|b|Sudden grateful recognition, close to tears.
+w4|u|Urgent, blunt.
+w5|b|A man who cannot leave his wife’s things. Low, stubborn.
+w6|u|Brisk, giving in to him.
+w7|s|Calling up the stairs, putting others first.
+w8|n|A small girl, solemn and worried, holding it in.
+w9|q|Kind and quick.
+w10|q|Very small, asking seriously.
+w11|q|Meaning it, one breath before.
+e1|n|Dry, unbothered, not looking up.
+e2|q|Flat, offered without warmth.
+e3|q|Low, private, more than she meant to say.
+e4|q|Looking out the window, tired tenderness she will not admit.
+e5|q|Defensive, then her voice gives her away.
+e6|q|Remembering a friend, quiet admiration.
+d1|n|Brisk official courtesy with a deadline.
+d2|q|Too fast, guarded.
+d3|q|Controlled, but it matters too much.
+d4|n|Cold, direct.
+d5|n|Practical, unashamed, tired.
+d6a|n|A public defence, rehearsed and firm.
+d6|n|Cutting, even.
+d7|n|Stiff, proud of her records.
+d8|n|Controlled anger, naming it.
+d9|u|Angry, low and fast.
+d10|q|Cold and certain.
+d11|n|Pressing, quietly.
+d12|q|Hard and very quiet, looking straight at her.
+d13|b|Voice catching on children.
+d14|q|Dry, patient, a little pleased.
+d15|q|Soft, deliberate, meant to hurt, and it hurts her too.
+d16|b|The confession after nine years. Slow, unsteady, barely above a breath.
+x1|q|Looking at the form, hollow.
+x2|q|Quiet, seeing it now.
+x3|b|Barely holding, a memory she cannot put down.
+x4|q|Low, ashamed, fond.
+p1|n|Embarrassed, quick, half laughing.
+p2|n|Curious, picking it up.
+p3|n|Sheepish, brushing it off.
+p4|n|Warm, teaching, counting with a steady beat.
+p5|n|Patient little brother, teasing.
+p6|b|Proud of her, thinking of their mother.
+p7|u|Fast, over the noise of pumps.
+p8|u|Encouraging, on the beat, hard on the word kick.
+p9|n|Pleased with his own handiwork.
+p10|q|Plain, lonely.
+p11|q|Softly, explaining why he sleeps by the wheel.
+p12|n|Puzzled by her, a little moved.
+p13|q|Quiet shock of recognition.
+r1|s|A frightened woman on a call line, the stairs filling with water.
+r2|n|Sharp, too quick.
+r3|q|Looking out at her own street, relieved.
+r4|q|Flat, lonely.
+r5|q|Weary, honest.
+t1|q|Stunned, low.
+t2|q|Tired, unguarded.
+t3|n|Pointed.
+t4|n|Plain cold truth about power.
+t5|n|A careful official, hushed.
+t6|n|Live to the whole city, nervous at first, steadying.
+t7|u|Clear and urgent, a warning to the whole city.
+t8|b|Proud and breaking, saying her mother’s name to everyone.
+t9|q|Honest, quiet, not claiming what she does not know.
+t11|u|A harbour pilot on the radio, sharp with surprise.
+t12|u|Her brother, suddenly on the air, panicking to stop her saying his name.
+v1|q|Low, next to her, giving her the moment.
+v2|q|Surprisingly gentle.
+h1|n|Gruff and warm, pretending to mind.
+h2|n|Wry pride.
+h3|b|Cannot bear to count the empty places.
+f1|b|Quietly overwhelmed, holding her own letters.
+f2|q|Guarded, looking away.
+f3|q|Small, guilty.
+f4|q|Dry, hurt underneath.
+f5|b|The real fear, said low.
+f6|u|Skipper giving orders in a swell.
+f7|s|Shouted command, one hard word.
+f8|s|Shouted command, one hard word.
+f9|s|A woman in the water calling out over wind, hopeful.
+f10|b|A man in freezing water, giving up, gasping.
+f11|u|Fierce, grabbing him.
+f12|b|The boat is full. Hard to say.
+g1|u|Skipper at the wheel, pushing her to decide.
+g2|n|Calm, handing it over.
+m1|q|A small shy question, a smile coming.
+m2|n|Baffled little brother on the telephone, fond.
+m3|q|Listening to silence, soft.
+m4|b|Smiling through tears, stretching up on her toes.

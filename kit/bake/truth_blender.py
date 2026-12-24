@@ -356,6 +356,9 @@ def save(a, name):
     im.file_format, im.filepath_raw = 'JPEG', os.path.join(out, name)
     im.save(quality=93)
 game = pixels(os.path.join(out, 'game.jpg'))
+if np.ptp(np.percentile(game, (1, 99))) < .03:
+    os.remove(os.path.join(out, 'truth.jpg')) if os.path.exists(os.path.join(out, 'truth.jpg')) else None
+    sys.exit('Error: the game had not drawn its picture yet (flat screenshot); give it longer with --wait')
 h, w = truth.shape[:2]
 y0, x0 = (1080 - h) // 2, (1920 - w) // 2
 frame = game[:1080, :1920].copy()  # the game's own bars stay around the truth

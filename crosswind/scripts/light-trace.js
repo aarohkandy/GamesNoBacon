@@ -164,18 +164,19 @@ function tracer({ tris, paint, tree, lamps, keys, layout, names, rooms }) {
   }
 
   const E = new Float64Array(channels)
-  // One probe: rays all round, each carrying what it sees of every source.
-  return function probe(index, p, rays, last, result) {
+  // One probe: rays all round, each carrying what it sees of every source. `bounce` keeps only what
+  // came off surfaces: that is what the next pass may add, since it looks for the sky itself.
+  return function probe(index, p, rays, last, result, bounce) {
     let seed = (index * 7919 + 17) >>> 0
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    const spin = random() * Math.PI * 2, face = new Float64Array(6 * channels)
+    const spin = random() * Math.PI * 2, face = new Float64Array(6 * channels), sky = new Float64Array(6 * channels)
     let behind = 0
-    const give = (dx, dy, dz, radiance) => {
+    const give = (dx, dy, dz, radiance, into) => {
       const weights = [dx, -dx, dy, -dy, dz, -dz]
       for (let f = 0; f < 6; f++) {
         const w = weights[f]
         if (w <= 0) continue
-        for (let c = 0; c < channels; c++) face[f * channels + c] += radiance[c] * w
+        for (let c = 0; c < channels; c++) into[f * channels + c] += radiance[c] * w
       }
     }
     for (let i = 0; i < rays; i++) {
@@ -188,7 +189,7 @@ function tracer({ tris, paint, tree, lamps, keys, layout, names, rooms }) {
           E[zenith + c] = up * dim
           E[horizon + c] = (1 - up) * dim
         }
-        give(dx, dy, dz, E)
+        give(dx, dy, dz, E, sky)
         continue
       }
       const v = hit.tri * 9, t = hit.t
@@ -247,19 +248,22 @@ function tracer({ tris, paint, tree, lamps, keys, layout, names, rooms }) {
       }
       if (last) bounced(last, x, y, z, nx, ny, nz, E)
       for (let c = 0; c < channels; c++) E[c] *= paint[tri * 3 + c % 3] / Math.PI
-      give(dx, dy, dz, E)
+      give(dx, dy, dz, E, face)
     }
     const scale = 4 * Math.PI / rays
-    for (let k = 0; k < face.length; k++) result[index * 6 * channels + k] = face[k] * scale
+    for (let k = 0; k < face.length; k++) {
+      result[index * 6 * channels + k] = (face[k] + sky[k]) * scale
+      bounce[index * 6 * channels + k] = face[k] * scale
+    }
     return behind / rays
   }
 }
 
 if (!isMainThread) {
   const probe = tracer(workerData)
-  parentPort.on('message', ({ from, step, points, rays, last, result, back }) => {
+  parentPort.on('message', ({ from, step, points, rays, last, result, bounce, back }) => {
     for (let i = from; i < points.length / 3; i += step) {
-      back[i] = probe(i, [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]], rays, last, result)
+      back[i] = probe(i, [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]], rays, last, result, bounce)
     }
     parentPort.postMessage(true)
   })
@@ -304,17 +308,20 @@ export async function traceLight(scene, { rays = 768, passes = 3, threads = avai
   }))
   const where = shared(Float32Array.from(points))
   const back = new Float32Array(new SharedArrayBuffer(probes * 4))
-  let result = null
+  let result = null, last = null
+  const room = () => new Float32Array(new SharedArrayBuffer(probes * 6 * channels * 4))
   try {
     for (let pass = 0; pass < passes; pass++) {
-      const next = new Float32Array(new SharedArrayBuffer(probes * 6 * channels * 4))
+      const next = room(), bounce = room()
       await Promise.all(workers.map((worker, from) => new Promise((resolve, reject) => {
         worker.once('message', resolve)
         worker.once('error', reject)
-        worker.postMessage({ from, step: threads, points: where, rays, last: result, result: next, back })
+        worker.postMessage({ from, step: threads, points: where, rays, last, result: next, bounce, back })
       })))
       result = next
+      last = bounce
       fill(result, back, layout, channels)
+      fill(last, back, layout, channels)
       log(`pass ${pass + 1}: ${((performance.now() - began) / 1000).toFixed(1)} s`)
     }
   } finally {

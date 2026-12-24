@@ -19,6 +19,41 @@ function reflectionsOnly() {
     ` + chunk
 }
 
+// The valley as steel and glass see it: sky, a low sun, the dark ring of trees with its lit windows,
+// snow underfoot. A stored picture for reflections, not a drawing of the scene: drawing it at load
+// made every material link a second time, five seconds of the loading screen.
+function valleyPicture() {
+  const width = 128, height = 64, data = new Uint16Array(width * height * 4)
+  const sun = new THREE.Vector3(-37, 39, 24).normalize(), half = THREE.DataUtils.toHalfFloat
+  let i = 0
+  for (let y = 0; y < height; y++) {
+    const elevation = Math.PI * ((y + .5) / height - .5), h = Math.sin(elevation), radius = Math.cos(elevation)
+    for (let x = 0; x < width; x++) {
+      const angle = 2 * Math.PI * ((x + .5) / width - .5)
+      const glow = Math.max(0, radius * Math.cos(angle) * sun.x + h * sun.y + radius * Math.sin(angle) * sun.z)
+      const flare = 4 * glow ** 300 + .5 * glow ** 10
+      let colour
+      if (h < -.04) colour = [.34, .42, .56]
+      else if (h < .2 + .06 * Math.sin(7 * angle)) {
+        const window = h > .02 && h < .09 && Math.sin(19 * angle) > .8
+        colour = window ? [1.6, .82, .3] : [.07, .09, .12]
+      } else {
+        const low = Math.exp(-6 * h)
+        colour = [.22 + .34 * low, .34 + .28 * low, .62 + .12 * low]
+      }
+      data.set([half(colour[0] + flare), half(colour[1] + .8 * flare), half(colour[2] + .55 * flare), half(1)], i)
+      i += 4
+    }
+  }
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
+  texture.name = 'Frostline / valley'
+  texture.mapping = THREE.EquirectangularReflectionMapping
+  texture.colorSpace = THREE.LinearSRGBColorSpace
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 // scene is the street, overlay the first-person rig drawn over it.
 export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
   renderer.shadowMap.enabled = true
@@ -48,20 +83,11 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
     key, hemi, fill,
     // A map's own colours and strengths (configureCapeLighting, configureRidgeLighting).
     configure(map) { perMap = map(scene, overlay, key, hemi, renderer) ?? null },
-    // Catch the actual warm window bands and blue snow in the visor and
-    // anodized equipment. One small probe at load, never a per-frame pass.
-    probe(quality) {
-      const probe = new THREE.PMREMGenerator(renderer)
-      try {
-        const radiance = probe.fromScene(scene, 0, .18, 310, {
-          size: quality === 'low' ? 64 : 128, position: new THREE.Vector3(-3, 1.65, 25)
-        })
-        scene.environment = overlay.environment = radiance.texture
-        scene.environmentIntensity = .18
-        overlay.environmentIntensity = .72
-      } finally {
-        probe.dispose()
-      }
+    // Warm window bands and blue snow in the visor and anodized equipment (Frostline).
+    probe() {
+      scene.environment = overlay.environment = valleyPicture()
+      scene.environmentIntensity = .18
+      overlay.environmentIntensity = .72
     },
     // Once the map stands: what people are lit by.
     complete(staged) { district = staged },

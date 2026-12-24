@@ -1,18 +1,21 @@
-// Thursday, "Night Boat" (cape): the lit steamer coming in through black sea fog under a red flare,
-// on a spring tide that brings her deck up to the sea wall.
-// Owner: cape. PLACES.md section 6 has the plan. Nothing here is inside the walls but two lantern lights.
+// Thursday, "Night Boat" (cape): the company's boat coming in under a string of red parachute flares
+// that turn the whole town red, on a spring tide that brings her deck up to the sea wall.
+// Owner: cape. PLACES.md section 6 has the plan. Nothing here stands inside the walls.
 import * as THREE from 'three'
 import { District } from '../scenery-mesh.js'
 import { seaLevel } from '../scenery-coast.js'
 import { setSky } from '../scenery-sky.js'
 import { shoreLines, softPuff, steamer } from '../scenery-steamer.js'
 
-export const row = { fog: [0x16282a, 8, 75], sky: [0x06101a, 0x1e3234], key: [0x6f8f9c, .35], probe: [.12, 0x6f8f9c], rain: 0 }
+// The town's light is the key: red from a fixed quarter so its shadows stand still, teal in the shade.
+export const row = { fog: [0x2a1214, 14, 95], sky: [0x05070d, 0x4a1a18], key: [0xff4a30, 2.2, [-30, 34, 20]], probe: [.18, 0x4a7078], rain: 0 }
 
 // The tide stands three metres up; the boat is drawn a quarter larger and lies a little south of the light.
-const TIDE = 3, SEA = seaLevel + TIDE, SIZE = 1.25, BERTH = 2, FROM = -55, ARRIVES = 40, BURNS = 30
-const HIGH = new THREE.Vector3(-41, 17, -9), LOW = new THREE.Vector3(-39, 9, -2)
-const LANTERNS = [-17, -12, -7, -2, 3, 8]
+const TIDE = 3, SEA = seaLevel + TIDE, SIZE = 1.25, BERTH = 2, FROM = -55, ARRIVES = 40
+// Where each flare's parachute has sunk to when the next one over it pops; one pops every nine seconds.
+const FLARES = [[-44, 20, -9], [-32, 26, 4], [-20, 30, 18], [-6, 30, 28], [8, 27, 32]], EVERY = 9, BURNS = FLARES.length * EVERY, SINKS = 3.5
+// Lanterns on the sea wall; the two at the Jetty stand tall on their own posts and throw pools.
+const LANTERNS = [-17, -7, 3, 8], TALL = [-12, -2]
 const SHIPS = ['barque alongside', 'brig in the roads', 'south basin trader', 'north basin trader', 'clipper at anchor']
 
 // A passenger at the rail against the lit ports: coat, hat, hands on the teak. 1.75 m before scaling.
@@ -62,22 +65,25 @@ export function build(ctx) {
   // Her ropes and gangway at this height, run out once she is in.
   const lines = shoreLines(group, 'Night / spring tide gangway', SEA, SIZE, BERTH)
 
-  // Lanterns standing on the sea wall's coping.
+  // Lanterns standing on the sea wall's coping, where nobody can reach to walk through them.
   const frames = new District(), panes = new District()
-  for (const z of LANTERNS) {
+  const lamps = [...LANTERNS.map(z => [z, 1.27]), ...TALL.map(z => [z, 3])]
+  for (const [z, y] of lamps) {
     frames.post(-36.45, 1.04, z, .09, .08, 0x1c1f22, .06)
-    for (const [dx, dz] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) frames.post(-36.45 + dx, 1.12, z + dz, .012, .3, 0x1c1f22, .012, 4)
-    frames.post(-36.45, 1.42, z, .16, .11, 0x1c1f22, .02, 4)
-    panes.box(-36.45, 1.27, z, .15, .28, .15, 0xffffff)
+    if (y > 2) frames.post(-36.45, 1.1, z, .045, y - 1.25, 0x1c1f22, .032, 8)
+    for (const [dx, dz] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) frames.post(-36.45 + dx, y - .15, z + dz, .012, .3, 0x1c1f22, .012, 4)
+    frames.post(-36.45, y + .15, z, .16, .11, 0x1c1f22, .02, 4)
+    panes.box(-36.45, y, z, .15, .28, .15, 0xffffff)
   }
   frames.finish(group, 'Night / quay lantern frames')
   const flames = panes.finish(group, 'Night / quay lantern glass')
   const flame = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa452).multiplyScalar(4) })
   ;/** @type {THREE.Material} */ (flames.material).dispose()
-  flames.material = flame
-  const halos = points(LANTERNS.length, .9, puff, new THREE.Color(0xff9a44).multiplyScalar(.5))
-  LANTERNS.forEach((z, i) => halos.geometry.attributes.position.setXYZ(i, -36.4, 1.3, z))
+  ;/** @type {any} */ (flames).material = flame
+  const halos = points(lamps.length, .9, puff, new THREE.Color(0xff9a44).multiplyScalar(.5))
+  lamps.forEach(([z, y], i) => halos.geometry.attributes.position.setXYZ(i, -36.4, y, z))
   group.add(halos)
+  ctx.night.addLamps(LANTERNS.map(z => ({ x: -36.3, y: 1.4, z, color: [13, 7, 2.3], radius: 6, soft: .3, mark: 'thursday-quay', night: 'Thursday' })))
 
   // Black fog lying on the water along the wall, eight soft banks in one mesh.
   const banks = []
@@ -93,29 +99,58 @@ export function build(ctx) {
   sheet.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
   sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   sheet.setIndex(index)
-  const fog = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({ map: puff, color: 0x1b2e31, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }))
+  const fog = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({ map: puff, color: 0x2c1416, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide }))
   fog.renderOrder = 23
   group.add(fog)
 
-  // The flare: a white-hot core, the red glare round it and the smoke it leaves.
-  const glow = (scale, colour, opacity) => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: colour, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
-    sprite.scale.setScalar(scale)
-    sprite.renderOrder = 24
-    group.add(sprite)
-    return sprite
+  // The parachute flares: a canopy lit from beneath with its cords, the burning star and its glare,
+  // a rope of smoke leaning back to the boat, and embers dropping.
+  const canopy = new District()
+  canopy.shape(new THREE.ConeGeometry(1.8, .95, 12, 1, true), 0xb02818, new THREE.Vector3(0, 2.6, 0), new THREE.Vector3(1, 1, 1))
+  for (const [x, z] of [[-1.75, 0], [1.75, 0], [0, -1.75], [0, 1.75]]) canopy.span(new THREE.Vector3(x, 2.15, z), new THREE.Vector3(0, .15, 0), .025, 0x3a1a14, 3)
+  const holder = new THREE.Group()
+  const silk = /** @type {THREE.Mesh} */ (canopy.finish(holder, 'canopy'))
+  const chutes = new THREE.InstancedMesh(silk.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, fog: false }), FLARES.length)
+  chutes.name = 'Night / parachutes'
+  chutes.frustumCulled = false
+  ;/** @type {THREE.Material} */ (silk.material).dispose()
+  group.add(chutes)
+  const cores = points(FLARES.length, 1.1, puff, new THREE.Color(0xff8a6a).multiplyScalar(14))
+  const glares = points(FLARES.length, 5, puff, new THREE.Color(0xff3a22).multiplyScalar(.6))
+  const embers = points(60, .16, puff, new THREE.Color(0xff7a32).multiplyScalar(4))
+  for (const cloud of [cores, glares, embers]) {
+    /** @type {THREE.PointsMaterial} */ (cloud.material).fog = false
+    cloud.renderOrder = 24
+    group.add(cloud)
   }
-  const core = glow(1.3, new THREE.Color(0xff6a4a).multiplyScalar(30), 1), halo = glow(11, new THREE.Color(0xff3a22), .34)
-  const trail = points(40, 1.7, puff, new THREE.Color(0x5a1710))
-  group.add(trail)
+  // Each rope: two strips crossed, eighteen metres, thickening and fading from the flare.
+  const LINKS = 24, ropeGeometry = new THREE.BufferGeometry(), ropeIndex = []
+  const ropeAt = new Float32Array(FLARES.length * 2 * (LINKS + 1) * 2 * 3), ropeTint = new Float32Array(ropeAt.length / 3 * 4), ropeUv = new Float32Array(ropeAt.length / 3 * 2)
+  for (let f = 0; f < FLARES.length; f++) for (let k = 0; k < 2; k++) for (let i = 0; i <= LINKS; i++) for (let e = 0; e < 2; e++) {
+    const n = ((f * 2 + k) * (LINKS + 1) + i) * 2 + e, t = i / LINKS
+    ropeTint.set([1 - .45 * t, .32 - .2 * t, .22 - .12 * t, .85 * (1 - t) * Math.min(1, t * 9 + .25)], n * 4)
+    ropeUv.set([e * .5 + .25, t * 5 + f * .37], n * 2)
+    if (i < LINKS && e === 0) ropeIndex.push(n, n + 1, n + 3, n, n + 3, n + 2)
+  }
+  ropeGeometry.setAttribute('position', new THREE.BufferAttribute(ropeAt, 3))
+  ropeGeometry.setAttribute('color', new THREE.BufferAttribute(ropeTint, 4))
+  ropeGeometry.setAttribute('uv', new THREE.BufferAttribute(ropeUv, 2))
+  ropeGeometry.setIndex(ropeIndex)
+  const billow = softPuff()
+  billow.wrapS = billow.wrapT = THREE.RepeatWrapping
+  const ropes = new THREE.Mesh(ropeGeometry, new THREE.MeshBasicMaterial({ map: billow, color: new THREE.Color(1.5, 1.5, 1.5), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+  ropes.name = 'Night / smoke ropes'
+  ropes.frustumCulled = false
+  ropes.renderOrder = 23
+  group.add(ropes)
 
-  const flare = new THREE.Vector3(), warm = new THREE.Color(0xffa250), red = new THREE.Color(0xff3a22)
-  const path = t => flare.lerpVectors(HIGH, LOW, t / BURNS).add({ x: Math.sin(t * .7) * .35, y: 0, z: Math.sin(t * .43) * .5 })
+  const warm = new THREE.Color(0xffa250), star = new THREE.Vector3(), dummy = new THREE.Object3D()
+  const stars = FLARES.map(() => new THREE.Vector3())
   let fresh = false, on = false, began = 0, before = Infinity, horn = -10
 
   function arrange() {
     on = true
-    setSky(ctx.scene, { zenith: 0x06101a, horizon: 0x1e3234, cloud: [0x081017, 0x1b2a2c], glow: 0, seaLight: .16, wind: .7 })
+    setSky(ctx.scene, { zenith: 0x05070d, horizon: 0x4a1a18, cloud: [0x0c080c, 0x35100e], glow: 0, seaLight: .2, wind: .7 })
     if (sea) sea.position.y = SEA
     if (rail) rail.visible = true
     if (boat) boat.scale.setScalar(SIZE)
@@ -144,52 +179,87 @@ export function build(ctx) {
     windows?.color.copy(warm).multiplyScalar(5 * stutter)
     ports?.color.setScalar(3 * stutter)
 
-    const burn = age % BURNS
-    const flicker = 1 + .15 * (.6 * Math.sin(time * 37) + .4 * Math.sin(time * 61.7))
-    const pop = 1 + 1.5 * Math.max(0, 1 - burn * 2.5)
-    path(burn)
-    core.position.copy(flare)
-    halo.position.copy(flare)
-    core.scale.setScalar(1.3 * flicker * pop)
-    halo.scale.setScalar(11 * flicker * pop)
-    const spot = ctx.lights.spot1
-    spot.position.copy(flare)
-    spot.target.position.set(flare.x + 7, 0, flare.z)
-    spot.color.copy(red)
-    Object.assign(spot, { intensity: 2500 * flicker * pop, distance: 60, decay: 2, angle: 1.4, penumbra: .7 })
-    // Red under the flare and three yellow streaks under her ports, on the black water.
-    sky?.lampAt.value[0].copy(flare)
-    sky?.lampTint.value[0].setRGB(1.2, .11, .05).multiplyScalar(flicker)
-    for (let i = 1; i < 4 && sky; i++) {
-      sky.lampAt.value[i].set((boat?.position.x ?? steamer.x) + 4.5, SEA + 1.4, BERTH + (i - 2) * 9)
+    // Each flare pops high, then sinks and swings under its parachute until it is popped again.
+    for (const [f, [x, y, z]] of FLARES.entries()) {
+      const since = ((age - f * EVERY) % BURNS + BURNS) % BURNS
+      const sway = Math.sin(time * .6 + f * 2.1)
+      star.set(x + sway * .9, y + SINKS * (1 - since / BURNS), z + Math.cos(time * .47 + f) * .6)
+      stars[f].copy(star)
+      const burst = Math.max(0, 1 - since * 1.6)
+      const gutter = 1 + .2 * (.6 * Math.sin(time * 37 + f * 9) + .4 * Math.sin(time * 61.7 + f * 4)) + burst * 4
+      cores.geometry.attributes.position.setXYZ(f, star.x, star.y, star.z)
+      glares.geometry.attributes.position.setXYZ(f, star.x, star.y, star.z)
+      cores.geometry.attributes.color.setXYZ(f, gutter, gutter, gutter)
+      glares.geometry.attributes.color.setXYZ(f, gutter, gutter, gutter)
+      dummy.position.copy(star)
+      dummy.rotation.set(0, f, -sway * .12)
+      dummy.scale.setScalar(Math.min(1, .15 + since * 1.3))
+      dummy.updateMatrix()
+      chutes.setMatrixAt(f, dummy.matrix)
+      // The rope falls away towards the boat, waving more the older its smoke.
+      const toBoat = Math.atan2(BERTH - z, steamer.x - x), long = 18 * Math.min(1, .1 + since / 5)
+      const dx = Math.cos(toBoat) * .42, dz = Math.sin(toBoat) * .42
+      for (let k = 0; k < 2; k++) for (let i = 0; i <= LINKS; i++) {
+        const t = i / LINKS, along = t * long
+        const wave = Math.sin(t * 11 - time * .9 + f * 3) * t * 1.1
+        const cx = star.x + dx * along - dz * wave, cy = star.y - along * .86 + Math.sin(t * 7 + time * .5) * t * .4, cz = star.z + dz * along + dx * wave
+        const half = .12 + t * 1.3
+        for (let e = 0; e < 2; e++) {
+          const side = (e ? half : -half)
+          const n = ((f * 2 + k) * (LINKS + 1) + i) * 2 + e
+          ropeAt[n * 3] = cx + (k ? 0 : side)
+          ropeAt[n * 3 + 1] = cy
+          ropeAt[n * 3 + 2] = cz + (k ? side : 0)
+        }
+      }
+    }
+    for (const cloud of [cores, glares]) cloud.geometry.attributes.position.needsUpdate = cloud.geometry.attributes.color.needsUpdate = true
+    chutes.instanceMatrix.needsUpdate = true
+    ropeGeometry.attributes.position.needsUpdate = true
+    billow.offset.y = -(time * .11) % 1
+    for (let i = 0; i < 60; i++) {
+      const from = stars[i % FLARES.length], fall = (time * .28 + i * .618) % 1
+      embers.geometry.attributes.position.setXYZ(i, from.x + Math.sin(i * 9.1 + time) * fall * 1.4, from.y - fall * fall * 13, from.z + Math.cos(i * 5.3 + time) * fall * 1.4)
+      embers.geometry.attributes.color.setXYZ(i, 1 - fall, 1 - fall, 1 - fall)
+    }
+    embers.geometry.attributes.position.needsUpdate = embers.geometry.attributes.color.needsUpdate = true
+
+    // Every new star lifts the whole town for a moment.
+    row.key[1] = 2.2 * (1 + .5 * Math.exp(-3 * (age % EVERY)))
+    // The one light that travels: red on her decks and the wall from the flare over the boat.
+    const over = ctx.lights.point
+    over.position.copy(stars[0])
+    over.color.set(0xff3a22)
+    Object.assign(over, { intensity: 600, distance: 40, decay: 2 })
+    sky?.lampAt.value[0].copy(stars[0])
+    sky?.lampTint.value[0].setRGB(1.2, .11, .05)
+    sky?.lampAt.value[1].copy(stars[1])
+    sky?.lampTint.value[1].setRGB(.7, .07, .03)
+    for (let i = 2; i < 4 && sky; i++) {
+      sky.lampAt.value[i].set((boat?.position.x ?? steamer.x) + 4.5, SEA + 1.4, BERTH + (i - 2.5) * 14)
       sky.lampTint.value[i].setRGB(.5, .24, .06).multiplyScalar(stutter)
     }
-    const smoke = trail.geometry.attributes.position, shade = trail.geometry.attributes.color
-    for (let i = 0; i < smoke.count; i++) {
-      const old = (i + (time * 4) % 1) / 4
-      const born = burn - old
-      path(Math.max(0, born))
-      smoke.setXYZ(i, flare.x + old * .35 + Math.sin(i * 7.3 + time) * old * .08, flare.y + old * .28, flare.z + old * .12)
-      const bright = born < 0 ? 0 : Math.max(0, 1 - old / 10)
-      shade.setXYZ(i, bright, bright, bright)
-    }
-    smoke.needsUpdate = shade.needsUpdate = true
 
-    // The quay lanterns: two of them light the Jetty.
-    const lamp = ctx.lights.spot2, other = ctx.lights.point
-    lamp.position.set(-36.2, 1.75, -12)
-    lamp.target.position.set(-32, 0, -12)
-    lamp.color.set(0xffa452)
-    Object.assign(lamp, { intensity: 40, distance: 12, decay: 2, angle: 1.35, penumbra: .8 })
-    other.position.set(-36.05, 1.7, -2)
-    other.color.set(0xffa452)
-    Object.assign(other, { intensity: 14, distance: 10, decay: 2 })
+    ctx.night.level('thursday-quay', 1 + .08 * Math.sin(time * 12) * Math.sin(time * 29))
+
+    // The fog banks slide along the wall and breathe.
+    fog.position.set(.25 * Math.sin(time * .19), .22 * Math.sin(time * .23), 4 * Math.sin(time * .07))
+
+    // The two tall lanterns on the wall throw their pools across the Jetty.
+    for (const [i, lamp] of [ctx.lights.spot1, ctx.lights.spot2].entries()) {
+      const z = TALL[i]
+      lamp.position.set(-36.2, 3, z)
+      lamp.target.position.set(-29.5, 0, z)
+      lamp.color.set(0xffa452)
+      Object.assign(lamp, { intensity: 110 * (1 + .06 * Math.sin(time * 11 + i * 2) * Math.sin(time * 27)), distance: 14, decay: 2, angle: .85, penumbra: .8 })
+    }
   }
 
   function shown(show) {
     if (show) { fresh = true; before = Infinity; horn = -10; return }
     if (!on) return
     on = false
+    row.key[1] = 2.2
     setSky(ctx.scene)
     if (sea) sea.position.y = seaLevel
     if (rail) rail.visible = false

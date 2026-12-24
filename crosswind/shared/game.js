@@ -11,11 +11,9 @@ export const RULES = Object.freeze({
   signal: 35, fuse: Object.freeze({ storm: 25, ridge: 45 }), wins: 5, startMoney: 800, maxMoney: 4500, teamSize: 5,
   winPay: 2600, lossPay: 2200, lossStep: 300, lossCap: 2800, killPay: 200, linkPay: 300
 })
-// What a night of the campaign can change, all of it off in a quick match. `lean` pay makes a
-// lost round cost something and keeps a purse from outgrowing what there is to buy.
-export const LEAN = Object.freeze({
-  winPay: 2600, lossPay: 1600, lossStep: 400, lossCap: 2800, killPay: 200, linkPay: 300, maxMoney: 4500
-})
+// What a night of the campaign can change, all of it off in a quick match.
+// How long into a live round the bots leave the city alone.
+export const QUIET = 20
 export const NIGHT = Object.freeze({
   dark: 24, lit: 6, warn: 2, tramAt: 20, leave: 20, leaveReach: 4,
   // When each sentence of the broadcast starts, as a share of the signal.
@@ -25,14 +23,13 @@ const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay'
 const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 // Count only the balance actually credited. Purchases and money carried
 // from the previous round don't belong in the player's earnings.
-const pay = g => g.lean ? LEAN : RULES
 function award(g, p, amount) {
   // Nobody is paid on a night with a fund to break open.
   if (g.fund) return
   credit(g, p, amount)
 }
 function credit(g, p, amount) {
-  const credited = Math.max(0, Math.min(amount, pay(g).maxMoney - p.money))
+  const credited = Math.max(0, Math.min(amount, RULES.maxMoney - p.money))
   p.money += credited
   p.roundStats.earned += credited
 }
@@ -155,6 +152,8 @@ function strike(g, p, result, damage) {
     const t = c.trigger.shoot
     // While the lamplighters work the avenue its fusebox is out of the fight.
     if (!t || g.city.mask & (1 << i) || (g.lamps && c.kind === 'dark')) continue
+    // Nor does a stray bullet of theirs spend the city before anyone is near enough to care.
+    if (p.bot && p.level == null && g.time - g.liveAt < QUIET) continue
     const u = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.y - y) * dy + (t.z - z) * dz) / length))
     if (Math.hypot(x + dx * u - t.x, y + dy * u - t.y, z + dz * u - t.z) > t.r) continue
     if (spent(g, p.team)) { event(g, { type: 'refused', id: p.id }); continue }
@@ -325,13 +324,13 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
   foeTeam = null, foeLevel = level,
   // Campaign nights. Every one is off unless the night asks for it.
   lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
-  fund = 0, surrender = false, short = false, lean = false, broadcast = null,
+  fund = 0, surrender = false, short = false, broadcast = null,
   // Scenery only: what stands in the street. A night names its own.
   landmarks = QUICK_LANDMARKS[map] ?? [] } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    lastTram, escort, lamps, site, horn, fund, surrender, short, lean, broadcast, landmarks: [...landmarks],
+    lastTram, escort, lamps, site, horn, fund, surrender, short, broadcast, landmarks: [...landmarks],
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -486,10 +485,9 @@ function finish(g, winner, reason) {
   if (g.lamps) g.city.mask |= darkBit(g)
   const loser = winner === 'a' ? 'b' : 'a'
   g.streak[winner] = 0
-  const rate = pay(g)
-  const lossPay = Math.min(rate.lossCap, rate.lossPay + rate.lossStep * g.streak[loser]++)
+  const lossPay = Math.min(RULES.lossCap, RULES.lossPay + RULES.lossStep * g.streak[loser]++)
   for (const p of g.players) {
-    award(g, p, p.team === winner ? rate.winPay : lossPay)
+    award(g, p, p.team === winner ? RULES.winPay : lossPay)
     p.interact = 0
     p.action = ''
     p.vx = p.vz = 0
@@ -534,7 +532,7 @@ function down(g, target, p, cause, head = false) {
   if (p && p.team !== target.team) {
     p.kills++
     p.roundStats.tags++
-    award(g, p, pay(g).killPay)
+    award(g, p, RULES.killPay)
     for (const ally of g.players) {
       if (ally !== p && ally.team === p.team && g.time - target.attackers[ally.creditId] < 8) {
         ally.assists++
@@ -688,7 +686,7 @@ function objective(g, p, input, dt) {
     return
   }
   if (wheel) return change(g, i, p)
-  award(g, p, pay(g).linkPay)
+  award(g, p, RULES.linkPay)
   if (s) {
     g.calls = {}
     g.aired = 0

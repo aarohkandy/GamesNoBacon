@@ -239,7 +239,7 @@ function hardware(root, low, bulbs, faults) {
     roughnessMap:surface.roughnessMap, aoMap:surface.aoMap, aoMapIntensity:.63,
     normalMap:low?null:surface.normalMap, normalScale:new THREE.Vector2(.34,.34)
   })
-  const [,avenueGlobes]=[glass,avenueGlass].map((batch,i) => {
+  ;[glass,avenueGlass].forEach((batch,i) => {
     const globes=/** @type {THREE.Mesh<THREE.BufferGeometry,THREE.Material>} */ (batch.finish(root,'Blackwater / opaline glass'+(i?' / avenue':'')))
     globes.material.dispose()
     // Brighter than white so bloom and the bounce bake both read them as lamps.

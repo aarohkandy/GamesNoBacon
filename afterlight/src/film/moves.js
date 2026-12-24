@@ -8,26 +8,102 @@
 const still = (p, at) => ({p, at});
 const move = (from, to, fov, secs, extra) => ({from, to, fov, secs, ...extra});
 
+// The baths ward (sets/baths.js). Wide past the bed foot up to the board; straight down from its tip;
+// her hand under a patient's. No two heads in line, nobody's hair across the front.
+const WARD_CAST = ['mara', 'sil', 'teo', 'ines'];
+const ward = (from, to, fov, extra) => move(from, to, fov, 9, {through:true, ...extra});
+const WARD_WIDE = () => ward(still([1.2, 1, 3.1], [-.3, 1.9, -2.8]), still([1.05, 1.06, 2.75], [-.32, 1.92, -2.8]), 46, {lantern:true, hide:WARD_CAST});
+const WARD_DOWN = () => ward(still([-.8, 5.2, .7], [-.85, 0, -.75]), still([-.8, 5, .55], [-.85, 0, -.8]), 38, {lantern:true});
+const WARD_HANDS = () => ward(still([.55, 1.2, -.62], [.6, .69, -1.4]), still([.56, 1.17, -.67], [.6, .69, -1.4]), 14, {lantern:true, hide:WARD_CAST});
+// Voss in profile under the candle; her back black against the panes
+const WARD_VOSS = () => ward(still([1.35, 1.56, -.62], [-.27, 1.54, -.72]), still([1.2, 1.56, -.63], [-.27, 1.54, -.72]), 19, {hide:['mara', 'sil', 'teo']});
+const WARD_BACK = () => ward(still([.12, 1.42, .55], [-.45, 2, -2.8]), still([.08, 1.45, .4], [-.45, 2.02, -2.8]), 32, {lantern:true, hide:['mara', 'sil', 'teo']});
+const WARD_PAIR = () => ward(still([.75, 1.42, 2.55], [.8, 1.3, .2]), still([.78, 1.42, 2.35], [.82, 1.32, .2]), 30, {hide:['ines', 'sil']});
+
 /** node id -> when -> move */
 // South Quay: the boat across the water; Sil by her lantern; back up the empty street from the flood.
-const QUAY_BOAT = () => move(still([.4, .9, 2], [.4, 1.6, -25]), still([.4, .95, -.5], [.3, 1.7, -27]), 30, 9);
+// passing the laid table, low over the water
+const QUAY_TABLE = () => move(still([-2.7, 1.02, -9.9], [-.5, .8, -12.7]), still([-2.5, .98, -9.7], [-.45, .8, -12.7]), 17, 9, {through:true});
 const QUAY_SIL = () => move(still([.6, 1.5, -22], [-.6, 2.3, -27.7]), still([.5, 1.55, -22.3], [-.62, 2.33, -27.7]), 10, 9);
-const QUAY_BACK = () => move(still([.5, .36, -15.5], [-.5, 1.15, 4]), still([.4, .42, -14.6], [-.5, 1.25, 4]), 30, 10);
+const QUAY_BACK = () => move(still([.3, .36, -17.4], [-.5, .85, -8]), still([.2, .42, -16.6], [-.5, .9, -8]), 30, 10, {through:true});
 // The Quince foredeck: the orchard from the bow.  The wheelhouse: through the rain on her glass.
 const DECK_ORCHARD = () => move(still([0, .8, -3.3], [0, 1.2, 1]), still([.15, .85, -3.1], [0, 1.2, 1]), 26, 10);
 const WHEEL_GLASS = () => move(still([1.1, 1.72, -4.1], [.3, 1.45, .4]), still([.85, 1.7, -3.9], [.3, 1.45, .4]), 17, 9, {through:true});
-const DEBT_HULL = () => move(still([-.6, .6, 2.8], [.2, 1.6, -9]), still([-.4, .6, 2.2], [.2, 1.6, -9]), 34, 9);
+// the wheel under their hands; her mouth at the radio
+// The pump house: the wheel over a small dark back; his hand on her red iron; the telephone, lamp behind the ear.
+const PUMP_WHEEL = () => move(still([-.3, .7, 4.2], [0, 2, -4]), still([-.28, .72, 3.7], [0, 2, -4]), 40, 11, {through:true, turn:{teo:Math.PI}});
+const PUMP_HAND = () => move(still([-2.16, 1.42, .12], [-1.7, 1.17, -1.12]), still([-2.12, 1.4, .02], [-1.7, 1.17, -1.12]), 19, 9, {through:true});
+const PUMP_PHONE = () => move(still([-.98, 1.6, 3], [-1.27, 1.58, -.55]), still([-1, 1.6, 2.75], [-1.27, 1.58, -.55]), 10, 9,
+  {through:true, turn:{teo:Math.PI / 2}, wheel:{ear:[-1.62, 1.82, -1.05]}});
+const TOWER = () => move(still([.55, 2.4, 2.1], [-.2, .5, -5]), still([.5, 2.34, 1.75], [-.2, .45, -5]), 46, 10, {through:true});
+// The wheelhouse (PLACES.md 5): backs, hands and profiles against the storm sky. beam = seconds until the
+// searchlight stands on beamAt. p, a drift to q, at, fov.
+const WH = (p, q, at, fov, extra) => move(still(p, at), still(q, at), fov, 9, {through:true, in:'wheelhouse', ...extra});
+const WH_ROOM = beam => WH([.98, 1.5, 1.62], [.9, 1.49, 1.48], [-.25, 1.33, -1.2], 42, {beam});
+const WH_HANDS = beam => WH([-.95, 1.5, -1.4], [-.85, 1.46, -1.36], [.03, 1.06, -.86], 26, {beam, beamAt:[0, 1.1, -.9]});
+const WH_RADIO = beam => WH([.74, 1.55, 1.55], [.76, 1.55, 1.4], [.93, 1.53, .1], 17, {beam, beamAt:[.82, 1.55, .1]});
+const WH_SIL = beam => WH([-1.45, 1.6, -.2], [-1.4, 1.6, -.28], [0, 1.53, -.62], 24, {beam, beamAt:[0, 1.55, -.6]});
+const WH_HELM = beam => WH([.52, 1.66, .5], [.46, 1.64, .36], [-.22, 1.45, -1.3], 30, {beam});
+const WH_MARA = beam => WH([1.5, 1.58, .5], [1.46, 1.58, .55], [.45, 1.53, 1.18], 20, {beam, beamAt:[.55, 1.55, 1.2]});
+// Dock Nine: up her side from the skiff; the tin passed out of her hatch; Sil's face against the falling paper.
+const DEBT_HULL = () => move(still([-2.2, 1, 3.2], [.7, 2.9, -8]), still([-2, 1.02, 2.75], [.75, 2.75, -8]), 42, 10);
+const DEBT_HATCH = () => move(still([1.5, 1.35, -5.4], [3.0, 1.15, -7.85]), still([1.7, 1.3, -5.8], [3.02, 1.1, -7.85]), 26, 9, {through:true});
+const DEBT_SIL = () => move(still([-1.05, 1.6, 2.35], [.6, 1.57, -.35]), still([-.9, 1.6, 2.4], [.6, 1.57, -.35]), 10, 9, {through:true});
+// The boat road: down the chain of lamps to the moon; the rope bar tight; one black shape against the moon.
+const BRIDGE_ROAD = () => move(still([.9, .1, -5.2], [.9, -1.05, -22]), still([.75, -.02, -6], [1.15, -1.05, -23]), 24, 10);
+const BRIDGE_ROPE = () => move(still([.4, -.3, -6.6], [-.8, -.8, -8.1]), still([.33, -.33, -6.75], [-.8, -.8, -8.1]), 24, 8, {through:true});
+const BRIDGE_CROSSING = () => move(still([-.66, -.76, -8.9], [.65, -.3, -21.4]), still([-.63, -.75, -9.2], [.65, -.3, -21.4]), 10, 9, {through:true});
 
 export const moves = {
-  // over her shoulder: the microphone, the red lamp, the whole port beyond
-  'spire-entry':{open:move(still([-1.35, 1.62, .75], [.15, 1.08, -.95]), still([-1.15, 1.56, .55], [.2, 1.08, -1]), 30, 8)},
+  // the ward: every scene played in the drained bath
+  'pump-sleepers':{
+    0:ward(still([-.35, 1.3, 1.25], [-2, 1.4, -.25]), still([-.5, 1.32, 1.05], [-2, 1.42, -.25]), 27, {hide:WARD_CAST}),
+    1:WARD_VOSS(), 2:WARD_HANDS(), 3:WARD_BACK()},
+  'pump-cage':{
+    0:ward(still([-1.25, 1.35, .35], [-3.1, 1.28, 1.75]), still([-1.4, 1.34, .45], [-3.1, 1.28, 1.75]), 30, {hide:WARD_CAST}),
+    1:WARD_VOSS(), 2:WARD_PAIR()},
+  'pump-palm':{
+    open:ward(still([.5, 1.3, .8], [.14, .77, .22]), still([.44, 1.22, .72], [.14, .77, .22]), 15, {hide:WARD_CAST}),
+    0:WARD_PAIR(),
+    1:ward(still([.85, 1.6, 2], [0, 1.75, -2.8]), still([.75, 1.62, 1.75], [0, 1.78, -2.8]), 24, {lantern:true, hide:['ines', 'sil', 'teo']}),
+    2:WARD_WIDE()},
+  'pump-first':{open:WARD_DOWN(),
+    0:ward(still([-1.25, 1.35, .35], [-3.1, 1.28, 1.75]), still([-1.4, 1.34, .45], [-3.1, 1.28, 1.75]), 30, {hide:WARD_CAST}),
+    2:WARD_HANDS()},
+  'spire-triage':{open:WARD_WIDE(),
+    0:ward(still([-.05, 1.55, 2.5], [-.3, 1.4, .6]), still([-.1, 1.54, 2.3], [-.32, 1.4, .6]), 26, {hide:['ines', 'sil', 'teo']}),
+    2:ward(still([-2.25, 1.62, 1.3], [-.55, 1.72, -1.2]), still([-2.15, 1.62, 1.18], [-.55, 1.74, -1.2]), 26, {lantern:true, hide:['mara', 'ines', 'teo']}),
+    3:ward(still([.5, 1.3, .75], [.2, .75, .15]), still([.44, 1.22, .68], [.2, .75, .15]), 16, {hide:WARD_CAST})},
+  'spire-seconds':{open:WARD_DOWN(),
+    2:ward(still([.75, 1.15, .85], [.28, .86, .14]), still([.68, 1.12, .78], [.28, .86, .14]), 18, {hide:WARD_CAST})},
+  'ferry-orchard':{0:WARD_PAIR()},
+  'ferry-count':{2:WARD_PAIR()},
+  'pump-span':{0:BRIDGE_ROAD(), 2:BRIDGE_CROSSING()}, 'pump-tow':{0:BRIDGE_ROAD(), 2:BRIDGE_ROPE()}, 'ferry-bridge':{open:BRIDGE_ROAD()},
+  // the signal tower: from above her shoulder, the red lamp and the mic, the whole port in streets below
+  ...Object.fromEntries(['entry', 'needle', 'jack', 'pledge', 'case', 'calls', 'orders', 'stay', 'claims', 'bells', 'shutters', 'bridge', 'seal', 'office']
+    .map(id => ['spire-' + id, {open:TOWER()}])),
   // down the aisle, dead centre
-  archive:{open:move(still([-.2, 1.55, 1.7], [-.2, 1.5, -12]), still([-.2, 1.55, .9], [-.2, 1.5, -12]), 34, 9)},
-  wick:{0:QUAY_BOAT(), 1:QUAY_SIL()},
+  archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9),
+    // behind Mara's cheek: them against the flames
+    1:move(still([.9, 1.56, 2.75], [.32, 1.5, .82]), still([.85, 1.56, 2.6], [.32, 1.5, .82]), 10, 9)},
+  // the tag on our street's shelf, stamped OVERDUE (set.anchors.overdue)
+  draw:{1:move(still([.55, 1.46, -3.3], [1.63, 1.39, -3.96]), still([.65, 1.45, -3.37], [1.63, 1.39, -3.96]), 10, 8)},
+  wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 3:WH_ROOM(1.5), 4:WH_MARA(3), 8:WH_HANDS(2)},
   'pump-winter':{open:QUAY_BACK()}, 'ferry-current':{open:QUAY_BACK()}, 'ferry-breach':{open:QUAY_BACK()},
   'ferry-entry':{open:DECK_ORCHARD()},
-  sealed:{1:WHEEL_GLASS()}, home:{1:WHEEL_GLASS()},
-  'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HULL()},
+  little:{open:PUMP_WHEEL(), 0:PUMP_PHONE(), 2:PUMP_HAND(), 4:PUMP_HAND()},
+  truth:{0:PUMP_WHEEL()}, silence:{0:PUMP_WHEEL()}, 'pump-wheel':{open:PUMP_WHEEL()},
+  // the wheelhouse; wick's first two lines are on the quay (above, merged)
+  sealed:{1:WHEEL_GLASS()},
+  home:{0:WH_HANDS(1.5), 1:WHEEL_GLASS(), 2:WH_SIL(2)},
+  uniform:{1:WH_ROOM(1), 2:WH_SIL(1.5)},
+  call:{1:WH_RADIO(1), 2:WH_HANDS(1)},
+  answer:{0:WH_RADIO(1.5), 1:WH_HELM(1)},
+  quiet:{0:WH_RADIO(1), 1:WH_ROOM(2), 2:WH_HELM(1.5)},
+  static:{1:WH_RADIO(2.5), 2:WH_HELM(1)},
+  passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
+  'ferry-promise':{0:WH_ROOM(1.5), 2:WH_MARA(1.5), 3:WH_ROOM(1)},
+  'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
   // the night market: bulbs converging on the gate and the white stairs behind it; then the column of backs
   stairs:{open:move(still([.3, 1.1, 5.4], [.2, 1.75, -3.75]), still([.25, 1.1, 4.5], [.2, 1.8, -3.75]), 24, 9, {bare:true, hide:['mara', 'sil', 'watchman']})},
   rush:{0:move(still([.75, 1.75, 1.9], [.2, 2.7, -7.6]), still([.7, 1.75, 1.3], [.2, 2.75, -7.6]), 10, 9, {bare:true, hide:['mara', 'sil', 'watchman', 'girl', 'woman']})},

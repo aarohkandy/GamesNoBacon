@@ -21,9 +21,11 @@ function noise(cells, rand) {
   return (x, y) => {
     const fx = x / SIZE * cells, fy = y / SIZE * cells
     const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0
-    const at = (i, j) => lattice[((j % cells + cells) % cells) * cells + ((i % cells + cells) % cells)]
     const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty)
-    const a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx, b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx
+    const west = (x0 % cells + cells) % cells, east = west + 1 === cells ? 0 : west + 1
+    const south = (y0 % cells + cells) % cells, row = south * cells, next = south + 1 === cells ? 0 : row + cells
+    const a = lattice[row + west] + (lattice[row + east] - lattice[row + west]) * sx
+    const b = lattice[next + west] + (lattice[next + east] - lattice[next + west]) * sx
     return a + (b - a) * sy
   }
 }
@@ -40,23 +42,34 @@ function map(data, size, srgb) {
   return texture
 }
 
-// Run one painter over a `size` texture, in 1024-unit coordinates. It returns [r, g, b, height, roughness].
+// The one pixel every painter fills: a million fresh arrays a texture kept the collector busy at load.
+const PIXEL = [0, 0, 0, 0, 0]
+function px(r, g, b, h, gloss) {
+  PIXEL[0] = r; PIXEL[1] = g; PIXEL[2] = b; PIXEL[3] = h; PIXEL[4] = gloss
+  return PIXEL
+}
+
+// Run one painter over a `size` texture, in 1024-unit coordinates. It returns px(r, g, b, height, roughness).
 // Row 0 is v = 0.
 function paint(name, size, painter, relief, extra = {}) {
   const colour = new Uint8Array(size * size * 4), rough = new Uint8Array(size * size * 4), normal = new Uint8Array(size * size * 4)
   const height = new Float32Array(size * size), unit = SIZE / size
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const i = y * size + x, [r, g, b, h, gloss] = painter(x * unit, y * unit)
-    colour.set([clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255), 255], i * 4)
-    rough.set([255, clamp(gloss) * 255, 0, 255], i * 4)
-    height[i] = h
+    const i = y * size + x, o = i * 4, p = painter(x * unit, y * unit)
+    colour[o] = clamp(p[0], 0, 255); colour[o + 1] = clamp(p[1], 0, 255); colour[o + 2] = clamp(p[2], 0, 255); colour[o + 3] = 255
+    rough[o] = 255; rough[o + 1] = clamp(p[4]) * 255; rough[o + 3] = 255
+    height[i] = p[3]
   }
   const slope = relief / unit
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const at = (i, j) => height[((j + size) % size) * size + (i + size) % size]
-    const nx = (at(x - 1, y) - at(x + 1, y)) * slope, ny = (at(x, y - 1) - at(x, y + 1)) * slope
-    const length = Math.hypot(nx, ny, 1)
-    normal.set([(nx / length * .5 + .5) * 255, (ny / length * .5 + .5) * 255, (1 / length * .5 + .5) * 255, 255], (y * size + x) * 4)
+  for (let y = 0; y < size; y++) {
+    const row = y * size, below = (y ? y - 1 : size - 1) * size, above = (y + 1 === size ? 0 : y + 1) * size
+    for (let x = 0; x < size; x++) {
+      const nx = (height[row + (x ? x - 1 : size - 1)] - height[row + (x + 1 === size ? 0 : x + 1)]) * slope
+      const ny = (height[below + x] - height[above + x]) * slope
+      const length = Math.sqrt(nx * nx + ny * ny + 1), o = (row + x) * 4
+      normal[o] = (nx / length * .5 + .5) * 255; normal[o + 1] = (ny / length * .5 + .5) * 255
+      normal[o + 2] = (1 / length * .5 + .5) * 255; normal[o + 3] = 255
+    }
   }
   return new THREE.MeshStandardMaterial({ name: 'Station / ' + name, vertexColors: true, map: map(colour, size, true),
     normalMap: map(normal, size), roughnessMap: map(rough, size), roughness: 1, metalness: 0, ...extra })
@@ -84,7 +97,7 @@ function glazed() {
     const grime = step(.55, .85, cloud(x, y) * .6 + soot(x, y) * .5)
     if (edge < 1.3) {
       const g = .75 + fine(x, y) * .5
-      return [74 * g, 66 * g, 52 * g, -.5, .88]
+      return px(74 * g, 66 * g, 52 * g, -.5, .88)
     }
     let h = step(1.3, 7, edge) * 1.1 + t.tx * (u - P / 2) / P + t.ty * (v - P / 2) / P
     let gloss = .13 + mottle(x, y) * .09
@@ -105,9 +118,9 @@ function glazed() {
       const [corner, reach] = t.chip
       const d = (corner & 1 ? P - u : u) + (corner & 2 ? P - v : v) + (fine(x, y) - .5) * 9
       // The white biscuit under the glaze, gone brown.
-      if (d < reach) { const k = .72 + fine(x, y) * .4; return [150 * k, 122 * k, 90 * k, .15, .82] }
+      if (d < reach) { const k = .72 + fine(x, y) * .4; return px(150 * k, 122 * k, 90 * k, .15, .82) }
     }
-    return [r, g, b, h, gloss]
+    return px(r, g, b, h, gloss)
   }, 1.5)
 }
 
@@ -124,6 +137,7 @@ const RIVETS = [
 
 // Old green paint, smooth where it has held. Rust comes out at rivet heads and seams and the foot and runs
 // down; boots and shoulders have knocked small flakes off; stove smoke has blackened the top.
+const NONE = []
 function ironwork() {
   const rand = seeded(8), M = SIZE / TALL
   const tone = noise(9, rand), wob = noise(70, rand), grit = noise(330, rand), flake = noise(96, rand), where = noise(17, rand), runs = noise(150, rand)
@@ -143,7 +157,7 @@ function ironwork() {
     rust = Math.max(rust, step(.42, 0, m + (wob(x, y) - .5) * .34) * (.55 + grit(x, y) * .7))
     if (column) {
       const lean = (wob(x * 2, y) - .5) * .012
-      for (const r of rows.get(Math.floor(m * 8)) ?? []) {
+      for (const r of rows.get(Math.floor(m * 8)) ?? NONE) {
         const dx = across - r.x, dy = m - r.y, d = Math.hypot(dx, dy)
         if (d < .034 && r.halo < .7) rust = Math.max(rust, step(.034, .018, d + (grit(x, y) - .5) * .02) * (.45 + r.halo))
         if (r.long && dy < 0 && -dy < r.long) {
@@ -166,8 +180,8 @@ function ironwork() {
     const k = .9 + tone(x, y) * .2
     let r = 33 * k, g = 55 * k, b = 43 * k, gloss = .3 + tone(x, y) * .1, h = 0
     const t = clamp(rust), core = step(.55, 1, t)
-    const brown = [92 - core * 34, 56 - core * 22, 35 - core * 12].map(n => n * (.82 + grit(x, y) * .4))
-    r += (brown[0] - r) * t; g += (brown[1] - g) * t; b += (brown[2] - b) * t
+    const brown = .82 + grit(x, y) * .4
+    r += ((92 - core * 34) * brown - r) * t; g += ((56 - core * 22) * brown - g) * t; b += ((35 - core * 12) * brown - b) * t
     gloss += t * .42
     // Small sharp flakes at boot and shoulder height: red lead showing, black iron in the deepest.
     const knocked = Math.max(1 - step(.62, .85, m), step(1.18, 1.38, m) * (1 - step(1.55, 1.75, m)))
@@ -179,7 +193,7 @@ function ironwork() {
     }
     const soot = step(2.2, 3.95, m + (where(x, y) - .5) * .5) * .62, foot = (1 - step(0, .22, m)) * .5
     const dim = (1 - soot) * (1 - foot)
-    return [r * dim, g * dim, b * dim, h, gloss + soot * .35]
+    return px(r * dim, g * dim, b * dim, h, gloss + soot * .35)
   }, 1.2, { metalness: .2 })
 }
 
@@ -199,12 +213,12 @@ function flagstones() {
     for (let i = 0; i < list.length; i++) if (x >= list[i].at) k = i
     const stone = list[k], left = (x - stone.at + SIZE) % SIZE, right = (list[(k + 1) % list.length].at - x + SIZE) % SIZE
     const edge = Math.min(left, right, v, C - v) + (grain(x, y) - .5) * 3
-    if (edge < 2.4) { const g = .7 + grain(x, y) * .6; return [46 * g, 41 * g, 34 * g, -.9, .93] }
+    if (edge < 2.4) { const g = .7 + grain(x, y) * .6; return px(46 * g, 41 * g, 34 * g, -.9, .93) }
     const shade = stone.tone * (.84 + cloud(x, y) * .2 + grain(x, y) * .14)
     const dark = step(.45, .95, stain(x, y) * .7 + cloud(x, y) * .3) * .34 + step(.74, .92, pit(x, y)) * .14
-    const c = [110 + stone.warm * 22, 101 + stone.warm * 8, 86 - stone.warm * 12].map(n => n * shade * (1 - dark))
-    return [c[0], c[1], c[2], step(2.4, 9, edge) * .8 + stone.lift + grain(x, y) * .35 - step(.7, .85, pit(x, y)) * .5,
-      .66 + grain(x, y) * .2 - step(.5, .9, stain(x, y)) * .2]
+    return px((110 + stone.warm * 22) * shade * (1 - dark), (101 + stone.warm * 8) * shade * (1 - dark), (86 - stone.warm * 12) * shade * (1 - dark),
+      step(2.4, 9, edge) * .8 + stone.lift + grain(x, y) * .35 - step(.7, .85, pit(x, y)) * .5,
+      .66 + grain(x, y) * .2 - step(.5, .9, stain(x, y)) * .2)
   }, 1.4)
 }
 

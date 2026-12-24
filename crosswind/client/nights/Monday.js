@@ -8,6 +8,10 @@ import { scannedMaterial } from '../materials.js'
 import { dressMaterial } from '../dress-kit.js'
 import { standing } from '../avatars.js'
 
+// The beam never blinds: its whole cone stays above head height everywhere a player can stand
+// (tests/night-scenes.test.js), and the fog shows it. It sweeps over the avenue, not into it.
+export const BEAM = { angle: .095, height: 10.8, swing: 9, reach: 6 }
+
 // A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
 export const row = { fog: [0x1a2434, 20, 120], sky: [0x080d18, 0x1a2434], key: [0x6a80a8, .25], lampLevel: .8, rain: 0, fires: [true, false, false] }
 
@@ -174,7 +178,7 @@ export function build(ctx) {
   // above the street: nobody at head height is hidden by it.
   const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareMap(), color: 0xcfe4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   glare.renderOrder = 4
-  const aim = v(0, 2.5, 6), dir = v(0, 0, 1), to = v(0, 0, 0)
+  const aim = v(0, BEAM.height, BEAM.reach), dir = v(0, 0, 1), to = v(0, 0, 0)
   glare.onBeforeRender = (_, __, camera) => {
     to.setFromMatrixPosition(camera.matrixWorld).sub(glare.position)
     const distance = to.length()
@@ -196,7 +200,7 @@ export function build(ctx) {
   function update(time, game) {
     const step = last === null ? 0 : Math.min(.05, Math.max(0, time - last))
     last = time
-    aim.set(6 * Math.sin(time * .45), 2.5, 6)
+    aim.set(BEAM.swing * Math.sin(time * .45), BEAM.height, BEAM.reach)
     head.lookAt(aim)
     fork.rotation.y = Math.atan2(aim.x - LAMP.x, aim.z - LAMP.z)
     dir.copy(aim).sub(LAMP).normalize()
@@ -206,7 +210,7 @@ export function build(ctx) {
     spot.position.copy(LAMP).addScaledVector(dir, .7)
     spot.target.position.copy(aim)
     spot.color.set(0xcfe4ff)
-    Object.assign(spot, { intensity: 5000, distance: 100, decay: 2, angle: .2, penumbra: .5 })
+    Object.assign(spot, { intensity: 5000, distance: 100, decay: 2, angle: BEAM.angle, penumbra: .5 })
     spot.userData.beam = 1
     for (const man of men) man.update(step)
     // The clock creeps from five to nine up to nine over the first round (blackwater's hands).

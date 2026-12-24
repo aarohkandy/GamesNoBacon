@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { nodes } from '../../src/story/index.js';
 import { voiceManifest } from '../voices.mjs';
 import { transmissions } from '../transmissions.mjs';
+import { LINES } from '../../src/night/lines.js';
+import { dialogueId } from '../../src/dialogue-id.js';
 
 const clips = { ...voiceManifest(), ...transmissions() };
 // n in direction.txt is the order of first use, scene by scene.
@@ -26,5 +28,15 @@ const rows = [...order].map((id, i) => {
   return { n: i + 1, id, speaker: clips[id].speaker, text: clips[id].text, level: d.level, direction: d.direction, manner: LEVEL[d.level][0], cb: LEVEL[d.level][1] };
 });
 if (rows.length !== sheet.size) throw new Error(`Direction has ${sheet.size} rows, script has ${rows.length}. Script changed: renumber.`);
+// The night's pieces speak keyed lines (src/night/lines.js) with their own direction sheet. A line a scene already says is skipped.
+const night = new Map(readFileSync(new URL('night-direction.txt', import.meta.url), 'utf8').split('\n')
+  .filter(l => /^\w+\|/.test(l)).map(l => { const [key, level, direction] = l.split('|'); return [key, { level, direction }]; }));
+const said = new Set(rows.map(r => r.id));
+for (const [key, [speaker, text]] of Object.entries(LINES)) {
+  const id = dialogueId(speaker, text), d = night.get(key);
+  if (said.has(id)) continue;
+  if (!d) throw new Error('No direction for night line ' + key);
+  rows.push({ n: rows.length + 1, key, night: true, id, speaker, text, level: d.level, direction: d.direction, manner: LEVEL[d.level][0], cb: LEVEL[d.level][1] });
+}
 writeFileSync(process.argv[2], JSON.stringify(rows));
 console.log(rows.length, 'lines');

@@ -1,0 +1,74 @@
+// Shaders built before anything is drawn with them. Anything that draws a new scene, or a known one under new
+// lights, awaits ready() first: a program left to its first draw stops the page until the graphics process has
+// linked it, one program at a time.
+import * as T from 'three';
+
+// every render target gives the same programs (linear output, no tone mapping), so one of 1x1 serves them all
+const offscreen = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType});
+
+// AbortSignal's timer also runs under a test clock, which freezes frames and setTimeout alike
+export const nextFrame = () => new Promise(done => { requestAnimationFrame(done); AbortSignal.timeout(100).addEventListener('abort', done); });
+
+/**
+ * A few objects per frame, so the picture that is up keeps moving, then wait until every program is linked.
+ * setup: puts the scene in the state it will be drawn in and returns the undo; both happen inside one slice.
+ * (compileAsync is not enough: it asks only after the last program of each material, and a material shared by
+ * skinned, instanced and plain meshes has several. It also builds nothing for the shadow pass.)
+ */
+export async function ready(renderer, scene, camera, setup) {
+  // compile() takes lights, fog and sky light from the target; the shadow pass has neither fog nor sky light
+  const bare = Object.create(scene, {fog:{value:null}, environment:{value:null}});
+  const run = fn => {
+    const target = renderer.getRenderTarget(), undo = setup?.();
+    renderer.setRenderTarget(offscreen);
+    fn();
+    renderer.setRenderTarget(target);
+    undo?.();
+  };
+  let since = performance.now();
+  const breathe = async () => {
+    if (performance.now() - since > 8) { await nextFrame(); since = performance.now(); }
+  };
+  const parts = [];
+  scene.traverse(o => { if (o.material) parts.push(o); });
+  for (const part of parts) {
+    run(() => renderer.compile(part, camera, scene));
+    await breathe();
+  }
+  for (const [object, material, side, map, alphaMap, alphaTest] of shadowCasts()) {
+    run(() => {
+      Object.assign(material, {side, map, alphaMap, alphaTest});
+      renderer.compile(Object.create(object, {material:{value:material}, children:{value:[]}}), camera, bare);
+    });
+    await breathe();
+  }
+  while (renderer.info.programs.some(program => !program.isReady())) await nextFrame();
+
+  /** What the shadow map would draw here, people not yet placed included: asked in a render that draws nothing. */
+  function shadowCasts() {
+    const casts = new Map();
+    run(() => {
+      const draw = renderer.renderBufferDirect, put = [], lamps = [];
+      scene.traverse(o => {
+        const hidden = !o.visible && !o.getObjectByProperty('isLight', true);
+        if (hidden || o.isMesh && o.frustumCulled) put.push([o, o.visible, o.frustumCulled]);
+        if (hidden) o.visible = true;
+        if (o.isMesh) o.frustumCulled = false;
+        if (o.isLight && o.shadow) { lamps.push([o.shadow, o.shadow.autoUpdate]); o.shadow.autoUpdate = true; }
+      });
+      renderer.renderBufferDirect = (view, from, geometry, material, object) => {
+        if (from === null && object) casts.set(object.uuid + material.uuid + material.side,
+          [object, material, material.side, material.map, material.alphaMap, material.alphaTest]);
+      };
+      renderer.shadowMap.needsUpdate = true;
+      try { renderer.render(scene, camera); }
+      finally {
+        renderer.renderBufferDirect = draw;
+        for (const [o, visible, culled] of put) { o.visible = visible; o.frustumCulled = culled; }
+        // the maps were cleared and nothing drawn into them: every lamp draws again on the next frame
+        for (const [shadow, auto] of lamps) { shadow.autoUpdate = auto; shadow.needsUpdate = true; }
+      }
+    });
+    return casts.values();
+  }
+}

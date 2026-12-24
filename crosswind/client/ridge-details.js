@@ -6,7 +6,7 @@ const ash = 0xc7a477, oak = 0x80634a, weathered = [0xaaa49a, 0x98938a, 0x86817a]
 
 // These details sit on the existing floor, facade or roof surfaces. All solid
 // cover and every walkable floor are still supplied by the shared level plan.
-/** @param {{ top: Function }} [caps] */
+/** @param {{ top: Function, bank: Function }} [caps] */
 export function dressStation(frame, loc, low, lights = [], caps) {
   const world = frame(0,0)
   let seed = 407
@@ -29,27 +29,10 @@ export function dressStation(frame, loc, low, lights = [], caps) {
     }
   }
 
-  // Snow banked against every footing. The wind comes from the north-west, so
-  // those walls carry deeper drifts; each one has its own crest, toe and lumps.
+  // Snow banked against every footing. The wind comes from the north-west, so those
+  // walls carry deeper drifts. Nobody collides with a drift: it stays ankle deep.
   function windrow(f,width,scale,lee) {
-    const n=Math.max(3,Math.ceil(width/(low?1.1:.55)))
-    const phase=rand()*9
-    let previous
-    for (let i=0;i<=n;i++) {
-      const u=(i/n-.5)*width
-      const end=i===0 || i===n
-      const size=(end ? .08 : (.5+rand()*.4)*(1+.55*Math.sin(u*1.3+phase))*lee)*scale
-      // Nobody collides with a drift, so it stays ankle deep where feet can go.
-      const h=Math.min(.27,.25*size), r=Math.min(.6,.5*size)
-      // Start inside the footing and feather into the ground at both ends.
-      const row=[f.p(u,h,-.006),f.p(u,h*(.95+.1*rand()),r*.2),f.p(u,h*.62,r*(.42+.08*rand())),
-        f.p(u,h*.22,r*.72),f.p(u,.002,r*(1+.25*rand()))]
-      if (previous) {
-        const tones=[0xf4f8ff,0xeef4ff,0xe4ecfa,0xdde8f8]
-        for (let k=0;k<4;k++) f.quad('plaster',tones[k],previous[k+1],row[k+1],row[k],previous[k])
-      }
-      previous=row
-    }
+    caps.bank(f,width,.15*scale*lee,.44*scale*lee,low?.9:.52)
   }
   for (const b of boxes) {
     if (!['lodge','curb','spruce','bin','panel'].includes(b.kind)) continue

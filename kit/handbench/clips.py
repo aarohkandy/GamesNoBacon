@@ -360,7 +360,172 @@ def m_randthrow(r, l, a, seconds=12):
         track.hold(rng.uniform(.15, .5))
 
 
-MOTIONS = {'randthrow': m_randthrow, 'rand': m_rand, 'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
+def m_held(r, l, a):
+    """A fist held for twenty seconds, drifting a little, then thrown. One shot, and it must come."""
+    rng = random.Random(random.random())
+    r.up(.6)
+    r.to(.3, curl=FIST)
+    closed = r.t
+    while r.t < closed + 20:
+        r.to(rng.uniform(.8, 2.0), pos=(-.21 + rng.uniform(-.05, .05), -.30 + rng.uniform(-.03, .03), 1.50 + rng.uniform(-.05, .05)))
+        r.hold(rng.uniform(.3, 1.2))
+    r.to(.35, pos=UP['right'])
+    r.hold(.3)
+    start = r.t
+    r.to(.11, ease='throw', curl=OPEN, spread=1.0, pos=(-.21, -.42, 1.52))
+    a.append(dict(type='burst', hand='right', kind='held', t_close=closed, t_start=start, t_open=start + .05, t_end=r.t, open_ms=110))
+    r.hold(.5)
+    r.down(.5)
+
+
+def m_oneheld(r, l, a):
+    """One fist held still while the other throws, three times; then the held one goes."""
+    r.up(.6)
+    l.up(.6)
+    l.to(.3, curl=FIST)
+    for d in ('forward', 'out', 'up'):
+        r.until(l.t + .2)
+        move_throw(r, a, .1, d)
+        l.until(r.t)
+    move_throw(l, a, .11, 'forward', hold=.5)
+
+
+def m_lrl(r, l, a):
+    """Left, right, left, right, quickly."""
+    r.up(.6)
+    l.up(.6)
+    t = max(r.t, l.t)
+    for i in range(8):
+        track = l if i % 2 == 0 else r
+        track.until(t)
+        base = UP[track.side]
+        track.to(.22, curl=FIST, pos=base)
+        closed = track.t
+        track.hold(.3)
+        start = track.t
+        track.to(.1, ease='throw', curl=OPEN, spread=1.0, pos=(base[0], base[1] - .12, base[2]))
+        a.append(dict(type='burst', hand=track.side, kind='alternate', t_close=closed, t_start=start, t_open=start + .045, t_end=track.t, open_ms=100))
+        t = track.t + .12
+        track.hold(.25)
+        track.to(.3, curl=.12, pos=base)
+
+
+def m_slowopen(r, l, a):
+    """Fists opened slowly: a gift, never a throw."""
+    r.up(.6)
+    l.up(.6)
+    for i, s in enumerate((1.0, 1.6, 2.4, .8, 1.3, 2.0)):
+        track, other = (r, l) if i % 2 == 0 else (l, r)
+        track.until(other.t)
+        track.to(.3, curl=FIST, pos=UP[track.side])
+        track.hold(.6)
+        base = UP[track.side]
+        track.to(s, ease='linear' if i % 2 else 'smooth', curl=OPEN, spread=.8, pos=(base[0], base[1] - .05, base[2] + .02))
+        track.hold(.4)
+        track.to(.4, curl=.2, pos=base)
+    r.down(.5)
+    l.down(.5)
+
+
+def drink(track, rng):
+    """Pick a cup off the desk, drink, put it down, let go."""
+    s = track.sign
+    desk = (s * rng.uniform(.14, .28), rng.uniform(-.42, -.34), 1.30)
+    mouth = (s * rng.uniform(.02, .08), rng.uniform(-.28, -.23), rng.uniform(1.58, 1.66))
+    side = (-s * .9, -.3, .1)
+    track.to(rng.uniform(.5, .8), pos=desk, curl=.3, palm=side, point=(-s * .6, -.2, .7))
+    track.to(.25, curl=rng.uniform(.58, .75))
+    track.to(rng.uniform(.6, 1.0), pos=mouth, point=(-s * .8, .1, .5))
+    track.hold(rng.uniform(.5, 1.4))
+    track.to(rng.uniform(.5, .9), pos=desk)
+    track.hold(.2)
+    track.to(rng.uniform(.12, .35), ease=rng.choice(('smooth', 'throw')), curl=rng.choice((OPEN, .15, .3)), spread=rng.uniform(.2, 1))
+    track.to(rng.uniform(.3, .7), pos=(desk[0] + s * .06, desk[1], 1.42), curl=.3, palm=(0, -1, 0), point=(0, -.12, 1))
+
+
+def m_drink(r, l, a):
+    rng = random.Random(random.random())
+    for track in (r, l, r, l, r):
+        other = l if track is r else r
+        track.until(other.t)
+        drink(track, rng)
+        track.hold(rng.uniform(.2, .8))
+    r.down(.5)
+    l.down(.5)
+
+
+def m_leavethrow(r, l, a):
+    """Throws so big that the open hand leaves the picture."""
+    r.up(.6)
+    l.up(.6)
+    for i, (d, s, size) in enumerate((('out', .14, 2.6), ('out', .14, 2.6), ('up', .12, 2.4), ('up', .12, 2.4),
+                                      ('down', .14, 2.6), ('down', .14, 2.6), ('upout', .12, 2.4), ('upout', .1, 2.4))):
+        track, other = (r, l) if i % 2 == 0 else (l, r)
+        track.until(other.t)
+        move_throw(track, a, s, d, size=size)
+
+
+def m_mix(r, l, a, seconds=11):
+    """Training only: throws of every sort in among everything that is not one."""
+    rng = random.Random(random.random())
+    r.up(rng.uniform(.3, .7))
+    l.until(rng.uniform(0, .5))
+    l.up(.5)
+    while min(r.t, l.t) < seconds:
+        track = r if r.t <= l.t else l
+        s = track.sign
+        k = rng.random()
+        base = (s * rng.uniform(.04, .3), rng.uniform(-.42, -.24), rng.uniform(1.34, 1.66))
+        palm = rng.choice(((0, -1, 0), (0, -1, 0), (-.6, -.7, 0), (.6, -.7, 0), (0, -.5, -.8), (1, -.3, 0)))
+        fist = rng.choice((FIST, FIST, FIST, .9, LOOSE))
+        if k < .46:                                                   # a throw
+            track.to(rng.uniform(.2, .45), pos=base, curl=fist, palm=palm, point=(0, -.12, 1), spread=.3)
+            closed = track.t
+            track.hold(rng.choice((.15, .3, .5, .8, 1.5)) * rng.uniform(.8, 1.4))
+            dur = rng.uniform(.06, .2)
+            size = rng.choice((0, .6, 1, 1, 1.2, 2.4))
+            d = rng.choice(((0, -1, 0), (s, -.3, 0), (-s, -.3, 0), (0, -.2, 1), (0, -.3, -1), (s * .7, -.3, .7)))
+            start = track.t
+            track.to(dur, ease='throw', curl=rng.choice((OPEN, OPEN, .12)), spread=1.0,
+                     pos=tuple(b + x * .13 * size for b, x in zip(base, d)))
+            a.append(dict(type='burst', hand=track.side, kind='mix', t_close=closed, t_start=start,
+                          t_open=start + dur * .45, t_end=track.t, open_ms=round(dur * 1000)))
+            track.hold(rng.uniform(.15, .6))
+        elif k < .54:                                                 # a slow opening
+            track.to(rng.uniform(.2, .45), pos=base, curl=fist, palm=palm, point=(0, -.12, 1))
+            track.hold(rng.uniform(.2, .8))
+            track.to(rng.uniform(.6, 2.0), ease=rng.choice(('smooth', 'linear')), curl=OPEN, spread=rng.uniform(.3, 1))
+            track.hold(rng.uniform(.1, .5))
+        elif k < .60:                                                 # a fist carried about
+            track.to(rng.uniform(.2, .4), pos=base, curl=fist, palm=palm, point=(0, -.12, 1))
+            for _ in range(rng.randint(1, 3)):
+                track.to(rng.uniform(.12, .5), ease=rng.choice(('smooth', 'throw', 'linear')),
+                         pos=(s * rng.uniform(-.02, .36), rng.uniform(-.48, -.2), rng.uniform(1.2, 1.7)))
+            track.to(rng.uniform(.3, .8), pos=base if rng.random() < .5 else DOWN[track.side])
+        elif k < .82:                                                 # talking
+            for _ in range(rng.randint(2, 6)):
+                pos = (s * rng.uniform(.05, .34), rng.uniform(-.42, -.2), rng.uniform(1.25, 1.66))
+                turn = rng.choice(((0, -1, 0), (-.7, -.7, 0), (.7, -.7, 0), (0, -.3, 1), (0, 1, .3)))
+                track.to(rng.uniform(.1, .7), ease=rng.choice(('smooth', 'throw', 'linear')), pos=pos,
+                         curl=rng.choice((OPEN, .15, RELAXED, RELAXED, .5, .62, .75)), palm=turn, spread=rng.uniform(0, 1))
+                track.hold(rng.uniform(0, .3))
+        elif k < .90:                                                 # face
+            face = (s * rng.uniform(.04, .13), rng.uniform(-.27, -.23), rng.uniform(1.54, 1.72))
+            track.to(rng.uniform(.4, .9), pos=face, curl=rng.uniform(.4, .8), point=(-s * .35, .25, 1), palm=(-s * .8, .5, 0))
+            for i in range(rng.randint(2, 6)):
+                track.to(rng.uniform(.1, .2), curl=rng.uniform(.25, .85))
+            if rng.random() < .5:
+                track.to(rng.uniform(.1, .3), curl=OPEN)
+            track.to(rng.uniform(.3, .7), pos=base, curl=rng.uniform(.1, .4), point=(0, -.12, 1), palm=(0, -1, 0))
+        elif k < .95:
+            drink(track, rng)
+        else:
+            track.to(rng.uniform(.3, .7), pos=DOWN[track.side], curl=RELAXED, point=(0, -.12, 1), palm=(0, -1, 0))
+            track.hold(rng.uniform(.2, 1.0))
+
+
+MOTIONS = {'held': m_held, 'oneheld': m_oneheld, 'lrl': m_lrl, 'slowopen': m_slowopen, 'drink': m_drink,
+           'leavethrow': m_leavethrow, 'mix': m_mix, 'randthrow': m_randthrow, 'rand': m_rand, 'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
            'talk2': m_talk2, 'slow': m_slow, 'fast': m_fast, 'stillmove': m_still_move, 'toward': m_toward, 'sideup': m_side_up,
            'loose': m_loose, 'shieldbig': m_shield_big, 'relaxed': m_relaxed, 'face': m_face, 'leave': m_leave}
 
@@ -413,7 +578,39 @@ def _throws(i):
 
 
 TRAIN = [_train(i) for i in range(90)] + [_throws(i) for i in range(90, 210)]
-CLIPS = {c['name']: c for c in FIRST + MORE + WIDE + TRAIN}
+
+
+def _seq(i):
+    """Training only: whole sequences, every frame, for the judge of a whole throw."""
+    g = random.Random(9000 + i)
+    return clip('mix', g.choice(('bright', 'lamp', 'lamp', 'lamp', 'screen', 'screen', 'dim', 'dim', 'window')), g.choice(('light', 'dark')),
+                g.choice(('body_male', 'body_female')), (480, 360), g.choice((1, 1, 2)), f'seq-{i:03d}', g.random() < .5,
+                g.uniform(-.25, .4))
+
+
+SEQ = [_seq(i) for i in range(96)]
+
+
+def _held():
+    """Never trained or tuned on: rooms, cameras, distances and seeds of their own. Scored, and only scored."""
+    out = []
+    for n, (motion, light, skin, body, back, sleeves, size) in enumerate((
+            ('dirs', 'lamp', 'light', 'body_female', .1, False, (640, 480)), ('dirs', 'dim', 'dark', 'body_male', 0, True, (640, 480)),
+            ('dirs2', 'screen', 'dark', 'body_female', -.1, True, (640, 480)), ('dirs2', 'bright', 'light', 'body_male', .2, False, (1280, 720)),
+            ('one', 'dim', 'light', 'body_male', 0, False, (640, 480)), ('one', 'window', 'dark', 'body_female', .15, True, (640, 480)),
+            ('fast', 'lamp', 'dark', 'body_male', 0, True, (640, 480)), ('leavethrow', 'lamp', 'light', 'body_male', 0, False, (640, 480)),
+            ('held', 'screen', 'light', 'body_female', 0, False, (640, 480)), ('oneheld', 'lamp', 'light', 'body_female', 0, True, (640, 480)),
+            ('lrl', 'dim', 'light', 'body_female', -.1, False, (640, 480)), ('slowopen', 'lamp', 'dark', 'body_male', 0, False, (640, 480)),
+            ('drink', 'bright', 'dark', 'body_female', 0, False, (640, 480)), ('drink', 'lamp', 'light', 'body_male', .1, True, (640, 480)),
+            ('talk', 'dim', 'light', 'body_male', 0, False, (640, 480)), ('talk2', 'lamp', 'dark', 'body_female', 0, True, (640, 480)),
+            ('face', 'dim', 'light', 'body_female', -.15, False, (640, 480)), ('relaxed', 'lamp', 'light', 'body_male', 0, False, (640, 480)),
+            ('shieldbig', 'lamp', 'light', 'body_male', 0, False, (640, 480)), ('cross', 'dim', 'dark', 'body_male', 0, True, (640, 480)))):
+        out.append(clip(motion, light, skin, body, size, 1 + n % 2, f'held-{motion}-{light}-{skin}', sleeves, back))
+    return out
+
+
+HELD = _held()
+CLIPS = {c['name']: c for c in FIRST + MORE + WIDE + TRAIN + SEQ + HELD}
 
 
 def build(name):

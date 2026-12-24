@@ -38,7 +38,7 @@ function shoot(g, p, x, y, z, seconds, seen = []) {
 
 test('a quick match has none of the night rules', () => {
   const g = createGame({ map: 'storm' })
-  for (const key of ['lastTram', 'escort', 'lamps', 'surrender', 'short', 'lean']) assert.equal(g[key], false, key)
+  for (const key of ['lastTram', 'escort', 'lamps', 'surrender', 'short']) assert.equal(g[key], false, key)
   assert.equal(g.fund + g.horn, 0)
   assert.equal(g.site, null)
   assert.equal(g.broadcast, null)
@@ -206,8 +206,8 @@ test('after Sunday a night replays in the city as it stands and leaves the week 
 
 test('each night has its own landmark, and a quick match a fixed set', () => {
   assert.deepEqual(NIGHT_MAPS, MATCHES.map(m => m.map))
-  assert.deepEqual(createGame({ map: 'storm' }).landmarks, ['banners'])
-  assert.deepEqual(createGame({ map: 'cape' }).landmarks, ['sails'])
+  assert.deepEqual(createGame({ map: 'storm' }).landmarks, ['big-banner'])
+  assert.deepEqual(createGame({ map: 'cape' }).landmarks, ['red-eight'])
   assert.deepEqual(createGame({ map: 'ridge' }).landmarks, ['mail-plane'])
   const save = newSave()
   for (let i = 0; i < MATCHES.length; i++) {

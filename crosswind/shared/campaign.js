@@ -10,47 +10,47 @@ export const SAVE_KEY = 'crosswind.campaign'
 export const MATCHES = [
   {
     day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.4, wins: 3, gear: ['pulse', 'gust'], botWait: 8,
-    escort: true, lastTram: true, lean: true,
+    escort: true, lastTram: true,
     before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'THEY HAVE PUT A LAMP UNDER THE CLOCK AND ARE LOOKING FOR YOU', 'WE HAVE PISTOLS AND TWO GUNS FROM THE DOCKS', 'THE OTHERS WILL COVER YOU. THE WIRE IS YOURS TO SET', 'GET IT UP AT A OR B. THEN COME HOME'],
     won: ['THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS', 'YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN', 'I TOLD HER YES'],
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
   },
   {
-    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.2, wins: 3, broken: 'hydrant', lean: true,
+    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.2, wins: 3, broken: 'hydrant',
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD BOTH CORNERS'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
     lost: ['THE CORNER IS THEIRS AND THE COAL STORE WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
   },
   {
     day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 3.3, wins: 3, broken: 'fusebox',
-    lamps: true, lean: true,
-    before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THEY HAVE SENT A BALLOON UP OVER THE CLOCK. IT CARRIES ONE RED LAMP', 'THE LAMPLIGHTERS PUT THEM BACK FOR A FEW SECONDS AT A TIME', 'ABEL WILL CALL BEFORE THE LAMPS COME UP', 'GOOD MEN. DO NOT WASTE THEIR DARK'],
+    lamps: true,
+    before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THEY SENT A BALLOON UP WITH ONE RED LAMP. IT SITS ON THE AVENUE ROOFS', 'THE LAMPLIGHTERS PUT THEM BACK FOR A FEW SECONDS AT A TIME', 'ABEL WILL CALL BEFORE THE LAMPS COME UP', 'GOOD MEN. DO NOT WASTE THEIR DARK'],
     won: ['A LAMPLIGHTER CALLED ABEL CAME TO THE HALL', 'HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS', 'HE SAID HE DID NOT MIND IT DARK ONCE'],
     lost: ['THE DARK DID NOT TAKE SIDES', 'WE ARE COUNTING THE CHALK ON THE AVENUE', 'GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS']
   },
   {
     day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 3.3, wins: 3, live: 60,
-    site: 'A', horn: 20, lean: true,
-    before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN', 'IT IS IN WITH EVERY PORTHOLE LIT. THERE IS A RED FLARE OVER IT', 'THE TIDE GIVES THEM ONE MINUTE A TRY', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
+    site: 'A', horn: 20,
+    before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN', 'IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES', 'THE TIDE GIVES THEM ONE MINUTE A TRY', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],
     lost: ['THEY ARE ASHORE', 'SOME OF THEM WERE AT SCHOOL WITH OUR BOYS', 'THEY LOOKED AT THE GROUND AS THEY PASSED']
   },
   {
     day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 4.5, wins: 3, money: 2400,
     fund: 1500, shut: 'bond',
-    before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR TRAM ON THE CRANE. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'BURN THE STORE OPEN AND EVERY MAN CAN BUY AGAIN'],
+    before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'BURN THE STORE OPEN AND EVERY MAN CAN BUY AGAIN'],
     won: ['THREE HUNDRED AND TWELVE FAMILIES EAT THIS WEEK', 'MRS QUILL HAS HER RING BACK ON', 'SHE PAWNED IT ON SUNDAY'],
     lost: ['THE FUND STAYS BEHIND THEIR IRON DOOR', 'THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT', 'IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU']
   },
   {
     day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 3.2, wins: 4, gear: ['pulse', 'prism'],
-    surrender: true, short: true, lean: true,
+    surrender: true, short: true,
     before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'THEIR TRAIN IS STOPPED ON THE VIADUCT WITH EVERY WINDOW LIT', 'RIFLES AND PISTOLS ONLY. THERE ARE NOT MANY ROUNDS', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU', 'IF ONE OF THEM ASKS TO GO, YOU WILL HAVE TO DECIDE'],
     won: ['THE TRAIN STOOD AT THE HALT TILL MORNING', 'THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN', 'I HAD NOT PLANNED FOR THAT'],
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 4.6, wins: 5, lean: true,
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 4.6, wins: 5,
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE FACE IS OFF THE CLOCK. IT HANGS BY ONE ARM AND IS STILL LIT', 'BLACKWATER IS AS YOU LEFT IT. SOME OF IT IS BROKEN', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
     lost: ['THE AIR WENT DEAD AT THE THIRD SENTENCE', 'PEOPLE LEFT THEIR SETS ON AFTERWARDS', 'THEY ARE STILL LISTENING. GO AGAIN']
@@ -284,7 +284,7 @@ export function matchOptions(save) {
     foeTeam: m.side === 'attack' ? 'b' : 'a',
     foeLevel: Math.max(1, Math.min(10, Math.round((m.foe + along(ANSWER, save.skill ?? UNKNOWN) - eased) * 10) / 10)),
     wins: m.wins, mask, tram: !!(mask & TRAM_BIT), landmarks: landmarksFor(save) }
-  for (const key of ['money', 'gear', 'live', 'botWait', 'lastTram', 'escort', 'lamps', 'site', 'horn', 'fund', 'surrender', 'short', 'lean']) {
+  for (const key of ['money', 'gear', 'live', 'botWait', 'lastTram', 'escort', 'lamps', 'site', 'horn', 'fund', 'surrender', 'short']) {
     if (m[key] !== undefined) options[key] = m[key]
   }
   const mate = mateFor(save, save.match)

@@ -85,7 +85,7 @@ def augment(x, y):
         x[soft] = F.avg_pool2d(F.pad(x[soft], (1, 1, 1, 1), mode='reflect'), 3, 1)
     v = lambda a, b: r(a, b)[:, None, None, None]
     x = (x.clamp(0, 255) / 255) ** torch.exp(v(-.7, .7)) * 255
-    dark = torch.where(torch.rand(B) < .35, r(.12, .6), r(.7, 1.25))[:, None, None, None]
+    dark = torch.where(torch.rand(B) < .5, torch.exp(r(np.log(.07), np.log(.6))), r(.7, 1.25))[:, None, None, None]
     x = x * dark + torch.randn_like(x) * v(0, 6)
     return x.clamp(0, 255).round(), out
 
@@ -93,7 +93,7 @@ def augment(x, y):
 def normalise(x):
     mean = x.mean((2, 3), keepdim=True)
     std = x.std((2, 3), keepdim=True, unbiased=False)
-    return (x - mean) / std.clamp(min=6)
+    return (x - mean) / std.clamp(min=2.5)
 
 
 def targets(y):

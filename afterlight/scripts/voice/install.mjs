@@ -4,12 +4,16 @@
 import { copyFile, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { voiceCatalog } from '../../src/voice-catalog.js';
+import { LINES } from '../../src/night/lines.js';
+import { dialogueId } from '../../src/dialogue-id.js';
 
 const project = resolve(import.meta.dirname, '../..');
 const source = resolve(process.argv[2]);
 const final = process.argv.includes('--final');
 // A take with the wrong words, noise or a cut ending is worse than silence.
 const bad = take => (take.rejected ?? []).some(why => ['error', 'words', 'clipped', 'cut ending', 'noise', 'rambles'].includes(why));
+// The night's lines are in no scene's list: a --final install of the script's takes must not drop them.
+const night = new Set(Object.values(LINES).map(([speaker, text]) => dialogueId(speaker, text)));
 const index = JSON.parse(await readFile(resolve(source, 'index.json'), 'utf8'));
 const catalog = { ...voiceCatalog };
 const wordsPath = resolve(project, 'assets/voices/words.json');
@@ -24,10 +28,12 @@ for (const [id, take] of Object.entries(index)) {
   if (!bytes.equals(await readFile(to).catch(() => Buffer.alloc(0)))) { await copyFile(from, to); copied++; }
   catalog[id] = take.seconds;
   words[id] = take.words;
+  const lips = await readFile(resolve(source, 'lips', id + '.json')).catch(() => null); // face curves, when they came with the takes
+  if (lips) await writeFile(resolve(project, 'assets/lips', id + '.json'), lips);
 }
 let dropped = 0;
 if (final) for (const id of Object.keys(catalog)) {
-  if (index[id] && !bad(index[id])) continue;
+  if (index[id] ? !bad(index[id]) : night.has(id)) continue;
   delete catalog[id];
   delete words[id];
   await rm(resolve(project, 'assets/voices', id + '.m4a'), { force: true });

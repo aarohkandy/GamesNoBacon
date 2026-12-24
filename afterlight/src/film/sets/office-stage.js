@@ -36,6 +36,8 @@ export async function stageOffice(kit, group, stage, models, name) {
   const walk = (who, asset, p, yaw, clip, ids, o = {}) => stage.person(who, asset, { p, yaw, clip, ids, ...o });
 
   kit.std('orange', { color: 0xd8660e, roughness: .55 });
+  kit.std('girder', { color: 0x2c3436, roughness: .55, metalness: .6 });
+  kit.std('plate', { color: 0x6c7478, roughness: .4, metalness: .7 });
   const clock = makeClockFace(kit, .165);
   clock.mesh.material.emissiveIntensity = .14;
 
@@ -105,7 +107,7 @@ export async function stageOffice(kit, group, stage, models, name) {
     for (const [x, year] of [[-.36, 'TONIGHT'], [.31, 'NINE YEARS AGO']]) paper(/^ORDER on her desk:/, x, .2, .22, .3, { draw: (g, w, h) => {
       g.fillStyle = year === 'TONIGHT' ? '#e0d8c0' : '#c3af82'; g.fillRect(0, 0, w, h);
       words(g, year, w * .06, h * .02, w * .88, h * .09, { color: '#a81a10' });
-      words(g, 'OFFICE OF WORKS\nFlood the south\nstreet if the\npumps fail.', w * .08, h * .14, w * .84, h * .5);
+      words(g, 'OFFICE OF WORKS\nFlood Low Bell\nstreet if the\npumps fail.', w * .08, h * .14, w * .84, h * .5);
       words(g, 'E. Voss', w * .2, h * .7, w * .7, h * .16, { font: '"Snell Roundhand", cursive', align: 'right' });
     } });
     at('order', -.03, DESK, .22);
@@ -152,7 +154,7 @@ export async function stageOffice(kit, group, stage, models, name) {
         words(g, label, w * (x - .15), h * .71, w * .3, h * .11);
       }
       g.fillStyle = '#1d1812'; g.beginPath(); g.arc(w / 2, h * .22, w * .032, 0, 7); g.fill();
-      words(g, 'our street', w * .36, h * .86, w * .28, h * .1, { color: '#f0ead8', font: HAND });
+      words(g, 'LOW BELL', w * .36, h * .86, w * .28, h * .1, { color: '#f0ead8' });
     } });
     at('map', .96, 1.3, -.5);
     paper(/^KEY TAG:/, -.11, .27, .15, .085, { lift: .004, text: e => e.includes('blank') ? '' : e.replace(/^KEY TAG:\s*/, ''), draw: (g, w, h, value) => {
@@ -396,17 +398,10 @@ export async function stageOffice(kit, group, stage, models, name) {
   }
 
   async function vault() {
-    // a lantern let down over the desk: it lights whoever stands there and the boards they are shown
-    const over = [-.15, 1.95, .3];
-    stage.prop(b => { handLantern(b, [over[0], over[1] - .17, over[2]], 1); chain(b, [[over[0], over[1] + .13, over[2]], [over[0], 3.6, over[2]]], .02); }, { shadows: false });
-    const lamp = new T.PointLight(0xffb060, 3.5, 4.5, 2);
-    lamp.position.set(...over);
-    group.add(lamp);
-
     // ---------- what she finds under our street's name ----------
     stand(-1.05, 1.34, -.55, .56, .34, has('SHELF TAGS'), { match: /^SHELF TAGS:/, draw: (g, w, h) => {
       g.fillStyle = '#2a1c10'; g.fillRect(0, 0, w, h);
-      words(g, 'OUR STREET', w * .04, h * .02, w * .92, h * .2, { color: '#e8dcc0' });
+      words(g, 'LOW BELL STREET', w * .04, h * .02, w * .92, h * .2, { color: '#e8dcc0' });
       ['HOBB', 'FERROW', 'NESS', 'CALDER', 'ORLEY', 'BARLOW'].forEach((n, i) => {
         const x = w * (.04 + (i % 3) * .32), y = h * (.3 + Math.floor(i / 3) * .34);
         g.fillStyle = '#e4d8b4'; g.fillRect(x, y, w * .28, h * .28);
@@ -460,7 +455,7 @@ export async function stageOffice(kit, group, stage, models, name) {
       g.fillStyle = '#0d1410'; g.fillRect(0, 0, w, h);
       words(g, 'THE STAIRS, BY STREET', w * .04, h * .01, w * .92, h * .13, { color: '#d8d0b4' });
       for (let row = 0; row < 6; row++) {
-        words(g, ['HILL', 'GARDEN', 'MARKET', 'NET LOFTS', 'COOPER’S', 'DOCKS'][row], w * .03, h * (.18 + row * .13), w * .24, h * .09, { color: '#d8d0b4', align: 'left' });
+        words(g, ['HILL', 'GARDEN', 'MARKET', 'NET LOFTS', 'LOW BELL', 'DOCKS'][row], w * .03, h * (.18 + row * .13), w * .24, h * .09, { color: '#d8d0b4', align: 'left' });
         for (let i = 0; i < 9; i++) {
           const on = row > 2 && !(row === 4 && i === 6), x = w * (.33 + i * .072), y = h * (.225 + row * .13);
           g.shadowColor = '#48ff90'; g.shadowBlur = on ? 14 : 0;

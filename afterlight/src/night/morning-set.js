@@ -285,11 +285,11 @@ export function buildMorning({exposure = 1} = {}) {
   const count = 11, width = (ww + .22) / count;
   for (let i = 0; i < count; i++) {
     const geometry = new T.PlaneGeometry(width * 1.06, wh + .3, 1, 14);
-    const mesh = add(geometry, curtain, WINDOW.x0 - .11 + width * (i + .5), wy - .05, .055 + (i % 2) * .014, {cast:false});
+    const mesh = add(geometry, curtain, WINDOW.x0 - .11 + width * (i + .5), wy - .05, .148 + (i % 2) * .014, {cast:false});
     mesh.receiveShadow = false;
     strips.push({mesh, rest:geometry.attributes.position.array.slice(), phase:i * .83});
   }
-  box(ww + .34, .022, .022, std({color:0x4a3c2c, roughness:.4, metalness:.6}), wx, WINDOW.y1 + .1, .075);
+  box(ww + .34, .022, .022, std({color:0x4a3c2c, roughness:.4, metalness:.6}), wx, WINDOW.y1 + .1, .17);
 
   // a mug left on the sill, still half full
   const enamel = std({color:0x2f4a63, roughness:.28, metalness:.05});

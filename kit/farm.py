@@ -213,7 +213,7 @@ def scan(game=".", assets=True):
     found = {}
     for root, name in roots:
         for d, dirs, files in os.walk(root):
-            dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not (x == "kit" and d in (REPO, os.path.join(GB, "kit")))
+            dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not x.startswith(".dist-") and not (x == "kit" and d in (REPO, os.path.join(GB, "kit")))
                        and not (d == os.path.join(GB, "kit") and x == "out")]
             for n in files:
                 if n.startswith(".slot") or n == ".DS_Store" or n.endswith((".zip", ".pyc")):
@@ -848,18 +848,19 @@ def main():
         skip = " ".join([f"--exclude='*.{e}'" for e in types] +
                         [f"--exclude='/GamesNoBacon/*/{t}/**.{e}'" for t in trees for e in images])
         any_of = lambda flag, pats: "\\( " + " -o ".join(f"{flag} '{x}'" for x in pats) + " \\)"
-        link = (f"find GamesNoBacon kit -path 'GamesNoBacon/{game}' -prune -o -type f -not -path '*/node_modules/*' \\( {any_of('-name', ['*.' + e for e in types])} -o "
+        link = (f"find GamesNoBacon kit -path 'GamesNoBacon/{game}' -prune -o -type f -not -path '*/node_modules/*' -not -path '*/.dist-*' \\( {any_of('-name', ['*.' + e for e in types])} -o "
                 f"{any_of('-path', [f'GamesNoBacon/*/{t}/*' for t in trees])} {any_of('-name', ['*.' + e for e in images])} \\) "
                 "-exec cp -al --parents -t $J/gb {} +")
         if game != ".":
-            link += f"\nrsync -a --exclude=node_modules --exclude=dist GamesNoBacon/{game}/ $J/gb/GamesNoBacon/{game}/"
+            link += f"\nrsync -a --exclude=node_modules --exclude=dist --exclude='.dist-*' GamesNoBacon/{game}/ $J/gb/GamesNoBacon/{game}/"
     prep = f"""set -e; B=$HOME/gamesnobacon; R={R}; J={J}; export PATH=$B/tools/node/bin:$PATH
 [ $(df --output=avail -k /dev/shm | tail -1) -ge 10000000 ] || exit 93
-mkdir -p $R/base $R/jobs $B/lock $B/live; find $R/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
+mkdir -p $R/base $R/jobs $B/lock $B/live; for d in $(find $R/jobs -mindepth 1 -maxdepth 1 -mmin +60); do systemctl list-units --no-legend "farm-*-$(basename $d)*" | grep -q . || rm -rf $d; done
 mkdir -p $J/gb $J/private/tmp $J/apps/Blender.app/Contents/MacOS {' '.join('$J/' + shlex.quote(p) for p in pads)}
 ln -s {BLENDER} $J/apps/Blender.app/Contents/MacOS/Blender
-(flock 8; rsync -a -@-1 $B/live/ $R/base/ || [ $? = 24 ]
-rsync -a --exclude=node_modules --exclude=/downloads --exclude=dist {skip} $R/base/ $J/gb/
+# .dist-*: a half-finished build that came along once broke every other game's picture jobs
+(flock 8; rsync -a -@-1 --exclude='.dist-*' $B/live/ $R/base/ || [ $? = 24 ]
+rsync -a --exclude=node_modules --exclude=/downloads --exclude=dist --exclude='.dist-*' {skip} $R/base/ $J/gb/
 cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done
 {link}) 8>$B/lock/base
 tar -xzf - -C $J

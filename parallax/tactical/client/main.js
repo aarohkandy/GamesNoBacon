@@ -161,7 +161,7 @@ async function startStory(opts) {
     story.run = createCampaign({
       places: PLACES, storage: replaying ? replay(opts.place) : localStorage, crew, flash, sound,
       source: {
-        update: (dt, now) => live.update(dt, now), fill: hand => live.fill?.(hand),
+        update: (dt, now) => live.update(dt, now), fill: hand => live.fill?.(hand), join: on => live.join?.(on),
         get calibration() { return live.calibration }
       },
       camera: opts.camera, say: ui.say,

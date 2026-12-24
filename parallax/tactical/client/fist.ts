@@ -2,11 +2,15 @@
 //   const d = createFistDetector({ receiver, targets })
 //   const events = d.push(frame)   // once per camera frame, frame.time = capture time (ms)
 //   const light  = d.state(nowMs)  // once per render frame
-// createCameraSource() at the bottom wraps it around the webcam as a light-events.js input source.
+// createCameraSource() in camera-source.ts wraps it around the webcam; it is re-exported here.
 // Contract: light-events.js. Landmarks are MediaPipe image coords (unmirrored); mirroring happens here.
 import { TIERS, idleHand, tierFor } from './light-events.js'
 import { throwFeatures, throwScore, type Glance } from './throw-gate.js'
 import type { Landmark } from '../../src/tracking'
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore -- the .ts ending lets Node load this file without a build
+export { createCameraSource } from './camera-source.ts'
 
 /** Every threshold. Tune here, or pass `config` (the practice page edits it live). */
 export const FIST = {
@@ -785,144 +789,4 @@ export function createFistDetector(options: FistOptions = {}) {
     openness: () => ({ left: tracks.left?.seen?.o ?? null, right: tracks.right?.seen?.o ?? null }),
     thresholds,
   }
-}
-
-/** The webcam as an input source. Asks for the camera; rejects with a readable message.
- *  Campaign cadence: 30 fps, 640 px, hands on every frame. The body is only watched when leaning is asked
- *  for (?lean=1). A player with no saved hands is first taken through a five second calibration, and the
- *  mouse takes over the moment it is used.
- *  Frames stay in this page and its worker: nothing is recorded, saved or sent. */
-export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean; calibrate?: boolean; help?: boolean } = {}) {
-  // Loaded here so the detector above stays free of DOM and worker imports.
-  const [{ LocalCamera }, { createMouseSource }, { createHelp }, { runCalibration }] = await Promise.all(
-    [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js')])
-  const params = new URLSearchParams(location.search)
-  const video = document.createElement('video')
-  video.muted = true
-  video.playsInline = true
-  // Chrome only reports new frames for a video that is in the document.
-  video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none'
-  const detector = createFistDetector({ screenAspect: () => innerWidth / innerHeight, ...options })
-  let queue: LightEvent[] = []
-  const listeners = new Set<(events: LightEvent[]) => void>()
-  const stats = { fps: 0, ageMs: 0, error: '', tracker: '', trackMs: 0, drawnAgeMs: 0, drawMs: 16.7 }
-  let captured = 0
-  let lastFrame = 0
-  // Tracked points and times only, for tuning; never a picture.
-  let dots: object[] | null = null
-  const feed = (frame: Frame) => {
-    const events = detector.push(frame)
-    dots?.push({ time: frame.time, hands: frame.hands, world: frame.world, seen: frame.seen, width: frame.sourceWidth, height: frame.sourceHeight, events: events.map(e => e.type === 'burst' ? e.type + ':' + e.tier : e.type) })
-    queue.push(...events)
-    for (const listener of listeners) listener(events)
-  }
-  let disposed = false, failures = 0, retry = 0
-  // A stalled tracker or a dropped camera is started again by itself, on the CPU from then on.
-  const recover = (message: string) => {
-    stats.error = message
-    if (disposed || failures >= 6) return
-    camera.options.gpu = false
-    detector.reset()
-    clearTimeout(retry)
-    retry = window.setTimeout(() => {
-      camera.start().then(() => { stats.error = '' }, (error: Error) => recover(error.message))
-    }, 500 * ++failures)
-  }
-  const camera: InstanceType<typeof LocalCamera> = new LocalCamera(video, frame => {
-    failures = 0
-    const now = performance.now()
-    if (lastFrame) stats.fps += (1000 / Math.max(1, now - lastFrame) - stats.fps) * .1
-    lastFrame = now
-    stats.ageMs += (now - frame.capturedAt - stats.ageMs) * .1
-    captured = frame.capturedAt
-    if (frame.tracker) stats.tracker = frame.tracker
-    if (frame.ms) stats.trackMs += (frame.ms - stats.trackMs) * .1
-    // Events carry the capture time, so capture-to-fire latency is measurable.
-    feed({ ...frame, time: frame.capturedAt })
-  }, recover, { campaign: true, body: options.body ?? params.get('lean') === '1',
-    // ?gpu=1, ?feed=page and ?lean=1 are for comparing on a real machine
-    gpu: options.gpu ?? params.get('gpu') === '1', page: params.get('feed') === 'page' })
-  document.body.append(video)
-  try {
-    await camera.start().catch((error: Error) => {
-      // denied or missing stays an error; a tracker that would not start gets one more try on the CPU
-      if (/denied|No camera/i.test(error.message)) throw error
-      camera.options.gpu = false
-      return camera.start()
-    })
-  } catch (error) {
-    disposed = true
-    video.remove()
-    throw error
-  }
-
-  // The mouse is always there. Pressing a button or Space hands the night to it for a few seconds.
-  const mouse = createMouseSource()
-  const HAND_BACK = 4000
-  let mouseUntil = -Infinity
-  const take = (e: Event) => {
-    if ((e.target as Element | null)?.closest?.('button, a, input, dialog, #calibrate')) return
-    if (e.type === 'keydown' && (e as KeyboardEvent).code !== 'Space') return
-    mouseUntil = performance.now() + HAND_BACK
-  }
-  for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) addEventListener(type, take, true)
-  const help = options.help === false ? null : createHelp(video)
-  let helpAt = 0
-
-  const source: any = { // eslint-disable-line @typescript-eslint/no-explicit-any
-    video, detector, stats, feed,
-    /** The five second calibration again. */
-    calibrate: () => runCalibration(source),
-    /** Told of the events of every camera frame, as it arrives. Returns how to stop. */
-    listen(listener: (events: LightEvent[]) => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
-    record() { dots = [] },
-    /** Ends a recording and returns it. */
-    recorded() { const out = dots ?? []; dots = null; return out },
-    get mouse() { return performance.now() < mouseUntil },
-    update(dt: number, now = performance.now()) {
-      if (dt > 0) stats.drawMs += (dt * 1000 - stats.drawMs) * .05
-      if (captured) stats.drawnAgeMs += (now - captured - stats.drawnAgeMs) * .05
-      const events = queue
-      queue = []
-      const byMouse = mouse.update(dt, now)
-      // a fist held on the button keeps the mouse in charge however long it is held
-      if (byMouse.light.right.charge || byMouse.light.left.charge || byMouse.light.left.shield) mouseUntil = Math.max(mouseUntil, performance.now() + HAND_BACK)
-      if (performance.now() < mouseUntil) {
-        help?.hide()
-        return byMouse
-      }
-      const light = detector.state(now)
-      if (events.some(e => e.type === 'fizzle')) help?.fizzled(now)
-      if (now - helpAt > 200) {
-        helpAt = now
-        // a recovered camera is not yet a slow one
-        help?.tick(light, stats.fps || 30, now)
-      }
-      return { events, light }
-    },
-    fill(hand: Side | 'both') {
-      if (performance.now() < mouseUntil) mouse.fill(hand)
-      else detector.fill(hand)
-    },
-    reset() {
-      detector.reset()
-      mouse.reset()
-      queue = []
-    },
-    /** {F, O} once this player's fist and open hand have been learned; save it. */
-    get calibration() { return detector.profile },
-    dispose() {
-      disposed = true
-      clearTimeout(retry)
-      camera.stop()
-      video.remove()
-      help?.dispose()
-      mouse.dispose()
-      for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) removeEventListener(type, take, true)
-      listeners.clear()
-      queue = []
-    },
-  }
-  if (options.calibrate ?? (!options.profile && params.get('calibrate') !== '0')) await runCalibration(source)
-  return source
 }

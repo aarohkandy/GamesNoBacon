@@ -18,12 +18,13 @@ const same = { roof_slates_02: 'slate', rusty_metal_02: 'rust', cobblestone_floo
 // Roughness from and to for weather() and standingWater().
 const ranges = {
   brick_wall_10: [.45, .90], large_sandstone_blocks: [.40, .85], painted_plaster_wall: [.55, .95],
-  concrete_pavement: [.20, .70], brown_planks_03: [.35, .80], distressed_painted_planks: [.25, .75],
-  roof_slates_02: [.20, .60], rusty_metal_02: [.22, .65], green_metal_rust: [.22, .65],
+  concrete_pavement: [.20, .70], brown_planks_03: [.35, .80], distressed_painted_planks: [.45, .85],
+  roof_slates_02: [.20, .60], rusty_metal_02: [.22, .65], green_metal_rust: [.48, .80],
   hessian_230: [.65, 1], cobblestone_floor_08: [.16, .50]
 }
 // The colour maps of the painted scans are grey wear at this brightness: the paint is the caller's
 // colour. Without one, the paint is what was scanned.
+/** @type {Record<string, [number, number, number]>} */
 const painted = { distressed_painted_planks: [.221, .197, .141], green_metal_rust: [.05, .074, .034] }
 const paintLevel = .4
 
@@ -141,6 +142,7 @@ export function scannedMaterial(id, overrides = {}) {
   if (painted[id]) {
     if (overrides.color === undefined) material.color.setRGB(...painted[id])
     material.color.multiplyScalar(1 / paintLevel)
+    material.userData.painted = true
   }
   return material
 }

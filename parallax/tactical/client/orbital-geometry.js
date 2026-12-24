@@ -24,7 +24,11 @@ export function dockyard(quality,sharedMaterials=null) {
     if (!tones.has(colour)) tones.set(colour, new THREE.Color(colour))
     return tones.get(colour)
   }
-  function polygon(points, color, kind = 'hull', uv = null, factor = 1) {
+  // Plate by plate, always the same run: a hull patched over many years.
+  let run = 0
+  const chance = () => Math.abs(Math.sin(++run*91.7)*43758.5453)%1
+  const plane = (d, k) => Math.abs(Math.sin(d*12.9898 + k*78.233)*43758.5453)%1
+  function polygon(points, color, kind = 'hull', uv = null, factor = 1, dish = null) {
     const key = kind + ((kind === 'hull' || kind === 'trim') ? cell : '')
     let out = batches.get(key)
     if (!out) {
@@ -39,15 +43,20 @@ export function dockyard(quality,sharedMaterials=null) {
     const lit = kind === 'hull' || kind === 'trim'
     const tint = paint(color)
     const count=out.pos.length/3
+    // Each wall takes its own part of the steel scan, so no two carry the same seams and runs.
+    const d=Math.round((n[0]*a[0]+n[1]*a[1]+n[2]*a[2])*2), shiftU=plane(d,n[0]*3+n[2]), shiftV=flat?plane(d,7):0
+    const mid=dish&&[0,1,2].map(i=>points.reduce((s,p)=>s+p[i],0)/points.length)
     for(let j=1;j<points.length-1;j++)out.idx.push(count,count+j,count+j+1)
     for(let j=0;j<points.length;j++){
       const [x,y,z]=points[j]
       out.pos.push(x,y,z)
-      out.norm.push(...n)
+      // A dished plate: its normals lean from the middle, so every plate takes the lamp differently.
+      if(dish){const l=unit([n[0]+(x-mid[0])*dish[0],n[1]+(y-mid[1])*dish[1],n[2]+(z-mid[2])*dish[0]]);out.norm.push(...l)}
+      else out.norm.push(...n)
       const k=lit?(.51+.49*Math.min(1,Math.max(0,y)*1.76))*(n[1]<-.45?.76:1)*factor:factor
       out.color.push(tint.r*k,tint.g*k,tint.b*k)
       if(uv)out.uv.push(uv[j*2],uv[j*2+1])
-      else out.uv.push((side&&!flat?-z:x)*.26,(flat?-z:y)*.26)
+      else out.uv.push((side&&!flat?-z:x)*.26+shiftU,(flat?-z:y)*.26+shiftV)
     }
   }
   const quad=(a,b,c,d,col,kind='hull',f=1)=>polygon([a,b,c,d],col,kind,null,f)
@@ -78,7 +87,11 @@ export function dockyard(quality,sharedMaterials=null) {
           .map(([l,t])=>p(u+l,y+t,depth))
       }
       const front=shape(bevel,v+d),back=shape(0,v)
-      polygon(front,col,kind)
+      // Paint of different years, a few plates still in red primer, and none of them flat.
+      const age=chance(), primer=kind==='hull'&&w>.5&&age>.92
+      if(primer)col=0x74503c
+      const big=kind==='hull'&&w*h>.25
+      polygon(front,col,kind,null,big?.72+.55*chance():1,big?[(chance()-.5)*.34/Math.max(.6,w),(chance()-.5)*.3/Math.max(.6,h)]:null)
       for(let i=0;i<8;i++)quad(front[(i+1)%8],front[i],back[i],back[(i+1)%8],col,kind,i<3?.68:1.05)
     }
     function beam(a,b,r,col,kind='trim',sides=6,cap=false) {

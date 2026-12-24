@@ -6,6 +6,8 @@ hands.py with each piece's own players, then the manifest entries score.js needs
 import json
 import shutil
 
+import numpy as np
+
 import engine as e
 import hands as H
 import three as T
@@ -32,13 +34,33 @@ def note_voices(ctx, s, midi):
         s.d('all', 'wood', 1, at, .5, .35, -.2, tune=-5)
     elif ctx == 'ward':     # one name: a short reed and a soft bar
         s.n('all', 'clar-s', midi, 1, at, .5, .85, 1.0, rev=.4)
-        s.n('all', 'vibes', midi, 1, at, 1.2, .75, 1.0, -.25, rev=.4)
+        # (the vibraphone's lowest G rings sour: an octave up there)
+        s.n('all', 'vibes', midi if midi >= m('C4') else midi + 12, 1, at, 1.2, .75, 1.0, -.25, rev=.4)
     else:                   # a harp string, and the rim of a glass far above it
         s.n('all', 'harp', midi, 1, at, 1.4, .85, 1.0, rev=.45)
         s.n('all', 'glass', midi + 12, 1, at, .9, .42, .08, .35, rev=.6)
 
 
 H.note_voices = note_voices
+
+
+def export(game, name, x, lufs, **kw):
+    """A plucked or struck attack comes out of AAC up to 4 dB over its samples: keep true peaks under -1.5."""
+    if '-n' in name:
+        x = x * min(1., .45 / np.abs(x).max())
+    _export(game, name, x, lufs, **kw)
+
+
+_export, e.export = e.export, export
+
+
+def _pin(sing):
+    return lambda midi, dur, vel, rng: T.pinned(sing(midi, dur, vel, rng), midi)
+
+
+# give, lift and swell are sung: hold those voices on the note
+for who in ('bari', 'sop', 'alto-u', 'sop-u', 'ch-a', 'ch-s', 'ch-b'):
+    T.band.INST[who] = _pin(T.band.INST[who])
 
 
 def main():

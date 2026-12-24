@@ -4,6 +4,7 @@ import * as T from 'three';
 import { shotFor } from './shots.js';
 import { frameShot, inFrame } from './framing.js';
 import { moveFor } from './moves.js';
+import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
 import { makeProp } from './props.js';
 
@@ -67,6 +68,8 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (row.framing === 'crane' && !['quay', 'deck', 'heights', 'market'].includes(set.name)) {
       f.to = {p:[f.from.p[0], f.from.p[1] + .7, f.from.p[2]], at:f.from.at};
     }
+    // on the roofs the crane ends a little higher in its look, so the low moon or sun stands in the last picture
+    if (row.framing === 'crane' && set.name === 'heights') f.to.at = [f.to.at[0], f.to.at[1] + .7, f.to.at[2]];
     // keep the camera this side of the walls (measured from the object, not from a far view)
     const on = vec(f.from.at);
     for (const end of [f.from, f.to]) {
@@ -113,6 +116,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     for (const who of m.hide ?? []) if (set.actors[who]) set.actors[who].root.visible = false;
     for (const [who, yaw] of Object.entries(m.turn ?? {})) if (set.actors[who]) set.actors[who].root.rotation.y = yaw;
     set.data.hold?.(m.wheel ?? null);
+    if (m.beam !== undefined) set.data.beam?.(m.beam, m.beamAt); // the wheelhouse searchlight, timed to the line
     const at = vec(m.to.at);
     const face = flat(vec(m.to.p).sub(at));
     const side = new T.Vector3().crossVectors(UP, face).normalize();
@@ -172,10 +176,12 @@ export function createCamera({camera, lens, canvas, fit}) {
   // From the quay, the Quince and her skipper to the right of the title.
   function titleShot(set) {
     const sil = set.actors.sil.head(new T.Vector3());
-    // low over the wet setts: dry stones, then water, then the only lit thing left
-    const pos = vec([.4, .9, 2]), target = vec([.4, 1.6, -25]);
+    // her back at the right third, the laid table and its lamp in the water, the Quince behind
+    const mara = set.actors.mara?.root;
+    if (mara) { mara.position.set(1.0, 0, -9.6); mara.rotation.y = Math.PI; }
+    const pos = vec([.5, 1.55, -6.2]), target = vec([-.5, 1.1, -18]);
     light(set, sil, flat(pos.clone().sub(sil)), new T.Vector3(1, 0, 0), 1.3);
-    return {pos, target, fov:30, aperture:.25, focus:pos.distanceTo(sil)};
+    return {pos, target, fov:32, aperture:.25, focus:9};
   }
 
   /** Someone whose head is outside a close picture stands there as a headless body: out they go, unless they are
@@ -195,6 +201,7 @@ export function createCamera({camera, lens, canvas, fit}) {
 
   function cut(set, next) {
     fit(CLOSE.test(next.kind));
+    if (set.name === 'deck') keepSil(set, next);
     shot = next;
     shot.set = set.name;
     shot.origin = shot.track?.();
@@ -282,7 +289,9 @@ export function createCamera({camera, lens, canvas, fit}) {
       next.scene = scene;
       api.shotKey = key;
     };
-    const move = !spec.insert && !spec.choosing && loaded.name === name && !last && moveFor(node.id, beat?.when);
+    // in the wheelhouse a line with no note of its own still has its hand-set picture (moves.js)
+    const hung = !spec.insert && !spec.choosing && loaded.name === name && !last && moveFor(node.id, beat?.when ?? (loaded.name === 'wheelhouse' ? spec.line : undefined));
+    const move = hung && (!hung.in || hung.in === loaded.name) ? hung : null;
     if (spec.title) { const next = titleShot(loaded); done(next, 'title'); cut(loaded, next); return; }
     if (spec.pov) {
       const next = stageEyes(loaded, spec.face.on);
@@ -321,7 +330,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (loaded.name === 'kitchen') { const next = stageMove(loaded, MEMORY); Object.assign(next, {kind:'pov', on:'memory'}); done(next, 'memory'); cut(loaded, next); return; }
     if (move && (move.through || shows(loaded, move, speaker))) { // through: shot through a window
       const next = stageMove(loaded, move);
-      Object.assign(next, {kind:beat.kind, on:beat.on, hide:move.hide});
+      Object.assign(next, {kind:beat?.kind ?? 'two', on:beat?.on ?? speaker, hide:move.hide});
       done(next, 'move');
       cut(loaded, next);
       return;

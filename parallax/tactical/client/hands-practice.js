@@ -1,5 +1,6 @@
 // The practice yard (hands.html): try the hand gestures on your own webcam in the dark Rain District.
 // Camera frames never leave this tab. Nothing is recorded, saved or sent.
+// hands.html?record is the ten minute practice: one button, one instruction at a time, then how it went.
 // Tune from the address bar: ?closed=1.25&open=1.45&flat=1.6&rise=0.3&z=1  Keys: H panel, C relearn, F flashes, M mouse.
 import * as THREE from 'three'
 import { createRenderer } from './render.js'
@@ -7,6 +8,7 @@ import { setReducedFlashes } from './flash.js'
 import { createCrew } from './crew.js'
 import { createMouseSource } from './mouse-light.js'
 import { createCameraSource } from './fist.ts'
+import { startCamera, judgeTake } from './camera-start.js'
 import { createSound } from './sound.js'
 import { TIERS, idleHand } from './light-events.js'
 
@@ -140,32 +142,45 @@ function toggleTake() {
   dotsButton.blur()
   if (kind !== 'camera') return
   if (take) return void saveTake()
-  source.record()
-  const now = performance.now()
-  take = { i: 0, started: now, until: now + Number(PROMPTS[0][1]) * 1000, marks: [{ t: now, prompt: PROMPTS[0][0] }] }
+  beginTake(performance.now())
   dotsButton.innerHTML = '<b>Stop and save</b><br>Recording numbers only.'
 }
-function saveTake() {
-  const body = JSON.stringify({ marks: take.marks, timing: { ...source.stats }, screen: [innerWidth, innerHeight], frames: source.recorded() },
-    (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v)
+/** Ends the recording: marks, timing and tracked points. */
+function endTake() {
+  const data = { marks: take.marks, timing: { ...source.stats }, screen: [innerWidth, innerHeight], frames: source.recorded() }
   take = null
-  dotsButton.innerHTML = DOTS_LABEL
+  return data
+}
+function download(data) {
+  const body = JSON.stringify(data, (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v)
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([body], { type: 'application/json' })), download: `hand-dots-${Date.now()}.json` })
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  return link
+}
+function beginTake(now) {
+  source.record()
+  take = { i: 0, started: now, until: now + Number(PROMPTS[0][1]) * 1000, marks: [{ t: now, prompt: PROMPTS[0][0] }] }
+}
+function saveTake() {
+  const link = download(endTake())
+  dotsButton.innerHTML = DOTS_LABEL
   praiseUntil = performance.now() + 5000
   say('Saved', `${link.download} is in your downloads folder. Numbers only.`)
 }
 function runTake(now) {
   if (now - take.started >= LONGEST) return saveTake()
+  stepTake(now)
+  const left = Math.ceil((LONGEST - (now - take.started)) / 1000)
+  say(`Recording numbers only  ·  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`, PROMPTS[take.i][0])
+}
+function stepTake(now) {
   if (now >= take.until) {
     // round and round: the first prompt is only for the start
     take.i = take.i + 1 < PROMPTS.length ? take.i + 1 : 1
     take.until = now + Number(PROMPTS[take.i][1]) * 1000
     take.marks.push({ t: now, prompt: PROMPTS[take.i][0] })
   }
-  const left = Math.ceil((LONGEST - (now - take.started)) / 1000)
-  say(`Recording numbers only  ·  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`, PROMPTS[take.i][0])
 }
 const DOTS_LABEL = dotsButton.innerHTML
 dotsButton.addEventListener('click', toggleTake)
@@ -233,7 +248,7 @@ async function useCamera() {
 $('#camera').addEventListener('click', useCamera)
 $('#mouse').addEventListener('click', () => useMouse())
 addEventListener('keydown', e => {
-  if (e.repeat) return
+  if (e.repeat || query.has('record')) return
   if (e.code === 'KeyH') for (const node of [panel, map]) node.hidden = !node.hidden
   if (e.code === 'KeyC' && kind === 'camera') source.calibrate()
   if (e.code === 'KeyF') setReducedFlashes(reduced = !reduced)
@@ -365,8 +380,111 @@ function frame(now) {
   if (source) draw(light)
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+if (query.has('record')) recordPage()
+else requestAnimationFrame(frame)
 addEventListener('pagehide', () => { source?.dispose(); sound.dispose?.() })
+
+// The owner's ten minutes: one link, one button, one instruction at a time, and at the end how it went.
+// Nothing is kept before the button is pressed, and what is kept is numbers.
+function recordPage() {
+  for (const el of [startBox, coach, map, canvas]) el.hidden = true
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #rec{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;padding:24px;box-sizing:border-box;text-align:center;font-family:Space,system-ui,sans-serif;color:#f4efe3;background:radial-gradient(120% 85% at 50% 35%,#0d1421,#04060b 70%);cursor:default}
+    #rec h1{margin:0;font:500 clamp(32px,4.6vw,68px)/1.12 Space,system-ui,sans-serif;max-width:18em;text-wrap:balance}
+    #rec p{margin:0;color:#c3c9d1;font-size:clamp(17px,1.6vw,24px);line-height:1.45;max-width:36em;text-wrap:balance}
+    #rec .bar{width:min(520px,80vw);height:10px;border-radius:5px;background:#f4efe324;overflow:hidden}
+    #rec .bar b{display:block;height:100%;background:#ffc074;transform-origin:0 50%}
+    #rec button{font-size:18px;margin:0 6px;border-radius:3px}
+    #rec button.quiet{background:#f4efe314;color:#f4efe3}
+    #rec .ways{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+    #rec.rest h1{color:#9fd0ff}
+  </style>`)
+  const box = document.createElement('main')
+  box.id = 'rec'
+  box.setAttribute('aria-live', 'polite')
+  document.body.append(box)
+  const button = (label, press, quiet = false) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = label
+    if (quiet) b.className = 'quiet'
+    b.addEventListener('click', press)
+    return b
+  }
+  function show(title, lines = [], buttons = []) {
+    box.className = ''
+    const h = Object.assign(document.createElement('h1'), { textContent: title })
+    const ways = Object.assign(document.createElement('div'), { className: 'ways' })
+    ways.append(...buttons)
+    box.replaceChildren(h, ...lines.map(textContent => Object.assign(document.createElement('p'), { textContent })), ways)
+  }
+
+  async function start() {
+    show('Starting your camera.')
+    const next = await startCamera({ targets, onProfile: () => {} })
+    if (!next) return show('This practice needs the camera.', [], [button('Try again', () => location.reload())])
+    source = next
+    kind = 'camera'
+    run()
+  }
+
+  function run() {
+    beginTake(performance.now())
+    show('', ['', 'Only numbers are being kept, never the picture.'], [button('Stop and see how it went', finish, true)])
+    const title = box.querySelector('h1'), count = box.querySelector('p')
+    const bar = Object.assign(document.createElement('div'), { className: 'bar', innerHTML: '<b></b>' })
+    title.after(bar)
+    const tick = () => {
+      if (!take) return
+      const now = performance.now()
+      source.update(.016, now)
+      if (now - take.started >= LONGEST) return finish()
+      stepTake(now)
+      const [prompt, seconds] = PROMPTS[take.i]
+      if (title.textContent !== prompt) title.textContent = String(prompt)
+      box.classList.toggle('rest', /^REST/.test(String(prompt)))
+      bar.firstElementChild.setAttribute('style', `transform:scaleX(${Math.max(0, (take.until - now) / (Number(seconds) * 1000))})`)
+      const left = Math.ceil((LONGEST - (now - take.started)) / 1000)
+      const text = source.away ? 'The camera has stopped. Waiting for it to come back.' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`
+      if (count.textContent !== text) count.textContent = text
+      requestAnimationFrame(tick)
+    }
+    tick()
+  }
+
+  function finish() {
+    if (!take) return
+    const data = endTake()
+    source.dispose()
+    source = null
+    show('Working out how it went.')
+    // one frame, so the line above is on screen before the replay
+    setTimeout(() => results(data), 50)
+  }
+
+  function results(data) {
+    const { throws, restMinutes, standard, own, best } = judgeTake(data)
+    const save = button('Save the numbers file', () => { save.textContent = 'Saved to your downloads'; download(data) }, true)
+    const again = button('Do it again', () => location.reload(), true)
+    if (!throws) return show('Too short to tell.', ['Stay for a few throws before stopping.'], [again])
+    const mistakes = n => !restMinutes ? '' : n ? ` While you rested it shot by mistake ${n} ${n === 1 ? 'time' : 'times'} in ${restMinutes.toFixed(1)} minutes.` : ' It never shot while you rested.'
+    const share = (best ? own : standard).caught / throws
+    const lines = [`With the standard settings it caught ${standard.caught} of your ${throws} throws.${mistakes(standard.false)}`]
+    if (best) lines.push(`With settings fitted to your hands: ${own.caught} of ${throws}.${mistakes(own.false)}`)
+    else lines.push('The standard settings suit your hands best.')
+    if (data.timing.fps < 14) lines.push(`Your computer could only look ${Math.round(data.timing.fps)} times a second. Close other programs.`)
+    const use = best && button('Use these settings', async () => {
+      const { loadSave, writeSave } = await import('./campaign.js')
+      writeSave(localStorage, { ...loadSave(localStorage), ...best })
+      use.textContent = 'The game will use them'
+      use.disabled = true
+    })
+    show(share >= .9 ? 'Your hands work well here.' : share >= .7 ? 'Most of your throws got through.' : 'Too many throws were missed.',
+      share >= .9 ? lines : [...lines, 'More light in front of you, and hands at chest height, help most.'], [use, save, again].filter(Boolean))
+  }
+
+  show('Ten minutes of your hands.', ['Do what each line says. Only numbers are kept, never the picture.'], [button('Start', start)])
+}
 
 /** Where each drawn palm really is on screen (mean of wrist and knuckle bones), for the hand bench. */
 function drawnPalms() {

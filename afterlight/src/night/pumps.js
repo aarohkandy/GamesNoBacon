@@ -8,6 +8,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 const R = V(-1.72, 1.08, -1.12);          // her red wheel (sets/sump-stage.js)
 const RIM = .2;
 const BEAT = .62, WINDOW = .21, ROUNDS = 5;
+const NEW = 3 * Math.PI / 8, UP = 2.05;     // the new paddle on the tide wheel, and where it rests to be seen
 const HAND = '"Bradley Hand", "Segoe Print", cursive';
 
 // camera: [position, look, vertical fov]
@@ -218,6 +219,7 @@ function dress(ctx, set, played) {
   // the jar: her deposit
   const jar = new T.Group();
   jar.position.set(-2.16, .86, -.36);
+  jar.rotation.y = Math.PI * .92;                              // the label is at the back until she turns it
   root.add(jar);
   const coins = new T.InstancedMesh(own(new T.CylinderGeometry(.017, .017, .0045, 14)), std({color:0xb18a4a, metalness:.8, roughness:.38}), 130);
   const m = new T.Matrix4(), q = new T.Quaternion(), one = V(1, 1, 1), where = V(0, 0, 0);
@@ -295,13 +297,11 @@ function dress(ctx, set, played) {
     big.position.set(0, 0, 0);
   }
 
+  const turned = () => (big?.rotation.z ?? 0) + (holder?.rotation.z ?? 0);
   return {
-    wheel, needle, lampGlass, lampAt, hinge, loose, jar, holder, big,
-    /** where the paddle of new wood is just now */
-    paddle() {
-      const a = 3 * Math.PI / 8 + (big?.rotation.z ?? 0);
-      return V(-.25 + Math.cos(a) * 1.94, 1.25 + Math.sin(a) * 1.94, -2.55);
-    },
+    wheel, needle, lampGlass, lampAt, hinge, loose, jar, holder, big, turned,
+    /** where the paddle of new wood is when the wheel rests with it up */
+    paddle() { return V(-.25 + Math.cos(UP) * 1.94, 1.25 + Math.sin(UP) * 1.94, -2.55); },
     board:board.position, book:book.position, played,
     dispose() {
       for (const [o, v] of was) o.visible = v;
@@ -347,6 +347,7 @@ async function run(ctx) {
   const hands = {mara:{left:null, right:null}, teo:{left:null, right:null}};
   // the lamp the piece carries: one light the set already has, put where the picture needs it
   let light = {p:V(-1.3, 1.55, -.55), power:.5, distance:3}, pulse = 0, needleTo = 1.6, jolt = 0, spin = 0;
+  const rest = {on:false, off:0};   // the tide wheel: held still with the new paddle up while it is looked at
   ctx.frame((dt, t) => {
     for (const [who, actor] of [['mara', mara], ['teo', teo]])
       for (const side of ['left', 'right']) reach(actor, side, typeof hands[who][side] === 'function' ? hands[who][side](t) : hands[who][side]);
@@ -355,7 +356,14 @@ async function run(ctx) {
     art.needle.rotation.z += (needleTo - art.needle.rotation.z) * Math.min(1, dt * 22);
     art.lampGlass.color.setRGB(.16 + pulse * 7, .06 + pulse * 3.4, .02 + pulse * .9);
     set.lamp = pulse > .02 ? {p:art.lampAt.clone().add(V(0, -.05, .28)), power:.35 + pulse * 1.9, distance:4} : light;
-    if (art.holder) art.holder.rotation.z = ctx.reducedMotion ? 0 : -.13 * jolt * jolt;
+    if (art.holder) {
+      if (rest.on) {
+        // ease round the short way to where the paddle shows, against the turning the set goes on doing
+        const want = UP - NEW - art.big.rotation.z, short = Math.atan2(Math.sin(want - rest.off), Math.cos(want - rest.off));
+        rest.off += short * Math.min(1, dt * 2.6);
+      }
+      art.holder.rotation.z = rest.off + (ctx.reducedMotion ? 0 : -.13 * jolt * jolt);
+    }
     art.wheel.rotation.z = spin;
   });
 
@@ -386,17 +394,18 @@ async function run(ctx) {
     take.textContent = 'Hold the wheel';
     ctx.root.append(take);
     let gripping = false, progress = 0, let_go = false, over = false, age = 0;
-    const shake = side => t => {
-      const k = Math.sin(t * 23) * .022;
-      return {position:V(-1.3 + k * .4, 1.2 + k * 1.6, -.74), along:V(-.7, .2 + k * 6, .5).normalize(), palm:V(0, -1, 0), curl:.25 + Math.sin(t * 11) * .25 * (side === 'right' ? 1 : -1)};
+    // his left hand, the one we can see, comes off the iron and is shaken out in front of him
+    const shake = t => {
+      const k = Math.sin(t * 23) * .026;
+      return {position:V(-1.53 + k * .4, 1.24 + k * 1.5, -.83), along:V(-.8, .1 + k * 8, .4).normalize(), palm:V(0, -1, 0), curl:.3 + Math.sin(t * 11) * .3};
     };
     const grab = () => {
-      // her hands come up to the rim with the hold; his leave it and shake
+      // her hands come up to the rim with the hold; his leave it
       const on = gripping || progress > 0;
       hands.mara.right = on ? rim(.35, .06 * (1 - Math.min(1, progress * 4))) : null;
       hands.mara.left = on ? rim(2.75, .06 * (1 - Math.min(1, progress * 4))) : null;
-      hands.teo.right = progress > .18 ? shake('right') : rim(-.25);
-      hands.teo.left = progress > .45 ? null : rim(.9);
+      hands.teo.left = progress > .18 ? shake : rim(.9);
+      hands.teo.right = progress > .45 ? null : rim(-.25);
     };
     let slipped = false;
     const slip = new Promise(done => {
@@ -441,7 +450,7 @@ async function run(ctx) {
     spin = 0;
 
     // ---------- the place ----------
-    await look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight:l => { light = l; }, atWheel, played, sound});
+    await look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight:l => { light = l; }, still:on => { rest.on = on; }, atWheel, played, sound});
 
     // ---------- the count ----------
     ctx.tip('');
@@ -494,16 +503,16 @@ async function run(ctx) {
 }
 
 /** Looking around: two views, things with their verbs, his answers, and the way out. */
-async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight, atWheel, played, sound}) {
+async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight, still, atWheel, played, sound}) {
   const night = {p:V(-3.3, .5, .5), power:.9, distance:2.6};
   const things = [
-    {id:'bed', view:'bench', label:'His bed', at:() => V(-3.02, .2, .12), shot:[[-2.2, 1.35, 1.2], [-2.8, .08, .08], 34],
+    {id:'bed', view:'bench', label:'His bed', at:() => V(-3.02, .2, .12), shot:[[-2.2, 1.35, 1.2], [-2.8, .08, .08], 42],
       verb:'look', word:'Look', say:['p1']},
     {id:'log', view:'bench', label:'Log book', at:() => art.book.clone(), shot:[[-2.68, 1.46, -.12], [-2.82, .9, -.55], 31],
       verb:'hold', word:'Turn the pages', after:2.6},
     {id:'jar', view:'bench', label:'Jar', at:() => V(-2.16, 1, -.36), shot:[[-1.98, 1.19, .3], [-2.18, .965, -.37], 25],
       verb:'turn', word:'Turn it round', say:['p2', 'p3']},
-    {id:'board', view:'bench', label:'Gate board', at:() => art.board.clone(), shot:[[-2.72, 1.42, .34], [-3.5, 1.24, -.78], 30],
+    {id:'board', view:'bench', label:'Gate board', at:() => art.board.clone(), shot:[[-2.72, 1.42, .34], [-3.5, 1.24, -.78], 38],
       verb:'look', word:'Look', say:played ? ['p13'] : [], write:played ? '' : 'Open sends the water to our street.'},
     {id:'paddle', view:'wheel', label:'New paddle', at:() => art.paddle(), shot:null, verb:'look', word:'Look', say:['p9']},
   ];
@@ -602,12 +611,12 @@ async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight
       ctx.cam(near[0], near[1], near[2], 1.1);
     } else {
       const p = art.paddle();
-      ctx.cam([p.x * .5, 1.5, .9], p, 27, 1.2);
+      still(true);
+      ctx.cam([p.x * .4, 1.6, 1.1], p, 30, 1.4);
     }
     await ctx.wait(1.2);
     let off = () => {};
-    if (thing.id === 'jar') art.jar.rotation.y = Math.PI * .92;
-    const want = {kind:thing.verb, verb:thing.word, target:near ? thing.at() : art.paddle(), keep:true};
+    const want = {kind:thing.verb, verb:thing.word, target:thing.at(), keep:true};
     // turning: the jar's label comes round, a leaf goes over in the book
     let k = 0;
     if (thing.id === 'jar' || thing.id === 'log') off = ctx.frame(() => {
@@ -619,12 +628,14 @@ async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight
     await ctx.act(want);
     off();
     if (thing.id === 'jar') art.jar.rotation.y = 0;
+    if (thing.id === 'log') art.hinge.rotation.z = 0;
     art.loose.visible = false;
     if (thing.id === 'bed') { teo.root.visible = false; }
     for (const key of thing.say ?? []) await ctx.say(key);
     if (thing.write) { const card = ctx.writing(thing.write, 'the gate board'); await ctx.wait(3.2); card.remove(); }
     if (thing.after) await ctx.wait(thing.after);
     mara.root.visible = teo.root.visible = true;
+    still(false);
     show();
     open(true);
   }
@@ -647,7 +658,7 @@ async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight
       el.hidden = !at?.seen;
       if (at?.seen) el.style.translate = `${at.x}px ${at.y}px`;
     }
-    if (!busy && (idle += dt) > 16) out();     // nobody is kept waiting
+    if (!busy && (idle += dt) > 14) out();     // nobody is kept waiting
   });
 
   await finished;

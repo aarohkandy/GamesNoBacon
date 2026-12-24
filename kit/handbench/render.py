@@ -11,6 +11,7 @@ import clips
 argv = sys.argv[sys.argv.index('--') + 1:]
 opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d
 NAME = argv[0]
+QUICK = os.environ.get('QUICK')  # training sequences: a smaller, plainer picture, several times faster
 spec, keys, actions, END = clips.build(NAME)
 FPS = clips.FPS
 rng = random.Random(NAME)
@@ -96,7 +97,7 @@ for o in meshes:
         p.use_smooth = True
     if o.name == 'body' or o.name.startswith('outfit'):
         sub = o.modifiers.new('sub', 'SUBSURF')
-        sub.levels = sub.render_levels = 2 if o.name == 'body' else 1
+        sub.levels = sub.render_levels = (1 if o.name == 'body' else 0) if QUICK else 2 if o.name == 'body' else 1
 
 if spec['sleeves']:
     sleeve = bpy.data.materials.new('sleeve')
@@ -254,7 +255,7 @@ co.location = (rng.uniform(-.03, .03), (-.87 if W / H < 1.5 else -.84) - spec.ge
 aim = V((rng.uniform(-.02, .02), 0, 1.665)) - co.location
 co.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler()
 sc.camera = co
-sc.render.resolution_x, sc.render.resolution_y = W, H
+sc.render.resolution_x, sc.render.resolution_y = (W * 5 // 6, H * 5 // 6) if QUICK else (W, H)
 sc.render.resolution_percentage = 100
 
 

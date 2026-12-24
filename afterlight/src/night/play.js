@@ -1,6 +1,6 @@
 // Runs the pieces of the night (index.js) between story lines, and gives each one its ctx.
 // The game shows every story line itself; a piece never redraws, skips or replays one.
-import { PIECES, due, key } from './index.js';
+import { PIECES, due, key, OPEN } from './index.js';
 import { LINES } from './lines.js';
 import { bindHold, mountAct } from '../film/hold.js';
 import { dialogueId } from '../dialogue-id.js';
@@ -304,14 +304,14 @@ export async function runPiece(piece, env, signal) {
  */
 export function createNight({game, film, voice, sound, catalog, voiced, prefs, screen, app, show, volume, warn = console.warn}) {
   const ledger = createLedger(() => game().serialize().path);
-  let forced = '';
+  let forced = '', all = false; // all: a local test plays pieces that are not open yet
   const state = () => {
     const now = game().state;
     return {bonds:now.bonds, flags:{...now.flags, ...Object.fromEntries(ledger.marks().map(mark => [mark, true]))}};
   };
   const api = {
     /** The piece that runs before this line is shown (or at 'commit' / 'ending'), or null. */
-    due:line => due({node:game().node, line, state:state(), done:ledger.done(), forced}),
+    due:line => due({node:game().node, line, state:state(), done:ledger.done(), forced, open:all ? null : OPEN}),
     marks:ledger.marks,
     reset:ledger.reset,
     /**
@@ -361,6 +361,7 @@ export function createNight({game, film, voice, sound, catalog, voiced, prefs, s
     jump(search, Game, nodes) {
       const params = new URLSearchParams(search), name = params.get('piece') ?? '';
       const piece = PIECES.find(p => p.id === name);
+      all = Boolean(piece) || params.has('node') || params.get('night') === 'all';
       if (!piece && !params.get('node')) return null;
       const save = findSave(Game, nodes, piece, {node:params.get('node'), line:params.get('line'),
         flags:(params.get('flags') ?? '').split(',').filter(Boolean)});

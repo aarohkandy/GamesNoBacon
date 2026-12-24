@@ -2,7 +2,7 @@
 // tree in its tub, the lift cage under the brown water.
 import * as T from 'three';
 import * as L from './lib.js';
-import { slab, lathe, words, chain, leaf, handLantern, propMaterials } from './city-stage.js';
+import { slab, lathe, words, chain, handLantern, propMaterials } from './city-stage.js';
 
 const { cyl, rod, rng } = L;
 const PI = Math.PI;

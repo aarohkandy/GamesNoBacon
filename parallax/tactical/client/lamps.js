@@ -1,5 +1,5 @@
 // Lit storm lanterns: the hand-held model and the ones the crew throws.
-// createLamps(scene) -> { launch(from, to, seconds), update(dt) -> arrived[], hold(position, power), catch(eye, dir, window), reset() }
+// createLamps(scene) -> { launch(from, to, seconds, tag), update(dt) -> arrived[], hold(position, power), catch(eye, dir, window), reset() }
 // Three flying lamps and their lights exist from the start, so nothing recompiles mid-fight.
 import * as THREE from 'three'
 
@@ -36,7 +36,7 @@ export function createLamps(scene) {
     const light = new THREE.PointLight(0xff9440, 0, 7, 1.8)
     group.visible = false
     scene.add(group, light)
-    return { group, light, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 0, seconds: 1.4, live: false }
+    return { group, light, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 0, seconds: 1.4, live: false, tag: /** @type {string | undefined} */ (undefined) }
   })
   const drop = lamp => { lamp.live = lamp.group.visible = false; lamp.light.intensity = 0 }
   function place(lamp) {
@@ -47,10 +47,11 @@ export function createLamps(scene) {
     lamp.light.position.copy(lamp.group.position)
   }
   return {
-    launch(from, target, seconds = 1.4) {
+    launch(from, target, seconds = 1.4, tag = undefined) {
       const lamp = pool.find(l => !l.live)
       if (!lamp) return false
       lamp.from.copy(from); lamp.to.copy(target)
+      lamp.tag = tag
       lamp.seconds = seconds; lamp.t = 0
       lamp.live = lamp.group.visible = true
       lamp.light.intensity = 3
@@ -63,7 +64,7 @@ export function createLamps(scene) {
       for (const lamp of pool) {
         if (!lamp.live) { lamp.light.intensity = 0; continue }
         lamp.t += dt
-        if (lamp.t >= lamp.seconds) { arrived.push({ from: lamp.from.clone(), at: lamp.group.position.clone() }); drop(lamp) } else place(lamp)
+        if (lamp.t >= lamp.seconds) { arrived.push({ from: lamp.from.clone(), at: lamp.group.position.clone(), tag: lamp.tag }); drop(lamp) } else place(lamp)
       }
       return arrived
     },
@@ -74,9 +75,9 @@ export function createLamps(scene) {
         to.subVectors(lamp.group.position, eye)
         if (to.angleTo(aim.copy(dir)) > CATCH_ANGLE) continue
         drop(lamp)
-        return true
+        return lamp
       }
-      return false
+      return null
     },
     // Lend an idle light to a lamp that is in someone's hand or lying in the street. Call after update().
     hold(position, power) {

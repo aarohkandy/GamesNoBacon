@@ -381,6 +381,34 @@ export function snowCaps() {
       }
     }
   }
+  // Snow banked against a footing: deepest at the wall, easing into the ground, its
+  // crest swelling and its toe wandering. `f.p(0, 0, v)` runs out from the wall.
+  function bank(f, width, height, reach, step) {
+    const n = Math.max(4, Math.ceil(width / step)), base = positions.length / 3
+    const section = [[-.01, 1], [.17, .96], [.36, .78], [.58, .48], [.81, .19], [1.1, 0]]
+    for (let i = 0; i <= n; i++) {
+      const u = (i / n - .5) * width
+      const tail = .1 + .9 * Math.min(1, Math.min(i, n - i) * width / n / .5) ** .5
+      const at = f.p(u, 0, 0)
+      const swell = Math.max(.35, 1 + .7 * lumps(at[0] * .55, at[2] * .55))
+      for (const [out, up] of section) {
+        const p = f.p(u, 0, out * Math.min(.62, reach * (.55 + .45 * swell)) * (out > 0 ? tail : 1))
+        positions.push(p[0], p[1] + .003 + Math.min(.27, height * swell) * up * tail, p[2])
+        const dirt = 1 - .16 * Math.max(0, lumps(p[0] * .31 + 9, p[2] * .31)) - .12 * (1 - up)
+        colours.push(tone.r * dirt, tone.g * dirt, tone.b * dirt)
+        uvs.push(p[0] * .25, -p[2] * .25)
+      }
+    }
+    const o = f.p(0, 0, 0), a1 = f.p(1, 0, 0), a2 = f.p(0, 0, 1)
+    const up = (a1[2] - o[2]) * (a2[0] - o[0]) - (a1[0] - o[0]) * (a2[2] - o[2]) > 0
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j + 1 < section.length; j++) {
+        const a = base + i * section.length + j, b = a + section.length, c = b + 1, d = a + 1
+        if (up) indices.push(a, b, c, a, c, d)
+        else indices.push(a, c, b, a, d, c)
+      }
+    }
+  }
   // A cushion on a level rectangle of the local frame `f`.
   const top = (f, u, y, v, w, depth, thick, options) => add(f.p(u - w / 2, y, v - depth / 2), f.p(u + w / 2, y, v - depth / 2),
     f.p(u + w / 2, y, v + depth / 2), f.p(u - w / 2, y, v + depth / 2), thick, options)
@@ -396,5 +424,5 @@ export function snowCaps() {
     out.castShadow = out.receiveShadow = true
     return out
   }
-  return { add, top, mesh }
+  return { add, top, bank, mesh }
 }

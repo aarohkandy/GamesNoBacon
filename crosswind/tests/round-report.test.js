@@ -30,8 +30,11 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
 
   assert.equal(snapshot(game, 0, owner).summary, undefined)
   assert.equal(buy(game, assistant, 'gust'), true)
+  // Purses low enough that the pay fits under the wallet's limit.
+  owner.money = 800
+  assistant.money = 1000
   const spentBalance = assistant.money
-  capped.money = 11950
+  capped.money = 4450
   game.score.a = 4
   game.phase = 'live'
   game.remaining = 95
@@ -46,7 +49,7 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   })
   for (let tick = 0; tick < 31; tick++) step(game, input(owner, { interact: true }), .1)
   assert.ok(game.device, 'owner should receive the objective award before the result')
-  assert.equal(owner.money, 3600)
+  assert.equal(owner.money, 1100)
 
   const seatOwner = owner
   leaveGame(game, owner.id)
@@ -74,7 +77,7 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   assert.equal(game.phase, 'finished')
 
   assert.deepEqual(snapshot(game, 0, owner).summary, {
-    tags: 1, assists: 0, damage: 17, earned: 3300
+    tags: 1, assists: 0, damage: 17, earned: 3100
   })
   assert.deepEqual(snapshot(game, 0, assistant).summary, {
     tags: 0, assists: 1, damage: 18, earned: 2700
@@ -90,6 +93,7 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   assert.equal(game.phase, 'buy')
   assert.equal(snapshot(game, 0, owner).summary, undefined)
 
+  owner.money = 0
   game.phase = 'live'
   game.remaining = 95
   for (const player of game.players.filter(player => player.team === 'b')) {

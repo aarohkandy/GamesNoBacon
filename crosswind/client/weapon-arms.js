@@ -52,6 +52,17 @@ function readArm(root, side) {
     upperLength: at(upper).distanceTo(at(fore)), foreLength: at(fore).distanceTo(at(hand)) }
 }
 
+// A pose as plain numbers, and back onto a pair of arms; the finger bones go in one fixed order.
+export const packPose = pose => [pose.position, pose.quaternion, ...pose.fingers.flatMap(f => [f.rest, f.squeeze])]
+  .flatMap(v => v.toArray().slice(0, v.isVector3 ? 3 : 4).map(x => Math.round(x * 1e5) / 1e5))
+export function unpackPose(arm, numbers) {
+  const bones = [...arm.fingers.flat(), ...arm.thumb]
+  let at = 7
+  const turn = () => new THREE.Quaternion().fromArray(numbers, (at += 4) - 4)
+  return { position: V().fromArray(numbers), quaternion: new THREE.Quaternion().fromArray(numbers, 3), bones,
+    fingers: bones.map(() => ({ rest: turn(), squeeze: turn() })) }
+}
+
 // Points over a gun's surface, hashed, so a finger can ask what it touches.
 export function surface(meshes, count = 9000) {
   const cell = 0.012, grid = new Map(), tris = []

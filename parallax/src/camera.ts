@@ -7,18 +7,21 @@ const BODY_EVERY = 200 // the body, for leaning, is looked at five times a secon
 const FRAME_TIMEOUT = 4000
 const INITIALIZATION_TIMEOUT = 60000 // a busy laptop loads the models slowly
 
+/** The error's name says why there is no picture: 'denied', 'missing' or 'busy'. Anything else is the tracking. */
+const named = (name: string, message: string) => Object.assign(new Error(message), { name })
+
 function cameraError(error: unknown): Error {
   if (error instanceof DOMException) {
     switch (error.name) {
       case 'NotAllowedError':
       case 'SecurityError':
-        return new Error('Camera access was denied. Allow camera access in your browser and macOS Privacy settings, or play with the keyboard.')
+        return named('denied', 'Camera access was denied. Allow camera access in your browser and macOS Privacy settings, or play with the keyboard.')
       case 'NotFoundError':
       case 'OverconstrainedError':
-        return new Error('No camera was found. Connect a camera or play with the keyboard.')
+        return named('missing', 'No camera was found. Connect a camera or play with the keyboard.')
       case 'NotReadableError':
       case 'AbortError':
-        return new Error('The camera is busy or disconnected. Close other camera apps, then try again.')
+        return named('busy', 'The camera is busy or disconnected. Close other camera apps, then try again.')
     }
   }
   return error instanceof Error ? error : new Error('Camera unavailable. You can still play with the keyboard.')
@@ -75,7 +78,7 @@ export class LocalCamera {
       const stream = await Promise.race([permission, cancelled])
       signal.throwIfAborted()
       const track = stream.getVideoTracks()[0]
-      if (!track || track.readyState !== 'live') throw new Error('The camera disconnected. Try again.')
+      if (!track || track.readyState !== 'live') throw named('missing', 'The camera disconnected. Try again.')
       video.muted = true
       video.playsInline = true
       video.srcObject = stream

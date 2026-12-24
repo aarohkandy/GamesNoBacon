@@ -81,16 +81,18 @@ export default {
       ctx.tip('Hold the microphone open. Let go when you have said it.');
       const key = element('button', 'night-btn', 'Hold, then let go');
       key.type = 'button';
-      let breath = false;
+      let said = null;
+      const breathe = () => { said ??= ctx.say('v2').catch(() => {}); };
       await ctx.hold(key, {mode:'let', seconds:2.6, idle:8, onProgress:(p, down) => {
         pull = down ? Math.min(.5, p) : 0;
-        if (down && !breath) { breath = true; ctx.cue('radio'); ctx.say('v2').catch(() => {}); }
+        if (down && !said) { ctx.cue('radio'); breathe(); }
       }});
       key.remove();
       ctx.tip('');
       ctx.cue('radio');
       pull = 0;
-      await ctx.wait(breath ? .6 : 1.2);
+      breathe(); // one press, or left to itself: Voss still says it
+      await said;
     } else {
       const key = element('button', 'night-btn', 'Hold: haul');
       key.type = 'button';

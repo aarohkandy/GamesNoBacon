@@ -7,8 +7,8 @@ import { emergency } from './night.js'
 
 const MUSIC = .6
 const POWER = { spark: .25, lance: .6, full: 1 }
-// The score has one piece a district.
-const DISTRICT = { turbine: 'aphelion', 'flight-deck': 'aphelion', 'port-meridian': 'port' }
+// South Quay and Orchid Row have `rain`; every other pair of places has its own kind of piece.
+const DISTRICT = { 'needle-lane': 'works', 'north-quay': 'works', concourse: 'ward', 'relay-club': 'ward', turbine: 'aphelion', 'flight-deck': 'sleep', 'port-meridian': 'port' }
 const CLOSE = 9 // metres: from here the fight layer joins
 const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare wet slap is found by ear
 const warn = error => console.warn('Parallax music or ambience unavailable.', error)

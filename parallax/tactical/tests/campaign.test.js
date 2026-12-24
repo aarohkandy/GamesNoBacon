@@ -7,6 +7,8 @@ import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
 import { idleHand } from '../client/light-events.js'
+import { keepsDeed } from '../client/plays/index.js'
+import { drivers, hands as holding } from './plays/drive.js'
 
 const store = () => {
   const items = new Map()
@@ -88,11 +90,18 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide', skill = 
       }
     }
   }
+  const drive = holding({ send, screen: (pose, at) => screen(pose, at, at.y ?? 1.2) })
   function update(dt, now) {
     clock = now
     for (const step of plan.filter(s => s[0] <= clock)) { plan.splice(plan.indexOf(step), 1); step[1]() }
     const run = campaign(), state = run?.state
     if (state) {
+      // In a situation its own driver (plays/<kind>.js here) has the hands.
+      const playing = state.phase === 'play'
+      if (drive(playing ? drivers[state.play]?.drive({ ...state, crew, dt, now, skill }) : null, state.pose) || playing) {
+        plan.length = 0
+        return mouse.update(dt, now)
+      }
       const pose = state.pose, relay = state.phase === 'deed' && state.deed.verb === 'relay'
       if (crew.lamps) lamps(pose, relay)
       if (carrying && (state.phase !== 'deed' || state.deed.done >= 1)) { carrying = false; send('mouseup', { button: 0 }) }
@@ -174,7 +183,7 @@ function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) 
   }
   const boot = () => {
     bot = player(() => campaign, crew, lines, { osei, hands, skill, seed })
-    const source = { update: bot.update, fill: hand => bot.mouse.fill(hand) }
+    const source = { update: bot.update, fill: hand => bot.mouse.fill(hand), join: on => /** @type {any} */ (bot.mouse).join?.(on) }
     return createCampaign({
       places: PLACES, storage, source, crew, scene, flash: { burst: () => true }, say: line => lines.push(line),
       onReload: () => { reload = true; reloads++ }, onDone: () => { finished = true }
@@ -249,11 +258,13 @@ for (const [name, skill] of Object.entries(SKILL)) {
   })
 }
 
-test('every place has its own lamp deed, and each can really be done', () => {
+test('every place with a lamp deed has its own, and each can really be done', () => {
   routeLegs(PLACES[0])
-  assert.equal(new Set(PLACES.map(p => p.deed.verb)).size, PLACES.length)
+  // A situation may have taken a place's deed (plays/, `deed: false`).
+  const withDeed = PLACES.filter(p => p.deed && keepsDeed(p.id))
+  assert.equal(new Set(withDeed.map(p => p.deed.verb)).size, withDeed.length)
   const result = play(store(), { skill: SKILL.good })
-  for (const place of PLACES) {
+  for (const place of withDeed) {
     const deed = result.deeds[place.id]
     assert.ok(deed?.done >= 1, `${place.id}: ${place.deed.verb} not done (${deed?.done})`)
     assert.ok(result.lines.some(l => l.text === place.deed.answer.text), place.id)

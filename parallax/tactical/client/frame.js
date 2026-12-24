@@ -354,6 +354,14 @@ export function createFrame(renderer, options = {}) {
     renderer.render(quad, eye)
   }
 
+  // In the hands' own layer, light may add colour but no cover: three's additive blending also adds to the
+  // layer's alpha, and every glow then stands on a black square.
+  function glowOnly(node) {
+    const m = node.material
+    if (m?.blending !== THREE.AdditiveBlending) return
+    Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })
+  }
+
   function resolve(input, { ao = null, overlay = null, overlayCamera = null } = {}) {
     const { scene, camera } = begun
     const e = camera.projectionMatrix.elements
@@ -390,6 +398,7 @@ export function createFrame(renderer, options = {}) {
       renderer.setClearColor(0, 0)
       renderer.clear()
       renderer.setClearColor(clearColor, alpha)
+      overlay.traverse(glowOnly)
       renderer.render(overlay, overlayCamera)
       useOver = 1
     }

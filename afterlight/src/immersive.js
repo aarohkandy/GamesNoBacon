@@ -96,13 +96,14 @@ export function mountWorld(container, build, options) {
     } catch (error) { fail(error); return; }
     tick = requestAnimationFrame(draw);
   }
+  let built = false;
   function setPaused(value) {
     if (closed || paused === value) return;
     paused = value;
     world?.setPaused?.(paused);
     cancelAnimationFrame(tick);
     previous = 0;
-    if (!paused) tick=requestAnimationFrame(draw);
+    if (!paused && built) tick=requestAnimationFrame(draw);
   }
   try {
     context = canvas.getContext('webgl2',{alpha:false, antialias:high, powerPreference:'high-performance'});
@@ -139,7 +140,11 @@ export function mountWorld(container, build, options) {
     viewport.observe(root);
     resize();
     canvas.addEventListener('webglcontextlost', () => fail(new Error('Graphics context lost.')), {signal:events.signal});
-    tick = requestAnimationFrame(draw);
+    // all the programs side by side, and only then a frame: the page is not held while they link
+    renderer.compileAsync(scene, camera).catch(() => {}).then(() => {
+      built = true;
+      if (!closed && !paused) { previous = 0; tick = requestAnimationFrame(draw); }
+    });
   } catch (error) {
     destroy();
     throw error;

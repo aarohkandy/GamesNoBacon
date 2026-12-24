@@ -192,7 +192,7 @@ function smoke(boat) {
 
 // Head and stern ropes up to the wall, and the plank gangway the passengers came down. `sea`, `scale`
 // and `z` are where the boat lies.
-export function shoreLines(parent, name, sea, scale = 1, z0 = steamer.z) {
+export function shoreLines(parent, name, sea, scale = 1, z0 = /** @type {number} */ (steamer.z)) {
   const shore = new District()
   const line = (a, b, sag, radius, hue) => {
     for (let i = 0; i < 8; i++) {

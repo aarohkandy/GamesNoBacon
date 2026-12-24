@@ -131,9 +131,39 @@ function ribbon(path, width, outward) {
   return g
 }
 
-// His shirt sleeves: the arms of his own body, a few millimetres out, with the same weights.
+// The parts of a polygon on each side of a level `s`, its new corners carrying a share of both ends.
+function halves(corners, s) {
+  const sides = [[], []]
+  corners.forEach((a, i) => {
+    const b = corners[(i + 1) % corners.length]
+    sides[a.s > s ? 1 : 0].push(a)
+    if ((a.s > s) === (b.s > s)) return
+    const t = (s - a.s) / (b.s - a.s)
+    const bind = new Map()
+    for (const [from, share] of /** @type {const} */ ([[a, 1 - t], [b, t]])) {
+      for (const [bone, w] of from.bind) bind.set(bone, (bind.get(bone) ?? 0) + w * share)
+    }
+    const cut = { p: a.p.clone().lerp(b.p, t), n: a.n.clone().lerp(b.n, t).normalize(), s, bind }
+    sides[0].push(cut)
+    sides[1].push(cut)
+  })
+  return sides.filter(side => side.length > 2)
+}
+
+// Shirt sleeves rolled above the wrist, made from the man's own arms and moving with them: cloth
+// down to a thick fold below the elbow, then bare forearm. Returns [cloth, skin].
 function sleeves(person, bones) {
-  const position = [], skinIndex = [], skinWeight = [], normal = []
+  const out = [0, 1].map(() => ({ position: [], normal: [], skinIndex: [], skinWeight: [] }))
+  const arms = ['L', 'R'].map(side => {
+    const elbow = person.bones[`Bip01 ${side} Forearm`].getWorldPosition(V())
+    return { elbow, axis: person.bones[`Bip01 ${side} Hand`].getWorldPosition(V()).sub(elbow).normalize() }
+  })
+  // How far down the forearm a point is, from its own elbow.
+  const below = p => {
+    const arm = p.distanceToSquared(arms[0].elbow) < p.distanceToSquared(arms[1].elbow) ? arms[0] : arms[1]
+    return p.clone().sub(arm.elbow).dot(arm.axis)
+  }
+  const ROLL = 0.06
   for (const mesh of person.meshes) {
     if (!(mesh instanceof THREE.SkinnedMesh) || materialName(mesh) !== 'body') continue
     const { skinIndex: joints, skinWeight: weights, position: source } = mesh.geometry.attributes
@@ -156,23 +186,45 @@ function sleeves(person, bones) {
       const n = points[f[1]].clone().sub(points[f[0]]).cross(points[f[2]].clone().sub(points[f[0]]))
       for (const k of f) sum.set(key(points[k]), (sum.get(key(points[k])) ?? V()).add(n))
     }
-    for (const f of faces) for (const k of f) {
-      const n = sum.get(key(points[k])).clone().normalize()
-      const p = points[k].clone().addScaledVector(n, 0.006)
-      position.push(p.x, p.y, p.z)
-      normal.push(n.x, n.y, n.z)
-      for (let j = 0; j < 4; j++) {
-        skinIndex.push(Math.max(0, bones.indexOf(mesh.skeleton.bones[joints.getComponent(k, j)])))
-        skinWeight.push(weights.getComponent(k, j))
+    // The triangles are cut across the arm so that the fold and the edge of the sleeve are round
+    // and level whatever the mesh underneath.
+    for (const f of faces) {
+      let parts = [f.map(k => {
+        const bind = new Map()
+        for (let j = 0; j < 4; j++) {
+          const bone = Math.max(0, bones.indexOf(mesh.skeleton.bones[joints.getComponent(k, j)]))
+          bind.set(bone, (bind.get(bone) ?? 0) + weights.getComponent(k, j))
+        }
+        return { p: points[k], n: sum.get(key(points[k])).clone().normalize(), s: below(points[k]), bind }
+      })]
+      for (const plane of [ROLL - 0.042, ROLL - 0.012, ROLL]) parts = parts.flatMap(corners => halves(corners, plane))
+      for (const corners of parts) {
+        const bare = corners.reduce((t, c) => t + c.s, 0) / corners.length > ROLL
+        const to = out[bare ? 1 : 0]
+        for (let i = 2; i < corners.length; i++) for (const c of [corners[0], corners[i - 1], corners[i]]) {
+          // The fold stands proudest just above the edge; bare skin below it lies close.
+          const fold = bare ? 0 : Math.max(0, 1 - Math.abs(c.s - ROLL + 0.012) / 0.03)
+          const at = c.p.clone().addScaledVector(c.n, (bare ? 0.0025 : 0.005) + 0.012 * fold)
+          to.position.push(at.x, at.y, at.z)
+          to.normal.push(c.n.x, c.n.y, c.n.z)
+          const most = [...c.bind].sort((a, b) => b[1] - a[1]).slice(0, 4)
+          const total = most.reduce((t, [, w]) => t + w, 0) || 1
+          for (let j = 0; j < 4; j++) {
+            to.skinIndex.push(most[j]?.[0] ?? 0)
+            to.skinWeight.push((most[j]?.[1] ?? 0) / total)
+          }
+        }
       }
     }
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4))
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4))
-  return g
+  return out.map(part => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(part.position, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(part.normal, 3))
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(part.skinIndex, 4))
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(part.skinWeight, 4))
+    return g
+  })
 }
 
 // A sheet from rows of points, top row first.
@@ -254,7 +306,7 @@ function watchKit(person, bones, look) {
       const a = i / around * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a)
       // deep folds that open toward the hem
       const fold = 0.016 * t * Math.sin(a * 9 + 1.3)
-      let r = Math.max(out(y, x, z) + 0.014, out(waist, x, z) + 0.014 + 0.13 * t) + fold
+      let r = Math.max(out(y, x, z) + 0.022, out(waist, x, z) + 0.02 + 0.13 * t) + fold
       if (k) r = Math.max(r, Math.hypot(rows[k - 1][i].x - pelvis.x, rows[k - 1][i].z - pelvis.z) + 0.004)
       row.push(V(pelvis.x + x * r, y, pelvis.z + z * r))
     }
@@ -263,7 +315,10 @@ function watchKit(person, bones, look) {
   const legs = ['Pelvis', 'R Thigh', 'L Thigh'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
   const onLegs = p => {
     const t = THREE.MathUtils.clamp((waist - p.y) / (waist - hem), 0, 1)
-    const thigh = Math.min(0.72, t * 1.25), right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.1, 0.1)
+    // The front goes where the thighs go, or a crouch puts them through it; the back hangs.
+    const front = 1 - THREE.MathUtils.smoothstep(p.z - pelvis.z, -0.06, 0.06)
+    const thigh = Math.min(THREE.MathUtils.lerp(0.55, 0.96, front), t * THREE.MathUtils.lerp(1, 2.6, front))
+    const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.1, 0.1)
     return { index: [...legs, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
   }
   const fixed = { index: [legs[0], 0, 0, 0], weight: [1, 0, 0, 0] }, hips = () => fixed
@@ -271,34 +326,21 @@ function watchKit(person, bones, look) {
   const kit = [piece(sheet(rows), look.coat, onLegs, p => 1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))]
   const belt = rows[0].slice(0, around)
   kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt, true), 64, 0.018, 5, true), 0x20160f, hips))
-  // The lantern, clear of the skirt, a little back of the hip.
+  // The lantern, against the skirt a little back of the hip, on a strap from the belt: hung clear
+  // of the coat it read as a thing floating beside him.
   const y = pelvis.y - 0.11, row = rows[Math.round((waist - y) / (waist - hem) * down)]
   const hang = row[Math.round(around * 0.72)]
-  const at = V(hang.x - 0.07, y, hang.z)
+  const at = V(hang.x - 0.035, y, hang.z)
+  const from = belt[Math.round(around * 0.72)], to = V(at.x, at.y + 0.165, at.z)
+  const along = to.clone().sub(from)
+  kit.push(piece(new THREE.BoxGeometry(0.03, along.length(), 0.012)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, along.clone().normalize()))
+    .translate(from.x + along.x / 2, from.y + along.y / 2, from.z + along.z / 2), 0x20160f, hips))
   kit.push(piece(new THREE.CylinderGeometry(0.048, 0.052, 0.11, 8).translate(at.x, at.y, at.z), 0x8a7a52, hips),
     piece(new THREE.CylinderGeometry(0.064, 0.064, 0.016, 10).translate(at.x, at.y - 0.064, at.z), 0x2b2317, hips),
     piece(new THREE.ConeGeometry(0.068, 0.05, 10).translate(at.x, at.y + 0.08, at.z), 0x2b2317, hips),
     piece(new THREE.TorusGeometry(0.036, 0.006, 5, 14).translate(at.x, at.y + 0.135, at.z), 0x2b2317, hips))
   return { cap: null, kit: mergeGeometries(kit), inverses: bones.map(bone => bone.matrixWorld.clone().invert()) }
-}
-
-// A roll of shirt sleeve below each elbow.
-function rolls(person, bones, colour) {
-  const body = surface(person, bones, ['body'])
-  return ['L', 'R'].map(side => {
-    const fore = person.bones[`Bip01 ${side} Forearm`], elbow = fore.getWorldPosition(V())
-    const axis = person.bones[`Bip01 ${side} Hand`].getWorldPosition(V()).sub(elbow).normalize()
-    const centre = elbow.clone().addScaledVector(axis, 0.055)
-    let r = 0.035
-    for (const { p } of body) {
-      const to = p.clone().sub(centre), along = to.dot(axis), d = to.addScaledVector(axis, -along).length()
-      if (Math.abs(along) < 0.03 && d < 0.075) r = Math.max(r, d)
-    }
-    const ring = new THREE.TorusGeometry(r + 0.008, 0.02, 7, 20)
-    ring.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), axis)).translate(centre.x, centre.y, centre.z)
-    const fixed = { index: [bones.indexOf(fore), 0, 0, 0], weight: [1, 0, 0, 0] }
-    return piece(ring, colour, () => fixed)
-  })
 }
 
 function build(person, name, bones) {
@@ -357,7 +399,8 @@ function build(person, name, bones) {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), round = Math.atan2(z, x)
       // soft and unevenly packed: creased, with boots and a tin making corners, slumped at the foot
-      const lump = 1 + 0.11 * Math.sin(y * 29 + round * 3) * Math.sin(y * 17 + 1) + 0.07 * Math.sin(round * 7 + y * 53)
+      // (no finer than the mesh can carry, or it bristles)
+      const lump = 1 + 0.07 * Math.sin(y * 14 + round * 2) * Math.sin(y * 9 + 1) + 0.035 * Math.sin(round * 3 + y * 21)
         + (y < 0 ? -y * 0.4 : 0)
       p.setXYZ(i, x * lump * 1.08, Math.max(y, -0.25 + 0.02 * Math.sin(round * 2)), z * lump * 0.66)
     }
@@ -367,16 +410,23 @@ function build(person, name, bones) {
     // lying across his back, the neck standing over the left shoulder
     const turn = new THREE.Quaternion().setFromUnitVectors(UP, V(-0.52, 0.85, 0).normalize())
     const lay = new THREE.Matrix4().compose(V(middle - 0.015, spine.y - 0.04, 0), turn, V(1, 1, 1))
-    // It rests against him: its depth follows the hollow and swell of his back.
+    // It rests against him, leaning as his back leans. One straight line: following every hollow
+    // of the back made it bristle on a man with creases in his coat.
     const backAt = y => skin(middle, THREE.MathUtils.clamp(y, pelvis.y + 0.08, shoulder - 0.07), 1).z
-    const rest = y => (backAt(y - 0.06) + backAt(y) + backAt(y + 0.06)) / 3 + 0.048
+    const low = backAt(spine.y - 0.2), high = backAt(spine.y + 0.12)
+    const rest = y => THREE.MathUtils.lerp(low, high, THREE.MathUtils.clamp((y - spine.y + 0.2) / 0.32, 0, 1)) + 0.056
     const parts = /** @type {[THREE.BufferGeometry, number][]} */ ([[bag, 0x554b36], [tie, 0x2e281b], [mouth, 0x4b4230]])
     for (const [g, colour] of parts) {
       g.applyMatrix4(lay)
       const q = g.attributes.position
       for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) + rest(q.getY(i)))
       g.computeVertexNormals()
-      kit.push(piece(g, colour, only('Spine2')))
+      // the foot of the bag goes with the small of his back, or a crouch swallows it
+      const upper = bones.indexOf(person.bones['Bip01 Spine2']), lower = bones.indexOf(person.bones['Bip01 Spine'])
+      kit.push(piece(g, colour, point => {
+        const t = THREE.MathUtils.clamp((point.y - spine.y + 0.2) / 0.28, 0, 1)
+        return { index: [upper, lower, 0, 0], weight: [t, 1 - t, 0, 0] }
+      }))
     }
     strap(-1, leather)
   } else {
@@ -393,8 +443,8 @@ function build(person, name, bones) {
     }
     strap(1, canvas)
   }
-  kit.push(piece(sleeves(person, bones), look.shirt, null))
-  kit.push(...rolls(person, bones, look.shirt))
+  const [cloth, bare] = sleeves(person, bones)
+  kit.push(piece(cloth, look.shirt, null), piece(bare, 0x8d6450, null))
   if (look.scarf) {
     const base = neck.y - 0.005
     const around = []

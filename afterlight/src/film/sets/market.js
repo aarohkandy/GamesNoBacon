@@ -12,7 +12,9 @@ import { createCity } from './city.js';
 import { createStage } from './city-stage.js';
 import { stageMarket } from './market-stage.js';
 import { createBulbs } from './parts/bulbs.js';
-import { createClimbers, createFlight } from './parts/flight.js';
+import { createHill } from './hill.js';
+import { createFishBeds } from './parts/fishbed.js';
+import { grille } from './parts/grille.js';
 import { moves } from '../moves.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
@@ -76,10 +78,25 @@ export default async function market(kit) {
     stallLamps.push(V(-.3, 1.86, .55).applyMatrix4(batch.base).toArray());
     batch.base.identity();
   };
-  stall(-3.45, .45, PI / 2 - .12, awnings[0], 'fish');
+  stall(-3.45, .45, PI / 2 - .12, awnings[0], 'iced');
   stall(-3.6, -2.35, PI / 2 + .06, awnings[2], 'roots');
   stall(3.45, -.55, -PI / 2 + .1, awnings[1], 'fish');
   stall(3.35, -3.55, -PI / 2 - .05, awnings[0], 'roots');
+
+  // Crates of ice and silver fish: the near stall's counter, and two trays standing out into the aisle.
+  const trays = [];
+  const tray = (x, y, z, turn, w, d, count, tilt = 0) => trays.push({ w, d, fish: count, matrix: new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(tilt, turn, 0, 'YXZ')), V(1, 1, 1)) });
+  tray(-3.45 + .03, .93, .45, PI / 2 - .12, 1.8, .74, 32);
+  for (const [x, z, turn] of [[-1.3, 2.3, .34], [1.85, 1.85, -.4]]) {
+    tray(x, .86, z, turn, .86, .52, 16, .2);
+    batch.base.compose(V(x, 0, z), new T.Quaternion().setFromAxisAngle(V(0, 1, 0), turn), V(1, 1, 1));
+    batch.add('planks', box(.94, .05, .6), { p: [0, .815, 0], r: [.2, 0, 0] });
+    for (const [w, d, px, pz] of [[.94, .03, 0, .3], [.94, .03, 0, -.3], [.03, .6, .47, 0], [.03, .6, -.47, 0]]) batch.add('timber', box(w, .09, d), { p: [px, .85 - pz * .2, pz * .98], r: [.2, 0, 0] });
+    batch.model(models.wooden_crate_02, { p: [0, 0, 0], r: [0, .12, 0], s: 1.05 });
+    batch.model(models.wooden_crate_02, { p: [.04, .3, -.02], r: [0, -.2, 0], s: .9 });
+    batch.base.identity();
+  }
+  createFishBeds(kit, group, trays);
 
   // The low table of crates at the front left: where an ending's small thing is set down.
   batch.model(models.wooden_crate_02, { p: [-2.15, 0, -.75], r: [0, .25, 0], s: 1.05 });
@@ -109,7 +126,11 @@ export default async function market(kit) {
   batch.add('slate', box(1.5, .07, 1.4), { p: [0, 2.34, .05], r: [.1, 0, 0] });
   for (let i = 0; i < 11; i++) batch.add('brass', cyl(.022, .022, .006 + (i % 4) * .006, 10), { p: [-.28 + (i % 6) * .055 + r() * .02, 1.146, .58 + Math.floor(i / 6) * .06] });
   batch.add('cloth', box(.2, .012, .15), { p: [.3, 1.146, .56], r: [0, .3, 0] });
-  lantern(batch, [.38, 1.86, .3], .12);
+  // his own lamp: green glass under a tin shade, so the booth is nobody else's colour
+  kit.basic('greenGlass', { color: new T.Color(.5, 3.4, 1.7) });
+  batch.add('greenGlass', new T.SphereGeometry(.05, 14, 10), { p: [.38, 1.86, .34], s: [1, 1.25, 1] });
+  batch.add('iron', cyl(.03, .13, .08, 18, true), { p: [.38, 1.95, .34] });
+  rod(batch, 'iron', [.38, 1.98, .34], [.38, 2.16, .42], .006);
   sign(kit, batch, 'WATCH', [0, 2.11, .545], 0, .6, .2);
   batch.base.identity();
   const watch = V(0, 1.58, .05).applyMatrix4(booth);
@@ -121,25 +142,41 @@ export default async function market(kit) {
   batch.add('rope', tube([[-1.07, 2.4, -3.06], [-1.09, 1.9, -3.03], [-1.05, 1.35, -3.05]], .016, 12));
   batch.add('brass', new T.TorusGeometry(.05, .012, 6, 14), { p: [-1.05, 1.3, -3.05] });
 
-  // Locked turnstiles in an iron fence.
-  const gate = L.createBatch(kit);
-  for (const x of [-.75, .25, 1.25]) turnstile(gate, x, -3.75, r() * 2);
-  for (const [from, to] of [[-1.65, -1.25], [1.75, 2.75]]) {
-    for (let x = from; x <= to + .01; x += .16) rod(batch, 'iron', [x, 0, -3.75], [x, 1.12, -3.75], .013);
-    rod(batch, 'iron', [from, 1.08, -3.75], [to, 1.08, -3.75], .028);
-    rod(batch, 'iron', [from, .2, -3.75], [to, .2, -3.75], .022);
+  // The hill gates: one black grille with the flood behind it, so whoever stands against it is a silhouette.
+  const gate = L.createBatch(kit), back = L.createBatch(kit);
+  grille(gate, { x0: -1.75, x1: 2.25, z: -3.75 });
+  grille(back, { x0: -1.75, x1: 2.25, z: -3.75, folded: true });
+  for (const [from, to] of [[2.36, 2.75]]) {
+    for (let x = from; x <= to + .01; x += .13) rod(batch, 'iron', [x, 0, -3.75], [x, 2.55, -3.75], .016);
+    rod(batch, 'iron', [from, 2.45, -3.75], [to, 2.45, -3.75], .028);
   }
-  for (let i = 0; i < 9; i++) gate.add('iron', new T.TorusGeometry(.035, .009, 5, 10), { p: [-.02 + i * .05, .9 - Math.sin(i / 8 * PI) * .12, -3.55], r: [i % 2 * PI / 2, 0, .3] });
-
   // The hill stairs, climbing away under an iron arcade roof.
   const STEPS = 17, RISE = .17, RUN = .3, FOOT = -4.5;
   for (let i = 0; i < STEPS; i++) {
     batch.add('coping', box(3.9, RISE * (i + 1), RUN), { p: [.25, RISE * (i + 1) / 2, FOOT - RUN * i - RUN / 2], tint: i % 3 ? 0xffffff : 0xc4beb0 });
   }
-  const top = RISE * STEPS, back = FOOT - RUN * STEPS;
-  batch.add('stone', box(4.6, top, 1.6), { p: [.25, top / 2, back - .8] });
+  // left behind on the lower steps: a suitcase, one shoe, a birdcage
+  const onStep = (n, x) => [x, RISE * (n + 1), FOOT - RUN * n - RUN / 2];
+  batch.model(models.vintage_suitcase, { p: onStep(1, -1.05), r: [0, .5, 0], s: .62 });
+  {
+    const [x, y, z] = onStep(0, .75);
+    batch.add('rubber', new T.SphereGeometry(.055, 12, 8), { p: [x, y + .03, z], s: [1, .62, 2.1], r: [0, .7, .2] });
+    batch.add('rubber', cyl(.045, .052, .09, 10, true), { p: [x - .045, y + .07, z - .055], r: [-.25, 0, .15] });
+  }
+  {
+    const [x, y, z] = onStep(2, 1.35);
+    batch.add('brass', cyl(.17, .18, .03, 20), { p: [x, y + .015, z] });
+    for (const h of [.16, .3]) batch.add('brass', new T.TorusGeometry(.155, .006, 5, 28), { p: [x, y + h, z], r: [PI / 2, 0, 0] });
+    for (let i = 0; i < 16; i++) {
+      const c = Math.cos(i / 16 * PI * 2) * .155, q = Math.sin(i / 16 * PI * 2) * .155;
+      batch.add('brass', tube([[x + c, y + .02, z + q], [x + c, y + .3, z + q], [x + c * .6, y + .41, z + q * .6], [x, y + .45, z]], .0045, 10, 4));
+    }
+    batch.add('brass', new T.TorusGeometry(.03, .006, 5, 12), { p: [x, y + .48, z] });
+  }
+  const top = RISE * STEPS, back2 = FOOT - RUN * STEPS;
+  batch.add('stone', box(4.6, top, 1.6), { p: [.25, top / 2, back2 - .8] });
   for (const x of [-1.72, .25, 2.22]) {
-    rod(batch, 'iron', [x, .95, FOOT + .1], [x, top + .95, back], .025);
+    rod(batch, 'iron', [x, .95, FOOT + .1], [x, top + .95, back2], .025);
     for (let i = 0; i <= STEPS; i += 4) rod(batch, 'iron', [x, RISE * i, FOOT - RUN * i - .05], [x, RISE * i + .97, FOOT - RUN * i - .05], .02);
   }
   for (const z of [-3.95, -7.2, -10.2]) {
@@ -177,11 +214,10 @@ export default async function market(kit) {
 
   // Lamps. Three of the hanging ones carry real lights, the fourth is the flood at the stair head (the only
   // light on the flight); the others are pools baked into the surfaces.
-  const HEAD = [.25, 4.75, -10.1];
+  const HEAD = [.25, 4.05, -10.25];
   const lamps = [[-1.7, 3.1, 1.35], stallLamps[2], [1.25, 2.85, -2.75], HEAD, stallLamps[0], stallLamps[1], stallLamps[3], [EDGE - .5, 3.05, -2.75]];
   lamps.forEach((at, i) => { if (i === 0 || i === 2 || i === 7) lantern(batch, at, i < 4 ? .45 : .3, i === 0 ? .2 : .46); });
   for (const [from, to] of STRINGS) for (const [x, y, z] of [from, to]) batch.add('timber', cyl(.022, .03, y, 6), { p: [x, y / 2, z] });
-  const booth3 = V(.38, 1.86, .3).applyMatrix4(booth).toArray();
   rod(batch, 'iron', [1.25, 0, -2.75 - 1], [1.25, 3.2, -3.75], .03);
   rod(batch, 'iron', [1.25, 3.2, -3.75], [1.25, 3.2, -2.75], .022);
   rod(batch, 'rope', [-2.05, 3.7, -3.95], [-1.65, 3.66, 2.6], .012);
@@ -192,9 +228,11 @@ export default async function market(kit) {
 
   for (const name of ['lampGlass', 'shadeIn', 'rope', 'rubber', 'burlap', 'fish', 'ice', 'awningGreen', 'awningBlue', 'awningRust', 'slate', 'brick', 'plaster']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
-  const gates = new T.Group();
+  const gates = new T.Group(), folded = new T.Group();
   gate.build(gates);
-  group.add(gates);
+  back.build(folded);
+  folded.visible = false;
+  group.add(gates, folded);
   const bulbs = createBulbs(kit, group, { time, strings: STRINGS, singles: stallLamps.map(([x, y, z]) => [x, y, z, 1.5]) });
   L.blockers(kit, group, [[.3, 6, 16, -6.6, 3, -2], [12, 8, .3, -.5, 4, -10.8]]);
   createCity(kit, group, { waterY: WATER, fog, time, arcs: [[30, -8, 80, -PI / 2], [-4, -48, 90, 0], [30, -42, 50, -PI / 4], [28, 30, 60, -3 * PI / 4]], ferries: [[0, -.1]] });
@@ -215,12 +253,13 @@ export default async function market(kit) {
   key.shadow.radius = 5;
   const real = [key, warm(lamps[1], 11, 7), warm(lamps[2], 10, 8)];
   group.add(...real, key.target);
-  const flight = createFlight(kit, group, { head: HEAD, aim: [.25, .9, -5.6], time });
+  const green = new T.PointLight(0x6dffb0, 1.6, 2.6, 2);
+  green.position.set(.38, 1.84, .4).applyMatrix4(booth);
+  group.add(green);
   const cold = new T.Color(0xcfe0ff);
   const practicals = lamps.map((p, i) => ({ p, color: i === 3 ? cold : lamp, power: i === 3 ? 3 : i < 4 ? 1.4 : .8, light: real[i] ?? null }));
   const pools = [
     ...[4, 5, 6].map(i => ({ p: lamps[i], power: 5.5, reach: 3.4 })),
-    { p: booth3, power: 1.6, reach: 2 },
     { p: lamps[7], power: 5, reach: 4 },
     ...bulbs.slice(0, 64).filter((_, i) => i % 3 === 1).map(([x, y, z]) => ({ p: [x, y, z], power: .55, reach: 2.6 })),
   ];
@@ -237,17 +276,16 @@ export default async function market(kit) {
   fill.uSky.value.copy(night);
   for (const m of group.children) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
 
-  const [people, climbers] = await Promise.all([
-    crowd(kit, group, r).catch(error => (console.warn('Afterlight market crowd missing', error), null)),
-    createClimbers(kit, group, models, { foot: FOOT, run: RUN, rise: RISE, steps: STEPS }),
-  ]);
+  const people = await crowd(kit, group, r).catch(error => (console.warn('Afterlight market crowd missing', error), null));
 
   // the story's signs, papers, props and walk-ons; before the pools so the lamps reach them too
   const stage = createStage(kit, group);
   await stageMarket(kit, group, stage, models, { hoistX: EDGE - .5 });
   bakePools(kit, group, pools, fill);
+  // the hill stairs behind the gate (hill.js): after the pools, its people light themselves
+  const hill = await createHill(kit, group, models, { foot: FOOT, run: RUN, rise: RISE, steps: STEPS, head: HEAD, aim: [.25, .9, -5.6], time });
   const mouths = people?.mouths ?? [];
-  const air = puffs(kit, group, { steam: [[3.15, .96, -.6], [3.25, .96, -1.05]], mouths });
+  const air = puffs(kit, group, { steam: [[3.0, .98, -.3], [3.08, 1, -.92], [2.95, 1, -3.4]], mouths });
 
   // The watchman has a face: he speaks, and the camera can go to him.
   const watchman = await createActor('spare').catch(error => (console.warn('Afterlight watchman missing', error), null));
@@ -272,10 +310,11 @@ export default async function market(kit) {
     background.set(airColour);
     fog.color.set(airColour);
     real.forEach((l, i) => { l.visible = on > 0; l.intensity = lit[i] * on; });
-    flight.lamp.intensity = 60 * on;
+    hill.light(on);
+    green.intensity = 1.6 * on;
   };
 
-  stage.on(node => { gates.visible = !GATES_OPEN.includes(node.id); });
+  stage.on(node => { gates.visible = !(folded.visible = GATES_OPEN.includes(node.id)); });
   // hand-set wide shots marked `bare` are lit by the set's own lamps alone: the camera's portrait key and rim go out
   const bare = Object.values(moves).flatMap(Object.values).filter(m => m.bare).map(m => new T.Line3(V(...m.from.p), V(...m.to.p)));
   const near = V();
@@ -305,7 +344,7 @@ export default async function market(kit) {
     flood(m = 0) { flood = m; level(); },
     tick(t, dt, camera) {
       unlight(camera);
-      climbers.update(t);
+      hill.update(t);
       people?.sway(t, dt);
       stage.tick(dt, camera);
       air.tick(t, camera);
@@ -330,7 +369,7 @@ export default async function market(kit) {
     walk: {
       floorY: 0,
       polygon: [[-2.6, -2.2], [2.7, -2.2], [2.7, 3.2], [-2.6, 3.2]],
-      blocks: [{ x: -2.15, z: -.75, r: .55 }],
+      blocks: [{ x: -2.15, z: -.75, r: .55 }, { x: -1.3, z: 2.3, r: .55 }, { x: 1.85, z: 1.85, r: .55 }],
     },
   };
 }
@@ -431,7 +470,9 @@ function buildStall(kit, batch, r, models, awning, goods) {
   for (let i = 0; i < q.count; i++) if (q.getY(i) < 0) q.setY(i, -.1 + .065 * Math.abs(Math.sin(q.getX(i) * PI / .25)) - .065);
   for (let i = 0; i < hem.attributes.uv.count; i++) hem.attributes.uv.setY(i, hem.attributes.uv.getY(i) * .34); // all in the soaked band
   batch.add(awning, hem, { p: [0, 2.01, .7] });
-  if (goods === 'fish') {
+  if (goods === 'iced') {
+    basket(batch, r, [1.28, 0, .25], 'ice', .19);
+  } else if (goods === 'fish') {
     for (let i = 0; i < 90; i++) batch.add('ice', new T.IcosahedronGeometry(.028 + r() * .03, 0), { p: [(r() - .5) * 1.8, .875 + (r() - .5) * .02, (r() - .5) * .72], r: [r() * 3, r() * 3, r() * 3], s: [1, .55, 1] });
     for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) fish(batch, r, [-.75 + i * .18 + r() * .03, .93 - row * .02, -.17 + row * .38], PI / 2 + (r() - .5) * .35);
     basket(batch, r, [1.28, 0, .25], 'ice', .19);
@@ -467,16 +508,6 @@ function barrow(batch, models, r, [x, z], turn) {
   batch.model(models.wooden_crate_02, { p: [.05, .59, -.15], r: [0, r() - .5, 0], s: .72 });
   batch.add('burlap', sack(r), { p: [-.12, .76, .34], r: [1.4, .4, 0], s: [.2, .26, .2] });
   batch.base.identity();
-}
-
-function turnstile(batch, x, z, turn) {
-  batch.add('iron', cyl(.075, .1, 1.05, 12), { p: [x, .52, z] });
-  batch.add('brass', new T.SphereGeometry(.08, 12, 8), { p: [x, 1.08, z], s: [1, .7, 1] });
-  for (let i = 0; i < 3; i++) {
-    const a = turn + i * PI * 2 / 3;
-    rod(batch, 'iron', [x, .9, z], [x + Math.cos(a) * .42, .9, z + Math.sin(a) * .42], .024);
-    rod(batch, 'iron', [x, .48, z], [x + Math.cos(a) * .42, .48, z + Math.sin(a) * .42], .02);
-  }
 }
 
 // A house front with real openings, turned to face `turn`.

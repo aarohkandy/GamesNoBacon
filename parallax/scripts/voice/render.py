@@ -242,6 +242,11 @@ def encode(line, wav, dest):
             if on_radio else 'highpass=f=65')
     src, mid = dest.with_suffix('.src.wav'), dest.with_suffix('.mid.wav')
     sf.write(src, y, sr)
+    # some takes come out fizzy: turn the top down by as much as they exceed ordinary sibilance
+    power = np.abs(np.fft.rfft(y)) ** 2
+    share = 10 * np.log10(power[np.fft.rfftfreq(len(y), 1 / sr) > 7000].sum() / power.sum() + 1e-12)
+    if share > -21 and not on_radio:
+        tone += f',highshelf=f=6000:g={-min(10.0, share + 21):.1f}'
     log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', str(src), '-af', tone + ',apad=pad_dur=0.6,ebur128', '-f', 'null', '-'],
                          capture_output=True, text=True).stderr
     lufs = float(re.search(r'I:\s+([-\d.]+) LUFS', log.split('Summary:')[-1])[1])
@@ -289,6 +294,7 @@ def finish():
                         peak=round(float(np.abs(y16).max()), 3), similarity=None if sim is None else round(sim, 3))
     Path('final/index.json').write_text(json.dumps(index, indent=1))
     print('FINAL', len(index), 'of', len(lines), flush=True)
+    print('RENDER_DONE', flush=True)
 
 
 def spread(stage, n=WORKERS):
@@ -329,13 +335,15 @@ def everything():
         spread('clone', min(WORKERS, 4))
         spread('judge')
     finish()
-    print('RENDER_DONE', flush=True)
 
 
 if __name__ == '__main__':
     stage = sys.argv[1]
     if stage == 'all':
         everything()
+    elif stage == 'finish':
+        Path('final').mkdir(exist_ok=True)
+        finish()
     elif stage == 'judge':
         judge(int(sys.argv[2]), int(sys.argv[3]))
     else:

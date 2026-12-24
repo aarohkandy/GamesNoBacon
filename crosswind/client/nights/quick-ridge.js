@@ -1,94 +1,63 @@
-// Quick match on ridge: THE MAIL PLANE. A silver twin has come down on the north-east shoulder,
-// nose in the snow and left wing dug in, its red tail standing against the pink peaks.
-// Owner: quickmaps. PLACES.md section 10. No airline marks: "R.M. 7" and one red tail.
-// The row is read by ridge.js. All of it stands outside the walls.
+// Quick match on ridge: THE MAIL PLANE IN THE ROOF. A silver twin has come down into the station's
+// clock hall and is still stuck in it: nose through the roof behind the clock, red tail higher than
+// everything, one wing over the north square and one down over the players at the south, her mail
+// blowing across the snow. Owner: quickmaps. PLACES.md section 10. No airline marks: "R.M. 7".
+// Every solid part is above 5.5 m, so nothing collides. The row is read by ridge.js.
 import * as THREE from 'three'
-import { ground } from '../alpine-terrain.js'
 import { ridgeSun } from '../alpine-weather.js'
 import { Bag, noise, stream } from './quick-kit.js'
 
 export const row = {
-  fog: [0xa8b0d0, 70, 560], sky: [0x2c58a0, 0xf0b8a8], key: [0xffa890, 3.0]
+  fog: [0xa8b0d0, 60, 500], sky: [0x2c58a0, 0xf0b8a8], key: [0xffa890, 3.2, [-44, 20, 28]]
 }
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const { sin, cos, PI, max, min, abs, exp, sign, hypot, sqrt } = Math
 const alloy = 0xc8ccd0, tail = 0x8c1c14, dark = 0x121315, iron = 0x3a3d40, paintBlack = 0x17181a, ivory = 0xe6e0d0
-// What a vertex is, for the one material that paints the whole wreck.
+// What a vertex is, for the one material that paints the whole wreck, and which part of her.
 const METAL = 0, PAINT = 1, GLASS = 2, MATTE = 3, CLOTH = 4
+const BODY = 0, NORTH = 1, SOUTH = 3, LOOSE = 4
 
 const smooth = (a, b, t) => { const x = min(1, max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
 
 // ---- how she lies ----
-const centre = v(30, 23.4, -50)
-const heading = v(-.7, 0, .7).normalize()          // toward the south-west, the way she was going
-const across = v(.7, 0, .7).normalize()            // her left, toward the south-east
-const PITCH = .45, BANK = .42                      // nose down 26 degrees, left wing down 24
-function attitude() {
-  const forward = heading.clone().multiplyScalar(cos(PITCH)).add(v(0, -sin(PITCH), 0))
-  const level = across.clone()
-  const up = v(0, 0, 0).crossVectors(forward, level).normalize()
-  const left = level.clone().multiplyScalar(cos(BANK)).addScaledVector(up, -sin(BANK))
-  const top = up.clone().multiplyScalar(cos(BANK)).addScaledVector(level, sin(BANK))
+// Nose through the hall roof, tail up to the east of the clock tower; wing tips as PLACES.md has them.
+export const nose = v(-5, 7.7, 6.4)
+export const tailEnd = v(10.5, 17, 5)
+export const southTip = v(6, 6.7, 20)
+export const northTip = v(-2, 22, -6)
+const centre = nose.clone().add(tailEnd).multiplyScalar(.5)
+const forward = nose.clone().sub(tailEnd).normalize()
+const wingRoot = nose.clone().lerp(tailEnd, .38)
+const ENGINE = 4.8
+function bodyFrame() {
+  const up = v(0, 1, 0).addScaledVector(forward, -forward.y).normalize()
+  const left = v(0, 0, 0).crossVectors(up, forward)
+  const roll = .3   // her back tipped toward the south, where most of the eyes are
+  const top = up.clone().multiplyScalar(cos(roll)).addScaledVector(left, sin(roll))
+  const side = left.clone().multiplyScalar(cos(roll)).addScaledVector(up, -sin(roll))
+  const half = nose.distanceTo(tailEnd) / 2
   // Local x is her left, y her top, z her nose.
-  return new THREE.Matrix4().makeBasis(left, top, forward).setPosition(centre)
+  return new THREE.Matrix4().makeBasis(side, top, forward.clone().multiplyScalar(half / 9.87)).setPosition(centre)
 }
-const pose = attitude()
-const world = (x, y, z) => v(x, y, z).applyMatrix4(pose)
-
-// The snow she lies on: a shoulder built out from the slope behind the station wall, falling away
-// under the low wing, ploughed up round the nose and furrowed back the way she came.
-export function shoulder(x, z) {
-  const base = ground(x, z)
-  const dx = x - centre.x, dz = z - centre.z
-  const s = dx * heading.x + dz * heading.z, c = dx * across.x + dz * across.z
-  const reach = hypot(x - 33, z + 54)
-  const blend = smooth(30, 13, reach + 2.2 * sin(x * .41) * cos(z * .37)) * smooth(36.6, 43.5, -z + 1.4 * sin(x * .6))
-  // A snowed-up crag under the left wing tip, which came to rest on it.
-  const perch = 18.1 - .35 * hypot(x - 40.6, z + 43) - .16 * ((x - 40.6) ** 2 + (z + 43) ** 2) + .5 * sin(x * 1.3 + z) * cos(z * 1.1)
-  const crag = base + (perch - base) * smooth(36.6, 39.5, -z)
-  if (blend <= 0) return max(base - .45, crag)
-  let top = 20.5 - .09 * s - .34 * max(c, 0) + .06 * max(-c, 0) + .45 * sin(x * .53 + z * .21) * sin(z * .47 - x * .13) + .14 * sin(x * 1.7) * sin(z * 1.4)
-  // The furrow: a trench with its spoil thrown to both sides, wandering a little.
-  const run = smooth(-3, -8, s), wander = c - .8 * sin(s * .22)
-  top += run * (-1.7 * exp(-((wander / 2.1) ** 2)) + .75 * exp(-(((abs(wander) - 3.6) / 1.3) ** 2)))
-  // Under each engine, another score.
-  for (const e of [-4.6, 4.6]) top -= run * .55 * exp(-(((c - e) / .8) ** 2)) * smooth(-24, -12, s)
-  // Snow shoved up ahead of the nose.
-  top += 2.1 * exp(-(((s - 9.4) / 2.2) ** 2) - ((c / 3.4) ** 2)) + .9 * exp(-(((s - 7.4) / 1.6) ** 2) - (((abs(c) - 2.6) / 1.2) ** 2))
-  return max(base - .45, base + (top - base) * blend, crag)
-}
-
-function snowShoulder(material) {
-  const x0 = 6, x1 = 66, z0 = -86, z1 = -36.2, nx = 75, nz = 66
-  const position = [], layer = [], index = []
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz
-    position.push(x, shoulder(x, z), z)
-  }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + nx + 1
-    index.push(a, b, a + 1, a + 1, b, b + 1)
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  geometry.setIndex(index)
-  geometry.computeVertexNormals()
-  const normal = geometry.getAttribute('normal')
-  // Where it is too steep to hold snow, the rock shows (the station's own shader).
-  for (let i = 0; i < normal.count; i++) layer.push(normal.getY(i) < .6 ? 0 : -1)
-  geometry.setAttribute('layer', new THREE.Float32BufferAttribute(layer, 1))
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'Quick / shoulder'
-  return mesh
+// A wing's own frame: x out along the span from the root, y its upper side, z toward the nose.
+function wingFrame(tip, twist) {
+  const span = tip.clone().sub(wingRoot).normalize()
+  const chord = forward.clone().addScaledVector(span, -forward.dot(span)).normalize()
+  const up = v(0, 0, 0).crossVectors(chord, span)
+  if (up.y < 0) up.negate()
+  up.applyAxisAngle(span, twist)
+  chord.crossVectors(span, up)
+  if (chord.dot(forward) < 0) chord.negate()
+  return new THREE.Matrix4().makeBasis(span, up, chord).setPosition(wingRoot)
 }
 
 // ---- the aeroplane, in its own frame ----
 // z along her (nose +), half width, half height, height of the section's centre.
 const hullForm = [
-  [-9.9, .06, .09, .72], [-9.2, .28, .42, .66], [-8, .52, .72, .52], [-6, .86, 1.02, .34], [-3.6, 1.22, 1.34, .14],
-  [-1, 1.4, 1.5, .02], [2, 1.43, 1.52, 0], [4.8, 1.4, 1.48, 0], [6.6, 1.27, 1.34, -.04], [7.9, 1.02, 1.04, -.14],
-  [8.9, .72, .7, -.24], [9.55, .42, .4, -.3], [9.85, .05, .05, -.32]
+  [-9.9, .2, .3, .66], [-9.2, .55, .65, .56], [-8, .86, .98, .42], [-6, 1.12, 1.24, .28], [-3.6, 1.36, 1.44, .12],
+  [-1, 1.53, 1.6, .02], [2, 1.6, 1.66, 0], [4.8, 1.58, 1.63, 0], [6.6, 1.43, 1.47, -.04], [7.9, 1.15, 1.16, -.14],
+  [8.9, .8, .78, -.24], [9.55, .46, .44, -.3], [9.85, .05, .05, -.32]
 ]
 function section(z) {
   for (let i = 1; i < hullForm.length; i++) {
@@ -118,49 +87,45 @@ function ring(le, te, thick, at) {
   return [...chordwise.map(t => at(le - t * chord, foil(t) * thick * chord)), ...chordwise.slice(0, -1).reverse().map(t => at(le - t * chord, -foil(t) * thick * chord * .7))]
 }
 
-const wingAt = x => {
-  const out = max(0, abs(x) - 4.6)
-  let le = 3.3 - .27 * out, te = -1.5 + .055 * out
-  if (abs(x) > 13.4) { const k = smooth(13.4, 14.5, abs(x)); le -= k * .5; te += k * .5 }
-  return { le, te, y: -.72 + .085 * (abs(x) - .9), thick: .15 - .006 * abs(x) }
+// Chord from 3.9 m at the root to 2 m, the tip rounded off.
+const wingAt = (x, long) => {
+  const out = max(0, x - 3)
+  let le = 2.1 - .15 * out, te = -1.9 + .025 * out
+  if (x > long - 1.1) { const k = smooth(long - 1.1, long, x); le -= k * .55; te += k * .55 }
+  return { le, te, y: 0, thick: .15 - .005 * x }
 }
 
-const hole = (x, t) => x > 7.4 && x < 9.9 && t > .32 && t < .74 && sin(x * 7.3) * .09 + .5 > abs(t - .53) * 2.1
+function patchQuad(bag, a, b, c, d, hue) { bag.triangle(a, b, c, hue); bag.triangle(a, c, d, hue) }
 
-function wing(bag, side, random) {
+const hole = (x, t) => x > 7.6 && x < 10.1 && t > .32 && t < .74 && sin(x * 7.3) * .09 + .5 > abs(t - .53) * 2.1
+
+/** One wing out to `long` metres: the outer quarter red. `torn` is the one with a panel gone. */
+function wing(bag, long, torn, random) {
   const stations = []
-  for (let x = .9; x < 14.45; x += .34) stations.push(x)
-  stations.push(14.5)
-  // The left tip met the slope first: bent up, its trailing edge torn to rags.
-  const bend = x => side > 0 && x > 10.8 ? (x - 10.8) ** 2 * .17 : 0
-  const rag = stations.map(x => side > 0 && x > 9.8 ? random() * .9 : 0)
-  const rings = stations.map((x, i) => {
-    const w = wingAt(x)
-    return ring(w.le - (side > 0 && x > 12.6 ? rag[i] * .35 : 0), w.te + rag[i], w.thick, (z, y) => v(side * x, w.y + y + bend(x) + (side > 0 && x > 11 ? sin(z * 4 + x * 3) * .08 : 0), z))
+  for (let x = .6; x < long - .08; x += .34) stations.push(x)
+  stations.push(long)
+  const red = stations.findIndex(x => x > long * .73)
+  const rings = stations.map(x => {
+    const w = wingAt(x, long)
+    return ring(w.le, w.te, w.thick, (z, y) => v(x, y, z))
   })
-  bag.loft(rings, () => alloy, {
-    // On the high wing a panel is gone from the top.
-    skip: side < 0 ? (i, j) => j < chordwise.length - 1 && hole(stations[i] + .17, (chordwise[j] + chordwise[j + 1]) / 2) : null
-  })
+  const skip = from => torn ? (i, j) => j < chordwise.length - 1 && hole(stations[i + from] + .17, (chordwise[j] + chordwise[j + 1]) / 2) : null
+  bag.loft(rings.slice(0, red + 1), () => alloy, { skip: skip(0) })
+  bag.as(PAINT, () => bag.loft(rings.slice(red), () => tail, { skip: skip(red) }))
   const tip = rings.at(-1), mid = tip.reduce((a, p) => a.add(p), v(0, 0, 0)).divideScalar(tip.length)
-  for (let j = 0; j < tip.length - 1; j++) bag.triangle(tip[j], tip[j + 1], mid, alloy)
-  // Aileron and flap: the gap stands open.
-  for (const [a, b, drop] of [[2.2, 7.8, side > 0 ? .0 : .18], [8, 13, 0]]) {
-    for (let x = a; x < b - .01; x += .5) {
-      const p = wingAt(x), q = wingAt(x + .5)
-      const hinge = (w, at) => v(side * at, w.y + foil(.74) * w.thick * (w.le - w.te) + .012 + bend(at), w.le - (w.le - w.te) * .74)
-      bag.as(MATTE, () => bag.span(hinge(p, x), hinge(q, x + .5), .022, dark, 3))
-    }
-    if (drop) {
-      const w = wingAt(5)
-      patchQuad(bag, v(side * a, w.y - .1, w.te + .35), v(side * b, w.y + .42, w.te + .35), v(side * b, w.y + .1, w.te - .55), v(side * a, w.y - .45, w.te - .55), alloy)
-    }
+  bag.as(PAINT, () => { for (let j = 0; j < tip.length - 1; j++) bag.triangle(tip[j], tip[j + 1], mid, tail) })
+  // Aileron and flap: the gaps stand open, the flap hanging.
+  const at = (x, t, side = 1, lift = 0) => {
+    const w = wingAt(x, long)
+    return v(x, side * foil(t) * w.thick * (w.le - w.te) + lift, w.le - (w.le - w.te) * t)
   }
-  if (side > 0) return
+  for (const side of [-1, 1]) for (let x = 2; x < long - 1.6; x += .5) bag.as(MATTE, () => bag.span(at(x, .74, side, side * .012), at(x + .5, .74, side, side * .012), .03, dark, 3))
+  for (const x of [7, long - 1.5]) for (const side of [-1, 1]) bag.as(MATTE, () => bag.span(at(x, .74, side, side * .012), at(x, .99, side, side * .012), .028, dark, 3))
+  patchQuad(bag, v(2.2, -.1, -1.5), v(6.8, .02, -1.35), v(6.8, -.42, -2.15), v(2.2, -.55, -2.35), alloy)
+  if (!torn) return
   // Inside the hole: ribs, stringers and the spar in shadow, the skin peeled back round it.
-  const at = (x, t, lift = 0) => { const w = wingAt(x); return v(-x, w.y + foil(t) * w.thick * (w.le - w.te) * lift, w.le - (w.le - w.te) * t) }
   bag.as(MATTE, () => {
-    for (let x = 7.3; x < 10; x += .5) {
+    for (let x = 7.5; x < 10.2; x += .5) {
       for (let k = 0; k < 6; k++) {
         const t0 = .3 + k * .075, t1 = t0 + .075
         bag.span(at(x, t0, .82), at(x, t1, .82), .032, 0x6d726c, 4)
@@ -168,16 +133,15 @@ function wing(bag, side, random) {
         if (k % 2 === 0) bag.span(at(x, t0, -.3), at(x, t1, .8), .018, 0x565b56, 3)
       }
     }
-    for (const t of [.34, .53, .72]) bag.span(at(7.2, t, .5), at(10, t, .5), t === .53 ? .09 : .035, 0x32352f, 5)
-    for (let x = 7.4; x < 9.9; x += .25) patchQuad(bag, at(x, .3, -.4), at(x + .25, .3, -.4), at(x + .25, .76, -.4), at(x, .76, -.4), 0x0b0c0c)
+    for (const t of [.34, .53, .72]) bag.span(at(7.4, t, .5), at(10.2, t, .5), t === .53 ? .09 : .035, 0x32352f, 5)
+    for (let x = 7.6; x < 10.1; x += .25) patchQuad(bag, at(x, .3, -.4), at(x + .25, .3, -.4), at(x + .25, .76, -.4), at(x, .76, -.4), 0x0b0c0c)
   })
-  for (let i = 0; i < 9; i++) {
-    const x = 7.4 + random() * 2.4, t = random() < .5 ? .33 : .72, a = at(x, t, 1), b = at(x + .25 + random() * .4, t, 1)
+  for (let i = 0; i < 10; i++) {
+    const x = 7.6 + random() * 2.4, t = random() < .5 ? .33 : .72, a = at(x, t), b = at(x + .25 + random() * .4, t)
     const peel = a.clone().lerp(b, random()).add(v(random() * .3, .25 + random() * .55, (t < .5 ? 1 : -1) * random() * .5))
     bag.triangle(a, b, peel, alloy)
   }
 }
-function patchQuad(bag, a, b, c, d, hue) { bag.triangle(a, b, c, hue); bag.triangle(a, c, d, hue) }
 
 // One blade from the hub, twisted, its tip painted; `fold` bends it back where it struck.
 function blade(bag, hub, angle, fold) {
@@ -194,37 +158,38 @@ function blade(bag, hub, angle, fold) {
   bag.loft(rings, i => i >= n - 1 ? 0xc8992c : 0x6d7276, { closed: true })
 }
 
-function engine(bag, side) {
-  const x = side * 4.6, w = wingAt(x), y = w.y - .12, lip = w.le + 1.75
+function engine(bag, long) {
+  const x = ENGINE, w = wingAt(x, long), y = -.22, lip = w.le + 1.9
   const hoop = (z, r, dy = 0) => Array.from({ length: 29 }, (_, i) => {
     const a = i / 28 * PI * 2
     return v(x + cos(a) * r, y + dy + sin(a) * r, z)
   })
   // Cowling, nacelle fairing back under the wing.
-  bag.loft([[w.te - 1.5, .04, .28], [w.te - .5, .3, .18], [w.te + .9, .55, .05], [w.le - .6, .7, 0], [w.le + .25, .78, 0], [w.le + .45, .83, 0], [lip - .35, .86, 0], [lip - .08, .82, 0], [lip, .72, 0]].map(([z, r, dy]) => hoop(z, r, dy)), () => alloy)
+  bag.loft([[w.te - 1.6, .05, .34], [w.te - .5, .36, .22], [w.te + .9, .66, .08], [w.le - .6, .84, 0], [w.le + .25, .92, 0], [w.le + .45, .99, 0], [lip - .4, 1.04, 0], [lip - .08, .99, 0], [lip, .86, 0]].map(([z, r, dy]) => hoop(z, r, dy)), () => alloy)
+  // A red ring round each cowling.
+  bag.as(PAINT, () => bag.loft([hoop(lip - .42, 1.05), hoop(lip - .09, 1.005)], () => tail))
   bag.as(MATTE, () => {
-    bag.loft([[lip, .72], [lip - .12, .64], [w.le + .35, .66]].map(([z, r]) => hoop(z, r)), (i) => i ? dark : 0x232528)
-    const back = hoop(w.le + .36, .66), eye = v(x, y, w.le + .36)
+    bag.loft([[lip, .86], [lip - .12, .76], [w.le + .35, .8]].map(([z, r]) => hoop(z, r)), (i) => i ? dark : 0x232528)
+    const back = hoop(w.le + .36, .8), eye = v(x, y, w.le + .36)
     for (let i = 0; i < 28; i++) bag.triangle(eye, back[i], back[i + 1], 0x0d0e0f)
     // Nine cylinders, finned, round the crankcase.
     for (let k = 0; k < 9; k++) {
-      const a = k / 9 * PI * 2 + .2, at = r => v(x + cos(a) * r, y + sin(a) * r, lip - .34)
-      bag.span(at(.14), at(.6), .085, 0x55585c, 8)
-      for (let r = .22; r < .58; r += .065) bag.span(at(r), at(r + .022), .13, 0x6a6e72, 8)
-      bag.span(at(.6), at(.66), .06, iron, 6)
-      bag.span(v(x + cos(a + .2) * .2, y + sin(a + .2) * .2, lip - .2), at(.56).add(v(0, 0, .12)), .014, 0x86765a, 3)
+      const a = k / 9 * PI * 2 + .2, at = r => v(x + cos(a) * r, y + sin(a) * r, lip - .36)
+      bag.span(at(.17), at(.72), .1, 0x55585c, 8)
+      for (let r = .26; r < .7; r += .075) bag.span(at(r), at(r + .025), .155, 0x6a6e72, 8)
+      bag.span(at(.72), at(.79), .07, iron, 6)
+      bag.span(v(x + cos(a + .2) * .24, y + sin(a + .2) * .24, lip - .2), at(.67).add(v(0, 0, .13)), .017, 0x86765a, 3)
     }
-    bag.span(v(x, y, w.le + .4), v(x, y, lip - .02), .22, iron, 12)
-    bag.span(v(x, y, lip - .02), v(x, y, lip + .22), .1, 0x8a8f94, 10)
-    // Exhaust stub and what it has blown along the nacelle.
-    bag.span(v(x + side * .55, y - .55, w.le + .5), v(x + side * .72, y - .62, w.le - .5), .11, 0x3a2418, 8)
+    bag.span(v(x, y, w.le + .4), v(x, y, lip - .02), .27, iron, 12)
+    bag.span(v(x, y, lip - .02), v(x, y, lip + .26), .12, 0x8a8f94, 10)
+    bag.span(v(x + .66, y - .66, w.le + .5), v(x + .86, y - .74, w.le - .5), .13, 0x3a2418, 8)
     // Cowl gills.
     for (let k = 0; k < 18; k++) {
       const a = k / 18 * PI * 2
-      bag.span(v(x + cos(a) * .83, y + sin(a) * .83, w.le + .46), v(x + cos(a) * .9, y + sin(a) * .9, w.le + .25), .02, 0x74797d, 3)
+      bag.span(v(x + cos(a) * .99, y + sin(a) * .99, w.le + .46), v(x + cos(a) * 1.08, y + sin(a) * 1.08, w.le + .22), .024, 0x74797d, 3)
     }
   })
-  return v(x, y, lip + .16)
+  return v(x, y, lip + .2)
 }
 
 // Letters as strokes on a unit 1 x 1.6 box.
@@ -255,8 +220,8 @@ function lettering(bag, text, height, place, hue) {
   }
 }
 
-// The fin: rounded, swept, red; thickness across x. height -> leading and trailing edge.
-const finForm = [[.7, -4.6, -9.9], [1.4, -5.9, -10], [2.2, -6.6, -10.15], [3.2, -7.2, -10.2], [4.2, -7.75, -10.15], [5, -8.3, -10], [5.6, -8.9, -9.75], [5.9, -9.4, -9.55]]
+// The fin: eight metres of red, rounded and swept. height -> leading and trailing edge.
+const finForm = [[.7, -4.1, -9.9], [1.8, -5.5, -10.1], [3, -6.3, -10.3], [4.8, -7.2, -10.55], [6.4, -8, -10.6], [7.6, -8.7, -10.5], [8.4, -9.3, -10.25], [8.8, -9.9, -10.05]]
 const finEdge = y => {
   let i = 1
   while (i < finForm.length - 1 && y > finForm[i][0]) i++
@@ -265,31 +230,31 @@ const finEdge = y => {
 }
 const finX = (y, z) => {
   const [le, te] = finEdge(y), t = min(1, max(0, (le - z) / (le - te)))
-  return foil(t) * .085 * (le - te) * .85
+  return foil(t) * .072 * (le - te) * .85
 }
 
 function tailUnit(bag) {
   bag.as(PAINT, () => {
-    bag.loft(finForm.map(([y, le, te]) => ring(le, te, .085 * .85, (z, x) => v(x, y, z))), () => tail)
+    bag.loft(finForm.map(([y, le, te]) => ring(le, te, .072 * .85, (z, x) => v(x, y, z))), () => tail)
     const top = finForm.at(-1)
     bag.span(v(0, top[0], top[1]), v(0, top[0], top[2]), .05, tail, 5)
-  })
-  // Rudder hinge, the rudder's lower half kicked over.
-  for (let y = 1.2; y < 5.4; y += .4) {
-    const hinge = k => { const [, te] = finEdge(k); return te + 1.35 - .12 * max(0, k - 3.5) }
-    for (const s of [-1, 1]) bag.as(MATTE, () => bag.span(v(s * (finX(y, hinge(y)) + .006), y, hinge(y)), v(s * (finX(y + .4, hinge(y + .4)) + .006), y + .4, hinge(y + .4)), .02, dark, 3))
-  }
-  bag.as(PAINT, () => {
-    for (const s of [-1, 1]) {
-      // Read from the left: it runs toward the tail; from the right, toward the nose.
-      const z0 = s > 0 ? -7.55 : -9.75
-      lettering(bag, 'R.M. 7', .84, (u, up) => { const z = z0 - s * u, y = 2.55 + up; return v(s * (finX(y, z) + .014), y, z) }, ivory)
+    for (const side of [-1, 1]) {
+      const rings = [0, 1.1, 2.5, 4, 5.1, 5.8, 6.2].map((x, i) => ring(-6.2 - x * .3 - (i > 4 ? (x - 5.1) * .6 : 0), -9.65 + x * .02 + (i > 4 ? (x - 5.1) * .4 : 0), .09, (z, y) => v(side * (x + .15), .66 + y + x * .03, z)))
+      bag.loft(rings, () => tail)
     }
   })
-  for (const side of [-1, 1]) {
-    const rings = [0, .9, 2, 3.2, 4.1, 4.7, 5].map((x, i) => ring(-6.6 - x * .28 - (i > 4 ? (x - 4.1) * .5 : 0), -9.55 + x * .02 + (i > 4 ? (x - 4.1) * .35 : 0), .09, (z, y) => v(side * (x + .15), .72 + y + x * .03, z)))
-    bag.loft(rings, () => alloy)
+  // Rudder hinge.
+  for (let y = 1.4; y < 8; y += .5) {
+    const hinge = k => finEdge(k)[1] + 1.4 - .1 * max(0, k - 4)
+    for (const s of [-1, 1]) bag.as(MATTE, () => bag.span(v(s * (finX(y, hinge(y)) + .008), y, hinge(y)), v(s * (finX(y + .5, hinge(y + .5)) + .008), y + .5, hinge(y + .5)), .03, dark, 3))
   }
+  // "R.M. 7" across the fin in white, a metre tall.
+  bag.as(PAINT, () => {
+    for (const s of [-1, 1]) {
+      const z0 = s > 0 ? -7.35 : -10.0
+      lettering(bag, 'R.M. 7', 1.05, (u, up) => { const z = z0 - s * u * .78, y = 3.5 + up; return v(s * (finX(y, z) + .02), y, z) }, ivory)
+    }
+  })
 }
 
 function airframe(bag, random) {
@@ -301,73 +266,59 @@ function airframe(bag, random) {
   const rings = zs.map(z => Array.from({ length: angles }, (_, j) => {
     const a = j / angles * PI * 2
     const p = skin(z, a)
-    // Belly and nose crushed where they struck.
-    const hit = max(0, -sin(a)) * smooth(2, 9, z)
-    p.y += hit * (.34 + .1 * sin(z * 6 + a * 9))
-    p.x *= 1 + hit * .08 * sin(z * 9 + a * 5)
+    // Belly and nose crumpled where they struck.
+    const hit = max(0, -sin(a)) * smooth(3, 9, z)
+    p.y += hit * (.3 + .12 * sin(z * 6 + a * 9))
+    p.x *= 1 + hit * .09 * sin(z * 9 + a * 5)
     return p
   }))
-  const inDoor = (z, a) => z > -4.6 && z < -2.7 && a > -.5 && a < .52
-  const inRent = (z, a) => hypot((z - 4.9) / 1.15, (a - 2.0) / .62) + .22 * sin(z * 8 + a * 11) < 1
+  const inDoor = (z, a) => z > -4.8 && z < -2.6 && a > -.55 && a < .55
+  const inRent = (z, a) => hypot((z - 4.2) / 1.0, (a - 4.3) / .6) + .22 * sin(z * 8 + a * 11) < 1
   bag.loft(rings, () => alloy, {
     closed: true, skip: (i, j) => {
       const z = zs[i] + .21, a = (j + .5) / angles * PI * 2
       return inDoor(z, a > PI ? a - PI * 2 : a) || inRent(z, a)
     }
   })
-  // What shows through the holes: dark, frames and stringers, a sack still in the doorway.
+  // What shows through the holes: dark, frames and stringers.
   bag.as(MATTE, () => {
     const inner = zs.map(z => Array.from({ length: angles }, (_, j) => { const s = section(z); const a = j / angles * PI * 2; return v(cos(a) * s.w * .86, s.y + sin(a) * s.h * .86, z) }))
-    bag.loft(inner.slice(8, 40), () => 0x0c0d0e, { closed: true })
-    for (let z = -4.4; z <= 6; z += .62) {
+    bag.loft(inner.slice(8, 38), () => 0x0c0d0e, { closed: true })
+    for (let z = -4.6; z <= 5; z += .55) {
       for (let k = 0; k < 24; k++) {
         const a = k / 24 * PI * 2, b = (k + 1) / 24 * PI * 2, mid = (a + b) / 2
-        if (inRent(z, mid) || inDoor(z, mid > PI ? mid - PI * 2 : mid)) bag.span(skin(z, a, -.09), skin(z, b, -.09), .032, 0x747a70, 4)
+        if (inRent(z, mid) || inDoor(z, mid > PI ? mid - PI * 2 : mid)) bag.span(skin(z, a, -.09), skin(z, b, -.09), .035, 0x747a70, 4)
       }
     }
-    for (const a of [1.7, 2.25]) bag.span(skin(3.7, a, -.07), skin(6.1, a, -.07), .02, 0x666c63, 3)
   })
   for (let i = 0; i < 14; i++) {
     // Torn skin curled out from the edge of the rent.
-    const t = i / 14 * PI * 2 + random() * .3, edge = k => [4.9 + 1.15 * cos(k), 2 + .62 * sin(k)]
+    const t = i / 14 * PI * 2 + random() * .3, edge = k => [4.2 + cos(k), 4.3 + .6 * sin(k)]
     const [z0, a0] = edge(t - .18), [z1, a1] = edge(t + .18), [z2, a2] = edge(t)
-    bag.triangle(skin(z0, a0, .01), skin(z1, a1, .01), skin(z2 + (random() - .5) * .7, a2 + (random() - .5) * .5, .15 + random() * .5), alloy)
+    bag.triangle(skin(z0, a0, .01), skin(z1, a1, .01), skin(z2 + (random() - .5) * .7, a2 + (random() - .5) * .5, .15 + random() * .55), alloy)
   }
   bag.as(PAINT, () => {
-    patch(bag, 7.75, 9.2, .95, PI - .95, paintBlack, .022, 4, 6)   // anti-dazzle panel
-    for (const s of [0, 1]) {
-      const flip = a => s ? PI - a : a
-      patch(bag, -4.55, 6.6, flip(.0), flip(-.07), tail, .016, 24, 1)
-    }
-    // "R.M. 7" along her flank below the windows.
-    lettering(bag, 'R.M. 7', .7, (u, up) => skin(1.9 - u, -.52 + (up - .2) * .7, .024), paintBlack)
+    patch(bag, 7.95, 9.25, .95, PI - .95, paintBlack, .024, 4, 6)          // anti-dazzle panel
+    patch(bag, 4.7, 5.75, 0, PI * 2, tail, .022, 3, 40)                    // the red band behind the nose
+    // "R.M. 7" along her flank below the windows, both sides.
+    lettering(bag, 'R.M. 7', .95, (u, up) => skin(2.6 - u, -.55 + (up - .2) * .52, .03), paintBlack)
+    lettering(bag, 'R.M. 7', .95, (u, up) => skin(-1.6 + u, PI + .55 - (up - .2) * .52, .03), paintBlack)
   })
-  // Flight deck glazing and the cabin's few windows, each in its frame.
+  // Flight deck glazing and the cabin's row of windows, each in its frame.
   const pane = (z0, z1, a0, a1) => {
-    bag.as(MATTE, () => patch(bag, z0 - .07, z1 + .07, a0 - .045, a1 + .045, 0x46494c, .012))
-    bag.as(GLASS, () => patch(bag, z0, z1, a0, a1, 0x10181f, .03))
+    bag.as(MATTE, () => patch(bag, z0 - .08, z1 + .08, a0 - .045, a1 + .045, 0x46494c, .014))
+    bag.as(GLASS, () => patch(bag, z0, z1, a0, a1, 0x10181f, .034))
   }
-  for (const [a, b] of [[1.0, 1.5], [1.64, 2.14]]) pane(7.35, 7.95, a, b)
-  for (const [a, b] of [[.38, .9], [2.24, 2.76]]) { pane(6.75, 7.45, a, b); pane(5.95, 6.6, a, b) }
-  for (const z of [-2, -.7, .6, 2.2, 3.4]) for (const s of [0, 1]) pane(z, z + .42, s ? PI - .52 : .22, s ? PI - .22 : .52)
-  // Aerials: mast, wire to the fin, pitot.
+  for (const [a, b] of [[1.0, 1.5], [1.64, 2.14]]) pane(7.3, 7.95, a, b)
+  for (const [a, b] of [[.36, .9], [2.24, 2.78]]) { pane(6.55, 7.3, a, b); pane(5.9, 6.4, a, b) }
+  for (const z of [-2.1, -1.05, 0, 1.05, 2.1, 3.15, 3.9]) for (const s of [0, 1]) pane(z, z + .55, s ? PI - .5 : .16, s ? PI - .16 : .5)
+  // Aerials: mast and wire to the fin, pitot.
   bag.as(MATTE, () => {
-    const m = skin(5.4, PI / 2), head = m.clone().add(v(0, .85, -.18))
-    bag.span(m, head, .035, iron, 5)
-    bag.span(head, v(0, 5.7, -9.1), .007, dark, 3)
-    bag.span(skin(8.3, -1.1, 0), skin(8.3, -1.1, .34).add(v(0, 0, .25)), .022, iron, 4)
+    const m = skin(5.4, PI / 2), head = m.clone().add(v(0, 1.1, -.2))
+    bag.span(m, head, .04, iron, 5)
+    bag.span(head, v(0, 8.6, -9.7), .01, dark, 3)
   })
-  for (const side of [-1, 1]) wing(bag, side, random)
   tailUnit(bag)
-  // Registration on the upper side of the high wing.
-  bag.as(PAINT, () => lettering(bag, 'R.M. 7', 1.5, (u, up) => {
-    const x = 12.4 - u, w = wingAt(x), z = -.75 + up, t = (w.le - z) / (w.le - w.te)
-    return v(-x, w.y + foil(t) * w.thick * (w.le - w.te) + .02, z)
-  }, paintBlack))
-  const hubs = [-1, 1].map(side => engine(bag, side))
-  // Left propeller folded back under by the landing: she is standing on two of its blades.
-  bag.as(METAL, () => { for (let k = 0; k < 3; k++) blade(bag, hubs[1], k * PI * 2 / 3 + .5, k ? .95 : .55) })
-  return hubs[0]
 }
 
 // ---- what she shed ----
@@ -397,58 +348,144 @@ function crate(bag, at, size, turn, tip, broken, random) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) bag.span(p(x, -1.02, z), p(x, 1.02, z), .04, 0x5c432c, 4)
 }
 
-function spill(bag, random) {
-  const onSnow = (x, z, lift = 0) => v(x, shoulder(x, z) + lift, z)
-  const place = (s, c) => [centre.x + heading.x * s + across.x * c, centre.z + heading.z * s + across.z * c]
-  // Out of the cargo door and down the slope, and strewn back along the furrow.
-  const sites = []
-  for (let i = 0; i < 40; i++) {
-    let s, c
-    if (i < 24) { const t = random() ** .7; s = -4 + (random() - .5) * (3 + t * 8) + t * 2; c = 2.6 + t * 10 + (random() - .5) * 2 }
-    else if (i < 34) { s = -9 - random() * 17; c = (random() - .5) * 11 }
-    else { s = 3 + random() * 8; c = 5 + random() * 7 }
-    const [x, z] = place(s, c)
-    if (z > -37.2) continue
-    sites.push([x, z, i])
-  }
-  for (const [x, z, i] of sites) {
-    if (i % 3 === 0) {
-      const size = v(.7 + random() * .6, .5 + random() * .35, .6 + random() * .4)
-      bag.as(CLOTH, () => crate(bag, onSnow(x, z, size.y * .26), size, random() * 6, (random() - .5) * .7, i % 2 === 0, random))
-    } else {
-      const long = .85 + random() * .45
-      bag.as(CLOTH, () => sack(bag, onSnow(x, z, .16), random() * 6, long, [0x8d8064, 0x6f6650, 0x4f5660, 0x9a8c6a][i % 4], random))
-    }
-    // Some have split: letters and parcels scattered round them.
-    if (i % 4 === 1) for (let k = 0; k < 26; k++) {
-      const lx = x + (random() - .5) * 2.6 + random() * .9, lz = z + (random() - .5) * 2.4
-      const a = random() * 6, w = .16 + random() * .12
-      const corner = (u, o) => onSnow(lx + cos(a) * u * w - sin(a) * o * w * .6, lz + sin(a) * u * w + cos(a) * o * w * .6, .05 + k * .001)
-      bag.as(CLOTH, () => patchQuad(bag, corner(-1, -1), corner(-1, 1), corner(1, 1), corner(1, -1), [ivory, 0xc9b890, 0xd8cfbc, 0xa88a62][k % 4]))
+// The hall roof she came through: snow caps lie at 7.1 m over x +-8.7, z -4.7..7.7.
+const ROOF = 7.1
+function breakage(bag, random) {
+  const timber = [0x8a6648, 0x74543a, 0x9c7a56, 0xb08e66]
+  const beam = (a, b, w) => {
+    bag.span(a, b, w, timber[Math.floor(random() * 4)], 4)
+    // Splintered ends, pale where the wood is newly broken.
+    for (const [end, from] of [[a, b], [b, a]]) {
+      if (random() < .4) continue
+      const out = end.clone().sub(from).normalize()
+      for (let k = 0; k < 3; k++) {
+        const side = v(random() - .5, random() - .5, random() - .5).multiplyScalar(w * 1.6)
+        bag.triangle(end.clone().add(side), end.clone().sub(side), end.clone().addScaledVector(out, .2 + random() * .45), 0xd0b48a)
+      }
     }
   }
-  // The door itself, the torn wing panel, clods of snow and earth along the furrow.
-  const [dx, dz] = place(-1.5, 9)
-  bag.as(METAL, () => {
-    const p = onSnow(dx, dz, .2)
-    patchQuad(bag, p.clone().add(v(-.9, -.1, -.5)), p.clone().add(v(.8, .25, -.75)), p.clone().add(v(1.0, .1, .55)), p.clone().add(v(-.7, -.2, .8)), alloy)
-    const [wx, wz] = place(-12, -5), w = onSnow(wx, wz, .15)
-    patchQuad(bag, w, w.clone().add(v(2.1, .5, .3)), w.clone().add(v(1.8, .1, 1.4)), w.clone().add(v(-.2, .3, .9)), alloy)
-    for (let i = 0; i < 26; i++) {
-      const [x, z] = place(-4 - random() * 18, (random() - .5) * 8)
-      if (z > -37.2) continue
-      const q = onSnow(x, z, .06), size = .12 + random() * .35
-      bag.triangle(q, q.clone().add(v(size, random() * size, size * .3)), q.clone().add(v(size * .2, random() * size * .5, size)), alloy)
-    }
+  const hole = v(nose.x + .5, ROOF + .03, nose.z - .2)
+  // The hole itself: black, ragged, where the rafters were.
+  bag.as(MATTE, () => {
+    const rim = Array.from({ length: 18 }, (_, i) => {
+      const a = i / 18 * PI * 2, r = 2 + random() * 1.1
+      return v(hole.x + cos(a) * r * 1.15, ROOF + .04 + random() * .03, min(7.65, hole.z + sin(a) * r * .9))
+    })
+    for (let i = 0; i < 18; i++) bag.triangle(hole, rim[i], rim[(i + 1) % 18], 0x0a0807)
   })
   bag.as(CLOTH, () => {
-    for (let i = 0; i < 150; i++) {
-      const [x, z] = place(-3 - random() * 22, (random() < .5 ? -1 : 1) * (1.6 + random() * 3))
-      if (z > -37.2) continue
-      const r = .08 + random() ** 3 * .42, earth = random() < .3
-      bag.stone(x, shoulder(x, z) + r * .25, z, r, r * .6, r, earth ? 0x3a3028 : 0xcfd6e2, random() - .5, 0)
+    // Rafters and boards heaved up round the hole.
+    for (let i = 0; i < 30; i++) {
+      const a = random() * PI * 2, r = 1.6 + random() * 1.3
+      const foot = v(hole.x + cos(a) * r, ROOF + .05, min(7.5, hole.z + sin(a) * r * .85))
+      const rise = .5 + random() * random() * 2.6
+      const head = foot.clone().add(v(cos(a) * (.4 + random() * 1.1), rise, min(.5, sin(a) * (.4 + random() * .8))))
+      beam(foot, head, .07 + random() * .09)
+    }
+    // And flung over the rest of the roof.
+    for (let i = 0; i < 30; i++) {
+      const x = -8.3 + random() * 12, z = -3.8 + random() * 11, turn = random() * PI, long = .7 + random() * 2.2
+      const a = v(x, ROOF + .1 + random() * .15, z)
+      beam(a, a.clone().add(v(cos(turn) * long, (random() - .3) * .5, sin(turn) * long * .5)), .045 + random() * .07)
+    }
+    for (let i = 0; i < 90; i++) {
+      const x = -8.4 + random() * 13, z = -4 + random() * 11.4, a = random() * PI, w = .16 + random() * .14, tip = (random() - .5) * .5
+      const corner = (u, t) => v(x + cos(a) * u * w - sin(a) * t * w * 1.5, ROOF + .08 + u * tip * w, z + sin(a) * u * w + cos(a) * t * w * 1.5)
+      patchQuad(bag, corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), [0x3a4048, 0x2c3138, 0x4a4f56][i % 3])
+    }
+    // The clock tower, where she went through its side: boards burst outward from both walls.
+    for (const side of [-1, 1]) for (let i = 0; i < 16; i++) {
+      const foot = v(side * 2, 8.6 + random() * 1.4, 4.4 + random() * 3)
+      beam(foot, foot.clone().add(v(side * (.3 + random() * 1.5), (random() - .35) * 1.3, (random() - .5) * 1.2)), .05 + random() * .06)
     }
   })
+  // Mail sacks thrown over the roof.
+  bag.as(CLOTH, () => {
+    for (let i = 0; i < 40; i++) {
+      const near = i < 24
+      const x = near ? -8 + random() * 7 : -7.8 + random() * 15.6
+      const z = near ? 2 + random() * 5.6 : -3.8 + random() * 11.4
+      if (abs(x) < 2.6 && z > 3.6) continue
+      sack(bag, v(x, ROOF + .2, z), random() * 6, .85 + random() * .45, [0x8d8064, 0x6f6650, 0x4f5660, 0x9a8c6a][i % 4], random)
+    }
+    for (let i = 0; i < 9; i++) crate(bag, v(-7.5 + random() * 5, ROOF + .3, -1 + random() * 8), v(.7 + random() * .5, .5 + random() * .3, .55 + random() * .4), random() * 6, (random() - .5) * .8, i % 2 === 0, random)
+  })
+}
+
+// Letters and postcards: some lie in the snow, the rest tumble from the cargo door across the square.
+function mail(random, time, door) {
+  const flying = 150, lying = 110
+  const position = [], corner = [], seed = [], index = []
+  for (let i = 0; i < flying + lying; i++) {
+    const still = i >= flying
+    const at = still
+      // The square south of the hall, and its own roof.
+      ? i % 4 ? v(-8 + random() * 18, .045 + random() * .01, 9 + random() * 20) : v(-8 + random() * 16, ROOF + .12, -3 + random() * 10)
+      : door
+    const s = [random(), random(), random(), still ? 2 + random() : random()]
+    for (const [u, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      position.push(at.x, at.y, at.z)
+      corner.push(u, t)
+      seed.push(...s)
+    }
+    const q = i * 4
+    index.push(q, q + 1, q + 2, q, q + 2, q + 3)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('corner', new THREE.Float32BufferAttribute(corner, 2))
+  geometry.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 4))
+  geometry.setIndex(index)
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { qTime: time }, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec2 corner;
+      attribute vec4 seed;
+      uniform float qTime;
+      varying vec2 vCorner;
+      varying float vShade, vKind;
+      void main() {
+        vCorner = corner;
+        vKind = fract(seed.x * 7.);
+        vec2 size = vec2(.17, .115) * (.8 + .5 * seed.z);
+        vec3 p = position, ex = vec3(1, 0, 0), ey = vec3(0, 0, 1);
+        if (seed.w >= 2.) {
+          float a = seed.w * 37.;
+          ex = vec3(cos(a), 0., sin(a)); ey = vec3(-sin(a), 0., cos(a));
+          vShade = .8;
+        } else {
+          float life = fract(qTime * (.038 + .03 * seed.x) + seed.y);
+          float swing = sin(qTime * (1.3 + seed.z * 2.) + seed.w * 30.);
+          p.x += (seed.z - .55) * 19. * life + swing * .9 * life;
+          p.z += (4. + seed.x * 24.) * life + cos(qTime * 1.7 + seed.y * 20.) * .5;
+          // Carried up off the roof, then down to the snow.
+          p.y = max(.05, mix(position.y + (seed.w - .5) * 2., .05, pow(life, 1.35 + seed.x)) + 2.6 * sin(life * 3.14) * seed.w + swing * .25);
+          float spin = qTime * (2. + 3.5 * seed.y) + seed.z * 9., tilt = qTime * (1.3 + 2. * seed.z) + seed.x * 7.;
+          if (p.y < .09) { spin = seed.z * 9.; tilt = 0.; }
+          ex = vec3(cos(spin), 0., sin(spin));
+          ey = vec3(-sin(spin) * cos(tilt), sin(tilt), cos(spin) * cos(tilt));
+          vShade = .7 + .45 * abs(cos(tilt));
+        }
+        p += ex * corner.x * size.x + ey * corner.y * size.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 vCorner;
+      varying float vShade, vKind;
+      void main() {
+        vec3 paper = vKind < .55 ? vec3(.72, .66, .55) : vKind < .8 ? vec3(.8, .8, .77) : vec3(.55, .39, .22);
+        // Three lines of an address and a red stamp.
+        float line = step(abs(fract(vCorner.y * 2.4 + .5) - .5), .09) * step(abs(vCorner.x + .1), .55) * step(vCorner.y, .35) * step(-.7, vCorner.y);
+        float stamp = step(.5, vCorner.x) * step(vCorner.x, .85) * step(.3, vCorner.y) * step(vCorner.y, .8);
+        paper = mix(paper, vec3(.08, .09, .14), line * .75);
+        paper = mix(paper, vec3(.5, .05, .04), stamp);
+        gl_FragColor = vec4(paper * vShade * vec3(.9, .82, .84), 1.);
+        #include <colorspace_fragment>
+      }`
+  }))
+  mesh.name = 'Quick / letters'
+  mesh.frustumCulled = false
+  return mesh
 }
 
 // ---- materials ----
@@ -484,125 +521,95 @@ function surroundings() {
   return texture
 }
 
-function wreckMaterial(engines) {
+function wreckMaterial() {
   const material = new THREE.MeshStandardMaterial({
-    name: 'Quick / wreck', vertexColors: true, roughness: .36, metalness: .86, side: THREE.DoubleSide,
-    envMap: surroundings(), envMapIntensity: .95
+    name: 'Quick / wreck', vertexColors: true, roughness: .32, metalness: .85, side: THREE.DoubleSide,
+    envMap: surroundings(), envMapIntensity: 1
   })
   material.onBeforeCompile = shader => {
-    shader.uniforms.qPose = { value: pose.clone().invert() }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float kind;
-        uniform mat4 qPose;
+        attribute vec4 own;
         varying float qKind;
-        varying vec3 qLocal, qWorld, qUp;`)
+        varying vec4 qOwn;
+        varying vec3 qWorld, qUp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        qKind = kind;
-        vec4 qw = modelMatrix * vec4(position, 1.);
-        qWorld = qw.xyz; qLocal = (qPose * qw).xyz;
+        qKind = kind; qOwn = own;
+        qWorld = (modelMatrix * vec4(position, 1.)).xyz;
         qUp = normalize(mat3(modelMatrix) * objectNormal);`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float qKind;
-        varying vec3 qLocal, qWorld, qUp;
+        varying vec4 qOwn;
+        varying vec3 qWorld, qUp;
         float qRough, qMetal, qSnow, qDent;
         ${noise}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
-          float kind = floor(qKind + .5);
-          vec3 p = qLocal;
-          // Sheets about 1.1 m by .55 m: across a wing by span and chord, round a body by length and girth.
-          bool flat_ = abs(p.x) > 1.6;
-          vec2 m = flat_ ? vec2(p.x, p.z) : vec2(p.z, atan(p.y, p.x) * 1.45);
-          if (p.z < -5.9 && abs(p.x) < .5 && p.y > 1.2) m = p.zy;
+          float kind = floor(qKind + .5), part = floor(qOwn.w + .5);
+          vec3 p = qOwn.xyz;
+          bool wing = part == 1. || part == 3.;
+          // Sheets about 1.15 m by .62 m: a wing by span and chord, a body by length and girth.
+          vec2 m = wing ? p.xz : abs(p.x) < .45 && p.y > 1.7 ? p.zy : vec2(p.z, atan(p.y, p.x) * 1.55);
           vec2 sheet = vec2(1.15, .62);
           vec2 id = floor(m / sheet), in_ = fract(m / sheet);
-          qRough = .34; qMetal = .86; qDent = 0.;
-          if (kind < 1.5) {
-            float edge = min(min(in_.x, 1. - in_.x) * sheet.x, min(in_.y, 1. - in_.y) * sheet.y);
-            float joint = qLine(edge, .006);
-            // Two rows of rivets beside every joint, 6 cm apart.
-            float rx = abs(fract(m.x / .06) - .5) * .06, ry = abs(fract(m.y / .06) - .5) * .06;
-            float rowy = step(abs(min(in_.y, 1. - in_.y) * sheet.y - .04), .011), rowx = step(abs(min(in_.x, 1. - in_.x) * sheet.x - .04), .011);
-            float rivet = max(rowy * qLine(length(vec2(rx, abs(min(in_.y, 1. - in_.y) * sheet.y - .04))), .011), rowx * qLine(length(vec2(ry, abs(min(in_.x, 1. - in_.x) * sheet.x - .04))), .011));
+          qRough = .3; qMetal = .85; qDent = .5;
+          if (kind < 1.5 && part < 3.5) {
+            float ex = min(in_.x, 1. - in_.x) * sheet.x, ey = min(in_.y, 1. - in_.y) * sheet.y;
+            float joint = qLine(min(ex, ey), .008);
+            // A row of rivets beside every joint, 7 cm apart.
+            float rx = abs(fract(m.x / .07) - .5) * .07, ry = abs(fract(m.y / .07) - .5) * .07;
+            float rivet = max(qLine(length(vec2(rx, ey - .045)), .014), qLine(length(vec2(ry, ex - .045)), .014));
             float tone = qHash(id + 4.);
             if (kind < .5) diffuseColor.rgb *= .8 + .34 * tone;
-            else diffuseColor.rgb *= .93 + .12 * tone;
-            diffuseColor.rgb *= 1. - .45 * joint - .4 * rivet;
-            qRough += (qHash(id + 9.) - .5) * .2 + rivet * .2;
+            else diffuseColor.rgb *= .92 + .14 * tone;
+            diffuseColor.rgb *= 1. - .48 * joint - .4 * rivet;
+            qRough += (qHash(id + 9.) - .5) * .18 + rivet * .2;
             qDent = tone;
-            // Scratches along the flight line, dull oxide blooms.
             float scratch = smoothstep(.74, .9, qNoise(vec2(p.z * 1.4, m.y * 70.)));
             float bloom = smoothstep(.5, .85, qFbm(m * 1.6 + 2.));
-            diffuseColor.rgb *= 1. - .16 * bloom; qRough += bloom * .24 - scratch * .1;
-            // Oil from the engines, drawn back over the wing and nacelle by the slipstream.
-            float side = min(abs(p.x - 4.6), abs(p.x + 4.6));
-            float oil = (1. - smoothstep(.35, 1.3, side + .5 * qNoise(vec2(p.x * 5., p.z * .7)))) * smoothstep(3.6, 1.4, p.z) * smoothstep(-4., 0., p.z);
-            oil *= smoothstep(.25, .75, qFbm(vec2(p.x * 9., p.z * .9)));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .008, .005), oil * .85);
-            qRough = mix(qRough, .16, oil); qMetal *= 1. - oil * .7;
-            // Soot streaming from the burnt left engine; scrapes along the belly; snow packed low.
-            float soot = smoothstep(2.8, .2, length(vec2(p.x - 4.6, (p.z - 1.5) * .45))) * smoothstep(.3, .7, qFbm(p.xz * 2.2));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.008), soot); qMetal *= 1. - soot; qRough = mix(qRough, .85, soot);
-            float scrape = smoothstep(-.4, -1.2, p.y) * step(abs(p.x), 1.6) * smoothstep(.45, .8, qNoise(vec2(p.x * 22., p.z * 1.2)));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .075, .06), scrape * .8); qRough += scrape * .3;
-            if (kind > .5) { qMetal = .1; qRough = .34 + .3 * bloom; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .34, .32), smoothstep(.72, .84, qFbm(m * 4.3)) * .7); }
-          } else if (kind < 2.5) {
-            qRough = .06; qMetal = .5;
-            float crack = qLine(abs(qNoise(p.xz * 5.) - .5) * .25, .004) * step(6., p.z) * step(p.x, 0.);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5), crack);
+            diffuseColor.rgb *= 1. - .14 * bloom; qRough += bloom * .22 - scratch * .1;
+            if (wing) {
+              // Oil from the engines, drawn back over the wing by the slipstream; exhaust soot on one.
+              float side = abs(p.x - ${ENGINE.toFixed(2)});
+              float oil = (1. - smoothstep(.4, 1.5, side + .5 * qNoise(vec2(p.x * 5., p.z * .7)))) * smoothstep(2.6, .6, p.z) * smoothstep(-3.4, -.5, p.z);
+              oil *= smoothstep(.25, .75, qFbm(vec2(p.x * 9., p.z * .9)));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .008, .005), oil * .85);
+              qRough = mix(qRough, .16, oil); qMetal *= 1. - oil * .7;
+              float soot = step(2.5, part) * smoothstep(2.6, .2, length(vec2(p.x - ${ENGINE.toFixed(2)}, (p.z + .5) * .5))) * smoothstep(.3, .7, qFbm(p.xz * 2.2));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.008), soot); qMetal *= 1. - soot; qRough = mix(qRough, .85, soot);
+            } else if (part < .5) {
+              // Grime under the belly, scraped and dented toward the nose.
+              float belly = smoothstep(-.3, -1.3, p.y);
+              diffuseColor.rgb *= 1. - .35 * belly * qFbm(p.zx * vec2(.8, 3.));
+              float scrape = belly * smoothstep(.45, .8, qNoise(vec2(p.x * 22., p.z * 1.2))) * smoothstep(1., 7., p.z);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .075, .06), scrape * .8); qRough += scrape * .3;
+            }
+            if (kind > .5) { qMetal = .08; qRough = .36 + .3 * bloom; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .34, .32), smoothstep(.74, .86, qFbm(m * 4.3)) * .65); }
+          } else if (kind < 2.5 && part < 3.5) {
+            qRough = .06; qMetal = .55;
           } else if (kind < 3.5) {
-            qRough = .55; qMetal = .45;
+            qRough = .55; qMetal = part > 3.5 ? .1 : .45;
             diffuseColor.rgb *= .75 + .5 * qFbm(qWorld.xz * 7.);
           } else {
-            qRough = .93; qMetal = 0.;
-            diffuseColor.rgb *= .7 + .5 * qFbm(vec2(qWorld.x + qWorld.y, qWorld.z) * 5.);
+            qRough = .9; qMetal = 0.;
+            diffuseColor.rgb *= .7 + .55 * qFbm(vec2(qWorld.x + qWorld.y, qWorld.z) * 5.);
           }
-          // Snow lying where it can: on whatever faces up, deeper in patches, blown thin elsewhere.
+          // Snow: a little lies on her where she faces up, more on what she broke.
           float drift = qFbm(qWorld.xz * .75) + .22 * qNoise(qWorld.xz * 6.) - .1;
-          float up = abs(qUp.y);
-          qSnow = smoothstep(.7, .86, up) * smoothstep(.52, .62, drift + .12 * smoothstep(1., -1., p.z) * step(1.6, abs(p.x))) * step(kind, 4.5);
-          if (kind > 1.5 && kind < 2.5) qSnow *= .6;
+          float thick = part > 3.5 ? .46 : .68;
+          qSnow = smoothstep(.72, .9, abs(qUp.y)) * smoothstep(thick, thick + .08, drift) * step(kind, 4.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .76, .84), qSnow);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(qRough, .86, qSnow), .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = qMetal * (1. - qSnow);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         // No two sheets lie quite flat: each catches the sky at its own angle.
-        normal = normalize(normal + (vec3(qDent, fract(qDent * 7.), fract(qDent * 13.)) - .5) * .09 * (1. - qSnow));`)
+        normal = normalize(normal + (vec3(qDent, fract(qDent * 7.), fract(qDent * 13.)) - .5) * .08 * (1. - qSnow));`)
   }
   material.customProgramCacheKey = () => 'quick-wreck'
   return material
-}
-
-// Where she touches the snow the sky cannot reach.
-function contactShade() {
-  const x0 = 12, x1 = 52, z0 = -68, z1 = -37, nx = 40, nz = 32
-  const position = [], colour = [], index = []
-  const inverse = pose.clone().invert(), p = new THREE.Vector3()
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz
-    const y = shoulder(x, z) + .09
-    position.push(x, y, z)
-    // Distance from the body's axis and the wing's line, looking down her own up.
-    p.set(x, y, z).applyMatrix4(inverse)
-    const body = hypot(p.x, max(0, abs(p.z) - 9.5)) - 1.4, wingd = hypot(max(0, abs(p.x) - 13.5), p.z - .6) - 2
-    const near = min(body, wingd), height = max(0, -p.y)
-    colour.push(.035, .055, .13, .66 * smooth(3.2, -.6, near) * smooth(8, .5, height))
-  }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + nx + 1
-    index.push(a, b, a + 1, a + 1, b, b + 1)
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 4))
-  geometry.setIndex(index)
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
-  mesh.name = 'Quick / contact shade'
-  mesh.renderOrder = 1
-  return mesh
 }
 
 // Ribbons of smoke or blown snow: each a strip that faces the camera, its grain streaming along it.
@@ -670,99 +677,114 @@ function ribbons(paths, { colour, opacity, speed, name, time }) {
   return mesh
 }
 
-// The snow glitters where a crystal happens to face the sun: a few hundred points that wink as you walk.
-function glitter(random, time) {
-  const position = [], seed = []
-  while (seed.length < 700) {
-    const x = 12 + random() * 46, z = -37 - random() * 34, y = shoulder(x, z)
-    if (shoulder(x, z + .8) > y + .6 || y < ground(x, z) + .5) continue
-    position.push(x, y + .04, z)
-    seed.push(random())
+/** Set a part built in its own frame into the world, remembering where each vertex was on it. */
+function place(bag, own, from, matrix, part) {
+  bag.mark()
+  const to = bag.positions.length / 3
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(matrix)
+  for (let i = from; i < to; i++) {
+    p.fromArray(bag.positions, i * 3)
+    own.push(p.x, p.y, p.z, part)
+    p.applyMatrix4(matrix).toArray(bag.positions, i * 3)
+    n.fromArray(bag.normals, i * 3).applyMatrix3(turn).normalize().toArray(bag.normals, i * 3)
   }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  geometry.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 1))
-  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    uniforms: { qTime: time }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `
-      attribute float seed;
-      uniform float qTime;
-      varying float shine;
-      void main() {
-        vec3 eye = cameraPosition - position;
-        float wink = sin(dot(eye.xz, vec2(1.7, 2.3)) * (.6 + seed) + seed * 60. + qTime * .7);
-        shine = pow(max(0., wink), 24.);
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
-        gl_PointSize = 1. + 2. * shine;
-      }`,
-    fragmentShader: `
-      varying float shine;
-      void main() {
-        gl_FragColor = vec4(1., .86, .78, shine);
-        #include <colorspace_fragment>
-      }`
-  }))
-  points.name = 'Quick / glitter'
-  return points
+  // A mirrored frame turns every face inside out.
+  if (matrix.determinant() < 0) {
+    for (let k = 0; k < bag.indices.length; k += 3) {
+      if (bag.indices[k] < from || bag.indices[k] >= to) continue
+      const swap = bag.indices[k + 1]
+      bag.indices[k + 1] = bag.indices[k + 2]
+      bag.indices[k + 2] = swap
+    }
+  }
+}
+function finish(bag, own, material, name) {
+  const geometry = bag.geometry()
+  geometry.setAttribute('own', new THREE.Float32BufferAttribute(own, 4))
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.name = name
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
 }
 
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-export function build({ scene }) {
+export function build() {
   const group = new THREE.Group()
   const time = { value: 0 }
   const random = stream(19470207)
-  // The station's own snow and rock, so the shoulder is the same stuff as the slope it grows from.
-  const snow = /** @type {any} */ (scene.getObjectByName('Snow shelf'))?.material ?? new THREE.MeshStandardMaterial({ color: 0xdde6f2, roughness: .9 })
-  group.add(snowShoulder(snow), contactShade())
-
-  const bag = new Bag()
-  const hub = airframe(bag, random)
-  const local = bag.positions.length / 3
-  // Set the airframe down; what she shed is built where it lies.
-  const p = new THREE.Vector3(), n = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(pose)
-  bag.mark()
-  for (let i = 0; i < local; i++) {
-    p.fromArray(bag.positions, i * 3).applyMatrix4(pose).toArray(bag.positions, i * 3)
-    n.fromArray(bag.normals, i * 3).applyMatrix3(turn).toArray(bag.normals, i * 3)
-  }
-  spill(bag, random)
   const material = wreckMaterial()
-  const wreck = new THREE.Mesh(bag.geometry(), material)
-  wreck.name = 'Quick / mail plane'
-  group.add(wreck)
 
-  // The high propeller is still on its shaft, one blade bent back, and the wind ticks it round.
-  const screw = new Bag()
+  // ---- the aeroplane ----
+  const bag = new Bag(), own = []
+  const body = bodyFrame()
+  airframe(bag, random)
+  place(bag, own, 0, body, BODY)
+  const wings = [[northTip, wingFrame(northTip, .42), NORTH], [southTip, wingFrame(southTip, -.55), SOUTH]].map(([tip, frame, part]) => {
+    const long = tip.distanceTo(wingRoot), from = bag.positions.length / 3
+    wing(bag, long, part === NORTH, random)
+    bag.as(PAINT, () => lettering(bag, 'R.M. 7', 1.5, (u, up) => {
+      const x = long * .7 - u, w = wingAt(x, long), z = -.85 + up, t = (w.le - z) / (w.le - w.te)
+      return v(x, foil(t) * w.thick * (w.le - w.te) + .025, z)
+    }, paintBlack))
+    const hub = engine(bag, long)
+    // The southern propeller folded back by the landing.
+    if (part === SOUTH) bag.as(METAL, () => { for (let k = 0; k < 3; k++) blade(bag, hub, k * PI * 2 / 3 + .5, k ? .95 : .2) })
+    place(bag, own, from, frame, part)
+    return { frame, hub }
+  })
+  // She hangs from her nose: the whole of her nods half a degree on what is left of the roof.
+  const plane = new THREE.Group(), hung = new THREE.Group()
+  plane.name = 'Quick / mail plane, nodding'
+  plane.position.copy(nose)
+  hung.position.copy(nose).negate()
+  plane.add(hung)
+  hung.add(finish(bag, own, material, 'Quick / mail plane'))
+  group.add(plane)
+
+  // The free propeller on the high wing, one blade bent back; the wind ticks it round.
+  const screw = new Bag(), screwOwn = []
   for (let k = 0; k < 3; k++) blade(screw, v(0, 0, 0), k * PI * 2 / 3, k ? 0 : .85)
-  screw.span(v(0, 0, -.12), v(0, 0, .12), .2, 0x8a8f94, 12)
-  screw.span(v(0, 0, .12), v(0, 0, .34), .11, 0x8a8f94, 10)
-  const propeller = new THREE.Mesh(screw.geometry(), material)
-  propeller.name = 'Quick / propeller'
+  screw.span(v(0, 0, -.14), v(0, 0, .14), .25, 0x8a8f94, 12)
+  screw.span(v(0, 0, .14), v(0, 0, .42), .14, 0x8a8f94, 10)
+  screw.mark()
+  for (let i = 0; i < screw.positions.length; i += 3) screwOwn.push(screw.positions[i], screw.positions[i + 1], screw.positions[i + 2], NORTH)
+  const propeller = finish(screw, screwOwn, material, 'Quick / propeller')
   const mount = new THREE.Group()
   mount.matrixAutoUpdate = false
-  mount.matrix.copy(pose).multiply(new THREE.Matrix4().makeTranslation(hub.x, hub.y, hub.z))
+  const north = wings[0]
+  mount.matrix.copy(north.frame).multiply(new THREE.Matrix4().makeTranslation(north.hub.x, north.hub.y, north.hub.z))
   mount.add(propeller)
-  group.add(mount)
+  hung.add(mount)
 
-  // A thin black thread from the burnt engine; spindrift streaming off the lip of the shoulder.
-  const burnt = world(4.9, -.1, 2.1)
+  // ---- what she broke and shed ----
+  const loose = new Bag(), looseOwn = []
+  breakage(loose, random)
+  loose.mark()
+  for (let i = 0; i < loose.positions.length; i += 3) looseOwn.push(loose.positions[i], loose.positions[i + 1], loose.positions[i + 2], LOOSE)
+  group.add(finish(loose, looseOwn, material, 'Quick / wreckage'))
+  group.add(mail(random, time, v(1.7, 0, -3.7).applyMatrix4(body)))
+
+  // Black smoke out of the roof and off the southern engine; spindrift off the roof's edge.
+  const burnt = v(ENGINE, .7, -.4).applyMatrix4(wings[1].frame)
+  const roof = v(nose.x - .6, ROOF + .4, nose.z - 1)
   group.add(ribbons([
-    [burnt, burnt.clone().add(v(-3, 17, 2)), .35, 2.6, 1.3, 0],
-    [burnt.clone().add(v(.4, -.1, -.5)), burnt.clone().add(v(-1, 11, 0)), .25, 1.6, 4.1, 0]
-  ], { colour: 0x14141a, opacity: .72, speed: 1.5, name: 'Quick / smoke', time }))
+    [roof, roof.clone().add(v(-3, 17, -1)), 1, 4.6, 1.3, 0],
+    [roof.clone().add(v(.9, 0, -.5)), roof.clone().add(v(1, 13, -3)), .7, 3, 4.1, 0],
+    [burnt, burnt.clone().add(v(-2, 11, 0)), .4, 2.4, 7.7, 0]
+  ], { colour: 0x14141a, opacity: .78, speed: 1.5, name: 'Quick / smoke', time }))
   const drift = []
-  for (let i = 0; i < 9; i++) {
-    const x = 14 + i * 5 + random() * 3, z = -41 - random() * 4 - (i % 3) * 7
-    const a = v(x, shoulder(x, z) + .5, z)
-    drift.push([a, a.clone().add(v(-9 - random() * 8, 1 + random() * 2, 4 + random() * 4)), .7, 2.6 + random() * 2, random() * 20, .8])
+  for (let i = 0; i < 8; i++) {
+    const a = v(-7 + i * 2.1 + random(), ROOF + .25, -3.5 + random() * 2)
+    drift.push([a, a.clone().add(v(-5 - random() * 6, .8 + random() * 1.6, 3 + random() * 3)), .3, 1.1 + random() * 1.4, random() * 20, .5])
   }
-  group.add(ribbons(drift, { colour: 0xf6e4e6, opacity: .34, speed: 3.6, name: 'Quick / spindrift', time }))
-  group.add(glitter(random, time))
+  group.add(ribbons(drift, { colour: 0xf6e4e6, opacity: .3, speed: 3.4, name: 'Quick / spindrift', time }))
 
+  const nodAxis = v(1, 0, 0).applyMatrix4(body).sub(centre).normalize()
   return {
     group,
     update(t) {
       time.value = t
+      plane.quaternion.setFromAxisAngle(nodAxis, .0087 * sin(t * .9) * (.6 + .4 * sin(t * .23)))
       // Catches, swings a third of a turn or less, catches again.
       const beat = t * .55, step = Math.floor(beat), into = beat - step
       propeller.rotation.z = (step + smooth(0, .22, into)) * .46 + .025 * sin(t * 7) * exp(-into * 6)

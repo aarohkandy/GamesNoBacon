@@ -5,7 +5,7 @@ import { createVoice, voiceKey } from '../client/voice.js'
 import { TAKES } from '../client/voice-takes.js'
 import { collect } from '../../scripts/voice/lines.mjs'
 import { CAST, DIRECTION } from '../../scripts/voice/cast.mjs'
-import { PLACES, OSEI, ENDING } from '../client/places.js'
+import { PLACES, OSEI, ENDING, LINES } from '../client/places.js'
 import { BEATS } from '../client/intro.js'
 
 const dir = new URL('../../public/audio/voices/', import.meta.url)
@@ -15,7 +15,7 @@ test('every line the story can say is collected, cast and directed', () => {
   const keys = new Set(lines.map(l => l.id))
   const said = [
     ...PLACES.flatMap(p => [p.end, p.deed?.line, p.deed?.answer, ...p.stops.flatMap(s => [s.line, s.after])]),
-    OSEI.ask, OSEI.give, OSEI.pass, ...Object.values(ENDING), ...BEATS.flatMap(b => [b.line, b.mouse, b.missed]),
+    OSEI.ask, OSEI.give, OSEI.pass, ...Object.values(ENDING), ...Object.values(LINES), ...BEATS.flatMap(b => [b.line, b.mouse, b.missed]),
   ].filter(l => l?.who)
   for (const l of said) assert.ok(keys.has(voiceKey(l.who, l.text)), l.text)
   assert.equal(keys.size, lines.length)

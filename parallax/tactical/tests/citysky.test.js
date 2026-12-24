@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { buildCitySky } from '../client/citysky.js'
+import { skyUniforms } from '../client/place-sky.js'
 
 const name=part=>'Rain District / '+part
 function world(detail='medium'){
@@ -52,16 +53,14 @@ test('all four exterior sectors clear the playable map and cover the spawn skyli
   assert.ok(triangles<140000,`unexpected geometry cost: ${triangles}`)
 })
 
-test('overcast, rain and stratus keep evolving while the grid is down',()=>{
+test('the rain keeps falling and lightning still strikes while the grid is down',()=>{
   const {tick,camera,find}=world()
-  const storm=find('cold front').material.uniforms
-  assert.equal(storm.flash.value,0)
+  const time=find('windblown rain').material.uniforms.time
+  skyUniforms.flash.value=0
   tick(9.43,camera)
-  assert.equal(storm.flash.value,1)
+  assert.equal(skyUniforms.flash.value,.5)
   tick(12,camera)
-  assert.equal(storm.time.value,12)
-  assert.equal(find('windblown rain').material.uniforms.time,storm.time)
-  assert.equal(find('low stratus').material.uniforms.field,storm.field)
+  assert.equal(time.value,12)
   assert.equal(find('taxi hulls'),undefined)
 })
 
@@ -83,8 +82,9 @@ test('facade shader patches match this Three.js version and hold a shared flash 
   find('skyline sector 0').material.onBeforeCompile(shader)
   assert.ok(shader.vertexShader.includes('vCity=vec4(uv,cladding)'))
   assert.ok(shader.fragmentShader.includes('beacon'))
-  assert.ok(shader.fragmentShader.includes('vapor*(1.+.34*cityFlash)'))
-  assert.equal(shader.uniforms.cityFlash,find('cold front').material.uniforms.flash)
+  assert.ok(shader.fragmentShader.includes('air*(.9+.3*cityFlash)'))
+  assert.equal(shader.uniforms.horizon,skyUniforms.horizon)
+  assert.ok(shader.uniforms.cityFlash)
 })
 
 test('rounded towers carry finite, varied curtain wall normals and real projecting balustrades',()=>{

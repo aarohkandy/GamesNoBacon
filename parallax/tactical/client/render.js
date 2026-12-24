@@ -17,6 +17,7 @@ import { setNight } from './night.js'
 import { createLens } from './lens.js'
 import { createFrame } from './frame.js'
 import { createFlash } from './flash.js'
+import { createHandLight } from './hand-light.js'
 import { createAvatar, createViewModel } from './models.js'
 import { createEffects } from './effects.js'
 
@@ -62,15 +63,15 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   overlay.environment=scene.environment
   overlay.environmentIntensity=.67
   const hands = new THREE.PerspectiveCamera(68, 1, .01, 5)
-  const fill = new THREE.DirectionalLight(0xfff5de, 2)
-  fill.position.set(-3, 6, 3)
-  overlay.add(hands, fill, new THREE.HemisphereLight(0xe5f4ff, 0xe5c5aa, 2))
+  overlay.add(hands)
   const rig = createViewModel(hands)
   const squad = new THREE.Group()
   scene.add(squad)
   const avatars = []
   const effects = createEffects(squad)
   const flash = createFlash(scene, overlay)
+  // After flash.js, which would take the first lights it finds here for its own.
+  const handLight = createHandLight(overlay)
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
@@ -220,6 +221,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     if (autoSize.update(dt, timer.ms, { burst: flash.busy, moving, frame: 1 / fps })) resize()
     timer.begin()
     flash.update(dt, camera, renderer)
+    handLight.frame(dt, camera)
     const burn = flash.imprint()
     if (burn) lens.imprint(burn)
     lens.render(scene, camera, holding ? overlay : null, hands, dt)
@@ -278,6 +280,10 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     const roots = scene.children.filter(o => o.visible), parts = [], unhide = [], uncull = []
     for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).isMesh || /** @type {any} */ (o).isPoints || /** @type {any} */ (o).isLine || /** @type {any} */ (o).isSprite) parts.push(o) })
     const masks = parts.map(o => o.layers.mask), target = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType })
+    // Lamps that redraw their shadow only when told to must be told here, or their shadow shaders are built in play.
+    const casters = []
+    for (const root of roots) root.traverse(o => { if (/** @type {any} */ (o).shadow && o.castShadow) casters.push(/** @type {any} */ (o)) })
+    const shadows = () => { for (const o of casters) o.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true }
     const draw = work => { renderer.setRenderTarget(target); try { return work() } finally { renderer.setRenderTarget(null) } }
     camera.position.set(pose.x, pose.y, pose.z)
     camera.rotation.set(pose.pitch || 0, pose.yaw || 0, 0, 'YXZ')
@@ -297,7 +303,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       for (let i = 0, step = 4; i < parts.length;) {
         const batch = parts.slice(i, i + step), t = performance.now()
         batch.forEach((o, k) => { o.layers.mask = masks[i + k] })
-        renderer.shadowMap.needsUpdate = true
+        shadows()
         draw(() => renderer.render(scene, camera))
         for (const o of batch) o.layers.mask = 0
         i += batch.length
@@ -309,7 +315,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       parts.forEach((o, i) => { o.layers.mask = masks[i] })
       for (const o of unhide) o.visible = false
       for (const o of uncull) o.frustumCulled = true
-      renderer.shadowMap.needsUpdate = true
+      shadows()
       target.dispose()
     }
   }

@@ -319,6 +319,7 @@ test('the economy: losses pay more as they run, and match options hold', () => {
   assert.equal(buy(g, g.players[0], 'gust'), true)
   const paid = []
   for (let round = 0; round < 4; round++) {
+    if (round < 3) g.players[0].money = 0
     g.remaining = .01
     step(g)
     assert.equal(g.remaining, 75)
@@ -334,7 +335,7 @@ test('the economy: losses pay more as they run, and match options hold', () => {
     g.remaining = .01
     step(g)
   }
-  assert.deepEqual(paid, [2600, 2900, 3200, 2250]) // the last is cut off at maxMoney
+  assert.deepEqual(paid, [2200, 2500, 2800, 1700]) // the last is cut off at maxMoney
   assert.equal(g.phase, 'finished', 'first to four')
   assert.equal(matchOptions({ money: 1e9 }), null)
   assert.equal(matchOptions({ gear: ['toString'] }), null)

@@ -24,7 +24,7 @@ export function voiceKey(who, text) {
 
 /** @param {{ context?: AudioContext, fallback?: (text: string, who: string) => number, duck?: (seconds: number) => void,
  *   takes?: Record<string, number>, fetch?: typeof fetch, base?: string }} [options] */
-export function createVoice({ context, fallback, duck, takes = TAKES, fetch: get = (...a) => fetch(...a), base = '/audio/voices/' } = {}) {
+export function createVoice({ context, fallback, duck, takes = TAKES, fetch: get = url => fetch(url), base = '/audio/voices/' } = {}) {
   let ctx = context || null, out = null, current = null, volume = .8, slider = 1, turn = 0, closed = false
   const ear = { x: 0, z: 0, yaw: 0 }
   const buffers = new Map()

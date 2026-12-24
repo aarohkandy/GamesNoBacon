@@ -13,6 +13,7 @@ import { consequence, costOf, hintFor } from './prices.js';
 import { beatAfter, knockAnswers, pressure } from './film/beats.js';
 import { bindHold, mountAct, MOMENTS } from './film/hold.js';
 import { montage } from './film/kept.js';
+import { createNight } from './night/play.js';
 import { endings as stagings } from './film/endings.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
@@ -107,6 +108,14 @@ try {
   console.error(error);
 }
 const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'});
+// the night's pieces, which run between the story's lines (src/night)
+const night = createNight({game:() => game, film, voice, sound, catalog:voiceCatalog, voiced, prefs, screen, app,
+  volume:() => prefs.muted ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100,
+  show:() => { // the node's own picture for the line that is next, nobody speaking yet
+    const {node, line} = game;
+    changeScene(node.mood,{art:artFor(node.lines[Math.min(line,node.lines.length-1)]), line, choosing:atChoices(), speaker:'', text:''});
+    return film.loading;
+  }});
 function save() {
   // A blocked write must never make an active story disappear from the menu.
   hasStory = true;
@@ -314,12 +323,12 @@ function menu() {
     // Only the title's quay and the first place needed stand between the player and Begin; a finished
     // story needs just the quay, and its ending is built while the title is up.
     const continues = hasStory && !game.ended, ended = hasStory && game.ended;
-    const needed = ended ? ['quay'] : ['quay', continues ? game.node : byId.get('returns')];
+    const needed = ended ? ['quay'] : continues ? [game.node, 'quay'] : ['quay', byId.get('returns')];
     Promise.race([film.preload?.(needed, done => {
       const bar = /** @type {HTMLProgressElement|null} */ (screen.querySelector('.warming progress'));
       placesBuilt = done;
       if (bar) bar.value = done;
-    }), new Promise(done => setTimeout(done, 90000))]).then(() => {
+    }, undefined, continues), new Promise(done => setTimeout(done, 90000))]).then(() => {
       warming = false;
       gate();
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
@@ -350,6 +359,7 @@ function startNew() {
     try { clearGame(); } catch (error) { warn('This device is blocking local saves.',error); }
   }
   game.restart();
+  night.reset();
   // the opening plays as one film; A takes the pace back
   auto = true;
   walked = false;
@@ -373,7 +383,12 @@ function take(choiceId) {
     if (suspended()) { committing = window.setTimeout(commit,200); return; }
     committing = 0;
     const chapter = game.node.chapter, did = consequence(game.node,choice);
-    game.choose(choiceId);
+    const piece = !choice.timeout && !choice.hold && night.due('commit');
+    if (piece) { nightPiece(piece, 'commit', () => decided(chapter, did), choice); return; }
+    decided(chapter, did);
+  };
+  const decided = (chapter, did) => {
+    game.choose([choiceId, ...night.marks()].join('+'));
     save();
     // the last chapter runs straight into its ending, which has its own way back
     if (game.node.chapter > chapter && chapter < 6) { chapterEnd(chapter); return; }
@@ -398,7 +413,7 @@ function advance() {
   const firstEnding = game.node.ending && game.line + 1 === game.node.lines.length &&
     !game.endings.includes(game.node.id);
   game.advance();
-  if (atChoices() && isLinear()) { take(game.choices[0].id); return; }
+  if (atChoices() && isLinear() && !night.due(game.line)) { take(game.choices[0].id); return; }
   sound.cue('advance');
   save();
   render(previousChapter !== game.node.chapter,firstEnding,game.ended);
@@ -579,6 +594,19 @@ function remember(shots, done) {
   keeping = finish;
   step();
 }
+// A piece of the night has the screen; the story goes on when it is done.
+function nightPiece(piece, line, done, choice) {
+  clearView();
+  screenMode('night');
+  screen.dataset.scene = game.node.id;
+  screen.dataset.line = String(game.line);
+  header();
+  echo.classList.remove('visible');
+  auto = auto && line !== 'commit';
+  if (line !== 'commit') sound.story(game.node, Math.min(game.line, game.node.lines.length - 1));
+  interaction = night.start(piece, {line, choice, done});
+  syncPause();
+}
 function render(cut = false,firstEnding = false,kept = false) {
   clearView();
   const {node, line} = game;
@@ -587,6 +615,15 @@ function render(cut = false,firstEnding = false,kept = false) {
     artFor(node.lines[Math.min(line,node.lines.length-1)]);
   screen.dataset.scene = node.id;
   screen.dataset.line = String(line);
+  const at = !game.ended ? line : kept ? 'ending' : null;
+  const piece = at === null ? null : night.due(at);
+  if (piece) {
+    nightPiece(piece, at, () => {
+      if (atChoices() && isLinear() && !night.due(game.line)) take(game.choices[0].id);
+      else render(cut,firstEnding,kept);
+    });
+    return;
+  }
   if (node.id === 'returns' && !line && !walked && film.ok) {
     screenMode('walk');
     header();
@@ -736,6 +773,7 @@ function replay(id) {
     ? 'Revisit this unfinished ending?' : 'Revisit “' + node.title + '”?';
   confirmAction(question, 'This replaces your current autosave with the start of this scene. All discovered paths and endings stay on your chart.', 'Revisit scene', () => {
     game.replay(id);
+    night.reset();
     save();
     auto = false;
     walked = false;
@@ -1025,5 +1063,10 @@ document.addEventListener('visibilitychange',syncPause);
 document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings' || panel === 'controls') options(panel); });
 applyOptions();
 bindPad();
+// local testing only: ?piece=<id>&flags=a,b stands the story where that piece begins (src/night/play.js)
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+  const jumped = night.jump(location.search, Game, nodes);
+  if (jumped) { game = new Game(nodes, jumped); hasStory = true; invalidSave = false; save(); }
+}
 menu();
 

@@ -13,6 +13,11 @@ const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
 const WATER = -.6;           // surface at +0 m; by +0.9 m (02:10) it is just over the plates
 const LAMP = 0xffc488;       // warm, but brown stays brown
 const RISE = .73;            // shown metres per port metre, so the people never wade past the boot
+const GREEN = 0x80d0b0;      // the light under the water behind the wheel
+const SPEED = .25;           // the tide wheel, rad/s
+// Four iron steps down into the pit, right of the wheel: tread tops (lowest first) and the water (port metres)
+// that stands just over each, so set.step(3) is Teo's "third step".
+const TREADS = [-.55, -.38, -.21, -.04], STEP_AT = [0, .1, .34, .57, .8];
 const MODELS = ['Barrel_01', 'vintage_radio_transceiver', 'vintage_telephone_wall_clock'];
 
 export default async function sump(kit) {
@@ -35,7 +40,7 @@ export default async function sump(kit) {
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
   for (const name of ['plate', 'brass', 'tar']) kit.materials[name].userData.noShadow = true;
 
-  const redLead = new T.Color().setRGB(1.9, .95, .72);
+  const redLead = new T.Color().setRGB(1.3, .9, .68);   // rusted: her red hand wheel is the only red left
   const rivet = new T.SphereGeometry(.022, 5, 3);
   const at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
 
@@ -190,6 +195,16 @@ export default async function sump(kit) {
   });
   batch.add('timber', box(.3, 3.2, .1), { p: [2.4, -.6, -3.97] });
   batch.add('staff', new T.PlaneGeometry(.22, 2.6), { p: [2.4, -.35, -3.91], keepUV: true });
+
+  // The iron steps the water climbs, one by one.
+  TREADS.forEach((y, i) => {
+    const z = -2.42 + i * .28;
+    batch.add('plate', box(.72, .05, .27), { p: [2.1, y - .025, z], tint: 0xd0c8bc });
+    batch.add('girder', box(.74, .035, .025), { p: [2.1, y - .02, z + .14], tint: 0xffffff });
+    batch.add('plate', box(.72, .17, .02), { p: [2.1, y - .135, z - .13], tint: 0x807870 });
+    for (let k = 0; k < 6; k++) batch.add('iron', rivet, { p: [1.82 + k * .11, y + .004, z + .06] });
+  });
+  for (const x of [1.74, 2.46]) rod(batch, 'girder', [x, -.8, -2.62], [x, -.04, -1.45], .03);
 
   // The wheel's footing: an A-frame in front, a pier behind.
   const W = V(-.25, 1.25, -3), R = 2;
@@ -350,6 +365,39 @@ export default async function sump(kit) {
     },
   };
 
+  // Pale green light under the waterline behind the wheel: a lamp, the spray it catches, and the pool it makes.
+  const green = new T.PointLight(GREEN, 0, 8, 2);
+  green.position.set(-.3, -.75, -4.4);
+  group.add(green);
+  const glowing = { value: 0 };
+  const glowCard = (w, h, cx, cy, size) => {
+    const mesh = new T.Mesh(kit.own(new T.PlaneGeometry(w, h)), kit.own(new T.ShaderMaterial({
+      uniforms: { strength: glowing, time, tint: { value: new T.Color(GREEN) }, centre: { value: new T.Vector2(cx, cy) }, size: { value: size } },
+      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float strength, time, size; uniform vec3 tint; uniform vec2 centre; varying vec2 u;
+        void main(){
+          vec2 q = (u - centre) * 2.;
+          float a = exp(-dot(q, q) * 3.) * smoothstep(0., .2, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)));
+          a *= .86 + .14 * sin(u.x * 23. + time * 1.3) * sin(u.y * 17. - time * .9 + sin(u.x * 9. + time * .5));
+          gl_FragColor = vec4(tint * a * strength * size, 1.);
+        }`,
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+    })));
+    mesh.name = 'bulb';   // so the pit's mirror takes it
+    mesh.raycast = () => {};
+    group.add(mesh);
+    return mesh;
+  };
+  const spray = glowCard(5.6, 4.4, .5, .3, .55);
+  spray.position.set(W.x, .9, -4.7);
+  const pool = glowCard(5, 2.8, .5, .5, .5);
+  pool.rotation.x = -PI / 2;
+  pool.position.set(W.x, WATER + .006, -4.1);
+
+  const falling = createFalling(kit, W, R, time);
+  group.add(falling.mesh);
+  lampSet.lampPos.value[practicals.length].copy(green.position).setY(WATER + .3);
+
   const hemi = new T.HemisphereLight(0x4a5e6a, 0x2a1e14, .22);
   // Window light, raking through the spokes so their shadows sweep the floor.
   const sun = L.createSpotKey({ color: 0x9fb8cc, intensity: 45, distance: 16, angle: .72, size: 512 });
@@ -367,13 +415,50 @@ export default async function sump(kit) {
     first: { glass: [.62, .66, .74], sun: [0xc6cddc, 90], spill: 15, hemi: [0x8a96a4, 0x3a2e22, .7], roof: .5, fog: 0x151a1f, lamps: true, exposure: 1.4 },
     day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 2], roof: 2.6, fog: 0x2c3234, lamps: false, exposure: 1.45 },
   };
+  // ---------- what a shot or a story piece may change (round2/leads/afterlight/places/HOOKS.md) ----------
+  let port = 0, held = null, node = '', since = null, rate = SPEED, goal = SPEED, angle = 0, night = true, graded = false;
+  const nearHome = near.light.position.clone();
+  const apply = metres => {
+    const y = WATER + Math.max(0, Math.min(.9, metres)) * RISE;
+    water.position.y = mirror.height = falling.level.value = y;
+    pool.position.y = y + .006;
+    flooded = y > -.05;
+  };
+  // Every view but the two-shot by the wheel (pump-entry, lit by the ray tracing team) gets the pump house's
+  // own light: the green water behind, the far lantern low, nothing flat.
+  const lampTo = (lamp, k) => lamp.light.color.set(LAMP).multiplyScalar(k);
+  const grade = () => {
+    const on = graded = night && node !== 'pump-entry';
+    green.intensity = on ? 9 : 0;
+    glowing.value = on ? 1 : 0;
+    lampSet.lampCol.value[practicals.length].setFromColor(new T.Color(GREEN)).multiplyScalar(on ? 1.6 : 0);
+    if (night) { hemi.intensity = on ? .1 : .22; lampTo(practicals[0], on ? .3 : 1); lampTo(near, on ? .6 : 1); }
+    if (group.parent) group.parent.environmentIntensity = on ? .2 : .6;
+    set.rig = on ? { key: .45, rim: .8 } : undefined;
+  };
+
   const set = {
     group, fog, time, practicals, background,
+    /** the tide wheel: rad/s (0 stops it), reached smoothly */
+    turn(speed = SPEED) { goal = speed; },
+    /** water over the n-th iron step (1..4) until the scene changes; 0 or nothing: the tide again */
+    step(n = 0) { held = n ? STEP_AT[Math.min(4, n)] : null; apply(held ?? port); },
+    /** moves.js passes a move's `wheel` here: {ear: [x, y, z]} is a lamp behind an ear, the face left dark */
+    hold(want) {
+      near.light.position.copy(nearHome);
+      if (!graded) return;
+      lampTo(near, .6);
+      set.rig = { key: .45, rim: .8 };
+      if (!want?.ear) return;
+      near.light.position.set(...want.ear);
+      lampTo(near, .16);
+      set.rig = { key: .12, rim: .3 };
+    },
     exposure: 1.45,
     envIntensity: .6,
     envAt: [0, 1.6, .3],
     mirrors: [reflection, { render() {} }, { render() {} }],
-    hide: [water],
+    hide: [water, spray, pool, falling.mesh],
     light(mode) {
       const sky = skies[mode] ?? skies.day;
       glass.color.setRGB(...sky.glass);
@@ -387,17 +472,32 @@ export default async function sump(kit) {
       for (const lamp of practicals) lamp.light.color.set(sky.lamps ? LAMP : 0);
       lampSet.lampCol.value.forEach((c, i) => c.copy(lampColors[i]).multiplyScalar(sky.lamps ? 1 : 0));
       kit.materials.bulb.color.setRGB(...(sky.lamps ? [8, 4.8, 2.2] : [.2, .16, .12]));
+      night = mode === 'night';
+      grade();
     },
     water(metres = 0) {
-      const y = WATER + Math.max(0, Math.min(.9, metres)) * RISE;
-      water.position.y = mirror.height = y;
-      flooded = y > -.05;
+      port = metres;
+      apply(held ?? port);
     },
-    write: stage.write,
+    write(entries, current) {
+      stage.write(entries, current);
+      if ((current?.id ?? '') !== node) { node = current?.id ?? ''; held = since = null; goal = SPEED; apply(port); }
+      grade();
+    },
     choose: staged.choose,
     clock: staged.setClock,
     tick(t, dt = .016, camera) {
-      wheel.rotation.z = -t * .24 - .015 * Math.sin(t * 2.3);
+      rate += (goal - rate) * Math.min(1, dt * 1.6);
+      angle -= rate * dt;
+      // it labours: a slow catch and release, the groan
+      wheel.rotation.z = angle - .015 * Math.sin(t * 2.3) * Math.min(1, rate / SPEED);
+      falling.angle.value = wheel.rotation.z + (wheel.parent !== group ? wheel.parent.rotation.z : 0);   // pumps.js jolts it
+      falling.rate.value = rate;
+      // the second call: the water climbs from the first step to the third while he talks
+      if (node === 'little' && held === null) {
+        since ??= t;
+        apply(Math.max(port, Math.min(STEP_AT[3], port + (t - since) * .006)));
+      }
       needle.rotation.z = -.9 + .05 * Math.sin(t * 1.3) + .018 * Math.sin(t * 8.1);
       staged.tick(t, needle);
       stage.tick(dt, camera);
@@ -412,6 +512,7 @@ export default async function sump(kit) {
       gauge: { p: G.toArray(), yaw: 0 },
       mug: { p: [MUG.x, MUG.y + .06, MUG.z], yaw: 0 },
       wheel: { p: W.toArray(), yaw: 0 },
+      steps: { p: [2.1, -.2, -2.0], yaw: 0 },
       water: { p: [1.2, WATER, -2.1], yaw: 0 },
     }),
     walk: {
@@ -421,4 +522,71 @@ export default async function sump(kit) {
     },
   };
   return set;
+}
+
+// Water the wheel lifts and sheds, the splash where its paddles break the surface, and a leak from the roof:
+// one instanced draw, every drop placed by the shader from the wheel's angle and the clock.
+function createFalling(kit, centre, radius, time) {
+  const SHED = 30 * 16, SPLASH = 120, LEAK = 36, r = rng(91);
+  const geometry = kit.own(new T.InstancedBufferGeometry());
+  const quad = new T.PlaneGeometry(1, 1);
+  geometry.index = quad.index;
+  geometry.setAttribute('position', quad.attributes.position);
+  geometry.instanceCount = SHED + SPLASH + LEAK;
+  const seed = new Float32Array(geometry.instanceCount * 4), kind = new Float32Array(geometry.instanceCount);
+  for (let i = 0; i < geometry.instanceCount; i++) {
+    seed.set([i % 16, r(), r() - .5, r()], i * 4);
+    kind[i] = i < SHED ? 0 : i < SHED + SPLASH ? 1 : 2;
+  }
+  geometry.setAttribute('seed', new T.InstancedBufferAttribute(seed, 4));
+  geometry.setAttribute('kind', new T.InstancedBufferAttribute(kind, 1));
+  const uniforms = { time, angle: { value: 0 }, rate: { value: SPEED }, level: { value: WATER }, centre: { value: centre }, radius: { value: radius } };
+  const material = kit.own(new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      attribute vec4 seed; attribute float kind;
+      uniform float time, angle, rate, level, radius; uniform vec3 centre;
+      varying float shine; varying vec2 u;
+      void main(){
+        float life = kind > 1.5 ? 1.15 : kind > .5 ? .55 : .9;
+        float age = fract(time / life + seed.y) * life;
+        vec3 p, v = vec3(0.);
+        shine = 0.;
+        if (kind < .5) {
+          float a = seed.x * .3926991 + angle + rate * age;   // where the paddle was when the drop left it
+          vec2 d = vec2(cos(a), sin(a));
+          p = centre + vec3(d * (radius - .02 + seed.w * .14), seed.z * .92);
+          if (d.x < .25 && p.y > level + .04) shine = mix(1., .3, clamp((p.y - level) / 2.6, 0., 1.)) * smoothstep(.25, -.2, d.x);
+          v = vec3(d.y, -d.x, 0.) * radius * rate * .7;
+        } else if (kind < 1.5) {
+          float side = seed.x < 8. ? -1. : 1.;
+          float reach = sqrt(max(0., radius * radius - (centre.y - level) * (centre.y - level)));
+          p = vec3(centre.x + side * reach + seed.z * .2, level, centre.z + (fract(seed.w * 7.3) - .5) * .9);
+          v = vec3(side * (seed.w - .3) * .7, .5 + seed.w * 1.4, seed.z * .5);
+          shine = .8;
+        } else {
+          p = vec3(1.05 + seed.z * .025, 5.7, -2.05 + (seed.w - .5) * .025);
+          shine = .7;
+        }
+        p += v * age - vec3(0., 4.9 * age * age, 0.);
+        if (p.y < level) shine = 0.;
+        float speed = abs(v.y - 9.8 * age);
+        vec4 mv = viewMatrix * vec4(p, 1.);
+        mv.xy += position.xy * vec2(.011, .016 + .022 * speed) * (shine > 0. ? 1. : 0.);
+        u = position.xy * 2.;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying float shine; varying vec2 u;
+      void main(){
+        float a = max(0., 1. - u.x * u.x) * max(0., 1. - u.y * u.y) * shine;
+        gl_FragColor = vec4(vec3(.34, .52, .46) * a, 1.);
+      }`,
+    transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+  }));
+  const mesh = new T.Mesh(geometry, material);
+  mesh.name = 'falling';
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  return { mesh, angle: uniforms.angle, rate: uniforms.rate, level: uniforms.level };
 }

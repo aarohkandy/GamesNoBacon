@@ -311,9 +311,6 @@ export async function stageTower(kit, group, stage, models, { radius, doorTurn }
   } });
   at('papers', .11, DESK, -.56);
 
-  // a lamp over the floor, where the one shadow falls from
-  prop(b => { handLantern(b, [-.9, 2.5, .5], 1.05); chain(b, [[-.9, 2.82, .5], [-.9, 3.5, .35]], .02); });
-
   // ---------- who else is up here ----------
   const slip = (tint = 'pinkPaper') => { const m = white(new T.Mesh(kit.own(leaf(.1, .15, .006)), kit.materials[tint])); group.add(m); return m; };
   await Promise.all([

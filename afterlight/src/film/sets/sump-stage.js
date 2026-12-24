@@ -150,7 +150,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   group.add(N);
   const bank = L.createBatch(kit);
   bank.add('girder', cyl(.07, .07, .92, 16), { p: [0, .42, -.06], r: [0, 0, PI / 2], tint: 0xc8c0b4 });
-  const valves = [['VAULT', -.31, 'redEnamel'], ['GARDEN', 0, 'greenPaint'], ['', .31, 'redEnamel']];
+  const valves = [['VAULT', -.31, 'plate'], ['GARDEN', 0, 'greenPaint'], ['', .31, 'plate']];
   for (const [, x, paint] of valves) {
     bank.add('girder', cyl(.035, .035, .86, 12), { p: [x, .83, -.06] });
     bank.add(paint, new T.TorusGeometry(.095, .016, 10, 30), { p: [x, .86, .02] });

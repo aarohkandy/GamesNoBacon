@@ -1,6 +1,7 @@
 // Shared set dressing: PBR materials, a merging batcher with true-scale UVs, wet ground,
 // water, planar mirrors, rain, splashes, sky, distant city and lamps.
 import * as T from 'three';
+import { ready } from '../ready.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -386,12 +387,7 @@ const NOISE = /* glsl */`
 // The capture below draws with its own lights and no sky light, so it has programs of its own. Build them
 // side by side first: left to the first draw they were linked one after another, seconds per place.
 export function precompile(renderer, scene) {
-  const hdr = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
-  const target = renderer.getRenderTarget();
-  renderer.setRenderTarget(hdr);
-  const done = renderer.compileAsync(scene, new T.PerspectiveCamera(90, 1, .1, 420));
-  renderer.setRenderTarget(target);
-  return done.finally(() => hdr.dispose());
+  return ready(renderer, scene, new T.PerspectiveCamera(90, 1, .1, 420));
 }
 
 // Planar mirror across y = height, rendered into a mip-chained HDR target.

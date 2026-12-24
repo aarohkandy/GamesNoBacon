@@ -8,6 +8,7 @@ import { relayShutter } from '../shared/arena.js'
 import { extensions } from '../shared/extensions.js'
 import { PLACES } from './places.js'
 import { MOODS } from './blackout-moods.js'
+import { ART, at as stopAt } from './places-art/index.js'
 
 // Old sodium, not orange paint: linear green stays above .5 and blue above .2.
 const SODIUM = 0xffc084, DIM = 0xffbd7e
@@ -25,13 +26,15 @@ const placed = [
   // Candles behind glass: baked glow only, no fixture.
   [-20.4,4.5,32-.45,.16,4,0xffc084,false], [12.1,4.6,24.4,.14,4,0xffc084,false],
 ]
-/** @type {{ x: number, y: number, z: number, power: number, range: number, color: T.Color, fixture: boolean, stage: string, pole: boolean, lit: boolean, own?: boolean, key?: boolean, wake?: boolean, open?: boolean }[]} */
+/** @type {{ x: number, y: number, z: number, power: number, range: number, color: T.Color, fixture: boolean, stage: string, pole: boolean, lit: boolean, own?: boolean, key?: boolean, wake?: boolean, open?: boolean, stops?: number[] | null }[]} */
 export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, stage: '', pole: false, lit: !fixture || i%2 === 0 }))
 
 // One lamp behind each stop's crew, so they stand as silhouettes against its pool.
 const within = (x, z, pad) => boxes.some(b => !(b.y > 0) && b.h > 1 && Math.abs(x-b.x) < b.w/2+pad && Math.abs(z-b.z) < b.d/2+pad)
 for (const place of PLACES) if (place.map === 'ridge') for (const [stop, { at, waves }] of place.stops.entries()) {
-  const cx = waves.reduce((sum, w) => sum + w[1], 0)/waves.length, cz = waves.reduce((sum, w) => sum + w[2], 0)/waves.length
+  // A stop without waves uses its look point: an average of nothing is NaN and turns the whole map black.
+  const look = place.stops[stop].look
+  const cx = waves.length ? waves.reduce((sum, w) => sum + w[1], 0)/waves.length : look.x, cz = waves.length ? waves.reduce((sum, w) => sum + w[2], 0)/waves.length : look.z
   const away = Math.hypot(cx-at.x, cz-at.z) || 1, dx = (cx-at.x)/away, dz = (cz-at.z)/away
   let reach = 3.2
   while (reach > -1 && (within(cx+dx*reach, cz+dz*reach, .3) || Math.max(Math.abs(cx+dx*reach), Math.abs(cz+dz*reach)) > 35.5)) reach -= .2
@@ -85,16 +88,24 @@ lamps.push({ x: 34.4, y: 3.2, z: -3.2, power: 1.2, range: 9, color: new T.Color(
 lamps.push({ x: 30.6, y: 3.1, z: -2.5, power: .7, range: 7, color: new T.Color(DIM), fixture: true, stage: 'relay-club', pole: false, lit: false })
 // Spill from the lit ground floor behind Relay Club's last wave.
 lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SODIUM), fixture: false, stage: '', pole: false, lit: true })
-// Each place's own lamps (blackout-moods.js), after all the others so saved and title indices stay put.
+// Each place's own lamps (places-art/<id>.js), after all the others so saved and title indices stay put.
 // On the ship there are no walls here to stop them: they only give the crew something to stand against.
-for (const [id, mood] of Object.entries(MOODS)) mood.lamps.forEach((/** @type {any[]} */ [x, y, z, power, range, color, how = {}], i) =>
-  lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: !!how.post, stage: id, pole: !!how.post, lit: false, own: true, key: i === 0 && mood.map === 'ridge', wake: !!how.wake, open: mood.map === 'cape' }))
+// A place with one mood per stop keeps each mood's lamps for its own stops.
+for (const [id, art] of Object.entries(ART)) {
+  const moods = art['mood' + 's'] || [art.mood]
+  for (const mood of new Set(moods)) {
+    const stops = moods.length > 1 ? moods.flatMap((m, i) => m === mood ? [i] : []) : null
+    mood.lamps.forEach((/** @type {any[]} */ [x, y, z, power, range, color, how = {}], i) =>
+      lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: !!how.post, stage: id, pole: !!how.post, lit: false, own: true, key: i === 0 && mood.map === 'ridge', wake: !!how.wake, open: mood.map === 'cape', stops }))
+  }
+}
 // Lamps that sit hard against a wall in view and washed it out: turned down where they stand.
 for (const [id, x, z, k] of /** @type {[string, number, number, number][]} */ ([['concourse', 10.5, -18.4, .22], ['orchid-row', -29.6, 21.8, .28], ['north-quay', -16.6, -22.5, .55]]))
   for (const l of lamps) if (l.stage === id && Math.hypot(l.x - x, l.z - z) < .3) l.power *= k
-const tints = Object.fromEntries(Object.entries(MOODS).filter(([, m]) => m.tint).map(([id, m]) => [id, new T.Color(m.tint)]))
-/** The colour a lamp burns now: a place can cool or pale every other lamp until its own is lit. */
-export const lampColor = l => !l.own && !lampState.woken && tints[lampState.place] || l.color
+const tint = new T.Color()
+/** The colour a lamp burns now: a place can cool or pale every other lamp until its own is lit.
+ * Use it at once: a tinted colour is one shared object. */
+export const lampColor = l => !l.own && !lampState.woken && MOODS[lampState.place]?.tint !== undefined ? tint.set(MOODS[lampState.place].tint) : l.color
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
@@ -208,7 +219,13 @@ function compose() {
  * place turns warm. */
 export function setLampMask(mask) {
   const woken = mask === undefined && !!lampState.place
-  if (!woken) lampState.place = mask?.stops ? mask.id : null
+  if (!woken) {
+    const next = mask?.stops ? mask.id : null
+    if (next !== lampState.place) lampState.stop = stopAt.stop = 0
+    lampState.place = next
+    lastMask = mask
+  }
+  lampState.dark = false
   lampState.woken = woken
   const place = lampState.place, mood = MOODS[place]
   let pick = i => i%2 === 0 && !lamps[i].stage
@@ -224,9 +241,34 @@ export function setLampMask(mask) {
   }
   lamps.forEach((l, i) => {
     // A place's own lamps burn only there; aboard the ship the town's lamps are not there at all.
-    if (l.own) l.lit = mask && !mask.stops ? pick(i) : l.stage === place && (!l.wake || woken)
+    if (l.own) l.lit = mask && !mask.stops ? pick(i) : l.stage === place && (!l.wake || woken) && (!l.stops || l.stops.includes(lampState.stop))
     else l.lit = mood?.map !== 'cape' && (!l.fixture || pick(i))
   })
+  apply()
+}
+
+/** The stop of the place that is up: a place with one mood per stop (relay-club) changes to it. */
+export function setLampStop(n) {
+  if (n === lampState.stop) return
+  lampState.stop = stopAt.stop = n
+  if (lampState.place) setLampMask(lampState.woken ? undefined : lastMask)
+}
+
+/** The night the place's lamp goes out: the place keeps its mood, and only the lamp nearest the point
+ * ({x, z}) and the window candles burn. setLampMask(place) puts it all back. */
+export function setLampDark(point) {
+  const place = lampState.place, far = l => Math.hypot(l.x - point.x, l.z - point.z)
+  const can = l => (l.fixture || l.own) && (!l.stage || l.stage === place) && (!l.own || l.stage === place && !l.wake && (!l.stops || l.stops.includes(lampState.stop)))
+  const nearest = lamps.reduce((best, l) => can(l) && (!best || far(l) < far(best)) ? l : best, null)
+  lampState.woken = false
+  lampState.dark = true
+  for (const l of lamps) l.lit = l === nearest || (!l.own && !l.fixture && l.power < .2)
+  apply()
+}
+
+// Fill, grid and version for whatever burns now.
+function apply() {
+  const mood = MOODS[lampState.place], woken = lampState.woken
   bakeUniforms.placeFill.value.copy(FILL)
   bakeUniforms.placeFloor.value.copy(FLOOR)
   if (mood?.fill) {
@@ -236,7 +278,8 @@ export function setLampMask(mask) {
   if (baked) compose()
   lampState.version++
 }
-export const lampState = { version: 0, place: /** @type {string | null} */ (null), woken: false }
+export const lampState = { version: 0, place: /** @type {string | null} */ (null), woken: false, stop: 0, dark: false }
+let lastMask
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */

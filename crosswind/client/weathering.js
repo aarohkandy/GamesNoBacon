@@ -114,7 +114,7 @@ const wallHead = /* glsl */ `
   uniform vec4 wxMore;   // wet, roughness spread, soot, broken surface
   uniform vec4 wxShape;  // splash height, patch size, soot from and to (metres above the floor)
   uniform vec4 wxBase;   // floor heights
-  uniform float wxTint;
+  uniform float wxTint, wxChips;
   uniform vec3 wxSplashColor, wxStreakColor, wxGrimeColor, wxSootColor;
 `
 
@@ -198,6 +198,20 @@ const wallLay = /* glsl */ `
         joint = smoothstep(.94, .55, texture2D(aoMap, vAoMapUv).r) * wxAmount.z;
       #endif
       // Coal smoke stays where rain cannot wash it: under ledges, and high up in patches.
+      // Under paint: a rim of old primer, then rust. It goes where things knock and where it turns.
+      float turn = smoothstep(.01, .12, length(fwidth(nonPerturbedNormal)));
+      if (wxChips > 0.) {
+        float worn = texture2D(wxNoise, wxFlat * 1.1 + .37).r * .55 + texture2D(wxNoise, wxFlat * 5.3 + .63).g * .45
+          + .07 * smoothstep(1.3, 0., rise) + .06 * turn + .08 * joint - (.73 - .12 * wxChips);
+        float chip = smoothstep(0., .012, worn), rim = smoothstep(-.022, 0., worn) - chip;
+        float dirt = smoothstep(.42, .66, texture2D(wxNoise, vec2(along * 2.3, wxAt.y * .31) + .8).r) * wxChips;
+        diffuseColor.rgb *= 1. - .34 * dirt;
+        roughnessFactor = max(roughnessFactor, .5 * wxChips) + .18 * dirt;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .075, .05), rim * .8);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.052, .022, .010) * (.6 + spot.r * .9), chip);
+        roughnessFactor = mix(roughnessFactor, .62, chip);
+        metalnessFactor *= 1. - .7 * max(chip, rim);
+      }
       float soot = wxMore.z * max(smoothstep(-.2, -.7, wxN.y),
         smoothstep(.38, .68, broad.g * .5 + run.g * .5) * (.45 + .55 * smoothstep(wxShape.z, wxShape.w, rise < 999. ? rise : wxAt.y)) * step(wxN.y, .85));
       float film = max(smoothstep(.52, .66, run.g * .75 + mid.r * .25) * wall, smoothstep(.75, .95, wxN.y)) * wxMore.x;
@@ -205,15 +219,15 @@ const wallLay = /* glsl */ `
       diffuseColor.rgb *= mix(vec3(1.), wxStreakColor, min(streak, 1.));
       diffuseColor.rgb = mix(diffuseColor.rgb, wxGrimeColor, min(joint * .8, 1.));
       diffuseColor.rgb = mix(diffuseColor.rgb, wxSootColor, min(soot, 1.) * .85);
-      diffuseColor.rgb *= 1. - .22 * min(film, 1.);
+      float soak = min(max(film, streak * .8), 1.);
+      diffuseColor.rgb *= 1. - .26 * soak;
       // No two hand spans with the same shine; wet runs halve it in places.
       roughnessFactor += (mid.r - .5) * wxMore.y * 1.5 + (spot.g - .5) * wxMore.y * .6 + max(splash, joint) * .12;
-      roughnessFactor *= 1. - .6 * min(film, 1.);
+      roughnessFactor *= 1. - .68 * soak;
       roughnessFactor = clamp(roughnessFactor, .045, 1.);
       metalnessFactor *= 1. - .85 * clamp(max(splash, max(joint, soot * .6)), 0., 1.);
       // Nothing is ruled straight or dead flat: more so where the surface turns an edge.
       vec4 grain = texture2D(wxNoise, wxFlat * 3.1 + .11);
-      float turn = smoothstep(.01, .12, length(fwidth(nonPerturbedNormal)));
       vec3 lean = vec3(grain.b - .5, grain.a - .5, mid.a - .5) + vec3(mid.b - .5, spot.b - .5, spot.a - .5) * .6;
       normal = normalize(normal + mat3(viewMatrix) * lean * wxMore.w * (.45 + 1.4 * turn));
     }
@@ -327,8 +341,8 @@ function patch(material) {
       wxNoise: { value: noiseTexture() }, wxFull: full, wxTime: clock,
       wxRange: { value: v2(-1, -1) },
       wxAmount: { value: v4(1, .7, .7, 1) }, wxMore: { value: v4(0, .35, 0, .3) },
-      wxShape: { value: v4(.75, 1, 1.5, 6) }, wxBase: { value: v4(0, 1e5, 1e5, 1e5) }, wxTint: { value: 1 },
-      wxSplashColor: { value: v3(.022, .017, .012) }, wxStreakColor: { value: v3(.30, .28, .25) },
+      wxShape: { value: v4(.75, 1, 1.5, 6) }, wxBase: { value: v4(0, 1e5, 1e5, 1e5) }, wxTint: { value: .5 }, wxChips: { value: 0 },
+      wxSplashColor: { value: v3(.022, .017, .012) }, wxStreakColor: { value: v3(.40, .41, .43) },
       wxGrimeColor: { value: v3(.010, .008, .006) }, wxSootColor: { value: v3(.012, .011, .010) },
       wxPool: { value: v4(0, 2, 1, .0065) }, wxSheet: { value: v4(.015, .10, .5, .65) },
       wxRim: { value: v4(.55, .32, .6, .5) }, wxSag: { value: 1 }, wxSoaked: { value: .25 },
@@ -366,7 +380,7 @@ const wallPlaces = {
   splash: ['wxAmount', 'x'], streak: ['wxAmount', 'y'], crevice: ['wxAmount', 'z'], patches: ['wxAmount', 'w'],
   wet: ['wxMore', 'x'], rough: ['wxMore', 'y'], soot: ['wxMore', 'z'], broken: ['wxMore', 'w'],
   splashHeight: ['wxShape', 'x'], patchSize: ['wxShape', 'y'], sootFrom: ['wxShape', 'z'], sootTo: ['wxShape', 'w'],
-  tint: ['wxTint'], splashColor: ['wxSplashColor'], streakColor: ['wxStreakColor'],
+  tint: ['wxTint'], chips: ['wxChips'], splashColor: ['wxSplashColor'], streakColor: ['wxStreakColor'],
   creviceColor: ['wxGrimeColor'], sootColor: ['wxSootColor']
 }
 const waterPlaces = {
@@ -384,7 +398,8 @@ function scanned(material, state, options) {
 /**
  * Splash, soot, rain streaks, grime, large patches, uneven shine and a broken surface on a wall or prop.
  * Changes `material` and returns it. Every option is a uniform; a second call changes only what it names.
- * Amounts, 0..1: splash, streak, crevice, patches, tint, wet (rain film), soot.
+ * Amounts, 0..1: splash, streak, crevice, patches, tint (.5), wet (rain film), soot.
+ * chips: paint dulled, grimed and chipped to rust (0; .6 on the painted scans; for any painted surface).
  * rough: how uneven the shine is (.35). broken: how broken the normal is (.3).
  * Metres above the floor: splashHeight (.75), sootFrom and sootTo (1.5, 6). patchSize: scale of the patches (1).
  * base: floor height in world metres, or up to four for a mesh that spans several.
@@ -395,6 +410,8 @@ function scanned(material, state, options) {
 export function weather(material, options = {}) {
   if (!material?.isMeshStandardMaterial) return material
   const state = patch(material), u = state.uniforms
+  // A painted scan (materials.js) chips and dulls unless the caller says otherwise.
+  if (!state.wall && material.userData.painted) u.wxChips.value = .6
   set(u, options, wallPlaces)
   if (options.base !== undefined) {
     const floors = [options.base].flat()

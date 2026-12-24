@@ -2,6 +2,8 @@ import { mkdir, copyFile, readFile, rename, stat, writeFile } from 'node:fs/prom
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { transmissions } from './transmissions.mjs';
+import { LINES } from '../src/night/lines.js';
+import { dialogueId } from '../src/dialogue-id.js';
 
 const project = resolve(import.meta.dirname,'..');
 
@@ -40,7 +42,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const preview = process.argv.includes('--preview');
   const work = resolve(project,'test-results/voice-work');
   const lines = JSON.parse(await readFile(resolve(work,'manifest.json'),'utf8'));
-  const known = {...lines,...transmissions()};
+  const night = Object.fromEntries(Object.values(LINES).map(([speaker,text]) => [dialogueId(speaker,text),{speaker,text}]));
+  const known = {...lines,...transmissions(),...night};
   const target = preview ? resolve(project,'dist') : project;
   // --partial ships whatever takes are finished; captions cover the rest.
   const partial = preview || process.argv.includes('--partial');

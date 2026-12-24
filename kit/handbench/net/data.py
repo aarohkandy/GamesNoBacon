@@ -1,5 +1,6 @@
 """data.py OUT.npz SPEC...: 160x120 grey pictures with where each hand is and whether it is a fist, half or open.
   SPEC = synth:<frames dir>:<truth dir>            renders (kit/handbench/render.py, TRAIN clips)
+         vid:<videos dir>[:every]                  rendered sequences as post.py leaves them (mp4 and truth side by side)
          ipn:<video dir>:<landmarks dir>[:every]   real people (IPN Hand, CC BY 4.0), labelled by MediaPipe where it saw them
 Each hand is (x, y, size) in pixels of the 160x120 picture, unmirrored, and a class 0 fist, 1 half, 2 open."""
 import glob, json, os, sys
@@ -51,6 +52,35 @@ def synth(args):
     return out
 
 
+def vid(args):
+    video, every = args
+    path = video[:-4] + '.json'
+    if not os.path.exists(path):
+        return []
+    data = json.load(open(path))
+    lead = data.get('lead', 0)
+    cap = cv2.VideoCapture(video)
+    out, k = [], -1
+    while True:
+        ok, f = cap.read()
+        k += 1
+        if not ok:
+            break
+        if (k + len(video)) % every or not 0 <= k - lead < len(data['frames']):
+            continue
+        img = cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (W, H), interpolation=cv2.INTER_AREA)
+        hands = []
+        for h in data['frames'][k - lead].values():
+            if h['inside'] < 12:
+                continue
+            xy = np.array(h['lm']) * (W, H)
+            x = hand(xy, h['o'], straightest=max(ratios(xy)) if h['o'] < 1.28 else 0)
+            if 0 <= x[0] < W and 0 <= x[1] < H:
+                hands.append(x)
+        out.append((img, hands, 0))
+    return out
+
+
 def ipn(args):
     video, lm, every = args
     name = os.path.splitext(os.path.basename(video))[0]
@@ -92,6 +122,8 @@ if __name__ == '__main__':
         p = spec.split(':')
         if p[0] == 'synth':
             jobs += [(synth, (d, p[2])) for d in sorted(glob.glob(p[1] + '/*'))]
+        elif p[0] == 'vid':
+            jobs += [(vid, (v, int(p[2]) if len(p) > 2 else 4)) for v in sorted(glob.glob(p[1] + '/*.mp4'))]
         else:
             jobs += [(ipn, (v, p[2], int(p[3]) if len(p) > 3 else 3)) for v in sorted(glob.glob(p[1] + '/*.avi'))]
     cv2.setNumThreads(1)

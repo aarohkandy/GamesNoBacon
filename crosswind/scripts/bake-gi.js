@@ -117,7 +117,7 @@ try {
       return route.fulfill({ status: 200 })
     })
     await page.route('**/light/*.bin', route => route.fulfill({ status: 404 }))
-    await page.addInitScript(() => localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'low' })))
+    await page.addInitScript(() => localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'medium' })))
     await page.goto('http://127.0.0.1:' + host.port + '/?lights&arena=' + map)
     await page.waitForFunction(() => '__lights' in window, null, { timeout: 600000, polling: 500 })
     await page.evaluate(take)

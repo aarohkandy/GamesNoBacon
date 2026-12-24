@@ -1,5 +1,6 @@
 import { nodes, summaries } from './index.js';
 import { dynamic } from '../ui.js';
+import { base } from '../engine.js';
 
 // Edition one moved directly from the wheelhouse to the market and from the
 // telephone to the office. Preserve those outcomes without changing trust or
@@ -25,7 +26,7 @@ export function upgradeProgress(save) {
 function fit(save) {
   if (!Array.isArray(save.path)) return save;
   let node = nodes[0];
-  for (const id of save.path) node = nodes.find(n => n.id === node?.choices.find(c => c.id === id)?.to);
+  for (const id of save.path) node = nodes.find(n => n.id === node?.choices.find(c => c.id === base(id))?.to);
   return node && save.line > node.lines.length ? {...save,line:node.lines.length} : save;
 }
 

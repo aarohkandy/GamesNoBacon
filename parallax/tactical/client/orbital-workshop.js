@@ -68,10 +68,13 @@ function braces(f,u,w,seed,low){
 function louvres(f,u,w,seed,low) {
   const width=w*.76
   f.plate(u,1.77,.133,width,1.48,.035,.11,charcoal)
-  const n=low?7:11
+  // No two vents alike: coarse or fine, a slat gone here, one hanging by an end there.
+  const n=low?5+seed%3:5+seed*7%8, hurt=(seed*13+5)%(n+4)
   for(let k=0;k<n;k++){
     const v=1.155+k*1.22/(n-1)
-    f.box(u,v,.18,width-.179,.057,.089,k%4===0?dark:haze,'trim')
+    if(k===hurt)continue
+    if(k===hurt+1) f.beam([u-(width-.18)/2,v,.19],[u+(width-.18)/2,v-.09,.21],.028,old,'trim',4)
+    else f.box(u,v,.18,width-.179,.62/n,.089,(k+seed)%4===0?dark:seed%3?haze:old,'trim')
   }
   f.box(u+width*.285,1.766,.221,.046,1.33,.046,dark,'trim')
   f.box(u-width*.285,1.766,.221,.046,1.33,.046,dark,'trim')

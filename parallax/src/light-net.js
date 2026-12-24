@@ -6,76 +6,81 @@
 export const NET_W = 160, NET_H = 120
 const STRIDE = 4
 
-/** weights: the ArrayBuffer train.py wrote (header length, JSON header, float32s). */
-export function createLightNet(weights) {
+/** The weights file train.py and crop.py write: header length, JSON header, float32s. */
+function load(weights) {
   const headLength = new DataView(weights).getUint32(0, true)
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(weights, 4, headLength)))
   const floats = new Float32Array(weights.slice(4 + headLength))
   let at = 0
   const take = n => floats.subarray(at, at += n)
-  const layers = head.layers.map(l => {
+  return head.layers.map(l => {
     const size = l.kind === 'conv' ? l.o * l.i * 9 : l.kind === 'dw' ? l.o * 9 : l.o * l.i
     return { ...l, w: take(size), b: take(l.o), out: null }
   })
+}
 
-  /** A tensor is {d, c, w, h}: channels, then rows. */
-  const tensor = (c, w, h) => ({ d: new Float32Array(c * w * h), c, w, h })
-  const output = (layer, c, w, h) => (layer.out ??= tensor(c, w, h))
+/** A tensor is {d, c, w, h}: channels, then rows. */
+const tensor = (c, w, h) => ({ d: new Float32Array(c * w * h), c, w, h })
+const output = (layer, c, w, h) => (layer.out ??= tensor(c, w, h))
 
-  /** 3x3, padding 1. `deep`: one filter per channel instead of one per channel pair. */
-  function conv(layer, x, deep) {
-    const s = layer.s, w = Math.floor((x.w - 1) / s) + 1, h = Math.floor((x.h - 1) / s) + 1
-    const y = output(layer, layer.o, w, h)
-    const out = y.d, inp = x.d, k = layer.w, W = x.w, area = w * h
-    // columns whose three taps are all inside the picture
-    const last = Math.min(w - 1, Math.floor((W - 2) / s))
-    for (let o = 0; o < layer.o; o++) {
-      const to = o * area
-      out.fill(layer.b[o], to, to + area)
-      for (let i = deep ? o : 0; i < (deep ? o + 1 : x.c); i++) {
-        const from = i * W * x.h, f = (deep ? o : o * x.c + i) * 9
-        for (let ky = 0; ky < 3; ky++) {
-          const a = k[f + ky * 3], b = k[f + ky * 3 + 1], c = k[f + ky * 3 + 2]
-          for (let row = 0; row < h; row++) {
-            const iy = row * s + ky - 1
-            if (iy < 0 || iy >= x.h) continue
-            const line = from + iy * W, put = to + row * w
-            out[put] += b * inp[line] + c * inp[line + 1]
-            let p = line + s - 1
-            for (let col = 1; col <= last; col++, p += s) out[put + col] += a * inp[p] + b * inp[p + 1] + c * inp[p + 2]
-            for (let col = last + 1; col < w; col++) {
-              const ix = col * s
-              out[put + col] += a * inp[line + ix - 1] + b * inp[line + ix] + (ix + 1 < W ? c * inp[line + ix + 1] : 0)
-            }
+/** 3x3, padding 1. `deep`: one filter per channel instead of one per channel pair. */
+function conv(layer, x, deep) {
+  const s = layer.s, w = Math.floor((x.w - 1) / s) + 1, h = Math.floor((x.h - 1) / s) + 1
+  const y = output(layer, layer.o, w, h)
+  const out = y.d, inp = x.d, k = layer.w, W = x.w, area = w * h
+  // columns whose three taps are all inside the picture
+  const last = Math.min(w - 1, Math.floor((W - 2) / s))
+  for (let o = 0; o < layer.o; o++) {
+    const to = o * area
+    out.fill(layer.b[o], to, to + area)
+    for (let i = deep ? o : 0; i < (deep ? o + 1 : x.c); i++) {
+      const from = i * W * x.h, f = (deep ? o : o * x.c + i) * 9
+      for (let ky = 0; ky < 3; ky++) {
+        const a = k[f + ky * 3], b = k[f + ky * 3 + 1], c = k[f + ky * 3 + 2]
+        for (let row = 0; row < h; row++) {
+          const iy = row * s + ky - 1
+          if (iy < 0 || iy >= x.h) continue
+          const line = from + iy * W, put = to + row * w
+          out[put] += b * inp[line] + c * inp[line + 1]
+          let p = line + s - 1
+          for (let col = 1; col <= last; col++, p += s) out[put + col] += a * inp[p] + b * inp[p + 1] + c * inp[p + 2]
+          for (let col = last + 1; col < w; col++) {
+            const ix = col * s
+            out[put + col] += a * inp[line + ix - 1] + b * inp[line + ix] + (ix + 1 < W ? c * inp[line + ix + 1] : 0)
           }
         }
       }
     }
-    return y
   }
+  return y
+}
 
-  /** 1x1: four input channels at a time, which is where nearly all the arithmetic is. */
-  function point(layer, x, relu) {
-    const area = x.w * x.h, y = output(layer, layer.o, x.w, x.h), out = y.d, inp = x.d, k = layer.w, n = x.c
-    for (let o = 0; o < layer.o; o++) {
-      const to = o * area, bias = layer.b[o]
-      out.fill(bias, to, to + area)
-      let i = 0
-      for (; i + 3 < n; i += 4) {
-        const a = k[o * n + i], b = k[o * n + i + 1], c = k[o * n + i + 2], d = k[o * n + i + 3]
-        const pa = i * area, pb = pa + area, pc = pb + area, pd = pc + area
-        for (let p = 0; p < area; p++) out[to + p] += a * inp[pa + p] + b * inp[pb + p] + c * inp[pc + p] + d * inp[pd + p]
-      }
-      for (; i < n; i++) {
-        const a = k[o * n + i], pa = i * area
-        for (let p = 0; p < area; p++) out[to + p] += a * inp[pa + p]
-      }
-      if (relu) for (let p = to; p < to + area; p++) if (out[p] < 0) out[p] = 0
+/** 1x1: four input channels at a time, which is where nearly all the arithmetic is. */
+function point(layer, x, relu) {
+  const area = x.w * x.h, y = output(layer, layer.o, x.w, x.h), out = y.d, inp = x.d, k = layer.w, n = x.c
+  for (let o = 0; o < layer.o; o++) {
+    const to = o * area, bias = layer.b[o]
+    out.fill(bias, to, to + area)
+    let i = 0
+    for (; i + 3 < n; i += 4) {
+      const a = k[o * n + i], b = k[o * n + i + 1], c = k[o * n + i + 2], d = k[o * n + i + 3]
+      const pa = i * area, pb = pa + area, pc = pb + area, pd = pc + area
+      for (let p = 0; p < area; p++) out[to + p] += a * inp[pa + p] + b * inp[pb + p] + c * inp[pc + p] + d * inp[pd + p]
     }
-    return y
+    for (; i < n; i++) {
+      const a = k[o * n + i], pa = i * area
+      for (let p = 0; p < area; p++) out[to + p] += a * inp[pa + p]
+    }
+    if (relu) for (let p = to; p < to + area; p++) if (out[p] < 0) out[p] = 0
   }
+  return y
+}
 
-  const relu = x => { const d = x.d; for (let i = 0; i < d.length; i++) if (d[i] < 0) d[i] = 0; return x }
+function relu(x) { const d = x.d; for (let i = 0; i < d.length; i++) if (d[i] < 0) d[i] = 0; return x }
+
+/** weights: the ArrayBuffer train.py wrote. */
+export function createLightNet(weights) {
+  const layers = load(weights)
   const input = tensor(1, NET_W, NET_H)
 
   /** The raw 40x30 map: fist, half, open (logits) and log hand size in pixels of the 160x120 picture. */
@@ -136,4 +141,62 @@ export function createLightNet(weights) {
   }
 
   return { forward, detect }
+}
+
+// The closer look: one hand cut out of the full-size picture, said to be fist, half, open or nothing
+// (kit/handbench/net/crop.py). Its own normalisation makes a dark room look much like a bright one.
+export const CROP = 48
+/** Crop side in hand sizes (wrist to middle knuckle). */
+export const AROUND = 3.2
+
+/** weights: the ArrayBuffer crop.py wrote. */
+export function createCropNet(weights) {
+  const layers = load(weights)
+  const input = tensor(1, CROP, CROP)
+  const dense = (layer, d) => {
+    const y = (layer.out ??= new Float32Array(layer.o)), k = layer.w, n = layer.i
+    for (let o = 0; o < layer.o; o++) {
+      let sum = layer.b[o]
+      for (let i = 0; i < n; i++) sum += k[o * n + i] * d[i]
+      y[o] = sum
+    }
+    return y
+  }
+
+  /** A CROP x CROP grey crop: [fist, half, open, none], adding to one. */
+  function look(grey) {
+    let sum = 0, square = 0
+    const n = CROP * CROP
+    for (let i = 0; i < n; i++) { sum += grey[i]; square += grey[i] * grey[i] }
+    const mean = sum / n, std = Math.max(2.5, Math.sqrt(Math.max(0, square / n - mean * mean)))
+    for (let i = 0; i < n; i++) input.d[i] = (grey[i] - mean) / std
+    let k = 0
+    let x = relu(conv(layers[k++], input, false))
+    while (layers[k].kind === 'dw') {
+      const dw = layers[k++], pw = layers[k++]
+      x = point(pw, conv(dw, x, true), true)
+    }
+    const hidden = dense(layers[k++], x.d)
+    for (let i = 0; i < hidden.length; i++) if (hidden[i] < 0) hidden[i] = 0
+    const out = dense(layers[k], hidden)
+    const top = Math.max(...out), e = Array.from(out, v => Math.exp(v - top)), all = e[0] + e[1] + e[2] + e[3]
+    return e.map(v => v / all)
+  }
+
+  return { look }
+}
+
+/** The crop around (cx, cy), `side` pixels wide, of a w x h grey picture, into CROP x CROP (node's way of what
+ *  the worker does with drawImage). Outside the picture it is mid grey. */
+export function cropGrey(grey, w, h, cx, cy, side, out = new Uint8Array(CROP * CROP)) {
+  const step = side / (2 * CROP), x0 = cx - side / 2, y0 = cy - side / 2
+  for (let row = 0; row < CROP; row++) for (let col = 0; col < CROP; col++) {
+    let sum = 0
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const x = Math.floor(x0 + (2 * col + i + .5) * step), y = Math.floor(y0 + (2 * row + j + .5) * step)
+      sum += x >= 0 && x < w && y >= 0 && y < h ? grey[y * w + x] : 119
+    }
+    out[row * CROP + col] = sum >> 2
+  }
+  return out
 }

@@ -34,3 +34,8 @@ test('every file named in new URL(...) or url(...) exists', () => {
   }
   assert.ok(count > 8, 'the search found the references at all')
 })
+
+test('no two things on the page answer to one name', () => {
+  const ids = [...readFileSync(new URL('../index.html', import.meta.url), 'utf8').matchAll(/\sid="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [])
+})
