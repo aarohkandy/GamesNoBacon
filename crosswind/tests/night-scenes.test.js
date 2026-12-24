@@ -24,13 +24,14 @@ test('the searchlight cone never comes down to head height where a player stands
   const update = buildNights(scene, 'storm')
   setNight('Monday')
   const spot = night.pool.spot1
-  for (let t = 0; t < 14; t += .5) {
+  const head = new THREE.Vector3()
+  // Two full cycles: the avenue sweep and the swing over both sides of town.
+  for (let t = 0; t < 64; t += .5) {
     update(t, null)
     const axis = spot.target.position.clone().sub(spot.position).normalize()
-    // The steepest ray of the cone falls by (slope) metres per metre of street.
-    const slope = Math.tan(Math.asin(-axis.y) + spot.angle)
-    const height = spot.position.y - slope * (34 - spot.position.z) / Math.hypot(axis.x, axis.z) * Math.hypot(axis.x, axis.z)
-    assert.ok(height > 2.3, `cone at ${height.toFixed(2)} m at the south spawn, t=${t}`)
+    for (let x = -36; x <= 36; x += 3) for (let z = -36; z <= 36; z += 3) {
+      assert.ok(head.set(x, 2.1, z).sub(spot.position).angleTo(axis) > spot.angle, `a head at ${x},${z} is inside the cone at t=${t}`)
+    }
   }
   setNight('quick')
 })

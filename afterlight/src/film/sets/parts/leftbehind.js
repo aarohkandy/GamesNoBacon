@@ -7,6 +7,15 @@ import * as L from '../lib.js';
 const { box, cyl } = L;
 const PI = Math.PI;
 export const TABLE = { x: -.55, z: -12.6, top: .66 };
+
+// The pictures of the night in which Low Bell's street goes under: after any of them the lamp is out.
+const LOST = new Set(('pump-winter pump-cellar pump-grove spire-correction spire-homecoming spire-orchard spire-impostor '
+  + 'spire-missing-bell spire-chain spire-carillon ferry-beds ferry-empty ferry-eleven ferry-tea ferry-bell ferry-current ferry-breach').split(' '));
+/** For a story node: [metres the flood stands higher on the table's legs, is the lamp still lit]. */
+export function tableFor(node) {
+  const [h, m] = (node?.time ?? '1:00').split(':').map(Number);
+  return [Math.min(.2, Math.max(0, h + m / 60 - 1.05) * .06), !LOST.has(node?.id)];
+}
 const CHAIRS = [[-1.15, -11.75, PI + .25], [.2, -11.85, PI - .3], [-.45, -13.4, .15]];
 
 // where something breaks the water's surface: the flood shader rings each one
@@ -17,6 +26,7 @@ export const PIERCED = [
 
 /** Returns { lamp: a practical for the set's list, tick(t) }. */
 export function evacuation(kit, parent, models, r) {
+  let flood = { position: {} };
   const whole = new T.Group();
   whole.name = 'left behind';
   parent.add(whole);
@@ -38,7 +48,12 @@ export function evacuation(kit, parent, models, r) {
   still.add('china', cyl(.05, .085, .19, 18), { p: [x - .36, top + .12, z - .2] });
   still.model(models.vintage_oil_lamp, { p: [x, top + .025, z], s: .62 });
   const flame = [x, top + .24, z];
-  still.add('bulb', new T.SphereGeometry(.022, 10, 8), { p: flame, s: [1, 2.1, 1] });
+  // the flame has a material of its own, so that it can go out
+  const fire = new T.Color(0xffb060).multiplyScalar(5);
+  const flameMesh = new T.Mesh(kit.own(new T.SphereGeometry(.022, 10, 8)), kit.own(new T.MeshBasicMaterial({ color: fire.clone() })));
+  flameMesh.position.set(...flame);
+  flameMesh.scale.y = 2.1;
+  parent.add(flameMesh);
   for (const [cx, cz, turn] of CHAIRS) still.model(models.painted_wooden_chair_01, { p: [cx, -.3, cz], r: [0, turn, 0] });
 
   // the handcart, down to its axle
@@ -77,15 +92,42 @@ export function evacuation(kit, parent, models, r) {
   float(.5, -21.2, -.18, 1.9, b => b.model(models.wooden_crate_02, { p: [0, 0, 0], r: [-.1, 0, .2] }));
   float(1.9, -14.4, -.2, -.6, b => b.model(models.wooden_crate_02, { p: [0, 0, 0], r: [.08, 0, -.16], s: .9 }));
 
+  // live, never baked: it has to be able to go out
   const light = new T.PointLight(0xffb060, 26, 16, 2);
+  light.userData.live = true;
   light.position.set(x, .95, z);
   parent.add(light);
+
+  let rise = 0, lit = true, dying = null, now = 0;
+  const practical = { p: light.position.toArray(), color: 0xffb060, power: 26 / 14 };
   return {
-    lamp: { p: light.position.toArray(), light, color: 0xffb060, power: 26 / 14, glow: { material: {}, scale: new T.Vector3(), visible: false } },
-    tick: t => things.forEach(({ g, x: x0, z: z0, y, turn, phase, drift, spin }) => {
-      const gone = drift * (t % 90);
-      g.position.set(x0 - gone * .35, y + .025 * Math.sin(t * 1.1 + phase), z0 - gone);
-      g.rotation.set(.03 * Math.sin(t * .8 + phase), turn + spin * t + .06 * Math.sin(t * .13 + phase), .025 * Math.cos(t * .9 + phase));
-    }),
+    lamp: practical,
+    set flood(mesh) { flood = mesh; },
+    /** The one call: how much higher the water stands on the legs, and whether the lamp still burns.
+     *  Going from lit to out takes a second of flame, then there is only the water. */
+    table(level, burns, onColor) {
+      rise = level;
+      if (burns) { dying = null; lit = true; }
+      else if (lit) { lit = false; dying = -1; }
+      flood.position.y = .04 + rise;
+      this.shine = onColor ?? this.shine;
+    },
+    tick(t) {
+      now = t;
+      if (dying === -1) dying = now;
+      // full, a gutter, a last flare, gone
+      const age = dying === null ? 9 : now - dying;
+      const k = lit ? 1 + .05 * Math.sin(t * 9.7) + .03 * Math.sin(t * 23) : age < 1 ? Math.max(0, (1 - age * .7) * (.55 + .45 * Math.sin(age * 31))) : 0;
+      light.intensity = 26 * k;
+      flameMesh.material.color.copy(fire).multiplyScalar(Math.min(1, k * 1.4));
+      flameMesh.visible = true;
+      this.shine?.(Math.max(0, k));
+      for (const thing of things) {
+        const { g, x: x0, z: z0, y, turn, phase, drift, spin } = thing;
+        const gone = drift * (t % 90);
+        g.position.set(x0 - gone * .35, y + rise + .025 * Math.sin(t * 1.1 + phase), z0 - gone);
+        g.rotation.set(.03 * Math.sin(t * .8 + phase), turn + spin * t + .06 * Math.sin(t * .13 + phase), .025 * Math.cos(t * .9 + phase));
+      }
+    },
   };
 }

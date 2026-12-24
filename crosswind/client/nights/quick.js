@@ -2,6 +2,9 @@
 // hand and soaked, let fall as the round starts. The lamps already there light it, from behind too.
 // Owner: surfaces. PLACES.md has the plan.
 import * as THREE from 'three'
+import { boxes } from '../../shared/storm.js'
+import { yardStyle } from '../city-courtyards.js'
+import { makeDressAtlas } from '../dress-posters.js'
 import { scanMaps } from '../materials.js'
 import { weather } from '../weathering.js'
 
@@ -43,7 +46,7 @@ function rest(u, d, out) {
 }
 
 // The banner. Attribute cloth: u from the middle, depth down, kind (0 cloth, 1 pole), unused.
-function banner() {
+function banner(strips) {
   const columns = 60, rows = 128, point = new THREE.Vector3(), rng = random(400)
   const wobble = Array.from({ length: rows + columns + 2 }, () => rng() - .5)
   const position = [], uv = [], cloth = [], order = []
@@ -72,7 +75,7 @@ function banner() {
   const at = pole.attributes.position, tag = []
   for (let i = 0; i < at.count; i++) tag.push(at.getX(i) - MIDDLE, DROP, 1, 0)
   pole.setAttribute('cloth', new THREE.Float32BufferAttribute(tag, 4))
-  return join([sheet, pole])
+  return join([sheet, pole, ...strips])
 }
 
 // Geometries with the same attributes, joined into one draw.
@@ -92,6 +95,126 @@ function join(list) {
   out.setIndex(order)
   for (const g of list) g.dispose()
   return out
+}
+
+// Every lane has the strike in it: bills on the shop piers and windows, torn red cloth hanging from
+// short rods. All of it is flat on a wall or above head height, so none of it reads as cover.
+// Faces are framed as city-mesh.js frames them, and the depths are the ones city-facades.js builds
+// its shop fronts to: piers stand at .06, window glass at -.159.
+function faces() {
+  const solid = (x, y, z) => boxes.some(b => b.kind !== 'lamp' && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2 && y > (b.y || 0) && y < (b.y || 0) + b.h)
+  const list = []
+  for (const b of boxes) {
+    if (!['building', 'upper', 'wall'].includes(b.kind) || (b.y || 0) > 2) continue
+    for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const width = nx ? b.d : b.w, x = b.x + nx * b.w / 2, z = b.z + nz * b.d / 2
+      if (width < 1) continue
+      const at = (u, y, v) => [x + u * nz + v * nx, y, z - u * nx + v * nz]
+      // Open street in front, inside the map.
+      const open = u => {
+        const [px, , pz] = at(u, 0, .7)
+        return Math.abs(px) < 35.5 && Math.abs(pz) < 35.5 && !solid(px, 1.7, pz)
+      }
+      const shop = b.kind === 'building' && !yardStyle({ nx, nz, x, z }, width, b)
+      list.push({ width, nx, nz, at, open, shop, wall: b.kind === 'wall' })
+    }
+  }
+  return list
+}
+
+function streets() {
+  const rng = random(1711), atlas = makeDressAtlas()
+  const bill = { position: [], uv: [], order: [] }, strips = [], rods = []
+  // A pasted bill, its foot torn away by different amounts.
+  const paste = (face, u, y, v, w, h) => {
+    const tile = atlas.tiles[Math.floor(rng() * 6)], lean = (rng() - .5) * .09, torn = rng() < .45 ? .2 + rng() * .35 : .02
+    const base = bill.position.length / 3, parts = 4
+    for (let i = 0; i <= parts; i++) {
+      const a = i / parts, cut = torn * (.4 + rng() * .6)
+      for (const b of [cut, 1]) {
+        bill.position.push(...face.at(u + (a - .5) * w + (b - .5) * h * lean, y + (b - .5) * h, v + rng() * .002))
+        // The atlas tile's corners: bottom left, bottom right, top right, top left.
+        const s0 = tile[0] + (tile[2] - tile[0]) * a, s1 = tile[6] + (tile[4] - tile[6]) * a
+        const t0 = tile[1] + (tile[3] - tile[1]) * a, t1 = tile[7] + (tile[5] - tile[7]) * a
+        bill.uv.push(s0 + (s1 - s0) * b, t0 + (t1 - t0) * b)
+      }
+    }
+    for (let i = 0; i < parts; i++) {
+      const a = base + i * 2
+      bill.order.push(a, a + 2, a + 1, a + 2, a + 3, a + 1)
+    }
+  }
+  // Red cloth over a rod, torn into wet tails.
+  const hang = (face, u, top, v, w, long) => {
+    const tails = 1 + Math.floor(rng() * 3), out = Math.atan2(face.nz, face.nx), phase = rng() * 6.28
+    const from = rng() * (WIDE - long - .4) + .2
+    for (let k = 0; k < tails; k++) {
+      const left = u - w / 2 + k * w / tails, wide = w / tails - (k + 1 < tails ? .02 : 0)
+      const length = long * (tails === 1 ? 1 : .6 + rng() * .4), columns = 3, rows = 8
+      const position = [], uv = [], cloth = [], order = []
+      const ends = Array.from({ length: columns + 1 }, () => rng() * .22)
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
+        const a = i / columns, down = 1 - j / rows
+        const length_ = length - ends[i]
+        const across = left + wide * (.5 + (a - .5) * (1 - .25 * down * down))
+        position.push(...face.at(across + (rng() - .5) * .012, top - down * length_, v + .035 * Math.sin(a * 9 + phase) * down))
+        // Plain red from between two lines of the big banner's lettering, laid on its side.
+        uv.push((from + down * length_) / WEAVE, (DROP - 8.15 - (k + a) / tails * .8) / WEAVE)
+        cloth.push(phase + k, down, 3, out)
+      }
+      for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+        const a = j * (columns + 1) + i, b = a + columns + 1
+        order.push(a, a + 1, b, a + 1, b + 1, b)
+      }
+      const piece = new THREE.BufferGeometry()
+      piece.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+      piece.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+      piece.setAttribute('cloth', new THREE.Float32BufferAttribute(cloth, 4))
+      piece.setIndex(order)
+      piece.computeVertexNormals()
+      strips.push(piece)
+    }
+    const point = (x, y, z) => new THREE.Vector3(...face.at(x, y, z))
+    rods.push(tube([point(u - w / 2 - .06, top + .02, v), point(u + w / 2 + .06, top + .02, v)], .018))
+    for (const side of [-1, 1]) rods.push(tube([point(u + side * w * .5, top + .02, v), point(u + side * w * .5, top + .16, .01)], .012))
+  }
+  for (const face of faces()) {
+    const { width, open } = face
+    if (face.shop) {
+      for (const side of [-1, 1]) {
+        const u = side * (width / 2 - .19)
+        if (!open(u)) continue
+        if (rng() < .72) {
+          const y = 1.45 + rng() * .35
+          paste(face, u, y, .068, .34, .48)
+          if (rng() < .3) paste(face, u + (rng() - .5) * .05, y - .52, .071, .3, .42)
+        }
+        if (rng() < .42) hang(face, u, 3.52, .3, .4, 1.1 + rng() * .4)
+      }
+      const inner = Math.max(1.2, width - .8), count = Math.max(1, Math.round(inner / 1.5)), span = inner / count
+      for (let k = 0; k < count; k++) {
+        const u = (k + .5 - count / 2) * span + (rng() < .5 ? -1 : 1) * span * .25
+        if (open(u) && rng() < .3) paste(face, u, 1.45 + rng() * .25, -.154, Math.min(.52, span * .4), .72)
+      }
+      continue
+    }
+    // Room walls and the yards: cloth from a rod that stands clear of whatever the front carries.
+    for (let u = -width / 2 + 1.1 + rng(); u < width / 2 - .6; u += 3.4 + rng() * 2.4) {
+      if (!open(u)) continue
+      if (rng() < .7) hang(face, u, face.wall ? 3.35 : 3.5, .45, .45 + rng() * .3, 1 + rng() * .35)
+      if (face.wall && rng() < .5) paste(face, u + .7, 1.4 + rng() * .3, .03, .5, .7)
+    }
+  }
+  const posters = new THREE.BufferGeometry()
+  posters.setAttribute('position', new THREE.Float32BufferAttribute(bill.position, 3))
+  posters.setAttribute('uv', new THREE.Float32BufferAttribute(bill.uv, 2))
+  posters.setIndex(bill.order)
+  posters.computeVertexNormals()
+  const paper = new THREE.MeshStandardMaterial({ name: 'Strike bills', map: atlas.texture, color: 0xcfc6b4, roughness: .8, side: THREE.DoubleSide })
+  weather(paper, { splash: .5, streak: .8, crevice: 0, patches: .9, wet: .8, broken: .25, base: 0 })
+  const sheets = new THREE.Mesh(posters, paper)
+  sheets.name = 'Strike bills'
+  return { sheets, strips, rods }
 }
 
 // Letters as brush strokes on a 4 x 6 grid.
@@ -310,6 +433,12 @@ const wind = /* glsl */ `
   // Moves p, the cloth at rest, and gives the slope of the wave (across, up) for the normal.
   vec3 clothMove(vec3 p, vec4 c, out vec2 slope) {
     float t = clothTime, d = c.y, low = d / ${DROP.toFixed(2)};
+    // The torn strips on the walls stir out from their own wall. c: phase, how far down, 3, which way out.
+    if (c.z > 2.5) {
+      slope = vec2(0.);
+      float stir = .07 * d * sqrt(d) * (.6 + .4 * sin(t * .53 + c.x)) * (1.3 + sin(t * 2.3 - d * 3. + c.x));
+      return p + stir * vec3(cos(c.w), 0., sin(c.w));
+    }
     float gust = .72 + .28 * sin(t * .37) * sin(t * .53 + 1.7);
     float kick = max(0., unroll - 1.);
     // Waves travel down it, deeper the lower; the flutter across it dies out above the pole.
@@ -357,7 +486,7 @@ function clothMaterial(uniforms) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         // From behind, the words only ghost through.
         if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .012, .006), .7);
-        if (vCloth.z > .5) diffuseColor.rgb = vec3(.045, .028, .016);`)
+        if (abs(vCloth.z - 1.) < .5) diffuseColor.rgb = vec3(.045, .028, .016);`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         vec3 clothThrough(vec3 colour) {
           return colour * (1. - smoothstep(.06, .3, colour.g)) * 1.25;
@@ -386,7 +515,7 @@ function tube(points, radius) {
 }
 
 // The wire between the two house fronts, the ties down to the banner, the iron it is made fast to.
-function ropes() {
+function ropes(rods) {
   const list = [], v = (x, y) => new THREE.Vector3(x, y, BANNER.z), high = BANNER.top + .6
   const sag = x => high - .3 * (x < MIDDLE ? 1 - (MIDDLE - x) / (MIDDLE + 8.5) : 1 - (x - MIDDLE) / (8.5 - MIDDLE))
   list.push(tube([v(-8.5, high), v(BANNER.left + .05, sag(BANNER.left + .05)), v(MIDDLE, sag(MIDDLE)), v(BANNER.right, sag(BANNER.right)), v(8.5, high)], .035))
@@ -396,7 +525,7 @@ function ropes() {
   }
   list.push(tube([v(BANNER.left, BANNER.top + .03), v(MIDDLE, BANNER.top), v(BANNER.right, BANNER.top + .03)], .06))
   for (const x of [-8.46, 8.46]) list.push(new THREE.BoxGeometry(.08, .3, .3).translate(x, high, BANNER.z))
-  return join(list)
+  return join([...list, ...rods])
 }
 
 // Water running off the hem and the lower sides: short threads, thickest where the folds gather it.
@@ -445,12 +574,13 @@ const unrolled = t => t <= 0 ? .01 : t < .55 ? .01 + .99 * (t / .55) ** 2
 export function build(_ctx) {
   const group = new THREE.Group()
   const uniforms = { clothTime: { value: 0 }, unroll: { value: 1 } }
-  const cloth = new THREE.Mesh(banner(), clothMaterial(uniforms))
+  const { sheets, strips, rods } = streets()
+  const cloth = new THREE.Mesh(banner(strips), clothMaterial(uniforms))
   cloth.name = 'Red cloth'
   cloth.frustumCulled = false
-  const hemp = new THREE.Mesh(ropes(), new THREE.MeshStandardMaterial({ name: 'Banner rope', color: 0x2b2117, roughness: .95 }))
+  const hemp = new THREE.Mesh(ropes(rods), new THREE.MeshStandardMaterial({ name: 'Banner rope', color: 0x2b2117, roughness: .95 }))
   hemp.name = 'Banner ropes'
-  group.add(cloth, hemp, water(uniforms))
+  group.add(cloth, hemp, water(uniforms), sheets)
   // The strikers let it go as a round begins. Between matches it hangs.
   let round = null, since = 0
   return {

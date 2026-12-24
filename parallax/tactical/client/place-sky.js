@@ -343,7 +343,8 @@ export function createPlaceSky(scene) {
     if (hoop) {
       away.fromArray(hoop.at)
       ring.scale.setScalar(hoop.radius / 260)
-      ring.rotation.set(...(hoop.tilt || [0, 0, 0]))
+      const [rx = 0, ry = 0, rz = 0] = hoop.tilt || []
+      ring.rotation.set(rx, ry, rz)
       GAIN(uniforms.edge.value, hoop.edge)
       uniforms.gap.value = hoop.gap ?? 0
       uniforms.haze.value = hoop.haze ?? .3

@@ -7,10 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
 import { dressMaterial } from '../dress-kit.js'
 import { standing } from '../avatars.js'
+import { perches, strew } from '../nights.js'
 
 // The beam never blinds: its whole cone stays above head height everywhere a player can stand
-// (tests/night-scenes.test.js), and the fog shows it. It sweeps over the avenue, not into it.
-export const BEAM = { angle: .095, height: 10.8, swing: 9, reach: 6 }
+// (tests/night-scenes.test.js), and the fog shows it. It sweeps over the avenue, not into it, and
+// twice a minute it swings out over one side of town and the other, lifted a little over the roofs.
+export const BEAM = { angle: .095, height: 10.8, swing: 9, reach: 6, wide: 1.25, lift: .07 }
 
 // A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
 export const row = { fog: [0x1a2434, 20, 120], sky: [0x080d18, 0x1a2434], key: [0x6a80a8, .25], lampLevel: .8, rain: 0, fires: [true, false, false] }
@@ -72,6 +74,65 @@ function glareMap() {
   const map = new THREE.DataTexture(data, size, size)
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
+  return map
+}
+
+// Where the beam points t seconds in: a yaw from due south and a climb, both in radians.
+export function sweep(t) {
+  const u = Math.max(0, t % 32 - 16) / 16, out = Math.sin(Math.PI * u) ** 2
+  const avenue = Math.atan2(BEAM.swing * Math.sin(t * .45), BEAM.reach - LAMP.z)
+  const level = Math.atan2(BEAM.height - LAMP.y, BEAM.reach - LAMP.z)
+  return { yaw: avenue * (1 - out) + (Math.floor(t / 32) % 2 ? -1 : 1) * BEAM.wide * out, climb: level + (BEAM.lift - level) * out }
+}
+
+// The strikers' red poster, torn, with the Company's white notice pasted crooked over it.
+function poster() {
+  if (typeof document === 'undefined') return null
+  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 384 })
+  const g = canvas.getContext('2d')
+  let seed = 7
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const sheet = (x, y, w, h, colour, rag) => {
+    g.beginPath()
+    for (const [ax, ay, bx, by] of [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]]) {
+      for (let i = 0; i < 12; i++) g.lineTo(ax + (bx - ax) * i / 12 + (rand() - .5) * rag, ay + (by - ay) * i / 12 + (rand() - .5) * rag)
+    }
+    g.fillStyle = colour
+    g.fill()
+  }
+  const say = (text, x, y, size, colour, width) => {
+    g.font = '900 ' + size + 'px "Arial Narrow", Arial, sans-serif'
+    g.fillStyle = colour
+    g.textAlign = 'center'
+    g.fillText(text, x, y, width)
+  }
+  sheet(10, 8, 236, 366, '#7a241c', 16)
+  say('STRIKE', 128, 82, 76, '#e6d9bb', 214)
+  say('ALL OUT MONDAY', 128, 118, 28, '#e6d9bb', 200)
+  say('BLACKWATER CARMEN', 128, 356, 24, '#e6d9bb', 200)
+  g.save()
+  g.translate(132, 232)
+  g.rotate(-.09)
+  sheet(-104, -92, 208, 188, '#cfc8b4', 9)
+  say('NOTICE', 0, -46, 48, '#171512', 180)
+  g.fillRect(-84, -36, 168, 4)
+  say('BY ORDER OF THE COMPANY', 0, -10, 19, '#171512', 186)
+  say('MEN NOT AT WORK', 0, 24, 27, '#171512', 186)
+  say('BY NINE ARE', 0, 52, 27, '#171512', 186)
+  say('DISMISSED', 0, 86, 34, '#7a140e', 186)
+  g.restore()
+  // Rain streaks and grime, only where there is paper.
+  g.globalCompositeOperation = 'source-atop'
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = 'rgba(20,16,10,' + (.03 + rand() * .09) + ')'
+    g.fillRect(rand() * 256, rand() * 384, 1 + rand() * 5, 8 + rand() * 60)
+  }
+  // Two corners torn away.
+  g.globalCompositeOperation = 'destination-out'
+  for (const [x, y] of [[256, 0], [0, 384]]) sheet(x - 44 - rand() * 20, y - 40, 96, 80, '#000', 30)
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 4
   return map
 }
 
@@ -178,6 +239,11 @@ export function build(ctx) {
   // above the street: nobody at head height is hidden by it.
   const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareMap(), color: 0xcfe4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   glare.renderOrder = 4
+  // The same sheet on walls all over town, so every street says whose night it is.
+  const map = poster()
+  const paper = new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8a8478, alphaTest: .5, roughness: .85 })
+  strew(group, perches(ctx.boxes, { height: [1.45, 1.85], every: 6, chance: .6, seed: 11 }), new THREE.PlaneGeometry(.64, .96), paper, { tilt: .06, size: [.9, 1.15] })
+
   const aim = v(0, BEAM.height, BEAM.reach), dir = v(0, 0, 1), to = v(0, 0, 0)
   glare.onBeforeRender = (_, __, camera) => {
     to.setFromMatrixPosition(camera.matrixWorld).sub(glare.position)
@@ -200,7 +266,8 @@ export function build(ctx) {
   function update(time, game) {
     const step = last === null ? 0 : Math.min(.05, Math.max(0, time - last))
     last = time
-    aim.set(BEAM.swing * Math.sin(time * .45), BEAM.height, BEAM.reach)
+    const { yaw, climb } = sweep(time)
+    aim.set(Math.sin(yaw) * Math.cos(climb), Math.sin(climb), Math.cos(yaw) * Math.cos(climb)).multiplyScalar(42).add(LAMP)
     head.lookAt(aim)
     fork.rotation.y = Math.atan2(aim.x - LAMP.x, aim.z - LAMP.z)
     dir.copy(aim).sub(LAMP).normalize()

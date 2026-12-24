@@ -821,6 +821,7 @@ let lapAt = 0
 function lap(part) {
   const now = performance.now()
   loadTimes[part] = Number(((now - lapAt) / 1000).toFixed(2))
+  /** @type {any} */ (window).__lap?.(part) // the loading trace (round2/leads/parallax/sweep/load.mjs)
   lapAt = now
 }
 async function boot() {

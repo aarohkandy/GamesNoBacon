@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SCAN_METRES, scannedMaterial } from '../materials.js'
+import { perches, strew } from '../nights.js'
 
 // Cobalt snow night. `probe` scales the baked sky light, `land` the scenery that paints
 // its own. The moon stands behind the defenders, so the arches catch it.
@@ -353,21 +354,123 @@ export function build(ctx) {
       prints.push([spot.x + dx * at - dz * side, spot.z + dz * at + dx * side, dx, dz])
     }
   })
+
+  // One sheet of cards: boot prints on the ground, steam drifting over the streets, and
+  // the engine's own sixteen puffs, which leave the funnel, swell from 1.5 to 6 m and lie
+  // over westwards. Drawn in that order.
+  const puffs = 16, drifts = 28
+  const quads = prints.length + drifts * 2 + puffs
+  const cloud = new THREE.BufferGeometry()
+  const at = new Float32Array(quads * 12), tint = new Float32Array(quads * 16), uv = new Float32Array(quads * 8), index = []
+  for (let i = 0; i < quads; i++) {
+    const left = i < prints.length ? .5 : 0
+    uv.set([left, 0, left + .5, 0, left + .5, 1, left, 1], i * 8)
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
+  }
+  const paint = (i, r, g, b, a) => {
+    for (let k = 0; k < 4; k++) tint.set([r, g, b, a], i * 16 + k * 4)
+  }
+  prints.forEach(([x, z, dx, dz], i) => {
+    // The sole on the sheet runs heel to toe along the way walked.
+    const ax = dx * .17, az = dz * .17, bx = -dz * .085, bz = dx * .085
+    at.set([x - ax - bx, .013, z - az - bz, x + ax - bx, .013, z + az - bz, x + ax + bx, .013, z + az + bz, x - ax + bx, .013, z - az + bz], i * 12)
+    paint(i, .006, .009, .02, .5)
+  })
+  const roll = Array.from({ length: drifts }, (_, i) => ({ x: (i * 37 % drifts + rand()) / drifts * 66 - 33,
+    y: 3.5 + rand() * 2.6, start: (i + rand() * .6) / drifts, speed: .6 + rand() * .5, size: 3.6 + rand() * 3 }))
+  cloud.setAttribute('position', new THREE.BufferAttribute(at, 3))
+  cloud.setAttribute('color', new THREE.BufferAttribute(tint, 4))
+  cloud.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  cloud.setIndex(index)
+  const steam = new THREE.Mesh(cloud, new THREE.MeshBasicMaterial({ map: steamAndPrints(), vertexColors: true, transparent: true,
+    depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }))
+  steam.name = 'Saturday / steam and tracks'
+  steam.frustumCulled = false
+  steam.renderOrder = 4
+  group.add(steam)
+
+  // Snow turning slowly down through every pool of light in the streets.
+  const under = { frostFall: { value: 0 } }
+  const lights = station?.streetLamps ?? []
+  const each = ctx.quality === 'low' ? 24 : 44
+  const flakeAt = [], flakeHue = [], tops = []
+  for (const source of lights) {
+    const [r, g, b] = source.color ?? [1, .63, .33]
+    const x = source.x + (source.nx ?? 0) * .9, z = source.z + (source.nz ?? 0) * .9, top = Math.max(1.6, source.y - .05)
+    for (let k = 0; k < each; k++) {
+      const a = rand() * 6.283, d = Math.sqrt(rand()) * 1.5, near = 1 - d / 1.9
+      flakeAt.push(x + Math.cos(a) * d, rand() * top, z + Math.sin(a) * d)
+      flakeHue.push(.25 + r * near, .28 + g * near, .36 + b * near)
+      tops.push(top)
+    }
+  }
+  if (tops.length) {
+    const fine = new THREE.BufferGeometry()
+    fine.setAttribute('position', new THREE.Float32BufferAttribute(flakeAt, 3))
+    fine.setAttribute('color', new THREE.Float32BufferAttribute(flakeHue, 3))
+    fine.setAttribute('top', new THREE.Float32BufferAttribute(tops, 1))
+    const material = new THREE.PointsMaterial({ map: dot, size: .06, vertexColors: true, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: false })
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, under)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float top;\nuniform float frostFall;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.y = mod(position.y - frostFall * .34, top);
+          transformed.x += sin(frostFall * .7 + position.z * 5.) * .14;
+          transformed.z += cos(frostFall * .5 + position.x * 5.) * .14;
+          vColor.rgb *= .25 + .75 * smoothstep(0., .8, transformed.y / top);`)
+    }
+    material.customProgramCacheKey = () => 'frostline-lamp-snow'
+    const flakes = new THREE.Points(fine, material)
+    flakes.name = 'Saturday / snow under the lamps'
+    flakes.frustumCulled = false
+    flakes.renderOrder = 4
+    group.add(flakes)
+  }
+
+  // Icicles under the eaves of every street, far above any head.
+  const eaves = ctx.boxes ? perches(ctx.boxes, { gutters: true, every: 2.4, chance: .7 }) : []
+  if (eaves.length) {
+    const spikes = []
+    for (let i = 0; i < 7; i++) {
+      const length = .14 + rand() * .42
+      spikes.push(new THREE.ConeGeometry(.018 + length * .045, length, 5, 1, true).rotateX(Math.PI)
+        .translate((i - 3) * .13 + rand() * .06, -.06 - length / 2, .05 + rand() * .05))
+    }
+    const ice = new THREE.MeshStandardMaterial({ color: 0xbfd4f2, emissive: 0x16233c, roughness: .16, metalness: .1 })
+    strew(group, eaves, mergeGeometries(spikes), ice, { lift: .02, size: [.7, 1.25] }).name = 'Saturday / icicles'
+  }
+
   const panes = windows.geometry.attributes.color, lit = Float32Array.from(panes.array)
   const perPane = 6 * 2 * 3   // two quads of six corners, three channels
   let dark = -1, until = 0
 
   const update = time => {
+    under.frostFall.value = time % 3600
+    // The street steam rolls north off the viaduct, over head height, and fades at both ends.
+    roll.forEach((puff, i) => {
+      const gone = (time * puff.speed / 76 + puff.start) % 1
+      const z = 38 - gone * 76, x = puff.x + Math.sin(time * .21 + i) * 1.2
+      const y = puff.y + Math.sin(time * .33 + i * 2) * .35, half = puff.size * (.4 + .2 * gone)
+      const first = prints.length + i * 2
+      at.set([x - half, y - half * .7, z, x + half, y - half * .7, z, x + half, y + half * .7, z, x - half, y + half * .7, z], first * 12)
+      at.set([x, y - half * .7, z - half, x, y - half * .7, z + half, x, y + half * .7, z + half, x, y + half * .7, z - half], first * 12 + 12)
+      const alpha = .15 * Math.sin(Math.PI * gone)
+      paint(first, .2, .25, .37, alpha)
+      paint(first + 1, .2, .25, .37, alpha)
+    })
     for (let i = 0; i < puffs; i++) {
       const age = (time * .085 + i / puffs) % 1, size = 1.5 + 4.5 * age
       const x = FUNNEL[0] - age ** 1.25 * 24 + Math.sin(i * 7) * age
       const y = FUNNEL[1] + .4 + Math.sqrt(age) * 5.4 + Math.sin(i * 3 + age * 5) * .5 * age
       const z = Z - .3 + Math.sin(i * 5) * 1.6 * age
-      const roll = i * 2.4 + age * 1.3, c = Math.cos(roll) * size / 2, s = Math.sin(roll) * size / 2
-      at.set([x - c + s, y - s - c, z, x + c + s, y + s - c, z, x + c - s, y + s + c, z, x - c - s, y - s + c, z], i * 12)
+      const turn = i * 2.4 + age * 1.3, c = Math.cos(turn) * size / 2, s = Math.sin(turn) * size / 2
+      const n = prints.length + drifts * 2 + i
+      at.set([x - c + s, y - s - c, z, x + c + s, y + s - c, z, x + c - s, y + s + c, z, x - c - s, y - s + c, z], n * 12)
       // Warm from the firebox and lamps where it leaves the funnel, moonlit blue above.
       const warm = Math.max(0, 1 - age * 5), alpha = .7 * (1 - age) ** 1.3 * Math.min(1, age * 14)
-      for (let k = 0; k < 4; k++) tint.set([.17 + .4 * warm, .21 + .2 * warm, .31 + .06 * warm, alpha], i * 16 + k * 4)
+      paint(n, .17 + .4 * warm, .21 + .2 * warm, .31 + .06 * warm, alpha)
     }
     cloud.attributes.position.needsUpdate = true
     cloud.attributes.color.needsUpdate = true
@@ -379,7 +482,12 @@ export function build(ctx) {
       panes.needsUpdate = true
       until = time + 2.5 + Math.random() * 4
     }
-    signal.position.set(37.3 + Math.sin(time * 1.6) * .22, DECK + 3.95 - Math.abs(Math.cos(time * 1.6)) * .06, Z - 1.75)
+    const swing = Math.sin(time * 1.6) * .22, dip = -Math.abs(Math.cos(time * 1.6)) * .06, off = lamp.array.length - 18
+    for (let i = 0; i < 18; i += 3) {
+      lamp.array[off + i] = hung[i] + swing
+      lamp.array[off + i + 1] = hung[i + 1] + dip
+    }
+    lamp.needsUpdate = true
     const fire = ctx.lights.point
     fire.position.set(23.8, DECK + 2.4, Z - 2.3)
     fire.color.setHex(0xff5a1a)

@@ -129,7 +129,7 @@ const dump = await page.evaluate(async name => {
   const skipped = o => { for (; o && skip; o = o.parent) if (skip.test(o.name)) return true; return false; };
   set.group.traverse(o => {
     if (o.isLight) {
-      if (set.lights) return;
+      if (set.lights || o.userData.live) return; // a lamp the game switches stays out of the bake
       const e = o.matrixWorld.elements;
       const to = o.target ? [o.target.matrixWorld.elements[12], o.target.matrixWorld.elements[13], o.target.matrixWorld.elements[14]] : null;
       lights.push({

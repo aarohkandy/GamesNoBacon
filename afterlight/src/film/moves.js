@@ -24,7 +24,8 @@ const WARD_PAIR = () => ward(still([.75, 1.42, 2.55], [.8, 1.3, .2]), still([.78
 // South Quay: the boat across the water; Sil by her lantern; back up the empty street from the flood.
 // passing the laid table, low over the water
 const QUAY_TABLE = () => move(still([-2.7, 1.02, -9.9], [-.5, .8, -12.7]), still([-2.5, .98, -9.7], [-.45, .8, -12.7]), 17, 9, {through:true});
-const QUAY_SIL = () => move(still([.6, 1.5, -22], [-.6, 2.3, -27.7]), still([.5, 1.55, -22.3], [-.62, 2.33, -27.7]), 10, 9);
+// Sil far off at the rail, the table's lamp large in the near left
+const QUAY_SIL = () => move(still([.5, 1.2, -8.5], [-.5, 1.4, -27.7]), still([.4, 1.2, -9.2], [-.55, 1.42, -27.7]), 17, 9, {through:true});
 const QUAY_BACK = () => move(still([.3, .36, -17.4], [-.5, .85, -8]), still([.2, .42, -16.6], [-.5, .9, -8]), 30, 10, {through:true});
 // The Quince foredeck: the orchard from the bow.  The wheelhouse: through the rain on her glass.
 const DECK_ORCHARD = () => move(still([0, .8, -3.3], [0, 1.2, 1]), still([.15, .85, -3.1], [0, 1.2, 1]), 26, 10);

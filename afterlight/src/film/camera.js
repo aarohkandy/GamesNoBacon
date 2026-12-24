@@ -50,11 +50,13 @@ export function createCamera({camera, lens, canvas, fit}) {
     const big = prop.userData.radius > .4;
     const {anchors} = set.data;
     const person = set.actors[cast[0]]?.root;
+    // on the quay the last object stands on the laid table (or beside it), so the lamp is in the picture
     const P = !big && (anchors.table || anchors.bench) ? set.anchor(anchors.table ? 'table' : 'bench').p
-      : set.name === 'quay' ? set.anchor('gangway').p.clone().add(tmp.set(-.9, 0, 1.4))
+      : set.name === 'quay' ? (big ? vec([1.1, 0, -11.3]) : vec([.05, .685, -12.3]))
         : person.position.clone().add(tmp.set(Math.sin(person.rotation.y) * .9, 0, Math.cos(person.rotation.y) * .9));
     prop.position.copy(P);
     set.scene.add(prop);
+    if (set.name === 'quay' && person) { person.position.set(1.15, 0, -13.5); person.rotation.y = -1.1; }
     ending = [prop];
     const f = framing(row.framing, P, prop.userData.radius);
     if (f.door) {
@@ -176,10 +178,11 @@ export function createCamera({camera, lens, canvas, fit}) {
   // From the quay, the Quince and her skipper to the right of the title.
   function titleShot(set) {
     const sil = set.actors.sil.head(new T.Vector3());
-    // her back at the right third, the laid table and its lamp in the water, the Quince behind
+    // the laid table right of the words, its lamp lit, nothing in front of it; the Quince behind
+    set.data.table?.(0, true);
     const mara = set.actors.mara?.root;
-    if (mara) { mara.position.set(1.0, 0, -9.6); mara.rotation.y = Math.PI; }
-    const pos = vec([.5, 1.55, -6.2]), target = vec([-.5, 1.1, -18]);
+    if (mara) { mara.position.set(-.45, 0, -8.7); mara.rotation.y = Math.PI; }
+    const pos = vec([-1.9, 1.55, -6.2]), target = vec([-2.25, 1.0, -18]);
     light(set, sil, flat(pos.clone().sub(sil)), new T.Vector3(1, 0, 0), 1.3);
     return {pos, target, fov:32, aperture:.25, focus:9};
   }

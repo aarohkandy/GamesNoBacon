@@ -218,7 +218,7 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
     if (bake.lights.some(p => here.distanceToSquared(new T.Vector3(...p)) < 1e-4)) o.decay = MARK;
   });
   // The lamp map is colourless: tint it with the lamps' colour and power as they are now (flicker, lamps out, retunes).
-  const flames = set.practicals.map(p => p.light).filter(Boolean);
+  const flames = set.practicals.map(p => p.light).filter(l => l && !l.userData.live);
   const tint = new T.Vector3();
   function lampLight() {
     // no live lamps handed in (Crosswind): as baked, scaled by gain.lamp alone (0 is the blackout)

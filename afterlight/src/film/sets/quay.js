@@ -9,7 +9,7 @@ import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { skiff } from './heights.js';
 import { quayWriting } from './ashore.js';
 import { createFlood } from './parts/flood.js';
-import { evacuation, PIERCED } from './parts/leftbehind.js';
+import { evacuation, tableFor, PIERCED } from './parts/leftbehind.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -173,7 +173,6 @@ export default async function quay(kit) {
     group.add(spill);
   }
   const left = evacuation(kit, group, models, rng(31));
-  lamps.splice(1, 0, left.lamp);
   const practicals = [...lamps, floodLamp, ...ferryLamps];
 
   // What people left: a loaded handcart under the first lamp, a cup.
@@ -233,7 +232,8 @@ export default async function quay(kit) {
 
   // the night's writing and what its endings leave here
   const written = quayWriting(kit, group, { water: WATER, tower: clock.face, sack });
-  const lampSet = L.lampUniforms(practicals);
+  const lampSet = L.lampUniforms([left.lamp, ...practicals]);
+  const tableColor = lampSet.lampCol.value[0].clone();
   const haze = mist(kit, { time, lamps: lampSet, fog, y: WATER, rects: [[3.6, 34, -44, 14]] });
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, mirror: seaMirror, fog });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 3600 : 2000, floor: -.1 });
@@ -241,6 +241,10 @@ export default async function quay(kit) {
   // the far third of the street is already under
   const flood = createFlood(kit, { rect: [-5.2, 3.3, -25.7, -9], pierced: PIERCED, time, lamps: lampSet, mirror: groundMirror, fog });
   group.add(water, rain, splashes, haze, flood, L.createSky(kit));
+  left.flood = flood;
+  // the table's place in the story (places/HOOKS.md); the water and rain stop catching its light when it is out
+  const table = (rise, lit) => left.table(rise, lit, k => lampSet.lampCol.value[0].copy(tableColor).multiplyScalar(k));
+  table(0, true);
 
   return {
     group, fog, time, practicals,
@@ -255,7 +259,11 @@ export default async function quay(kit) {
     // Small clutter never reads in a rippled reflection, so it is not drawn there.
     hide: [water, rain, splashes, haze, flood, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
     clock: clock.set,
-    write: written.write,
+    table,
+    write(list, node) {
+      written.write(list, node);
+      table(...tableFor(node));
+    },
     water(m) {
       water.position.y = seaMirror.height = WATER + m;
     },
