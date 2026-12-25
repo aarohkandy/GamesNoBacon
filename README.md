@@ -1,6 +1,6 @@
 # GamesNoBacon
 
-**Continuing on another Mac?** Start with [the handoff](HANDOFF.md) and [agent instructions](AGENTS.md). Run `bash handoff/check-mac.sh` for a read-only local check. The handoff includes the December 16, 2026, 9:30 p.m. Pacific target, the latest unfinished work and the separate [server guide](handoff/COMPUTE.md).
+**Continuing the work?** Start with [the current handoff](handoff/now/START-HERE.md) (December 24, 2026). The older [December 16 handoff](HANDOFF.md) is kept for its server and packaging notes.
 
 Three original games and a local launcher, all in the browser, all drawn live in 3D.
 

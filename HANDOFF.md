@@ -1,5 +1,7 @@
 # Continue GamesNoBacon on a new Mac
 
+> **Out of date.** This page describes December 16, 2026. The current handoff is [handoff/now/START-HERE.md](handoff/now/START-HERE.md), on the branch `full-games`.
+
 **Target: December 16, 2026 at 9:30 p.m. Pacific.** Check `TZ=America/Los_Angeles date` first. The owner wants three playable original games, especially Parallax. Take over on this Mac only. The original development Mac is offline for this project. Never use it as a server, bridge, file share, login relay, browser, worker or test client. A fresh GitHub clone has the necessary source and game assets.
 
 ## Start here
